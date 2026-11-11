@@ -14,6 +14,8 @@ const {
   autoOfflineIfStillOnline,
 } = require("../../../clicks-shared/services/technicianOnlineHours");
 const { getPresenceMode, createTechPresence } = require("./techPresence");
+const { runtimeStats, ensureEventLoopMonitor } = require("../utils/runtimeStats");
+const { technicianActivityThrottleSize } = require("../../../clicks-shared/services/technicianActivityLog");
 const { acquireLease } = require("../../../clicks-shared/services/opsLease");
 const {
   assertJobAccess,
@@ -285,6 +287,8 @@ function initializeSOSSocket(io) {
     userRoom,
   });
   if (!PRESENCE_LEGACY) techPresence.start();
+  /** Presence outcomes since boot, for /api/health/sockets and socket_stats. */
+  const presenceCounters = { autoOffline: 0, restoredAfterAutoOffline: 0 };
 
   /** @returns {Promise<"present" | "absent" | "unknown">} */
   async function technicianPresence(technicianId) {
@@ -452,11 +456,14 @@ function initializeSOSSocket(io) {
       // On Job, never double-accrues. null = someone else won or the
       // technician is alive — the caller must not announce an Offline.
       const id = technicianOrId?._id || technicianOrId;
-      return autoOfflineIfStillOnline(id, { staleMs: LOCATION_STALE_MS });
+      const flipped = await autoOfflineIfStillOnline(id, { staleMs: LOCATION_STALE_MS });
+      if (flipped) presenceCounters.autoOffline += 1;
+      return flipped;
     }
     const tech = await setTechnicianStatus(technicianOrId, "Offline");
     if (!tech) return null;
     await Technician.updateOne({ _id: tech._id }, { autoOfflineAt: new Date() });
+    presenceCounters.autoOffline += 1;
     return tech;
   }
 
@@ -481,6 +488,7 @@ function initializeSOSSocket(io) {
 
       await setTechnicianStatus(technicianId, "Online");
       await Technician.updateOne({ _id: technicianId }, { autoOfflineAt: null });
+      presenceCounters.restoredAfterAutoOffline += 1;
       await emitAdminTechnicianPresence(technicianId, "Online");
       devLog(`Technician ${technicianId} restored to Online after reconnect`);
     } catch (err) {
@@ -585,6 +593,65 @@ function initializeSOSSocket(io) {
   }
 
   const adminLocationBatchTimer = setInterval(flushAdminLocationBatch, ADMIN_MAP_BATCH_MS);
+
+  /**
+   * Read-only snapshot of this process's socket layer. Counts are LOCAL to
+   * this instance (namespace.sockets / adapter.rooms), on purpose: they must
+   * never wait on Redis. Served at GET /api/health/sockets (internal secret)
+   * and logged as socket_stats.
+   */
+  function namespaceStats(namespace) {
+    let registeredUsers = 0;
+    for (const room of namespace.adapter?.rooms?.keys() || []) {
+      if (room.startsWith("user:")) registeredUsers += 1;
+    }
+    return { sockets: namespace.sockets.size, registeredUsers };
+  }
+
+  function socketStats({ resetRuntime = false } = {}) {
+    const { technicianLocationWriteStateSize } = require(
+      "../../../clicks-shared/utils/technicianLocationWrite"
+    );
+    let liveMapSubscribers = 0;
+    try {
+      liveMapSubscribers = adminNamespace.adapter?.rooms?.get(LIVE_MAP_ROOM)?.size || 0;
+    } catch (_) {
+      liveMapSubscribers = 0;
+    }
+    return {
+      engineClients: io.engine?.clientsCount ?? null,
+      namespaces: {
+        customer: namespaceStats(customerNamespace),
+        technician: namespaceStats(technicianNamespace),
+        admin: { ...namespaceStats(adminNamespace), liveMapSubscribers },
+      },
+      maps: {
+        technicianOfflineTimers: technicianOfflineTimers.size,
+        staleLocationEmittedFor: staleLocationEmittedFor.size,
+        adminLocationBatch: adminLocationBatch.size,
+        offlineTechnicians: offlineTechnicians.size,
+        locationWriteState: technicianLocationWriteStateSize(),
+        locationLogThrottle: technicianActivityThrottleSize(),
+      },
+      presence: { ...techPresence.stats(), ...presenceCounters },
+      runtime: runtimeStats({ reset: resetRuntime }),
+    };
+  }
+
+  ensureEventLoopMonitor();
+  const SOCKET_STATS_LOG_MS = Math.max(0, Number(process.env.SOCKET_STATS_LOG_MS ?? 60000) || 0);
+  if (SOCKET_STATS_LOG_MS > 0 && process.env.NODE_ENV !== "test") {
+    const statsLogTimer = setInterval(() => {
+      try {
+        console.log(
+          JSON.stringify({ level: "info", msg: "socket_stats", ...socketStats({ resetRuntime: true }) })
+        );
+      } catch (err) {
+        console.error("socket_stats failed:", err.message);
+      }
+    }, SOCKET_STATS_LOG_MS);
+    statsLogTimer.unref?.();
+  }
   adminLocationBatchTimer.unref?.();
 
   /**
@@ -2576,6 +2643,7 @@ function initializeSOSSocket(io) {
     notifyAdminServiceRequest,
     notifyAdminServiceRequestCancelled,
     stopAdminLocationBatchTimer: () => clearInterval(adminLocationBatchTimer),
+    socketStats,
     __presence: {
       mode: PRESENCE_MODE,
       stats: () => techPresence.stats(),

@@ -202,8 +202,14 @@ function resetTechnicianActivityThrottle() {
   lastLocationLogAt.clear();
 }
 
+/** Entries held by the per-process location-log throttle. */
+function technicianActivityThrottleSize() {
+  return lastLocationLogAt.size;
+}
+
 module.exports = {
   recordTechnicianActivity,
+  technicianActivityThrottleSize,
   flushTechnicianActivity,
   resetTechnicianActivityThrottle,
 };

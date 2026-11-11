@@ -120,6 +120,7 @@ async function bootstrap() {
   );
   app.set("notifyJobRedispatch", sosHandlers.notifyJobRedispatch);
   app.set("sosEscalationNotifier", sosHandlers.sosEscalationNotifier);
+  app.set("socketStats", sosHandlers.socketStats); // GET /api/health/sockets
   sosEscalationNotifier = sosHandlers.sosEscalationNotifier;
 
   io.on("connection", (socket) => {
