@@ -1536,7 +1536,9 @@ function initializeSOSSocket(io) {
         }
 
         if (result.coordsChanged && job_id) {
-          const job = await Job.findById(job_id);
+          // Runs on every moved fix: read only the two ids the access check and
+          // the emit need. Not cached, so a reassignment is never served stale.
+          const job = await Job.findById(job_id).select("customer_id assignedTechnician").lean();
           if (
             job &&
             assertSocketJobAccess(job, socket) &&
