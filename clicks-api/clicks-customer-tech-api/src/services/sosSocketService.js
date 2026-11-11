@@ -275,6 +275,9 @@ function initializeSOSSocket(io) {
   const PRESENCE_MODE = getPresenceMode();
   const PRESENCE_LEGACY = PRESENCE_MODE === "legacy";
   const PRESENCE_UNKNOWN_RETRY_MS = durationEnv("TECH_PRESENCE_UNKNOWN_RETRY_MS", 10000);
+  // A second technician `register` on the same socket inside this window is a
+  // duplicate (0 disables the dedupe).
+  const REGISTER_DEDUPE_MS = Math.max(0, Number(process.env.TECH_REGISTER_DEDUPE_MS ?? 5000) || 0);
   const techPresence = createTechPresence({
     namespace: technicianNamespace,
     mode: PRESENCE_MODE,
@@ -1424,6 +1427,29 @@ function initializeSOSSocket(io) {
       }
       socket.join(userRoom(technicianId));
       socket.technicianId = technicianId;
+      const wantsLifecycle = Boolean(data && typeof data === "object" && data.lifecycle === true);
+      // The app's socket client fires both onConnect and onReconnect on every
+      // reconnect, so each one arrives as two registers on the same socket.
+      // The second within the window has nothing new to do (the room and the
+      // timer are handled above): skip the duplicate activity row, restore
+      // check and presence write. Old app builds benefit too.
+      const now = Date.now();
+      const lastRegisterAt = socket.data.techRegisteredAt || 0;
+      if (REGISTER_DEDUPE_MS > 0 && now - lastRegisterAt < REGISTER_DEDUPE_MS) {
+        if (wantsLifecycle && !socket.data.techLifecycleMarked) {
+          socket.data.techLifecycleMarked = true;
+          Technician.updateOne({ _id: technicianId }, { appLifecycleCapable: true }).catch(
+            (err) => {
+              console.error("Failed to mark technician lifecycle-capable:", err);
+              captureException(err);
+            }
+          );
+        }
+        devLog(`Technician ${technicianId} duplicate register on ${socket.id} ignored`);
+        return;
+      }
+      socket.data.techRegisteredAt = now;
+      if (wantsLifecycle) socket.data.techLifecycleMarked = true;
       devLog(`Technician ${technicianId} registered with socket ${socket.id}`);
       // The app opens this socket when it comes to the foreground, so register
       // is the closest signal there is to "opened the app".
