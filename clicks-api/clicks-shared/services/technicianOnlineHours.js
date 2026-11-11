@@ -87,38 +87,109 @@ async function addHoursToWeeklyBucket(technicianId, weekStart, weekEnd, hours) {
  * and clear the session start. Mutates technician in memory; caller saves.
  * @returns {Promise<number>} hours accrued
  */
-async function accrueOnlineSession(technician, endedAt = new Date()) {
-  if (!technician?.onlineSessionStartedAt) return 0;
+/**
+ * TECH_PRESENCE_MODE single/shared: an online session is counted exactly once.
+ * The auto-Offline timer, the ghost sweep and a manual toggle can all end the
+ * same session; without a claim each of them added its hours.
+ */
+function countOnceSessions(env = process.env) {
+  const mode = String(env.TECH_PRESENCE_MODE || "legacy").trim().toLowerCase();
+  return mode === "single" || mode === "shared";
+}
 
-  const start = new Date(technician.onlineSessionStartedAt);
-  const end = new Date(endedAt);
-  const chunks = splitHoursByWeek(start, end);
+async function addSessionHours(technicianId, start, end) {
   let total = 0;
-
-  for (const chunk of chunks) {
-    await addHoursToWeeklyBucket(
-      technician._id,
-      chunk.weekStart,
-      chunk.weekEnd,
-      chunk.hours
-    );
+  for (const chunk of splitHoursByWeek(start, end)) {
+    await addHoursToWeeklyBucket(technicianId, chunk.weekStart, chunk.weekEnd, chunk.hours);
     total += chunk.hours;
   }
+  return total;
+}
 
-  technician.onlineSessionStartedAt = null;
-
-  // Keep embedded weeklyOnlineHours = current week total (bucket + no live session)
-  const thisWeek = startOfWeekSundayUtc(end);
-  const earnings = await TechnicianEarnings.findOne({ technician_id: technician._id })
+/** Current week's bucket total (embedded `performance.weeklyOnlineHours`). */
+async function currentWeekBucketHours(technicianId, at) {
+  const thisWeek = startOfWeekSundayUtc(at);
+  const earnings = await TechnicianEarnings.findOne({ technician_id: technicianId })
     .select("weekly_earnings")
     .lean();
   const bucket = earnings?.weekly_earnings?.find(
     (w) => w.week_start && new Date(w.week_start).getTime() === thisWeek.getTime()
   );
+  return Number(bucket?.hours_online) || 0;
+}
+
+async function accrueOnlineSession(technician, endedAt = new Date()) {
+  if (!technician?.onlineSessionStartedAt) return 0;
+
+  const start = new Date(technician.onlineSessionStartedAt);
+  const end = new Date(endedAt);
+
+  if (countOnceSessions()) {
+    // Claim the session before counting it: whoever clears this exact start
+    // owns its hours; anyone else adds nothing.
+    const Technician = require("../models/Technician");
+    const claim = await Technician.updateOne(
+      { _id: technician._id, onlineSessionStartedAt: start },
+      { $set: { onlineSessionStartedAt: null } }
+    );
+    if (claim.matchedCount === 0) {
+      technician.onlineSessionStartedAt = null;
+      return 0;
+    }
+  }
+
+  const total = await addSessionHours(technician._id, start, end);
+
+  technician.onlineSessionStartedAt = null;
+
+  // Keep embedded weeklyOnlineHours = current week total (bucket + no live session)
   if (!technician.performance) technician.performance = {};
-  technician.performance.weeklyOnlineHours = Number(bucket?.hours_online) || 0;
+  technician.performance.weeklyOnlineHours = await currentWeekBucketHours(
+    technician._id,
+    end
+  );
 
   return total;
+}
+
+/**
+ * Auto-Offline as one atomic write (TECH_PRESENCE_MODE single/shared).
+ *
+ * Only a technician who is still exactly "Online" with a heartbeat older than
+ * `staleMs` is flipped — so it can never overwrite "On Job" (an assignment
+ * that landed after the caller's read) or a technician whose app just
+ * heartbeated. Of the timer, the ghost sweep and any other racer, exactly one
+ * wins and accrues the session; the rest get null and must not announce an
+ * Offline.
+ *
+ * @returns {Promise<object|null>} the updated technician, or null if not flipped
+ */
+async function autoOfflineIfStillOnline(technicianId, { staleMs, now = new Date() } = {}) {
+  const Technician = require("../models/Technician");
+  const cutoff = new Date(now.getTime() - staleMs);
+  const before = await Technician.findOneAndUpdate(
+    {
+      _id: technicianId,
+      currentStatus: "Online",
+      $or: [
+        { lastHeartbeatAt: { $lt: cutoff } },
+        { lastHeartbeatAt: null, lastLocationAt: { $lt: cutoff } },
+        { lastHeartbeatAt: null, lastLocationAt: null },
+      ],
+    },
+    { $set: { currentStatus: "Offline", onlineSessionStartedAt: null, autoOfflineAt: now } },
+    { new: false }
+  );
+  if (!before) return null;
+
+  if (before.onlineSessionStartedAt) {
+    await addSessionHours(before._id, new Date(before.onlineSessionStartedAt), now);
+    await Technician.updateOne(
+      { _id: before._id },
+      { $set: { "performance.weeklyOnlineHours": await currentWeekBucketHours(before._id, now) } }
+    );
+  }
+  return Technician.findById(before._id);
 }
 
 /** Start (or keep) an online/on-job session. Mutates technician; caller saves. */
@@ -206,6 +277,7 @@ module.exports = {
   pctChange,
   splitHoursByWeek,
   accrueOnlineSession,
+  autoOfflineIfStillOnline,
   startOnlineSession,
   liveSessionHours,
   getWeeklyOnlineHoursSummary,

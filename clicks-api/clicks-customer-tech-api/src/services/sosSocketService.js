@@ -9,7 +9,12 @@ const {
   CustomerVehicle,
 } = require("../../../clicks-shared/models");
 const { broadcastMs, inCallTimeoutMs } = require("../utils/sosTimeout");
-const { setTechnicianStatus } = require("../../../clicks-shared/services/technicianOnlineHours");
+const {
+  setTechnicianStatus,
+  autoOfflineIfStillOnline,
+} = require("../../../clicks-shared/services/technicianOnlineHours");
+const { getPresenceMode, createTechPresence } = require("./techPresence");
+const { acquireLease } = require("../../../clicks-shared/services/opsLease");
 const {
   assertJobAccess,
   assertSosAccess,
@@ -263,6 +268,31 @@ function initializeSOSSocket(io) {
     namespace.to(userRoom(userId)).emit(event, payload);
   }
 
+  // TECH_PRESENCE_MODE (see techPresence.js). "legacy" keeps the
+  // userHasLiveSockets() answers exactly as before; "single" answers from this
+  // process's rooms, so a Redis blip cannot make a connected technician look
+  // gone, and a doubt is "unknown" — never a reason to Offline anyone.
+  const PRESENCE_MODE = getPresenceMode();
+  const PRESENCE_LEGACY = PRESENCE_MODE === "legacy";
+  const PRESENCE_UNKNOWN_RETRY_MS = durationEnv("TECH_PRESENCE_UNKNOWN_RETRY_MS", 10000);
+  const techPresence = createTechPresence({
+    namespace: technicianNamespace,
+    mode: PRESENCE_MODE,
+    captureException,
+    userRoom,
+  });
+  if (!PRESENCE_LEGACY) techPresence.start();
+
+  /** @returns {Promise<"present" | "absent" | "unknown">} */
+  async function technicianPresence(technicianId) {
+    if (PRESENCE_LEGACY) {
+      return (await userHasLiveSockets(technicianNamespace, technicianId))
+        ? "present"
+        : "absent";
+    }
+    return techPresence.probe(String(technicianId));
+  }
+
   // Every customer-facing transition goes through clicks-shared notifyCustomer
   // (inbox -> this socket room -> push). This process owns the socket server
   // and the customer FCM app, so it is the local delivery transport.
@@ -341,7 +371,8 @@ function initializeSOSSocket(io) {
   // A live technician socket means the process is still up even if GPS and the
   // Dart 12s timer have gone quiet in the background — refresh presence so
   // dispatch does not show Disconnected for an app sitting in Recents.
-  setInterval(async () => {
+  const ON_JOB_STALE_SWEEP_MS = 30000;
+  async function sweepStaleOnJobTechnicians() {
     try {
       const cutoff = new Date(Date.now() - LOCATION_STALE_MS);
       const staleOnJob = await Technician.find({
@@ -351,10 +382,12 @@ function initializeSOSSocket(io) {
       }).select("_id lastLocationAt lastHeartbeatAt currentLocation");
       for (const t of staleOnJob) {
         const id = t._id.toString();
-        if (await userHasLiveSockets(technicianNamespace, id)) {
+        const presence = await technicianPresence(id);
+        if (presence === "present") {
           await refreshPresenceFromLiveSocket(t);
           continue;
         }
+        if (presence === "unknown") continue;
         if (!staleLocationEmittedFor.has(id)) {
           emitAdminTechnicianLocationStale(id, t.lastLocationAt);
         }
@@ -363,7 +396,39 @@ function initializeSOSSocket(io) {
       console.error("On Job stale location sweep failed:", err);
       captureException(err);
     }
-  }, 30000).unref?.();
+  }
+
+  /**
+   * Non-legacy sweeps never overlap: a run that outlives its interval (a slow
+   * or stalled Redis/Mongo) used to be joined by the next one, and the pile
+   * all fired together on recovery. The lease makes "one sweeper" hold across
+   * replicas too; on a single replica it is always ours.
+   */
+  function guardedSweep(name, intervalMs, sweep) {
+    if (PRESENCE_LEGACY) return sweep;
+    let running = false;
+    return async function runGuardedSweep() {
+      if (running) return;
+      running = true;
+      try {
+        const lease = await acquireLease(name, Math.max(5000, intervalMs - 5000));
+        if (!lease) return;
+        await sweep();
+      } catch (err) {
+        console.error(`[presence] ${name} failed:`, err);
+        captureException(err);
+      } finally {
+        running = false;
+      }
+    };
+  }
+
+  const runOnJobStaleSweep = guardedSweep(
+    "tech-onjob-sweep",
+    ON_JOB_STALE_SWEEP_MS,
+    sweepStaleOnJobTechnicians
+  );
+  setInterval(runOnJobStaleSweep, ON_JOB_STALE_SWEEP_MS).unref?.();
 
   // Durable offline reconciliation. The disconnect grace timers live only in this
   // process, so a restart/redeploy loses them and strands the technician at
@@ -379,6 +444,13 @@ function initializeSOSSocket(io) {
    * reconnect can undo it.
    */
   async function markTechnicianAutoOffline(technicianOrId) {
+    if (!PRESENCE_LEGACY) {
+      // One atomic Online->Offline with a stale heartbeat: never overwrites
+      // On Job, never double-accrues. null = someone else won or the
+      // technician is alive — the caller must not announce an Offline.
+      const id = technicianOrId?._id || technicianOrId;
+      return autoOfflineIfStillOnline(id, { staleMs: LOCATION_STALE_MS });
+    }
     const tech = await setTechnicianStatus(technicianOrId, "Offline");
     if (!tech) return null;
     await Technician.updateOne({ _id: tech._id }, { autoOfflineAt: new Date() });
@@ -426,11 +498,13 @@ function initializeSOSSocket(io) {
         const technicianId = tech._id.toString();
         // A disconnect timer in this process is already on the case.
         if (technicianOfflineTimers.has(technicianId)) continue;
-        if (await userHasLiveSockets(technicianNamespace, technicianId)) {
+        const presence = await technicianPresence(technicianId);
+        if (presence === "present") {
           await refreshPresenceFromLiveSocket(tech);
           continue;
         }
-        await markTechnicianAutoOffline(tech);
+        if (presence === "unknown") continue;
+        if (!(await markTechnicianAutoOffline(tech))) continue;
         await emitAdminTechnicianPresence(technicianId, "Offline");
         devLog(`Technician ${technicianId} marked Offline by reconciliation sweep`);
       }
@@ -440,7 +514,12 @@ function initializeSOSSocket(io) {
     }
   }
 
-  setInterval(sweepGhostOnlineTechnicians, OFFLINE_SWEEP_MS).unref?.();
+  const runGhostSweep = guardedSweep(
+    "tech-ghost-sweep",
+    OFFLINE_SWEEP_MS,
+    sweepGhostOnlineTechnicians
+  );
+  setInterval(runGhostSweep, OFFLINE_SWEEP_MS).unref?.();
 
   function emitAdminTechnicianLocationStale(technician_id, lastLocationAt) {
     const id = technician_id.toString();
@@ -571,7 +650,7 @@ function initializeSOSSocket(io) {
   /** On Job techs stay on the map but surface stale when heartbeat stops. */
   function scheduleOnJobStaleCheck(technicianId, locationAge) {
     const checkAndEmit = async () => {
-      if (await userHasLiveSockets(technicianNamespace, technicianId)) return;
+      if ((await technicianPresence(technicianId)) !== "absent") return;
       try {
         const t = await Technician.findById(technicianId).select(
           "currentStatus lastLocationAt lastHeartbeatAt"
@@ -1840,10 +1919,20 @@ function initializeSOSSocket(io) {
         if (technicianOfflineTimers.has(technicianId)) {
           clearTimeout(technicianOfflineTimers.get(technicianId));
         }
-        const timer = setTimeout(async () => {
+        const graceElapsed = async () => {
           technicianOfflineTimers.delete(technicianId);
           // If the tech reconnected via socket (any instance), leave them alone.
-          if (await userHasLiveSockets(technicianNamespace, technicianId)) return;
+          const presence = await technicianPresence(technicianId);
+          if (presence === "present") return;
+          if (presence === "unknown") {
+            // Not sure the technician is gone: never Offline on a doubt.
+            if (!technicianOfflineTimers.has(technicianId)) {
+              const retry = setTimeout(graceElapsed, PRESENCE_UNKNOWN_RETRY_MS);
+              retry.unref?.();
+              technicianOfflineTimers.set(technicianId, retry);
+            }
+            return;
+          }
           try {
             const tech = await Technician.findById(technicianId);
             if (!tech) return;
@@ -1866,9 +1955,18 @@ function initializeSOSSocket(io) {
             if (locationAge < LOCATION_STALE_MS) {
               devLog(`Technician ${technicianId} socket gone but REST heartbeat fresh (${Math.round(locationAge / 1000)}s ago) — keeping Online`);
               // Schedule a follow-up check after stale window expires.
-              const followUp = setTimeout(async () => {
+              const followUpElapsed = async () => {
                 technicianOfflineTimers.delete(technicianId);
-                if (await userHasLiveSockets(technicianNamespace, technicianId)) return;
+                const followPresence = await technicianPresence(technicianId);
+                if (followPresence === "present") return;
+                if (followPresence === "unknown") {
+                  if (!technicianOfflineTimers.has(technicianId)) {
+                    const retry = setTimeout(followUpElapsed, PRESENCE_UNKNOWN_RETRY_MS);
+                    retry.unref?.();
+                    technicianOfflineTimers.set(technicianId, retry);
+                  }
+                  return;
+                }
                 try {
                   const t2 = await Technician.findById(technicianId);
                   if (!t2 || t2.currentStatus === "On Job") {
@@ -1884,27 +1982,29 @@ function initializeSOSSocket(io) {
                     t2.lastHeartbeatAt || t2.lastLocationAt
                   );
                   if (age2 < LOCATION_STALE_MS) return; // still heartbeating
-                  await markTechnicianAutoOffline(t2);
+                  if (!(await markTechnicianAutoOffline(t2))) return;
                   await emitAdminTechnicianPresence(technicianId, "Offline");
                   devLog(`Technician ${technicianId} marked Offline after heartbeat stale`);
                 } catch (err) {
                   console.error("Failed to mark technician Offline on follow-up:", err);
                   captureException(err);
                 }
-              }, LOCATION_STALE_MS);
+              };
+              const followUp = setTimeout(followUpElapsed, LOCATION_STALE_MS);
               followUp.unref?.();
               technicianOfflineTimers.set(technicianId, followUp);
               return;
             }
             // No fresh heartbeat — app is gone (force-quit / crash). Mark Offline now.
-            await markTechnicianAutoOffline(tech);
+            if (!(await markTechnicianAutoOffline(tech))) return;
             await emitAdminTechnicianPresence(technicianId, "Offline");
             devLog(`Technician ${technicianId} marked Offline after disconnect grace (no heartbeat)`);
           } catch (err) {
             console.error("Failed to mark technician Offline after disconnect:", err);
             captureException(err);
           }
-        }, DISCONNECT_OFFLINE_MS);
+        };
+        const timer = setTimeout(graceElapsed, DISCONNECT_OFFLINE_MS);
         timer.unref?.();
         technicianOfflineTimers.set(technicianId, timer);
       }
@@ -1975,7 +2075,12 @@ function initializeSOSSocket(io) {
       
       let socketOk = false;
 
-      if (await userHasLiveSockets(technicianNamespace, technicianId)) {
+      if (!PRESENCE_LEGACY) {
+        // A room emit to nobody is harmless; skipping it on a presence doubt
+        // can lose the assignment. Always emit, report presence for the log.
+        emitToUser(technicianNamespace, technicianId, "newJobAssigned", jobData);
+        socketOk = (await technicianPresence(technicianId)) === "present";
+      } else if (await userHasLiveSockets(technicianNamespace, technicianId)) {
         emitToUser(technicianNamespace, technicianId, "newJobAssigned", jobData);
         devLog(`✅ Technician ${technicianId} notified via socket room ${userRoom(technicianId)}`);
         devLog('Job data sent:', JSON.stringify(jobData, null, 2));
@@ -2042,7 +2147,7 @@ function initializeSOSSocket(io) {
         message: "This job has been reassigned to another technician",
       };
 
-      if (await userHasLiveSockets(technicianNamespace, prevId)) {
+      if (!PRESENCE_LEGACY || (await userHasLiveSockets(technicianNamespace, prevId))) {
         emitToUser(technicianNamespace, prevId, "jobReassigned", payload);
         devLog(`jobReassigned emitted to technician ${prevId}`);
       }
@@ -2443,6 +2548,16 @@ function initializeSOSSocket(io) {
     notifyAdminServiceRequest,
     notifyAdminServiceRequestCancelled,
     stopAdminLocationBatchTimer: () => clearInterval(adminLocationBatchTimer),
+    __presence: {
+      mode: PRESENCE_MODE,
+      stats: () => techPresence.stats(),
+      stop: () => techPresence.stop(),
+      checkServerCount: () => techPresence.checkServerCount(),
+      technicianPresence,
+      runGhostSweepOnce: () => runGhostSweep(),
+      runOnJobSweepOnce: () => runOnJobStaleSweep(),
+      pendingTimerCount: () => technicianOfflineTimers.size,
+    },
   };
 }
 

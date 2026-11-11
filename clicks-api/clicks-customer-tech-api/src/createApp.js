@@ -199,7 +199,7 @@ async function createTechAppWithSocket(opts = {}) {
   wireSosNotifyHandlers(app, sosHandlers);
   app.set("io", io);
 
-  return { app, server, io };
+  return { app, server, io, sosHandlers };
 }
 
 module.exports = {
