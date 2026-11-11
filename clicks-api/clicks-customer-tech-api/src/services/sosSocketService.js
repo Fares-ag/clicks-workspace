@@ -15,6 +15,8 @@ const {
 } = require("../../../clicks-shared/services/technicianOnlineHours");
 const { getPresenceMode, createTechPresence } = require("./techPresence");
 const { runtimeStats, ensureEventLoopMonitor } = require("../utils/runtimeStats");
+const { attachSocketEventGuard, socketEventGuardStats } = require("../utils/socketEventGuard");
+const { socketServerGuardStats } = require("../utils/socketServerOptions");
 const { technicianActivityThrottleSize } = require("../../../clicks-shared/services/technicianActivityLog");
 const { acquireLease } = require("../../../clicks-shared/services/opsLease");
 const {
@@ -244,6 +246,9 @@ function initializeSOSSocket(io) {
   attachNamespaceAuth(customerNamespace, "customer");
   attachNamespaceAuth(technicianNamespace, "technician");
   attachNamespaceAuth(adminNamespace, "admin");
+  // Log-only by default (SOCKET_EVENT_LIMIT_MODE): counts chatty-event bursts.
+  attachSocketEventGuard(customerNamespace);
+  attachSocketEventGuard(technicianNamespace);
 
   /** Per-user Socket.IO rooms (`user:${jwtUserId}`) — Redis-adapter safe across instances. */
   /** Grace timers so brief reconnects don't yank Offline on Live Map */
@@ -634,6 +639,7 @@ function initializeSOSSocket(io) {
         locationLogThrottle: technicianActivityThrottleSize(),
       },
       presence: { ...techPresence.stats(), ...presenceCounters },
+      guards: { events: socketEventGuardStats(), handshakes: socketServerGuardStats() },
       runtime: runtimeStats({ reset: resetRuntime }),
     };
   }
