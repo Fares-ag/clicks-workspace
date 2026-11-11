@@ -55,7 +55,7 @@ test("counts local sockets and registered users per namespace", async () => {
   expect(res.body.namespaces.customer).toMatchObject({ sockets: 1, registeredUsers: 1 });
   expect(res.body.namespaces.technician).toMatchObject({ sockets: 1, registeredUsers: 1 });
   expect(res.body.maps).toHaveProperty("technicianOfflineTimers");
-  expect(res.body.presence.mode).toBe("legacy");
+  expect(res.body.presence.mode).toBe(process.env.TECH_PRESENCE_MODE || "legacy");
   expect(res.body.runtime.eventLoopDelayMs).toHaveProperty("p99");
   expect(typeof res.body.engineClients).toBe("number");
 });
