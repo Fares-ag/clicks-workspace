@@ -108,6 +108,14 @@ class _SplashScreenState extends State<SplashScreen> {
         }
       }
 
+      // Open the socket now. SessionResume may route straight to a live job
+      // screen (finding technician / tracking / waiting) without ever
+      // building Home — the only other place that connects — which left those
+      // screens on REST polling alone. connect() is a no-op when Home later
+      // asks for the same, already-connected socket.
+      final uid = AuthSession.tokenUserId(CacheHelper.getAuthToken());
+      if (uid != null) sosCubit.connectSocket(uid);
+
       if (!mounted) return;
       await SessionResume.go(context, session);
     } on SessionFetchException catch (e) {
