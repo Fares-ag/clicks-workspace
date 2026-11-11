@@ -5,6 +5,7 @@ import '../config/app_config.dart';
 import '../config/product_rules.dart';
 import '../helper/cache_helper.dart';
 import '../monitoring/sentry_config.dart';
+import 'once_per_connection.dart';
 
 void _log(String msg) {
   if (kDebugMode) {
@@ -66,6 +67,7 @@ class TechnicianSocketService {
 
     _boundToken = token;
     _listenersBound = false;
+    _readyOnce.reset();
     _socket = sio.io(
       '${AppConfig.socketUrl}/technician',
       sio.OptionBuilder()
@@ -115,9 +117,15 @@ class TechnicianSocketService {
     });
   }
 
+  /// onConnect and onReconnect both fire for one reconnect; run the ready
+  /// work (register + onConnected's session fetch / lifecycle / location
+  /// send) once per connection, keyed by socket id.
+  final OncePerConnection _readyOnce = OncePerConnection();
+
   /// Server maps technician id from JWT on every connect/reconnect.
   void _onSocketReady() {
     _connectErrorReported = false;
+    if (!_readyOnce.first(_socket?.id)) return;
     _socket?.emit('register', {'lifecycle': true});
     onConnected?.call();
   }
