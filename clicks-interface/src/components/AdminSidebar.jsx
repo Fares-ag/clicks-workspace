@@ -70,6 +70,11 @@ const navItems = [
     to: "/finance",
   },
   {
+    label: "Membership Packages",
+    icon: "/icons/li-heart-handshake.svg",
+    to: "/membership-plans",
+  },
+  {
     label: "Refunds",
     icon: "/icons/earnings-chart.svg",
     to: "/refunds",

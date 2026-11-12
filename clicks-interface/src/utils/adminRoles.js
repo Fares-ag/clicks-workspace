@@ -30,6 +30,8 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/refunds",
   "/payment-ledger",
   "/failed-events",
+  // Membership packages set what customers pay.
+  "/membership-plans",
 ];
 
 /** Route prefixes allowed for ops roles (Job Dispatcher, etc.). */

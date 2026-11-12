@@ -123,6 +123,7 @@ export const apiSlice = createApi({
     "Job",
     "Lead",
     "LiveMapTechnician",
+    "MembershipPlan",
     "NavBadges",
     "Notifications",
     "OutboxEvent",

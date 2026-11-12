@@ -1,0 +1,111 @@
+/* Membership package editor. Builds on the pay-* classes in Payments.css. */
+
+.mp-modal {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.mp-section {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.mp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.mp-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.mp-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.mp-service {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.mp-service.on {
+  border-color: #175cd3;
+  background: #eff8ff;
+}
+
+.mp-service input {
+  margin: 0;
+}
+
+.mp-tag {
+  font-size: 11px;
+  color: #b54708;
+}
+
+.mp-billing {
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.mp-billing.off {
+  background: #f9fafb;
+}
+
+.mp-included-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.mp-included {
+  border-top: 1px dashed #e4e7ec;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.mp-remove {
+  justify-self: start;
+  margin-bottom: 4px;
+}
+
+.mp-errors {
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+
+.mp-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .mp-included-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
