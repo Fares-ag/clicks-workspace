@@ -76,8 +76,8 @@ Opt-in via `REDIS_URL` (e.g. `redis://127.0.0.1:6379`). Shared client: `clicks-s
 - Empty / unset → in-process (soft launch). Socket.IO uses the memory adapter; dashboard counts use a process `Map`.
 - Set on **customer-tech-api** → `@socket.io/redis-adapter` for multi-process emit fanout, plus shared auth/OTP rate limits.
 - Set on **admin-api** (same URL) → shared dashboard count cache and login rate limits across instances. `/api/health` returns 503 if Redis is configured but unreachable.
-- **Do not** set `TECH_API_INSTANCES > 1` until `REDIS_URL` is live on customer-tech-api.
-- Nginx must use **sticky sessions** (`ip_hash` or equivalent) for the tech API WebSocket path — in-process socket id maps in `sosSocketService` are not yet shared via Redis.
+- **Do not** run more than one tech-api replica/instance until the checklist in [docs/MULTI_INSTANCE_RUNBOOK.md](./docs/MULTI_INSTANCE_RUNBOOK.md) is green. `REDIS_URL` shares emits, not technician presence. Presence is shared only with `TECH_PRESENCE_MODE=shared`, and the production boot guard refuses `REDIS_URL` without `SINGLE_INSTANCE=true` in any other mode.
+- Socket.IO long-polling needs **sticky sessions** across instances (`ip_hash` or equivalent on Nginx). Railway has none; see the runbook's transport section before scaling there.
 
 ```bash
 # On VPS (example)
