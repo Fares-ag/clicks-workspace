@@ -8,8 +8,10 @@
  *                      authority, so the answer never depends on Redis: a
  *                      Redis blip can no longer make a connected technician
  *                      look gone and get force-Offlined.
- *   shared           — reserved for multi-instance presence (not built yet);
- *                      behaves like `single` until it is.
+ *   shared           — several replicas. Local rooms first; otherwise ask the
+ *                      whole cluster through the socket adapter (fetchSockets,
+ *                      raced against TECH_PRESENCE_PROBE_TIMEOUT_MS). An error
+ *                      or a timeout is "unknown", never "absent".
  *
  * The probe is tri-state. Callers act on a definite "absent" only; "unknown"
  * means "do not Offline anyone, try again later".
@@ -24,6 +26,11 @@ function getPresenceMode(env = process.env) {
 
 const SERVER_COUNT_CHECK_MS = 60000;
 const SERVER_COUNT_TIMEOUT_MS = 3000;
+
+function envMs(name, fallback, env = process.env) {
+  const n = Number(env[name]);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
 
 function withTimeout(promise, ms) {
   let timer;
@@ -45,15 +52,38 @@ function withTimeout(promise, ms) {
  */
 function createTechPresence({ namespace, mode, captureException = () => {}, userRoom }) {
   const counters = { present: 0, absent: 0, unknown: 0 };
+  const shared = mode === "shared";
+  // Cluster answer budget. Kept below the adapter's own requestsTimeout so a
+  // slow Redis reads as "unknown" here, not as a late "absent".
+  const probeTimeoutMs = envMs("TECH_PRESENCE_PROBE_TIMEOUT_MS", 2500);
+  // At most one presence_unknown report per window: a Redis outage would
+  // otherwise report once per probe.
+  const unknownAlertMs = envMs("TECH_PRESENCE_UNKNOWN_ALERT_MS", 5 * 60 * 1000);
   // Safety net for `single`: if the adapter ever reports another server, this
   // process is no longer the authority. Answer "unknown" (never "absent")
-  // until it is alone again.
+  // until it is alone again. `shared` expects other servers.
   let otherServersSeen = false;
+  let lastServerCount = null;
   let serverCountTimer = null;
+  let unknownSince = null;
+  let lastUnknownAlertAt = 0;
 
   function localSocketCount(userId) {
     const room = namespace.adapter?.rooms?.get(userRoom(userId));
     return room ? room.size : 0;
+  }
+
+  function noteUnknown(err) {
+    const now = Date.now();
+    if (!unknownSince) unknownSince = now;
+    if (now - lastUnknownAlertAt < unknownAlertMs) return;
+    lastUnknownAlertAt = now;
+    const e = new Error(
+      `presence_unknown: cluster presence probe failed (${err?.message || err}); ` +
+        "no technician is auto-Offlined until it answers"
+    );
+    e.code = "PRESENCE_UNKNOWN";
+    captureException(e);
   }
 
   /** @returns {Promise<"present" | "absent" | "unknown">} */
@@ -61,6 +91,25 @@ function createTechPresence({ namespace, mode, captureException = () => {}, user
     if (localSocketCount(userId) > 0) {
       counters.present += 1;
       return "present";
+    }
+    if (shared) {
+      try {
+        const sockets = await withTimeout(
+          namespace.in(userRoom(userId)).fetchSockets(),
+          probeTimeoutMs
+        );
+        unknownSince = null;
+        if (sockets.length > 0) {
+          counters.present += 1;
+          return "present";
+        }
+        counters.absent += 1;
+        return "absent";
+      } catch (err) {
+        counters.unknown += 1;
+        noteUnknown(err);
+        return "unknown";
+      }
     }
     if (otherServersSeen) {
       counters.unknown += 1;
@@ -75,6 +124,8 @@ function createTechPresence({ namespace, mode, captureException = () => {}, user
     if (typeof adapter?.serverCount !== "function") return;
     try {
       const count = await withTimeout(adapter.serverCount(), SERVER_COUNT_TIMEOUT_MS);
+      lastServerCount = Number(count);
+      if (shared) return;
       const many = Number(count) > 1;
       if (many && !otherServersSeen) {
         captureException(
@@ -110,7 +161,13 @@ function createTechPresence({ namespace, mode, captureException = () => {}, user
     checkServerCount,
     start,
     stop,
-    stats: () => ({ mode, otherServersSeen, ...counters }),
+    stats: () => ({
+      mode,
+      otherServersSeen,
+      serverCount: lastServerCount,
+      unknownSince: unknownSince ? new Date(unknownSince).toISOString() : null,
+      ...counters,
+    }),
   };
 }
 
@@ -118,4 +175,5 @@ module.exports = {
   PRESENCE_MODES,
   getPresenceMode,
   createTechPresence,
+  withTimeout,
 };

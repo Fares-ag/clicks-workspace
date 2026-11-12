@@ -3,12 +3,13 @@
  * Enabled only when REDIS_URL is set. Soft launch / local: leave unset (memory adapter).
  *
  * Note: the adapter propagates EMITS across processes; it does not share state.
- * sosSocketService still keeps per-process state that every instance needs to
- * agree on — technicianOfflineTimers, staleLocationEmittedFor, offlineTechnicians
- * and adminLocationBatch — and userHasLiveSockets() only sees this instance's
- * sockets. Until those move to a shared store, multi-instance deployments still
- * need sticky sessions (nginx ip_hash), or instances will force-Offline each
- * other's reconnecting technicians.
+ * sosSocketService keeps per-process presence state (disconnect timers,
+ * offlineTechnicians, the admin location batch). Only TECH_PRESENCE_MODE=shared
+ * makes replicas agree on it (Redis grace markers + serverSideEmit, see
+ * services/sharedPresence.js); legacy and single assume ONE replica, and the
+ * production boot guard refuses REDIS_URL without SINGLE_INSTANCE=true unless
+ * the mode is shared. Polling clients still need sticky sessions across
+ * replicas (see docs/MULTI_INSTANCE_RUNBOOK.md).
  *
  * Pub/sub clients come from clicks-shared/utils/redisClient.js so cache GET/SET
  * and the adapter share one connection pool (pub is reused; sub is a duplicate).
@@ -50,7 +51,20 @@ async function attachSocketAdapter(io) {
   const pubClient = await getRedisClient({ required: true });
   const subClient = await duplicateRedisClient();
 
-  io.adapter(createAdapter(pubClient, subClient));
+  // TECH_PRESENCE_MODE=shared asks the cluster "is this technician connected
+  // anywhere?" and waits at most 2.5s for the answer, so the adapter's own
+  // request timeout (default 5s) comes down to 3s to free those requests.
+  // Other modes keep the library default.
+  const { getPresenceMode } = require("../services/techPresence");
+  const adapterOpts = {};
+  if (getPresenceMode() === "shared") {
+    adapterOpts.requestsTimeout =
+      Number(process.env.SOCKET_ADAPTER_REQUESTS_TIMEOUT_MS) > 0
+        ? Number(process.env.SOCKET_ADAPTER_REQUESTS_TIMEOUT_MS)
+        : 3000;
+  }
+
+  io.adapter(createAdapter(pubClient, subClient, adapterOpts));
   adapterState = { adapter: "redis", pubClient, subClient };
 
   console.log(

@@ -33,6 +33,7 @@ let outboxWorkerHandle;
 let sosEscalationHandle;
 let sosEscalationNotifier;
 let paymentReconcilerHandle;
+let sosSocketHandlers;
 
 // Matches the admin API: without this a stray rejection (a Redis blip inside
 // the adapter's publish, say) hits Node's default throw mode and takes the
@@ -70,6 +71,16 @@ async function shutdown(signal) {
     // a WebSocket never drains on its own, so awaiting it first meant every
     // restart sat until the 10s hard-exit and killed clients mid-flight
     // instead of disconnecting them cleanly.
+    //
+    // Presence sweeps stop (and hand their leases over) BEFORE the sockets go:
+    // a replica that is dropping every socket must not then decide who is
+    // Offline. The disconnects below start the normal grace for each
+    // technician while they reconnect to the next replica.
+    try {
+      await sosSocketHandlers?.stopPresence?.();
+    } catch (err) {
+      console.error("Stopping presence sweeps failed:", err.message);
+    }
     io.disconnectSockets(true);
     await new Promise((resolve) => io.close(() => resolve()));
 
@@ -101,6 +112,7 @@ async function bootstrap() {
   await attachSocketAdapter(io);
 
   const sosHandlers = initializeSOSSocket(io);
+  sosSocketHandlers = sosHandlers;
   app.set("io", io); // /api/customers/internal/disconnect (admin block)
 
   app.set("notifyAssignedTechnician", sosHandlers.notifyAssignedTechnician);
