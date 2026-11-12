@@ -19,6 +19,7 @@ const FLAG_NAMES = [
   "LAUNCH_CUSTOMER_MEMBERSHIP",
   "LAUNCH_REGION",
   "SINGLE_INSTANCE",
+  "TECH_PRESENCE_MODE",
   "SMS_PROVIDER",
   "OTP_ALLOWED_PREFIXES",
   "MIN_APP_VERSION_IOS",
@@ -65,6 +66,20 @@ function checkProductionConfig(env = process.env, { service = "tech" } = {}) {
     if (isBlank(env.REDIS_URL) && !single) {
       errors.push(
         "Neither REDIS_URL nor SINGLE_INSTANCE=true is set (sockets split across instances)"
+      );
+    }
+    // The Redis adapter shares emits, not technician presence. Only
+    // TECH_PRESENCE_MODE=shared makes replicas agree on who is connected; any
+    // other mode on several replicas lets one force-Offline another's
+    // technicians.
+    const presenceMode = String(env.TECH_PRESENCE_MODE || "legacy").trim().toLowerCase();
+    if (presenceMode === "shared" && isBlank(env.REDIS_URL)) {
+      errors.push("TECH_PRESENCE_MODE=shared needs REDIS_URL (presence is shared through Redis)");
+    }
+    if (!isBlank(env.REDIS_URL) && !single && presenceMode !== "shared") {
+      errors.push(
+        "REDIS_URL without SINGLE_INSTANCE=true means multi-instance, which requires " +
+          "TECH_PRESENCE_MODE=shared (shared technician presence)"
       );
     }
     if (isBlank(env.SUPPORT_PHONE)) {
