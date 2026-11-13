@@ -25,11 +25,11 @@ Creates: admin, 2 techs (Live Map), customer, vehicles, sources, 4 jobs, FAQs.
 
 | Role | Credentials |
 |------|-------------|
-| Admin | `admin@clicks.local` / `Admin123!` |
-| Tech Omar | `+97411111111` or `omar.tech@clicks.local` / `Tech123!` |
-| Tech Sara | `+97422222222` / `Tech123!` |
-| Customer | `customer@clicks.local` / `Customer123!` (phone `+97433333333`) |
-| Business portal | `business@clicks.local` / `Business123!` (phone `+97444440001`, Al-Mana Showroom) |
+| Admin | `admin@clicks.local` / `<password: ask the owner>` |
+| Tech Omar | `+97411111111` or `omar.tech@clicks.local` / `<password: ask the owner>` |
+| Tech Sara | `+97422222222` / `<password: ask the owner>` |
+| Customer | `customer@clicks.local` / `<password: ask the owner>` (phone `+97433333333`) |
+| Business portal | `business@clicks.local` / `<password: ask the owner>` (phone `+97444440001`, Al-Mana Showroom) |
 
 Business portal seed only:
 
@@ -43,7 +43,7 @@ Or via Admin API (Super Admin): `POST /api/businesses` then `POST /api/businesse
 ### Business portal showroom scenario
 
 1. Install `clicks-business` APK (`ENV=production` → admin-api Railway).
-2. Login as `business@clicks.local` / `Business123!`.
+2. Login as `business@clicks.local` / `<password: ask the owner>`.
 3. Tap **New Job** → submit walk-in customer details.
 4. In admin Job Management, job shows **Business** tag (`Al-Mana Showroom`).
 5. Ops assigns technician; business app job list/detail updates status.
@@ -75,7 +75,7 @@ $env:TECH_URL="http://localhost:5001"
 node scripts/smoke-auth.js
 
 $env:ADMIN_EMAIL="admin@clicks.local"
-$env:ADMIN_PASSWORD="Admin123!"
+$env:ADMIN_PASSWORD="<password: ask the owner>"
 # optional: TECH_PHONE, TECH_PASSWORD, INTERNAL_API_SECRET from .env
 node scripts/smoke-staging.js
 ```
@@ -100,7 +100,7 @@ flutter run -d chrome --web-port=8081 `
   --dart-define=SOCKET_URL=http://localhost:5001
 ```
 
-1. Login: phone `+97411111111` (or `97411111111`) / `Tech123!`  
+1. Login: phone `+97411111111` (or `97411111111`) / `<password: ask the owner>`  
 2. If application status is Pending, wait for Approved (seeded Omar is Approved) → Home  
 3. Go **Online** (allow Chrome location when prompted; login must not depend on GPS)  
 4. Pull-to-refresh home; accept assigned/new jobs; En route → Arrived → Start → Complete → Payment  
@@ -146,7 +146,7 @@ flutter run -d chrome --web-port=8080 `
   --dart-define=SOCKET_URL=http://localhost:5001
 ```
 
-Seeded login: phone `+97433333333` / `Customer123!` (or email `customer@clicks.local` if login supports it — prefer phone).
+Seeded login: phone `+97433333333` / `<password: ask the owner>` (or email `customer@clicks.local` if login supports it — prefer phone).
 
 1. Login (or register + OTP — OTP printed in API terminal when `SMS_PROVIDER=console`)  
 2. Vehicles → SOS → track technician on map  

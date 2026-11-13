@@ -17,6 +17,7 @@ const PRIVACY_POLICY_URL = process.env.PRIVACY_POLICY_URL || "https://admin.clic
 const PRIVACY_POLICY_SPA_URL = process.env.PRIVACY_POLICY_SPA_URL || "https://admin.clicks.qa/privacy-policy";
 const TECH_ROOT = process.env.TECH_ROOT || path.join(__dirname, "..", "..", "clicks-technician");
 const INTERFACE_ROOT = process.env.INTERFACE_ROOT || path.join(__dirname, "..", "..", "clicks-interface");
+const CUSTOMER_ROOT = process.env.CUSTOMER_ROOT || path.join(__dirname, "..", "..", "clicks-user");
 
 let passed = 0;
 let failed = 0;
@@ -248,7 +249,103 @@ function checkAppDisclosureWiring() {
   }
 }
 
+// Customer app (clicks-user): what the stores check before a first listing.
+// Static only: reads the repo, makes no network calls.
+function checkCustomerAppStatic() {
+  const read = (rel) => {
+    const file = path.join(CUSTOMER_ROOT, rel);
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  };
+  const check = (ok, name, failDetail = "") => (ok ? pass(name) : fail(name, failDetail));
+
+  const staticLocal = path.join(INTERFACE_ROOT, "public/privacy-policy.html");
+  const policy = fs.existsSync(staticLocal) ? fs.readFileSync(staticLocal, "utf8") : "";
+  includesAll(
+    policy,
+    ["com.roya.clicksUser", "com.roya.clicks_user", "30 days", "account-deletion/customer", "push notification"],
+    "Policy covers the iOS customer app and the deletion window"
+  );
+
+  const deletionPage = fs.readFileSync(path.join(INTERFACE_ROOT, "src/pages/AccountDeletionPage.jsx"), "utf8");
+  const appRoutes = fs.readFileSync(path.join(INTERFACE_ROOT, "src/App.jsx"), "utf8");
+  check(
+    deletionPage.includes("Delete your Clicks account") && appRoutes.includes("/account-deletion/customer"),
+    "Customer account-deletion page exists"
+  );
+
+  const manifest = read("android/app/src/main/AndroidManifest.xml") || "";
+  check(!manifest.includes("android.permission.CAMERA"), "Android: no unused CAMERA permission");
+  check(!manifest.includes("ACCESS_BACKGROUND_LOCATION"), "Android: no background location");
+
+  const plist = read("ios/Runner/Info.plist") || "";
+  check(
+    !/NSLocationAlways|NSCameraUsageDescription|NSPhotoLibraryUsageDescription/.test(plist),
+    "iOS: no Always-location, camera or photo usage strings"
+  );
+  check(plist.includes("ITSAppUsesNonExemptEncryption"), "iOS: export-compliance flag set");
+  check(plist.includes("CFBundleLocalizations"), "iOS: declares English and Arabic");
+
+  const entitlements = read("ios/Runner/Runner.entitlements") || "";
+  const pbx = read("ios/Runner.xcodeproj/project.pbxproj") || "";
+  check(
+    entitlements.includes("aps-environment") &&
+      (pbx.match(/CODE_SIGN_ENTITLEMENTS = Runner\/Runner\.entitlements/g) || []).length >= 3,
+    "iOS: push entitlement wired into all Runner configurations"
+  );
+  check(
+    read("ios/Runner/PrivacyInfo.xcprivacy") !== null && pbx.includes("PrivacyInfo.xcprivacy in Resources"),
+    "iOS: privacy manifest is in the app bundle"
+  );
+  check(read("ios/Runner/ar.lproj/InfoPlist.strings") !== null, "iOS: Arabic permission text");
+
+  const pubspec = read("pubspec.yaml") || "";
+  check(!/^\s*image_picker:/m.test(pubspec), "No unused image_picker dependency");
+
+  const aabScript = read("scripts/build-aab-production.ps1") || "";
+  check(
+    aabScript.includes("FIREBASE_ANDROID_API_KEY") && aabScript.includes("SENTRY_DSN"),
+    "AAB script passes the Firebase key and Sentry DSN"
+  );
+  const iosScript = read("scripts/build-ios-production.sh") || "";
+  check(
+    iosScript.includes("FIREBASE_IOS_API_KEY") && iosScript.includes("SENTRY_DSN"),
+    "iOS build script passes the Firebase key and Sentry DSN"
+  );
+
+  const fcm = read("lib/core/services/fcm_notification_service.dart") || "";
+  check(
+    !/await _requestPermission\(\)/.test(fcm) && /requestAlertPermission: false/.test(fcm),
+    "Notification permission is not requested at launch"
+  );
+
+  const bundled = read("assets/legal/privacy_policy.html");
+  if (bundled === null) {
+    fail("Privacy policy bundled in the app");
+  } else {
+    const published = (policy.match(/<main[^>]*>([\s\S]*?)<\/main>/i) || [])[1] || "";
+    const norm = (s) => s.replace(/\s+/g, " ").trim();
+    check(
+      norm(bundled) === norm(published),
+      "Bundled policy matches the published page",
+      "run: node clicks-user/scripts/sync-privacy-policy.js"
+    );
+  }
+
+  if (fs.existsSync(path.join(CUSTOMER_ROOT, "android/app/google-services.json"))) {
+    pass("Android google-services.json present");
+  } else {
+    warn("Android google-services.json missing", "download from Firebase project clicks-customer; no push without it");
+  }
+}
+
 async function main() {
+  if (process.argv.includes("--customer-static")) {
+    console.log("\n=== Customer app store compliance (static) ===\n");
+    checkCustomerAppStatic();
+    console.log(`\nPASS: ${passed}  FAIL: ${failed}  WARN: ${warned}`);
+    process.exit(failed > 0 ? 1 : 0);
+  }
+
   console.log("\n=== Play Store compliance QA ===");
   console.log(`Admin API:  ${ADMIN_URL}`);
   console.log(`Tech API:   ${TECH_URL}`);
@@ -262,6 +359,9 @@ async function main() {
 
   console.log("\n--- App disclosure wiring (static) ---");
   checkAppDisclosureWiring();
+
+  console.log("\n--- Customer app (static) ---");
+  checkCustomerAppStatic();
 
   console.log("\n--- Summary ---");
   console.log(`PASS: ${passed}  FAIL: ${failed}  WARN: ${warned}`);

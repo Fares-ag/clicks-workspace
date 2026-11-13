@@ -79,6 +79,6 @@ Or use `scripts/run-web-dev.ps1` (Chrome on port 8080, production API).
 .\scripts\run-web-local-membership.ps1 -SeedDemo
 ```
 
-This starts the customer-tech API if needed, seeds Basic/Plus plans, opens Chrome on **8081** pointing at `http://127.0.0.1:5001`. Log in with **33333333** / **Customer123!** after `-SeedDemo`.
+This starts the customer-tech API if needed, seeds Basic/Plus plans, opens Chrome on **8081** pointing at `http://127.0.0.1:5001`. Log in with **33333333** / **<password: ask the owner>** after `-SeedDemo`.
 
 Without `-SeedDemo`, run `node clicks-api/scripts/seed-demo-data.js` yourself if the DB has no test customer.

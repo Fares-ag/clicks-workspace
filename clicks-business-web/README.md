@@ -27,7 +27,7 @@ npm run dev
 Dev server: **http://localhost:3001**  
 API calls use Vite proxy `/api` → Admin API (see `vite.config.mjs`). No CORS setup needed for local.
 
-Demo credentials (if seeded): `business@clicks.local` / `Business123!`
+Demo credentials (if seeded): `business@clicks.local` / `<password: ask the owner>`
 
 ## Production env
 

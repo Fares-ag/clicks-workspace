@@ -37,7 +37,7 @@ node scripts/seed-partner.js
 | Name | Demo Partner |
 | Email | partner@clicks.local |
 | Phone | +97455550001 |
-| Password | Partner123! |
+| Password | <password: ask the owner> |
 | Investment | 10,000 QAR |
 | Profit / period | 4,000 QAR |
 | Period 1 cap | 14,000 QAR (investment + period × profit) |

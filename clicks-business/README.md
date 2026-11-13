@@ -8,7 +8,7 @@ Flutter mobile app for dealership / partner staff to create and track roadside j
 |-------|--------|
 | Email | `business@clicks.local` |
 | Phone | `+97444440001` |
-| Password | `Business123!` |
+| Password | `<password: ask the owner>` |
 | Business | Al-Mana Showroom |
 
 Seed the account (needs `MONGODB_URI` in `clicks-admin-api/.env`):

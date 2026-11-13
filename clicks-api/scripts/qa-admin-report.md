@@ -104,7 +104,7 @@ Admin creates finance user (400 on missing fields, 409 duplicate, 401 without ad
 
 ### B11b. Finance portal smoke — `qa-finance-portal.js` — **BLOCKED**
 
-Hard-coded `finance@clicks.local / Finance123!` → `401 Invalid credentials` on Railway (ACC-3). The portal itself is proven by B11a with an admin-created user (login, `/me`, dashboard, jobs list). Script also exits with a libuv assertion after the error (QA-B2, cosmetic).
+Hard-coded `finance@clicks.local / <password: ask the owner>` → `401 Invalid credentials` on Railway (ACC-3). The portal itself is proven by B11a with an admin-created user (login, `/me`, dashboard, jobs list). Script also exits with a libuv assertion after the error (QA-B2, cosmetic).
 
 ---
 
@@ -176,9 +176,9 @@ Admin login was never blocked. No product regression found versus the prior hold
 | ID | Severity | Finding | Status |
 |----|----------|---------|--------|
 | **QA-A1** | QA hygiene | `qa-dispatcher-rbac.js` middleware harness drifted from the hardened `requireRoles` (active-admin DB check). Fixed in script (uncommitted). | **Fixed (script)** |
-| **ACC-1** | Live data | `business@clicks.local / Business123!` → 401 on Railway. Blocks business popup (B9) and the business location case (B8 WARN). Seed exists (`scripts/seed-business-portal.js`) — not run (production data change). | **Blocked** — needs account |
-| **ACC-2** | Live data | `customer@clicks.local / Customer123!` → 401 on tech API. Blocks leads customer/SR auto-lead sub-path (B7). Seed: `scripts/seed-production-accounts.js`. | **Blocked** — needs account |
-| **ACC-3** | Live data / QA hygiene | `qa-finance-portal.js` hard-codes `finance@clicks.local / Finance123!`, which is 401 on Railway. Portal proven via B11a. Recommend env-driven creds. | **Blocked** — needs account |
+| **ACC-1** | Live data | `business@clicks.local / <password: ask the owner>` → 401 on Railway. Blocks business popup (B9) and the business location case (B8 WARN). Seed exists (`scripts/seed-business-portal.js`) — not run (production data change). | **Blocked** — needs account |
+| **ACC-2** | Live data | `customer@clicks.local / <password: ask the owner>` → 401 on tech API. Blocks leads customer/SR auto-lead sub-path (B7). Seed: `scripts/seed-production-accounts.js`. | **Blocked** — needs account |
+| **ACC-3** | Live data / QA hygiene | `qa-finance-portal.js` hard-codes `finance@clicks.local / <password: ask the owner>`, which is 401 on Railway. Portal proven via B11a. Recommend env-driven creds. | **Blocked** — needs account |
 | **ENV-1** | Live config | Plain-address geocode fallback ("Al Sadd") returned no coordinates on Railway → `GOOGLE_MAPS_API_KEY` may be unset on the admin-api service. Since 31079ae job create **requires** resolvable coordinates (`resolveJobLocationToGeoPointRequired` → 400), admins entering a plain address on production would be rejected. Verify Railway env. | **Open — check before ship** |
 | **BEH-1** | Behaviour change | `location` is now stored as normalized "lat, lng" after resolving; a submitted Google Maps / Waze link is not retained on the job (both admin and technician create, since 31079ae). Coordinates are correct everywhere. Product should confirm losing the original link is acceptable. | **Open — product ack** |
 | **QA-B1** | QA hygiene | Script drift fixed (uncommitted): `qa-job-location-links.js` legacy `"Flat tire"` jobType (tech + business bodies) and pre-31079ae "location preserved" assertion; `verify-admin-location-event.js` no socket JWT / live-map room join. | **Fixed (scripts)** |
