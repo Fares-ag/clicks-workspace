@@ -48,6 +48,7 @@ const Map<String, String> _legacyKeys = {
   'LIVE_JOB_VEHICLE_ACTIVE': 'home.live_job_vehicle_active',
   'UNPAID_JOB_HOLD': 'home.payment_needed_body',
   'OUTSIDE_COVERAGE': 'home.outside_coverage',
+  'SERVICE_NOT_AVAILABLE_IN_AREA': 'home.not_available_in_area',
   'DISPATCH_WINDOW': 'home.dispatch_window',
   'JOB_NOT_CANCELLABLE': 'home.job_not_cancellable',
   'LAUNCH_PUBLIC_SOS_OFF': 'home.sos_unavailable',

@@ -13,6 +13,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../../core/components/app_text_field.dart';
+import '../../../../../core/components/phone_number_field.dart';
+import '../../../../../core/config/public_config.dart';
 
 class LoginScreen extends StatelessWidget {
   LoginScreen({super.key});
@@ -20,6 +22,7 @@ class LoginScreen extends StatelessWidget {
 
   final phoneController = TextEditingController();
   final passController = TextEditingController();
+  final dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
 
   @override
   Widget build(BuildContext context) {
@@ -107,14 +110,13 @@ class LoginScreen extends StatelessWidget {
       child: Column(
         spacing: 14.h,
         children: [
-          AppTextFormField(
+          PhoneNumberField(
             controller: phoneController,
+            dialCode: dialCode,
             hintStyle: TextStyles.font16RegularBlack.copyWith(
               color: Colors.black26,
               fontWeight: FontWeight.normal,
             ),
-            hintText: 'auth.phone_number'.tr(),
-            type: AppTextFieldType.phone,
             backgroundColor: Colors.white,
           ),
           AppTextFormField(
@@ -164,6 +166,7 @@ class LoginScreen extends StatelessWidget {
                   context.read<LoginCubit>().login(
                     phoneController.text,
                     passController.text,
+                    dialCode: dialCode.value,
                   );
                 }
               },
