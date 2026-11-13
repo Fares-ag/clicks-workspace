@@ -101,7 +101,9 @@ class SentryConfig {
       RegExp(r"('token'\s*:\s*')[^']*'", caseSensitive: false),
       r"$1[REDACTED]'",
     );
-    s = s.replaceAll(RegExp(r'\+974\d{8}'), '[PHONE_REDACTED]');
+    // Any international number, not only Qatar: customers can now sign up
+    // with other countries' numbers.
+    s = s.replaceAll(RegExp(r'\+\d{8,15}'), '[PHONE_REDACTED]');
     s = s.replaceAll(
       RegExp(
         r'"(latitude|longitude|lat|lng)"\s*:\s*-?\d+(?:\.\d+)?',
