@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Apple Pay. This Merchant ID must exist in the Apple Developer account
+	  (team TVSQU4RKRZ), be enabled on the App ID com.roya.clicksUser, and be
+	  the same value as APPLE_PAY_MERCHANT_ID on the tech API. Until it exists,
+	  the iOS build will not sign.
+	-->
+	<key>com.apple.developer.in-app-payments</key>
+	<array>
+		<string>merchant.com.roya.clicksUser</string>
+	</array>
+</dict>
+</plist>
