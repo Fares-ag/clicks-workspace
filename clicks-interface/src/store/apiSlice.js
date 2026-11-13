@@ -125,6 +125,7 @@ export const apiSlice = createApi({
     "LiveMapTechnician",
     "NavBadges",
     "Notifications",
+    "OpsSettings",
     "OutboxEvent",
     "Partner",
     "PaymentAttempt",
