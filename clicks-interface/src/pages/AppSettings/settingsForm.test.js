@@ -6,12 +6,16 @@ import {
   areasToForm,
   filterCountries,
   newAreaRow,
+  parsePhoneLines,
   phoneModeOf,
   phonePolicyPayload,
   sosOffEverywhere,
+  supportNumbersPayload,
+  tidyPhone,
   uniqueAreaId,
   validateAreas,
   validatePhonePolicy,
+  validateSupportNumbers,
 } from "./settingsForm.js";
 
 const QATAR = {
@@ -103,5 +107,41 @@ describe("service areas", () => {
     const [row] = areasToForm([QATAR]);
     assert.equal(areaMapUrl(row), "https://www.google.com/maps/@25.4000,51.1750,9z");
     assert.equal(areaMapUrl({ bounds: { minLat: "", maxLat: "1", minLng: "1", maxLng: "2" } }), null);
+  });
+});
+
+describe("support and on-call numbers", () => {
+  it("tidies spaces, local Qatar numbers and the 00 prefix", () => {
+    assert.equal(tidyPhone("+974 7091 9191"), "+97470919191");
+    assert.equal(tidyPhone("7091 9191"), "+97470919191");
+    assert.equal(tidyPhone("0044 7700 900123"), "+447700900123");
+  });
+
+  it("reads one number per line or comma-separated, dropping duplicates", () => {
+    assert.deepEqual(parsePhoneLines("+97455550001\n5555 0002, +97455550001\n\n"), [
+      "+97455550001",
+      "+97455550002",
+    ]);
+    assert.deepEqual(parsePhoneLines(""), []);
+  });
+
+  it("accepts good numbers and blanks", () => {
+    assert.deepEqual(validateSupportNumbers("+974 7091 9191", "+97455550001"), []);
+    assert.deepEqual(validateSupportNumbers("", ""), []);
+  });
+
+  it("names what is wrong", () => {
+    assert.equal(validateSupportNumbers("call us", "").length, 1);
+    assert.match(validateSupportNumbers("", "12345")[0], /12345/);
+    const eleven = Array.from({ length: 11 }, (_, i) => `+9745555${String(1000 + i)}`).join("\n");
+    assert.match(validateSupportNumbers("", eleven)[0], /At most 10/);
+  });
+
+  it("builds the request, with null clearing a blank field", () => {
+    assert.deepEqual(supportNumbersPayload(" 7091 9191 ", "+97455550001\n+97455550002"), {
+      support_phone: "+97470919191",
+      oncall_phones: ["+97455550001", "+97455550002"],
+    });
+    assert.deepEqual(supportNumbersPayload("", ""), { support_phone: null, oncall_phones: null });
   });
 });

@@ -137,6 +137,14 @@
   margin-top: 14px;
 }
 
+/* Stacked fields in a card (support and on-call numbers). */
+.as-fields {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+  max-width: 560px;
+}
+
 @media (max-width: 640px) {
   .as-card {
     padding: 14px;

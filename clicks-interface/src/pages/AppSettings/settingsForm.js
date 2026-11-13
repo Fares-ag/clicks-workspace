@@ -146,3 +146,49 @@ export function areaMapUrl(row) {
   const zoom = span > 15 ? 5 : span > 6 ? 6 : span > 2.5 ? 8 : span > 1 ? 9 : 10;
   return `https://www.google.com/maps/@${lat},${lng},${zoom}z`;
 }
+
+// --- Support and on-call numbers -------------------------------------------
+
+export const MAX_ONCALL_NUMBERS = 10;
+
+/** "+974 7091 9191" -> "+97470919191"; 8 local digits get Qatar's code, as on the server. */
+export function tidyPhone(raw) {
+  const cleaned = String(raw || "").trim().replace(/[\s()-]/g, "");
+  if (/^\d{8}$/.test(cleaned)) return `${QATAR_CODE}${cleaned}`;
+  if (/^00\d+$/.test(cleaned)) return `+${cleaned.slice(2)}`;
+  return cleaned;
+}
+
+export function looksLikePhone(raw) {
+  return /^\+\d{8,15}$/.test(tidyPhone(raw));
+}
+
+/** One number per line (commas also work); duplicates dropped, order kept. */
+export function parsePhoneLines(text) {
+  const seen = new Set();
+  return String(text || "")
+    .split(/[\n,;]+/)
+    .map(tidyPhone)
+    .filter((p) => p && !seen.has(p) && seen.add(p));
+}
+
+export function validateSupportNumbers(support, oncallText) {
+  const errors = [];
+  if (String(support || "").trim() && !looksLikePhone(support)) {
+    errors.push("The support number must be a full number with country code, like +974 7091 9191.");
+  }
+  const oncall = parsePhoneLines(oncallText);
+  const bad = oncall.filter((p) => !looksLikePhone(p));
+  if (bad.length) errors.push(`Not valid numbers: ${bad.join(", ")}`);
+  if (oncall.length > MAX_ONCALL_NUMBERS) errors.push(`At most ${MAX_ONCALL_NUMBERS} on-call numbers.`);
+  return errors;
+}
+
+/** Body for PUT /ops-settings. A blank field clears the admin value (null). */
+export function supportNumbersPayload(support, oncallText) {
+  const oncall = parsePhoneLines(oncallText);
+  return {
+    support_phone: String(support || "").trim() ? tidyPhone(support) : null,
+    oncall_phones: oncall.length ? oncall : null,
+  };
+}

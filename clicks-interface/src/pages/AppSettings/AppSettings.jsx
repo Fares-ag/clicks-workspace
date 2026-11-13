@@ -10,12 +10,15 @@ import {
   areasPayload,
   areasToForm,
   filterCountries,
+  MAX_ONCALL_NUMBERS,
   newAreaRow,
   phoneModeOf,
   phonePolicyPayload,
   sosOffEverywhere,
+  supportNumbersPayload,
   validateAreas,
   validatePhonePolicy,
+  validateSupportNumbers,
 } from "./settingsForm.js";
 import "../Payments/Payments.css";
 import "./AppSettings.css";
@@ -50,6 +53,99 @@ function useSave() {
     }
   }
   return { save, saving: isLoading, message, setMessage };
+}
+
+/** The number customers are told to call, and who gets the SMS when an SOS waits. */
+function SupportNumbersCard({ support, oncall }) {
+  const [supportText, setSupportText] = useState("");
+  const [oncallText, setOncallText] = useState("");
+  const { save, saving, message } = useSave();
+
+  // Only a value set here is editable; one from the server configuration is
+  // shown as a hint so saving does not silently copy it into the admin value.
+  useEffect(() => {
+    setSupportText(support?.source === "admin" ? support.value || "" : "");
+  }, [support]);
+  useEffect(() => {
+    setOncallText(oncall?.source === "admin" ? (oncall.value || []).join("\n") : "");
+  }, [oncall]);
+
+  const errors = validateSupportNumbers(supportText, oncallText);
+  const inherited = (setting, shown) =>
+    setting?.source === "env" && shown ? `Now using ${shown} from the server configuration.` : null;
+  const supportHint = inherited(support, support?.value);
+  const oncallHint = inherited(oncall, (oncall?.value || []).join(", "));
+  const noSupport = support && !support.value;
+  const noOncall = oncall && !(oncall.value || []).length;
+
+  return (
+    <section className="as-card">
+      <div className="as-card-head">
+        <div>
+          <h2 className="as-card-title">Support and on-call numbers</h2>
+          <p className="pay-page-intro">
+            The number customers call from the app, and the people who are texted when an SOS has
+            waited too long without an answer.
+          </p>
+        </div>
+        {support && <SourceBadge source={support.source} />}
+      </div>
+
+      {noSupport && (
+        <div className="pay-banner pay-banner--pending">
+          No support number is set. The app dials the number built into it, which may be out of date.
+        </div>
+      )}
+      {noOncall && (
+        <div className="pay-banner pay-banner--pending">
+          No on-call number is set. Nobody is texted when an SOS goes unanswered.
+        </div>
+      )}
+
+      <div className="as-fields">
+      <div className="pay-field">
+        <span className="pay-field-label">Support number (every "Call us" button in the customer app)</span>
+        <input
+          type="tel"
+          placeholder="+974 0000 0000"
+          value={supportText}
+          onChange={(e) => setSupportText(e.target.value)}
+        />
+        {supportHint && <span className="pay-sub">{supportHint}</span>}
+      </div>
+      <div className="pay-field">
+        <span className="pay-field-label">On-call numbers (one per line, up to {MAX_ONCALL_NUMBERS})</span>
+        <textarea
+          rows={3}
+          placeholder={"+974 0000 0001\n+974 0000 0002"}
+          value={oncallText}
+          onChange={(e) => setOncallText(e.target.value)}
+        />
+        {oncallHint && <span className="pay-sub">{oncallHint}</span>}
+      </div>
+      </div>
+
+      <p className="pay-hint">
+        Call the support number yourself after saving, at the hour it is least likely to be answered.
+        Leaving a field empty removes the number set here and falls back to the server configuration.
+      </p>
+      {errors.map((e) => (
+        <p key={e} className="pay-error">{e}</p>
+      ))}
+      {message && <div className={`pay-banner pay-banner--${message.tone}`}>{message.text}</div>}
+      <div className="as-actions">
+        <PrimaryButton
+          width="200px"
+          disabled={saving || errors.length > 0}
+          onClick={() =>
+            save(supportNumbersPayload(supportText, oncallText), "Saved. The app picks this up within a minute.")
+          }
+        >
+          {saving ? "Saving…" : "Save numbers"}
+        </PrimaryButton>
+      </div>
+    </section>
+  );
 }
 
 /** Which countries' phone numbers customers may sign up and get codes on. */
@@ -330,6 +426,7 @@ function AppSettings() {
       {error && <p className="pay-error">{error?.data?.message || "Failed to load settings"}</p>}
       {settings && (
         <>
+          <SupportNumbersCard support={settings.support_phone} oncall={settings.oncall_phones} />
           <PhoneCountriesCard setting={settings.phone_countries} countries={meta?.dial_codes || []} />
           <ServiceAreasCard setting={settings.service_areas} presets={meta?.service_area_presets || []} />
         </>
