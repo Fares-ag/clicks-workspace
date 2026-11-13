@@ -1,23 +1,55 @@
 # Building clicks-user
 
-## Production release (required flags)
+## Production release (store builds)
+
+Use the scripts. They refuse to build when something a store build needs is missing, because a build without it looks fine and is silently broken (no push notifications, no crash reports).
+
+### Android (Google Play)
 
 ```powershell
 cd clicks-user
-flutter pub get
-flutter build apk --release `
-  --dart-define=ENV=production `
-  --dart-define=GOOGLE_MAPS_API_KEY=YOUR_KEY `
-  --dart-define=SENTRY_DSN=https://examplePublicKey@o0.ingest.sentry.io/0
+.\scripts\build-aab-production.ps1 -SentryDsn "https://<key>@<host>/<project>"
 ```
 
-Replace `SENTRY_DSN` with your project DSN from [sentry.io](https://sentry.io). Omit `--dart-define=SENTRY_DSN=...` entirely for local/staging builds — crash reporting stays disabled (no-op).
+The script needs:
 
-APK output: `build/app/outputs/flutter-apk/app-release.apk`
+| What | Where it comes from |
+|---|---|
+| Upload keystore | `android/key.properties` and `android/clicks-release.jks` (gitignored) |
+| Google Maps key | `GOOGLE_MAPS_API_KEY` in `android/local.properties`, or `-MapsKey` |
+| Firebase key (push) | `android/app/google-services.json`, downloaded from Firebase project `clicks-customer`, Android app `com.roya.clicks_user` (gitignored) |
+| Sentry DSN (crash reports) | `-SentryDsn`, or `$env:SENTRY_DSN`, or `SENTRY_DSN=` in `android/local.properties` |
+
+`-CheckOnly` runs the checks without building. Output: `build/app/outputs/bundle/release/app-release.aab`.
+
+### iOS (App Store), on a Mac
+
+```bash
+cd clicks-user
+SENTRY_DSN="https://<key>@<host>/<project>" ./scripts/build-ios-production.sh
+```
+
+The script needs:
+
+| What | Where it comes from |
+|---|---|
+| Firebase key (push) | `ios/Runner/GoogleService-Info.plist` (in the repo) |
+| Push entitlement | `ios/Runner/Runner.entitlements` (in the repo). The App ID `com.roya.clicksUser` must have the Push Notifications capability, and Firebase needs an APNs key. |
+| Google Maps key | `GOOGLE_MAPS_API_KEY` in `ios/Flutter/Secrets.xcconfig` (copy the `.example`) |
+| Sentry DSN | `$SENTRY_DSN` |
+
+`--check-only` runs the checks without building. After archiving, open the archive in Xcode Organizer and read the privacy report before uploading.
+
+### What the dart-defines do
+
+| Define | Without it |
+|---|---|
+| `ENV=production` | A release build refuses to start. |
+| `GOOGLE_MAPS_API_KEY` | Blank map. |
+| `FIREBASE_ANDROID_API_KEY` / `FIREBASE_IOS_API_KEY` | Firebase does not start: no push notifications. |
+| `SENTRY_DSN` | Crash reporting is off. Leave it out only for local and staging builds. |
 
 Production API: `https://clicks-tech-api-production.up.railway.app`
-
-See also: `scripts/build-aab-production.ps1` (add `SENTRY_DSN` to the `--dart-define` list for production).
 
 ## Local development (debug / profile)
 
