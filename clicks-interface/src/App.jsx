@@ -150,6 +150,10 @@ function App() {
       <Route path="/terms-and-conditions" element={<TermsAndConditionsPage />} />
       <Route path="/support" element={<SupportPage />} />
       <Route path="/account-deletion" element={<AccountDeletionPage />} />
+      <Route
+        path="/account-deletion/customer"
+        element={<AccountDeletionPage app="customer" />}
+      />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
