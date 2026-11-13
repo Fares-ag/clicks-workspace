@@ -8,6 +8,7 @@ import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
 import 'package:clicks_user/features/activity/widgets/contact_support_sheet.dart';
+import 'package:clicks_user/features/home/apple_pay.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/skipcash_api.dart';
 import 'package:clicks_user/features/home/skipcash_pay.dart';
@@ -124,6 +125,30 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
     }
   }
 
+  void _onApplePay(ApplePayOutcome outcome) {
+    if (!mounted) return;
+    switch (outcome.result) {
+      case ApplePayResult.paid:
+        _leavePaid();
+      case ApplePayResult.processing:
+        _showError('home.apple_pay_processing'.tr());
+        SessionSync.instance.resync(reason: 'apple_pay', force: true);
+      case ApplePayResult.declined:
+        _showError(
+          (outcome.message?.isNotEmpty ?? false)
+              ? outcome.message!
+              : 'home.payment_failed'.tr(),
+        );
+      case ApplePayResult.unavailable:
+        setState(() {});
+        _showError('home.payment_unavailable'.tr());
+      case ApplePayResult.failed:
+        _showError('home.payment_failed'.tr());
+      case ApplePayResult.cancelled:
+        break;
+    }
+  }
+
   void _leavePaid() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('home.payment_success'.tr())),
@@ -176,6 +201,19 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 ),
               ],
               const Spacer(),
+              // iOS only, and only when the server has it on.
+              if (_total != null)
+                ApplePayJobButton(
+                  jobId: args.jobId,
+                  amount: _total!,
+                  label: 'home.pay_job_title'.tr(),
+                  height: 50.h,
+                  enabled: !_paying,
+                  onBusyChanged: (busy) {
+                    if (mounted) setState(() => _paying = busy);
+                  },
+                  onOutcome: _onApplePay,
+                ),
               // Card payment switched off on the server: cash and support only.
               if (PublicConfig.cardPayments) ...[
                 SizedBox(

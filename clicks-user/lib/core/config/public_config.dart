@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/dio_helper.dart';
 import '../helper/cache_helper.dart';
 import 'app_config.dart';
+import 'apple_pay_setup.dart';
 
 /// Runtime config served by the API at `GET /api/config/public` (WS-I 2).
 ///
@@ -31,6 +32,10 @@ class PublicConfig {
   /// offer cash only instead of a "Pay now" button that cannot work. True
   /// until the server says otherwise.
   static bool cardPayments = true;
+
+  /// Apple Pay settings from the server, or null when Apple Pay is off
+  /// (the default). Only used on iOS.
+  static ApplePaySetup? applePay;
   static bool loaded = false;
 
   /// The ONE support number every "Call us" button uses (scenario 41).
@@ -108,6 +113,9 @@ class PublicConfig {
       if (flags is Map && flags['skipcash'] is bool) {
         cardPayments = flags['skipcash'] as bool;
       }
+      applePay = (flags is Map && flags['apple_pay'] == true)
+          ? ApplePaySetup.fromJson(data['apple_pay'])
+          : null;
       loaded = true;
       return true;
     } catch (_) {

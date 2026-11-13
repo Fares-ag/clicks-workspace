@@ -13,6 +13,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'apple_pay.dart';
 import 'job_price.dart';
 import 'rating_bottom_sheet.dart';
 import 'skipcash_api.dart';
@@ -188,6 +189,33 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
     }
   }
 
+  /// Result of the Apple Pay button (the charge itself runs in the button).
+  void _onApplePay(ApplePayOutcome outcome) {
+    if (!mounted) return;
+    switch (outcome.result) {
+      case ApplePayResult.paid:
+        setState(() => _paid = true);
+        AppSnackBars.successSnackBar('home.payment_received_in_job'.tr());
+      case ApplePayResult.processing:
+        // Sent but not confirmed yet: the resync (and the webhook) settle it.
+        AppSnackBars.successSnackBar('home.apple_pay_processing'.tr());
+        SessionSync.instance.resync(reason: 'apple_pay', force: true);
+      case ApplePayResult.declined:
+        AppSnackBars.errorSnackBar(
+          (outcome.message?.isNotEmpty ?? false)
+              ? outcome.message!
+              : 'home.payment_failed'.tr(),
+        );
+      case ApplePayResult.unavailable:
+        setState(() {});
+        AppSnackBars.errorSnackBar('home.payment_unavailable'.tr());
+      case ApplePayResult.failed:
+        AppSnackBars.errorSnackBar('home.payment_failed'.tr());
+      case ApplePayResult.cancelled:
+        break;
+    }
+  }
+
   Future<void> _payCash() async {
     if (_paying || _paid || args.jobId.isEmpty) return;
     setState(() => _paying = true);
@@ -353,6 +381,18 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           ),
                         )
                       else ...[
+                        // iOS only, and only when the server has it on.
+                        if (_total != null)
+                          ApplePayJobButton(
+                            jobId: args.jobId,
+                            amount: _total!,
+                            label: 'home.pay_job_title'.tr(),
+                            enabled: !_paying,
+                            onBusyChanged: (busy) {
+                              if (mounted) setState(() => _paying = busy);
+                            },
+                            onOutcome: _onApplePay,
+                          ),
                         if (PublicConfig.cardPayments) ...[
                         SizedBox(
                           height: 52,
