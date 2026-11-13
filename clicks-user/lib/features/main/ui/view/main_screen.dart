@@ -212,7 +212,14 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        body: BlocBuilder<HomeCubit, HomeState>(
+        body: BlocConsumer<HomeCubit, HomeState>(
+          // Opening the Activity tab shows the current history, not the list
+          // fetched when the app started.
+          listenWhen: (prev, curr) =>
+              curr is ChangeBottomNavIndexHomeState &&
+              curr.index == 1 &&
+              !(prev is ChangeBottomNavIndexHomeState && prev.index == 1),
+          listener: (context, state) => _activityCubit.refresh(),
           buildWhen: (prev, curr) =>
               prev.runtimeType != curr.runtimeType ||
               (prev is ChangeBottomNavIndexHomeState &&

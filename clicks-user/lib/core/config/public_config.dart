@@ -25,6 +25,12 @@ class PublicConfig {
   static String? _minVersion;
   static String? _storeUrl;
   static bool? publicSos;
+
+  /// False when the server has card payment (SkipCash) switched off, or has
+  /// just refused a card checkout as disabled: the payment screens then
+  /// offer cash only instead of a "Pay now" button that cannot work. True
+  /// until the server says otherwise.
+  static bool cardPayments = true;
   static bool loaded = false;
 
   /// The ONE support number every "Call us" button uses (scenario 41).
@@ -98,6 +104,9 @@ class PublicConfig {
       final flags = data['flags'];
       if (flags is Map && flags['public_sos'] is bool) {
         publicSos = flags['public_sos'] as bool;
+      }
+      if (flags is Map && flags['skipcash'] is bool) {
+        cardPayments = flags['skipcash'] as bool;
       }
       loaded = true;
       return true;

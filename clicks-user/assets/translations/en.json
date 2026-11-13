@@ -18,6 +18,7 @@
     "cancel_free": "Cancel request (free)",
     "job_cancelled": "Your request was cancelled",
     "upcoming_booking_title": "Upcoming booking",
+    "overdue_booking_title": "Booking past its time",
     "upcoming_booking_body": "{service} · {when}",
     "request_finished": "This request has been closed"
   },
@@ -153,6 +154,7 @@
     "skip_vehicle": "Skip vehicle",
     "payment_needed_title": "Payment needed",
     "payment_needed_body": "A previous job is still unpaid. New SOS and bookings stay on hold until this is settled. Pay by card now, choose cash, or contact support if you need help.",
+    "payment_needed_body_cash": "A previous job is still unpaid. New SOS and bookings stay on hold until this is settled. Choose cash, or contact support if you need help.",
     "live_job_active": "You already have an active job. Finish or cancel it before booking again.",
     "live_job_vehicle_active": "This vehicle already has an active job. Pick another car or use Skip vehicle for SOS.",
     "vehicle_on_active_job": "On an active job",
@@ -180,6 +182,7 @@
     "opening_checkout": "Opening secure checkout…",
     "pay_job_title": "Pay for this job",
     "pay_job_body": "Pay by card now, or pay the technician in cash so they can complete the job.",
+    "pay_job_body_cash": "Pay the technician in cash so they can complete the job.",
     "payment_received_in_job": "Payment received.",
     "pay_cash": "Pay cash to the technician",
     "pay_cash_hold": "I will pay cash",

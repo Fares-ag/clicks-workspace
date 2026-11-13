@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
@@ -103,8 +106,35 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
 
   late final EventScope _scope = EventScope(jobId: args.jobId);
 
+  /// Safety net for a missed socket event. This screen used to rely on the
+  /// socket alone, so a customer whose socket was down (or never opened)
+  /// stayed on "Job is in Progress" after the technician had been paid and
+  /// had completed the job. The resync only navigates when the session says
+  /// this is no longer the right screen.
+  static const Duration _resyncEvery = Duration(seconds: 15);
+  Timer? _resyncTimer;
+  StreamSubscription<Map<String, dynamic>>? _sessionSub;
+
+  /// A resync that keeps this screen still carries news: the technician may
+  /// have confirmed the payment while the socket was away.
+  void _applySession(Map<String, dynamic> session) {
+    final job = session['live_job'] ?? session['active_job'];
+    if (job is! Map) return;
+    final id = job['_id']?.toString() ?? job['id']?.toString() ?? '';
+    if (id != args.jobId) return;
+    final paid = _paid || job['payment_status']?.toString() == 'paid';
+    final cash = _cashChosen || job['payment_method']?.toString() == 'cash';
+    if (!mounted || (paid == _paid && cash == _cashChosen)) return;
+    setState(() {
+      _paid = paid;
+      _cashChosen = cash;
+    });
+  }
+
   @override
   void dispose() {
+    _resyncTimer?.cancel();
+    _sessionSub?.cancel();
     ActiveSessionScreen.leave(Routes.jobInProgress, args.jobId);
     super.dispose();
   }
@@ -121,6 +151,11 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
     _cashChosen = args.paymentMethod?.toString() == 'cash';
     _total = args.price;
     _refreshTotal();
+    _sessionSub = SessionSync.instance.updates.listen(_applySession);
+    _resyncTimer = Timer.periodic(_resyncEvery, (_) {
+      if (!mounted) return;
+      SessionSync.instance.resync(reason: 'in_progress:poll');
+    });
   }
 
   /// The server's total (base + repairs − membership) is what SkipCash charges.
@@ -142,6 +177,9 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
         setState(() => _paid = true);
         AppSnackBars.successSnackBar('home.payment_received_in_job'.tr());
       case SkipcashPayResult.unavailable:
+        // SkipcashPay cleared PublicConfig.cardPayments if the server has
+        // card payment off; rebuild so the button goes.
+        setState(() {});
         AppSnackBars.errorSnackBar('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         AppSnackBars.errorSnackBar('home.payment_failed'.tr());
@@ -283,7 +321,10 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'home.pay_job_body'.tr(),
+                        (PublicConfig.cardPayments
+                                ? 'home.pay_job_body'
+                                : 'home.pay_job_body_cash')
+                            .tr(),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -312,6 +353,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           ),
                         )
                       else ...[
+                        if (PublicConfig.cardPayments) ...[
                         SizedBox(
                           height: 52,
                           child: ElevatedButton(
@@ -344,6 +386,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
+                        ],
                         SizedBox(
                           height: 52,
                           child: OutlinedButton(
