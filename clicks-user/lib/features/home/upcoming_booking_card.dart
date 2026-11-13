@@ -25,6 +25,10 @@ class UpcomingBookingCard extends StatelessWidget {
     final service = booking['service_type']?.toString() ?? '';
     final whenLabel =
         when == null ? '' : DateFormat('EEE, MMM d · h:mm a').format(when);
+    // A booking whose time has passed without a technician is not "upcoming":
+    // say so, and let the customer open it to cancel or call.
+    final overdue = booking['overdue'] == true ||
+        (when != null && when.isBefore(DateTime.now()));
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 4.h),
@@ -45,7 +49,10 @@ class UpcomingBookingCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
             child: Row(
               children: [
-                Icon(Icons.event_available_outlined,
+                Icon(
+                    overdue
+                        ? Icons.event_busy_outlined
+                        : Icons.event_available_outlined,
                     color: ColorsManager.mainColor, size: 26.sp),
                 SizedBox(width: 12.w),
                 Expanded(
@@ -53,7 +60,10 @@ class UpcomingBookingCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'dispatch.upcoming_booking_title'.tr(),
+                        (overdue
+                                ? 'dispatch.overdue_booking_title'
+                                : 'dispatch.upcoming_booking_title')
+                            .tr(),
                         style: TextStyles.font14Medium.copyWith(
                           fontWeight: FontWeight.w700,
                         ),

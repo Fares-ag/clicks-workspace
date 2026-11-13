@@ -1,5 +1,6 @@
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -87,6 +88,9 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
       case SkipcashPayResult.paid:
         _leavePaid();
       case SkipcashPayResult.unavailable:
+        // SkipcashPay cleared PublicConfig.cardPayments if the server has
+        // card payment off; rebuild so the button goes.
+        setState(() {});
         _showError('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         _showError('home.payment_failed'.tr());
@@ -150,7 +154,10 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
               ),
               SizedBox(height: 12.h),
               Text(
-                'home.payment_needed_body'.tr(),
+                (PublicConfig.cardPayments
+                        ? 'home.payment_needed_body'
+                        : 'home.payment_needed_body_cash')
+                    .tr(),
                 style: TextStyles.font14RegularGrey,
               ),
               if (args.jobReference.isNotEmpty) ...[
@@ -169,27 +176,30 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 ),
               ],
               const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                height: 50.h,
-                child: FilledButton(
-                  onPressed: _paying ? null : _payNow,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: ColorsManager.mainColor,
+              // Card payment switched off on the server: cash and support only.
+              if (PublicConfig.cardPayments) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 50.h,
+                  child: FilledButton(
+                    onPressed: _paying ? null : _payNow,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ColorsManager.mainColor,
+                    ),
+                    child: _paying
+                        ? SizedBox(
+                            width: 20.w,
+                            height: 20.w,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text('home.pay_now'.tr()),
                   ),
-                  child: _paying
-                      ? SizedBox(
-                          width: 20.w,
-                          height: 20.w,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text('home.pay_now'.tr()),
                 ),
-              ),
-              SizedBox(height: 12.h),
+                SizedBox(height: 12.h),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 50.h,

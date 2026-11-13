@@ -56,7 +56,7 @@ class AuthSession {
 
   static Completer<bool>? _inFlight;
 
-  static DateTime? tokenExpiry(String? token) {
+  static Map<String, dynamic>? _tokenPayload(String? token) {
     if (token == null || token.isEmpty) return null;
     final parts = token.split('.');
     if (parts.length != 3) return null;
@@ -64,12 +64,27 @@ class AuthSession {
       final payload = jsonDecode(
         utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
       );
-      final exp = payload is Map ? payload['exp'] : null;
-      if (exp is num) {
-        return DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
-      }
-    } catch (_) {}
+      return payload is Map ? Map<String, dynamic>.from(payload) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static DateTime? tokenExpiry(String? token) {
+    final exp = _tokenPayload(token)?['exp'];
+    if (exp is num) {
+      return DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
+    }
     return null;
+  }
+
+  /// The customer id the server signed into the token (`id` claim). The
+  /// socket server takes identity from the token itself; the app uses this
+  /// only to open the socket before the profile has loaded.
+  static String? tokenUserId(String? token) {
+    final id = _tokenPayload(token)?['id'];
+    final value = id?.toString().trim();
+    return (value == null || value.isEmpty) ? null : value;
   }
 
   static bool get _needsRefresh {

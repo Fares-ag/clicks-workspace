@@ -12,6 +12,19 @@ const { computeJobPricing } = require("./jobPricing");
  */
 const SCHEDULED_ACTIVE_WINDOW_MS = 60 * 60 * 1000;
 
+/**
+ * A scheduled booking still unassigned this long after its slot stops being
+ * the customer's "active session". It stays open (pending) for dispatch and is
+ * still listed in upcoming_bookings, flagged `overdue`, so the customer can
+ * open it and cancel. Without this a booking dispatch never picked up took
+ * over the app on every launch and resync, for weeks, and hid the rating
+ * prompt of jobs completed since.
+ */
+const SCHEDULED_OVERDUE_GRACE_MS = (() => {
+  const n = Number(process.env.SCHEDULED_OVERDUE_GRACE_MS);
+  return Number.isFinite(n) && n >= 0 ? n : 6 * 60 * 60 * 1000;
+})();
+
 const TERMINAL_JOB_STATUSES = ["completed", "cancelled"];
 
 const SESSION_JOB_POPULATE = [
@@ -93,6 +106,15 @@ function isFarFutureScheduled(sr, now = Date.now()) {
   return new Date(sr.scheduled_for).getTime() - now > SCHEDULED_ACTIVE_WINDOW_MS;
 }
 
+function isOverdueScheduled(sr, now = Date.now()) {
+  if (!sr || !sr.scheduled_for) return false;
+  if (sr.timing !== "scheduled") return false;
+  // Only a booking nobody has turned into a job: once a job exists, the job
+  // drives the session.
+  if (sr.status !== "pending" || sr.job_id) return false;
+  return now - new Date(sr.scheduled_for).getTime() > SCHEDULED_OVERDUE_GRACE_MS;
+}
+
 /**
  * Open (pending/assigned) requests whose linked job is NOT finished.
  * A request whose job already completed or was cancelled is healed to the
@@ -137,27 +159,36 @@ async function openServiceRequests(customerId, { limit = 20 } = {}) {
 
 /**
  * The request that should drive the session: immediate requests, and
- * scheduled ones only from SCHEDULED_ACTIVE_WINDOW_MS before their slot.
+ * scheduled ones from SCHEDULED_ACTIVE_WINDOW_MS before their slot until
+ * SCHEDULED_OVERDUE_GRACE_MS after it.
  */
 async function findActiveServiceRequest(customerId) {
   if (!customerId) return null;
   const open = await openServiceRequests(customerId);
   const now = Date.now();
-  return open.find((sr) => !isFarFutureScheduled(sr, now)) || null;
+  return (
+    open.find((sr) => !isFarFutureScheduled(sr, now) && !isOverdueScheduled(sr, now)) || null
+  );
 }
 
 /** Scheduled bookings that are still open (for Home / Activity / dispatch). */
 async function upcomingBookingsForCustomer(customerId) {
   if (!customerId) return [];
   const open = await openServiceRequests(customerId);
+  const now = Date.now();
   return open
     .filter((sr) => sr.timing === "scheduled")
+    .map((sr) => ({
+      ...(typeof sr.toObject === "function" ? sr.toObject() : sr),
+      overdue: isOverdueScheduled(sr, now),
+    }))
     .sort(
+      // Real upcoming bookings first (soonest first), overdue ones after.
       (a, b) =>
+        Number(a.overdue) - Number(b.overdue) ||
         new Date(a.scheduled_for || 0).getTime() -
-        new Date(b.scheduled_for || 0).getTime()
-    )
-    .map((sr) => (typeof sr.toObject === "function" ? sr.toObject() : sr));
+          new Date(b.scheduled_for || 0).getTime()
+    );
 }
 
 function liveJobVehicleId(job) {
@@ -402,6 +433,8 @@ async function buildCustomerSession({ customerId } = {}) {
 
 module.exports = {
   SCHEDULED_ACTIVE_WINDOW_MS,
+  SCHEDULED_OVERDUE_GRACE_MS,
+  isOverdueScheduled,
   findUnpaidJob,
   findLiveJob,
   liveJobFilter,

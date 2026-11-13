@@ -172,8 +172,17 @@ class SettingsScreen extends StatelessWidget {
                             // longer be posted back onto the account we are
                             // leaving. Without this the next account signing
                             // in here inherits this account's pushes.
-                            await FCMNotificationService.instance
-                                .deleteToken();
+                            // Guarded and bounded, like every other sign-out
+                            // path: when Firebase is not initialised (push
+                            // not set up on this build) merely reaching the
+                            // push service throws, and an uncaught error here
+                            // left the customer on Settings with the session
+                            // already gone.
+                            try {
+                              await FCMNotificationService.instance
+                                  .deleteToken()
+                                  .timeout(const Duration(seconds: 3));
+                            } catch (_) {}
 
                             if (context.mounted) {
                               AppSnackBars.successSnackBar(

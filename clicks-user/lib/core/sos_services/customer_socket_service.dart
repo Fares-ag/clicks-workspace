@@ -8,6 +8,7 @@ import '../api/dio_helper.dart';
 import '../config/app_config.dart';
 import '../helper/cache_helper.dart';
 import '../monitoring/sentry_config.dart';
+import 'once_per_connection.dart';
 
 void _log(String msg) {
   if (kDebugMode) {
@@ -54,6 +55,8 @@ class CustomerSocketService {
   final StreamController<void> _reconnects = StreamController<void>.broadcast();
   Stream<void> get reconnects => _reconnects.stream;
   bool _connectedOnce = false;
+  final OncePerConnection _registerOnce = OncePerConnection();
+  final OncePerConnection _reconnectSignalOnce = OncePerConnection();
 
   bool get isConnected => _socket?.connected ?? false;
 
@@ -69,6 +72,8 @@ class CustomerSocketService {
     _authRetries = 0;
 
     _socket?.dispose();
+    _registerOnce.reset();
+    _reconnectSignalOnce.reset();
     _socket = sio.io(
       '${AppConfig.socketUrl}/customer',
       sio.OptionBuilder()
@@ -92,10 +97,14 @@ class CustomerSocketService {
     _socket!.onConnect((_) {
       _log('✅ Customer WebSocket Connected');
       _authRetries = 0;
-      _socket!.emit('register');
+      // onConnect and onReconnect both fire for one reconnect: register and
+      // signal once per connection (keyed by socket id), not twice.
+      if (_registerOnce.first(_socket!.id)) _socket!.emit('register');
       // A rebuilt socket (reconnect() / token refresh) connects with
       // onConnect, not onReconnect — both mean events may have been missed.
-      if (_connectedOnce) _reconnects.add(null);
+      if (_connectedOnce && _reconnectSignalOnce.first(_socket!.id)) {
+        _reconnects.add(null);
+      }
       _connectedOnce = true;
     });
 
@@ -124,8 +133,8 @@ class CustomerSocketService {
     _socket!.on('accountInactive', (_) => _handleAccountInactive());
     _socket!.onReconnect((_) {
       _log('🔄 Customer WebSocket reconnected');
-      _socket!.emit('register');
-      _reconnects.add(null);
+      if (_registerOnce.first(_socket!.id)) _socket!.emit('register');
+      if (_reconnectSignalOnce.first(_socket!.id)) _reconnects.add(null);
     });
 
     _setupEventListeners();
