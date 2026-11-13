@@ -160,6 +160,86 @@ describe("scheduled window (scenario 55)", () => {
   });
 });
 
+describe("overdue bookings stop taking over the app (QA 2026-11-13)", () => {
+  const scheduledSr = (customer, hoursFromNow, extra = {}) =>
+    ServiceRequest.create({
+      customer_id: customer._id,
+      service_type: "Oil Change",
+      timing: "scheduled",
+      scheduled_for: slot(hoursFromNow),
+      location: { type: "Point", coordinates: [JOB_LNG, JOB_LAT] },
+      status: "pending",
+      ...extra,
+    });
+  const sessionOf = (customer) =>
+    request(techApp).get("/api/jobs/customer/session").set(bearer(customerToken(customer._id)));
+
+  test("a booking 2 days past its slot is not the active session, but is still listed as overdue", async () => {
+    const customer = await seedCustomer();
+    const sr = await scheduledSr(customer, -48);
+
+    const session = await sessionOf(customer);
+    expect(session.body.active_service_request).toBeNull();
+    expect(session.body.session_kind).toBeNull();
+    expect(session.body.has_active_session).toBe(false);
+    expect(String(session.body.upcoming_booking._id)).toBe(String(sr._id));
+    expect(session.body.upcoming_booking.overdue).toBe(true);
+    // It stays open for dispatch: nothing is cancelled on the customer's behalf.
+    expect((await ServiceRequest.findById(sr._id)).status).toBe("pending");
+
+    const active = await request(techApp)
+      .get("/api/service-requests/active")
+      .set(bearer(customerToken(customer._id)));
+    expect(active.body.has_active_service_request).toBe(false);
+  });
+
+  test("a booking 1 hour late is still the active session (dispatch may be running late)", async () => {
+    const customer = await seedCustomer();
+    const sr = await scheduledSr(customer, -1);
+    const session = await sessionOf(customer);
+    expect(String(session.body.active_service_request._id)).toBe(String(sr._id));
+    expect(session.body.session_kind).toBe("scheduled");
+  });
+
+  test("a real upcoming booking is shown before an overdue one", async () => {
+    const customer = await seedCustomer();
+    await scheduledSr(customer, -72);
+    const next = await scheduledSr(customer, 72);
+    const session = await sessionOf(customer);
+    expect(String(session.body.upcoming_booking._id)).toBe(String(next._id));
+    expect(session.body.upcoming_booking.overdue).toBe(false);
+    expect(session.body.upcoming_bookings.map((b) => b.overdue)).toEqual([false, true]);
+  });
+
+  test("the rating prompt of a job completed since is no longer hidden behind the old booking", async () => {
+    const customer = await seedCustomer();
+    await scheduledSr(customer, -48);
+    const job = await seedCustomerJob({ customer, jobStatus: "completed" });
+    await Job.updateOne(
+      { _id: job._id },
+      { $set: { payment_status: "paid", completed_at: new Date() } }
+    );
+    const session = await sessionOf(customer);
+    expect(session.body.session_kind).toBeNull();
+    expect(String(session.body.rating_prompt_job?._id)).toBe(String(job._id));
+  });
+
+  test("an overdue immediate request is unaffected (only scheduled bookings expire from the session)", async () => {
+    const customer = await seedCustomer();
+    const sr = await ServiceRequest.create({
+      customer_id: customer._id,
+      service_type: "Battery Change",
+      timing: "immediate",
+      location: { type: "Point", coordinates: [JOB_LNG, JOB_LAT] },
+      status: "pending",
+      createdAt: slot(-48),
+    });
+    const session = await sessionOf(customer);
+    expect(String(session.body.active_service_request._id)).toBe(String(sr._id));
+    expect(session.body.session_kind).toBe("service_request");
+  });
+});
+
 describe("dedupe (scenario 53)", () => {
   test("same client_request_id twice -> one request, one Lead", async () => {
     await seedSource("App");
