@@ -1,5 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
-import '../../../../../../core/components/app_text_field.dart';
+import '../../../../../../core/components/phone_number_field.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -98,12 +98,11 @@ class ForgetPasswordStepOneView extends StatelessWidget {
         ),
         SizedBox(height: 16.h),
 
-        AppTextFormField(
-          hintText: 'auth.phone_prefix'.tr(),
-          type: AppTextFieldType.phone,
+        PhoneNumberField(
           isDefaultValidation: false,
           maxChar: 16,
           controller: context.read<ForgetPasswordCubit>().phoneController,
+          dialCode: context.read<ForgetPasswordCubit>().dialCode,
           onChanged: (value) {
             context.read<ForgetPasswordCubit>().validateStepOne();
           },

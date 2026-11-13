@@ -5,7 +5,8 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/helper/booking_errors.dart';
 import '../../../../../../core/helper/password_validator.dart';
 import '../../../../../../core/helper/validation_helper.dart';
-import '../../../../../../features/auth/register/logic/services/phone_validation_service.dart';
+import '../../../../../../core/config/public_config.dart';
+import '../../../../../../core/helper/phone_number.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
 
@@ -40,15 +41,10 @@ class RegisterCubit extends Cubit<RegisterState> {
     emit(ShowOTPViewRegisterSteps(showOTPView));
   }
 
-  String _normalizedPhone() {
-    final raw = phoneController.text.trim().replaceAll(RegExp(r'[\s-]'), '');
-    final digits = raw.replaceAll(RegExp(r'\D'), '');
-    if (RegExp(r'^\d{8}$').hasMatch(digits)) return '+974$digits';
-    if (raw.isNotEmpty && !raw.startsWith('+') && RegExp(r'^\d+$').hasMatch(raw)) {
-      return '+$raw';
-    }
-    return raw;
-  }
+  /// Country picked beside the phone field.
+  final dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
+
+  String _normalizedPhone() => composePhone(phoneController.text, dialCode.value);
 
   void validateStepOne() {
     emit(StartValidationsRegisterSteps());
@@ -61,17 +57,9 @@ class RegisterCubit extends Cubit<RegisterState> {
       return;
     }
 
-    // Prefer 8-digit local Qatar; otherwise validate remaining digits.
-    // Only strip the 974 country code when the total is exactly 11 digits
-    // (3 country code + 8 local). Guards against incorrectly stripping
-    // numbers that merely happen to start with 974 in the local part.
-    final digits = phoneNumber.replaceAll(RegExp(r'[^\d]'), '');
-    final subscriber = digits.length == 8
-        ? digits
-        : (digits.startsWith('974') && digits.length == 11
-            ? digits.substring(3)
-            : digits);
-    stepOneValid = PhoneValidationService.validateSubscriberNumber(subscriber);
+    // A full international number for the picked country; Qatar numbers
+    // must be 8 digits. Which countries are allowed is the server's call.
+    stepOneValid = isValidPhone(_normalizedPhone());
     emit(EndValidationsRegisterSteps());
   }
 

@@ -8,8 +8,11 @@
 const express = require("express");
 const { getLaunchFlags } = require("../utils/featureFlags");
 const { minAppVersions, storeUrls } = require("../utils/appVersion");
-const { QATAR_BOUNDS } = require("../../../clicks-shared/utils/qatarCoverage");
-const { otpAllowedPrefixes } = require("../../../clicks-shared/utils/phone");
+const { DIAL_CODES } = require("../../../clicks-shared/utils/countries");
+const {
+  getPhonePolicy,
+  getServiceAreas,
+} = require("../../../clicks-shared/services/opsSettings");
 
 const router = express.Router();
 
@@ -25,8 +28,26 @@ async function supportPhone() {
   }
 }
 
+/**
+ * The countries whose numbers customers may use, for the app's country
+ * picker. mode "all" sends the whole catalog.
+ */
+function phoneCountriesPayload(policy) {
+  const countries =
+    policy.mode === "all"
+      ? DIAL_CODES
+      : policy.codes.map(
+          (code) => DIAL_CODES.find((c) => c.dial_code === code) || { dial_code: code, iso: "", name: code }
+        );
+  return { mode: policy.mode, countries };
+}
+
 async function buildPublicConfig() {
   const flags = getLaunchFlags();
+  const [policy, areas] = await Promise.all([getPhonePolicy(), getServiceAreas()]);
+  // Older app builds read coverage.{country,bounds}: give them the first area
+  // with SOS on (Qatar unless the admin changed it).
+  const primary = areas.find((a) => a.sos) || areas[0];
   return {
     flags: {
       public_sos: flags.publicSos,
@@ -41,10 +62,13 @@ async function buildPublicConfig() {
     // Dispatch is staffed 24/7 (decision, 7 Nov 2026).
     dispatch_hours: "24/7",
     coverage: {
-      country: "QA",
-      bounds: QATAR_BOUNDS,
+      country: primary?.country || "QA",
+      bounds: primary?.bounds || null,
     },
-    otp_allowed_prefixes: otpAllowedPrefixes(),
+    service_areas: areas,
+    phone_countries: phoneCountriesPayload(policy),
+    // Older app builds: "+" means any country.
+    otp_allowed_prefixes: policy.mode === "all" ? ["+"] : policy.codes,
     server_time: new Date().toISOString(),
   };
 }

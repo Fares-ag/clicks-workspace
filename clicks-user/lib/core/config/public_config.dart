@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/dio_helper.dart';
 import '../helper/cache_helper.dart';
+import '../helper/phone_number.dart';
 import 'app_config.dart';
 
 /// Runtime config served by the API at `GET /api/config/public` (WS-I 2).
@@ -31,6 +32,30 @@ class PublicConfig {
   /// offer cash only instead of a "Pay now" button that cannot work. True
   /// until the server says otherwise.
   static bool cardPayments = true;
+
+  static const String _dialCodeCacheKey = 'last_phone_dial_code';
+
+  /// Countries whose phone numbers customers may use, as allowed by the
+  /// server (Admin > App Settings). Qatar only until the server says more.
+  static List<PhoneCountry> phoneCountries = const [PhoneCountry.qatar];
+
+  /// The code to preselect: the one this customer used last when it is still
+  /// allowed, else the first allowed country.
+  static String get defaultDialCode {
+    try {
+      final cached = CacheHelper.get(_dialCodeCacheKey);
+      if (cached is String && phoneCountries.any((c) => c.dialCode == cached)) {
+        return cached;
+      }
+    } catch (_) {}
+    return phoneCountries.isNotEmpty ? phoneCountries.first.dialCode : PhoneCountry.qatar.dialCode;
+  }
+
+  static void rememberDialCode(String dialCode) {
+    try {
+      CacheHelper.save(_dialCodeCacheKey, dialCode);
+    } catch (_) {}
+  }
   static bool loaded = false;
 
   /// The ONE support number every "Call us" button uses (scenario 41).
@@ -101,6 +126,14 @@ class PublicConfig {
       if (min is Map) _minVersion = min[platform]?.toString();
       final store = data['store_url'];
       if (store is Map) _storeUrl = store[platform]?.toString();
+      final phones = data['phone_countries'];
+      if (phones is Map && phones['countries'] is List) {
+        final parsed = (phones['countries'] as List)
+            .map(PhoneCountry.fromJson)
+            .whereType<PhoneCountry>()
+            .toList();
+        if (parsed.isNotEmpty) phoneCountries = parsed;
+      }
       final flags = data['flags'];
       if (flags is Map && flags['public_sos'] is bool) {
         publicSos = flags['public_sos'] as bool;

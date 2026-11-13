@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
-import '../../../../../../core/components/app_text_field.dart';
+import '../../../../../../core/components/phone_number_field.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import '../../../../../../features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:flutter/material.dart';
@@ -31,12 +31,11 @@ class RegisterStepOneView extends StatelessWidget {
         ),
         SizedBox(height: 16.h),
 
-        AppTextFormField(
-          hintText: 'auth.phone_prefix'.tr(),
-          type: AppTextFieldType.phone,
+        PhoneNumberField(
           isDefaultValidation: false,
           maxChar: 16,
           controller: context.read<RegisterCubit>().phoneController,
+          dialCode: context.read<RegisterCubit>().dialCode,
           onChanged: (value) {
             context.read<RegisterCubit>().validateStepOne();
           },

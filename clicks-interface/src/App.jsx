@@ -56,6 +56,7 @@ const FinanceUsers = lazyPage(() => import("./pages/FinanceUsers/FinanceUsers.js
 const Refunds = lazyPage(() => import("./pages/Payments/Refunds.jsx"));
 const MembershipPlans = lazyPage(() => import("./pages/Memberships/MembershipPlans.jsx"));
 const CustomerMemberships = lazyPage(() => import("./pages/Memberships/CustomerMemberships.jsx"));
+const AppSettings = lazyPage(() => import("./pages/AppSettings/AppSettings.jsx"));
 const PaymentLedger = lazyPage(() => import("./pages/Payments/PaymentLedger.jsx"));
 const FailedEvents = lazyPage(() => import("./pages/Payments/FailedEvents.jsx"));
 const Partners = lazyPage(() => import("./pages/PartnerManagement/Partners.jsx"));
@@ -125,6 +126,7 @@ function App() {
         <Route path="/membership-plans" element={<MembershipPlans />} />
         <Route path="/customer-memberships" element={<CustomerMemberships />} />
         <Route path="/refunds" element={<Refunds />} />
+        <Route path="/app-settings" element={<AppSettings />} />
         <Route path="/payment-ledger" element={<PaymentLedger />} />
         <Route path="/failed-events" element={<FailedEvents />} />
         <Route path="/partners" element={<Partners />} />

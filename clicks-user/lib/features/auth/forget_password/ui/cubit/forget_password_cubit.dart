@@ -7,7 +7,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/helper/password_validator.dart';
-import '../../../register/logic/services/phone_validation_service.dart';
+import '../../../../../core/config/public_config.dart';
+import '../../../../../core/helper/phone_number.dart';
 
 part 'forget_password_state.dart';
 
@@ -36,15 +37,10 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
   bool stepOneValid = false;
   bool showOTPView = false;
 
-  String get _phone {
-    final raw = phoneController.text.trim().replaceAll(RegExp(r'[\s-]'), '');
-    final digits = raw.replaceAll(RegExp(r'\D'), '');
-    if (RegExp(r'^\d{8}$').hasMatch(digits)) return '+974$digits';
-    if (raw.isNotEmpty && !raw.startsWith('+') && RegExp(r'^\d+$').hasMatch(raw)) {
-      return '+$raw';
-    }
-    return raw;
-  }
+  /// Country picked beside the phone field.
+  final dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
+
+  String get _phone => composePhone(phoneController.text, dialCode.value);
 
   void changeOTPview() {
     showOTPView = !showOTPView;
@@ -59,16 +55,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       emit(EndValidationsForgetPasswordSteps());
       return;
     }
-    final digits = phoneNumber.replaceAll(RegExp(r'[^\d]'), '');
-    // Only strip the 974 country code when the total is exactly 11 digits
-    // (3 country code + 8 local). Guards against incorrectly stripping
-    // numbers that merely happen to start with 974 in the local part.
-    final subscriber = digits.length == 8
-        ? digits
-        : (digits.startsWith('974') && digits.length == 11
-            ? digits.substring(3)
-            : digits);
-    stepOneValid = PhoneValidationService.validateSubscriberNumber(subscriber);
+    stepOneValid = isValidPhone(phoneNumber);
     emit(EndValidationsForgetPasswordSteps());
   }
 

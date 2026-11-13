@@ -7,6 +7,7 @@ import '../../../../../core/api/auth_session.dart';
 import '../../../../../core/api/dio_helper.dart';
 import '../../../../../core/api/end_points.dart';
 import '../../../../../core/helper/booking_errors.dart';
+import '../../../../../core/helper/phone_number.dart';
 import '../../../../../core/services/fcm_notification_service.dart';
 
 part 'login_state.dart';
@@ -21,28 +22,15 @@ void _log(String msg) {
 class LoginCubit extends Cubit<LoginState> {
   LoginCubit() : super(LoginInitial());
 
-  String _normalizePhone(String raw) {
-    var phone = raw.trim().replaceAll(RegExp(r'[\s-]'), '');
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-    // 8-digit local Qatar number → +974XXXXXXXX
-    if (RegExp(r'^\d{8}$').hasMatch(digits)) {
-      return '+974$digits';
-    }
-    if (phone.isNotEmpty &&
-        !phone.startsWith('+') &&
-        RegExp(r'^\d+$').hasMatch(phone)) {
-      phone = '+$phone';
-    }
-    return phone;
-  }
-
-  void login(String phone, String pass) async {
+  /// [phone] is what the customer typed; [dialCode] the country picked
+  /// beside the field (Qatar when there is no picker).
+  void login(String phone, String pass, {String dialCode = '+974'}) async {
     emit(LoginLoading());
     try {
       var response = await DioHelper.postData(
         url: EndPoints.login,
         auth: false,
-        data: {"phone_number": _normalizePhone(phone), "password": pass},
+        data: {"phone_number": composePhone(phone, dialCode), "password": pass},
       );
 
       if (response.statusCode == 200) {

@@ -27,6 +27,8 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/technician-logs",
   "/data-analysis",
   // Refund approvals, the SkipCash ledger and outbox replay move money.
+  // Who can sign up and where SOS is offered.
+  "/app-settings",
   "/refunds",
   "/payment-ledger",
   "/failed-events",

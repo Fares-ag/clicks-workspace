@@ -80,6 +80,11 @@ const navItems = [
     to: "/customer-memberships",
   },
   {
+    label: "App Settings",
+    icon: "/icons/configurator.svg",
+    to: "/app-settings",
+  },
+  {
     label: "Refunds",
     icon: "/icons/earnings-chart.svg",
     to: "/refunds",
