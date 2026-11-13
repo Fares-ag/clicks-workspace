@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../features/welcome/logic/services/welcome_service.dart';
 import '../helper/booking_errors.dart';
 import '../monitoring/sentry_config.dart';
+import '../services/notification_permission.dart';
 import 'customer_socket_service.dart';
 import 'sos_support_contact.dart';
 
@@ -636,6 +637,8 @@ class SosCubit extends Cubit<SosState> {
     if (ack != null && ack['ok'] == true && ack['sos_id'] != null) {
       _applyCreated(ack);
       emit(SosCreated(sosId!, expiresAt: expiresAt));
+      // Now the customer knows why we want to notify them.
+      NotificationPermission.askWhenItMatters();
       return;
     }
 

@@ -1,6 +1,7 @@
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
+import 'package:clicks_user/core/services/notification_permission.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
@@ -164,6 +165,9 @@ class SessionResume {
     final unpaidJob = session['unpaid_job'];
     final activeServiceRequest = session['active_service_request'];
     SosSupportContact.updateFrom(session);
+    // Returning to a live SOS or job (one dispatch may have created for
+    // them): the moment updates matter.
+    if (target.route != Routes.home) NotificationPermission.askWhenItMatters();
 
     void open(String route, {Object? arguments}) {
       if (!context.mounted) return;

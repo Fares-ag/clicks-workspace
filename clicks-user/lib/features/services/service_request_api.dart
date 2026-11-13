@@ -1,6 +1,7 @@
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/helper/booking_errors.dart';
+import '../../core/services/notification_permission.dart';
 
 class ServiceRequestApi {
   static Future<Map<String, dynamic>> create({
@@ -39,6 +40,8 @@ class ServiceRequestApi {
         ),
       );
     }
+    // Booked: ask to notify them when a technician is assigned.
+    NotificationPermission.askWhenItMatters();
     final data = response.data;
     if (data is Map<String, dynamic>) return data;
     return Map<String, dynamic>.from(data as Map);

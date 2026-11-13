@@ -168,8 +168,9 @@ class FCMNotificationService {
           ?.createNotificationChannel(_channel);
     }
 
-    // Request permission (Android POST_NOTIFICATIONS + iOS/Firebase)
-    await _requestPermission();
+    // Permission is NOT requested here: at launch the prompt has no context.
+    // NotificationPermission.askWhenItMatters() asks once the customer has
+    // raised an SOS, made a booking or returned to a live job.
 
     // Registered in main() before any await — do not register again here.
 
@@ -210,8 +211,9 @@ class FCMNotificationService {
     _log('✅ FCM Notification Service initialized (Customer)');
   }
 
-  /// Request notification permissions
-  Future<void> _requestPermission() async {
+  /// Request notification permissions (Android POST_NOTIFICATIONS + iOS).
+  /// Call through NotificationPermission.askWhenItMatters().
+  Future<void> requestPermission() async {
     // Android 13+ requires runtime POST_NOTIFICATIONS via local notifications.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       final androidPlugin = _localNotifications
@@ -244,10 +246,12 @@ class FCMNotificationService {
   /// Initialize local notifications plugin
   Future<void> _initializeLocalNotifications() async {
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    // false: initialising the plugin must not raise the iOS prompt at
+    // launch. requestPermission() asks later.
     const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const initializationSettings = InitializationSettings(
