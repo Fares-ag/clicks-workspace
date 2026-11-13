@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:math' as math;
 
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -181,7 +182,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(e.toString().replaceFirst('Exception: ', ''));
+      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
       setState(() => _submitting = false);
     }
   }

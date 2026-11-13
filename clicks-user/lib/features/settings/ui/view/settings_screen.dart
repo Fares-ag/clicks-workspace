@@ -67,10 +67,12 @@ class SettingsScreen extends StatelessWidget {
 
                   /// Profile Section
                   ProfileCard(
-                    name:
-                        "${context.read<SettingsCubit>().profile?.firstName} ${context.read<SettingsCubit>().profile?.lastName}",
+                    name: profileDisplayName(
+                      context.read<SettingsCubit>().profile?.firstName,
+                      context.read<SettingsCubit>().profile?.lastName,
+                    ),
                     phone:
-                        "${context.read<SettingsCubit>().profile?.phoneNumber}",
+                        context.read<SettingsCubit>().profile?.phoneNumber ?? '',
                     avatarUrl: AssetsManager.profileSettingsSvg,
                   ),
 
@@ -202,7 +204,22 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
 
-                  SizedBox(height: 24.h),
+                  // The stores require account deletion to be easy to find:
+                  // one tap from Settings, not inside the profile menu only.
+                  SizedBox(height: 8.h),
+                  TextButton(
+                    onPressed: () => startDeleteAccount(context),
+                    child: Text(
+                      'settings.delete_account'.tr(),
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(height: 16.h),
                 ],
               ),
             ),
@@ -212,6 +229,13 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
+
+/// First and last name without the "null null" a missing profile used to
+/// print; empty when neither is known yet.
+String profileDisplayName(String? first, String? last) => [first, last]
+    .map((p) => (p ?? '').trim())
+    .where((p) => p.isNotEmpty)
+    .join(' ');
 
 class ProfileCard extends StatelessWidget {
   final String name;

@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 
@@ -28,7 +29,7 @@ class ActivityCubit extends Cubit<ActivityState> {
       _hasMore = res.hasMore;
       if (!isClosed) emit(ActivitySuccess(_jobs, hasMore: _hasMore));
     } catch (e) {
-      if (!isClosed) emit(ActivityFailure(e.toString()));
+      if (!isClosed) emit(ActivityFailure(messageForThrown(e)));
     }
   }
 

@@ -19,7 +19,7 @@ class ContentRepository {
       if (response.statusCode == 200) {
         return FaqsResponse.fromJson(response.data);
       } else {
-        throw response.data['message'] ?? 'Failed to load FAQs';
+        throw errorMessageForResponse(response);
       }
     } on DioException catch (e) {
       throw _handleError(e);
@@ -38,7 +38,7 @@ class ContentRepository {
       if (response.statusCode == 200) {
         return PrivacyPolicyResponse.fromJson(response.data);
       } else {
-        throw response.data['message'] ?? 'Failed to load Privacy Policy';
+        throw errorMessageForResponse(response);
       }
     } on DioException catch (e) {
       throw _handleError(e);
@@ -57,7 +57,7 @@ class ContentRepository {
       if (response.statusCode == 200) {
         return TermsConditionsResponse.fromJson(response.data);
       } else {
-        throw response.data['message'] ?? 'Failed to load Terms and Conditions';
+        throw errorMessageForResponse(response);
       }
     } on DioException catch (e) {
       throw _handleError(e);

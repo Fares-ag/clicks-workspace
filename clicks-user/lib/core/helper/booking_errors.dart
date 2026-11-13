@@ -42,6 +42,25 @@ String errorMessageForException(Object error, {String fallbackKey = 'errors.gene
   return fallbackKey.tr();
 }
 
+/// What to show for anything caught in the UI: the message our own code
+/// threw (the repositories throw localized strings), else network or generic
+/// copy. Never the raw exception text ("DioException [connection error]…").
+String messageForThrown(Object error, {String fallbackKey = 'errors.generic'}) {
+  if (error is DioException) {
+    return errorMessageForException(error, fallbackKey: fallbackKey);
+  }
+  if (error is String && error.trim().isNotEmpty) return error;
+  return fallbackKey.tr();
+}
+
+/// For the booking calls that throw `Exception(<localized message>)`: show
+/// that message, but translate a network failure instead of printing it.
+String bookingThrownMessage(Object error) {
+  if (error is DioException) return errorMessageForException(error);
+  final text = error.toString().replaceFirst('Exception: ', '').trim();
+  return text.isEmpty ? 'errors.generic'.tr() : text;
+}
+
 /// Codes that predate the `errors.*` section and already have copy.
 const Map<String, String> _legacyKeys = {
   'LIVE_JOB_ACTIVE': 'home.live_job_active',

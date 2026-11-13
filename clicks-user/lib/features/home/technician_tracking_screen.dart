@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -207,7 +209,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(e.toString().replaceFirst('Exception: ', ''));
+      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
       setState(() => _cancelling = false);
     }
   }
@@ -704,10 +706,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
     return (distanceKm / 40 * 60).ceil().clamp(1, 999);
   }
 
-  String _monthName(int m) {
-    const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return months[m];
-  }
+  String _monthName(int m) => shortMonthName(m);
 
   String _formatTime(DateTime dt) {
     final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
@@ -865,7 +864,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
               Routes.jobInProgress,
               arguments: JobProgressArgs(
                 userName:
-                    context.read<SettingsCubit>().profile?.firstName ?? 'N/A',
+                    context.read<SettingsCubit>().profile?.firstName ?? '',
                 bannerTitle: 'home.job_in_progress'.tr(),
                 bannerBody:
                     'job_progress.banner_body'.tr(),
@@ -937,7 +936,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
                     ),
                     if (_canCancelJob)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsetsDirectional.only(end: 8),
                         child: TextButton(
                           onPressed: _cancelJob,
                           child: Text(

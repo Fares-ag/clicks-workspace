@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Result of the confirm-location sheet.
@@ -39,6 +40,49 @@ Future<ConfirmedSosLocation?> showConfirmLocationSheet(
     ),
     builder: (_) => _ConfirmLocationSheet(fix: fix),
   );
+}
+
+/// Shown when the phone gave no location because it is switched off or not
+/// allowed. The pin still works; this offers the quicker fix.
+class _LocationOffNotice extends StatelessWidget {
+  const _LocationOffNotice({required this.problem});
+  final String problem;
+
+  @override
+  Widget build(BuildContext context) {
+    final gpsOff = problem == 'gps';
+    return Container(
+      padding: EdgeInsetsDirectional.fromSTEB(12.w, 6.h, 4.w, 6.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(10.r),
+        border: Border.all(color: const Color(0xFFFED7AA)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.location_off_outlined,
+              size: 20.sp, color: const Color(0xFF9A3412)),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: Text(
+              (gpsOff
+                      ? 'dispatch.location_off_gps'
+                      : 'dispatch.location_off_permission')
+                  .tr(),
+              style: TextStyles.font12RegularGrey
+                  .copyWith(color: const Color(0xFF9A3412)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => gpsOff
+                ? Geolocator.openLocationSettings()
+                : Geolocator.openAppSettings(),
+            child: Text('dispatch.open_settings'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ConfirmLocationSheet extends StatefulWidget {
@@ -105,6 +149,10 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
                 fontWeight: reliable ? null : FontWeight.w600,
               ),
             ),
+            if (widget.fix.locationProblem != null) ...[
+              SizedBox(height: 8.h),
+              _LocationOffNotice(problem: widget.fix.locationProblem!),
+            ],
             if (accuracy != null) ...[
               SizedBox(height: 4.h),
               Text(

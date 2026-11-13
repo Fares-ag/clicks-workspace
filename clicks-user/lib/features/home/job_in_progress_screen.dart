@@ -13,6 +13,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../settings/ui/cubit/settings_cubit.dart';
 import 'job_price.dart';
 import 'rating_bottom_sheet.dart';
 import 'skipcash_api.dart';
@@ -152,6 +153,19 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
     _total = args.price;
     _refreshTotal();
     _sessionSub = SessionSync.instance.updates.listen(_applySession);
+    // A cold start lands here before Home has loaded the profile; fetch it
+    // so the header can greet the customer by name.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final settings = context.read<SettingsCubit>();
+        if (settings.profile == null) {
+          settings.getProfile(context, showLoading: false);
+        }
+      } catch (_) {
+        // No SettingsCubit above this screen (tests): the header copes.
+      }
+    });
     _resyncTimer = Timer.periodic(_resyncEvery, (_) {
       if (!mounted) return;
       SessionSync.instance.resync(reason: 'in_progress:poll');
@@ -447,6 +461,11 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
   }
 }
 
+/// "Welcome," reads wrong with nothing after it: drop the trailing comma
+/// (Latin or Arabic) when there is no name to show.
+String welcomeWithoutName(String welcome) =>
+    welcome.trim().replaceFirst(RegExp(r'[,،]\s*$'), '');
+
 class _TopBar extends StatelessWidget {
   final String userName;
   // final int notificationsCount;
@@ -460,6 +479,14 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The name passed in can be empty (cold start, opened from Activity);
+    // the profile fills it in as soon as it has loaded.
+    var name = userName.trim();
+    if (name.isEmpty) {
+      try {
+        name = context.watch<SettingsCubit?>()?.profile?.firstName?.trim() ?? '';
+      } catch (_) {}
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -469,22 +496,26 @@ class _TopBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'home.welcome'.tr(),
+                  name.isEmpty
+                      ? welcomeWithoutName('home.welcome'.tr())
+                      : 'home.welcome'.tr(),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF111827),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  userName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF6B7280),
+                if (name.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

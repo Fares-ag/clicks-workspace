@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
@@ -10,6 +11,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/routing/routes.dart';
 import '../../core/services/session_sync.dart';
 import '../../core/sos_services/event_scope.dart';
+import '../../core/sos_services/sos_support_contact.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../settings/ui/cubit/settings_cubit.dart';
 import 'finding_technician_screen.dart';
 import 'job_in_progress_screen.dart';
@@ -63,10 +66,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
     return double.tryParse(v.toString()) ?? 0;
   }
 
-  String _monthName(int m) {
-    const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return months[m];
-  }
+  String _monthName(int m) => shortMonthName(m);
 
   String _formatTime(DateTime dt) {
     final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
@@ -180,7 +180,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
               Routes.jobInProgress,
               arguments: JobProgressArgs(
                 userName:
-                    context.read<SettingsCubit>().profile?.firstName ?? "N/A",
+                    context.read<SettingsCubit>().profile?.firstName ?? "",
                 bannerTitle: 'home.job_in_progress'.tr(),
                 bannerBody: 'job_progress.banner_body'.tr(),
                 serviceTitle: state.issue,
@@ -194,8 +194,13 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
                 vehicleName:
                     '${car?.vehicleMake?.makeName ?? ""} ${car?.year ?? ""} ${car?.vehicleModel?.modelName ?? ""}',
                 vehicleCode: car?.plateNumber ?? "",
-                onCallDispatch: () {},
-                onCallTechnician: () {},
+                onCallDispatch: SosSupportContact.call,
+                onCallTechnician: () async {
+                  final phone = techInfo?["phone"]?.toString() ?? "";
+                  if (phone.isEmpty) return;
+                  final uri = Uri(scheme: 'tel', path: phone);
+                  if (await canLaunchUrl(uri)) await launchUrl(uri);
+                },
               ),
             );
           } else if (state is SosError) {

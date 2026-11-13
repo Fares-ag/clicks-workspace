@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
 
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -219,7 +220,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(e.toString().replaceFirst('Exception: ', ''));
+      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
       setState(() => _busy = false);
     }
   }

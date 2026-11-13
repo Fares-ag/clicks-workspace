@@ -479,7 +479,7 @@ Future showCancelSOSSheet(
                 const Divider(height: 1),
                 const SizedBox(height: 12),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text('home.please_provide_reason'.tr()),
                 ),
                 const SizedBox(height: 4),

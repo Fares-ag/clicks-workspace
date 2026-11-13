@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
@@ -22,14 +24,10 @@ class ActivityDetailsPage extends StatelessWidget {
   // ──────── Formatters ────────
 
   String _formatDate(DateTime dt) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
     final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
     final ampm = dt.hour >= 12 ? 'PM' : 'AM';
     final min = dt.minute.toString().padLeft(2, '0');
-    return '${months[dt.month - 1]} ${dt.day}, ${dt.year} - $h12:$min $ampm';
+    return '${shortMonthName(dt.month)} ${dt.day}, ${dt.year} - $h12:$min $ampm';
   }
 
   String get _shortJobId {
@@ -130,15 +128,21 @@ class ActivityDetailsPage extends StatelessWidget {
             : (body is Map ? Map<String, dynamic>.from(body) : <String, dynamic>{});
         if (context.mounted) _showReceiptDialog(context, data);
       } else {
-        final msg = response.data is Map
-            ? (response.data['error'] ?? 'activity_details.failed_get_receipt'.tr())
-            : 'activity_details.failed_get_receipt'.tr();
+        final msg = errorMessageForResponse(
+          response,
+          fallbackKey: 'activity_details.failed_get_receipt',
+        );
         messenger.showSnackBar(SnackBar(content: Text(msg)));
       }
     } catch (e) {
       dismissLoading();
       messenger.showSnackBar(
-        SnackBar(content: Text('Error: ${e.toString()}')),
+        SnackBar(
+          content: Text(messageForThrown(
+            e,
+            fallbackKey: 'activity_details.failed_get_receipt',
+          )),
+        ),
       );
     }
   }

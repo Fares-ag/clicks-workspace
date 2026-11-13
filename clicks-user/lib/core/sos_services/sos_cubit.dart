@@ -180,12 +180,18 @@ class SosConfirmLocation extends SosState {
   final double? accuracyM;
   final DateTime? fixTime;
   final bool reliable;
+
+  /// Why there is no usable fix, when the phone itself is the reason:
+  /// 'permission' (location not allowed for the app) or 'gps' (location
+  /// switched off). The sheet then offers a way into Settings.
+  final String? locationProblem;
   SosConfirmLocation({
     required this.latitude,
     required this.longitude,
     required this.reliable,
     this.accuracyM,
     this.fixTime,
+    this.locationProblem,
   });
 }
 
@@ -567,6 +573,7 @@ class SosCubit extends Cubit<SosState> {
       } catch (_) {}
     }
     hint ??= lastKnownPosition;
+    final problem = fix == null ? await locationProblem() : null;
     if (isClosed) return;
     emit(SosConfirmLocation(
       latitude: hint?.latitude ?? 25.2854,
@@ -574,7 +581,22 @@ class SosCubit extends Cubit<SosState> {
       accuracyM: hint?.accuracy,
       fixTime: hint?.timestamp,
       reliable: false,
+      locationProblem: problem,
     ));
+  }
+
+  /// 'gps' when location is switched off on the phone, 'permission' when the
+  /// app is not allowed to use it, null when neither (or it cannot be told).
+  static Future<String?> locationProblem() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return 'gps';
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return 'permission';
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// The customer closed the confirm-location sheet without sending.

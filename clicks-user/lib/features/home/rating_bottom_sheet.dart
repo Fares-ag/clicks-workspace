@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -83,7 +84,9 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
       if (!mounted) return;
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${'rating.failed_submit'.tr()}: $e')),
+        SnackBar(
+          content: Text(messageForThrown(e, fallbackKey: 'rating.failed_submit')),
+        ),
       );
     }
   }
@@ -126,7 +129,7 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
 
               // Close button
               Align(
-                alignment: Alignment.topRight,
+                alignment: AlignmentDirectional.topEnd,
                 child: GestureDetector(
                   onTap: widget.onSkipped,
                   child: const Padding(
@@ -188,7 +191,7 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
 
               // "Tell us a little more"
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'rating.tell_us_more'.tr(),
                   style: const TextStyle(

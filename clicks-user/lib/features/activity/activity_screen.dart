@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/components/header_icon_button.dart';
@@ -37,8 +39,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       currentDate: DateTime.now(),
-      helpText: 'SELECT DATE RANGE',
-      saveText: 'DONE',
     );
 
     if (picked != null && picked != selectedDateRange) {
@@ -77,7 +77,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
           HeaderIconButton(
             icon: Icons.calendar_month_outlined,
             selected: selectedDateRange != null,
-            semanticsLabel: 'SELECT DATE RANGE',
+            semanticsLabel:
+                MaterialLocalizations.of(context).dateRangePickerHelpText,
             onTap: () => _pickDateRange(context),
           ),
           if (selectedDateRange != null)
@@ -85,7 +86,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
               padding: EdgeInsetsDirectional.only(start: 8.w),
               child: HeaderIconButton(
                 icon: Icons.close,
-                semanticsLabel: 'Clear date filter',
+                semanticsLabel: 'activity.clear_date_filter'.tr(),
                 onTap: () => setState(() => selectedDateRange = null),
               ),
             ),
@@ -103,10 +104,25 @@ class _ActivityScreenState extends State<ActivityScreen> {
             return Center(
               child: Padding(
                 padding: EdgeInsets.all(24.w),
-                child: Text(
-                  state.message,
-                  style: TextStyles.font16RegularBlack,
-                  textAlign: TextAlign.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      state.message,
+                      style: TextStyles.font16RegularBlack,
+                      textAlign: TextAlign.center,
+                    ),
+                    SizedBox(height: 16.h),
+                    ElevatedButton(
+                      onPressed: () =>
+                          context.read<ActivityCubit>().loadHistory(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: ColorsManager.mainColor,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text('common.retry'.tr()),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -396,7 +412,10 @@ class _JobsExactScreenFromApiState extends State<JobsExactScreenFromApi> {
       if (!ctx.mounted) return;
       Navigator.of(ctx).pop();
       ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(content: Text('${'activity.failed_to_load'.tr()}: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(messageForThrown(e, fallbackKey: 'activity.failed_to_load')),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -723,22 +742,8 @@ String _displayJobId(JobDto job) {
 }
 
 String _formatDate(DateTime dt) {
-  final months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
   final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
   final ampm = dt.hour >= 12 ? 'PM' : 'AM';
   final min = dt.minute.toString().padLeft(2, '0');
-  return '${months[dt.month - 1]} ${dt.day}, ${dt.year} - $h:$min $ampm';
+  return '${shortMonthName(dt.month)} ${dt.day}, ${dt.year} - $h:$min $ampm';
 }
