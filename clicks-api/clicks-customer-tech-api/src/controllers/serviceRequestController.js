@@ -174,8 +174,8 @@ async function createServiceRequest(req, res) {
       });
     }
 
-    const { assertInQatar } = require("../../../clicks-shared/utils/qatarCoverage");
-    assertInQatar(latitude, longitude);
+    const { assertInServiceArea } = require("../../../clicks-shared/utils/serviceAreas");
+    await assertInServiceArea(latitude, longitude, "services");
 
     const skipVehicle =
       skipVehicleRaw === true ||

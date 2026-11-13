@@ -961,8 +961,8 @@ function initializeSOSSocket(io) {
         }
 
         try {
-          const { assertInQatar } = require("../../../clicks-shared/utils/qatarCoverage");
-          assertInQatar(latitude, longitude);
+          const { assertInServiceArea } = require("../../../clicks-shared/utils/serviceAreas");
+          await assertInServiceArea(latitude, longitude, "sos");
         } catch (coverageErr) {
           emitSosError({
             message: coverageErr.message,

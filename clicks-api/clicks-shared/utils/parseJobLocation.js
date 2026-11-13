@@ -27,7 +27,11 @@ function isWithinQatar(lat, lng) {
  */
 function validateCoords(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (!isWithinQatar(lat, lng)) return null;
+  if (!isWithinQatar(lat, lng)) {
+    // Outside Qatar is still valid inside a service area the admin added.
+    const { isInAnyServiceAreaSync } = require("./serviceAreas");
+    if (!isInAnyServiceAreaSync(lat, lng)) return null;
+  }
   return { lat, lng };
 }
 

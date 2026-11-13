@@ -14,8 +14,9 @@ const {
   normalizePhoneE164,
   findCustomerByPhone,
   phoneLookupValues,
-  isOtpAllowedPhone,
+  phoneAllowedByPolicy,
 } = require("../../../clicks-shared/utils/phone");
+const { getPhonePolicy } = require("../../../clicks-shared/services/opsSettings");
 const { reserveOtpSend } = require("../../../clicks-shared/utils/otpSendGuard");
 const {
   normalizeName,
@@ -575,7 +576,7 @@ const forgotPassword = async (req, res) => {
       // Scenario 6: the code goes to the number ON THE ACCOUNT, never to the
       // raw input, and the OTP record is keyed by that same number.
       const target = normalizePhoneE164(customer.phone_number);
-      if (isOtpAllowedPhone(target)) {
+      if (phoneAllowedByPolicy(target, await getPhonePolicy())) {
         const otp = generateOtp();
         await OTPVerification.deleteMany({
           phone: { $in: phoneLookupValues(target) },
