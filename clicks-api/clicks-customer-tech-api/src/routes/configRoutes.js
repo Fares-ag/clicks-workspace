@@ -25,6 +25,19 @@ async function supportPhone() {
   }
 }
 
+function applePayPublicConfig() {
+  const { getSkipcashConfig } = require("../../../clicks-shared/utils/skipcash");
+  const ap = getSkipcashConfig().applePay;
+  if (!ap.enabled) return null;
+  return {
+    merchant_id: ap.merchantId,
+    merchant_name: ap.merchantName,
+    country_code: ap.countryCode,
+    currency_code: ap.currencyCode,
+    supported_networks: ap.supportedNetworks,
+  };
+}
+
 async function buildPublicConfig() {
   const flags = getLaunchFlags();
   return {
@@ -33,7 +46,11 @@ async function buildPublicConfig() {
       public_signup: flags.publicSignup,
       customer_membership: flags.customerMembership,
       skipcash: flags.skipcash,
+      apple_pay: flags.applePay,
     },
+    // What the iOS app needs to show the Apple Pay sheet. The Merchant ID is
+    // not a secret (it is in the app's entitlements).
+    apple_pay: applePayPublicConfig(),
     region: flags.region,
     min_app_version: minAppVersions(),
     store_url: storeUrls(),

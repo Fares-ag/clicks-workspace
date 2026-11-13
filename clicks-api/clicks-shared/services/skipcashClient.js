@@ -236,9 +236,90 @@ async function refundPayment(paymentId, { amount } = {}, { fetchImpl, env } = {}
   };
 }
 
+/** Apple's payment token arrives as a JSON string (or already parsed). */
+function parseApplePayToken(token) {
+  let value = token;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      value = null;
+    }
+  }
+  // Some clients wrap it: { paymentData: {...} } or { token: "..." }.
+  if (value && typeof value === "object" && value.paymentData) {
+    return parseApplePayToken(value.paymentData);
+  }
+  if (value && typeof value === "object" && typeof value.token === "string") {
+    return parseApplePayToken(value.token);
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value) || !value.data) {
+    throw new SkipcashError("Invalid Apple Pay token", {
+      status: 400,
+      code: "APPLE_PAY_INVALID_TOKEN",
+    });
+  }
+  return value;
+}
+
+/**
+ * Charge an existing SkipCash payment with an Apple Pay token.
+ *
+ * From https://dev.skipcash.app/doc/apple-pay-sdk/back-end/ :
+ *   POST {baseUrl}/api/v1/payments/apple/{id}/pay-mc
+ *   body: { "token": { "paymentData": <Apple Pay token JSON> }, "ip": <customer ip> }
+ * SkipCash's samples send no Authorization header on this call, and the
+ * response format is NOT documented (their Swift client reads
+ * resultObj.isSuccess). So the answer here is only a hint: callers must
+ * confirm the payment with getPayment() before treating a job as paid.
+ *
+ * @returns {Promise<{ accepted: boolean|null, message: string, raw: object }>}
+ *   accepted: true / false when SkipCash said so, null when it did not say.
+ */
+async function processApplePay(paymentId, { token, ip } = {}, { fetchImpl, env } = {}) {
+  const cfg = requireConfig(env);
+  const id = String(paymentId || "").trim();
+  if (!id) {
+    throw new SkipcashError("Missing SkipCash payment id", {
+      status: 400,
+      code: "SKIPCASH_MISSING_PAYMENT",
+    });
+  }
+  const paymentData = parseApplePayToken(token);
+  const path = cfg.applePay.path.replace("{id}", encodeURIComponent(id));
+  const doFetch = fetchImpl || fetch;
+  const response = await doFetch(`${cfg.baseUrl}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json;charset=UTF-8",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ token: { paymentData }, ip: String(ip || "") }),
+    signal: typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(15000) : undefined,
+  });
+  const json = await readJson(response);
+  const said = json?.resultObj?.isSuccess;
+  const failed =
+    !response.ok || json?.hasError === true || json?.hasValidationError === true || said === false;
+  const message = String(
+    json?.errorMessage ||
+      json?.error ||
+      (Array.isArray(json?.validationErrors) && json.validationErrors[0]) ||
+      ""
+  );
+  return {
+    accepted: failed ? false : said === true ? true : null,
+    message,
+    httpStatus: response.status,
+    raw: json,
+  };
+}
+
 module.exports = {
   SkipcashError,
   requireConfig,
+  parseApplePayToken,
+  processApplePay,
   shopperFromCustomer,
   buildCreatePayload,
   createPayment,

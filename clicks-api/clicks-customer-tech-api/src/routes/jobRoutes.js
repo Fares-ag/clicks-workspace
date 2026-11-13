@@ -76,6 +76,12 @@ router.post(
   authenticate(["customer"]),
   require("../controllers/skipcashController").createSession
 );
+// iOS app: charge the job's live SkipCash payment with an Apple Pay token.
+router.post(
+  "/:id/skipcash/apple-pay",
+  authenticate(["customer"]),
+  require("../controllers/skipcashController").payWithApplePay
+);
 // Customer polling and the technician's "re-check card payment" button.
 router.get(
   "/:id/skipcash/status",

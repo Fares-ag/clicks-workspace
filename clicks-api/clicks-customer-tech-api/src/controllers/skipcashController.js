@@ -13,6 +13,8 @@ const {
 const {
   createPayment,
   getPayment,
+  processApplePay,
+  parseApplePayToken,
   SkipcashError,
 } = require("../services/skipcashClient");
 const {
@@ -142,6 +144,114 @@ function sessionResponse(attempt, { amount, cfg, pricing, reused }) {
 }
 
 /**
+ * The job's ONE live SkipCash payment, found or created. Call with the
+ * checkout lock held. Shared by the card checkout and Apple Pay so both pay
+ * the same payment id: a customer with the card page open who then pays with
+ * Apple Pay cannot be charged twice.
+ *
+ * @returns {Promise<{ paidJob?: object, attempt?: object, reused?: boolean }>}
+ *   paidJob when a pending attempt turned out to be paid already.
+ */
+async function openJobCheckout(req, current, amount) {
+  const fetchImpl = fetchImplFor(req);
+  const notify = notifyFor(req);
+
+  // Reuse the newest pending checkout when SkipCash says it is still live.
+  const open = await pendingAttempts({ jobId: current._id });
+  for (const attempt of open) {
+    let remote;
+    try {
+      remote = await getPayment(attempt.provider_payment_id, { fetchImpl });
+    } catch (lookupErr) {
+      // SkipCash unreachable: hand back the stored link rather than create
+      // a second live one the customer could also pay.
+      if (attempt === open[0] && attempt.pay_url && amountsMatch(attempt.amount, amount)) {
+        return { attempt, reused: true };
+      }
+      continue;
+    }
+    const settled = await settleJobAttempt(attempt, {
+      source: "checkout",
+      statusId: remote.statusId,
+      amount: remote.amount,
+      transactionId: remote.transactionId,
+      visaId: remote.visaId,
+      payUrl: remote.payUrl,
+      notify,
+    });
+    if (settled.state === "paid") {
+      return { paidJob: await Job.findById(current._id) };
+    }
+    if (
+      settled.state === "pending" &&
+      isReusableStatus(remote.statusId) &&
+      (remote.payUrl || attempt.pay_url) &&
+      amountsMatch(attempt.amount, amount)
+    ) {
+      return { attempt: settled.attempt, reused: true };
+    }
+    if (settled.state === "pending") {
+      // Live but for another amount (price changed before the lock
+      // existed): retire it; if it is ever paid it is still recorded.
+      await cancelAttemptLocally(attempt._id, "superseded by a new amount");
+    }
+  }
+
+  const customer = current.customer_id ? await Customer.findById(current.customer_id) : null;
+  const created = await createPayment(
+    {
+      amount,
+      customer,
+      job: current,
+      transactionId: buildTransactionId(current._id),
+      custom1: current._id.toString(),
+    },
+    { fetchImpl }
+  );
+  if (!created.payUrl) {
+    throw new SkipcashError("SkipCash did not return a payment URL", {
+      status: 502,
+      code: "SKIPCASH_NO_PAY_URL",
+    });
+  }
+
+  const attempt = await recordCreatedAttempt({
+    kind: "job",
+    jobId: current._id,
+    customerId: current.customer_id,
+    result: created,
+    amount: Number(amount),
+    createdBy: { type: req.user.role, id: req.user.id },
+  });
+  await Job.updateOne(
+    { _id: current._id },
+    {
+      $set: {
+        price_locked: true,
+        skipcash: {
+          ...(current.skipcash?.toObject?.() || current.skipcash || {}),
+          ...skipcashSnapshot(created, amount),
+        },
+      },
+    }
+  );
+
+  if (created.statusId != null && Number(created.statusId) === 2) {
+    const settled = await settleJobAttempt(attempt, {
+      source: "create",
+      statusId: created.statusId,
+      amount: created.amount || amount,
+      notify,
+    });
+    if (settled.state === "paid") {
+      return { paidJob: await Job.findById(current._id) };
+    }
+  }
+
+  return { attempt, reused: false };
+}
+
+/**
  * Open (or reuse) the card checkout for a job. Double taps, a second device
  * and "Back, Pay again" all get the same live SkipCash link: the per-job lock
  * serialises callers and the newest pending attempt is reused when SkipCash
@@ -178,110 +288,144 @@ const createSession = async (req, res) => {
       if (isJobPaid(current)) return res.json(paidResponse(current));
       const { amount } = await jobAmount(current);
       const pricing = await jobPricingPayload(current);
-      const fetchImpl = fetchImplFor(req);
-      const notify = notifyFor(req);
-
-      // Reuse the newest pending checkout when SkipCash says it is still live.
-      const open = await pendingAttempts({ jobId: current._id });
-      for (const attempt of open) {
-        let remote;
-        try {
-          remote = await getPayment(attempt.provider_payment_id, { fetchImpl });
-        } catch (lookupErr) {
-          // SkipCash unreachable: hand back the stored link rather than create
-          // a second live one the customer could also pay.
-          if (attempt === open[0] && attempt.pay_url && amountsMatch(attempt.amount, amount)) {
-            return res.json(sessionResponse(attempt, { amount, cfg, pricing, reused: true }));
-          }
-          continue;
-        }
-        const settled = await settleJobAttempt(attempt, {
-          source: "checkout",
-          statusId: remote.statusId,
-          amount: remote.amount,
-          transactionId: remote.transactionId,
-          visaId: remote.visaId,
-          payUrl: remote.payUrl,
-          notify,
-        });
-        if (settled.state === "paid") {
-          const paidJob = await Job.findById(current._id);
-          return res.json(paidResponse(paidJob));
-        }
-        if (
-          settled.state === "pending" &&
-          isReusableStatus(remote.statusId) &&
-          (remote.payUrl || attempt.pay_url) &&
-          amountsMatch(attempt.amount, amount)
-        ) {
-          return res.json(
-            sessionResponse(settled.attempt, { amount, cfg, pricing, reused: true })
-          );
-        }
-        if (settled.state === "pending") {
-          // Live but for another amount (price changed before the lock
-          // existed): retire it; if it is ever paid it is still recorded.
-          await cancelAttemptLocally(attempt._id, "superseded by a new amount");
-        }
-      }
-
-      const customer = current.customer_id ? await Customer.findById(current.customer_id) : null;
-      const created = await createPayment(
-        {
-          amount,
-          customer,
-          job: current,
-          transactionId: buildTransactionId(current._id),
-          custom1: current._id.toString(),
-        },
-        { fetchImpl }
+      const checkout = await openJobCheckout(req, current, amount);
+      if (checkout.paidJob) return res.json(paidResponse(checkout.paidJob));
+      return res.json(
+        sessionResponse(checkout.attempt, { amount, cfg, pricing, reused: checkout.reused })
       );
-      if (!created.payUrl) {
-        return res.status(502).json({
-          error: "SkipCash did not return a payment URL",
-          code: "SKIPCASH_NO_PAY_URL",
-        });
-      }
-
-      const attempt = await recordCreatedAttempt({
-        kind: "job",
-        jobId: current._id,
-        customerId: current.customer_id,
-        result: created,
-        amount: Number(amount),
-        createdBy: { type: req.user.role, id: req.user.id },
-      });
-      await Job.updateOne(
-        { _id: current._id },
-        {
-          $set: {
-            price_locked: true,
-            skipcash: {
-              ...(current.skipcash?.toObject?.() || current.skipcash || {}),
-              ...skipcashSnapshot(created, amount),
-            },
-          },
-        }
-      );
-
-      if (created.statusId != null && Number(created.statusId) === 2) {
-        const settled = await settleJobAttempt(attempt, {
-          source: "create",
-          statusId: created.statusId,
-          amount: created.amount || amount,
-          notify,
-        });
-        if (settled.state === "paid") {
-          return res.json(paidResponse(await Job.findById(current._id)));
-        }
-      }
-
-      return res.json(sessionResponse(attempt, { amount, cfg, pricing, reused: false }));
     } finally {
       await releaseCheckoutLock(job._id);
     }
   } catch (err) {
     return sendError(res, err, "Failed to start card payment");
+  }
+};
+
+const APPLE_PAY_TOKEN_MAX_CHARS = 20 * 1024;
+
+function clientIp(req) {
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || req.ip || "";
+}
+
+/**
+ * POST /api/jobs/:id/skipcash/apple-pay  { token }
+ *
+ * The iOS app shows the Apple Pay sheet and sends the payment token here. The
+ * amount is the server's (the app's figure is never used), and the token is
+ * charged against the job's one live SkipCash payment — the same one the card
+ * page would use — so card and Apple Pay cannot both be paid.
+ *
+ * SkipCash's answer to the Apple Pay call is not documented, so it never
+ * marks a job paid: the payment is looked up afterwards and settled through
+ * the same path as a webhook or a status poll.
+ *
+ *   200 { paid: true, ... }               confirmed paid
+ *   202 { paid: false, processing: true } sent, not confirmed yet — the app
+ *                                         polls /skipcash/status; the webhook
+ *                                         and the reconciler also settle it
+ *   402 APPLE_PAY_DECLINED                SkipCash refused it
+ */
+const payWithApplePay = async (req, res) => {
+  try {
+    const cfg = getSkipcashConfig();
+    if (!cfg.enabled) {
+      return res.status(503).json({
+        error: "Card payment is not available right now",
+        code: "SKIPCASH_DISABLED",
+      });
+    }
+    if (!cfg.applePay.enabled) {
+      return res.status(503).json({
+        error: "Apple Pay is not available right now",
+        code: "APPLE_PAY_DISABLED",
+      });
+    }
+    const rawToken = req.body?.token;
+    const tokenText = typeof rawToken === "string" ? rawToken : JSON.stringify(rawToken ?? "");
+    if (!rawToken || tokenText.length > APPLE_PAY_TOKEN_MAX_CHARS) {
+      return res.status(400).json({
+        error: "Invalid Apple Pay token",
+        code: "APPLE_PAY_INVALID_TOKEN",
+      });
+    }
+    const token = parseApplePayToken(rawToken);
+
+    const job = await loadPayableJob(req);
+    if (isJobPaid(job)) return res.json({ paid: true, ...paidResponse(job) });
+    if (!PAYABLE_STATUSES.includes(job.job_status)) {
+      return res.status(400).json({
+        error: `Cannot pay for a job in status ${job.job_status}`,
+        code: "SKIPCASH_NOT_PAYABLE",
+      });
+    }
+
+    const locked = await acquireCheckoutLock(job._id);
+    if (!locked) {
+      return res.status(409).json({
+        error: "A payment is already being prepared for this job. Try again in a moment.",
+        code: "CHECKOUT_BUSY",
+      });
+    }
+    try {
+      const current = await Job.findById(job._id);
+      if (isJobPaid(current)) return res.json({ paid: true, ...paidResponse(current) });
+      const { amount } = await jobAmount(current);
+      const checkout = await openJobCheckout(req, current, amount);
+      if (checkout.paidJob) return res.json({ paid: true, ...paidResponse(checkout.paidJob) });
+
+      const attempt = checkout.attempt;
+      const paymentId = attempt.provider_payment_id;
+      const fetchImpl = fetchImplFor(req);
+
+      let result = null;
+      try {
+        result = await processApplePay(paymentId, { token, ip: clientIp(req) }, { fetchImpl });
+      } catch (callErr) {
+        // Timeout or network error: SkipCash may still have charged the card.
+        // Fall through to the lookup; never tell the customer "failed" here.
+        console.error("[apple-pay] pay-mc call failed:", callErr.message);
+      }
+
+      let remote = null;
+      try {
+        remote = await getPayment(paymentId, { fetchImpl });
+      } catch (lookupErr) {
+        console.error("[apple-pay] payment lookup failed:", lookupErr.message);
+      }
+      if (remote) {
+        const settled = await settleJobAttempt(attempt, {
+          source: "apple_pay",
+          statusId: remote.statusId,
+          amount: remote.amount,
+          transactionId: remote.transactionId,
+          visaId: remote.visaId,
+          payUrl: remote.payUrl,
+          notify: notifyFor(req),
+        });
+        if (settled.state === "paid") {
+          return res.json({ paid: true, ...paidResponse(await Job.findById(current._id)) });
+        }
+      }
+
+      if (result && result.accepted === false) {
+        return res.status(402).json({
+          paid: false,
+          error: result.message || "Apple Pay payment was not approved",
+          code: "APPLE_PAY_DECLINED",
+        });
+      }
+      return res.status(202).json({
+        paid: false,
+        processing: true,
+        payment_id: paymentId,
+        amount,
+      });
+    } finally {
+      await releaseCheckoutLock(job._id);
+    }
+  } catch (err) {
+    return sendError(res, err, "Failed to pay with Apple Pay");
   }
 };
 
@@ -492,6 +636,7 @@ const handleWebhook = async (req, res) => {
 
 module.exports = {
   createSession,
+  payWithApplePay,
   getStatus,
   cancelCheckout,
   handleWebhook,

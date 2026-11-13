@@ -46,7 +46,10 @@ let seq = 0;
 
 function fakeSkipcash() {
   const payments = new Map();
-  const calls = { create: 0, get: 0, refund: 0 };
+  const calls = { create: 0, get: 0, refund: 0, applePay: 0 };
+  const applePayRequests = [];
+  // "approve" | "decline" | "silent" (charges, answers nothing useful) | "throw"
+  let applePayMode = "approve";
   const refunds = [];
   let failRefund = null;
   let failGet = false;
@@ -62,6 +65,42 @@ function fakeSkipcash() {
       const p = payments.get(body.Id);
       if (p) p.refunded = (p.refunded || 0) + Number(body.Amount);
       return ok({ id: `refund-${refunds.length}`, statusId: 7 });
+    }
+    const apple = path.match(/^\/api\/v1\/payments\/apple\/([^/]+)\/pay-mc$/);
+    if (method === "POST" && apple) {
+      calls.applePay += 1;
+      const id = decodeURIComponent(apple[1]);
+      applePayRequests.push({ id, body: JSON.parse(opts.body || "{}"), headers: opts.headers || {} });
+      const payment = payments.get(id);
+      if (!payment) return jsonResponse({ hasError: true, errorMessage: "payment not found" }, 404);
+      if (applePayMode === "throw") {
+        payment.statusId = 2; // charged, but the answer never arrives
+        throw new Error("socket hang up");
+      }
+      if (applePayMode === "decline") {
+        payment.statusId = 4;
+        return jsonResponse({
+          resultObj: { isSuccess: false, data: null },
+          returnCode: 400,
+          errorCode: 1,
+          errorMessage: "Card declined",
+          hasError: true,
+          hasValidationError: false,
+        });
+      }
+      payment.statusId = 2;
+      payment.cardType = "Apple Pay";
+      if (applePayMode === "silent") return jsonResponse({});
+      if (applePayMode === "pending") {
+        payment.statusId = 1;
+      }
+      return jsonResponse({
+        resultObj: { isSuccess: true, data: null },
+        returnCode: 200,
+        errorCode: 0,
+        hasError: false,
+        hasValidationError: false,
+      });
     }
     if (method === "POST" && path === "/api/v1/payments") {
       calls.create += 1;
@@ -98,6 +137,10 @@ function fakeSkipcash() {
     payments,
     calls,
     refunds,
+    applePayRequests,
+    setApplePayMode(mode) {
+      applePayMode = mode;
+    },
     setStatus(id, statusId) {
       const p = payments.get(id);
       if (!p) throw new Error(`fake SkipCash has no payment ${id}`);

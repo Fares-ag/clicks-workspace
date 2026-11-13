@@ -17,6 +17,7 @@ function getLaunchFlags() {
     customerMembership: flag("LAUNCH_CUSTOMER_MEMBERSHIP", !isProd),
     region: process.env.LAUNCH_REGION || "QA",
     skipcash: getSkipcashConfig().enabled,
+    applePay: getSkipcashConfig().applePay.enabled,
   };
 }
 

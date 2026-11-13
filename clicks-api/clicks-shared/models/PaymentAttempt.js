@@ -29,7 +29,18 @@ const PaymentAttemptEventSchema = new mongoose.Schema(
   {
     source: {
       type: String,
-      enum: ["create", "webhook", "poll", "sweep", "checkout", "cancel", "refund", "backfill"],
+      enum: [
+        "create",
+        "webhook",
+        "poll",
+        "sweep",
+        "checkout",
+        "cancel",
+        "refund",
+        "backfill",
+        // Looked up right after an Apple Pay token was sent to SkipCash.
+        "apple_pay",
+      ],
       required: true,
     },
     status_id: { type: Number, default: null },

@@ -176,6 +176,33 @@ function getSkipcashConfig(env = process.env) {
     baseUrl: skipcashBaseUrl(env.SKIPCASH_ENV, env.SKIPCASH_BASE_URL),
     returnUrl: String(env.SKIPCASH_RETURN_URL || "https://clicks.qa/app/skipcash-return").trim(),
     webhookUrl: String(env.SKIPCASH_WEBHOOK_URL || "").trim(),
+    applePay: getApplePayConfig(env, enabled),
+  };
+}
+
+/**
+ * Apple Pay (iOS app) through SkipCash. Off unless APPLE_PAY_ENABLED=true,
+ * card payment is on, and the Apple Merchant ID is set — the app needs the
+ * same Merchant ID in its entitlements, so it is served from here.
+ *
+ *   APPLE_PAY_ENABLED         "true" to offer Apple Pay
+ *   APPLE_PAY_MERCHANT_ID     e.g. merchant.com.roya.clicksUser
+ *   APPLE_PAY_MERCHANT_NAME   shown on the payment sheet (default "Clicks")
+ *   SKIPCASH_APPLE_PAY_PATH   override of /api/v1/payments/apple/{id}/pay-mc
+ */
+function getApplePayConfig(env = process.env, skipcashEnabled = true) {
+  const merchantId = String(env.APPLE_PAY_MERCHANT_ID || "").trim();
+  const wanted = String(env.APPLE_PAY_ENABLED || "").trim().toLowerCase() === "true";
+  return {
+    enabled: Boolean(wanted && skipcashEnabled && merchantId),
+    merchantId,
+    merchantName: String(env.APPLE_PAY_MERCHANT_NAME || "Clicks").trim() || "Clicks",
+    countryCode: "QA",
+    currencyCode: "QAR",
+    // The networks SkipCash's own Apple Pay sample enables.
+    supportedNetworks: ["visa", "masterCard", "amex"],
+    path:
+      String(env.SKIPCASH_APPLE_PAY_PATH || "").trim() || "/api/v1/payments/apple/{id}/pay-mc",
   };
 }
 
@@ -202,4 +229,5 @@ module.exports = {
   buildTransactionId,
   skipcashBaseUrl,
   getSkipcashConfig,
+  getApplePayConfig,
 };
