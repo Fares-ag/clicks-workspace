@@ -44,10 +44,12 @@ If nothing arrives: on Android check that `google-services.json` was in the buil
 |---|---|---|
 | 4.1 | Watch tracking while the technician moves | The marker moves; the ETA changes |
 | 4.2 | On the in-progress screen tap Call Dispatch and Call Technician | The dialler opens with the right number each time |
-| 4.3 | Technician completes the job and confirms cash | The app shows the amount, then paid, without pulling to refresh |
+| 4.3 | Technician confirms a **cash** payment and completes the job | The app shows the amount, then paid, without pulling to refresh |
+| 4.3b | Repeat on a second job with the technician confirming **Card** (tap to pay on their machine), and a third with **Fawran** | Same result each time: the app shows paid without the customer tapping anything |
+| 4.3c | Pay one job through a **payment link**, then have it marked paid | The app shows paid; note here how the link payment was recorded |
 | 4.4 | Rate the job | The rating is saved; you return to Home |
 | 4.5 | Open Activity, open the job, open the receipt | The receipt shows the right amount and can be opened or shared |
-| 4.6 | There is no "Pay now" card button anywhere (cash-only launch) | Only cash wording is shown |
+| 4.6 | While in-app card payment is switched off, there is no "Pay now" button anywhere | The payment card says to pay the technician by cash, card machine or Fawran, or with the payment link |
 
 ## 5. Interruptions
 

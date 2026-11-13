@@ -4,7 +4,7 @@ What to enter in Google Play's **Data safety** form and Apple's **App Privacy** 
 
 The answers come from what the app's code sends. They match `ios/Runner/PrivacyInfo.xcprivacy` and the privacy policy at `https://admin.clicks.qa/privacy-policy.html`. If the app starts collecting something new, change all three together.
 
-These answers assume the first listing is **cash only**. When card payment is switched on, read "When card payment goes live" at the end.
+These answers assume the first listing has **no card payment inside the app**. Customers pay the technician in cash, by card on the technician's machine (tap to pay), by Fawran transfer, or through a payment link we send them. None of those pass card or bank details through the app, so the app collects no payment details. When card payment inside the app is switched on, read "When in-app card payment goes live" at the end.
 
 ## Links both stores ask for
 
@@ -109,7 +109,11 @@ Apple and Google both need a login that works without a real SMS. Create one cus
 
 Write in the review notes: "Roadside assistance in Qatar. To see the full flow, sign in with the demo account and tap SOS. This raises a real request that our dispatch team answers, so please cancel it when done. Location outside Qatar is refused by design; place the pin in Doha."
 
-## When card payment goes live
+## Listing text and screenshots
+
+The listing may say that customers can pay by cash, card, Fawran or payment link, because all four are real. Do not show or promise card payment inside the app, or membership, while those are switched off.
+
+## When in-app card payment goes live
 
 - Play: card numbers are typed into the payment provider's page, not the app, so User payment info stays unticked. Recheck this if the app ever shows its own card form.
 - Apple: same reasoning; Payment Info stays unticked.
