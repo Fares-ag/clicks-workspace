@@ -93,13 +93,18 @@ async function respondExisting(res, existing) {
 }
 
 /**
- * Same customer, same vehicle (or both skipped), same timing and slot,
- * submitted within DEDUPE_WINDOW_MS — a timed-out resubmit, not a second
- * booking (scenario 53).
+ * Same customer, same service, same vehicle (or both skipped), same timing
+ * and slot, submitted within DEDUPE_WINDOW_MS — a timed-out resubmit, not a
+ * second booking (scenario 53).
+ *
+ * The service is part of the match. Without it a customer who booked an oil
+ * change and then a car wash for the same slot got the oil change back with
+ * a 200, and the app confirmed a car wash that was never created.
  */
-function findRecentDuplicate({ customerId, vehicleId, timing, scheduledFor }) {
+function findRecentDuplicate({ customerId, serviceType, vehicleId, timing, scheduledFor }) {
   const filter = {
     customer_id: customerId,
+    service_type: serviceType,
     timing,
     status: { $in: ["pending", "assigned"] },
     createdAt: { $gte: new Date(Date.now() - DEDUPE_WINDOW_MS) },
@@ -190,6 +195,7 @@ async function createServiceRequest(req, res) {
     // Timed-out resubmit without a key (older client) — same answer.
     const duplicate = await findRecentDuplicate({
       customerId: customer_id,
+      serviceType,
       vehicleId: skipVehicle ? null : customer_vehicle_id,
       timing: timingValue,
       scheduledFor,

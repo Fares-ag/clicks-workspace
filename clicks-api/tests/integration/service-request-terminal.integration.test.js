@@ -276,6 +276,15 @@ describe("dedupe (scenario 53)", () => {
     expect(second.body.service_request.id).toBe(first.body.service_request.id);
     expect(await ServiceRequest.countDocuments({ customer_id: customer._id })).toBe(1);
 
+    // A different service in the same slot is a different booking too: it
+    // used to be swallowed and answered with the first booking.
+    const otherService = await request(techApp)
+      .post("/api/service-requests")
+      .set(bearer(customerToken(customer._id)))
+      .send({ ...payload, service_type: "car_wash_full" });
+    expect(otherService.body.duplicate).not.toBe(true);
+    expect(otherService.body.service_request?.id).not.toBe(first.body.service_request.id);
+
     // A different slot is a different booking.
     const other = await request(techApp)
       .post("/api/service-requests")

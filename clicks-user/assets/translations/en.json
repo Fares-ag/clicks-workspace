@@ -656,7 +656,7 @@
     "password_number": "Password must contain at least one number",
     "password_special": "Password must contain at least one special character (!@#$%^&*)",
     "password_changed_signed_out_others": "Password changed. Other devices were signed out.",
-    "SERVICE_REQUEST_ALREADY_ACTIVE": "You already have a service request waiting for our team. Cancel it first to send an SOS, or call us.",
+    "SERVICE_REQUEST_ALREADY_ACTIVE": "You already have a service request waiting for our team. Open it to cancel it, or call us.",
     "SOS_VEHICLE_NOT_FOUND": "We couldn't find that vehicle. Choose another one or skip the vehicle.",
     "SERVICE_VEHICLE_NOT_FOUND": "We couldn't find that vehicle. Choose another one or skip the vehicle.",
     "SERVICE_VEHICLE_REQUIRED": "Choose a vehicle, or tap Skip vehicle.",
