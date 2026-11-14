@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'dart:math' as math;
 import 'package:clicks_user/core/components/app_button.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
@@ -377,7 +378,7 @@ class StillConnectingCallCard extends StatelessWidget {
                 ),
               ),
               label: Text(
-                '${'dispatch.call_us_now'.tr()}  ${SosSupportContact.phone}',
+                '${'dispatch.call_us_now'.tr()}  ${ltrText(SosSupportContact.phone)}',
                 style: TextStyles.font14Regular.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,

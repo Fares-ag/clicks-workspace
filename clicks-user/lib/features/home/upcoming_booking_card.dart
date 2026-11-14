@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -22,7 +23,10 @@ class UpcomingBookingCard extends StatelessWidget {
     final booking = Map<String, dynamic>.from(raw);
     final when = DateTime.tryParse(booking['scheduled_for']?.toString() ?? '')
         ?.toLocal();
-    final service = booking['service_type']?.toString() ?? '';
+    final service = serviceTypeLabel(
+      booking['service_type']?.toString(),
+      fallbackLabel: booking['service_label']?.toString(),
+    );
     final whenLabel =
         when == null ? '' : DateFormat('EEE, MMM d · h:mm a').format(when);
     // A booking whose time has passed without a technician is not "upcoming":

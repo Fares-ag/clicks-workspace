@@ -49,7 +49,10 @@
     "next": "التالي",
     "qar": "ر.ق",
     "camera": "الكاميرا",
-    "gallery": "المعرض"
+    "gallery": "المعرض",
+    "duration_days": "{n} يوم",
+    "duration_hours": "{n} ساعة",
+    "duration_minutes": "{n} دقيقة"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -353,7 +356,8 @@
     "enter_vin": "أدخل رقم الهيكل (اختياري)",
     "error_try_again": "خطأ، يرجى المحاولة مرة أخرى",
     "failed_add_vehicle": "فشل إضافة المركبة",
-    "failed_update_vehicle": "فشل تحديث المركبة"
+    "failed_update_vehicle": "فشل تحديث المركبة",
+    "failed_delete_vehicle": "تعذّر حذف هذه المركبة. حاول مرة أخرى."
   },
   "settings": {
     "settings": "الإعدادات",

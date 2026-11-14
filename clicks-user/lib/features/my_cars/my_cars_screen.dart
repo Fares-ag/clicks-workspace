@@ -232,11 +232,11 @@ class _CarCardState extends State<_CarCard> {
                       SizedBox(height: 11.h),
                       // Details
                       Text(
-                        'my_cars.year_dash'.tr(namedArgs: {'year': widget.car.year?.toString() ?? 'N/A'}),
+                        'my_cars.year_dash'.tr(namedArgs: {'year': widget.car.year?.toString() ?? '—'}),
                         style: TextStyles.font13Regular,
                       ),
                       Text(
-                        'my_cars.plate_dash'.tr(namedArgs: {'plate': widget.car.plateNumber ?? 'N/A'}),
+                        'my_cars.plate_dash'.tr(namedArgs: {'plate': widget.car.plateNumber ?? '—'}),
                         style: TextStyles.font13Regular,
                       ),
                     ],
@@ -325,12 +325,12 @@ void _showDeleteCarDialog(BuildContext context, CarResponseModel car) {
             ),
             const SizedBox(height: 8),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('my_cars.delete_car_q'.tr(), style: TextStyles.font18Bold),
             ),
             const SizedBox(height: 12),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 'my_cars.delete_confirm_msg'.tr(),
                 style: TextStyles.font14RegularGrey,

@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
@@ -24,12 +25,7 @@ class ActivityDetailsPage extends StatelessWidget {
 
   // ──────── Formatters ────────
 
-  String _formatDate(DateTime dt) {
-    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    final min = dt.minute.toString().padLeft(2, '0');
-    return '${shortMonthName(dt.month)} ${dt.day}, ${dt.year} - $h12:$min $ampm';
-  }
+  String _formatDate(DateTime dt) => formatDateTimeLabel(dt);
 
   String get _shortJobId {
     final ref = (job.jobReference ?? '').trim();
@@ -58,14 +54,7 @@ class ActivityDetailsPage extends StatelessWidget {
   String get _totalJobTimeDisplay {
     final mins = job.totalJobTimeMinutes;
     if (mins == null || mins <= 0) return '\u2014';
-    final days = mins ~/ (60 * 24);
-    final hours = (mins % (60 * 24)) ~/ 60;
-    final remainder = mins % 60;
-    final parts = <String>[];
-    if (days > 0) parts.add('$days ${days == 1 ? 'day' : 'days'}');
-    if (hours > 0) parts.add('$hours ${hours == 1 ? 'hr' : 'hrs'}');
-    if (remainder > 0) parts.add('$remainder min');
-    return parts.join(' ');
+    return formatDurationMinutes(mins);
   }
 
   String _receiptAmount(BuildContext context, dynamic data) {
@@ -583,7 +572,7 @@ class ActivityDetailsPage extends StatelessWidget {
               GestureDetector(
                 onTap: _callSupport,
                 child: Text(
-                  PublicConfig.supportPhone,
+                  ltrText(PublicConfig.supportPhone),
                   style: TextStyle(
                     fontFamily: 'HelveticaNeue',
                     fontSize: 14.sp,

@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
@@ -130,7 +131,9 @@ class MyCarsCubit extends Cubit<MyCarsState> {
         emit(SuccessAddMyCarsState());
       } else {
         _log('❌ Add vehicle error: ${response.data}');
-        emit(ErrorAddMyCarsState(response.data["error"] ?? 'my_cars.failed_add_vehicle'.tr()));
+        emit(ErrorAddMyCarsState(
+          errorMessageForResponse(response, fallbackKey: 'my_cars.failed_add_vehicle'),
+        ));
       }
     } catch (e) {
       _log('❌ Add vehicle exception: $e');
@@ -162,7 +165,9 @@ class MyCarsCubit extends Cubit<MyCarsState> {
         emit(SuccessAddMyCarsState());
       } else {
         _log('\u274c Update vehicle error: ${response.data}');
-        emit(ErrorAddMyCarsState(response.data["error"] ?? 'my_cars.failed_update_vehicle'.tr()));
+        emit(ErrorAddMyCarsState(
+          errorMessageForResponse(response, fallbackKey: 'my_cars.failed_update_vehicle'),
+        ));
       }
     } catch (e) {
       _log('❌ Update vehicle exception: $e');
@@ -181,7 +186,9 @@ class MyCarsCubit extends Cubit<MyCarsState> {
         cars.removeWhere((c) => c.sId == vehicleId);
         emit(SuccessDeleteMyCarsState());
       } else {
-        emit(ErrorDeleteMyCarsState(response.data["error"] ?? "Delete failed"));
+        emit(ErrorDeleteMyCarsState(
+          errorMessageForResponse(response, fallbackKey: 'my_cars.failed_delete_vehicle'),
+        ));
       }
     } catch (e) {
       emit(ErrorDeleteMyCarsState('my_cars.error_try_again'.tr()));

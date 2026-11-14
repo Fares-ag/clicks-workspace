@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -276,7 +277,7 @@ class ProfileCard extends StatelessWidget {
                       .copyWith(fontWeight: FontWeight.w700),
                 ),
                 SizedBox(height: 4.h),
-                Text(phone, style: TextStyles.font12RegularGrey),
+                Text(ltrText(phone), style: TextStyles.font12RegularGrey),
               ],
             ),
           ),
@@ -301,7 +302,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 6.h),
       child: Text(
         title,
@@ -426,12 +427,12 @@ void showProfileDialog(BuildContext context) {
             children: [
               /// Name & Email
               Text(
-                fullName.isNotEmpty ? fullName : 'N/A',
+                fullName.isNotEmpty ? fullName : '—',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
               Text(
-                email.isNotEmpty ? email : 'N/A',
+                email.isNotEmpty ? email : '—',
                 style: TextStyle(color: Colors.grey[600]),
               ),
 
@@ -512,7 +513,7 @@ Future<bool?> showLogoutBottomSheet(
             ),
             const SizedBox(height: 16),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 'settings.logout'.tr(),
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -524,7 +525,7 @@ Future<bool?> showLogoutBottomSheet(
             const Divider(height: 1),
             const SizedBox(height: 16),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('settings.logout_confirm'.tr()),
             ),
             const SizedBox(height: 50),
@@ -721,7 +722,7 @@ Future<DeleteAccountResult?> showDeleteAccountSheet(
               const SizedBox(height: 12),
             ],
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('settings.provide_reason'.tr()),
             ),
             const SizedBox(height: 4),

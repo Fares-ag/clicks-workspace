@@ -12,6 +12,7 @@ import 'package:clicks_user/core/services/fcm_notification_service.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,10 @@ Future<void> _bootstrap() async {
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   await EasyLocalization.ensureInitialized();
+  // Month and weekday names for both app languages, loaded up front so a
+  // date never fails to format in the language just switched to.
+  await initializeDateFormatting('en');
+  await initializeDateFormatting('ar');
   await ScreenUtil.ensureScreenSize();
 
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);

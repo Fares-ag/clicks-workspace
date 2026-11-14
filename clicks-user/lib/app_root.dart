@@ -38,6 +38,10 @@ class AppRoot extends StatelessWidget {
               navigatorKey: AppContext.navigatorKey,
               title: 'Clicks',
               builder: (context, child) {
+                // Dates and month names follow the language the app is in.
+                // Unset, intl falls back to the phone's language: an Arabic
+                // app on an English phone printed "Nov" and "PM".
+                Intl.defaultLocale = context.locale.toLanguageTag();
                 return MediaQuery.withClampedTextScaling(
                   minScaleFactor: 1.0,
                   maxScaleFactor: 1.0,

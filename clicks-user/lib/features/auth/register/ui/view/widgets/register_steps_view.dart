@@ -25,8 +25,8 @@ class RegisterStepsView extends StatelessWidget {
         Stack(
           children: [
             // Back icon positioned at the left
-            Positioned(
-              left: 16,
+            PositionedDirectional(
+              start: 16,
               top: 0,
               bottom: 0,
               child: GestureDetector(

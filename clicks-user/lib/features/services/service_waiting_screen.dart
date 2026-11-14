@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
 
@@ -240,7 +241,10 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
   @override
   Widget build(BuildContext context) {
     final isScheduled = widget.args.timing == 'scheduled';
-    final label = widget.args.serviceLabel ?? widget.args.serviceType;
+    final label = serviceTypeLabel(
+      widget.args.serviceType,
+      fallbackLabel: widget.args.serviceLabel,
+    );
     final statusLine = isScheduled
         ? 'services.scheduled_service'.tr(namedArgs: {'service': label})
         : 'services.submitted_service'.tr(namedArgs: {'service': label});

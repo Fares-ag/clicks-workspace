@@ -139,9 +139,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
         if (sos.lastKnownPosition != null) {
           position = sos.lastKnownPosition!;
         } else {
-          throw Exception(
-            'Failed to get location. Allow location access and try again.',
-          );
+          throw Exception('errors.location_permission'.tr());
         }
       }
       sos.lastKnownPosition = position;
@@ -240,7 +238,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               ),
               SizedBox(height: 10.h),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: 12.w,
@@ -262,7 +260,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               ),
               SizedBox(height: 16.h),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'services.when_needed'.tr(),
                   style: TextStyles.font14RegularGrey.copyWith(
@@ -366,7 +364,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               ),
               SizedBox(height: 8.h),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'home.location_note'.tr(),
                   style: TextStyles.font12RegularGrey,

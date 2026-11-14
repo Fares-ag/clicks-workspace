@@ -49,7 +49,10 @@
     "next": "Next",
     "qar": "QAR",
     "camera": "Camera",
-    "gallery": "Gallery"
+    "gallery": "Gallery",
+    "duration_days": "{n} d",
+    "duration_hours": "{n} h",
+    "duration_minutes": "{n} min"
   },
   "auth": {
     "login": "Login",
@@ -348,7 +351,8 @@
     "enter_vin": "Enter VIN Number (optional)",
     "error_try_again": "Error, Please try again",
     "failed_add_vehicle": "Failed to add vehicle",
-    "failed_update_vehicle": "Failed to update vehicle"
+    "failed_update_vehicle": "Failed to update vehicle",
+    "failed_delete_vehicle": "We couldn't remove this vehicle. Please try again."
   },
   "settings": {
     "settings": "Settings",

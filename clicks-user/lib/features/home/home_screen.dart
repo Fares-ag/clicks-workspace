@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'dart:async';
 
 import 'package:clicks_user/core/helper/app_context.dart';
@@ -178,7 +179,7 @@ class _SosUnavailableCard extends StatelessWidget {
                 onPressed: PublicConfig.callSupport,
                 icon: const Icon(Icons.phone),
                 label: Text(
-                  '${'realtime.call_us'.tr()}  ${PublicConfig.supportPhone}',
+                  '${'realtime.call_us'.tr()}  ${ltrText(PublicConfig.supportPhone)}',
                 ),
               ),
             ),
@@ -443,7 +444,7 @@ Future<void> openConfirmVehicleBottomSheet(
                 if (serviceType != null) ...[
                   SizedBox(height: 10.h),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Container(
                       padding: EdgeInsets.symmetric(
                         horizontal: 12.w,
@@ -535,7 +536,7 @@ Future<void> openConfirmVehicleBottomSheet(
                 ),
                 SizedBox(height: 4.h),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     'home.location_note'.tr(),
                     style: TextStyles.font12RegularGrey,
@@ -721,11 +722,11 @@ class _VehicleSelectTile extends StatelessWidget {
                   ),
                   SizedBox(height: 2.h),
                   Text(
-                    'Year - ${vehicle.year}',
+                    'home.year_label'.tr(namedArgs: {'year': '${vehicle.year ?? '—'}'}),
                     style: TextStyles.font12RegularGrey,
                   ),
                   Text(
-                    'Plate Number - ${vehicle.plateNumber}',
+                    'home.plate_label'.tr(namedArgs: {'plate': vehicle.plateNumber ?? '—'}),
                     style: TextStyles.font12RegularGrey,
                   ),
                   if (disabled) ...[

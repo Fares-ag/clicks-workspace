@@ -212,7 +212,7 @@ class _FaqTileState extends State<_FaqTile> {
           },
           children: [
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 widget.content,
                 style: TextStyle(color: Colors.black.withValues(alpha: 0.7)),

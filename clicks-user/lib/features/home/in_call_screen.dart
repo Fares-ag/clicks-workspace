@@ -68,11 +68,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
 
   String _monthName(int m) => shortMonthName(m);
 
-  String _formatTime(DateTime dt) {
-    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:${dt.minute.toString().padLeft(2, '0')} $ampm';
-  }
+  String _formatTime(DateTime dt) => formatClock(dt);
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +106,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             techInfo = state.technicianInfo;
             jobId = state.jobId;
             AppSnackBars.successSnackBar(
-              "${techInfo?["name"] ?? 'N/A'} ${'home.technician_accepted'.tr()}",
+              "${techInfo?["name"] ?? '—'} ${'home.technician_accepted'.tr()}",
             );
           } else if (state is TechnicianEnRoute) {
             // Navigate to live tracking map screen
@@ -146,7 +142,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             );
           } else if (state is JobStarted) {
             AppSnackBars.successSnackBar(
-              'in_call.tech_started'.tr(namedArgs: {'name': techInfo?["name"] ?? "N/A"}),
+              'in_call.tech_started'.tr(namedArgs: {'name': techInfo?["name"] ?? "—"}),
             );
             final car = context.read<MyCarsCubit>().selectedCar;
 
@@ -167,13 +163,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             String estimateText = '';
             if (state.estimateTimeMinutes != null && state.estimateTimeMinutes! > 0) {
               final mins = state.estimateTimeMinutes!;
-              if (mins >= 60) {
-                final h = mins ~/ 60;
-                final m = mins % 60;
-                estimateText = m > 0 ? '${h}h ${m}min' : '${h}h';
-              } else {
-                estimateText = '$mins min';
-              }
+              estimateText = formatDurationMinutes(mins);
             }
 
             context.offNamed(

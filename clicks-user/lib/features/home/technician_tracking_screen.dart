@@ -708,11 +708,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
 
   String _monthName(int m) => shortMonthName(m);
 
-  String _formatTime(DateTime dt) {
-    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:${dt.minute.toString().padLeft(2, '0')} $ampm';
-  }
+  String _formatTime(DateTime dt) => formatClock(dt);
 
   Widget _buildMap() {
     if (kIsWeb && !isGoogleMapsAvailable) {
@@ -851,13 +847,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
             String estimateText = '';
             if (state.estimateTimeMinutes != null && state.estimateTimeMinutes! > 0) {
               final mins = state.estimateTimeMinutes!;
-              if (mins >= 60) {
-                final h = mins ~/ 60;
-                final m = mins % 60;
-                estimateText = m > 0 ? '${h}h ${m}min' : '${h}h';
-              } else {
-                estimateText = '$mins min';
-              }
+              estimateText = formatDurationMinutes(mins);
             }
 
             context.offNamed(

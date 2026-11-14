@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../firebase_options.dart';
+import '../helper/app_language.dart';
 import 'session_sync.dart';
 
 void _log(String msg) {
@@ -307,8 +308,16 @@ class FCMNotificationService {
   /// Show a local notification
   Future<void> _showLocalNotification(RemoteMessage message) async {
     final data = message.data;
-    final title = data['title'] ?? message.notification?.title ?? 'Clicks';
-    final body = data['body'] ?? message.notification?.body ?? '';
+    final title = localizedNotificationText(
+      data,
+      'title',
+      fallback: message.notification?.title ?? 'Clicks',
+    );
+    final body = localizedNotificationText(
+      data,
+      'body',
+      fallback: message.notification?.body ?? '',
+    );
 
     _log('🔔 Showing local notification:');
     _log('   Title: $title');
