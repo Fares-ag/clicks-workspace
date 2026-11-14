@@ -17,6 +17,7 @@ const {
 const router = express.Router();
 
 const { getSupportPhone } = require("../../../clicks-shared/services/opsSettings");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** Admin ops setting first, then env SUPPORT_PHONE (see opsSettings). */
 async function supportPhone() {
@@ -78,6 +79,7 @@ router.get("/public", async (_req, res) => {
   try {
     res.json(await buildPublicConfig());
   } catch (err) {
+    captureHandledError(err, _req);
     res.status(500).json({ error: "Config unavailable", code: "CONFIG_UNAVAILABLE" });
   }
 });

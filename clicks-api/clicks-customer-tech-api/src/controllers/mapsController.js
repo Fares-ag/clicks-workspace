@@ -1,3 +1,4 @@
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const GOOGLE_MAPS_BASE = "https://maps.googleapis.com/maps/api";
 
 function getMapsKey() {
@@ -36,6 +37,7 @@ exports.getDirections = async (req, res) => {
     });
     res.json(data);
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Directions request failed",
     });
@@ -54,6 +56,7 @@ exports.geocode = async (req, res) => {
     const data = await proxyGoogleMaps("/geocode/json", query);
     res.json(data);
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Geocode request failed",
     });

@@ -50,6 +50,7 @@ const normalizePhone = (raw) => {
  */
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   findAndVerifyOtp,
   generateOtp,
@@ -220,6 +221,7 @@ const login = async (req, res) => {
       statusCode: 500,
       metadata: { reason: "server_error", error: err.message },
     });
+    captureHandledError(err, req);
     res.status(500).json({ error: "Login failed", details: err.message });
   }
 };
@@ -432,6 +434,7 @@ const getDashboard = async (req, res) => {
     }
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Dashboard fetch failed", details: err.message });
   }
 };
@@ -450,6 +453,7 @@ const updateAppLifecycle = async (req, res) => {
     }
     return res.json({ ok: true, skipped: result.skipped === true });
   } catch (err) {
+    captureHandledError(err, req);
     return res
       .status(500)
       .json({ error: "Lifecycle update failed", details: err.message });
@@ -528,6 +532,7 @@ const updateLocation = async (req, res) => {
 
     res.json({ ok: true, lastLocationAt: result.lastLocationAt });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Location update failed", details: err.message });
   }
 };
@@ -605,6 +610,7 @@ const toggleStatus = async (req, res) => {
     });
     res.json({ message: "Status updated", currentStatus: technician.currentStatus });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Status update failed", details: err.message });
   }
 };
@@ -650,6 +656,7 @@ const getJobs = async (req, res) => {
       has_more: jobs.length === limit,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch jobs failed", details: err.message });
   }
 };
@@ -741,6 +748,7 @@ const acceptJob = async (req, res) => {
       accepted_at,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Accept job failed", details: err.message });
   }
 };
@@ -838,6 +846,7 @@ const rejectJob = async (req, res) => {
       job_status: job.job_status,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Reject job failed", details: err.message });
   }
 };
@@ -921,6 +930,7 @@ const sendOTP = async (req, res) => {
     res.json({ message: "OTP sent", phone });
   } catch (err) {
     console.error("sendOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP send failed" });
   }
 };
@@ -966,6 +976,7 @@ const verifyOTP = async (req, res) => {
     res.json({ message: "OTP verified", phone });
   } catch (err) {
     console.error("verifyOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP verification failed" });
   }
 };
@@ -1083,6 +1094,7 @@ const registerTechnician = async (req, res) => {
     });
     res.json({ message: "Technician registration successful", technicianId: technician._id });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Registration failed", details: err.message });
   }
 };
@@ -1109,6 +1121,7 @@ const getApplicationStatus = async (req, res) => {
       rejectionReason: technician.rejectionReason || "",
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch application status failed", details: err.message });
   }
 };
@@ -1168,6 +1181,7 @@ const forgotPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("technician forgotPassword failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to send OTP" });
   }
 };
@@ -1210,6 +1224,7 @@ const verifyResetOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("technician verifyResetOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP verification failed" });
   }
 };
@@ -1272,6 +1287,7 @@ const resetPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("technician resetPassword failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Password reset failed" });
   }
 };
@@ -1297,6 +1313,7 @@ const getProfile = async (req, res) => {
       profilePicture: technicianWithSAS.profilePicture
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch profile", details: err.message });
   }
 };
@@ -1358,6 +1375,7 @@ const updateProfile = async (req, res) => {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to update profile", details: err.message });
   }
 };
@@ -1380,6 +1398,7 @@ const saveFcmToken = async (req, res) => {
     });
     res.json({ message: "FCM token saved" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Save FCM token failed", details: err.message });
   }
 };
@@ -1399,6 +1418,7 @@ const clearFcmToken = async (req, res) => {
     });
     res.json({ message: "FCM token cleared" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Clear FCM token failed", details: err.message });
   }
 };
@@ -1439,6 +1459,7 @@ const deleteAccount = async (req, res) => {
     });
     res.json({ message: "Account deactivated" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Account deletion failed", details: err.message });
   }
 };
@@ -1479,6 +1500,7 @@ const getVehicle = async (req, res) => {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch vehicle", details: err.message });
   }
 };
@@ -1682,6 +1704,7 @@ const createTechnicianJob = async (req, res) => {
     res.status(201).json({ message: "Job created and assigned to you", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to create job",
       details: err.message,
@@ -1718,6 +1741,7 @@ const uploadHomeHero = async (req, res) => {
       technician: withSas,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to upload home hero", details: err.message });
   }
 };
@@ -1770,6 +1794,7 @@ const createTechnicianSubscription = async (req, res) => {
     obj.status = subscription.resolveStatus();
     res.status(201).json({ message: "Subscription created", subscription: obj });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to create subscription", details: err.message });
   }
 };

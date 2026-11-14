@@ -18,6 +18,7 @@ const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { recordAudit } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function serialize(row) {
   const customer = row.customer_id && typeof row.customer_id === "object" ? row.customer_id : null;
@@ -108,6 +109,7 @@ async function listTickets(req, res) {
     res.json({ tickets: rows.map(serialize), total, page, limit });
   } catch (err) {
     console.error("listTickets failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch support tickets" });
   }
 }
@@ -122,6 +124,7 @@ async function getTicket(req, res) {
     res.json({ ticket: serialize(row) });
   } catch (err) {
     console.error("getTicket failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch support ticket" });
   }
 }
@@ -174,6 +177,7 @@ async function updateTicket(req, res) {
     res.json({ ticket: serialize(row) });
   } catch (err) {
     console.error("updateTicket failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update support ticket" });
   }
 }
@@ -219,6 +223,7 @@ async function addReply(req, res) {
     res.status(201).json({ ticket: serialize(row) });
   } catch (err) {
     console.error("addReply failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to add reply" });
   }
 }

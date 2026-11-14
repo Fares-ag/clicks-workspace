@@ -1,4 +1,5 @@
 const { SupportTicket } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const createTicket = async (req, res) => {
   try {
@@ -17,6 +18,7 @@ const createTicket = async (req, res) => {
     await ticket.save();
     res.status(201).json({ message: "Support ticket created", ticket });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Create ticket failed", details: err.message });
   }
 };
@@ -27,6 +29,7 @@ const getTickets = async (req, res) => {
     const tickets = await SupportTicket.find({ customer_id });
     res.json({ tickets });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch tickets failed", details: err.message });
   }
 };
@@ -41,6 +44,7 @@ const updateTicket = async (req, res) => {
     }
     res.json({ message: "Ticket updated", ticket });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update ticket failed", details: err.message });
   }
 };

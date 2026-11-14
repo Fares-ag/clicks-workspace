@@ -11,6 +11,7 @@ const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
 const { computeChanges, recordAudit } = require("../utils/auditLog");
 const { applyCanonicalJobFields } = require("../../../clicks-shared/utils/dataCleaning");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function applyCanonicalLeadFields(doc) {
   const cleaned = {
@@ -148,6 +149,7 @@ async function getLeads(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch leads",
       error: err.message,
@@ -228,6 +230,7 @@ async function createLead(req, res) {
         message: "A lead already exists for this service request",
       });
     }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create lead", error: err.message });
   }
 }
@@ -243,6 +246,7 @@ async function getLeadById(req, res) {
     }
     res.json({ lead: mapLead(lead) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch lead", error: err.message });
   }
 }
@@ -257,6 +261,7 @@ async function getLeadByServiceRequest(req, res) {
     }
     res.json({ lead: mapLead(lead) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch lead", error: err.message });
   }
 }
@@ -346,6 +351,7 @@ async function updateLead(req, res) {
     );
     res.json({ lead: mapLead(populated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update lead", error: err.message });
   }
 }
@@ -469,6 +475,7 @@ async function convertLead(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to convert lead",
       error: err.message,
@@ -516,6 +523,7 @@ async function markLeadLost(req, res) {
     );
     res.json({ lead: mapLead(populated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to mark lead lost", error: err.message });
   }
 }

@@ -16,6 +16,7 @@ const {
 } = require("../../../clicks-shared/services/opsSettings");
 const { DIAL_CODES, SERVICE_AREA_PRESETS } = require("../../../clicks-shared/utils/countries");
 const { recordAudit } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function envDefaults() {
   return {
@@ -36,6 +37,7 @@ async function getOpsSettings(_req, res) {
     const effective = await getEffectiveOpsSettings();
     res.json({ settings: effective, env_defaults: envDefaults() });
   } catch (err) {
+    captureHandledError(err, _req);
     res.status(500).json({ message: "Failed to load ops settings", error: err.message });
   }
 }
@@ -139,6 +141,7 @@ async function updateOpsSettings(req, res) {
     const effective = await getEffectiveOpsSettings();
     res.json({ message: "Ops settings updated", settings: effective, env_defaults: envDefaults() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update ops settings", error: err.message });
   }
 }

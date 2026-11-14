@@ -9,6 +9,7 @@ const {
 const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const MAX_EXPORT_ROWS = 5000;
 
@@ -142,6 +143,7 @@ async function listTechnicianActivity(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch technician activity",
       error: err.message,
@@ -164,6 +166,7 @@ async function getTechnicianActivityFilters(_req, res) {
       ],
     });
   } catch (err) {
+    captureHandledError(err, _req);
     res.status(500).json({
       message: "Failed to fetch activity filters",
       error: err.message,
@@ -203,6 +206,7 @@ async function getTechnicianActivitySummary(req, res) {
         .reduce((sum, row) => sum + row.count, 0),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch activity summary",
       error: err.message,
@@ -266,6 +270,7 @@ async function exportTechnicianActivity(req, res) {
     );
     res.send(lines.join("\n"));
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to export technician activity",
       error: err.message,

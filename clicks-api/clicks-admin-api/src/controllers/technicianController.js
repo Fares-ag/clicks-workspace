@@ -19,6 +19,7 @@ const { uploadBufferToAzure } = require("../utils/azureStorage");
 const { addSASToTechnician, addSASToTechnicians } = require("../utils/sasHelper");
 const { recordAudit } = require("../utils/auditLog");
 const { OFFLINE_BLOCKING_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function looksHashed(password) {
   return typeof password === "string" && /^\$2[aby]?\$/.test(password);
@@ -161,6 +162,7 @@ async function getLiveMapTechnicians(req, res) {
   } catch (err) {
     // Do not hand driver internals to the browser.
     console.error("live-map fetch failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch live map technicians",
     });
@@ -214,6 +216,7 @@ async function getAssignmentRoster(req, res) {
 
     res.json({ technicians });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch assignment roster", error: err.message });
   }
 }
@@ -310,6 +313,7 @@ async function getTechnicians(req, res) {
 
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technicians", error: err.message });
   }
 }
@@ -367,6 +371,7 @@ async function createTechnician(req, res) {
     invalidateTechnicianRoster();
     res.status(201).json({ technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create technician", error: err.message });
   }
 }
@@ -384,6 +389,7 @@ async function getTechnicianById(req, res) {
     
     res.json({ technician: technicianWithSAS });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician", error: err.message });
   }
 }
@@ -466,6 +472,7 @@ async function updateTechnician(req, res) {
     clearLiveMapMemo();
     res.json({ technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update technician", error: err.message });
   }
 }
@@ -479,6 +486,7 @@ async function deleteTechnician(req, res) {
     clearLiveMapMemo();
     res.json({ message: "Technician deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete technician", error: err.message });
   }
 }
@@ -514,6 +522,7 @@ async function uploadDocuments(req, res) {
 
     res.json({ documentUrls: urls, technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Upload failed", error: err.message });
   }
 }
@@ -525,6 +534,7 @@ async function getPerformance(req, res) {
     if (!technician) return res.status(404).json({ message: "Technician not found" });
     res.json({ performance: technician.performance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch performance", error: err.message });
   }
 }
@@ -590,6 +600,7 @@ async function toggleActiveStatus(req, res) {
 
     res.json({ technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to toggle active status", error: err.message });
   }
 }
@@ -639,6 +650,7 @@ async function getTechnicianStats(req, res) {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician stats", error: err.message });
   }
 }
@@ -682,6 +694,7 @@ async function getRecentJobs(req, res) {
     
     res.json({ jobs: formattedJobs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch recent jobs", error: err.message });
   }
 }
@@ -708,6 +721,7 @@ async function getSettlements(req, res) {
     
     res.json({ settlements });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch settlements", error: err.message });
   }
 }
@@ -769,6 +783,7 @@ async function settleBalance(req, res) {
       newBalance: updated.cash_balance
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to settle balance", error: err.message });
   }
 }
@@ -850,6 +865,7 @@ async function assignVehicle(req, res) {
     const updatedTech = await Technician.findById(id).populate('assignedVehicle');
     res.json({ technician: updatedTech });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to assign vehicle", error: err.message });
   }
 }

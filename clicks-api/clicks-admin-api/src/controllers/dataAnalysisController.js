@@ -19,6 +19,7 @@ const {
   addAlias,
 } = require("../services/dataAnalysisQuality");
 const { rowsToCsv } = require("../services/dataAnalysisFilters");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function handle(fn) {
   return async (req, res) => {
@@ -30,6 +31,7 @@ function handle(fn) {
         String(err.message || err.code || "")
       );
       const status = err.status || (timedOut ? 504 : 500);
+      if (status >= 500) captureHandledError(err, req);
       res.status(status).json({
         message: timedOut
           ? "This range is too large. Narrow the dates or hide historical import."
@@ -107,6 +109,7 @@ async function exportDataset(req, res) {
     res.setHeader("Content-Disposition", `attachment; filename=data-analysis-${dataset}.csv`);
     res.send(csv);
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({ message: err.message || "Export failed" });
   }
 }

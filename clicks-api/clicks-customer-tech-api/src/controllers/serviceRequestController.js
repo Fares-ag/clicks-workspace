@@ -1,3 +1,4 @@
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   ServiceRequest,
   SOSRequest,
@@ -325,6 +326,7 @@ async function createServiceRequest(req, res) {
   } catch (err) {
     console.error("createServiceRequest error:", err);
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to create service request",
       code: err.code,
@@ -356,6 +358,7 @@ async function getActiveServiceRequest(req, res) {
       has_active_service_request: !!active,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Fetch active service request failed",
       details: err.message,
@@ -423,6 +426,7 @@ async function cancelServiceRequest(req, res) {
       service_request: mapServiceRequest(updated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to cancel service request",
       details: err.message,

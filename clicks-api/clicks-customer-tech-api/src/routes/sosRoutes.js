@@ -3,6 +3,7 @@ const router = express.Router();
 const sosController = require("../controllers/sosController");
 const { authenticate } = require("../middleware/auth");
 const { authenticateInternal } = require("../middleware/internalAuth");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // Customer routes - get history
 router.get("/", authenticate(["customer"]), sosController.getSOSRequests);
@@ -27,6 +28,7 @@ router.post("/notify-outcome", authenticateInternal, async (req, res) => {
     res.json({ message: "Outcome notified" });
   } catch (error) {
     console.error("Error notifying SOS outcome:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify outcome",
       error: error.message,
@@ -67,6 +69,7 @@ router.post("/notify-job-cancelled", authenticateInternal, async (req, res) => {
     res.json({ message: "Cancellation notified" });
   } catch (error) {
     console.error("Error notifying job cancellation:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify cancellation",
       error: error.message,
@@ -89,6 +92,7 @@ router.post("/notify-claim", authenticateInternal, async (req, res) => {
     res.json({ message: "Claim notified" });
   } catch (error) {
     console.error("Error notifying SOS claim:", error);
+    captureHandledError(error, req);
     res.status(500).json({ message: "Failed to notify claim", error: error.message });
   }
 });
@@ -110,6 +114,7 @@ router.post("/notify-job-reassigned", authenticateInternal, async (req, res) => 
     res.json({ message: "Reassignment notified" });
   } catch (error) {
     console.error("Error notifying job reassignment:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify reassignment",
       error: error.message,
@@ -139,6 +144,7 @@ router.post("/notify-technician", authenticateInternal, async (req, res) => {
     res.json({ message: "Technician notified successfully" });
   } catch (error) {
     console.error("Error notifying technician:", error);
+    captureHandledError(error, req);
     res.status(500).json({ message: "Failed to notify technician", error: error.message });
   }
 });
@@ -158,6 +164,7 @@ router.post("/notify-business-lead", authenticateInternal, async (req, res) => {
     res.json({ message: "Admins notified" });
   } catch (error) {
     console.error("Error notifying business lead:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify business lead",
       error: error.message,
@@ -184,6 +191,7 @@ router.post("/notify-business-job", authenticateInternal, async (req, res) => {
     res.json({ message: "Admins notified" });
   } catch (error) {
     console.error("Error notifying business job:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify business job",
       error: error.message,

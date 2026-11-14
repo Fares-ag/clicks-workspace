@@ -2,6 +2,7 @@ const Job = require("clicks-shared/models/Job");
 const Receipt = require("clicks-shared/models/Receipt");
 const RepairProcedure = require("clicks-shared/models/RepairProcedure");
 const { computeJobPricing } = require("clicks-shared/utils/jobPricing");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   buildReceiptPdf,
   receiptFilename,
@@ -64,6 +65,7 @@ const getReceiptByJob = async (req, res) => {
       pdf_url: `/api/receipts/job/${jobId}/download`,
     });
   } catch (err) {
+    captureHandledError(err, req);
     return res.status(500).json({ error: "Fetch receipt failed", details: err.message });
   }
 };
@@ -88,6 +90,7 @@ const downloadReceiptByJob = async (req, res) => {
     const receiptDoc = receipt || snapshotReceipt(job, repairs);
     return await sendPdf(res, { receipt: receiptDoc, job, repairs });
   } catch (err) {
+    captureHandledError(err, req);
     return res.status(500).json({ error: "PDF download failed", details: err.message });
   }
 };
@@ -105,6 +108,7 @@ const downloadReceipt = async (req, res) => {
       : [];
     return await sendPdf(res, { receipt, job: job || {}, repairs });
   } catch (err) {
+    captureHandledError(err, req);
     return res.status(500).json({ error: "PDF download failed", details: err.message });
   }
 };

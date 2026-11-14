@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const { Customer } = require("../../../clicks-shared/models");
 const { claimVersion, tokenVersionOf } = require("../utils/customerToken");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const authenticate = (roles = []) => {
   return async (req, res, next) => {
@@ -53,6 +54,7 @@ const authenticate = (roles = []) => {
       }
       // A database blip is not a bad token: a 401 here made the app wipe the
       // session and drop a customer mid-job to Login.
+      captureHandledError(err, req);
       return res.status(503).json({ error: "Auth check failed", code: "AUTH_CHECK_FAILED" });
     }
   };

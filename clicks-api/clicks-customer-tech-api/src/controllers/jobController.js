@@ -16,7 +16,7 @@ const {
 const { formatGeoPointAsLocationString } = require("../../../clicks-shared/utils/parseJobLocation");
 const { distanceBetween } = require("../../../clicks-shared/utils/geoDistance");
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
-const { captureException } = require("../../../clicks-shared/middleware/sentry");
+const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { num } = require("../../../clicks-shared/utils/coerce");
 const {
   recordTechnicianActivity,
@@ -185,6 +185,7 @@ const getJobs = async (req, res) => {
       has_more: jobs.length === limit,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch jobs failed", details: err.message });
   }
 };
@@ -242,6 +243,7 @@ const getCustomerJobs = async (req, res) => {
       has_more: jobs.length === limit,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch customer jobs failed", details: err.message });
   }
 };
@@ -304,6 +306,7 @@ const updateJobStatus = async (req, res) => {
 
     res.json({ message: "Job status updated", job_status: job.job_status });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update job status failed", details: err.message });
   }
 };
@@ -403,6 +406,7 @@ const rateJob = async (req, res) => {
       editable_until: new Date(ratedAt.getTime() + RATING_EDIT_WINDOW_MS),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Rate job failed", details: err.message });
   }
 };
@@ -429,6 +433,7 @@ const markRatingPrompted = async (req, res) => {
       already_prompted: !updated,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to record rating prompt", details: err.message });
   }
 };
@@ -461,6 +466,7 @@ const getJobById = async (req, res) => {
     }
     res.json(body);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch job failed", details: err.message });
   }
 };
@@ -610,6 +616,7 @@ const markCompleted = async (req, res) => {
       if (isCompletionCasMiss(completeErr)) {
         return respondCompletionCasMiss(res, id);
       }
+      captureHandledError(completeErr, req);
       return res.status(500).json({
         error: "Mark completed failed",
         details: completeErr.message,
@@ -664,6 +671,7 @@ const markCompleted = async (req, res) => {
       receipt,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Mark completed failed", details: err.message });
   }
 };
@@ -709,6 +717,7 @@ const markArrived = async (req, res) => {
 
     res.json({ message: "Technician arrived", job_status: job.job_status });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Mark arrived failed", details: err.message });
   }
 };
@@ -813,6 +822,7 @@ const startJob = async (req, res) => {
       ...(distanceMeters != null ? { distanceMeters } : { gpsSkipped: true }),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Start job failed", details: err.message });
   }
 };
@@ -909,6 +919,7 @@ const addRepairProcedure = async (req, res) => {
 
     res.json({ message: "Repair procedure added", repair });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Add repair procedure failed", details: err.message });
   }
 };
@@ -924,6 +935,7 @@ const calculateTotal = async (req, res) => {
     }
     res.json({ ...computeJobPricing(job, repairs), price_locked: Boolean(job.price_locked) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Calculate total failed", details: err.message });
   }
 };
@@ -990,6 +1002,7 @@ const findNearbyTechnicians = async (req, res) => {
       .limit(100);
     return res.json({ technicians, radius_km: radiusKm });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Find nearby technicians failed", details: err.message });
   }
 };
@@ -1141,6 +1154,7 @@ const cancelJobByTechnician = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({ error: err.message || "Cancel job failed", details: err.message });
   }
 };
@@ -1284,6 +1298,7 @@ const confirmPayment = async (req, res) => {
       receipt: applied.receipt,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Confirm payment failed", details: err.message });
   }
 };
@@ -1335,6 +1350,7 @@ const payCash = async (req, res) => {
       pricing: await jobPricingPayload(current),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Cash payment failed", details: err.message });
   }
 };
@@ -1367,6 +1383,7 @@ const getCustomerActiveJob = async (req, res) => {
       has_active_job: !!activeJob
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active job failed", details: err.message });
   }
 };
@@ -1395,6 +1412,7 @@ const getCustomerActiveSOS = async (req, res) => {
       has_active_sos: !!activeSOS
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active SOS failed", details: err.message });
   }
 };
@@ -1409,6 +1427,7 @@ const getCustomerSession = async (req, res) => {
     }
     res.json(session);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch session failed", details: err.message });
   }
 };
@@ -1439,6 +1458,7 @@ const getTechnicianActiveJob = async (req, res) => {
       has_active_job: !!activeJob
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active job failed", details: err.message });
   }
 };
@@ -1489,6 +1509,7 @@ const getTechnicianSession = async (req, res) => {
       has_active_job: !!activeJob,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch technician session failed", details: err.message });
   }
 };
@@ -1516,6 +1537,7 @@ const getActivityDetail = async (req, res) => {
       receipt: receipt || null,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Fetch activity detail failed",
       details: err.message,
@@ -1642,6 +1664,7 @@ const updateJobDetails = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Update job details failed",
       details: err.message,
@@ -1693,6 +1716,7 @@ const uploadCustomerSignature = async (req, res) => {
       customerSignedAt: job.customerSignedAt,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Upload signature failed", details: err.message });
   }
 };
@@ -1755,6 +1779,7 @@ const requestHold = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to submit hold request",
     });
@@ -1789,6 +1814,7 @@ const cancelHoldRequestHandler = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to cancel hold request",
     });
@@ -1855,6 +1881,7 @@ const cancelJobByCustomer = async (req, res) => {
       cancel_fee_due: !!result.job.cancel_fee_due,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to cancel job",
       details: err.message,
@@ -1908,6 +1935,7 @@ const sendCustomerJobToGarage = async (req, res) => {
     res.json({ message: "Job sent to garage", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to send job to garage",
     });

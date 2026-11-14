@@ -5,6 +5,7 @@ const { authenticate } = require("../middleware/auth");
 const { authenticateInternal } = require("../middleware/internalAuth");
 const { requirePublicSignup } = require("../utils/featureFlags");
 const { authLimiter, otpLimiter, refreshLimiter } = require("../middleware/rateLimiter");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 router.post("/register", authLimiter, requirePublicSignup, customerController.register);
 router.post("/login", authLimiter, customerController.login);
@@ -47,6 +48,7 @@ router.post("/internal/disconnect", authenticateInternal, async (req, res) => {
     res.json({ message: "Customer sockets disconnected" });
   } catch (error) {
     console.error("customer socket disconnect failed:", error.message);
+    captureHandledError(error, req);
     res.status(500).json({ message: "Failed to disconnect customer" });
   }
 });

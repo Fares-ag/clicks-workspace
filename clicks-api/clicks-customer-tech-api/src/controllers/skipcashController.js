@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { Job, Customer, RepairProcedure } = require("../../../clicks-shared/models");
 const { assertJobAccess } = require("../utils/ownership");
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   getSkipcashConfig,
   formatAmount,
@@ -63,6 +64,7 @@ function skipcashSnapshot(result, amount) {
 
 function sendError(res, err, fallback) {
   const status = err.status || 500;
+  if (status >= 500) captureHandledError(err, res.req);
   return res.status(status).json({
     error: err.message || fallback,
     code: err.code || "SKIPCASH_ERROR",

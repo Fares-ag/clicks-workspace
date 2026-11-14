@@ -1,4 +1,5 @@
 const { FAQ, PrivacyPolicy, TermsAndConditions } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/content/faqs
 const getFAQs = async (req, res) => {
@@ -9,6 +10,7 @@ const getFAQs = async (req, res) => {
     const faqs = await FAQ.find(query).sort({ order: 1, createdAt: 1 });
     res.json({ faqs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch FAQs failed", code: "CONTENT_FETCH_FAILED" });
   }
 };
@@ -22,6 +24,7 @@ const getPrivacyPolicy = async (req, res) => {
     }
     res.json({ policy });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch privacy policy failed", code: "CONTENT_FETCH_FAILED" });
   }
 };
@@ -35,6 +38,7 @@ const getTermsAndConditions = async (req, res) => {
     }
     res.json({ terms });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch terms and conditions failed", code: "CONTENT_FETCH_FAILED" });
   }
 };

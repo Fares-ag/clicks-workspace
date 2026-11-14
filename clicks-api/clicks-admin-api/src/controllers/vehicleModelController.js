@@ -1,4 +1,5 @@
 const VehicleModel = require("../models/VehicleModel");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/vehicle-models
 async function getVehicleModels(req, res) {
@@ -8,6 +9,7 @@ async function getVehicleModels(req, res) {
     const models = await VehicleModel.find(filter).sort({ modelName: 1 });
     res.json({ models });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle models", error: err.message });
   }
 }
@@ -24,6 +26,7 @@ async function createVehicleModel(req, res) {
     const model = await VehicleModel.create({ makeId, modelName, isActive });
     res.status(201).json({ model });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create vehicle model", error: err.message });
   }
 }
@@ -35,6 +38,7 @@ async function getVehicleModelById(req, res) {
     if (!model) return res.status(404).json({ message: "Model not found" });
     res.json({ model });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle model", error: err.message });
   }
 }
@@ -50,6 +54,7 @@ async function updateVehicleModel(req, res) {
     if (!model) return res.status(404).json({ message: "Model not found" });
     res.json({ model });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update vehicle model", error: err.message });
   }
 }
@@ -61,6 +66,7 @@ async function deleteVehicleModel(req, res) {
     if (!model) return res.status(404).json({ message: "Model not found" });
     res.json({ message: "Vehicle model deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete vehicle model", error: err.message });
   }
 }
@@ -72,6 +78,7 @@ async function getVehicleModelsByMake(req, res) {
     const models = await VehicleModel.find({ makeId }).sort({ modelName: 1 });
     res.json({ models });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch models by make", error: err.message });
   }
 }

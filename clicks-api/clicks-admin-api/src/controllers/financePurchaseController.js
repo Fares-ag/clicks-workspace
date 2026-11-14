@@ -2,6 +2,7 @@ const { VendorPurchase, Vendor, Job } = require("../../../clicks-shared/models")
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
 const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const AUDITED_LOCK_MESSAGE = "Job is audited and locked. Re-audit the job to edit purchases.";
 const MAX_PAGE = 100000;
@@ -326,6 +327,7 @@ async function listPurchases(req, res) {
     const purchases = await decoratePurchases(rows);
     res.json({ purchases, page, limit, total, pages: Math.ceil(total / limit) || 1 });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch purchases", error: err.message });
   }
 }
@@ -339,6 +341,7 @@ async function listJobPurchases(req, res) {
     const purchases = await decoratePurchases(rows);
     res.json({ purchases });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job purchases", error: err.message });
   }
 }
@@ -391,6 +394,7 @@ async function vendorSummary(req, res) {
       }),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vendor purchase summary", error: err.message });
   }
 }
@@ -425,6 +429,7 @@ async function createPurchase(req, res) {
     const [purchase] = await decoratePurchases([created.toObject()]);
     res.status(201).json({ purchase });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create purchase", error: err.message });
   }
 }
@@ -469,6 +474,7 @@ async function updatePurchase(req, res) {
     const [purchase] = await decoratePurchases([updated]);
     res.json({ purchase });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update purchase", error: err.message });
   }
 }
@@ -490,6 +496,7 @@ async function voidPurchase(req, res) {
     await VendorPurchase.updateOne({ _id: id }, { $set: { is_void: true } });
     res.json({ message: "Purchase removed" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to remove purchase", error: err.message });
   }
 }
@@ -548,6 +555,7 @@ async function exportPurchasesCsv(req, res) {
     );
     res.send(lines.join("\r\n"));
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to export purchases", error: err.message });
   }
 }

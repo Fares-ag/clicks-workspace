@@ -6,6 +6,7 @@
  */
 
 const Admin = require("../models/Admin");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const FULL_ACCESS = new Set(["Super Admin", "Admin"]);
 const OPS_ACCESS = new Set([
@@ -42,7 +43,8 @@ function requireRoles(allowedRoles = []) {
       if (!isActiveAdmin) {
         return res.status(403).json({ message: "Forbidden for this role" });
       }
-    } catch {
+    } catch (err) {
+      captureHandledError(err, req);
       return res.status(500).json({ message: "Authorization check failed" });
     }
 

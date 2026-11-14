@@ -1,6 +1,7 @@
 const Job = require("../models/Job");
 const mongoose = require("mongoose");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const NEARBY_LIMIT = 50;
 const HOTSPOT_TOP = 5;
@@ -360,6 +361,7 @@ async function getJobHeatmap(req, res) {
     res.json(payload);
   } catch (err) {
     console.error("getJobHeatmap failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch heatmap data", error: err.message });
   }
 }
@@ -408,6 +410,7 @@ async function getJobsNearby(req, res) {
     });
   } catch (err) {
     console.error("getJobsNearby failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch nearby jobs", error: err.message });
   }
 }

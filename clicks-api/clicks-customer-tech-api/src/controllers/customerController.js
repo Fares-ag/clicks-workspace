@@ -30,7 +30,7 @@ const {
   findActiveServiceRequest,
   upcomingBookingsForCustomer,
 } = require("../../../clicks-shared/utils/customerBookingGuard");
-const { captureException } = require("../../../clicks-shared/middleware/sentry");
+const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const {
   signCustomerToken,
@@ -210,6 +210,7 @@ const register = async (req, res) => {
     // check and the unique index rejects the second (scenario 2).
     if (isDuplicateKey(err)) return duplicateKeyResponse(res, err);
     console.error("register failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "REGISTRATION_FAILED", "Registration failed");
   }
 };
@@ -253,6 +254,7 @@ const login = async (req, res) => {
     res.json({ token: signCustomerToken(customer), customer: publicCustomer(customer) });
   } catch (err) {
     console.error("login failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "LOGIN_FAILED", "Login failed");
   }
 };
@@ -295,6 +297,7 @@ const refreshToken = async (req, res) => {
   } catch (err) {
     if (err?.name === "CastError") return fail(res, 401, "TOKEN_INVALID", "Invalid token");
     console.error("refreshToken failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 503, "TOKEN_REFRESH_FAILED", "Could not refresh the session");
   }
 };
@@ -316,6 +319,7 @@ const getProfile = async (req, res) => {
     });
   } catch (err) {
     console.error("getProfile failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PROFILE_FETCH_FAILED", "Profile fetch failed");
   }
 };
@@ -349,6 +353,7 @@ const updatePassword = async (req, res) => {
     res.json({ message: "Password updated", token: signCustomerToken(customer) });
   } catch (err) {
     console.error("updatePassword failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PASSWORD_UPDATE_FAILED", "Password update failed");
   }
 };
@@ -429,6 +434,7 @@ const deleteCheck = async (req, res) => {
     });
   } catch (err) {
     console.error("deleteCheck failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "DELETE_CHECK_FAILED", "Could not check the account");
   }
 };
@@ -481,6 +487,7 @@ const deleteAccount = async (req, res) => {
     });
   } catch (err) {
     console.error("deleteAccount failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "ACCOUNT_DELETE_FAILED", "Account deletion failed");
   }
 };
@@ -530,6 +537,7 @@ const updateProfile = async (req, res) => {
       return fail(res, 400, "PROFILE_INVALID", "Some profile fields are not valid");
     }
     console.error("updateProfile failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PROFILE_UPDATE_FAILED", "Update profile failed");
   }
 };
@@ -602,6 +610,7 @@ const forgotPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("forgotPassword failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_SEND_FAILED", "Failed to send OTP");
   }
 };
@@ -629,6 +638,7 @@ const verifyResetOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("verifyResetOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_VERIFY_FAILED", "OTP verification failed");
   }
 };
@@ -682,6 +692,7 @@ const resetPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("resetPassword failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PASSWORD_RESET_FAILED", "Password reset failed");
   }
 };
@@ -725,6 +736,7 @@ const sendRegisterOTP = async (req, res) => {
     res.json({ message: "OTP sent" });
   } catch (err) {
     console.error("sendRegisterOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_SEND_FAILED", "Send OTP failed");
   }
 };
@@ -747,6 +759,7 @@ const verifyRegisterOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("verifyRegisterOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_VERIFY_FAILED", "OTP verification failed");
   }
 };
@@ -768,6 +781,7 @@ const saveFcmToken = async (req, res) => {
     res.json({ message: "FCM token saved" });
   } catch (err) {
     console.error("saveFcmToken failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "FCM_TOKEN_SAVE_FAILED", "Save FCM token failed");
   }
 };
@@ -789,6 +803,7 @@ const logoutAll = async (req, res) => {
     res.json({ message: "Signed out on all other devices", token: signCustomerToken(customer) });
   } catch (err) {
     console.error("logoutAll failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "LOGOUT_ALL_FAILED", "Could not sign out other devices");
   }
 };

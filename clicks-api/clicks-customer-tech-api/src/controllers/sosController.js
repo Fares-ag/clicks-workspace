@@ -1,5 +1,6 @@
 const { SOSRequest, Job, Customer, CustomerVehicle } = require("../../../clicks-shared/models");
 const { assertSosAccess } = require("../utils/ownership");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // Get customer's SOS request history
 const getSOSRequests = async (req, res) => {
@@ -10,6 +11,7 @@ const getSOSRequests = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json({ requests });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch SOS requests failed", details: err.message });
   }
 };
@@ -30,6 +32,7 @@ const getSOSRequestById = async (req, res) => {
 
     res.json({ sos });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch SOS request failed", details: err.message });
   }
 };
@@ -43,6 +46,7 @@ const getTechnicianSOSRequests = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json({ requests });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch technician SOS requests failed", details: err.message });
   }
 };

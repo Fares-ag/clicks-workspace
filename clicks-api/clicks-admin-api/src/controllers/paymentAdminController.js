@@ -18,6 +18,7 @@ const {
 } = require("../../../clicks-shared/services/outboxWorker");
 const { buildCreditNotePdf } = require("../../../clicks-shared/services/receiptPdf");
 const { recordAudit, serializeAuditValue } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** Admins who may approve a refund (a different person must have requested it). */
 const ADMIN_REFUND_APPROVERS = new Set(["Super Admin"]);
@@ -48,6 +49,7 @@ function canApproveRefunds(req) {
 
 function sendError(res, err, fallback) {
   const status = err.status || 500;
+  if (status >= 500) captureHandledError(err, res.req);
   return res.status(status).json({
     message: err.message || fallback,
     error: err.message || fallback,

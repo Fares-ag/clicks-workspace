@@ -6,6 +6,7 @@ const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { cutAmountExpr, cutAmountFor } = require("../../../clicks-shared/utils/businessCut");
 
 const { ONGOING_JOB_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const COMPLETED = ["completed"];
 const ONGOING = ONGOING_JOB_STATUSES;
@@ -231,6 +232,7 @@ async function getSummary(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch dashboard summary",
       error: err.message,
@@ -279,6 +281,7 @@ async function getEarningsData(req, res) {
       currency: "QAR",
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings data", error: err.message });
   }
 }
@@ -316,6 +319,7 @@ async function getJobCompletionData(req, res) {
       })),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch job completion data",
       error: err.message,
@@ -363,6 +367,7 @@ async function getTechnicianPerformance(req, res) {
 
     res.json({ data: performanceData.slice(0, 6) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch technician performance data",
       error: err.message,
@@ -411,6 +416,7 @@ async function getEarningsByDate(req, res) {
       currency: "QAR",
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings by date", error: err.message });
   }
 }

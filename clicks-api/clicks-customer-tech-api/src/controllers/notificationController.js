@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Notification = require("../../../clicks-shared/models/Notification");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   serializeCustomerNotification,
 } = require("../services/notificationRecordService");
@@ -33,6 +34,7 @@ const listCustomer = async (req, res) => {
       count: unreadCount,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to load notifications", details: err.message });
   }
 };
@@ -45,6 +47,7 @@ const unreadCount = async (req, res) => {
     });
     res.json({ count, unreadCount: count });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to load unread count", details: err.message });
   }
 };
@@ -54,6 +57,7 @@ const markAllRead = async (req, res) => {
     await Notification.updateMany(customerFilter(req.user.id), { $set: { read: true } });
     res.json({ message: "ok" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to mark notifications read", details: err.message });
   }
 };
@@ -72,6 +76,7 @@ const markRead = async (req, res) => {
     if (!row) return res.status(404).json({ error: "Notification not found" });
     res.json({ notification: serializeCustomerNotification(row) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to mark notification read", details: err.message });
   }
 };
@@ -83,6 +88,7 @@ const clearAll = async (req, res) => {
     });
     res.json({ message: "ok" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to clear notifications", details: err.message });
   }
 };
@@ -96,6 +102,7 @@ const deliverInternal = async (req, res) => {
   } catch (err) {
     const status = err.status || 500;
     if (status >= 500) console.error("[notifications] internal deliver failed:", err.message);
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({ message: err.message || "Delivery failed" });
   }
 };

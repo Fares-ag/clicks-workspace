@@ -1,4 +1,5 @@
 const { TermsAndConditions } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/terms-and-conditions
 async function getTermsAndConditions(req, res) {
@@ -6,6 +7,7 @@ async function getTermsAndConditions(req, res) {
     const terms = await TermsAndConditions.find().sort({ createdAt: -1 });
     res.json({ terms });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch terms and conditions failed", details: err.message });
   }
 }
@@ -19,6 +21,7 @@ async function getActiveTermsAndConditions(req, res) {
     }
     res.json({ terms });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active terms and conditions failed", details: err.message });
   }
 }
@@ -47,6 +50,7 @@ async function createTermsAndConditions(req, res) {
     await terms.save();
     res.status(201).json({ message: "Terms and conditions created successfully", terms });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Create terms and conditions failed", details: err.message });
   }
 }
@@ -73,6 +77,7 @@ async function updateTermsAndConditions(req, res) {
     
     res.json({ message: "Terms and conditions updated successfully", terms });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update terms and conditions failed", details: err.message });
   }
 }
@@ -88,6 +93,7 @@ async function deleteTermsAndConditions(req, res) {
     
     res.json({ message: "Terms and conditions deleted successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Delete terms and conditions failed", details: err.message });
   }
 }

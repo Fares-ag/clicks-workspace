@@ -19,6 +19,7 @@ const {
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { requestRefund } = require("../../../clicks-shared/services/refunds");
 const { recordAudit, serializeAuditValue } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const MAX_EXTEND_DAYS = 3660;
 
@@ -157,6 +158,7 @@ async function listSubscriptions(req, res) {
       limit: limitNum,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to list customer memberships",
       error: err.message,
@@ -173,6 +175,7 @@ async function getSubscription(req, res) {
     const refunds = await Refund.find({ subscription_id: sub._id }).sort({ createdAt: -1 }).lean();
     res.json({ subscription: serialize(sub), refunds });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch membership",
       error: err.message,
@@ -265,6 +268,7 @@ async function grantSubscription(req, res) {
     res.status(201);
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to grant membership", error: err.message });
   }
 }
@@ -336,6 +340,7 @@ async function extendSubscription(req, res) {
     });
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to extend membership", error: err.message });
   }
 }
@@ -383,6 +388,7 @@ async function cancelSubscription(req, res) {
     });
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to cancel membership", error: err.message });
   }
 }
@@ -417,6 +423,7 @@ async function refundSubscription(req, res) {
     return respondWith(res, sub, { refund });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({ message: err.message, code: err.code, error: err.message });
   }
 }
@@ -496,6 +503,7 @@ async function adjustUsage(req, res) {
     });
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to adjust usage", error: err.message });
   }
 }

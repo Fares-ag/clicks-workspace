@@ -36,6 +36,7 @@ const {
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { randomUUID } = require("crypto");
 const { acquireLease, PROCESS_HOLDER } = require("../../../clicks-shared/services/opsLease");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const CHECKOUT_LOCK_MS = 20 * 1000;
 const EMERGENCY_TYPES = ["SOS", "Towing", "Jump Start", "Breakdown Vehicle"];
@@ -400,6 +401,7 @@ async function checkout(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     return res.status(status).json({
       error: err.message || "Failed to start membership checkout",
       code: err.code || "MEMBERSHIP_CHECKOUT_FAILED",
@@ -490,6 +492,7 @@ async function getStatus(req, res) {
     return respond(sub, lastStatusId != null ? { skipcash_status_id: lastStatusId } : {});
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     return res.status(status).json({
       error: err.message || "Failed to check membership status",
       code: err.code || "MEMBERSHIP_STATUS_FAILED",
@@ -571,6 +574,7 @@ async function cancelMine(req, res) {
       subscription: serializeSubscription(sub),
     });
   } catch (err) {
+    captureHandledError(err, req);
     return res.status(500).json({
       error: "Failed to cancel membership",
       details: err.message,

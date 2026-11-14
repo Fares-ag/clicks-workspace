@@ -15,6 +15,7 @@ const {
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const LOCKED_MESSAGE = "Settlement is closed. Reopen it first.";
 const STALE_MESSAGE =
@@ -453,6 +454,7 @@ async function listSettlements(req, res) {
 
     res.json({ settlements, total, page, limit });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch settlements", error: err.message });
   }
 }
@@ -482,6 +484,7 @@ async function getNextSettlementDefaults(req, res) {
       period_to: periodFrom > today ? periodFrom : today,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load settlement defaults", error: err.message });
   }
 }
@@ -555,6 +558,7 @@ async function createSettlement(req, res) {
 
     res.status(201).json({ settlement: await serializeSettlement(created.toObject()) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create settlement", error: err.message });
   }
 }
@@ -567,6 +571,7 @@ async function getSettlement(req, res) {
     if (!doc) return res.status(404).json({ message: "Settlement not found" });
     res.json({ settlement: await serializeSettlement(doc) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch settlement", error: err.message });
   }
 }
@@ -599,6 +604,7 @@ async function updateSettlement(req, res) {
 
     res.json({ settlement: await serializeSettlement(updated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to save settlement", error: err.message });
   }
 }
@@ -658,6 +664,7 @@ async function closeSettlement(req, res) {
 
     res.json({ settlement: await serializeSettlement(updated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to close settlement", error: err.message });
   }
 }
@@ -707,6 +714,7 @@ async function reopenSettlement(req, res) {
 
     res.json({ settlement: await serializeSettlement(updated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to reopen settlement", error: err.message });
   }
 }
@@ -727,6 +735,7 @@ async function deleteSettlement(req, res) {
     }
     res.json({ message: "Settlement deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete settlement", error: err.message });
   }
 }
@@ -847,6 +856,7 @@ async function listJobCandidates(req, res) {
       })),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch jobs for settlement", error: err.message });
   }
 }

@@ -5,6 +5,7 @@ const CustomerVehicle = require("../../../clicks-shared/models/CustomerVehicle")
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { objectId } = require("../../../clicks-shared/utils/coerce");
 const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // Cap on how many customer/vehicle ids a single search may expand into, so a
 // very broad term cannot build an unbounded $in list.
@@ -172,6 +173,7 @@ const getServiceRequests = async (req, res) => {
       pagination: { page, limit, total },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to fetch service requests",
       details: err.message,
@@ -201,6 +203,7 @@ const getServiceRequestById = async (req, res) => {
       : {};
     res.json({ request: mapServiceRequest(doc, leadBySrId) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to fetch service request",
       details: err.message,

@@ -14,6 +14,7 @@ const {
 const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const AUDITED_LOCK_MESSAGE = "Job is audited and locked. Reopen it first.";
 const PAYMENT_METHODS = ["card", "wallet", "cash", "fawran"];
@@ -275,6 +276,7 @@ async function login(req, res) {
     });
   } catch (err) {
     console.error("Finance login error:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Login failed", error: err.message });
   }
 }
@@ -292,6 +294,7 @@ async function me(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load profile", error: err.message });
   }
 }
@@ -362,6 +365,7 @@ async function dashboard(req, res) {
       recentlyAudited,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load dashboard", error: err.message });
   }
 }
@@ -471,6 +475,7 @@ async function listJobs(req, res) {
 
     res.json({ jobs, total, page, limit });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch jobs", error: err.message });
   }
 }
@@ -639,6 +644,7 @@ async function exportJobsCsv(req, res) {
     );
     res.send(lines.join("\r\n"));
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to export jobs", error: err.message });
   }
 }
@@ -651,6 +657,7 @@ async function listTechnicians(req, res) {
       .lean();
     res.json({ technicians });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technicians", error: err.message });
   }
 }
@@ -707,6 +714,7 @@ async function getJob(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job", error: err.message });
   }
 }
@@ -841,6 +849,7 @@ async function updateFinance(req, res) {
       repairs,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to save finance data", error: err.message });
   }
 }
@@ -958,6 +967,7 @@ async function auditJob(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to audit job", error: err.message });
   }
 }
@@ -1130,6 +1140,7 @@ async function reauditJob(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to re-audit job", error: err.message });
   }
 }
@@ -1174,6 +1185,7 @@ async function reopenAudit(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to reopen job", error: err.message });
   }
 }
@@ -1196,6 +1208,7 @@ async function getJobHistory(req, res) {
 
     res.json({ history });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load finance history", error: err.message });
   }
 }

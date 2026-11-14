@@ -5,6 +5,7 @@ const {
 } = require("../../../clicks-shared/services/membershipPlans");
 const { isEmergencyServiceType } = require("../../../clicks-shared/services/membershipEntitlement");
 const { recordAudit } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const CODE_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
 const MAX_PRICE_QAR = 100000;
@@ -150,6 +151,7 @@ async function listPlans(req, res) {
       limit: Number(limit),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list plans", error: err.message });
   }
 }
@@ -161,6 +163,7 @@ async function getPlan(req, res) {
     const members = await activeMemberCounts([plan._id]);
     res.json({ plan: serialize(plan, members.get(String(plan._id)) || 0) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch plan", error: err.message });
   }
 }
@@ -218,6 +221,7 @@ async function createPlan(req, res) {
     });
     res.status(201).json({ plan: serialize(plan) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create plan", error: err.message });
   }
 }
@@ -273,6 +277,7 @@ async function updatePlan(req, res) {
     }
     res.json({ plan: serialize(plan) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update plan", error: err.message });
   }
 }

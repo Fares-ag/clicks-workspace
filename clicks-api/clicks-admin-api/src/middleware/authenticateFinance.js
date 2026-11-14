@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const FinanceUser = require("../models/FinanceUser");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /**
  * Verify JWT for finance portal users (role: "finance").
@@ -39,6 +40,7 @@ async function authenticateFinance(req, res, next) {
     next();
   } catch (err) {
     console.error("authenticateFinance error:", err);
+    captureHandledError(err, req);
     return res.status(500).json({ message: "Auth failed" });
   }
 }

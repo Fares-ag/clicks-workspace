@@ -6,6 +6,7 @@ const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, normaliseEmail } = require("../../../clicks-shared/utils/coerce");
 const { recordAudit } = require("../utils/auditLog");
 const { postToTechApi } = require("../utils/techApiNotify");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/customers
 async function getCustomers(req, res) {
@@ -48,6 +49,7 @@ async function getCustomers(req, res) {
     });
     res.json({ customers, total });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch customers", error: err.message });
   }
 }
@@ -59,6 +61,7 @@ async function getCustomerById(req, res) {
     if (!customer) return res.status(404).json({ message: "Customer not found" });
     res.json({ customer });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch customer", error: err.message });
   }
 }
@@ -120,6 +123,7 @@ async function updateCustomer(req, res) {
         .status(409)
         .json({ message: "Email or phone already registered", code: "DUPLICATE_CUSTOMER" });
     }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update customer", error: err.message });
   }
 }
@@ -132,6 +136,7 @@ async function deleteCustomer(req, res) {
     await disconnectCustomerSockets(customer._id);
     res.json({ message: "Customer deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete customer", error: err.message });
   }
 }
