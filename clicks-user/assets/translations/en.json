@@ -109,7 +109,10 @@
     "enter_new_pass": "Please enter a new password.",
     "enter_new_password_hint": "Enter new Password",
     "confirm_new_password_hint": "Confirm new password",
-    "password_reset_success": "Password reset successfully"
+    "password_reset_success": "Password reset successfully",
+    "seconds_remaining": "{seconds} seconds remaining",
+    "code_sent_again": "We sent you a new code.",
+    "password_rules": "*Minimum 8 characters.\n*At least one uppercase letter.\n*At least one lowercase letter.\n*At least one number.\n*At least one special character (!@#$%^&*)."
   },
   "home": {
     "welcome": "Welcome,",
@@ -656,7 +659,9 @@
     "SERVICE_REQUEST_HAS_JOB": "A technician is already being arranged for this booking. Please call us to cancel it.",
     "SERVICE_REQUEST_NOT_CANCELLABLE": "This request can no longer be cancelled here. Please call us.",
     "SCHEDULED_FOR_PAST": "Please choose a future date and time.",
-    "booking_failed": "We couldn't send your request. Please try again or call us."
+    "booking_failed": "We couldn't send your request. Please try again or call us.",
+    "field_required": "Please enter {field}",
+    "field_invalid": "Please enter a valid {field}"
   },
   "realtime": {
     "assigned_banner": "Technician assigned — getting ready",

@@ -249,7 +249,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     AppSnackBars.errorSnackBar(state.message);
                   } else if (state is SuccessUpdateProfileState) {
                     AppSnackBars.successSnackBar('settings.profile_updated_success'.tr());
-                    context.read<SettingsCubit>().getProfile(context);
+                    // Reload it: without forceRefresh the saved name and
+                    // email kept showing the old values until a restart.
+                    context.read<SettingsCubit>().getProfile(
+                          context,
+                          forceRefresh: true,
+                          showLoading: false,
+                        );
                     context.pop();
                   }
                 },

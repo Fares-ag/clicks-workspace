@@ -109,7 +109,10 @@
     "enter_new_pass": "يرجى إدخال كلمة مرور جديدة.",
     "enter_new_password_hint": "أدخل كلمة المرور الجديدة",
     "confirm_new_password_hint": "تأكيد كلمة المرور الجديدة",
-    "password_reset_success": "تم إعادة تعيين كلمة المرور بنجاح"
+    "password_reset_success": "تم إعادة تعيين كلمة المرور بنجاح",
+    "seconds_remaining": "متبقٍ {seconds} ثانية",
+    "code_sent_again": "أرسلنا لك رمزاً جديداً.",
+    "password_rules": "*8 أحرف على الأقل.\n*حرف كبير واحد على الأقل.\n*حرف صغير واحد على الأقل.\n*رقم واحد على الأقل.\n*رمز خاص واحد على الأقل (!@#$%^&*)."
   },
   "home": {
     "welcome": "مرحباً،",
@@ -663,7 +666,9 @@
     "SERVICE_REQUEST_HAS_JOB": "يجري ترتيب فني لهذا الحجز. يرجى الاتصال بنا لإلغائه.",
     "SERVICE_REQUEST_NOT_CANCELLABLE": "لم يعد بالإمكان إلغاء هذا الطلب من هنا. يرجى الاتصال بنا.",
     "SCHEDULED_FOR_PAST": "يرجى اختيار تاريخ ووقت في المستقبل.",
-    "booking_failed": "تعذّر إرسال طلبك. حاول مرة أخرى أو اتصل بنا."
+    "booking_failed": "تعذّر إرسال طلبك. حاول مرة أخرى أو اتصل بنا.",
+    "field_required": "يرجى إدخال {field}",
+    "field_invalid": "يرجى إدخال {field} بشكل صحيح"
   },
   "realtime": {
     "assigned_banner": "تم تعيين فني — يستعد الآن",

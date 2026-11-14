@@ -1,4 +1,7 @@
-import 'dart:async';
+import 'dart:ui' as ui;
+
+import '../../../../../../core/components/otp_resend_row.dart';
+import '../../../../../../core/helper/input_formatters.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/components/phone_number_field.dart';
 import '../../../../../../core/theme/text_styles.dart';
@@ -85,6 +88,8 @@ class CustomOTPField extends StatelessWidget {
       pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
       showCursor: true,
       controller: context.read<RegisterCubit>().otpController,
+      // Arabic-keyboard digits become 0-9, which is what the server checks.
+      inputFormatters: const [AsciiDigitsFormatter()],
       onChanged: (value) {
         context.read<RegisterCubit>().validateOTP();
       },
@@ -92,41 +97,10 @@ class CustomOTPField extends StatelessWidget {
   }
 }
 
-class _OTPView extends StatefulWidget {
-  @override
-  State<_OTPView> createState() => _OTPViewState();
-}
-
-class _OTPViewState extends State<_OTPView> {
-  late Timer _timer;
-  int _seconds = 60;
-
-  @override
-  void initState() {
-    super.initState();
-    _startTimer();
-  }
-
-  void _startTimer() {
-    _seconds = 60;
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (_seconds == 0) {
-        t.cancel();
-      } else {
-        setState(() => _seconds--);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
+class _OTPView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final phone = context.read<RegisterCubit>().phoneController.text;
+    final cubit = context.read<RegisterCubit>();
     return SizedBox(
       width: MediaQuery.sizeOf(context).width,
       child: Column(
@@ -150,48 +124,22 @@ class _OTPViewState extends State<_OTPView> {
             ),
           ),
           SizedBox(height: 4.h),
-          Text(
-            phone,
-            style: TextStyles.font16RegularBlack.copyWith(
-              color: Color(0xff252525),
-              fontSize: 15.sp,
+          // The full number with its country code, always left to right.
+          Directionality(
+            textDirection: ui.TextDirection.ltr,
+            child: Text(
+              cubit.fullPhone,
+              style: TextStyles.font16RegularBlack.copyWith(
+                color: Color(0xff252525),
+                fontSize: 15.sp,
+              ),
             ),
           ),
           SizedBox(height: 24.h),
           CustomOTPField(),
           SizedBox(height: 8.h),
-          if (_seconds > 0)
-            Text(
-              '$_seconds seconds remaining..',
-              style: TextStyles.font14Regular,
-            ),
-          SizedBox(height: 16.h),
-          Row(
-            children: [
-              Text(
-                'auth.didnt_receive'.tr(),
-                style: TextStyles.font14Regular.copyWith(
-                  color: Color(0xff98A2B3),
-                ),
-              ),
-              GestureDetector(
-                onTap: _seconds == 0
-                    ? () {
-                        context.read<RegisterCubit>().sendOtpToPhone();
-                        _startTimer();
-                      }
-                    : null,
-                child: Text(
-                  'auth.send_again'.tr(),
-                  style: TextStyles.font14Regular.copyWith(
-                    color: _seconds == 0
-                        ? Color(0xffD92D2D)
-                        : Color(0xff98A2B3),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          // Stays on this screen: a new code is sent and the wait restarts.
+          OtpResendRow(onResend: () => cubit.sendOtpToPhone(resend: true)),
         ],
       ),
     );

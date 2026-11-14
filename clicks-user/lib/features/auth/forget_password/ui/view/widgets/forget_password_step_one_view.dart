@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
+import '../../../../../../core/components/otp_resend_row.dart';
 import '../../../../../../core/components/phone_number_field.dart';
+import '../../../../../../core/helper/input_formatters.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -49,27 +51,10 @@ class ForgetPasswordStepOneView extends StatelessWidget {
             CustomOTPField(),
             SizedBox(height: 8.h),
 
-            Text(
-              "55 seconds remaining..",
-              style: TextStyles.font14Regular.copyWith(),
-            ),
-            SizedBox(height: 16.h),
-
-            Row(
-              children: [
-                Text(
-                  'auth.didnt_receive'.tr(),
-                  style: TextStyles.font14Regular.copyWith(
-                    color: Color(0xff98A2B3),
-                  ),
-                ),
-                Text(
-                  'auth.send_again'.tr(),
-                  style: TextStyles.font14Regular.copyWith(
-                    color: Color(0xffD92D2D),
-                  ),
-                ),
-              ],
+            // A real countdown and a "Send again" that sends. This was a
+            // fixed "55 seconds remaining" label over a text with no action.
+            OtpResendRow(
+              onResend: () => context.read<ForgetPasswordCubit>().resendResetOtp(),
             ),
           ],
         ),
@@ -157,6 +142,8 @@ class CustomOTPField extends StatelessWidget {
       pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
       showCursor: true,
       controller: context.read<ForgetPasswordCubit>().otpController,
+      // Arabic-keyboard digits become 0-9, which is what the server checks.
+      inputFormatters: const [AsciiDigitsFormatter()],
       onCompleted: (pin) {
         assert(() {
           // ignore: avoid_print

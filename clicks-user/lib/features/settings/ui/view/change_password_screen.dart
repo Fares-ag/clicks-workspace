@@ -151,8 +151,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   if (value == null || value.isEmpty) {
                     return 'settings.please_enter_new'.tr();
                   }
-                  if (value.length < 6) {
-                    return 'settings.password_min_length'.tr();
+                  // The server asks for 8; the app said 6, so a 6-character
+                  // password passed here and was refused after submitting.
+                  if (value.length < 8) {
+                    return 'errors.password_min_length'.tr();
                   }
                   return null;
                 },

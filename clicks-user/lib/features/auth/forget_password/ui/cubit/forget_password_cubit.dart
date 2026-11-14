@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
+import 'package:clicks_user/core/helper/input_formatters.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
@@ -60,6 +61,8 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
   }
 
   Future<void> sendResetOtp() async {
+    // One request at a time: each one sends (and bills) an SMS.
+    if (isLoading) return;
     validateStepOne();
     if (!stepOneValid) {
       emit(ForgetPasswordError('errors.phone_invalid'.tr()));
@@ -90,6 +93,38 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
     }
   }
 
+  bool _resending = false;
+
+  /// "Send again" on the code screen: a new code, staying on that screen.
+  /// Returns true when it was sent.
+  Future<bool> resendResetOtp() async {
+    if (_resending) return false;
+    _resending = true;
+    try {
+      final res = await DioHelper.postData(
+        url: EndPoints.forgetPassword,
+        auth: false,
+        data: {"phone_number": _phone},
+      );
+      if (res.statusCode == 200) {
+        otpController.clear();
+        stepOTPValid = false;
+        emit(ShowOTPViewForgetPasswordSteps(true));
+        return true;
+      }
+      emit(ForgetPasswordError(
+        errorMessageForResponse(res, fallbackKey: 'errors.otp_send_failed'),
+      ));
+    } catch (e) {
+      emit(ForgetPasswordError(
+        errorMessageForException(e, fallbackKey: 'errors.otp_send_failed'),
+      ));
+    } finally {
+      _resending = false;
+    }
+    return false;
+  }
+
   final otpController = TextEditingController();
   bool stepOTPValid = false;
 
@@ -111,7 +146,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       final res = await DioHelper.postData(
         url: EndPoints.verifyResetOtp,
         auth: false,
-        data: {"phone_number": _phone, "otp": otpController.text.trim()},
+        data: {"phone_number": _phone, "otp": normalizeDigits(otpController.text.trim())},
       );
       isLoading = false;
       if (res.statusCode == 200) {
@@ -167,7 +202,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
         auth: false,
         data: {
           "phone_number": _phone,
-          "otp": otpController.text.trim(),
+          "otp": normalizeDigits(otpController.text.trim()),
           "new_password": passwordController.text,
           "confirm_password": confirmPasswordController.text,
         },

@@ -111,7 +111,9 @@ class RegisterScreen extends StatelessWidget {
           label: 'common.next'.tr(),
           onPressed: () {
             if (valid) {
-              context.read<RegisterCubit>().nextStep();
+              // Only from this step: a double tap must not skip the next one.
+              final cubit = context.read<RegisterCubit>();
+              if (cubit.step == 2) cubit.nextStep();
             } else {
               AppSnackBars.errorSnackBar('auth.invalid_email'.tr());
             }
@@ -132,7 +134,8 @@ class RegisterScreen extends StatelessWidget {
           label: 'common.submit'.tr(),
           onPressed: () {
             if (valid) {
-              context.read<RegisterCubit>().nextStep();
+              final cubit = context.read<RegisterCubit>();
+              if (cubit.step == 3) cubit.nextStep();
             } else {
               AppSnackBars.errorSnackBar(
                 context.read<RegisterCubit>().errorStepThree ??

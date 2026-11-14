@@ -3,6 +3,7 @@ import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/helper/booking_errors.dart';
+import '../../../../../../core/helper/input_formatters.dart';
 import '../../../../../../core/helper/password_validator.dart';
 import '../../../../../../core/helper/validation_helper.dart';
 import '../../../../../../core/config/public_config.dart';
@@ -41,6 +42,9 @@ class RegisterCubit extends Cubit<RegisterState> {
     emit(ShowOTPViewRegisterSteps(showOTPView));
   }
 
+  /// The number as it is sent: country code and digits.
+  String get fullPhone => _normalizedPhone();
+
   /// Country picked beside the phone field.
   final dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
 
@@ -69,7 +73,15 @@ class RegisterCubit extends Cubit<RegisterState> {
   bool isVerifyingOtp = false;
   String? otpError;
 
-  Future<void> sendOtpToPhone() async {
+  /// Sends a code. Returns true when it was sent.
+  ///
+  /// A second tap while one request is in flight is ignored: each send costs
+  /// one of the three codes an hour and cancels the code sent before it.
+  /// [resend] is "Send again" on the code screen, which must stay there —
+  /// the view used to be toggled, so a resend flipped back to the phone
+  /// number and the only way forward was to send yet another code.
+  Future<bool> sendOtpToPhone({bool resend = false}) async {
+    if (isSendingOtp) return false;
     isSendingOtp = true;
     otpError = null;
     emit(StartValidationsRegisterSteps());
@@ -80,7 +92,13 @@ class RegisterCubit extends Cubit<RegisterState> {
         data: {"phone_number": _normalizedPhone()},
       );
       if (response.statusCode == 200) {
-        changeOTPview();
+        if (resend) {
+          otpController.clear();
+          stepOTPValid = false;
+        }
+        showOTPView = true;
+        emit(ShowOTPViewRegisterSteps(true));
+        return true;
       } else if (response.statusCode == 429 &&
           DioHelper.errorCode(response) == null) {
         otpError = 'auth.too_many_otp_attempts'.tr();
@@ -99,9 +117,12 @@ class RegisterCubit extends Cubit<RegisterState> {
       isSendingOtp = false;
       emit(EndValidationsRegisterSteps());
     }
+    return false;
   }
 
   Future<void> verifyOtpCode() async {
+    // A double tap used to verify twice and skip the email step.
+    if (isVerifyingOtp) return;
     isVerifyingOtp = true;
     otpError = null;
     emit(StartValidationsRegisterSteps());
@@ -111,7 +132,7 @@ class RegisterCubit extends Cubit<RegisterState> {
         auth: false,
         data: {
           "phone_number": _normalizedPhone(),
-          "otp": otpController.text.trim(),
+          "otp": normalizeDigits(otpController.text.trim()),
         },
       );
       if (response.statusCode == 200) {
@@ -216,7 +237,37 @@ class RegisterCubit extends Cubit<RegisterState> {
   /// True when the server restored a previously deleted account (scenario 3).
   bool restoredAccount = false;
 
+  bool _creatingAccount = false;
+
+  /// The server no longer accepts the verified code (it lasts 10 minutes):
+  /// the customer has to verify the number again.
+  static const _codeGoneCodes = {
+    'REGISTRATION_OTP_REQUIRED',
+    'OTP_INVALID',
+    'OTP_EXPIRED',
+    'OTP_TOO_MANY_ATTEMPTS',
+  };
+
+  /// A failed sign-up left step 4 on screen, which has no button. Go back to
+  /// the form the customer can fix: the code step when the code has lapsed,
+  /// the email step for a taken or invalid email, otherwise the details step
+  /// with Submit ready to try again.
+  void _backToFixableStep(String? code) {
+    if (_codeGoneCodes.contains(code)) {
+      step = 1;
+      showOTPView = false;
+      otpController.clear();
+      stepOTPValid = false;
+    } else if (code == 'EMAIL_ALREADY_REGISTERED' || code == 'INVALID_EMAIL') {
+      step = 2;
+    } else {
+      step = 3;
+    }
+  }
+
   void createAccount() async {
+    if (_creatingAccount) return;
+    _creatingAccount = true;
     emit(LoadingRegisterState());
     try {
       var response = await DioHelper.postData(
@@ -229,7 +280,7 @@ class RegisterCubit extends Cubit<RegisterState> {
           "email": emailController.text.trim().toLowerCase(),
           "password": passwordController.text,
           // The server requires the code verified in step one (scenario 1).
-          "otp": otpController.text.trim(),
+          "otp": normalizeDigits(otpController.text.trim()),
         },
       );
 
@@ -238,14 +289,18 @@ class RegisterCubit extends Cubit<RegisterState> {
             response.data is Map && response.data['restored'] == true;
         emit(SuccessRegisterState());
       } else {
+        _backToFixableStep(DioHelper.errorCode(response));
         emit(ErrorRegisterState(
           errorMessageForResponse(response, fallbackKey: 'auth.please_try_again'),
         ));
       }
     } catch (e) {
+      _backToFixableStep(null);
       emit(ErrorRegisterState(
         errorMessageForException(e, fallbackKey: 'auth.please_try_again'),
       ));
+    } finally {
+      _creatingAccount = false;
     }
   }
 }

@@ -31,6 +31,11 @@ class RegisterStepThreeView extends StatelessWidget {
             type: AppTextFieldType.name,
             isDefaultValidation: false,
             controller: context.read<RegisterCubit>().firstNameController,
+            // Re-check as the name is typed: a corrected name used to keep
+            // its error and a grey button until a password field was touched.
+            onChanged: (value) {
+              context.read<RegisterCubit>().validateStepThree();
+            },
           ),
           SizedBox(height: 14.h),
 
@@ -39,6 +44,9 @@ class RegisterStepThreeView extends StatelessWidget {
             type: AppTextFieldType.name,
             isDefaultValidation: false,
             controller: context.read<RegisterCubit>().lastNameController,
+            onChanged: (value) {
+              context.read<RegisterCubit>().validateStepThree();
+            },
           ),
           SizedBox(height: 14.h),
 
@@ -54,13 +62,7 @@ class RegisterStepThreeView extends StatelessWidget {
           if (context.read<RegisterCubit>().errorStepThree != null) ...[
             SizedBox(height: 8.h),
             Text(
-              """
-*Minimum 8 characters.
-*At least one uppercase letter.
-*At least one lowercase letter.
-*At least one number.
-*At least one special character (!@#\$%^&*).
-""",
+              'auth.password_rules'.tr(),
               style: TextStyles.font12RegularGrey.copyWith(
                 color: Color(0xff494949),
               ),

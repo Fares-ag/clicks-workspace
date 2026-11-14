@@ -6,7 +6,9 @@ import '../../../../../core/helper/extensions.dart';
 import '../../../../../core/routing/routes.dart';
 import '../../../../../core/theme/colors_manager.dart';
 import '../../../../../core/theme/text_styles.dart';
+import '../../../../../core/sos_services/sos_cubit.dart';
 import '../../../../../features/auth/login/ui/cubit/login_cubit.dart';
+import '../../../../../features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -149,6 +151,14 @@ class LoginScreen extends StatelessWidget {
           AppSnackBars.errorSnackBar(state.message);
         } else if (state is LoginSuccess) {
           AppSnackBars.successSnackBar('auth.login_success'.tr());
+
+          // Start this account clean. A sign-out forced by an expired or
+          // blocked session only cleared the token, so the next account to
+          // log in on the phone saw the previous one's name, phone and email.
+          try {
+            context.read<SettingsCubit>().clearProfile();
+            context.read<SosCubit>().reset();
+          } catch (_) {}
 
           // Through splash, not Home: a customer who was signed out
           // mid-job is resumed onto that job (scenario 12).
