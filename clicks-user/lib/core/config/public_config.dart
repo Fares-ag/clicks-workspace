@@ -27,11 +27,31 @@ class PublicConfig {
   static String? _storeUrl;
   static bool? publicSos;
 
-  /// False when the server has card payment (SkipCash) switched off, or has
-  /// just refused a card checkout as disabled: the payment screens then
-  /// offer cash only instead of a "Pay now" button that cannot work. True
-  /// until the server says otherwise.
-  static bool cardPayments = true;
+  static const String _cardPaymentsCacheKey = 'public_config_card_payments';
+  static bool? _cardPayments;
+
+  /// Whether card payment inside the app (SkipCash) is switched on.
+  ///
+  /// Off until the server says it is on. It used to default to on, so when
+  /// the settings call failed at launch (weak signal) the app showed a
+  /// "Pay now" button for a feature that was off. The last answer from the
+  /// server is remembered, so a later launch without signal still knows.
+  static bool get cardPayments {
+    final live = _cardPayments;
+    if (live != null) return live;
+    try {
+      final cached = CacheHelper.get(_cardPaymentsCacheKey);
+      if (cached is bool) return cached;
+    } catch (_) {}
+    return false;
+  }
+
+  static set cardPayments(bool value) {
+    _cardPayments = value;
+    try {
+      CacheHelper.save(_cardPaymentsCacheKey, value);
+    } catch (_) {}
+  }
 
   static const String _dialCodeCacheKey = 'last_phone_dial_code';
 

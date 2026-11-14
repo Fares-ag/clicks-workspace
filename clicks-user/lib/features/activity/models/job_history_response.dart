@@ -1,3 +1,5 @@
+import 'package:clicks_user/features/home/job_price.dart';
+
 enum JobStatus { ongoing, completed, cancelled }
 
 JobStatus jobStatusFromApi(String v) {
@@ -51,6 +53,10 @@ class JobDto {
   final String? vehiclePlateNumber;
   final String? paymentStatus;
   final String? paymentMethod;
+
+  /// What the customer was (or will be) charged: base price plus parts,
+  /// less any membership cover. [price] is only the base price.
+  final num? total;
   final String? businessName;
   final String? businessCutType;
   final double? businessCutPercent;
@@ -82,6 +88,7 @@ class JobDto {
     this.vehiclePlateNumber,
     this.paymentStatus,
     this.paymentMethod,
+    this.total,
     this.businessName,
     this.businessCutType,
     this.businessCutPercent,
@@ -178,6 +185,7 @@ class JobDto {
       vehiclePlateNumber: vPlate,
       paymentStatus: json['payment_status'],
       paymentMethod: json['payment_method'],
+      total: jobPayableTotal(json),
       businessName: json['businessName'] ?? businessJson?['name'],
       businessCutType: json['businessCutType'],
       businessCutPercent:

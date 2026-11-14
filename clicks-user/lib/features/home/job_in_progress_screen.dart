@@ -125,10 +125,17 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
     if (id != args.jobId) return;
     final paid = _paid || job['payment_status']?.toString() == 'paid';
     final cash = _cashChosen || job['payment_method']?.toString() == 'cash';
-    if (!mounted || (paid == _paid && cash == _cashChosen)) return;
+    // The technician can set the price, or add parts, after this screen
+    // opened. The amount was read once and went stale: the customer saw no
+    // price, or the old one, while being asked for the new one.
+    final total = jobPayableTotal(job) ?? _total;
+    if (!mounted || (paid == _paid && cash == _cashChosen && total == _total)) {
+      return;
+    }
     setState(() {
       _paid = paid;
       _cashChosen = cash;
+      _total = total;
     });
   }
 

@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
@@ -69,9 +70,9 @@ class ActivityDetailsPage extends StatelessWidget {
 
   String _receiptAmount(BuildContext context, dynamic data) {
     final amount = data is Map ? data['total_amount'] : null;
-    final value = amount is num ? amount : job.price;
+    final num? value = amount is num ? amount : (job.total ?? job.price);
     if (value == null) return 'activity.price_tbd'.tr();
-    return '${NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(value)} ${'common.qar'.tr()}';
+    return '${formatQarAmount(value)} ${'common.qar'.tr()}';
   }
 
   // ──────── Helpers ────────

@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
@@ -153,7 +154,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     dateTime: j.dateTime,
                     title: j.jobType,
                     jobId: _displayJobId(j),
-                    priceQar: j.price,
+                    priceQar: j.total ?? j.price,
+                    charged: j.paymentStatus == 'paid',
                     status: j.status,
                     technician: j.technicianName ?? '—',
                     location: j.location,
@@ -425,7 +427,11 @@ class JobCardData {
   final DateTime dateTime;
   final String title;
   final String jobId;
-  final int? priceQar;
+  final num? priceQar;
+
+  /// False for a job that was never paid (e.g. cancelled for free): its
+  /// quoted price is not a cost the customer bore.
+  final bool charged;
   final JobStatus status;
   final String technician;
   final String location;
@@ -436,6 +442,7 @@ class JobCardData {
     required this.title,
     required this.jobId,
     required this.priceQar,
+    this.charged = true,
     required this.status,
     required this.technician,
     required this.location,
@@ -671,11 +678,11 @@ class _ExactJobCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  data.priceQar == null
-                      ? 'activity.price_tbd'.tr()
-                      : data.status == JobStatus.cancelled
-                          ? '${'activity.cost'.tr()}: ${NumberFormat.decimalPattern(context.locale.languageCode).format(data.priceQar)} ${'common.qar'.tr()}'
-                          : '${'activity.price'.tr()}: ${NumberFormat.decimalPattern(context.locale.languageCode).format(data.priceQar)} ${'common.qar'.tr()}',
+                  data.status == JobStatus.cancelled && !data.charged
+                      ? 'activity.no_charge'.tr()
+                      : data.priceQar == null
+                          ? 'activity.price_tbd'.tr()
+                          : '${(data.status == JobStatus.cancelled ? 'activity.cost' : 'activity.price').tr()}: ${formatQarAmount(data.priceQar!)} ${'common.qar'.tr()}',
                   style: TextStyle(
                     fontFamily: 'HelveticaNeue',
                     fontSize: 16.sp,

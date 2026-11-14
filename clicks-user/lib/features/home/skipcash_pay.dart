@@ -44,9 +44,7 @@ class SkipcashPay {
       if (paid == false) return SkipcashPayResult.failed;
       return SkipcashPayResult.cancelled;
     } catch (err) {
-      final text = err.toString();
-      if (text.contains('SKIPCASH_DISABLED') ||
-          text.toLowerCase().contains('not available')) {
+      if (err is SkipcashException && err.cardPaymentOff) {
         // The server has card payment switched off: stop offering it for
         // the rest of this run (the payment screens read this flag).
         PublicConfig.cardPayments = false;

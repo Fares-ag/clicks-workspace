@@ -200,12 +200,35 @@ const getCustomerJobs = async (req, res) => {
     const { page, limit, skip } = paginateQuery(req.query.page, req.query.limit);
 
     const jobs = await Job.find(filter)
-      .select(MOBILE_JOB_LIST_SELECT)
+      // membership + distance are needed to price the row (see below).
+      .select(`${MOBILE_JOB_LIST_SELECT} membership distance_km price_locked`)
       .populate(MOBILE_JOB_LIST_POPULATE)
       .sort({ dateTime: -1 })
       .skip(skip)
       .limit(limit)
       .lean();
+
+    // What the customer was charged, not the base price: one query for the
+    // page's parts, then the same pricing the payment screens use. The app
+    // showed `price` alone, so a job with parts looked cheaper than it was.
+    if (jobs.length) {
+      const repairs = await RepairProcedure.find({
+        job_id: { $in: jobs.map((j) => j._id) },
+      })
+        .sort({ created_at: 1 })
+        .lean();
+      const byJob = new Map();
+      for (const r of repairs) {
+        const key = String(r.job_id);
+        if (!byJob.has(key)) byJob.set(key, []);
+        byJob.get(key).push(r);
+      }
+      for (const job of jobs) {
+        if (job.price == null) continue;
+        const priced = pricingPayload(job, byJob.get(String(job._id)) || []);
+        job.pricing = { total: priced.total, currency: priced.currency };
+      }
+    }
 
     let total = null;
     if (page === 1) {
@@ -451,6 +474,7 @@ const {
   liveCheckJobAttempts,
   cancelPendingJobAttempts,
   jobPricingPayload,
+  pricingPayload,
 } = require("../../../clicks-shared/services/jobPayment");
 const { pendingAttempts } = require("../../../clicks-shared/services/paymentAttempts");
 
