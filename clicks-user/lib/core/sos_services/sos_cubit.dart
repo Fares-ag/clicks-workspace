@@ -167,7 +167,11 @@ class SosClosed extends SosState {
 
 class SosError extends SosState {
   final String message;
-  SosError(this.message);
+
+  /// The server's error code, when it sent one — lets a screen offer the
+  /// right next step (open the pending request, call us).
+  final String? code;
+  SosError(this.message, {this.code});
 }
 
 /// A fix was taken; the customer must confirm (and may drag) the pin before
@@ -474,7 +478,10 @@ class SosCubit extends Cubit<SosState> {
           : null;
       final code = map?['code']?.toString();
       if (isClosed) return;
-      emit(SosError(bookingErrorMessage(code, map?['message']?.toString())));
+      emit(SosError(
+        bookingErrorMessage(code, map?['message']?.toString()),
+        code: code,
+      ));
     };
 
     socketService.onJobCancelled = (data) {
@@ -673,16 +680,18 @@ class SosCubit extends Cubit<SosState> {
       emit(SosError(
         ack == null
             ? 'dispatch.sos_no_confirmation'.tr()
-            : bookingErrorMessage(code, ack['message']?.toString()),
+            : sosCreateErrorMessage(code),
+        code: code,
       ));
       return;
     }
 
     if (code == 'SOS_THROTTLED') {
-      emit(SosError('dispatch.sos_throttled'.tr()));
+      emit(SosError('dispatch.sos_throttled'.tr(), code: code));
       return;
     }
-    emit(SosError(bookingErrorMessage(code, ack['message']?.toString())));
+    // A refused or failed SOS: say that, never "couldn't cancel".
+    emit(SosError(sosCreateErrorMessage(code), code: code));
   }
 
   /// Route to whatever SOS the server holds for this customer. True when one

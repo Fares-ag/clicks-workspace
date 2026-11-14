@@ -73,6 +73,15 @@ const Map<String, String> _legacyKeys = {
   'LAUNCH_PUBLIC_SOS_OFF': 'home.sos_unavailable',
 };
 
+/// Why an SOS was refused or failed to send. An unknown code says "we
+/// couldn't send your SOS", not the cancel message it used to fall back to.
+String sosCreateErrorMessage(String? code) =>
+    errorMessageForCode(code, fallbackKey: 'errors.sos_failed');
+
+/// Why a service booking was refused or failed.
+String bookingCreateErrorMessage(String? code) =>
+    errorMessageForCode(code, fallbackKey: 'errors.booking_failed');
+
 /// Booking / SOS / cancel errors. Kept for existing callers; [fallback] (a
 /// raw server string) is no longer shown — unknown codes get the generic
 /// cancel message as before.

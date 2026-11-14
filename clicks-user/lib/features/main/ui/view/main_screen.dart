@@ -1,5 +1,5 @@
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
-import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -47,9 +47,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // Home is a session screen: a resync from here opens a live job that
     // appeared meanwhile, and asks once about a paid, unrated job (S76).
-    ActiveSessionScreen.enter(
-      Routes.home,
-      null,
+    ActiveSessionScreen.enterHome(
+      this,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -59,12 +58,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             showLoading: false,
           );
       SessionSync.instance.promptRatingFromHome();
+      // The settings call at launch can fail on a weak signal; try again
+      // once the customer is in, so flags and the support number are current.
+      if (!PublicConfig.loaded) PublicConfig.load();
     });
   }
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.home);
+    ActiveSessionScreen.leaveHome(this);
     WidgetsBinding.instance.removeObserver(this);
     _activityCubit.close();
     super.dispose();

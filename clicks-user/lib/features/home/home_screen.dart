@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:clicks_user/core/helper/app_context.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
+import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
+import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +23,7 @@ import '../../core/theme/colors_manager.dart';
 import '../../core/theme/text_styles.dart';
 import 'confirm_location_sheet.dart';
 import 'garage_job_card.dart';
+import 'home_session_cards.dart';
 import 'upcoming_booking_card.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -306,6 +312,47 @@ class _SosPulseRingPainter extends CustomPainter {
   }
 }
 
+/// An SOS was refused or failed. The message alone left a stranded driver
+/// with nothing to do next, so it comes with the step that helps: open the
+/// service request that is in the way, or call us.
+void showSosError(SosError state) {
+  if (state.code == 'SERVICE_REQUEST_ALREADY_ACTIVE') {
+    AppSnackBars.errorSnackBar(
+      state.message,
+      duration: const Duration(seconds: 8),
+      actionLabel: 'home.view_request'.tr(),
+      onAction: _openPendingServiceRequest,
+    );
+    return;
+  }
+  AppSnackBars.errorSnackBar(
+    state.message,
+    duration: const Duration(seconds: 6),
+    actionLabel: 'home.call_us_short'.tr(),
+    onAction: PublicConfig.callSupport,
+  );
+}
+
+/// Close the SOS sheet and open the pending service request, where it can
+/// be cancelled.
+Future<void> _openPendingServiceRequest() async {
+  try {
+    final session = await SessionService.getCustomerSession();
+    final context = AppContext.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final request = HomeSessionInfo.activeServiceRequest(session);
+    if (request == null) return;
+    // The vehicle sheet (and nothing else) sits above Home at this point.
+    Navigator.of(context).popUntil((route) => route is! ModalBottomSheetRoute);
+    final nav = AppContext.navigatorKey.currentContext;
+    if (nav == null || !nav.mounted) return;
+    nav.toNamed(
+      Routes.serviceWaiting,
+      arguments: ServiceWaitingArgs.fromBooking(request),
+    );
+  } catch (_) {}
+}
+
 Future<void> openConfirmVehicleBottomSheet(
   BuildContext context,
   String? serviceType, {
@@ -528,7 +575,7 @@ Future<void> openConfirmVehicleBottomSheet(
                         },
                       );
                     } else if (state is SosError) {
-                      AppSnackBars.errorSnackBar(state.message);
+                      showSosError(state);
                     }
                   },
                   builder: (_, state) {
@@ -721,11 +768,23 @@ class _GarageSessionBanner extends StatefulWidget {
 
 class _GarageSessionBannerState extends State<_GarageSessionBanner> {
   Map<String, dynamic> _session = const {};
+  StreamSubscription<Map<String, dynamic>>? _sessionSub;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Every resync (app resumed, socket back) carries a fresh session: keep
+    // the cards in step with it instead of showing what was true at launch.
+    _sessionSub = SessionSync.instance.updates.listen((session) {
+      if (mounted) setState(() => _session = session);
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -748,6 +807,12 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
         mainAxisSize: MainAxisSize.min,
         children: [
           GarageJobCard(session: _session),
+          // A paused job, an unpaid one and a service request still with
+          // dispatch are shown here and opened from here, over Home. None of
+          // them takes Home (and the SOS button) away from the customer.
+          HeldJobCard(session: _session, onReturn: _load),
+          UnpaidJobCard(session: _session, onReturn: _load),
+          ActiveServiceRequestCard(session: _session, onReturn: _load),
           // A booking outside its active window lives here instead of
           // trapping the customer on the waiting screen (scenario 55).
           UpcomingBookingCard(session: _session),

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/config/public_config.dart';
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -49,6 +52,12 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   var _cashChosen = false;
   num? _total;
 
+  /// The job is usually paid somewhere else — the technician's card machine,
+  /// a Fawran transfer, the payment link — so this page checks by itself and
+  /// closes when the payment has been recorded.
+  static const Duration _checkEvery = Duration(seconds: 15);
+  Timer? _checkTimer;
+
   PaymentHoldArgs get args => widget.args;
 
   @override
@@ -63,10 +72,15 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
     );
     _total = args.price;
     _refreshTotal();
+    _checkTimer = Timer.periodic(_checkEvery, (_) {
+      if (!mounted) return;
+      SessionSync.instance.resync(reason: 'payment:poll');
+    });
   }
 
   @override
   void dispose() {
+    _checkTimer?.cancel();
     ActiveSessionScreen.leave(Routes.paymentHold, args.jobId);
     super.dispose();
   }
@@ -125,10 +139,8 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   }
 
   void _leavePaid() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('home.payment_success'.tr())),
-    );
-    context.offNamed(Routes.home);
+    AppSnackBars.successSnackBar('home.payment_success'.tr());
+    context.offAllNamed(Routes.home);
   }
 
   void _showError(String message) {
@@ -141,13 +153,19 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+      // Opened over Home, so this bar carries the way back.
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+      ),
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 24.w),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(height: 32.h),
+              SizedBox(height: 8.h),
               Text(
                 'home.payment_needed_title'.tr(),
                 style: TextStyles.font28Bold.copyWith(fontSize: 26.sp),
@@ -232,8 +250,8 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 width: double.infinity,
                 height: 50.h,
                 child: TextButton(
-                  onPressed: () => context.offNamed(Routes.activity),
-                  child: Text('activity.activity'.tr()),
+                  onPressed: () => context.offAllNamed(Routes.home),
+                  child: Text('home.back_to_home'.tr()),
                 ),
               ),
               SizedBox(height: 24.h),

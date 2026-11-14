@@ -1,6 +1,7 @@
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
 
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/helper/technician_location.dart';
@@ -220,7 +221,14 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
+      // A booking dispatch has already accepted cannot be cancelled here;
+      // the message says to call, so put the call one tap away.
+      AppSnackBars.errorSnackBar(
+        bookingThrownMessage(e),
+        duration: const Duration(seconds: 6),
+        actionLabel: 'home.call_us_short'.tr(),
+        onAction: PublicConfig.callSupport,
+      );
       setState(() => _busy = false);
     }
   }

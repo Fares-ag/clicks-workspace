@@ -160,8 +160,8 @@
     "skip": "Skip",
     "skip_vehicle": "Skip vehicle",
     "payment_needed_title": "Payment needed",
-    "payment_needed_body": "A previous job is still unpaid. New SOS and bookings stay on hold until this is settled. Pay by card now, choose cash, or contact support if you need help.",
-    "payment_needed_body_cash": "A previous job is still unpaid. New SOS and bookings stay on hold until this is settled. You can pay in cash, by card on the technician's machine, by Fawran transfer, or with the payment link we sent you. Contact support if you need help.",
+    "payment_needed_body": "A previous job is still unpaid. Pay by card here, or pay in cash, by card on the technician's machine, by Fawran transfer, or with the payment link we sent you. New bookings wait until it is settled; you can still request help with SOS.",
+    "payment_needed_body_cash": "A previous job is still unpaid. You can pay in cash, by card on the technician's machine, by Fawran transfer, or with the payment link we sent you. New bookings wait until it is settled; you can still request help with SOS.",
     "live_job_active": "You already have an active job. Finish or cancel it before booking again.",
     "live_job_vehicle_active": "This vehicle already has an active job. Pick another car or use Skip vehicle for SOS.",
     "vehicle_on_active_job": "On an active job",
@@ -197,7 +197,18 @@
     "pay_cash_success": "Cash selected. Pay the technician — they will confirm when they receive it.",
     "pay_cash_hold_success": "Cash selected. The technician or support will confirm once they receive it.",
     "pay_cash_failed": "Could not select cash payment.",
-    "price_tbd": "Price to be set"
+    "price_tbd": "Price to be set",
+    "service_pending_title": "We're arranging your {service}",
+    "service_pending_body": "Waiting for our team. Tap to view or cancel.",
+    "held_job_title": "Your job is on hold",
+    "held_job_body": "Our team will contact you. Tap to see the job.",
+    "held_job_reason": "On hold: {reason}",
+    "unpaid_card_title": "Payment due",
+    "unpaid_card_title_amount": "Payment due · {amount}",
+    "unpaid_card_body": "Pay in cash, by card machine, by Fawran or with the payment link we sent. Tap for details.",
+    "view_request": "View",
+    "call_us_short": "Call us",
+    "back_to_home": "Back to Home"
   },
   "services": {
     "title": "Services",
@@ -269,7 +280,8 @@
     "price": "Price",
     "price_tbd": "Price to be set",
     "job_id": "Job Id",
-    "continue_btn": "Continue"
+    "continue_btn": "Continue",
+    "no_charge": "No charge"
   },
   "notifications": {
     "notifications": "Notifications",
@@ -636,7 +648,15 @@
     "password_lowercase": "Password must contain at least one lowercase letter",
     "password_number": "Password must contain at least one number",
     "password_special": "Password must contain at least one special character (!@#$%^&*)",
-    "password_changed_signed_out_others": "Password changed. Other devices were signed out."
+    "password_changed_signed_out_others": "Password changed. Other devices were signed out.",
+    "SERVICE_REQUEST_ALREADY_ACTIVE": "You already have a service request waiting for our team. Cancel it first to send an SOS, or call us.",
+    "SOS_VEHICLE_NOT_FOUND": "We couldn't find that vehicle. Choose another one or skip the vehicle.",
+    "SERVICE_VEHICLE_NOT_FOUND": "We couldn't find that vehicle. Choose another one or skip the vehicle.",
+    "SERVICE_VEHICLE_REQUIRED": "Choose a vehicle, or tap Skip vehicle.",
+    "SERVICE_REQUEST_HAS_JOB": "A technician is already being arranged for this booking. Please call us to cancel it.",
+    "SERVICE_REQUEST_NOT_CANCELLABLE": "This request can no longer be cancelled here. Please call us.",
+    "SCHEDULED_FOR_PAST": "Please choose a future date and time.",
+    "booking_failed": "We couldn't send your request. Please try again or call us."
   },
   "realtime": {
     "assigned_banner": "Technician assigned — getting ready",
