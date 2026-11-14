@@ -144,12 +144,19 @@ function customerPushGroupKey(push = {}) {
  * iOS shows it while the app is backgrounded or closed, an Android
  * notification on the customer channel with a per-job tag, and the data block
  * the app routes on. Pure — exported for the payload-shape test.
+ *
+ * `opts.language` "ar" puts the Arabic text in the blocks the phone shows by
+ * itself (lock screen, tray). The data block always carries both languages:
+ * an open app picks its own.
  */
-function buildCustomerPushMessage(token, push = {}) {
+function buildCustomerPushMessage(token, push = {}, opts = {}) {
   const event = push.event || push.type || "";
   const fallback = customerPushCopyForEvent(event, push.data || {});
   const title = String(push.title || fallback.title || "Clicks").slice(0, 120);
   const body = String(push.body || fallback.body || "").slice(0, 400);
+  const arabic = opts.language === "ar" && String(push.title_ar || "").trim() !== "";
+  const shownTitle = arabic ? String(push.title_ar).slice(0, 120) : title;
+  const shownBody = arabic ? String(push.body_ar || "").slice(0, 400) : body;
   const group = customerPushGroupKey(push);
   const data = {
     ...scalarPushData(push.data),
@@ -167,7 +174,7 @@ function buildCustomerPushMessage(token, push = {}) {
   };
   return {
     token,
-    notification: { title, body },
+    notification: { title: shownTitle, body: shownBody },
     data,
     android: {
       priority: "high",
@@ -188,7 +195,7 @@ function buildCustomerPushMessage(token, push = {}) {
       },
       payload: {
         aps: {
-          alert: { title, body },
+          alert: { title: shownTitle, body: shownBody },
           sound: "default",
           "content-available": 1,
           "thread-id": group,
@@ -238,6 +245,7 @@ async function sendCustomerPush(customer, push = {}) {
         ? customer
         : null;
 
+  let language = typeof customer === "object" && customer ? customer.app_language : undefined;
   if (!token) {
     if (typeof customer === "object") {
       token = customer.fcm_token || customer.fcmToken;
@@ -245,8 +253,9 @@ async function sendCustomerPush(customer, push = {}) {
     } else if (customerId) {
       try {
         const { Customer } = require("../../../clicks-shared/models");
-        const doc = await Customer.findById(customerId).select("fcm_token").lean();
+        const doc = await Customer.findById(customerId).select("fcm_token app_language").lean();
         token = doc?.fcm_token;
+        language = doc?.app_language;
       } catch (_) {
         /* ignore */
       }
@@ -258,7 +267,7 @@ async function sendCustomerPush(customer, push = {}) {
     return false;
   }
 
-  const message = buildCustomerPushMessage(token, push);
+  const message = buildCustomerPushMessage(token, push, { language });
   try {
     await msg.send(message);
     console.log(

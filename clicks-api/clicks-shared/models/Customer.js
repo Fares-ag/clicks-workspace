@@ -18,6 +18,10 @@ const CustomerSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 8, select: false },
     status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
     fcm_token: { type: String },
+    // Language the customer app is set to, sent with the push token. Decides
+    // the language of the text the phone shows for a push while the app is
+    // closed (the app cannot translate that one itself).
+    app_language: { type: String, enum: ["en", "ar"] },
     profile_picture: { type: String },
     // Bumped on password reset/change, "log out everywhere" and deletion.
     // Every customer JWT carries it as `tv`; a mismatch is a revoked token.

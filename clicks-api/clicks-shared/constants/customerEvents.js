@@ -5,6 +5,10 @@
  *
  * `inbox: false` events are realtime-only (high-frequency or self-initiated):
  * they go to the customer's socket room and nowhere else.
+ *
+ * `push` (false, or a function of the payload) switches off the phone push
+ * for an event that tells the customer something they just did or just
+ * heard. The inbox row and the live screen update are still sent.
  */
 
 function money(value) {
@@ -46,6 +50,8 @@ const CUSTOMER_EVENTS = {
   },
   technicianAccepted: {
     type: "technician_accepted",
+    // Arrives seconds after "Technician assigned" and says the same thing.
+    push: false,
     copy: (d) => {
       const name = technicianName(d);
       return {
@@ -149,6 +155,8 @@ const CUSTOMER_EVENTS = {
   },
   jobCancelled: {
     type: "job_cancelled",
+    // The customer who cancelled is looking at the app; others must be told.
+    push: (d) => String(d.cancelled_by || "") !== "customer",
     copy: (d) => {
       const by = String(d.cancelled_by || "");
       let body = "Your service request was cancelled.";
@@ -236,6 +244,8 @@ const CUSTOMER_EVENTS = {
   },
   supportTicketReceived: {
     type: "support_ticket_received",
+    // They sent it a moment ago and the app already showed the ticket number.
+    push: false,
     copy: (d) => ({
       title: "We received your request",
       body: d.ticket_number
@@ -290,6 +300,20 @@ function customerCopyForEvent(event, data = {}) {
   return spec.copy(data || {});
 }
 
+/** Whether this event also goes to the phone as a push (default: yes). */
+function customerEventPushes(event, data = {}) {
+  const spec = customerEventSpec(event);
+  if (!spec) return false;
+  if (typeof spec.push === "function") {
+    try {
+      return spec.push(data || {}) !== false;
+    } catch (_) {
+      return true;
+    }
+  }
+  return spec.push !== false;
+}
+
 function customerTypeForEvent(event) {
   return customerEventSpec(event)?.type || String(event || "update");
 }
@@ -300,5 +324,6 @@ module.exports = {
   REALTIME_ONLY_EVENTS,
   customerEventSpec,
   customerCopyForEvent,
+  customerEventPushes,
   customerTypeForEvent,
 };

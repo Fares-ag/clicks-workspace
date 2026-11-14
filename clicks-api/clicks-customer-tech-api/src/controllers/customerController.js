@@ -777,7 +777,12 @@ const saveFcmToken = async (req, res) => {
       { _id: { $ne: req.user.id }, fcm_token },
       { $unset: { fcm_token: 1 } }
     );
-    await Customer.findByIdAndUpdate(req.user.id, { fcm_token });
+    // Older app builds send no language: leave what is stored.
+    const language = ["en", "ar"].includes(req.body.language) ? req.body.language : null;
+    await Customer.findByIdAndUpdate(req.user.id, {
+      fcm_token,
+      ...(language ? { app_language: language } : {}),
+    });
     res.json({ message: "FCM token saved" });
   } catch (err) {
     console.error("saveFcmToken failed:", err.message);

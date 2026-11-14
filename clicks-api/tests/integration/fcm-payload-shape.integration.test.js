@@ -73,6 +73,41 @@ test("every notification of one job shares a tag / thread; different jobs do not
   expect(a1.android.notification.tag).not.toBe(b1.android.notification.tag);
 });
 
+test("an Arabic app gets Arabic on the lock screen; the data block keeps both languages", () => {
+  const { customerCopyForEvent } = require("../../clicks-shared/constants/customerEvents");
+  const copy = customerCopyForEvent("technicianEnRoute", { job_id: JOB_A });
+  const push = {
+    event: "technicianEnRoute",
+    title: copy.title,
+    body: copy.body,
+    title_ar: copy.title_ar,
+    body_ar: copy.body_ar,
+    job_id: JOB_A,
+    data: { job_id: JOB_A },
+  };
+  const ar = fcm.buildCustomerPushMessage(TOKEN, push, { language: "ar" });
+  expect(ar.notification).toEqual({ title: copy.title_ar, body: copy.body_ar });
+  expect(ar.apns.payload.aps.alert).toEqual({ title: copy.title_ar, body: copy.body_ar });
+  expect(ar.data.title).toBe(copy.title);
+  expect(ar.data.title_ar).toBe(copy.title_ar);
+
+  // English, unknown or no language: English. Arabic asked for but no Arabic copy: English.
+  for (const language of ["en", undefined, "fr"]) {
+    expect(fcm.buildCustomerPushMessage(TOKEN, push, { language }).notification.title).toBe(copy.title);
+  }
+  const noArabic = fcm.buildCustomerPushMessage(TOKEN, { ...push, title_ar: "", body_ar: "" }, { language: "ar" });
+  expect(noArabic.notification).toEqual({ title: copy.title, body: copy.body });
+});
+
+test("every event has Arabic copy", () => {
+  const { customerCopyForEvent } = require("../../clicks-shared/constants/customerEvents");
+  for (const event of CUSTOMER_EVENT_NAMES) {
+    const copy = customerCopyForEvent(event, {});
+    expect(copy.title_ar).toBeTruthy();
+    expect(copy.body_ar).toBeTruthy();
+  }
+});
+
 test("SOS-only events group by SOS id", () => {
   const msg = build("sosInCall", { sos_id: "507f1f77bcf86cd799439c03" });
   expect(msg.android.notification.tag).toBe("sos_507f1f77bcf86cd799439c03");
@@ -129,6 +164,23 @@ test("sendCustomerPush sends the built message (firebase mocked)", async () => {
     expect(sent.apns.payload.aps.alert.body).toBe("Our team paused your job: parts");
     expect(sent.android.notification.tag).toBe(`job_${JOB_A}`);
     expect(sent.data.hold_reason).toBe("parts");
+
+    // A customer whose app is in Arabic: the phone shows the Arabic text.
+    await real.sendCustomerPush(
+      { _id: "507f1f77bcf86cd799439c03", fcm_token: TOKEN, app_language: "ar" },
+      {
+        event: "technicianArrived",
+        title: "Technician arrived",
+        body: "Your technician has arrived at your location.",
+        title_ar: "وصل الفني",
+        body_ar: "وصل الفني إلى موقعك.",
+        job_id: JOB_A,
+        data: { job_id: JOB_A },
+      }
+    );
+    const arabic = send.mock.calls[1][0];
+    expect(arabic.notification).toEqual({ title: "وصل الفني", body: "وصل الفني إلى موقعك." });
+    expect(arabic.data.title).toBe("Technician arrived");
   } finally {
     delete process.env.FIREBASE_CUSTOMER_SERVICE_ACCOUNT_JSON;
     jest.dontMock("firebase-admin");
