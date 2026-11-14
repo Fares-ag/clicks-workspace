@@ -97,3 +97,18 @@ flutter build ipa --release \
 
 echo "IPA: build/ios/ipa/"
 echo "Before uploading: open the archive in Xcode Organizer and read the privacy report."
+
+# --- Native crash symbols (never blocks the build) ---------------------------
+# Dart errors are readable in Sentry as they are. A native crash shows only
+# memory addresses unless the dSYMs of this exact archive are uploaded. Needs
+# the Sentry CLI, signed in once with `sentry auth login` (https://cli.sentry.dev).
+DSYMS="build/ios/archive/Runner.xcarchive/dSYMs"
+if ! command -v sentry >/dev/null 2>&1; then
+  echo "Native crash symbols NOT uploaded: the Sentry CLI is not installed. The IPA is fine."
+elif [ ! -d "$DSYMS" ]; then
+  echo "Native crash symbols NOT uploaded: $DSYMS was not found. The IPA is fine."
+elif SENTRY_ORG="${SENTRY_ORG:-qtree}" SENTRY_PROJECT="${SENTRY_PROJECT:-clicks-customer}" sentry debug-files upload --type dsym "$DSYMS"; then
+  echo "Native crash symbols uploaded to Sentry."
+else
+  echo "Native crash symbols NOT uploaded (the IPA is fine). Run 'sentry auth login', then: sentry debug-files upload --type dsym \"$DSYMS\""
+fi

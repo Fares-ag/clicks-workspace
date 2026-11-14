@@ -108,3 +108,25 @@ if ($CheckOnly) { exit 0 }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "AAB: build/app/outputs/bundle/release/app-release.aab"
+
+# --- Native crash symbols (never blocks the build) ---------------------------
+# Dart errors are readable in Sentry as they are. A crash inside native code
+# (the Flutter engine, Maps, Firebase) shows only memory addresses unless the
+# .so files of this exact build are uploaded. Needs the Sentry CLI, signed in
+# once with `sentry auth login` (https://cli.sentry.dev).
+$nativeLibs = Join-Path $root "build\app\intermediates\merged_native_libs\release"
+if (-not (Get-Command sentry -ErrorAction SilentlyContinue)) {
+    Write-Host "Native crash symbols NOT uploaded: the Sentry CLI is not installed. The AAB is fine." -ForegroundColor Yellow
+} elseif (-not (Test-Path $nativeLibs)) {
+    Write-Host "Native crash symbols NOT uploaded: $nativeLibs was not found. The AAB is fine." -ForegroundColor Yellow
+} else {
+    if (-not $env:SENTRY_ORG) { $env:SENTRY_ORG = "qtree" }
+    if (-not $env:SENTRY_PROJECT) { $env:SENTRY_PROJECT = "clicks-customer" }
+    & sentry debug-files upload $nativeLibs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Native crash symbols NOT uploaded (the AAB is fine). Run 'sentry auth login', then: sentry debug-files upload `"$nativeLibs`"" -ForegroundColor Yellow
+    } else {
+        Write-Host "Native crash symbols uploaded to Sentry ($($env:SENTRY_ORG)/$($env:SENTRY_PROJECT))."
+    }
+}
+exit 0

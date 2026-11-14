@@ -49,6 +49,18 @@ The script needs:
 | `FIREBASE_ANDROID_API_KEY` / `FIREBASE_IOS_API_KEY` | Firebase does not start: no push notifications. |
 | `SENTRY_DSN` | Crash reporting is off. Leave it out only for local and staging builds. |
 
+### Crash reports (Sentry)
+
+Errors go to Sentry organization `qtree`, project `clicks-customer`. The DSN is on that project's page under Settings, Client Keys, or from `sentry dsn list qtree/clicks-customer`.
+
+Dart errors are readable in Sentry with no extra step. A crash inside native code (the Flutter engine, Maps, Firebase) is only readable if the symbols of that exact build were uploaded. Both scripts do this after a successful build when the Sentry CLI is installed and signed in:
+
+```
+sentry auth login     # once per machine; CLI from https://cli.sentry.dev
+```
+
+Android uploads the `.so` files from `build/app/intermediates/merged_native_libs/release`, iOS the dSYMs from `build/ios/archive/Runner.xcarchive/dSYMs`. If the CLI is missing or the upload fails, the script says so and the build is still good; run the printed command later from the same build folder. Java stack traces shortened by R8 are not covered (that needs the Sentry Gradle plugin).
+
 Production API: `https://clicks-tech-api-production.up.railway.app`
 
 ## Local development (debug / profile)
