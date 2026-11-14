@@ -447,7 +447,7 @@ class ActivityDetailsPage extends StatelessWidget {
                 SizedBox(height: 5.h),
                 if (_jobRef != null)
                   Text(
-                    '${'activity_details.job_id_label'.tr()}: $_jobRef',
+                    '${'activity_details.job_id_label'.tr()}: ${ltrText(_jobRef!)}',
                     style: TextStyle(
                       fontFamily: 'HelveticaNeue',
                       fontSize: 12.sp,

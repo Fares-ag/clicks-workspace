@@ -1,0 +1,435 @@
+// The screens rendered by arabic_screens_test.dart, built the way the router
+// builds them, with representative data.
+import 'package:clicks_user/core/sos_services/sos_cubit.dart';
+import 'package:clicks_user/features/activity/activity_details_screen.dart';
+import 'package:clicks_user/features/activity/activity_screen.dart';
+import 'package:clicks_user/features/activity/cubit/activity_cubit.dart';
+import 'package:clicks_user/features/activity/models/activity_repos.dart';
+import 'package:clicks_user/features/home/home_screen.dart';
+import 'package:clicks_user/features/home/rating_bottom_sheet.dart';
+import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
+import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
+import 'package:clicks_user/features/services/service_request_sheet.dart';
+import 'package:clicks_user/features/activity/models/job_history_response.dart';
+import 'package:clicks_user/features/auth/forget_password/ui/cubit/forget_password_cubit.dart';
+import 'package:clicks_user/features/auth/forget_password/ui/view/forget_password_screen.dart';
+import 'package:clicks_user/features/auth/login/ui/cubit/login_cubit.dart';
+import 'package:clicks_user/features/auth/login/ui/view/login_screen.dart';
+import 'package:clicks_user/features/auth/register/ui/cubit/register_cubit.dart';
+import 'package:clicks_user/features/auth/register/ui/view/register_screen.dart';
+import 'package:clicks_user/features/home/finding_technician_screen.dart';
+import 'package:clicks_user/features/home/in_call_screen.dart';
+import 'package:clicks_user/features/home/job_in_progress_screen.dart';
+import 'package:clicks_user/features/home/payment_hold_screen.dart';
+import 'package:clicks_user/features/home/technician_tracking_screen.dart';
+import 'package:clicks_user/features/home/timer_sos_screen.dart';
+import 'package:clicks_user/features/language/change_language_screen.dart';
+import 'package:clicks_user/features/main/ui/cubit/home_cubit.dart';
+import 'package:clicks_user/features/main/ui/view/main_screen.dart';
+import 'package:clicks_user/features/membership/membership_hub_screen.dart';
+import 'package:clicks_user/features/membership/membership_plans_screen.dart';
+import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
+import 'package:clicks_user/features/activity/widgets/contact_support_sheet.dart';
+import 'package:clicks_user/features/notifications/cubit/notifications_cubit.dart';
+import 'package:clicks_user/features/notifications/models/notification_model.dart';
+import 'package:clicks_user/features/notifications/notifications_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/privacy_policy_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/settings_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/terms_conditions_screen.dart';
+import 'package:clicks_user/features/services/service_waiting_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/change_password_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/contact_us_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/edit_profile_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/faqs_screen.dart';
+import 'package:clicks_user/features/settings/ui/view/my_requests_screen.dart';
+import 'package:clicks_user/features/welcome/ui/welcome_screen.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class ShotScreen {
+  const ShotScreen(this.name, this.build, {this.after});
+
+  final String name;
+  final Widget Function(BuildContext context) build;
+
+  /// Something to do once the screen is up (switch tab, open a sheet).
+  final Future<void> Function(WidgetTester tester)? after;
+}
+
+const _phone = '+974 5512 3456';
+
+Future<void> Function(WidgetTester) _tab(int index) => (tester) async {
+      final context = tester.element(find.byType(MainScreen));
+      context.read<HomeCubit>().changeBottomNavIndex(index);
+    };
+
+JobDto _job(String status) => JobDto.fromJson({
+      '_id': '6af6fea823056263b0d66d9d',
+      'job_reference': 'CLK-26-0147',
+      'job_status': status,
+      'jobType': 'Flat tire',
+      'issue': 'Flat tire',
+      'location': 'Al Nasr Tower B, Doha',
+      'dateTime': '2026-11-13T14:30:00.000Z',
+      'createdAt': '2026-11-13T14:30:00.000Z',
+      'price': 150,
+      'payment_status': 'unpaid',
+      'assignedTechnician': {
+        'firstName': 'Omar',
+        'lastName': 'Al-Thani',
+        'phone': _phone,
+      },
+    });
+
+/// An activity list that already holds jobs (the real one loads them).
+class _SeededActivityCubit extends ActivityCubit {
+  _SeededActivityCubit() : super(ActivityRepository()) {
+    emit(
+      ActivitySuccess([
+        _job('en_route'),
+        _job('in_progress'),
+        _job('completed'),
+        _job('cancelled'),
+      ]),
+    );
+  }
+
+  @override
+  Future<void> loadHistory() async {}
+
+  @override
+  Future<void> refresh() async {}
+}
+
+List<CarResponseModel> _cars() => [
+      CarResponseModel.fromJson({
+        '_id': 'car1',
+        'vehicle_make': {'_id': 'm1', 'makeName': 'Audi'},
+        'vehicle_model': {'_id': 'mo1', 'modelName': 'A6'},
+        'year': 2016,
+        'plate_number': '129874',
+        'color': 'Black',
+      }),
+      CarResponseModel.fromJson({
+        '_id': 'car2',
+        'vehicle_make': {'_id': 'm2', 'makeName': 'Toyota'},
+        'vehicle_model': {'_id': 'mo2', 'modelName': 'Land Cruiser'},
+        'year': 2022,
+        'plate_number': '55210',
+        'color': 'White',
+      }),
+    ];
+
+/// Puts cars into the shared cubit after the screen's own (failing) load.
+Future<void> _seedCars(WidgetTester tester, Type screen) async {
+  final context = tester.element(find.byType(screen).first);
+  final cubit = context.read<MyCarsCubit>();
+  cubit.cars = _cars();
+  // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+  cubit.emit(SuccessGetMyCarsState());
+}
+
+/// Inbox rows as the API sends them: English at the top level, Arabic in data.
+List<NotificationModel> _notifications() => [
+      for (final n in const [
+        ['technician_assigned', 'Technician assigned', 'Omar Al-Thani has been assigned to your request.', 'تم تعيين فني', 'تم تعيين Omar Al-Thani لطلبك.', false],
+        ['en_route', 'On the way', 'Your technician is heading to your location.', 'في الطريق', 'الفني في طريقه إلى موقعك.', false],
+        ['payment_received', 'Payment received', 'Payment of QAR 187.50 confirmed. Thank you!', 'تم استلام الدفع', 'تم تأكيد دفع 187.50 ر.ق. شكراً لك!', true],
+        ['support_ticket_reply', 'Reply on ticket CU-000123', 'Thanks, we have refunded the difference.', 'رد على طلبك', 'رد فريق دعم كليكس على طلبك.', true],
+      ])
+        NotificationModel.fromJson({
+          '_id': 'n${n[0]}',
+          'customer_id': 'c1',
+          'title': n[1],
+          'message': n[2],
+          'type': n[0],
+          'read': n[5],
+          'createdAt': '2026-11-13T14:30:00.000Z',
+          'data': {'title_ar': n[3], 'body_ar': n[4], 'job_id': 'job1'},
+        }),
+    ];
+
+Future<void> Function(WidgetTester) _sheet(
+  Future<void> Function(BuildContext context) open,
+) =>
+    (tester) async {
+      final context = tester.element(find.byType(Scaffold).first);
+      // ignore: unawaited_futures
+      open(context);
+      await tester.pump(const Duration(milliseconds: 500));
+    };
+
+final List<ShotScreen> screens = [
+  ShotScreen('welcome', (_) => WelcomeScreen()),
+  ShotScreen(
+    'login',
+    (_) => BlocProvider(create: (_) => LoginCubit(), child: LoginScreen()),
+  ),
+  ShotScreen(
+    'register',
+    (_) => BlocProvider(create: (_) => RegisterCubit(), child: RegisterScreen()),
+  ),
+  ShotScreen(
+    'forgot_password',
+    (_) => BlocProvider(
+      create: (_) => ForgetPasswordCubit(),
+      child: ForgetPasswordScreen(),
+    ),
+  ),
+  ShotScreen('home', (_) => const MainScreen()),
+  ShotScreen('activity', (_) => const MainScreen(), after: _tab(1)),
+  ShotScreen('services', (_) => const MainScreen(), after: _tab(2)),
+  ShotScreen('settings', (_) => const MainScreen(), after: _tab(3)),
+  ShotScreen('sos_waiting', (_) => const TimerSosScreen()),
+  ShotScreen('in_call', (_) => InCallWithDispatcherScreen()),
+  ShotScreen(
+    'finding_technician',
+    (_) => const FindingTechnicianScreen(
+      args: FindingTechnicianArgs(jobId: 'job1', jobReference: 'CLK-26-0147'),
+    ),
+  ),
+  ShotScreen(
+    'tracking',
+    (_) => TechnicianTrackingScreen(
+      args: TrackingArgs(
+        jobId: '6af6fea823056263b0d66d9d',
+        techInfo: const {
+          'name': 'Omar Al-Thani',
+          'phone': _phone,
+          'photo': '',
+          'rating': 4.8,
+        },
+        customerLat: 25.2854,
+        customerLng: 51.531,
+        initialPhase: 'en_route',
+        techLat: 25.29,
+        techLng: 51.52,
+      ),
+    ),
+  ),
+  ShotScreen(
+    'job_in_progress',
+    (_) => JobInProgressScreen(
+      args: JobProgressArgs(
+        userName: 'Fares',
+        bannerTitle: 'home.job_in_progress'.tr(),
+        bannerBody: 'job_progress.banner_body'.tr(),
+        jobId: '6af6fea823056263b0d66d9d',
+        jobReference: 'CLK-26-0147',
+        statusPillText: 'job_status.in_progress'.tr(),
+        technicianName: 'Omar Al-Thani',
+        technicianPhone: _phone,
+        technicianAvatarUrl: '',
+        vehicleName: 'Audi A6 2016',
+        vehicleCode: '129874',
+        price: 150,
+        paymentStatus: 'unpaid',
+        onCallDispatch: () {},
+        onCallTechnician: () {},
+      ),
+    ),
+  ),
+  ShotScreen(
+    'payment_hold',
+    (_) => const PaymentHoldScreen(
+      args: PaymentHoldArgs(
+        jobId: '6af6fea823056263b0d66d9d',
+        jobReference: 'CLK-26-0147',
+        price: 150,
+      ),
+    ),
+  ),
+  ShotScreen(
+    'service_waiting',
+    (_) => ServiceWaitingScreen(
+      args: ServiceWaitingArgs(
+        requestId: 'sr1',
+        serviceType: 'battery_change',
+        timing: 'scheduled',
+        scheduledFor: DateTime(2026, 11, 15, 14, 30),
+      ),
+    ),
+  ),
+  ShotScreen('activity_details', (_) => ActivityDetailsPage(job: _job('completed'))),
+  ShotScreen('my_cars', (_) => MyCarsScreen()),
+  ShotScreen(
+    'my_cars_list',
+    (_) => MyCarsScreen(),
+    after: (tester) => _seedCars(tester, MyCarsScreen),
+  ),
+  ShotScreen(
+    'activity_list',
+    (_) => BlocProvider<ActivityCubit>(
+      create: (_) => _SeededActivityCubit(),
+      child: const ActivityScreen(),
+    ),
+  ),
+  ShotScreen(
+    'sheet_vehicle',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(HomeScreen));
+      // ignore: unawaited_futures
+      openConfirmVehicleBottomSheet(context, null, isEmergency: true);
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, HomeScreen);
+    },
+  ),
+  ShotScreen(
+    'sheet_service_request',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(HomeScreen));
+      // ignore: unawaited_futures
+      openServiceRequestBottomSheet(
+        context,
+        serviceType: 'battery_change',
+        serviceLabel: 'services.battery_change'.tr(),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, HomeScreen);
+    },
+  ),
+  ShotScreen(
+    'sheet_cancel_sos',
+    (_) => const TimerSosScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(TimerSosScreen));
+      // ignore: unawaited_futures
+      showCancelSOSSheet(context, isEmergency: true);
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  ),
+  ShotScreen(
+    'sheet_rating',
+    (_) => const Scaffold(body: SizedBox()),
+    after: (tester) async {
+      final context = tester.element(find.byType(Scaffold).first);
+      // ignore: unawaited_futures
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => RatingBottomSheet(
+          technicianName: 'Omar Al-Thani',
+          technicianPhotoUrl: '',
+          jobId: 'job1',
+          onSubmitted: () {},
+          onSkipped: () {},
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  ),
+  ShotScreen(
+    'sheet_language',
+    (_) => const Scaffold(body: SizedBox()),
+    after: (tester) async {
+      final context = tester.element(find.byType(Scaffold).first);
+      // ignore: unawaited_futures
+      showLanguageBottomSheet(context, selected: 'ar');
+      await tester.pump(const Duration(milliseconds: 500));
+    },
+  ),
+  ShotScreen(
+    'sos_call_card',
+    (_) => const TimerSosScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(TimerSosScreen));
+      final cubit = context.read<SosCubit>();
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      cubit.emit(SosStillConnecting(cubit.sosId ?? '', ''));
+    },
+  ),
+  ShotScreen('notifications', (_) => NotificationsScreen()),
+  ShotScreen(
+    'notifications_list',
+    (_) => const NotificationsScreen(),
+    after: (tester) async {
+      await tester.pump(const Duration(milliseconds: 300));
+      final context = tester.element(find.byType(Scaffold).first);
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      context.read<NotificationsCubit>().emit(
+            NotificationsLoaded(notifications: _notifications(), unreadCount: 2),
+          );
+    },
+  ),
+  ShotScreen(
+    'sheet_receipt',
+    (_) => ActivityDetailsPage(job: _job('completed')),
+    after: (tester) async {
+      await tester.tap(find.text('activity_details.view_receipt'.tr()));
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pump(const Duration(milliseconds: 800));
+    },
+  ),
+  ShotScreen('terms', (_) => const TermsAndConditionsScreen()),
+  ShotScreen('privacy_policy', (_) => const PrivacyPolicyScreen()),
+  ShotScreen(
+    'register_otp',
+    (_) => BlocProvider(create: (_) => RegisterCubit(), child: RegisterScreen()),
+    after: (tester) async {
+      final context = tester.element(find.byType(RegisterScreen));
+      context.read<RegisterCubit>().changeOTPview();
+    },
+  ),
+  ShotScreen(
+    'settings_bottom',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      await _tab(3)(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -900));
+    },
+  ),
+  ShotScreen(
+    'sheet_logout',
+    (_) => const Scaffold(body: SizedBox()),
+    after: _sheet((context) async => showLogoutBottomSheet(context)),
+  ),
+  ShotScreen(
+    'sheet_delete_account',
+    (_) => const Scaffold(body: SizedBox()),
+    after: _sheet((context) async => showDeleteAccountSheet(context, membershipWarning: true)),
+  ),
+  ShotScreen(
+    'sheet_contact_support',
+    (_) => const Scaffold(body: SizedBox()),
+    after: _sheet(
+      (context) async => showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => const ContactSupportSheet(),
+      ),
+    ),
+  ),
+  ShotScreen(
+    'sheet_service_schedule',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(HomeScreen));
+      // ignore: unawaited_futures
+      openServiceRequestBottomSheet(
+        context,
+        serviceType: 'battery_change',
+        serviceLabel: 'services.battery_change'.tr(),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, HomeScreen);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('services.timing_schedule'.tr()));
+      await tester.pump(const Duration(milliseconds: 400));
+    },
+  ),
+  ShotScreen('membership_hub', (_) => const MembershipHubScreen()),
+  ShotScreen('membership_plans', (_) => const MembershipPlansScreen()),
+  ShotScreen('change_language', (_) => ChangeLanguageScreen()),
+  ShotScreen('edit_profile', (_) => EditProfileScreen()),
+  ShotScreen('change_password', (_) => ChangePasswordScreen()),
+  ShotScreen('contact_us', (_) => ContactUsScreen()),
+  ShotScreen('faqs', (_) => FaqScreen()),
+  ShotScreen('my_requests', (_) => const MyRequestsScreen()),
+];

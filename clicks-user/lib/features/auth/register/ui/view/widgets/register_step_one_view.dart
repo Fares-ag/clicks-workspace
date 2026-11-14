@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/components/ltr.dart';
 import 'dart:ui' as ui;
 
 import '../../../../../../core/components/otp_resend_row.dart';
@@ -82,7 +83,11 @@ class CustomOTPField extends StatelessWidget {
       ),
     );
 
-    return Pinput(
+    // A code is read left to right in every language. Mirrored, the
+    // first digit sat on the far right and "123456" was laid out as
+    // "654321" next to the SMS it came from.
+    return Ltr(
+      child: Pinput(
       length: 6,
       defaultPinTheme: defaultPinTheme,
       pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
@@ -93,6 +98,7 @@ class CustomOTPField extends StatelessWidget {
       onChanged: (value) {
         context.read<RegisterCubit>().validateOTP();
       },
+    ),
     );
   }
 }

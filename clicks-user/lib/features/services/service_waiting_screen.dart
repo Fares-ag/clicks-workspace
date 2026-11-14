@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
@@ -375,12 +377,8 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
   String _whenLabel(BuildContext context) {
     final when = widget.args.scheduledFor;
     if (when == null) return 'services.as_soon_as_possible'.tr();
-    final locale = context.locale.toString();
-    try {
-      return DateFormat('EEE, MMM d · h:mm a', locale).format(when.toLocal());
-    } catch (_) {
-      return DateFormat('EEE, MMM d · h:mm a').format(when.toLocal());
-    }
+    // Arabic puts the day before the month and takes no comma.
+    return formatWeekdayDateTime(when.toLocal());
   }
 
   String? get _vehicleLine {
@@ -490,7 +488,8 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                               if (_shortRequestId.isNotEmpty)
                                 (
                                   label: 'services.detail_request_id'.tr(),
-                                  value: _shortRequestId,
+                                  // "#SR1" stays "#SR1" in Arabic, not "SR1#".
+                                  value: ltrText(_shortRequestId),
                                 ),
                             ];
                             return Column(

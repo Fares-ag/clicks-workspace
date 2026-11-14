@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
@@ -708,7 +709,8 @@ class _ExactJobCard extends StatelessWidget {
 String? _displayJobId(JobDto job) {
   final ref = (job.jobReference ?? '').trim();
   if (ref.isEmpty) return null;
-  return ref;
+  // A reference such as "CLK-2026-0042" reads left to right in Arabic too.
+  return ltrText(ref);
 }
 
 bool _isPaid(String? status) {

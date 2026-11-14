@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -66,7 +67,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   static String formatDate(dynamic raw) {
     final parsed = DateTime.tryParse(raw?.toString() ?? '');
     if (parsed == null) return '';
-    return DateFormat('d MMM yyyy, HH:mm').format(parsed.toLocal());
+    return DateFormat(appIsArabic ? 'd MMM yyyy، HH:mm' : 'd MMM yyyy, HH:mm').format(parsed.toLocal());
   }
 
   @override

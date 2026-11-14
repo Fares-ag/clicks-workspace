@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
@@ -115,8 +116,7 @@ class GarageJobCard extends StatelessWidget {
                         SizedBox(height: 4.h),
                         Text(
                           'home.garage_ready_date'.tr(namedArgs: {
-                            'date': DateFormat('EEE, MMM d · h:mm a')
-                                .format(readyAt.toLocal()),
+                            'date': formatWeekdayDateTime(readyAt.toLocal()),
                           }),
                           style: TextStyles.font14RegularGrey,
                         ),

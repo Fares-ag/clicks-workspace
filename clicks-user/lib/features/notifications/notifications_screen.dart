@@ -1,6 +1,7 @@
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/components/clicks_card.dart';
 import 'package:clicks_user/core/components/header_icon_button.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/services/customer_notification_router.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
@@ -325,6 +326,6 @@ class _NotificationCard extends StatelessWidget {
       return 'notifications.days_ago'.tr(namedArgs: {'count': '${diff.inDays}'});
     }
 
-    return DateFormat('d MMM yyyy, HH:mm').format(dateTime.toLocal());
+    return formatDateTimeLabel(dateTime.toLocal());
   }
 }

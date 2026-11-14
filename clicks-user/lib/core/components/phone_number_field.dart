@@ -64,7 +64,13 @@ class PhoneNumberField extends StatelessWidget {
       valueListenable: dialCode,
       builder: (context, code, _) {
         final country = _selected(countries, code);
-        return AppTextFormField(
+        // The whole field is left-to-right in Arabic too: dial code, then
+        // the number, the way a phone number is written and dialled. Mirrored,
+        // the code sat to the RIGHT of digits that still ran left to right,
+        // so "+974 5512 3456" was laid out as "5512 3456 | +974".
+        return Directionality(
+          textDirection: ui.TextDirection.ltr,
+          child: AppTextFormField(
           controller: controller,
           hintText: 'auth.phone_number'.tr(),
           hintStyle: hintStyle,
@@ -104,6 +110,7 @@ class PhoneNumberField extends StatelessWidget {
                 ],
               ),
             ),
+          ),
           ),
         );
       },
