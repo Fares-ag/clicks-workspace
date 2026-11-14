@@ -1,5 +1,7 @@
 import 'package:clicks_user/features/home/cancel_feedback.dart';
 import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/routing/live_shared.dart';
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import '../../core/config/public_config.dart';
 import 'dart:async';
@@ -1091,6 +1093,11 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
               initialChildSize: 0.42,
               minChildSize: 0.15,
               maxChildSize: 0.55,
+              // Follows the finger, then settles on the nearest of its three
+              // heights carrying the release velocity, instead of stopping
+              // wherever it was let go.
+              snap: true,
+              snapSizes: const [0.42],
               controller: _sheetController,
               builder: (context, scrollController) {
                 return Container(
@@ -1243,6 +1250,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
 
   void _showRatingSheet(JobCompleted state) {
     showModalBottomSheet(
+      sheetAnimationStyle: AppMotion.sheet,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1293,15 +1301,18 @@ class _TechnicianCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        // Avatar
-        CircleAvatar(
-          radius: 32,
-          backgroundColor: const Color(0xFFE5E7EB),
-          backgroundImage:
-              photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
-          child: photoUrl.isEmpty
-              ? const Icon(Icons.person, color: Colors.grey)
-              : null,
+        // Avatar — the same technician carries over to the next phase.
+        LiveShared(
+          tag: LiveShared.technician,
+          child: CircleAvatar(
+            radius: 32,
+            backgroundColor: const Color(0xFFE5E7EB),
+            backgroundImage:
+                photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+            child: photoUrl.isEmpty
+                ? const Icon(Icons.person, color: Colors.grey)
+                : null,
+          ),
         ),
         const SizedBox(width: 14),
 

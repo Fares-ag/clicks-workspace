@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/routing/app_motion.dart';
+import 'package:clicks_user/core/routing/sos_control_hero.dart';
 import 'dart:math' as math;
 import 'package:clicks_user/core/components/app_button.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
@@ -107,21 +109,20 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
             // call card now, with the number the server sent (S38/40).
             setState(() => _showCallCard = true);
           } else if (state is SosInCall) {
-            // Close whatever sits above the timer (cancel or call sheet) and
-            // replace the timer itself, so it is never left under the live
-            // screens.
+            // Close whatever sits above the waiting screen (cancel or call
+            // sheet), then become "in call" in place. It was pop + push,
+            // which showed Home for a moment in between.
             final nav = Navigator.of(context);
             final self = ModalRoute.of(context);
-            if (self == null) {
-              context.pop();
-              context.toNamed(Routes.inCall);
-            } else {
+            if (self != null) {
               nav.popUntil((route) => route == self || route.isFirst);
-              if (self.isCurrent) {
-                nav.pushReplacementNamed(Routes.inCall);
-              } else {
-                nav.pushNamed(Routes.inCall);
-              }
+            }
+            if (self == null || self.isCurrent) {
+              context.offNamed(Routes.inCall);
+            } else {
+              // The waiting screen is no longer in the stack: never replace
+              // what is on top instead.
+              nav.pushNamed(Routes.inCall);
             }
           } else if (state is JobCancelled ||
               state is SosCancelled ||
@@ -213,20 +214,24 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
                     final duration = remaining.isNegative
                         ? Duration.zero
                         : remaining;
-                    return CircleCountdown(
-                      key: ValueKey(expiresAt?.toIso8601String() ?? 'fallback'),
-                      duration: duration.inSeconds < 1
-                          ? const Duration(seconds: 1)
-                          : duration,
-                      size: 200,
-                      strokeWidth: 14,
-                      ringColor: const Color(0xFF8B0000),
-                      progressColor: const Color(0xFF8B0000),
-                      onComplete: () {
-                        // The SOS stays open (dispatch is escalated server-side);
-                        // the customer gets a direct line instead of a frozen 0.
-                        if (mounted) setState(() => _showCallCard = true);
-                      },
+                    // The SOS button from Home lands here and becomes this ring.
+                    return SosControlHero(
+                      child: CircleCountdown(
+                        key: ValueKey(
+                            expiresAt?.toIso8601String() ?? 'fallback'),
+                        duration: duration.inSeconds < 1
+                            ? const Duration(seconds: 1)
+                            : duration,
+                        size: 200,
+                        strokeWidth: 14,
+                        ringColor: const Color(0xFF8B0000),
+                        progressColor: const Color(0xFF8B0000),
+                        onComplete: () {
+                          // The SOS stays open (dispatch is escalated server-side);
+                          // the customer gets a direct line instead of a frozen 0.
+                          if (mounted) setState(() => _showCallCard = true);
+                        },
+                      ),
                     );
                   },
                 ),
@@ -421,6 +426,7 @@ Future showCancelSOSSheet(
   bool isEmergency = true,
 }) {
   return showModalBottomSheet(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

@@ -1,4 +1,6 @@
 import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/routing/live_shared.dart';
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'dart:async';
 
 import 'package:clicks_user/core/api/dio_helper.dart';
@@ -296,6 +298,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
             SessionSync.instance.resync(reason: 'completed', force: true);
           } else if (state is JobCompleted) {
             showModalBottomSheet(
+              sheetAnimationStyle: AppMotion.sheet,
               context: context,
               isScrollControlled: true,
               backgroundColor: Colors.transparent,
@@ -817,10 +820,14 @@ class _TechRow extends StatelessWidget {
       children: [
         Row(
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundImage: NetworkImage(avatarUrl),
-              backgroundColor: const Color(0xFFE5E7EB),
+            // The technician followed on the map, arriving here.
+            LiveShared(
+              tag: LiveShared.technician,
+              child: CircleAvatar(
+                radius: 16,
+                backgroundImage: NetworkImage(avatarUrl),
+                backgroundColor: const Color(0xFFE5E7EB),
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(

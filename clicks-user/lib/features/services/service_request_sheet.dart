@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'dart:math' as math;
 
 import 'package:clicks_user/core/config/public_config.dart';
@@ -43,6 +44,7 @@ Future<void> openServiceRequestBottomSheet(
   context.read<MyCarsCubit>().getCars();
 
   await showModalBottomSheet<void>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     isScrollControlled: true,
     // With a full day of times the sheet grows to the top of the screen;

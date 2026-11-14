@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -144,6 +145,7 @@ Future<String?> showLanguageBottomSheet(
   String selected = 'en',
 }) {
   return showModalBottomSheet<String>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     isScrollControlled: false,

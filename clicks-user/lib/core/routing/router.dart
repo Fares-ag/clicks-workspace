@@ -1,11 +1,6 @@
 import 'package:clicks_user/features/activity/activity_details_screen.dart';
 import 'package:clicks_user/features/activity/activity_screen.dart';
-import 'package:clicks_user/features/home/finding_technician_screen.dart';
-import 'package:clicks_user/features/home/in_call_screen.dart';
-import 'package:clicks_user/features/home/timer_sos_screen.dart';
-import 'package:clicks_user/features/home/technician_tracking_screen.dart';
 import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
-import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,8 +15,6 @@ import '../../features/auth/login/ui/view/login_screen.dart';
 import '../../features/auth/register/ui/cubit/register_cubit.dart';
 import '../../features/auth/register/ui/view/register_screen.dart';
 import '../../features/auth/register/ui/view/register_submitted_screen.dart';
-import '../../features/home/job_in_progress_screen.dart';
-import '../../features/home/payment_hold_screen.dart';
 import '../../features/home/skipcash_checkout_screen.dart';
 import '../../features/membership/membership_hub_screen.dart';
 import '../../features/membership/membership_plans_screen.dart';
@@ -39,6 +32,7 @@ import '../../features/splash/splash_screen.dart';
 import '../../features/welcome/ui/welcome_screen.dart';
 import '../theme/text_styles.dart';
 import 'app_page_route.dart';
+import 'live_job_shell.dart';
 import 'routes.dart';
 
 /// A class that handles the routing for the application.
@@ -56,6 +50,20 @@ class AppRouter {
 
     Route<dynamic> page(Widget screen) {
       return AppPageRoute(settings: settings, page: getScreen(screen));
+    }
+
+    // The live rescue is one screen: every live route opens it on the
+    // matching phase, with the arguments that route has always taken.
+    final name = settings.name;
+    if (name != null && LiveJobPhases.isLive(name)) {
+      return LiveJobShellRoute(
+        settings: settings,
+        shell: LiveJobShell(
+          initialPhase: name,
+          initialArguments: settings.arguments,
+          wrap: getScreen,
+        ),
+      );
     }
 
     switch (settings.name) {
@@ -87,10 +95,13 @@ class AppRouter {
         );
 
       case Routes.home:
-        return page(
-          BlocProvider(
-            create: (context) => HomeCubit(),
-            child: const MainScreen(),
+        return AppPageRoute.fade(
+          settings: settings,
+          page: getScreen(
+            BlocProvider(
+              create: (context) => HomeCubit(),
+              child: const MainScreen(),
+            ),
           ),
         );
       case Routes.changeLanguage:
@@ -111,27 +122,6 @@ class AppRouter {
         return page(RegisterSubmittedScreen());
       case Routes.notifications:
         return page(NotificationsScreen());
-      case Routes.timerSos:
-        final args = settings.arguments;
-        final isEmergency =
-            args is Map ? args['isEmergency'] as bool? ?? true : true;
-        final serviceType =
-            args is Map ? args['serviceType'] as String? : null;
-        final serviceLabel =
-            args is Map ? args['serviceLabel'] as String? : null;
-        return page(
-          TimerSosScreen(
-            isEmergency: isEmergency,
-            serviceType: serviceType,
-            serviceLabel: serviceLabel,
-          ),
-        );
-      case Routes.serviceWaiting:
-        final args = settings.arguments as ServiceWaitingArgs;
-        return page(ServiceWaitingScreen(args: args));
-      case Routes.findingTechnician:
-        final args = settings.arguments as FindingTechnicianArgs;
-        return page(FindingTechnicianScreen(args: args));
       case Routes.activityDetails:
         final job = settings.arguments as JobDto;
         return page(ActivityDetailsPage(job: job));
@@ -146,17 +136,6 @@ class AppRouter {
         return page(const ForceUpdateScreen());
       case Routes.accountInactive:
         return page(const AccountInactiveScreen());
-      case Routes.inCall:
-        return page(InCallWithDispatcherScreen());
-      case Routes.jobInProgress:
-        final args = settings.arguments as JobProgressArgs;
-        return page(JobInProgressScreen(args: args));
-      case Routes.technicianTracking:
-        final args = settings.arguments as TrackingArgs;
-        return page(TechnicianTrackingScreen(args: args));
-      case Routes.paymentHold:
-        final args = settings.arguments as PaymentHoldArgs;
-        return page(PaymentHoldScreen(args: args));
       case Routes.skipcashCheckout:
         final args = settings.arguments as SkipcashCheckoutArgs;
         return page(SkipcashCheckoutScreen(args: args));
