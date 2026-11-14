@@ -60,6 +60,16 @@ class ShotScreen {
 
 const _phone = '+974 5512 3456';
 
+/// The language being rendered; set by the harness before any screen builds.
+/// The people on the screens are named in that language.
+String shotLocale = 'en';
+bool get _ar => shotLocale == 'ar';
+String get customerFirstName => _ar ? 'أحمد' : 'Ahmed';
+String get customerLastName => _ar ? 'محمد' : 'Mohamed';
+String get technicianFirstName => _ar ? 'خالد' : 'Khalid';
+String get technicianLastName => _ar ? 'حسن' : 'Hassan';
+String get technicianName => '$technicianFirstName $technicianLastName';
+
 Future<void> Function(WidgetTester) _tab(int index) => (tester) async {
       final context = tester.element(find.byType(MainScreen));
       context.read<HomeCubit>().changeBottomNavIndex(index);
@@ -77,8 +87,8 @@ JobDto _job(String status) => JobDto.fromJson({
       'price': 150,
       'payment_status': 'unpaid',
       'assignedTechnician': {
-        'firstName': 'Omar',
-        'lastName': 'Al-Thani',
+        'firstName': technicianFirstName,
+        'lastName': technicianLastName,
         'phone': _phone,
       },
     });
@@ -133,8 +143,8 @@ Future<void> _seedCars(WidgetTester tester, Type screen) async {
 
 /// Inbox rows as the API sends them: English at the top level, Arabic in data.
 List<NotificationModel> _notifications() => [
-      for (final n in const [
-        ['technician_assigned', 'Technician assigned', 'Omar Al-Thani has been assigned to your request.', 'تم تعيين فني', 'تم تعيين Omar Al-Thani لطلبك.', false],
+      for (final n in [
+        ['technician_assigned', 'Technician assigned', '$technicianName has been assigned to your request.', 'تم تعيين فني', 'تم تعيين $technicianName لطلبك.', false],
         ['en_route', 'On the way', 'Your technician is heading to your location.', 'في الطريق', 'الفني في طريقه إلى موقعك.', false],
         ['payment_received', 'Payment received', 'Payment of QAR 187.50 confirmed. Thank you!', 'تم استلام الدفع', 'تم تأكيد دفع 187.50 ر.ق. شكراً لك!', true],
         ['support_ticket_reply', 'Reply on ticket CU-000123', 'Thanks, we have refunded the difference.', 'رد على طلبك', 'رد فريق دعم كليكس على طلبك.', true],
@@ -195,8 +205,8 @@ final List<ShotScreen> screens = [
     (_) => TechnicianTrackingScreen(
       args: TrackingArgs(
         jobId: '6af6fea823056263b0d66d9d',
-        techInfo: const {
-          'name': 'Omar Al-Thani',
+        techInfo: {
+          'name': technicianName,
           'phone': _phone,
           'photo': '',
           'rating': 4.8,
@@ -213,13 +223,13 @@ final List<ShotScreen> screens = [
     'job_in_progress',
     (_) => JobInProgressScreen(
       args: JobProgressArgs(
-        userName: 'Fares',
+        userName: customerFirstName,
         bannerTitle: 'home.job_in_progress'.tr(),
         bannerBody: 'job_progress.banner_body'.tr(),
         jobId: '6af6fea823056263b0d66d9d',
         jobReference: 'CLK-26-0147',
         statusPillText: 'job_status.in_progress'.tr(),
-        technicianName: 'Omar Al-Thani',
+        technicianName: technicianName,
         technicianPhone: _phone,
         technicianAvatarUrl: '',
         vehicleName: 'Audi A6 2016',
@@ -313,7 +323,7 @@ final List<ShotScreen> screens = [
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
         builder: (_) => RatingBottomSheet(
-          technicianName: 'Omar Al-Thani',
+          technicianName: technicianName,
           technicianPhotoUrl: '',
           jobId: 'job1',
           onSubmitted: () {},

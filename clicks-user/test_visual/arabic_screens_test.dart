@@ -13,6 +13,10 @@
 // Environment:
 //   SHOT_LOCALES   comma-separated, default "ar"
 //   SHOT_ONLY      comma-separated screen names to render, default all
+//   SHOT_SCALE     pixels per logical pixel in the PNG, default 1.5
+//                  (3 gives 1170 x 2532, sharp enough for the website)
+//   SHOT_SAFE_AREA "1" lays the screens out below a status bar and above a
+//                  home indicator, as on a real phone (the website draws both)
 //   SHOT_FONT      a font file covering Latin + Arabic, default Arial on
 //                  Windows. The brand font has no Arabic glyphs; on a phone
 //                  the system Arabic font is used for them.
@@ -26,6 +30,7 @@ import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/features/main/ui/cubit/home_cubit.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
+import 'package:clicks_user/features/settings/ui/cubit/profile_response_model.dart';
 import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -41,6 +46,9 @@ import 'screens.dart';
 
 final _shotKey = GlobalKey();
 final _outDir = Directory('build/arabic_screens');
+final _scale =
+    double.tryParse(Platform.environment['SHOT_SCALE'] ?? '') ?? 1.5;
+final _safeArea = Platform.environment['SHOT_SAFE_AREA'] == '1';
 
 Future<void> _loadFonts() async {
   final fontPath =
@@ -78,7 +86,7 @@ Future<void> shoot(WidgetTester tester, String name) async {
   final boundary =
       tester.renderObject<RenderRepaintBoundary>(find.byKey(_shotKey));
   await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1.5);
+    final image = await boundary.toImage(pixelRatio: _scale);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     File('${_outDir.path}/$name.png')
         .writeAsBytesSync(data!.buffer.asUint8List());
@@ -107,7 +115,13 @@ Widget host(Locale locale, ValueNotifier<ShotScreen?> current) {
               return MultiBlocProvider(
                 key: ValueKey<String>(screen?.name ?? '-'),
                 providers: [
-                  BlocProvider(create: (_) => SettingsCubit()),
+                  BlocProvider(
+                    create: (_) => SettingsCubit()
+                      ..profile = ProfileResponseModel(
+                        firstName: customerFirstName,
+                        lastName: customerLastName,
+                      ),
+                  ),
                   BlocProvider(create: (_) => MyCarsCubit()),
                   BlocProvider(create: (_) => MembershipCubit()),
                   BlocProvider(
@@ -135,6 +149,11 @@ Widget host(Locale locale, ValueNotifier<ShotScreen?> current) {
                       color: ColorsManager.mainColor,
                     ),
                   ),
+                  // With insets on, the tab screens leave the status-bar and
+                  // home-indicator strips unpainted; give them the page white.
+                  builder: (_, child) => _safeArea
+                      ? ColoredBox(color: Colors.white, child: child)
+                      : child!,
                   home: screen == null
                       ? const Scaffold(body: SizedBox())
                       : Builder(builder: screen.build),
@@ -179,6 +198,12 @@ void main() {
   testWidgets('render every screen in $code', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
+    if (_safeArea) {
+      const insets = FakeViewPadding(top: 47, bottom: 34);
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+    }
+    shotLocale = code;
     addTearDown(tester.view.reset);
 
     final problems = <String>[];
