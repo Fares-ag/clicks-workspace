@@ -219,6 +219,27 @@ final List<ShotScreen> screens = [
       ),
     ),
   ),
+  // A technician has just been assigned: name, number and the map, before
+  // they set off (so no arrival estimate is shown).
+  ShotScreen(
+    'tracking_assigned',
+    (_) => TechnicianTrackingScreen(
+      args: TrackingArgs(
+        jobId: '6af6fea823056263b0d66d9d',
+        techInfo: {
+          'name': technicianName,
+          'phone': _phone,
+          'photo': '',
+          'rating': 4.8,
+        },
+        customerLat: 25.2854,
+        customerLng: 51.531,
+        initialPhase: 'assigned',
+        techLat: 25.31,
+        techLng: 51.49,
+      ),
+    ),
+  ),
   ShotScreen(
     'job_in_progress',
     (_) => JobInProgressScreen(
