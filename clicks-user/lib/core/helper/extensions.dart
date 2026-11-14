@@ -1,4 +1,5 @@
 import 'package:clicks_user/core/routing/app_page_route.dart';
+import 'package:clicks_user/core/routing/live_job_shell.dart';
 import 'package:flutter/material.dart';
 
 /// Extension on [BuildContext] to provide navigation methods.
@@ -16,7 +17,14 @@ extension Router on BuildContext {
   /// \param routeName The name of the route to navigate to.
   /// \param arguments Optional arguments to pass to the route.
   Future  offNamed(String routeName, {Object? arguments}) {
-   return Navigator.of(this).pushReplacementNamed(routeName, arguments: arguments);
+    final navigator = Navigator.of(this);
+    // One live-job phase handing over to the next: change it in place. The
+    // live-job screen is already the route being "replaced", so nothing is
+    // pushed and no page turns. Anything else replaces the route as before.
+    if (LiveJobShell.switchPhase(navigator, routeName, arguments)) {
+      return Future<void>.value();
+    }
+    return navigator.pushReplacementNamed(routeName, arguments: arguments);
   }
 
   /// Removes all previous routes and navigates to a named route.

@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:math' as math;
 
@@ -27,6 +28,7 @@ Future<void> openServiceRequestBottomSheet(
   context.read<MyCarsCubit>().getCars();
 
   await showModalBottomSheet<void>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,

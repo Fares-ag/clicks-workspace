@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/constants/map_style.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -30,6 +31,7 @@ Future<ConfirmedSosLocation?> showConfirmLocationSheet(
   SosConfirmLocation fix,
 ) {
   return showModalBottomSheet<ConfirmedSosLocation>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

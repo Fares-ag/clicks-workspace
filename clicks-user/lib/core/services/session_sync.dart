@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'dart:async';
 
 import 'package:clicks_user/core/helper/app_context.dart';
@@ -233,6 +234,7 @@ class SessionSync with WidgetsBindingObserver {
     final tech = SessionResume.techInfoFromJob(job);
     final name = (tech['name'] ?? '').toString();
     await showModalBottomSheet<void>(
+      sheetAnimationStyle: AppMotion.sheet,
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

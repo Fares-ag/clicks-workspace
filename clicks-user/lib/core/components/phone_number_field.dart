@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'dart:ui' as ui;
 
 import 'package:clicks_user/core/components/app_text_field.dart';
@@ -41,6 +42,7 @@ class PhoneNumberField extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, List<PhoneCountry> countries) async {
     final picked = await showModalBottomSheet<PhoneCountry>(
+      sheetAnimationStyle: AppMotion.sheet,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

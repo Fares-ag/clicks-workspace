@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../theme/colors_manager.dart';
+import 'press_scale.dart';
 import '../theme/text_styles.dart';
 
 class AppButton extends StatelessWidget {
@@ -41,8 +42,10 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = Container(
-      margin: EdgeInsets.all(margin ?? 20),
+    // Same boxes as before (a Container with a margin is a Padding around a
+    // decorated box); split only so press feedback wraps the button itself
+    // and a touch in the margin does nothing.
+    final surface = Container(
       decoration: BoxDecoration(
         color: bgColor ?? ColorsManager.whiteColor,
         borderRadius: BorderRadius.circular(radius ?? 14.r),
@@ -89,14 +92,20 @@ class AppButton extends StatelessWidget {
       ),
     );
 
+    final spacing = EdgeInsets.all(margin ?? 20);
+
     if (isLoading) {
       return Shimmer.fromColors(
         baseColor: ColorsManager.mainColor,
         highlightColor: const Color.fromARGB(255, 190, 62, 62),
-        child: button,
+        child: Padding(padding: spacing, child: surface),
       );
     }
 
-    return button;
+    // Answers the finger on the way down; identical at rest.
+    return Padding(
+      padding: spacing,
+      child: PressScale(enabled: onPressed != null, child: surface),
+    );
   }
 }

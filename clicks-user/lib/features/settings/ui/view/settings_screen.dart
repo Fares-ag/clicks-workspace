@@ -1,4 +1,5 @@
 import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -488,6 +489,7 @@ Future<bool?> showLogoutBottomSheet(
   VoidCallback? onConfirm,
 }) {
   return showModalBottomSheet<bool>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     isScrollControlled: false,
@@ -637,6 +639,7 @@ Future<DeleteAccountResult?> showDeleteAccountSheet(
   String? selected; // one of keys below
   final noteCtrl = TextEditingController();
   return showModalBottomSheet<DeleteAccountResult>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

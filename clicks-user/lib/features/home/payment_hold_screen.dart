@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'dart:async';
 
 import 'package:clicks_user/core/api/dio_helper.dart';
@@ -237,6 +238,7 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 child: OutlinedButton(
                   onPressed: () async {
                     await showModalBottomSheet<bool>(
+                      sheetAnimationStyle: AppMotion.sheet,
                       context: context,
                       isScrollControlled: true,
                       builder: (_) => const ContactSupportSheet(),

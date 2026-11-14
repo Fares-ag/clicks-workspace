@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/components/tab_crossfade_stack.dart';
+import 'package:clicks_user/core/components/press_scale.dart';
 import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -230,9 +232,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
           builder: (context, state) {
             final currentIndex =
                 state is ChangeBottomNavIndexHomeState ? state.index : 0;
-            return IndexedStack(
+            // Every tab stays mounted (scroll position and state survive);
+            // switching is a short crossfade, never a slide.
+            return TabCrossfadeStack(
               index: currentIndex,
-              sizing: StackFit.expand,
               children: _tabScreens,
             );
           },
@@ -252,7 +255,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final color =
         isSelected ? ColorsManager.mainColor : ColorsManager.greyColor;
 
-    return GestureDetector(
+    return PressScale(
+      child: GestureDetector(
       onTap: () => context.read<HomeCubit>().changeBottomNavIndex(index),
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
@@ -277,6 +281,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             ),
           ],
         ),
+      ),
       ),
     );
   }

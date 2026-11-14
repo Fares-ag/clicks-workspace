@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -299,6 +300,7 @@ class _CarCardState extends State<_CarCard> {
 
 void _showDeleteCarDialog(BuildContext context, CarResponseModel car) {
   showModalBottomSheet(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     backgroundColor: Colors.white,
@@ -466,6 +468,7 @@ void _showAddCarBottomSheet(BuildContext context) {
   cubit.vinNumberController.clear();
 
   showModalBottomSheet(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
@@ -493,6 +496,7 @@ void _showEditCarBottomSheet(BuildContext context, CarResponseModel car) {
   cubit.vinNumberController.text = car.vinNumber ?? "";
 
   showModalBottomSheet(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     useSafeArea: true,
     isScrollControlled: true,

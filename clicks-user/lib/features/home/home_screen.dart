@@ -1,4 +1,7 @@
 import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/routing/app_motion.dart';
+import 'package:clicks_user/core/components/press_scale.dart';
+import 'package:clicks_user/core/routing/sos_control_hero.dart';
 import 'dart:async';
 
 import 'package:clicks_user/core/helper/app_context.dart';
@@ -256,29 +259,33 @@ class _SosHeroState extends State<_SosHero>
           ),
         );
       },
-      child: GestureDetector(
+      // Finger down shrinks the button a touch; the same button then travels
+      // into the waiting ring (SosControlHero) once the SOS is confirmed.
+      child: PressScale(
         onTap: widget.onTap,
-        child: Container(
-          width: 220.w,
-          height: 220.w,
-          decoration: BoxDecoration(
-            color: ColorsManager.mainColor,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: ColorsManager.mainColor.withValues(alpha: 0.28),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+        child: SosControlHero(
+          child: Container(
+            width: 220.w,
+            height: 220.w,
+            decoration: BoxDecoration(
+              color: ColorsManager.mainColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: ColorsManager.mainColor.withValues(alpha: 0.28),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              "home.sos".tr(),
+              style: TextStyles.font28Bold.copyWith(
+                fontSize: 42.sp,
+                color: Colors.white,
+                letterSpacing: 1.2,
               ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            "home.sos".tr(),
-            style: TextStyles.font28Bold.copyWith(
-              fontSize: 42.sp,
-              color: Colors.white,
-              letterSpacing: 1.2,
             ),
           ),
         ),
@@ -383,6 +390,7 @@ Future<void> openConfirmVehicleBottomSheet(
   if (!context.mounted) return;
 
   await showModalBottomSheet<void>(
+    sheetAnimationStyle: AppMotion.sheet,
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
