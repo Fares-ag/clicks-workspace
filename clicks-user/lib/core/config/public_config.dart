@@ -110,7 +110,7 @@ class PublicConfig {
     }
   }
 
-  /// Version name without the build number ("1.1.6" from "1.1.6+16").
+  /// Version name without the build number ("1.2.0" from "1.2.0+17").
   static String get appVersionName => AppConfig.appVersion.split('+').first;
 
   static String? get storeUrl => _storeUrl;
