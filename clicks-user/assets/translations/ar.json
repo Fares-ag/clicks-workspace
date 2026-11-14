@@ -52,7 +52,8 @@
     "gallery": "المعرض",
     "duration_days": "{n} يوم",
     "duration_hours": "{n} ساعة",
-    "duration_minutes": "{n} دقيقة"
+    "duration_minutes": "{n} دقيقة",
+    "device_not_supported": "هذا الجهاز غير مدعوم"
   },
   "auth": {
     "login": "تسجيل الدخول",
@@ -269,7 +270,8 @@
     "tracking": "تتبع...",
     "call_dispatch_help": "اتصل بالمركز إذا كنت بحاجة لأي مساعدة!",
     "technician_phone_unavailable": "رقم الفني غير متاح بعد. يرجى الاتصال بالمركز.",
-    "call_failed": "تعذّر بدء الاتصال على هذا الجهاز."
+    "call_failed": "تعذّر بدء الاتصال على هذا الجهاز.",
+    "map_unavailable": "الخريطة غير متاحة"
   },
   "activity": {
     "activity": "النشاط",

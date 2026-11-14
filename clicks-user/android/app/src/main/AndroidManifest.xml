@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:supportsRtl="true"
         android:label="Clicks"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"

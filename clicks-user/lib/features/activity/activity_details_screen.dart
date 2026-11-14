@@ -147,7 +147,7 @@ class ActivityDetailsPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${'activity_details.job_id_label'.tr()}: $_shortJobId'),
+            Text('${'activity_details.job_id_label'.tr()}: ${ltrText(_shortJobId)}'),
             Text('${'activity_details.amount_label'.tr()}: ${_receiptAmount(context, data)}'),
             if (data['issued_at'] != null) Text('${'activity_details.issued_label'.tr()}: ${data['issued_at']}'),
           ],
@@ -339,7 +339,7 @@ class ActivityDetailsPage extends StatelessWidget {
                 ),
                 SizedBox(height: 5.h),
                 Text(
-                  '${'activity_details.job_id_label'.tr()}: $_shortJobId',
+                  '${'activity_details.job_id_label'.tr()}: ${ltrText(_shortJobId)}',
                   style: TextStyle(
                     fontFamily: 'HelveticaNeue',
                     fontSize: 12.sp,
@@ -462,7 +462,7 @@ class ActivityDetailsPage extends StatelessWidget {
                     if (await canLaunchUrl(uri)) await launchUrl(uri);
                   },
                   child: Text(
-                    job.technicianPhone!,
+                    ltrText(job.technicianPhone!),
                     style: TextStyle(
                       fontFamily: 'HelveticaNeue',
                       fontSize: 14.sp,

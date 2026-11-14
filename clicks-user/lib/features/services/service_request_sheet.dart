@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:math' as math;
@@ -289,8 +290,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
                     child: _TimingChip(
                       label: _scheduledFor == null
                           ? 'services.timing_schedule'.tr()
-                          : DateFormat('MMM d, h:mm a')
-                              .format(_scheduledFor!),
+                          : formatShortDateTime(_scheduledFor!),
                       selected: _timing == 'scheduled',
                       onTap: _pickSchedule,
                     ),

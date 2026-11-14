@@ -1,6 +1,7 @@
 import 'package:clicks_user/features/activity/activity_details_screen.dart';
 import 'package:clicks_user/features/activity/activity_screen.dart';
 import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:responsive_builder/responsive_builder.dart';
@@ -189,7 +190,7 @@ class NotSupportedScreen extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Text(
-          "This Device Is Not Supported",
+          'common.device_not_supported'.tr(),
           style: TextStyles.font28Bold,
         ),
       ),

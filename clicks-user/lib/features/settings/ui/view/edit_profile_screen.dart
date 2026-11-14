@@ -143,8 +143,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           AssetsManager.homeProfileImage,
                         ),
                       ),
-                      Positioned(
-                        right: 0,
+                      PositionedDirectional(
+                        end: 0,
                         bottom: 0,
                         child: Container(
                           height: 18,

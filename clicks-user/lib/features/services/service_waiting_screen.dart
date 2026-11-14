@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
@@ -298,8 +299,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                 if (isScheduled && widget.args.scheduledFor != null) ...[
                   SizedBox(height: 16.h),
                   Text(
-                    DateFormat('EEE, MMM d · h:mm a')
-                        .format(widget.args.scheduledFor!.toLocal()),
+                    formatWeekdayDateTime(widget.args.scheduledFor!.toLocal()),
                     style: TextStyles.font16RegularBlack.copyWith(
                       fontWeight: FontWeight.w600,
                     ),

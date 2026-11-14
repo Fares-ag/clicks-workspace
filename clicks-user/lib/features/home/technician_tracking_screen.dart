@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/routing/live_shared.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
@@ -718,7 +719,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
         color: const Color(0xFFE8E8E8),
         child: Center(
           child: Text(
-            'Map unavailable',
+            'tracking.map_unavailable'.tr(),
             style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
           ),
         ),
@@ -1220,7 +1221,7 @@ class _TechnicianCard extends StatelessWidget {
                         size: 18, color: Color(0xFF6B7280)),
                     const SizedBox(width: 6),
                     Text(
-                      phone,
+                      ltrText(phone),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,

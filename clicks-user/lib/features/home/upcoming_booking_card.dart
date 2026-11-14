@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
@@ -28,7 +29,7 @@ class UpcomingBookingCard extends StatelessWidget {
       fallbackLabel: booking['service_label']?.toString(),
     );
     final whenLabel =
-        when == null ? '' : DateFormat('EEE, MMM d · h:mm a').format(when);
+        when == null ? '' : formatWeekdayDateTime(when);
     // A booking whose time has passed without a technician is not "upcoming":
     // say so, and let the customer open it to cancel or call.
     final overdue = booking['overdue'] == true ||

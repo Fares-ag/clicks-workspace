@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
@@ -153,7 +154,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   return JobCardData(
                     dateTime: j.dateTime,
                     title: j.jobType,
-                    jobId: _displayJobId(j),
+                    jobId: ltrText(_displayJobId(j)),
                     priceQar: j.total ?? j.price,
                     charged: j.paymentStatus == 'paid',
                     status: j.status,

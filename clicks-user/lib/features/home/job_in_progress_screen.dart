@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/routing/live_shared.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
 import 'dart:async';
@@ -666,7 +667,7 @@ class _JobInfo extends StatelessWidget {
           const SizedBox(height: 6),
         ],
         Text(
-          'job_progress.job_id'.tr(namedArgs: {'id': jobId}),
+          'job_progress.job_id'.tr(namedArgs: {'id': ltrText(jobId)}),
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -780,7 +781,7 @@ class _TechRow extends StatelessWidget {
                   const Icon(Icons.call, size: 18, color: Color(0xFF111827)),
                   const SizedBox(width: 8),
                   Text(
-                    phone,
+                    ltrText(phone),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,

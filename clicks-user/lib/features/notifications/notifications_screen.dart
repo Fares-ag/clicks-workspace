@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/services/customer_notification_router.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -338,6 +339,6 @@ class _NotificationTile extends StatelessWidget {
     if (diff.inHours < 24) return 'notifications.hours_ago'.tr(namedArgs: {'count': '${diff.inHours}'});
     if (diff.inDays < 7) return 'notifications.days_ago'.tr(namedArgs: {'count': '${diff.inDays}'});
 
-    return DateFormat('MMM d, yyyy').format(dateTime);
+    return formatDayLabel(dateTime);
   }
 }

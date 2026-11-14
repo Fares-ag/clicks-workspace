@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
 
@@ -141,7 +142,7 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen> {
                 ),
                 if (widget.args.jobReference.isNotEmpty) ...[
                   SizedBox(height: 8.h),
-                  Text('#${widget.args.jobReference}',
+                  Text(ltrText('#${widget.args.jobReference}'),
                       style: TextStyles.font14RegularGrey),
                 ],
                 SizedBox(height: 16.h),

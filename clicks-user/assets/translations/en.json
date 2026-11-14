@@ -52,7 +52,8 @@
     "gallery": "Gallery",
     "duration_days": "{n} d",
     "duration_hours": "{n} h",
-    "duration_minutes": "{n} min"
+    "duration_minutes": "{n} min",
+    "device_not_supported": "This device is not supported"
   },
   "auth": {
     "login": "Login",
@@ -264,7 +265,8 @@
     "tracking": "Tracking...",
     "call_dispatch_help": "Call dispatch if there is any assistance needed!",
     "technician_phone_unavailable": "The technician's number isn't available yet. Please call dispatch.",
-    "call_failed": "Couldn't start the call on this device."
+    "call_failed": "Couldn't start the call on this device.",
+    "map_unavailable": "Map unavailable"
   },
   "activity": {
     "activity": "Activity",
