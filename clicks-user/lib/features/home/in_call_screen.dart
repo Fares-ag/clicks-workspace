@@ -45,6 +45,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
       Routes.inCall,
       _sosId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     // Outstanding balance (scenario 91) and the served support number, when
     // the screen is reached from resume rather than straight from createSOS.
@@ -55,7 +56,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.inCall, _sosId);
+    ActiveSessionScreen.leave(Routes.inCall, _sosId, this);
     super.dispose();
   }
 

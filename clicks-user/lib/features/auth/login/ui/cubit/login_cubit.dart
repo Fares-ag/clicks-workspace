@@ -1,7 +1,6 @@
 import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../../../../../core/api/auth_session.dart';
 import '../../../../../core/api/dio_helper.dart';
@@ -11,13 +10,6 @@ import '../../../../../core/helper/phone_number.dart';
 import '../../../../../core/services/fcm_notification_service.dart';
 
 part 'login_state.dart';
-
-void _log(String msg) {
-  if (kDebugMode) {
-    // ignore: avoid_print
-    print(msg);
-  }
-}
 
 class LoginCubit extends Cubit<LoginState> {
   LoginCubit() : super(LoginInitial());
@@ -59,21 +51,7 @@ class LoginCubit extends Cubit<LoginState> {
 
   /// Register FCM token with backend for push notifications
   Future<void> _registerFcmToken() async {
-    try {
-      final fcmToken = await FCMNotificationService.instance.getToken();
-      if (fcmToken != null) {
-        await DioHelper.postData(
-          url: EndPoints.fcmToken,
-          data: {'fcm_token': fcmToken},
-          auth: true,
-        );
-        _log('🔔 FCM token registered with backend');
-      } else {
-        _log('⚠️ FCM token not available');
-      }
-    } catch (e) {
-      // Don't fail login if FCM registration fails
-      _log('⚠️ Failed to register FCM token: $e');
-    }
+    // Never fails the login: registerWithBackend swallows its own errors.
+    await FCMNotificationService.instance.registerWithBackend();
   }
 }

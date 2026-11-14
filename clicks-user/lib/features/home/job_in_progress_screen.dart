@@ -143,7 +143,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
   void dispose() {
     _resyncTimer?.cancel();
     _sessionSub?.cancel();
-    ActiveSessionScreen.leave(Routes.jobInProgress, args.jobId);
+    ActiveSessionScreen.leave(Routes.jobInProgress, args.jobId, this);
     super.dispose();
   }
 
@@ -154,6 +154,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
       Routes.jobInProgress,
       args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     _paid = args.paymentStatus?.toString() == 'paid';
     _cashChosen = args.paymentMethod?.toString() == 'cash';

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:clicks_user/core/api/auth_session.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
-import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/config/app_config.dart';
 import 'package:clicks_user/core/helper/app_context.dart';
 import 'package:clicks_user/core/helper/google_maps_loader.dart';
@@ -123,16 +122,8 @@ void _initializeFCMInBackground() {
         // Never register a refreshed token while signed out — the refresh
         // fired by logout's deleteToken() would otherwise re-attach this
         // device to the account we just left.
-        if (token != null && CacheHelper.getAuthToken() != null) {
-          try {
-            await DioHelper.postData(
-              url: EndPoints.fcmToken,
-              data: {'fcm_token': token},
-              auth: true,
-            );
-          } catch (e) {
-            _log('⚠️ Failed to update FCM token: $e');
-          }
+        if (token != null) {
+          await fcmService.registerWithBackend(token: token);
         }
       };
     } catch (e) {

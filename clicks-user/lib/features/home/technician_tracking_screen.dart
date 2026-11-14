@@ -228,6 +228,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       Routes.technicianTracking,
       widget.args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     // A resync (reconnect / resume) that finds this same job refreshes it.
     _syncSub = SessionSync.instance.updates.listen((_) {
@@ -446,7 +447,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.technicianTracking, widget.args.jobId);
+    ActiveSessionScreen.leave(Routes.technicianTracking, widget.args.jobId, this);
     _syncSub?.cancel();
     _staleTicker?.cancel();
     _animController?.dispose();

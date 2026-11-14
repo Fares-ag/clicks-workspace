@@ -5,8 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/api/auth_session.dart';
-import '../../core/api/dio_helper.dart';
-import '../../core/api/end_points.dart';
 import '../../core/config/public_config.dart';
 import '../../core/helper/assets_manager.dart';
 import '../../core/helper/extensions.dart';
@@ -144,19 +142,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _registerFcmToken() async {
-    try {
-      final fcmToken = await FCMNotificationService.instance.getToken();
-      if (fcmToken != null) {
-        await DioHelper.postData(
-          url: EndPoints.fcmToken,
-          data: {'fcm_token': fcmToken},
-          auth: true,
-        );
-        _log('🔔 FCM token registered with backend (returning user)');
-      }
-    } catch (e) {
-      _log('⚠️ Failed to register FCM token: $e');
-    }
+    await FCMNotificationService.instance.registerWithBackend();
   }
 
   @override

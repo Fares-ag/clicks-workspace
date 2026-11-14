@@ -57,7 +57,7 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.timerSos, _sosId);
+    ActiveSessionScreen.leave(Routes.timerSos, _sosId, this);
     super.dispose();
   }
 
@@ -68,6 +68,7 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
       Routes.timerSos,
       _sosId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     final cubit = context.read<SosCubit>();
     // Picks up the served support number and any outstanding balance when

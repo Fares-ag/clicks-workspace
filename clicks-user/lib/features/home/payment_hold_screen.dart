@@ -69,6 +69,7 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
       Routes.paymentHold,
       args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     _total = args.price;
     _refreshTotal();
@@ -81,7 +82,7 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   @override
   void dispose() {
     _checkTimer?.cancel();
-    ActiveSessionScreen.leave(Routes.paymentHold, args.jobId);
+    ActiveSessionScreen.leave(Routes.paymentHold, args.jobId, this);
     super.dispose();
   }
 

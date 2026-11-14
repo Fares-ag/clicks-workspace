@@ -28,6 +28,7 @@ class ActiveSessionScreen {
   static String? _route;
   static String? _id;
   static bool Function()? _isCurrent;
+  static Object? _owner;
 
   // Home is the default: whenever no session screen is registered and a Home
   // is mounted, Home is the registered screen. It used to register like the
@@ -71,15 +72,23 @@ class ActiveSessionScreen {
     _route = null;
     _id = null;
     _isCurrent = null;
+    _owner = null;
     _homeOwner = null;
     _homeIsCurrent = null;
   }
 
   /// [isCurrent] is usually `() => ModalRoute.of(context)?.isCurrent ?? true`.
-  static void enter(String route, [String? id, bool Function()? isCurrent]) {
+  /// [owner] is the screen's State; pass the same object to [leave].
+  static void enter(
+    String route, [
+    String? id,
+    bool Function()? isCurrent,
+    Object? owner,
+  ]) {
     _route = route;
     _id = (id == null || id.isEmpty) ? null : id;
     _isCurrent = isCurrent;
+    _owner = owner;
   }
 
   /// Update the id once the screen learns it (e.g. the SOS id after create).
@@ -89,13 +98,23 @@ class ActiveSessionScreen {
 
   /// Only clears when the leaving screen is still the registered one (a
   /// replacement route's initState runs before the old one's dispose).
-  static void leave(String route, [String? id]) {
-    final normalized = (id == null || id.isEmpty) ? null : id;
-    if (_route == route && _id == normalized) {
-      _route = null;
-      _id = null;
-      _isCurrent = null;
+  ///
+  /// Route and id are not enough to tell: the same job's screen is re-opened
+  /// over itself by a notification tap or a resync. The old copy then cleared
+  /// the new copy's registration, and from then on every push for the job on
+  /// screen also popped up as a banner. With an owner, only the screen that
+  /// registered last can unregister.
+  static void leave(String route, [String? id, Object? owner]) {
+    if (owner != null && _owner != null) {
+      if (!identical(owner, _owner)) return;
+    } else {
+      final normalized = (id == null || id.isEmpty) ? null : id;
+      if (_route != route || _id != normalized) return;
     }
+    _route = null;
+    _id = null;
+    _isCurrent = null;
+    _owner = null;
   }
 
   /// True when the visible screen is about this job or SOS.

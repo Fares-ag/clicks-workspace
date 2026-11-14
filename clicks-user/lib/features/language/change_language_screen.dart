@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../core/helper/app_snack_bars.dart';
 import '../../core/helper/extensions.dart';
 import '../../core/routing/routes.dart';
+import '../../core/services/fcm_notification_service.dart';
 import '../../core/theme/text_styles.dart';
 
 class LanguageSelectionScreen extends StatefulWidget {
@@ -91,6 +92,8 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                 onPressed: () async {
                   await context.setLocale(Locale(_selected));
                   Intl.defaultLocale = Locale(_selected).toLanguageTag();
+                  // Lock-screen notifications follow the app's language.
+                  FCMNotificationService.instance.registerWithBackend();
                   if (!context.mounted) return;
                   AppSnackBars.successSnackBar(
                     'language_screen.language_changed'.tr(

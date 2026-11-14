@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon: the Clicks mark, white on transparent. Android
+     draws only the shape of a small icon, so the full-colour launcher icon
+     showed as a blank white square. Path from assets/icons/clicks_logo.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M24.1422,20.5585V22.5371C24.1422,24.2134 22.3251,25.2611 20.8733,24.4229L9.83347,18.047C8.38165,17.2089 8.38165,15.1135 9.83347,14.2753L20.8733,7.89943C22.3251,7.06128 24.1422,8.10897 24.1422,9.78526V11.7639H31.048C29.1442,5.15749 23.0555,0.326172 15.8353,0.326172C7.09148,0.326172 0,7.41451 0,16.1612C0,24.9078 7.09148,31.9932 15.8353,31.9932C23.0555,31.9932 29.1472,27.1619 31.051,20.5555H24.1422V20.5585Z" />
+</vector>

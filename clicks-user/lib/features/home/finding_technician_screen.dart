@@ -51,6 +51,7 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen> {
       Routes.findingTechnician,
       widget.args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -61,7 +62,7 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen> {
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.findingTechnician, widget.args.jobId);
+    ActiveSessionScreen.leave(Routes.findingTechnician, widget.args.jobId, this);
     _poll?.cancel();
     super.dispose();
   }
