@@ -297,6 +297,10 @@ function checkCustomerAppStatic() {
     "iOS: privacy manifest is in the app bundle"
   );
   check(read("ios/Runner/ar.lproj/InfoPlist.strings") !== null, "iOS: Arabic permission text");
+  check(
+    !/TARGETED_DEVICE_FAMILY = "1,2"/.test(pbx) && /TARGETED_DEVICE_FAMILY = 1;/.test(pbx),
+    "iOS: iPhone only (no iPad review or iPad screenshots)"
+  );
 
   const pubspec = read("pubspec.yaml") || "";
   check(!/^\s*image_picker:/m.test(pubspec), "No unused image_picker dependency");

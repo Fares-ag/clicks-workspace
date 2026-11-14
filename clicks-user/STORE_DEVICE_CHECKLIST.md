@@ -12,6 +12,9 @@ Mark each line Pass or Fail on both phones. Any Fail in sections 1 to 5 stops th
 |---|---|---|
 | 1.1 | Install the build and open it for the first time | No notification prompt and no location prompt on the first screen |
 | 1.2 | Sign up with a real phone number | The SMS code arrives; the account is created |
+| 1.2b | On the code screen, wait for the countdown and tap **Send again** | A new SMS arrives and the app stays on the code screen with the countdown restarted |
+| 1.2c | With the phone keyboard set to Arabic numerals, type the phone number and the code | The digits appear and are accepted |
+| 1.2d | Sign up with an email that is already registered | The app returns to the email step with its Next button; fixing the email completes sign-up |
 | 1.3 | Log out, then log in again | Lands on Home; logout takes under 5 seconds |
 | 1.4 | Close the app completely and reopen it | Still signed in; lands on Home |
 
@@ -60,14 +63,27 @@ If nothing arrives: on Android check that `google-services.json` was in the buil
 | 5.3 | With airplane mode on, open Activity | A translated message and a Retry button, not an error dump |
 | 5.4 | With airplane mode on, open Settings, then Privacy Policy | The saved copy of the policy is shown |
 
+## 5b. Things that must never trap the customer
+
+| # | Step | Expected |
+|---|---|---|
+| 5b.1 | Request a service for **now**, tap Go to Home | Home shows a card for the request |
+| 5b.2 | With that request still waiting, send an SOS | A message at the top says a request is waiting, with **View**; View opens the request, where it can be cancelled |
+| 5b.3 | Have dispatch complete a job **without recording payment** (the payment-link case), then reopen the app | The app opens on Home with a "Payment due" card and the SOS button still usable; the card opens the payment page, which has a back arrow |
+| 5b.4 | Mark that job paid in the admin while the payment page is open | Within about 15 seconds the page closes by itself and the card is gone |
+| 5b.5 | Have dispatch put a live job **on hold**, then reopen the app | The app opens on Home with an "on hold" card; the card opens the job with a back arrow |
+| 5b.6 | Have the technician add a part while the in-progress screen is open | The amount on the screen changes within about 15 seconds |
+| 5b.7 | In any bottom sheet, cause an error (for example, request a service with no car chosen) | The message appears at the top of the screen, above the sheet |
+
 ## 6. Arabic
 
-Switch the app to Arabic (Settings, then Language) and repeat sections 2 and 4 quickly.
+Switch the app to Arabic (Settings, then Language). The app returns to Home; check that Home and Settings are now in Arabic without restarting. Then repeat sections 2 and 4 quickly.
 
 | # | Check | Expected |
 |---|---|---|
 | 6.1 | SOS, tracking, in-progress and Activity screens | Text and buttons are mirrored; nothing is cut off or overlapping |
-| 6.2 | Dates in Activity and the date-range picker | Month names and picker texts are Arabic |
+| 6.2 | Dates in Activity and the date-range picker, with the **phone itself set to English** | Month names, times and picker texts are Arabic |
+| 6.2b | Open Notifications in the Arabic app | Titles and messages are Arabic (the lock-screen text is still English for now) |
 | 6.3 | Phone numbers and prices | Still read left to right |
 
 ## 7. Account deletion
