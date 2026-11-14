@@ -100,6 +100,11 @@ if ($problems.Count -gt 0) {
 Write-Host "Checks passed: signing, Maps key, Firebase key, Sentry DSN."
 if ($CheckOnly) { exit 0 }
 
+# From here on, exit codes decide. With "Stop", Windows PowerShell 5.1 turns
+# the first warning Flutter prints on stderr into a fatal error whenever the
+# output is captured (a log file, CI), and the script died mid-build.
+$ErrorActionPreference = "Continue"
+
 & "C:\Users\TS\flutter\bin\flutter.bat" build appbundle --release `
     --dart-define=ENV=production `
     --dart-define=GOOGLE_MAPS_API_KEY=$MapsKey `
