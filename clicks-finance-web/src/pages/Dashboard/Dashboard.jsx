@@ -1,12 +1,5 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Sector,
-} from "recharts";
 import { useDashboardQuery } from "../../store/portalApi";
 import "./Dashboard.css";
 
@@ -43,22 +36,51 @@ function formatJobWhen(job) {
   };
 }
 
-const renderActiveShape = (props) => {
-  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
+// The one chart on this page, drawn directly: a ring split by share. It
+// replaces a charting library that was most of the portal's download.
+const DONUT_SIZE = 200;
+const DONUT_RADIUS = 70;
+const DONUT_WIDTH = 20;
+const DONUT_LENGTH = 2 * Math.PI * DONUT_RADIUS;
+
+function DonutChart({ data, activeIndex, onHover }) {
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  let offset = 0;
   return (
-    <g>
-      <Sector
-        cx={cx}
-        cy={cy}
-        innerRadius={innerRadius}
-        outerRadius={outerRadius + 10}
-        startAngle={startAngle}
-        endAngle={endAngle}
-        fill={fill}
-      />
-    </g>
+    <svg
+      width={DONUT_SIZE}
+      height={DONUT_SIZE}
+      viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
+      role="img"
+      aria-label={data.map((item) => `${item.label}: ${item.value}`).join(", ")}
+    >
+      {/* Start at the top and run clockwise. */}
+      <g transform={`rotate(-90 ${DONUT_SIZE / 2} ${DONUT_SIZE / 2})`}>
+        {data.map((item, index) => {
+          const length = total > 0 ? (item.value / total) * DONUT_LENGTH : 0;
+          const dash = `${length} ${DONUT_LENGTH - length}`;
+          const segment = (
+            <circle
+              key={item.label}
+              cx={DONUT_SIZE / 2}
+              cy={DONUT_SIZE / 2}
+              r={DONUT_RADIUS}
+              fill="none"
+              stroke={item.color}
+              strokeWidth={index === activeIndex ? DONUT_WIDTH + 10 : DONUT_WIDTH}
+              strokeDasharray={dash}
+              strokeDashoffset={-offset}
+              style={{ transition: "stroke-width 150ms ease" }}
+              onMouseEnter={() => onHover(index)}
+            />
+          );
+          offset += length;
+          return segment;
+        })}
+      </g>
+    </svg>
   );
-};
+}
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -273,25 +295,11 @@ function Dashboard() {
               <div className="dashboard-pie-chart-container">
                 {pieData.length > 0 ? (
                   <>
-                    <ResponsiveContainer width={200} height={200}>
-                      <PieChart>
-                        <Pie
-                          activeIndex={activePieIndex}
-                          activeShape={renderActiveShape}
-                          data={pieData}
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={60}
-                          outerRadius={80}
-                          dataKey="value"
-                          onMouseEnter={(_, index) => setActivePieIndex(index)}
-                        >
-                          {pieData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                      </PieChart>
-                    </ResponsiveContainer>
+                    <DonutChart
+                      data={pieData}
+                      activeIndex={activePieIndex}
+                      onHover={setActivePieIndex}
+                    />
                     <p className="dashboard-pie-center-text">
                       {totalCompleted.toLocaleString()} Jobs
                     </p>

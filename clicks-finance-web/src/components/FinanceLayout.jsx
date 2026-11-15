@@ -1,11 +1,8 @@
-import React, { useState, useEffect } from "react";
-import { Layout } from "antd";
+import React, { Suspense, useState, useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import FinanceSidebar from "./FinanceSidebar.jsx";
 import FinanceTopBar from "./FinanceTopBar.jsx";
 import "./AdminLayout.css";
-
-const { Content } = Layout;
 
 function FinanceLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -44,7 +41,7 @@ function FinanceLayout() {
   };
 
   return (
-    <Layout className="admin-layout">
+    <div className="admin-layout">
       <FinanceSidebar isOpen={sidebarOpen} onNavigate={handleCloseSidebar} />
       {isMobile && sidebarOpen && (
         <button
@@ -54,15 +51,19 @@ function FinanceLayout() {
           onClick={handleCloseSidebar}
         />
       )}
-      <Layout
+      <div
         className={`admin-layout-content${sidebarOpen ? "" : " content-sidebar-collapsed"}`}
       >
         <FinanceTopBar onToggleSidebar={handleToggleSidebar} />
-        <Content className="admin-layout-main">
-          <Outlet />
-        </Content>
-      </Layout>
-    </Layout>
+        <main className="admin-layout-main">
+          {/* Each screen's code arrives when it is first opened; the menu and
+              top bar stay in place while it does. */}
+          <Suspense fallback={<p className="route-loading">Loading…</p>}>
+            <Outlet />
+          </Suspense>
+        </main>
+      </div>
+    </div>
   );
 }
 

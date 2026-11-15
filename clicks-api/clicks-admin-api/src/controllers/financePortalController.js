@@ -510,6 +510,9 @@ const JOB_MONEY_FIELDS =
   "price distance_km membership legacy_id completed_at createdAt finance_status finance_revenue " +
   "finance_cost_total finance_net_profit finance_extra_costs payment_status payment_method " +
   "paid_amount refunded_amount payment_flags";
+const JOB_LIST_FIELDS =
+  "job_reference clientName clientMobileNumber businessName assignedTechnician " +
+  "legacyTechnicianName job_status";
 // Summaries, the "needs attention" filter and previous/next look at the whole
 // filtered set, so they share the export's ceiling.
 const SCAN_MAX_ROWS = CSV_MAX_ROWS;
@@ -695,9 +698,11 @@ async function listJobs(req, res) {
     const page = Math.min(Math.max(num(req.query.page, { integer: true }) ?? 1, 1), MAX_PAGE);
     const limit = Math.min(Math.max(num(req.query.limit, { integer: true }) ?? 20, 1), 100);
 
+    // Only what the list shows and the money maths needs: a whole job
+    // document (history, coordinates, signatures…) is about 3 kB a row.
     const jobs = await Job.find(built.query)
+      .select(`${JOB_MONEY_FIELDS} ${JOB_LIST_FIELDS}`)
       .populate("assignedTechnician", "firstName lastName")
-      .populate("source", "mainSourceName")
       .sort({ completed_at: -1, createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)

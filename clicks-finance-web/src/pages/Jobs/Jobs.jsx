@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DataTable from "../../components/DataTable/DataTable.jsx";
@@ -142,10 +142,24 @@ function Jobs() {
     setSearchParams(next, { replace: true });
   };
 
+  // The delayed search must apply to the address bar as it is then, not as
+  // it was when the timer started.
+  const updateParamsRef = useRef(updateParams);
+  updateParamsRef.current = updateParams;
+
   const setStatusFilter = (key) => updateParams({ status: key === "all" ? "" : key });
   const setPage = (page) => updateParams({ page: page > 1 ? page : "" }, { keepPage: true });
   const clearBarFilters = () =>
     updateParams({ from: "", to: "", method: "", vendor: "", tech: "" });
+
+  // Wait for a pause in typing before searching: every search reloads the
+  // list and its totals.
+  const searchTimer = useRef(null);
+  const onSearch = (value) => {
+    window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(() => updateParamsRef.current({ q: value.trim() }), 300);
+  };
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
 
   const openJob = (row) => {
     rememberList(searchParams);
@@ -568,7 +582,7 @@ function Jobs() {
         data={jobs}
         loading={isLoading}
         onRowClick={openJob}
-        onSearch={(value) => updateParams({ q: value.trim() })}
+        onSearch={onSearch}
         searchValue={searchTerm}
         searchPlaceholder="Search Job ID, client, phone, location…"
         hideFilterIcon

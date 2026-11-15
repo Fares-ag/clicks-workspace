@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import JobStatusPill from "../../components/JobStatusPill.jsx";
 import {
+  portalApi,
   useAuditJobMutation,
   useGetJobHistoryQuery,
   useGetJobQuery,
@@ -140,6 +141,15 @@ function JobDetail() {
   const listFilters = useMemo(() => apiFiltersFromParams(listParams), [listParams]);
   const { data: neighbours } = useJobNeighboursQuery({ id, ...listFilters });
   const listUrl = `/jobs${listParams.toString() ? `?${listParams.toString()}` : ""}`;
+
+  // Fetch the jobs the auditor is most likely to open next while they work
+  // on this one, so stepping forward shows the next job at once.
+  const prefetchJob = portalApi.usePrefetch("getJob");
+  useEffect(() => {
+    for (const nextId of [neighbours?.next_pending_id, neighbours?.next_id]) {
+      if (nextId && String(nextId) !== String(id)) prefetchJob(String(nextId), { ifOlderThan: 60 });
+    }
+  }, [neighbours?.next_pending_id, neighbours?.next_id, id, prefetchJob]);
 
   const job = data?.job;
   const finance = data?.finance;
