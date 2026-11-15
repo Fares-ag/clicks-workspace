@@ -55,6 +55,8 @@ router.post(
 router.get("/jobs", authenticateFinance, financePortalController.listJobs);
 // Declared before "/jobs/:id" — otherwise the param route swallows "export.csv".
 router.get("/jobs/export.csv", authenticateFinance, financePortalController.exportJobsCsv);
+router.get("/jobs/summary", authenticateFinance, financePortalController.jobsSummary);
+router.get("/jobs/:id/neighbours", authenticateFinance, financePortalController.jobNeighbours);
 router.get("/jobs/:id/history", authenticateFinance, financePortalController.getJobHistory);
 router.get("/jobs/:id", authenticateFinance, financePortalController.getJob);
 router.patch("/jobs/:id/finance", authenticateFinance, financePortalController.updateFinance);

@@ -29,6 +29,11 @@ const SETTLEMENT_ENTRY_TYPES = [
   // Expenses not tied to a job, paid with the technician's cash / company Fawran money.
   "work_expense_cash",
   "work_expense_fawran",
+  // What the last settlement closed short / over, brought into this one so a
+  // gap is settled instead of forgotten. Added by the accountant, never
+  // automatically.
+  "previous_shortfall",
+  "previous_overpaid",
 ];
 
 function roundMoney(value) {
@@ -92,7 +97,8 @@ function computeSettlementTotals(jobs = [], entries = []) {
     sums.batteries_sold +
     sums.garage_cash_jobs +
     sums.garage_non_cash_jobs +
-    fawranFromCompanyNet;
+    fawranFromCompanyNet +
+    byType.previous_shortfall;
 
   const fawranReceived = sums.customer_fawran + byType.fawran_handover;
   const creditsTotal =
@@ -102,6 +108,7 @@ function computeSettlementTotals(jobs = [], entries = []) {
     byType.petrol +
     byType.work_expense_cash +
     byType.work_expense_fawran +
+    byType.previous_overpaid +
     sums.tips;
 
   const cashToCollect = owedTotal - creditsTotal;
@@ -127,6 +134,8 @@ function computeSettlementTotals(jobs = [], entries = []) {
     petrol: roundMoney(byType.petrol),
     work_expense_cash: roundMoney(byType.work_expense_cash),
     work_expense_fawran: roundMoney(byType.work_expense_fawran),
+    previous_shortfall: roundMoney(byType.previous_shortfall),
+    previous_overpaid: roundMoney(byType.previous_overpaid),
     tips_kept: roundMoney(sums.tips),
     credits_total: roundMoney(creditsTotal),
     cash_to_collect: roundMoney(cashToCollect),

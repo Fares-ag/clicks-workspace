@@ -300,6 +300,34 @@ async function conflictMessage(id) {
   };
 }
 
+/**
+ * What the technician's previous settlement closed short or over, offered to
+ * the accountant as one line to bring into this settlement.
+ */
+async function carryForwardFor(doc) {
+  const previous = await TechnicianSettlement.findOne({
+    technician_id: doc.technician_id,
+    status: "closed",
+    number: { $lt: doc.number },
+  })
+    .sort({ number: -1 })
+    .select("number totals collected_amount")
+    .lean();
+  if (!previous) return null;
+  const gap = settlementGap(previous.totals?.cash_to_collect, previous.collected_amount);
+  if (!gap) return null;
+  return {
+    settlement_id: previous._id,
+    number: previous.number,
+    gap,
+    type: gap < 0 ? "previous_shortfall" : "previous_overpaid",
+    amount: Math.abs(gap),
+  };
+}
+
+// Repair lines that are a battery: their cost is the battery taken from the van.
+const BATTERY_RE = /batter|بطاري/i;
+
 async function serializeSettlement(doc) {
   const history = Array.isArray(doc.history) ? doc.history : [];
   const userIds = [
@@ -310,7 +338,7 @@ async function serializeSettlement(doc) {
 
   const linkedJobIds = (doc.jobs || []).map((line) => line.job_id).filter(Boolean);
 
-  const [technician, users, linkedJobs] = await Promise.all([
+  const [technician, users, linkedJobs, carryForward] = await Promise.all([
     Technician.findById(doc.technician_id).select("firstName lastName").lean(),
     userIds.length
       ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
@@ -318,6 +346,7 @@ async function serializeSettlement(doc) {
     linkedJobIds.length
       ? Job.find({ _id: { $in: linkedJobIds } }).select("clientName").lean()
       : [],
+    doc.status === "closed" ? null : carryForwardFor(doc),
   ]);
   const nameById = new Map(users.map((user) => [String(user._id), user.name || ""]));
   const userName = (id) => (id ? nameById.get(String(id)) || "" : "");
@@ -362,6 +391,8 @@ async function serializeSettlement(doc) {
       gap: settlementGap(totals.cash_to_collect, collected),
     },
     collected_amount: collected,
+    // Null when the last settlement balanced, or this one is closed.
+    carry_forward: carryForward,
     created_by: userName(doc.created_by),
     closed_by: userName(doc.closed_by),
     closed_at: doc.closed_at || null,
@@ -806,7 +837,9 @@ async function listJobCandidates(req, res) {
     const ids = jobs.map((job) => job._id);
     const [repairs, otherSettlements] = await Promise.all([
       ids.length
-        ? RepairProcedure.find({ job_id: { $in: ids } }).select("job_id price quantity").lean()
+        ? RepairProcedure.find({ job_id: { $in: ids } })
+            .select("job_id price quantity cost name description")
+            .lean()
         : [],
       ids.length
         ? TechnicianSettlement.find({ _id: { $ne: settlement._id }, job_ids: { $in: ids } })
@@ -843,6 +876,13 @@ async function listJobCandidates(req, res) {
           ? job.payment_method
           : "cash",
         amount: roundMoney(computeJobPricing(job, repairsByJob.get(String(job._id)) || []).total),
+        // The battery cost the technician recorded on the job, so the
+        // accountant does not type it again.
+        battery_cost: roundMoney(
+          (repairsByJob.get(String(job._id)) || [])
+            .filter((repair) => BATTERY_RE.test(`${repair.name || ""} ${repair.description || ""}`))
+            .reduce((sum, repair) => sum + (Number(repair.cost) || 0) * (repair.quantity || 1), 0)
+        ),
         settlement: settledIn.get(String(job._id)) || null,
       })),
     });

@@ -3,6 +3,7 @@ const FinanceUser = require("../models/FinanceUser");
 const Job = require("../models/Job");
 const Technician = require("../models/Technician");
 const { RepairProcedure, FinanceAuditLog, Vendor } = require("../../../clicks-shared/models");
+const TechnicianSettlement = require("../../../clicks-shared/models/TechnicianSettlement");
 const { computeFinancePreview } = require("../../../clicks-shared/utils/financeJobPreview");
 const {
   parsePurchaseRows,
@@ -451,9 +452,138 @@ function buildJobsFilter(rawQuery) {
   return { query };
 }
 
+// What the money and warning maths needs from a job, and nothing else.
+const JOB_MONEY_FIELDS =
+  "price distance_km membership legacy_id completed_at createdAt finance_status finance_revenue " +
+  "finance_cost_total finance_net_profit finance_extra_costs payment_status payment_method " +
+  "paid_amount refunded_amount payment_flags";
+// Summaries, the "needs attention" filter and previous/next look at the whole
+// filtered set, so they share the export's ceiling.
+const SCAN_MAX_ROWS = CSV_MAX_ROWS;
+const MONEY_EPSILON = 0.005;
+// Nothing is expected to be collected for these.
+const NO_COLLECTION_METHODS = ["membership", "waived"];
+
+function roundMoney(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+/**
+ * Revenue, cost and net profit per job: the audited snapshot when there is
+ * one, otherwise what the job's lines add up to right now. `liveRevenue` is
+ * always today's figure, so a price edited after the audit can be spotted.
+ * @returns {Promise<Map<string, { audited: boolean, revenue: number, cost: number, net: number, liveRevenue: number }>>}
+ */
+async function moneyForJobs(jobs) {
+  const ids = jobs.map((job) => job._id);
+  const [repairTotals, purchaseTotals] = await Promise.all([
+    summariseRepairTotals(ids),
+    summarisePurchaseTotals(ids),
+  ]);
+  const out = new Map();
+  for (const job of jobs) {
+    const key = String(job._id);
+    const repairs = repairTotals.get(key) || { price: 0, cost: 0 };
+    const live = computeFinancePreview(
+      job,
+      [{ price: repairs.price, cost: repairs.cost, quantity: 1 }],
+      job.finance_extra_costs || [],
+      [{ total_cost: purchaseTotals.get(key) || 0, quantity: 1 }]
+    );
+    const audited = job.finance_status === "audited";
+    const pick = (snapshot, liveValue) =>
+      roundMoney(audited && snapshot != null ? snapshot : liveValue);
+    out.set(key, {
+      audited,
+      revenue: pick(job.finance_revenue, live.revenue),
+      cost: pick(job.finance_cost_total, live.costTotal),
+      net: pick(job.finance_net_profit, live.netProfit),
+      liveRevenue: roundMoney(live.revenue),
+    });
+  }
+  return out;
+}
+
+/**
+ * Things an auditor should look at before trusting a job's numbers. Each is a
+ * short code the portal turns into a sentence.
+ */
+function jobAttentionFlags(job, money) {
+  const flags = [];
+  const method = job.payment_method || "";
+  const collects = !NO_COLLECTION_METHODS.includes(method);
+  // Jobs imported from the old system never recorded how they were paid.
+  const legacy = job.legacy_id != null;
+  const status = job.payment_status || "unpaid";
+
+  if (!legacy && collects && money.liveRevenue > 0) {
+    if (!method) flags.push("no_payment_method");
+    if (status === "unpaid") flags.push("unpaid");
+  }
+  if (
+    job.payment_flags?.amount_mismatch ||
+    (collects &&
+      status === "paid" &&
+      job.paid_amount != null &&
+      Math.abs(Number(job.paid_amount) - money.liveRevenue) > MONEY_EPSILON)
+  ) {
+    flags.push("amount_mismatch");
+  }
+  if (job.payment_flags?.duplicate_capture) flags.push("duplicate_capture");
+  if (Number(job.refunded_amount) > 0) flags.push("refunded");
+  if (
+    money.audited &&
+    job.finance_revenue != null &&
+    Math.abs(money.liveRevenue - Number(job.finance_revenue)) > MONEY_EPSILON
+  ) {
+    flags.push("price_changed");
+  }
+  return flags;
+}
+
+/**
+ * The jobs filter plus the one filter Mongo cannot answer by itself:
+ * "needs attention" depends on each job's computed revenue, so the filtered
+ * set is scanned (up to SCAN_MAX_ROWS) and narrowed to the flagged ids.
+ */
+async function resolveJobsQuery(rawQuery) {
+  const built = buildJobsFilter(rawQuery);
+  if (built.error) return built;
+  if (str(rawQuery?.attention).trim() !== "true") return built;
+
+  const candidates = await Job.find(built.query)
+    .select(JOB_MONEY_FIELDS)
+    .sort({ completed_at: -1, createdAt: -1 })
+    .limit(SCAN_MAX_ROWS)
+    .lean();
+  const money = await moneyForJobs(candidates);
+  const flagged = candidates
+    .filter((job) => jobAttentionFlags(job, money.get(String(job._id))).length > 0)
+    .map((job) => job._id);
+  return { query: { ...built.query, _id: { $in: flagged } } };
+}
+
+async function settlementsByJob(jobIds) {
+  const map = new Map();
+  if (!jobIds.length) return map;
+  const settlements = await TechnicianSettlement.find({ job_ids: { $in: jobIds } })
+    .select("number status job_ids")
+    .lean();
+  for (const settlement of settlements) {
+    for (const jobId of settlement.job_ids || []) {
+      map.set(String(jobId), {
+        _id: settlement._id,
+        number: settlement.number,
+        status: settlement.status,
+      });
+    }
+  }
+  return map;
+}
+
 async function listJobs(req, res) {
   try {
-    const built = buildJobsFilter(req.query);
+    const built = await resolveJobsQuery(req.query);
     if (built.error) return res.status(400).json({ message: built.error });
 
     const page = Math.min(Math.max(num(req.query.page, { integer: true }) ?? 1, 1), MAX_PAGE);
@@ -467,11 +597,112 @@ async function listJobs(req, res) {
       .limit(limit)
       .lean();
 
-    const total = await Job.countDocuments(built.query);
+    const ids = jobs.map((job) => job._id);
+    const [total, money, settlements] = await Promise.all([
+      Job.countDocuments(built.query),
+      moneyForJobs(jobs),
+      settlementsByJob(ids),
+    ]);
 
-    res.json({ jobs, total, page, limit });
+    // Each row carries its own money and warnings, so the list can be audited
+    // without opening every job.
+    const rows = jobs.map((job) => {
+      const figures = money.get(String(job._id));
+      return {
+        ...job,
+        finance_money: { revenue: figures.revenue, cost: figures.cost, net: figures.net },
+        attention: jobAttentionFlags(job, figures),
+        settlement: settlements.get(String(job._id)) || null,
+      };
+    });
+
+    res.json({ jobs: rows, total, page, limit });
   } catch (err) {
     res.status(500).json({ message: "Failed to fetch jobs", error: err.message });
+  }
+}
+
+/** Totals for everything the current filters match, not just the page shown. */
+async function jobsSummary(req, res) {
+  try {
+    const built = await resolveJobsQuery(req.query);
+    if (built.error) return res.status(400).json({ message: built.error });
+
+    const [count, jobs] = await Promise.all([
+      Job.countDocuments(built.query),
+      Job.find(built.query)
+        .select(JOB_MONEY_FIELDS)
+        .sort({ completed_at: -1, createdAt: -1 })
+        .limit(SCAN_MAX_ROWS)
+        .lean(),
+    ]);
+    const money = await moneyForJobs(jobs);
+
+    const totals = { revenue: 0, cost: 0, net: 0, audited: 0, pending: 0, attention: 0 };
+    const flagCounts = {};
+    for (const job of jobs) {
+      const figures = money.get(String(job._id));
+      totals.revenue += figures.revenue;
+      totals.cost += figures.cost;
+      totals.net += figures.net;
+      if (figures.audited) totals.audited += 1;
+      else totals.pending += 1;
+      const flags = jobAttentionFlags(job, figures);
+      if (flags.length) totals.attention += 1;
+      for (const flag of flags) flagCounts[flag] = (flagCounts[flag] || 0) + 1;
+    }
+
+    res.json({
+      count,
+      // More jobs matched than were added up.
+      truncated: count > jobs.length,
+      revenue: roundMoney(totals.revenue),
+      cost: roundMoney(totals.cost),
+      net: roundMoney(totals.net),
+      audited: totals.audited,
+      pending: totals.pending,
+      attention: totals.attention,
+      flags: flagCounts,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to summarise jobs", error: err.message });
+  }
+}
+
+/**
+ * Where a job sits in the filtered list, so the auditor can step to the
+ * previous or next job (or the next one still waiting for an audit) without
+ * going back to the list.
+ */
+async function jobNeighbours(req, res) {
+  try {
+    const id = objectId(req.params.id);
+    if (!id) return res.status(404).json({ message: "Job not found" });
+    const built = await resolveJobsQuery(req.query);
+    if (built.error) return res.status(400).json({ message: built.error });
+
+    const rows = await Job.find(built.query)
+      .select("_id finance_status")
+      .sort({ completed_at: -1, createdAt: -1 })
+      .limit(SCAN_MAX_ROWS)
+      .lean();
+    const index = rows.findIndex((row) => String(row._id) === String(id));
+    const isPending = (row) => row.finance_status !== "audited";
+    // After this job, wrapping round to the top, so "audit and next" keeps
+    // going until nothing in the list is left to audit.
+    const after = index === -1 ? rows : [...rows.slice(index + 1), ...rows.slice(0, index)];
+    const nextPending = after.find(isPending) || null;
+
+    res.json({
+      position: index === -1 ? null : index + 1,
+      total: rows.length,
+      previous_id: index > 0 ? rows[index - 1]._id : null,
+      next_id: index !== -1 && index < rows.length - 1 ? rows[index + 1]._id : null,
+      next_pending_id: nextPending ? nextPending._id : null,
+      pending_left: rows.filter((row) => isPending(row) && String(row._id) !== String(id)).length,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to find neighbouring jobs", error: err.message });
   }
 }
 
@@ -566,7 +797,8 @@ async function summariseRepairTotals(jobIds) {
 
 async function exportJobsCsv(req, res) {
   try {
-    const built = buildJobsFilter(req.query);
+    // Same resolution as the list, so the file holds exactly what is on screen.
+    const built = await resolveJobsQuery(req.query);
     if (built.error) return res.status(400).json({ message: built.error });
 
     // page/limit are deliberately ignored — an export covers the whole filter.
@@ -680,9 +912,19 @@ async function getJob(req, res) {
     // payment_method reach the portal untouched.
     const extraCosts = await decorateExtraCostsWithVendors(job.finance_extra_costs || []);
 
+    const figures = {
+      audited: job.finance_status === "audited",
+      liveRevenue: roundMoney(preview.revenue),
+    };
+    const settlement = (await settlementsByJob([job._id])).get(String(job._id)) || null;
+
     res.json({
       job,
       repairs,
+      // Warnings and where the cash was settled, so the auditor does not have
+      // to cross-check other pages.
+      attention: jobAttentionFlags(job, figures),
+      settlement,
       finance: {
         status: job.finance_status || "pending",
         revenue: preview.revenue,
@@ -1205,6 +1447,8 @@ module.exports = {
   me,
   dashboard,
   listJobs,
+  jobsSummary,
+  jobNeighbours,
   listTechnicians,
   exportJobsCsv,
   getJob,

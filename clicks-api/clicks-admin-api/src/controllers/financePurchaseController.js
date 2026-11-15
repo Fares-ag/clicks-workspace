@@ -120,10 +120,27 @@ function parsePurchaseRow(raw, { requireAll = true } = {}) {
 /**
  * Validate purchase rows submitted with a job save/audit/re-audit.
  */
+/**
+ * A row the auditor never filled in: no saved id, no text, no vendor and no
+ * cost. The job form used to send its empty starter row (quantity 1, cost 0),
+ * which failed the whole save with "Purchase description is required".
+ */
+function isUntouchedPurchaseRow(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  if (src._id || src.id) return false;
+  const text = [src.description, src.sku, src.receipt_ref ?? src.receiptRef, src.notes]
+    .map((value) => str(value).trim())
+    .join("");
+  if (text) return false;
+  if (src.vendor_id || src.vendorId) return false;
+  return !(Number(src.unit_cost ?? src.unitCost) > 0);
+}
+
 function parsePurchaseRows(rows) {
   if (!Array.isArray(rows)) return { rows: [] };
   const parsed = [];
   for (const raw of rows) {
+    if (isUntouchedPurchaseRow(raw)) continue;
     const result = parsePurchaseRow(raw, { requireAll: true });
     if (result.error) return { error: result.error };
     if (result.row) parsed.push(result.row);
