@@ -64,6 +64,10 @@ class ShotScreen {
 
 const _phone = '+974 5512 3456';
 
+/// The sample technician's picture. The harness answers this address with
+/// test_visual/technician.jpg (a generated portrait, not a real person).
+const technicianPhotoUrl = 'https://harness.invalid/technician.jpg';
+
 /// The language being rendered; set by the harness before any screen builds.
 /// The people on the screens are named in that language.
 String shotLocale = 'en';
@@ -94,6 +98,7 @@ JobDto _job(String status) => JobDto.fromJson({
         'firstName': technicianFirstName,
         'lastName': technicianLastName,
         'phone': _phone,
+        'profilePicture': technicianPhotoUrl,
       },
     });
 
@@ -212,7 +217,7 @@ final List<ShotScreen> screens = [
         techInfo: {
           'name': technicianName,
           'phone': _phone,
-          'photo': '',
+          'photo': technicianPhotoUrl,
           'rating': 4.8,
         },
         customerLat: 25.2854,
@@ -233,7 +238,7 @@ final List<ShotScreen> screens = [
         techInfo: {
           'name': technicianName,
           'phone': _phone,
-          'photo': '',
+          'photo': technicianPhotoUrl,
           'rating': 4.8,
         },
         customerLat: 25.2854,
@@ -256,7 +261,7 @@ final List<ShotScreen> screens = [
         statusPillText: 'job_status.in_progress'.tr(),
         technicianName: technicianName,
         technicianPhone: _phone,
-        technicianAvatarUrl: '',
+        technicianAvatarUrl: technicianPhotoUrl,
         vehicleName: 'Audi A6 2016',
         vehicleCode: '129874',
         price: 150,
@@ -349,7 +354,7 @@ final List<ShotScreen> screens = [
         backgroundColor: Colors.transparent,
         builder: (_) => RatingBottomSheet(
           technicianName: technicianName,
-          technicianPhotoUrl: '',
+          technicianPhotoUrl: technicianPhotoUrl,
           jobId: 'job1',
           onSubmitted: () {},
           onSkipped: () {},

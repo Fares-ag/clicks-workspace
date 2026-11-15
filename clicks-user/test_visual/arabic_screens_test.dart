@@ -20,6 +20,7 @@
 //   SHOT_FONT      a font file covering Latin + Arabic, default Arial on
 //                  Windows. The brand font has no Arabic glyphs; on a phone
 //                  the system Arabic font is used for them.
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -182,6 +183,75 @@ Widget host(Locale locale, ValueNotifier<ShotScreen?> current) {
   );
 }
 
+/// Answers the sample technician's picture address with the file next to
+/// this harness, so avatars render without a network. Every other address
+/// gets "not found", as before.
+class _PhotoClient implements HttpClient {
+  _PhotoClient(this.bytes);
+  final Uint8List bytes;
+
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async =>
+      _PhotoRequest(url.toString() == technicianPhotoUrl ? bytes : null);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _PhotoRequest implements HttpClientRequest {
+  _PhotoRequest(this.bytes);
+  final Uint8List? bytes;
+
+  @override
+  HttpHeaders get headers => _PhotoHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _PhotoResponse(bytes);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _PhotoHeaders implements HttpHeaders {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _PhotoResponse extends Stream<List<int>> implements HttpClientResponse {
+  _PhotoResponse(this.bytes);
+  final Uint8List? bytes;
+
+  @override
+  int get statusCode => bytes == null ? HttpStatus.notFound : HttpStatus.ok;
+
+  @override
+  int get contentLength => bytes?.length ?? 0;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) =>
+      Stream<List<int>>.value(bytes ?? const <int>[]).listen(
+        onData,
+        onError: onError,
+        onDone: onDone,
+        cancelOnError: cancelOnError,
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
 void main() {
   final locales = (Platform.environment['SHOT_LOCALES'] ?? 'ar')
       .split(',')
@@ -196,6 +266,11 @@ void main() {
 
   setUpAll(() async {
     _outDir.createSync(recursive: true);
+    final photo = File('test_visual/technician.jpg');
+    if (photo.existsSync()) {
+      final bytes = photo.readAsBytesSync();
+      debugNetworkImageHttpClientProvider = () => _PhotoClient(bytes);
+    }
     // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await _loadFonts();
