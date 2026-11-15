@@ -980,3 +980,135 @@
     margin-bottom: 6px;
   }
 }
+
+/* ---- A technician's cash at a glance ------------------------------------- */
+.cash-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: var(--spacing-md);
+  font-family: var(--font-main);
+}
+
+.cash-summary-tiles {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 12px;
+}
+
+.cash-summary-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #eaecf0;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+.cash-summary-tile.main {
+  background: #fdf1f1;
+  border-color: #f3c9c9;
+}
+
+.cash-summary-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #667085;
+}
+
+.cash-summary-tile strong {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: #101828;
+  white-space: nowrap;
+}
+
+.cash-summary-tile.main strong {
+  color: var(--color-primary);
+}
+
+.cash-summary-sub {
+  font-size: 12px;
+  line-height: 17px;
+  color: #667085;
+}
+
+.cash-summary-short {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.cash-summary-over {
+  color: #027a48;
+  font-weight: 600;
+}
+
+.cash-summary-note {
+  margin: 0 0 var(--spacing-md);
+  font-family: var(--font-main);
+  font-size: 12px;
+  line-height: 17px;
+  color: #667085;
+}
+
+.cash-summary .cash-summary-note {
+  margin: 0;
+}
+
+.cash-summary-draft {
+  margin: 0;
+  padding: 10px 12px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #7a2e0e;
+}
+
+.cash-summary-draft a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Inside the new-settlement dialog: stacked, a little smaller. */
+.cash-summary.compact {
+  margin: 16px 0 0;
+}
+.cash-summary.compact .cash-summary-tiles {
+  grid-template-columns: 1fr 1fr;
+}
+.cash-summary.compact .cash-summary-tile.main {
+  grid-column: 1 / -1;
+}
+.cash-summary.compact .cash-summary-tile strong {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+@media (max-width: 900px) {
+  .cash-summary-tiles {
+    grid-template-columns: 1fr;
+  }
+}
+
+.settlement-cash-box small.settlement-received {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #344054;
+}
+.settlement-cash-box small.settlement-received.short {
+  color: #b42318;
+}
+.settlement-cash-box small.settlement-received.over {
+  color: #027a48;
+}

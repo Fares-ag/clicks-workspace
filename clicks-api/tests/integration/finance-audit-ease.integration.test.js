@@ -328,3 +328,111 @@ describe("Technician settlements: less typing", () => {
     expect(byId[String(plain._id)]).toMatchObject({ amount: 200, battery_cost: 0 });
   });
 });
+
+describe("Technician cash summary", () => {
+  async function fawranJob(price, completedAt, technician) {
+    const job = await paidCashJob(price, completedAt, technician);
+    await Job.updateOne({ _id: job._id }, { $set: { payment_method: "fawran" } });
+    return job;
+  }
+
+  test("shows the cash still to settle, the last settlement's result and the total received", async () => {
+    const technician = await seedTechnician();
+    const other = await seedTechnician({ firstName: "Other", email: "other-tech@test.local", phone: "+97455500001" });
+
+    // 29 Sep: settled, 100 short.
+    const settledJob = await paidCashJob(1000, new Date("2026-09-29T09:00:00+03:00"), technician);
+    const created = await post("/api/finance/settlements", {
+      technician_id: technician._id,
+      period_from: "2026-09-29",
+      period_to: "2026-09-29",
+    });
+    expect(created.status).toBe(201);
+    const closed = await post(`/api/finance/settlements/${created.body.settlement._id}/close`, {
+      revision: created.body.settlement.revision,
+      jobs: [{ job_id: settledJob._id, label: "A", payment_method: "cash", amount: 1000 }],
+      entries: [],
+      collected_amount: 900,
+    });
+    expect(closed.status).toBe(200);
+
+    // 30 Sep: not settled yet.
+    await paidCashJob(300, new Date("2026-09-30T09:00:00+03:00"), technician);
+    await paidCashJob(200, new Date("2026-09-30T11:00:00+03:00"), technician);
+    await fawranJob(450, new Date("2026-09-30T13:00:00+03:00"), technician);
+    // Someone else's cash is not this technician's.
+    await paidCashJob(999, new Date("2026-09-30T10:00:00+03:00"), other);
+
+    const res = await get(
+      `/api/finance/settlements/technician-summary?technician_id=${technician._id}&from=2026-09-29&to=2026-09-30`
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.window).toEqual({ from: "2026-09-29", to: "2026-09-30", basis: "custom" });
+    expect(res.body.unsettled).toMatchObject({
+      job_count: 3,
+      total: 950,
+      cash: { count: 2, amount: 500 },
+      fawran: { count: 1, amount: 450 },
+      card: { count: 0, amount: 0 },
+    });
+    // The job already in the closed settlement is not counted again.
+    expect(res.body.already_settled).toBe(1);
+    expect(res.body.last_closed).toMatchObject({
+      number: 1,
+      cash_to_collect: 1000,
+      collected: 900,
+      gap: -100,
+    });
+    expect(res.body.received_total).toBe(900);
+    expect(res.body.closed_count).toBe(1);
+    expect(res.body.open_draft).toBeNull();
+
+    // With no dates it starts the day after the last settlement ended.
+    const byDefault = await get(
+      `/api/finance/settlements/technician-summary?technician_id=${technician._id}`
+    );
+    expect(byDefault.body.window.from).toBe("2026-09-30");
+    expect(byDefault.body.window.basis).toBe("since_last");
+    expect(byDefault.body.unsettled.cash).toEqual({ count: 2, amount: 500 });
+
+    // An open settlement holding the jobs: nothing is left unsettled, and it is pointed out.
+    const draft = await post("/api/finance/settlements", {
+      technician_id: technician._id,
+      period_from: "2026-09-30",
+      period_to: "2026-09-30",
+    });
+    const candidates = await get(`/api/finance/settlements/${draft.body.settlement._id}/job-candidates`);
+    const saved = await patch(`/api/finance/settlements/${draft.body.settlement._id}`, {
+      revision: draft.body.settlement.revision,
+      jobs: candidates.body.jobs.map((job) => ({
+        job_id: job.job_id,
+        label: job.label,
+        payment_method: job.payment_method,
+        amount: job.amount,
+      })),
+      entries: [],
+    });
+    expect(saved.status).toBe(200);
+    const withDraft = await get(
+      `/api/finance/settlements/technician-summary?technician_id=${technician._id}&from=2026-09-30&to=2026-09-30`
+    );
+    expect(withDraft.body.unsettled.job_count).toBe(0);
+    expect(withDraft.body.open_draft).toMatchObject({ number: 2, job_count: 3, cash_to_collect: 500 });
+  });
+
+  test("needs a technician and sane dates", async () => {
+    const technician = await seedTechnician();
+    expect((await get("/api/finance/settlements/technician-summary")).status).toBe(400);
+    const badDates = await get(
+      `/api/finance/settlements/technician-summary?technician_id=${technician._id}&from=2026-10-02&to=2026-10-01`
+    );
+    expect(badDates.status).toBe(400);
+    // No settlement yet: the last 30 days.
+    const fresh = await get(`/api/finance/settlements/technician-summary?technician_id=${technician._id}`);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.window.basis).toBe("last_30_days");
+    expect(fresh.body.last_closed).toBeNull();
+    expect(fresh.body.received_total).toBe(0);
+  });
+});
+

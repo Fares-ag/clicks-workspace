@@ -223,6 +223,11 @@ export const portalApi = financeApi.injectEndpoints({
       }),
       providesTags: [settlementListTag],
     }),
+    // Cash a technician still has to hand in, and what was received from them.
+    getTechnicianCashSummary: builder.query({
+      query: (params) => ({ url: "/finance/settlements/technician-summary", params }),
+      providesTags: [settlementListTag],
+    }),
     getSettlement: builder.query({
       query: (id) => `/finance/settlements/${id}`,
       providesTags: (_r, _e, id) => [{ type: "Settlements", id }],
@@ -308,6 +313,7 @@ export const {
   useVoidPurchaseMutation,
   useListSettlementsQuery,
   useGetNextSettlementDefaultsQuery,
+  useGetTechnicianCashSummaryQuery,
   useGetSettlementQuery,
   useGetSettlementJobCandidatesQuery,
   useLazyGetSettlementJobCandidatesQuery,

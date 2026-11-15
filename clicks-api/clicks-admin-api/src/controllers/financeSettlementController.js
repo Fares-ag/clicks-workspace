@@ -517,6 +517,168 @@ async function getNextSettlementDefaults(req, res) {
   }
 }
 
+const SUMMARY_MAX_JOBS = 2000;
+const SUMMARY_DEFAULT_DAYS = 30;
+
+function daysBefore(day, count) {
+  const at = new Date(`${day}T00:00:00.000Z`);
+  at.setUTCDate(at.getUTCDate() - count);
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * What a technician has to hand in and what has been received from them:
+ * the cash from completed jobs that are in no settlement yet, the result of
+ * their last closed settlement, any settlement still open, and the total
+ * received so far.
+ *
+ * Without from/to the jobs are counted from the day after their last
+ * settlement ended (or the last 30 days when they have none) up to today.
+ */
+async function getTechnicianCashSummary(req, res) {
+  try {
+    const technicianId = objectId(req.query.technician_id);
+    if (!technicianId) return res.status(400).json({ message: "Select a technician" });
+    const technician = await Technician.findById(technicianId).select("firstName lastName").lean();
+    if (!technician) return res.status(404).json({ message: "Technician not found" });
+
+    const settlements = await TechnicianSettlement.find({ technician_id: technicianId })
+      .select("number status period_from period_to totals collected_amount closed_at")
+      .sort({ number: -1 })
+      .lean();
+    const closed = settlements.filter((row) => row.status === "closed");
+    const draft = settlements.find((row) => row.status === "draft") || null;
+    const lastClosed = closed[0] || null;
+    // Closed settlements only: an open one may not hold its period's jobs yet,
+    // and the jobs it does hold are left out below anyway.
+    const lastPeriodTo = closed.reduce(
+      (latest, row) => (row.period_to > latest ? row.period_to : latest),
+      ""
+    );
+
+    const today = qatarToday();
+    const fromRaw = str(req.query.from).trim();
+    const toRaw = str(req.query.to).trim();
+    let from;
+    let to;
+    let basis;
+    if (fromRaw || toRaw) {
+      if (!isCalendarDay(fromRaw) || !isCalendarDay(toRaw)) {
+        return res.status(400).json({ message: "Invalid period date" });
+      }
+      if (fromRaw > toRaw) {
+        return res
+          .status(400)
+          .json({ message: "The period must start on or before the day it ends" });
+      }
+      from = fromRaw;
+      to = toRaw;
+      basis = "custom";
+    } else if (lastPeriodTo) {
+      from = nextDay(lastPeriodTo);
+      to = from > today ? from : today;
+      basis = "since_last";
+    } else {
+      from = daysBefore(today, SUMMARY_DEFAULT_DAYS);
+      to = today;
+      basis = "last_30_days";
+    }
+
+    const range = {
+      $gte: new Date(`${from}T00:00:00.000${QATAR_UTC_OFFSET}`),
+      $lte: new Date(`${to}T23:59:59.999${QATAR_UTC_OFFSET}`),
+    };
+    const jobs = await Job.find({
+      assignedTechnician: technicianId,
+      job_status: "completed",
+      $or: [{ completed_at: range }, { completed_at: null, createdAt: range }],
+    })
+      .select("payment_method price distance_km membership completed_at createdAt")
+      .sort({ completed_at: 1, createdAt: 1 })
+      .limit(SUMMARY_MAX_JOBS)
+      .lean();
+    const ids = jobs.map((job) => job._id);
+    const [repairs, settledElsewhere] = await Promise.all([
+      ids.length
+        ? RepairProcedure.find({ job_id: { $in: ids } }).select("job_id price quantity").lean()
+        : [],
+      ids.length
+        ? TechnicianSettlement.find({ job_ids: { $in: ids } }).select("job_ids").lean()
+        : [],
+    ]);
+    const repairsByJob = new Map();
+    for (const repair of repairs) {
+      const key = String(repair.job_id);
+      if (!repairsByJob.has(key)) repairsByJob.set(key, []);
+      repairsByJob.get(key).push(repair);
+    }
+    const settledIds = new Set();
+    for (const row of settledElsewhere) {
+      for (const jobId of row.job_ids || []) settledIds.add(String(jobId));
+    }
+
+    const bucket = () => ({ count: 0, amount: 0 });
+    const unsettled = { job_count: 0, total: 0, cash: bucket(), fawran: bucket(), card: bucket(), other: bucket() };
+    let alreadySettled = 0;
+    for (const job of jobs) {
+      if (settledIds.has(String(job._id))) {
+        alreadySettled += 1;
+        continue;
+      }
+      const amount = computeJobPricing(job, repairsByJob.get(String(job._id)) || []).total;
+      const method = job.payment_method;
+      const group =
+        method === "cash"
+          ? unsettled.cash
+          : method === "fawran"
+            ? unsettled.fawran
+            : method === "card" || method === "wallet"
+              ? unsettled.card
+              : // Membership, waived or not recorded: no cash expected from the technician.
+                unsettled.other;
+      group.count += 1;
+      group.amount += amount;
+      unsettled.job_count += 1;
+      unsettled.total += amount;
+    }
+    for (const key of ["cash", "fawran", "card", "other"]) {
+      unsettled[key].amount = roundMoney(unsettled[key].amount);
+    }
+    unsettled.total = roundMoney(unsettled.total);
+
+    const shape = (row) =>
+      row && {
+        _id: row._id,
+        number: row.number,
+        period_from: row.period_from,
+        period_to: row.period_to,
+        job_count: Number(row.totals?.job_count) || 0,
+        cash_to_collect: Number(row.totals?.cash_to_collect) || 0,
+      };
+
+    res.json({
+      technician: { _id: technician._id, name: technicianName(technician) },
+      window: { from, to, basis },
+      unsettled,
+      already_settled: alreadySettled,
+      truncated: jobs.length === SUMMARY_MAX_JOBS,
+      open_draft: shape(draft),
+      last_closed: lastClosed && {
+        ...shape(lastClosed),
+        collected: Number(lastClosed.collected_amount) || 0,
+        gap: settlementGap(lastClosed.totals?.cash_to_collect, lastClosed.collected_amount) || 0,
+        closed_at: lastClosed.closed_at || null,
+      },
+      closed_count: closed.length,
+      received_total: roundMoney(
+        closed.reduce((sum, row) => sum + (Number(row.collected_amount) || 0), 0)
+      ),
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to load the technician's cash summary", error: err.message });
+  }
+}
+
 async function createSettlement(req, res) {
   try {
     const body = req.body && typeof req.body === "object" ? req.body : {};
@@ -894,6 +1056,7 @@ async function listJobCandidates(req, res) {
 module.exports = {
   listSettlements,
   getNextSettlementDefaults,
+  getTechnicianCashSummary,
   createSettlement,
   getSettlement,
   updateSettlement,

@@ -240,6 +240,16 @@ function SettlementSummary({ totals, collected }) {
         <span>Cash to collect</span>
         <strong>QAR {formatMoney(totals.cash_to_collect)}</strong>
         {totals.cash_to_collect < 0 && <small>Negative: the company owes the technician.</small>}
+        {gap === null ? (
+          <small>Nothing received yet. You enter the cash received when you close.</small>
+        ) : (
+          <small className={`settlement-received${gap < 0 ? " short" : gap > 0 ? " over" : ""}`}>
+            Received QAR {formatMoney(collected)}
+            {gap < 0 ? ` · QAR ${formatMoney(-gap)} short` : ""}
+            {gap > 0 ? ` · QAR ${formatMoney(gap)} over` : ""}
+            {gap === 0 ? " · balanced" : ""}
+          </small>
+        )}
       </div>
 
       <h3>Battery stock</h3>

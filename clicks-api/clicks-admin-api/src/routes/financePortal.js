@@ -34,6 +34,11 @@ router.get("/technicians", authenticateFinance, financePortalController.listTech
 router.get("/settlements", authenticateFinance, financeSettlementController.listSettlements);
 router.post("/settlements", authenticateFinance, financeSettlementController.createSettlement);
 router.get("/settlements/next", authenticateFinance, financeSettlementController.getNextSettlementDefaults);
+router.get(
+  "/settlements/technician-summary",
+  authenticateFinance,
+  financeSettlementController.getTechnicianCashSummary
+);
 router.get("/settlements/:id", authenticateFinance, financeSettlementController.getSettlement);
 router.patch("/settlements/:id", authenticateFinance, financeSettlementController.updateSettlement);
 router.delete("/settlements/:id", authenticateFinance, financeSettlementController.deleteSettlement);
