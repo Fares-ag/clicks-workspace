@@ -49,13 +49,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class ShotScreen {
-  const ShotScreen(this.name, this.build, {this.after});
+  const ShotScreen(this.name, this.build, {this.after, this.pushed = false});
 
   final String name;
   final Widget Function(BuildContext context) build;
 
   /// Something to do once the screen is up (switch tab, open a sheet).
   final Future<void> Function(WidgetTester tester)? after;
+
+  /// True for a screen the app opens on top of another one, so its header
+  /// shows the back arrow as it does in the app.
+  final bool pushed;
 }
 
 const _phone = '+974 5512 3456';
@@ -378,6 +382,7 @@ final List<ShotScreen> screens = [
   ShotScreen(
     'notifications_list',
     (_) => const NotificationsScreen(),
+    pushed: true,
     after: (tester) async {
       await tester.pump(const Duration(milliseconds: 300));
       final context = tester.element(find.byType(Scaffold).first);
@@ -390,6 +395,7 @@ final List<ShotScreen> screens = [
   ShotScreen(
     'sheet_receipt',
     (_) => ActivityDetailsPage(job: _job('completed')),
+    pushed: true,
     after: (tester) async {
       await tester.tap(find.text('activity_details.view_receipt'.tr()));
       await tester.pump(const Duration(milliseconds: 800));

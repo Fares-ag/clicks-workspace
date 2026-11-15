@@ -156,7 +156,22 @@ Widget host(Locale locale, ValueNotifier<ShotScreen?> current) {
                       : child!,
                   home: screen == null
                       ? const Scaffold(body: SizedBox())
-                      : Builder(builder: screen.build),
+                      : screen.pushed
+                          ? null
+                          : Builder(builder: screen.build),
+                  // A screen the app pushes gets a route underneath it, so
+                  // its header draws the back arrow.
+                  onGenerateRoute: screen != null && screen.pushed
+                      ? (_) => MaterialPageRoute<void>(builder: screen.build)
+                      : null,
+                  onGenerateInitialRoutes: screen != null && screen.pushed
+                      ? (_) => [
+                            MaterialPageRoute<void>(
+                              builder: (_) => const SizedBox(),
+                            ),
+                            MaterialPageRoute<void>(builder: screen.build),
+                          ]
+                      : null,
                 ),
               );
             },
