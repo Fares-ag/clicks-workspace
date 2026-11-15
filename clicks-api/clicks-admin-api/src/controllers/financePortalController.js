@@ -2,7 +2,12 @@ const { generateAccessToken, comparePassword } = require("../utils/authUtils");
 const FinanceUser = require("../models/FinanceUser");
 const Job = require("../models/Job");
 const Technician = require("../models/Technician");
-const { RepairProcedure, FinanceAuditLog, Vendor } = require("../../../clicks-shared/models");
+const {
+  RepairProcedure,
+  FinanceAuditLog,
+  Vendor,
+  VendorPurchase,
+} = require("../../../clicks-shared/models");
 const TechnicianSettlement = require("../../../clicks-shared/models/TechnicianSettlement");
 const { computeFinancePreview } = require("../../../clicks-shared/utils/financeJobPreview");
 const {
@@ -142,7 +147,8 @@ function parseExtraCostRows(rows) {
     // still matters even when the vendor link is stale.
     const vendorId = row?.vendor_id ? objectId(row.vendor_id) : null;
     if (!label && !amount && !vendorId) continue;
-    parsed.push({ label, amount, vendor_id: vendorId });
+    const receiptRef = str(row?.receipt_ref ?? row?.receiptRef, { maxLength: 120 }).trim();
+    parsed.push({ label, amount, vendor_id: vendorId, receipt_ref: receiptRef });
   }
   return { rows: parsed };
 }
@@ -170,6 +176,7 @@ async function decorateExtraCostsWithVendors(rows) {
     label: row.label ?? "",
     amount: Number(row.amount) || 0,
     vendor_id: row.vendor_id ?? null,
+    receipt_ref: row.receipt_ref || "",
     vendor: null,
   }));
 
@@ -185,11 +192,15 @@ async function decorateExtraCostsWithVendors(rows) {
   }));
 }
 
-/** Distinct vendor names referenced by a job's extra cost rows. */
-function vendorNamesForJob(job, namesById) {
+/** Distinct vendor names on a job: its "other cost" rows and its purchases. */
+function vendorNamesForJob(job, namesById, purchaseVendorIds = []) {
   const seen = new Set();
   for (const row of job.finance_extra_costs || []) {
     const name = row.vendor_id ? namesById.get(String(row.vendor_id)) : null;
+    if (name) seen.add(name);
+  }
+  for (const id of purchaseVendorIds || []) {
+    const name = namesById.get(String(id));
     if (name) seen.add(name);
   }
   return [...seen].join("; ");
@@ -323,6 +334,32 @@ async function dashboard(req, res) {
             totalNetProfit: { $sum: { $ifNull: ["$finance_net_profit", 0] } },
             totalRevenue: { $sum: { $ifNull: ["$finance_revenue", 0] } },
             totalCost: { $sum: { $ifNull: ["$finance_cost_total", 0] } },
+            refunded: { $sum: { $ifNull: ["$refunded_amount", 0] } },
+            // The part of a waived job's price that nobody paid.
+            waived: {
+              $sum: {
+                $cond: [
+                  { $eq: ["$payment_method", "waived"] },
+                  {
+                    $max: [
+                      {
+                        $subtract: [
+                          { $ifNull: ["$finance_revenue", 0] },
+                          {
+                            $add: [
+                              { $ifNull: ["$refunded_amount", 0] },
+                              { $ifNull: ["$paid_amount", 0] },
+                            ],
+                          },
+                        ],
+                      },
+                      0,
+                    ],
+                  },
+                  0,
+                ],
+              },
+            },
           },
         },
       ]),
@@ -350,15 +387,21 @@ async function dashboard(req, res) {
 
     const auditRate =
       totalCompleted > 0 ? Math.round((audited / totalCompleted) * 100) : 0;
+    // Refunds and waived amounts come off revenue and profit, as everywhere else.
+    const totalRefunded = roundMoney(totals.refunded);
+    const totalWaived = roundMoney(totals.waived);
+    const adjustments = totalRefunded + totalWaived;
 
     res.json({
       totalCompleted,
       pendingAudit,
       audited,
       auditRate,
-      totalNetProfit: totals.totalNetProfit,
-      totalRevenue: totals.totalRevenue,
+      totalNetProfit: roundMoney(totals.totalNetProfit - adjustments),
+      totalRevenue: roundMoney(totals.totalRevenue - adjustments),
       totalCost: totals.totalCost,
+      totalRefunded,
+      totalWaived,
       pendingAuditList,
       recentlyAudited,
     });
@@ -469,10 +512,31 @@ function roundMoney(value) {
 }
 
 /**
+ * Money that was priced but did not stay with the company: refunds, and the
+ * uncollected part of a job that was waived. Taken off revenue and profit
+ * wherever the portal shows them. The audited snapshot itself stays as it
+ * was signed off, so a refund made after the audit still counts.
+ */
+function revenueAdjustments(job, grossRevenue) {
+  const gross = Math.max(Number(grossRevenue) || 0, 0);
+  const refunded = Math.min(Math.max(Number(job?.refunded_amount) || 0, 0), gross);
+  const waived =
+    job?.payment_method === "waived"
+      ? Math.max(gross - refunded - (Number(job?.paid_amount) || 0), 0)
+      : 0;
+  return {
+    refunded: roundMoney(refunded),
+    waived: roundMoney(waived),
+    total: roundMoney(refunded + waived),
+  };
+}
+
+/**
  * Revenue, cost and net profit per job: the audited snapshot when there is
- * one, otherwise what the job's lines add up to right now. `liveRevenue` is
- * always today's figure, so a price edited after the audit can be spotted.
- * @returns {Promise<Map<string, { audited: boolean, revenue: number, cost: number, net: number, liveRevenue: number }>>}
+ * one, otherwise what the job's lines add up to right now, with refunds and
+ * waived amounts taken off. `gross` is the price before those; `liveRevenue`
+ * is always today's price, so one edited after the audit can be spotted.
+ * @returns {Promise<Map<string, { audited: boolean, gross: number, refunded: number, waived: number, revenue: number, cost: number, net: number, liveRevenue: number }>>}
  */
 async function moneyForJobs(jobs) {
   const ids = jobs.map((job) => job._id);
@@ -493,11 +557,16 @@ async function moneyForJobs(jobs) {
     const audited = job.finance_status === "audited";
     const pick = (snapshot, liveValue) =>
       roundMoney(audited && snapshot != null ? snapshot : liveValue);
+    const gross = pick(job.finance_revenue, live.revenue);
+    const adjustments = revenueAdjustments(job, gross);
     out.set(key, {
       audited,
-      revenue: pick(job.finance_revenue, live.revenue),
+      gross,
+      refunded: adjustments.refunded,
+      waived: adjustments.waived,
+      revenue: roundMoney(gross - adjustments.total),
       cost: pick(job.finance_cost_total, live.costTotal),
-      net: pick(job.finance_net_profit, live.netProfit),
+      net: roundMoney(pick(job.finance_net_profit, live.netProfit) - adjustments.total),
       liveRevenue: roundMoney(live.revenue),
     });
   }
@@ -549,9 +618,36 @@ function jobAttentionFlags(job, money) {
 async function resolveJobsQuery(rawQuery) {
   const built = buildJobsFilter(rawQuery);
   if (built.error) return built;
-  if (str(rawQuery?.attention).trim() !== "true") return built;
+  const resolved = await widenVendorFilter(built.query);
+  if (str(rawQuery?.attention).trim() !== "true") return { query: resolved };
+  return { query: await narrowToAttention(resolved) };
+}
 
-  const candidates = await Job.find(built.query)
+const EXTRA_COST_VENDOR = "finance_extra_costs.vendor_id";
+
+/**
+ * A vendor can be on a job two ways: on one of its "other cost" rows, or on
+ * a purchase recorded against it. The vendor filter has to find both.
+ */
+async function widenVendorFilter(query) {
+  const vendorId = query[EXTRA_COST_VENDOR];
+  if (!vendorId) return query;
+  const purchaseJobIds = await VendorPurchase.distinct("job_id", {
+    vendor_id: vendorId,
+    is_void: false,
+  });
+  const { [EXTRA_COST_VENDOR]: _onExtraCosts, ...rest } = query;
+  return {
+    ...rest,
+    $and: [
+      ...(rest.$and || []),
+      { $or: [{ [EXTRA_COST_VENDOR]: vendorId }, { _id: { $in: purchaseJobIds } }] },
+    ],
+  };
+}
+
+async function narrowToAttention(query) {
+  const candidates = await Job.find(query)
     .select(JOB_MONEY_FIELDS)
     .sort({ completed_at: -1, createdAt: -1 })
     .limit(SCAN_MAX_ROWS)
@@ -560,7 +656,7 @@ async function resolveJobsQuery(rawQuery) {
   const flagged = candidates
     .filter((job) => jobAttentionFlags(job, money.get(String(job._id))).length > 0)
     .map((job) => job._id);
-  return { query: { ...built.query, _id: { $in: flagged } } };
+  return { ...query, $and: [...(query.$and || []), { _id: { $in: flagged } }] };
 }
 
 async function settlementsByJob(jobIds) {
@@ -610,7 +706,14 @@ async function listJobs(req, res) {
       const figures = money.get(String(job._id));
       return {
         ...job,
-        finance_money: { revenue: figures.revenue, cost: figures.cost, net: figures.net },
+        finance_money: {
+          revenue: figures.revenue,
+          cost: figures.cost,
+          net: figures.net,
+          gross: figures.gross,
+          refunded: figures.refunded,
+          waived: figures.waived,
+        },
         attention: jobAttentionFlags(job, figures),
         settlement: settlements.get(String(job._id)) || null,
       };
@@ -638,10 +741,21 @@ async function jobsSummary(req, res) {
     ]);
     const money = await moneyForJobs(jobs);
 
-    const totals = { revenue: 0, cost: 0, net: 0, audited: 0, pending: 0, attention: 0 };
+    const totals = {
+      revenue: 0,
+      cost: 0,
+      net: 0,
+      refunded: 0,
+      waived: 0,
+      audited: 0,
+      pending: 0,
+      attention: 0,
+    };
     const flagCounts = {};
     for (const job of jobs) {
       const figures = money.get(String(job._id));
+      totals.refunded += figures.refunded;
+      totals.waived += figures.waived;
       totals.revenue += figures.revenue;
       totals.cost += figures.cost;
       totals.net += figures.net;
@@ -659,6 +773,9 @@ async function jobsSummary(req, res) {
       revenue: roundMoney(totals.revenue),
       cost: roundMoney(totals.cost),
       net: roundMoney(totals.net),
+      // Already taken off revenue and net above; shown so the reader knows why.
+      refunded: roundMoney(totals.refunded),
+      waived: roundMoney(totals.waived),
       audited: totals.audited,
       pending: totals.pending,
       attention: totals.attention,
@@ -720,12 +837,17 @@ const CSV_COLUMNS = [
   "Audited",
   "Re-audited Count",
   "Vendors",
+  // Added at the end so the columns people already read keep their place.
+  "Refunded",
+  "Waived",
+  "Net Profit After Refunds",
 ];
 
 const CSV_JOB_FIELDS =
   "job_reference clientName clientMobileNumber legacyTechnicianName payment_method finance_status " +
   "finance_revenue finance_cost_total finance_net_profit finance_reaudit_count " +
-  "finance_extra_costs completed_at createdAt price dateTime assignedTechnician";
+  "finance_extra_costs completed_at createdAt price dateTime assignedTechnician " +
+  "distance_km membership refunded_amount paid_amount";
 
 /** RFC 4180 quoting: wrap on comma/quote/newline, double any inner quote. */
 function csvQuote(value) {
@@ -809,19 +931,32 @@ async function exportJobsCsv(req, res) {
       .limit(CSV_MAX_ROWS)
       .lean();
 
+    const jobIds = jobs.map((job) => job._id);
+    // Vendors a job bought from, whether on a purchase or an "other cost" row.
+    const purchaseVendorRows = jobIds.length
+      ? await VendorPurchase.aggregate([
+          { $match: { job_id: { $in: jobIds }, is_void: false } },
+          { $group: { _id: "$job_id", vendors: { $addToSet: "$vendor_id" } } },
+        ])
+      : [];
+    const purchaseVendorsByJob = new Map(
+      purchaseVendorRows.map((row) => [String(row._id), row.vendors.filter(Boolean)])
+    );
+
     const [repairTotals, vendors, purchaseTotals] = await Promise.all([
-      summariseRepairTotals(jobs.map((job) => job._id)),
+      summariseRepairTotals(jobIds),
       (async () => {
         const ids = new Set();
         for (const job of jobs) {
           for (const row of job.finance_extra_costs || []) {
             if (row.vendor_id) ids.add(String(row.vendor_id));
           }
+          for (const id of purchaseVendorsByJob.get(String(job._id)) || []) ids.add(String(id));
         }
         if (!ids.size) return [];
         return Vendor.find({ _id: { $in: [...ids] } }).select("name").lean();
       })(),
-      summarisePurchaseTotals(jobs.map((job) => job._id)),
+      summarisePurchaseTotals(jobIds),
     ]);
 
     const vendorNamesById = new Map(vendors.map((vendor) => [String(vendor._id), vendor.name]));
@@ -844,6 +979,7 @@ async function exportJobsCsv(req, res) {
         audited && job.finance_cost_total != null ? job.finance_cost_total : preview.costTotal;
       const netProfit =
         audited && job.finance_net_profit != null ? job.finance_net_profit : preview.netProfit;
+      const adjustments = revenueAdjustments(job, revenue);
 
       lines.push(
         [
@@ -859,7 +995,12 @@ async function exportJobsCsv(req, res) {
           csvNumberCell(csvMoney(netProfit)),
           csvCell(audited ? "Yes" : "No"),
           csvNumberCell(Number(job.finance_reaudit_count) || 0),
-          csvCell(vendorNamesForJob(job, vendorNamesById)),
+          csvCell(
+            vendorNamesForJob(job, vendorNamesById, purchaseVendorsByJob.get(String(job._id)))
+          ),
+          csvNumberCell(csvMoney(adjustments.refunded)),
+          csvNumberCell(csvMoney(adjustments.waived)),
+          csvNumberCell(csvMoney(netProfit - adjustments.total)),
         ].join(",")
       );
     }
@@ -930,6 +1071,8 @@ async function getJob(req, res) {
         revenue: preview.revenue,
         costTotal: preview.costTotal,
         netProfit: preview.netProfit,
+        // Refunds and waived amounts to take off the revenue and the profit.
+        adjustments: revenueAdjustments(job, preview.revenue),
         extraCosts,
         purchases,
         purchaseTotal: preview.purchaseTotal,

@@ -809,3 +809,17 @@ select.jobs-filter-input {
   font-weight: 600;
   color: #b42318;
 }
+
+.job-money-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.job-money-note {
+  font-family: var(--font-main);
+  font-size: 11px;
+  line-height: 14px;
+  color: #b54708;
+  white-space: nowrap;
+}

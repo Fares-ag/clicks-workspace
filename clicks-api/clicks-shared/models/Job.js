@@ -277,6 +277,8 @@ const JobSchema = new mongoose.Schema(
           ref: "Vendor",
           default: null,
         },
+        // Invoice / receipt number for a cost with no vendor record.
+        receipt_ref: { type: String, default: "" },
       },
     ],
     finance_notes: { type: String, default: "", maxlength: 2000 },

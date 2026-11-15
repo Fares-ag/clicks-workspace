@@ -108,9 +108,16 @@ describe("Finance jobs list: money, warnings, totals", () => {
     expect(res.status).toBe(200);
     const byId = Object.fromEntries(res.body.jobs.map((row) => [String(row._id), row]));
 
-    expect(byId[String(clean._id)].finance_money).toEqual({ revenue: 300, cost: 150, net: 150 });
+    expect(byId[String(clean._id)].finance_money).toEqual({
+      revenue: 300,
+      cost: 150,
+      net: 150,
+      gross: 300,
+      refunded: 0,
+      waived: 0,
+    });
     expect(byId[String(clean._id)].attention).toEqual([]);
-    expect(byId[String(unpaid._id)].finance_money).toEqual({ revenue: 200, cost: 0, net: 200 });
+    expect(byId[String(unpaid._id)].finance_money).toMatchObject({ revenue: 200, cost: 0, net: 200 });
     expect(byId[String(unpaid._id)].attention).toEqual(["no_payment_method", "unpaid"]);
   });
 
@@ -433,6 +440,121 @@ describe("Technician cash summary", () => {
     expect(fresh.body.window.basis).toBe("last_30_days");
     expect(fresh.body.last_closed).toBeNull();
     expect(fresh.body.received_total).toBe(0);
+  });
+});
+
+describe("Profit is what stayed with the company", () => {
+  test("refunds and waived amounts come off revenue and net profit, before and after audit", async () => {
+    const vendor = await Vendor.create({ name: "Parts Co" });
+
+    // 400 charged, a part bought for 120, then 100 refunded.
+    const refunded = await paidCashJob(400);
+    const saved = await patch(`/api/finance/jobs/${refunded._id}/finance`, {
+      purchases: [{ description: "Part", vendor_id: String(vendor._id), quantity: 1, unit_cost: 120 }],
+    });
+    expect(saved.status).toBe(200);
+    await Job.updateOne(
+      { _id: refunded._id },
+      { $set: { refunded_amount: 100, payment_status: "partially_refunded" } }
+    );
+
+    // 300 priced, nothing collected by decision, 50 of costs.
+    const waived = await seedCompletedJob({ price: 300 });
+    await Job.updateOne(
+      { _id: waived._id },
+      { $set: { payment_method: "waived", payment_status: "paid", paid_amount: 0 } }
+    );
+    expect(
+      (await patch(`/api/finance/jobs/${waived._id}/finance`, { extraCosts: [{ label: "Fuel", amount: 50 }] }))
+        .status
+    ).toBe(200);
+
+    // Audited at 500 with no costs, refunded 200 afterwards.
+    const lateRefund = await paidCashJob(500);
+    expect((await post(`/api/finance/jobs/${lateRefund._id}/audit`, {})).status).toBe(200);
+    await Job.updateOne({ _id: lateRefund._id }, { $set: { refunded_amount: 200 } });
+
+    const list = await get("/api/finance/jobs?limit=50");
+    const money = Object.fromEntries(list.body.jobs.map((row) => [String(row._id), row.finance_money]));
+    expect(money[String(refunded._id)]).toEqual({
+      revenue: 300, cost: 120, net: 180, gross: 400, refunded: 100, waived: 0,
+    });
+    expect(money[String(waived._id)]).toEqual({
+      revenue: 0, cost: 50, net: -50, gross: 300, refunded: 0, waived: 300,
+    });
+    // The signed-off snapshot is untouched; the refund is taken off on top of it.
+    expect(money[String(lateRefund._id)]).toEqual({
+      revenue: 300, cost: 0, net: 300, gross: 500, refunded: 200, waived: 0,
+    });
+    const snapshot = await Job.findById(lateRefund._id).lean();
+    expect(snapshot.finance_revenue).toBe(500);
+    expect(snapshot.finance_net_profit).toBe(500);
+
+    const summary = await get("/api/finance/jobs/summary");
+    expect(summary.body).toMatchObject({
+      count: 3,
+      revenue: 600,
+      cost: 170,
+      net: 430,
+      refunded: 300,
+      waived: 300,
+    });
+
+    const detail = await get(`/api/finance/jobs/${refunded._id}`);
+    expect(detail.body.finance.revenue).toBe(400);
+    expect(detail.body.finance.adjustments).toEqual({ refunded: 100, waived: 0, total: 100 });
+
+    // The dashboard counts audited jobs only: 500 audited, 200 refunded.
+    const dashboard = await get("/api/finance/dashboard");
+    expect(dashboard.body).toMatchObject({
+      totalRevenue: 300,
+      totalNetProfit: 300,
+      totalRefunded: 200,
+      totalWaived: 0,
+    });
+
+    const csv = await get("/api/finance/jobs/export.csv");
+    expect(csv.status).toBe(200);
+    const [header, ...rows] = csv.text.trim().split("\r\n");
+    expect(header.endsWith("Vendors,Refunded,Waived,Net Profit After Refunds")).toBe(true);
+    // The columns people already read still show the price before the refund.
+    const refundedRow = rows.find((row) => row.includes(",400.00,120.00,280.00,"));
+    expect(refundedRow).toBeDefined();
+    expect(refundedRow.endsWith("Parts Co,100.00,0.00,180.00")).toBe(true);
+  });
+
+  test("the vendor filter finds jobs by a purchase as well as by an other-cost row", async () => {
+    const vendor = await Vendor.create({ name: "Doha Batteries" });
+    const other = await Vendor.create({ name: "Another" });
+
+    const byPurchase = await paidCashJob(300);
+    await patch(`/api/finance/jobs/${byPurchase._id}/finance`, {
+      purchases: [{ description: "Battery", vendor_id: String(vendor._id), quantity: 1, unit_cost: 240 }],
+    });
+    const byOtherCost = await paidCashJob(200);
+    await patch(`/api/finance/jobs/${byOtherCost._id}/finance`, {
+      extraCosts: [{ label: "Delivery", amount: 20, vendor_id: String(vendor._id), receipt_ref: "INV-77" }],
+    });
+    const unrelated = await paidCashJob(100);
+    await patch(`/api/finance/jobs/${unrelated._id}/finance`, {
+      purchases: [{ description: "Tyre", vendor_id: String(other._id), quantity: 1, unit_cost: 90 }],
+    });
+
+    const res = await get(`/api/finance/jobs?vendor_id=${vendor._id}&limit=50`);
+    expect(res.status).toBe(200);
+    const found = res.body.jobs.map((row) => String(row._id)).sort();
+    expect(found).toEqual([String(byPurchase._id), String(byOtherCost._id)].sort());
+
+    const summary = await get(`/api/finance/jobs/summary?vendor_id=${vendor._id}`);
+    expect(summary.body).toMatchObject({ count: 2, revenue: 500, cost: 260 });
+
+    // A cost with no purchase record keeps its receipt number.
+    const detail = await get(`/api/finance/jobs/${byOtherCost._id}`);
+    expect(detail.body.finance.extraCosts[0]).toMatchObject({
+      label: "Delivery",
+      amount: 20,
+      receipt_ref: "INV-77",
+    });
   });
 });
 

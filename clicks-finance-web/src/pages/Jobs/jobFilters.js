@@ -43,7 +43,7 @@ export const ATTENTION_LABELS = {
   },
   refunded: {
     short: "Refunded",
-    detail: "Money was refunded on this job. Revenue and net profit are shown before the refund.",
+    detail: "Money was refunded on this job. The refund is taken off its revenue and net profit.",
   },
   price_changed: {
     short: "Price changed after audit",

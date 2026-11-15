@@ -295,11 +295,27 @@ function Jobs() {
       },
     },
     {
-      title: "Price",
+      title: "Revenue",
       key: "revenue",
       width: "8%",
       align: "right",
-      render: (row) => moneyCell(row.finance_money?.revenue),
+      render: (row) => {
+        const money = row.finance_money || {};
+        const off = (money.refunded || 0) + (money.waived || 0);
+        return (
+          <span className="job-money-stack">
+            {moneyCell(money.revenue)}
+            {off > 0 ? (
+              <span
+                className="job-money-note"
+                title={`QAR ${formatMoney(money.gross)} charged`}
+              >
+                {money.waived ? "waived" : `−${formatMoney(off)} refund`}
+              </span>
+            ) : null}
+          </span>
+        );
+      },
     },
     {
       title: "Cost",
@@ -369,7 +385,15 @@ function Jobs() {
               : ""
           }
         />
-        <SummaryTile label="Price (QAR)" value={summary ? formatMoney(summary.revenue) : "—"} />
+        <SummaryTile
+          label="Revenue (QAR)"
+          value={summary ? formatMoney(summary.revenue) : "—"}
+          sub={
+            summary && summary.refunded + summary.waived > 0
+              ? `after ${formatMoney(summary.refunded + summary.waived)} refunded or waived`
+              : ""
+          }
+        />
         <SummaryTile label="Cost (QAR)" value={summary ? formatMoney(summary.cost) : "—"} />
         <SummaryTile
           label="Net profit (QAR)"

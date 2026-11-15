@@ -67,6 +67,28 @@ function vendorIdOf(value) {
   return String(value._id || "");
 }
 
+let costKeySeq = 0;
+const nextCostKey = () => `cost-${(costKeySeq += 1)}`;
+
+const blankCost = () => ({
+  key: nextCostKey(),
+  _id: "",
+  description: "",
+  vendor_id: "",
+  sku: "",
+  quantity: 1,
+  unit_cost: "",
+  receipt_ref: "",
+  notes: "",
+});
+
+// A row counts once something was typed in it; quantity alone (it starts at
+// 1) does not.
+const filledCosts = (rows) =>
+  rows.filter(
+    (r) => r._id || r.description.trim() || r.vendor_id || Number(r.unit_cost) > 0 || r.receipt_ref
+  );
+
 function JobDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -79,10 +101,10 @@ function JobDetail() {
   const [reauditJob, { isLoading: reauditing }] = useReauditJobMutation();
 
   const [repairCosts, setRepairCosts] = useState([]);
-  // Both lists start empty: a row appears only when the auditor adds one, so
-  // nothing half-filled is ever sent to the server.
-  const [extraCosts, setExtraCosts] = useState([]);
-  const [purchases, setPurchases] = useState([]);
+  // One list for everything this job cost beyond the technician's own lines.
+  // It starts empty: a row appears only when the auditor adds one, so nothing
+  // half-filled is ever sent to the server.
+  const [costs, setCosts] = useState([]);
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
   // An audited job stays read-only until the auditor explicitly starts a
@@ -131,29 +153,32 @@ function JobDetail() {
         cost: r.cost ?? 0,
       }))
     );
-    setExtraCosts(
-      payload.finance?.extraCosts?.length
-        ? payload.finance.extraCosts.map((r) => ({
-            label: r.label || "",
-            amount: r.amount ?? 0,
-            vendor_id: vendorIdOf(r.vendor_id || r.vendor),
-          }))
-        : []
-    );
-    setPurchases(
-      payload.finance?.purchases?.length
-        ? payload.finance.purchases.map((row) => ({
-            _id: row._id || "",
-            description: row.description || "",
-            vendor_id: vendorIdOf(row.vendor_id || row.vendor),
-            sku: row.sku || "",
-            quantity: row.quantity ?? 1,
-            unit_cost: row.unit_cost ?? 0,
-            receipt_ref: row.receipt_ref || "",
-            notes: row.notes || "",
-          }))
-        : []
-    );
+    // Stored two ways (a cost with a vendor is a purchase in the ledger, one
+    // without is a plain cost on the job) but shown and edited as one list.
+    setCosts([
+      ...(payload.finance?.purchases || []).map((row) => ({
+        key: nextCostKey(),
+        _id: row._id || "",
+        description: row.description || "",
+        vendor_id: vendorIdOf(row.vendor_id || row.vendor),
+        sku: row.sku || "",
+        quantity: row.quantity ?? 1,
+        unit_cost: row.unit_cost ?? 0,
+        receipt_ref: row.receipt_ref || "",
+        notes: row.notes || "",
+      })),
+      ...(payload.finance?.extraCosts || []).map((row) => ({
+        key: nextCostKey(),
+        _id: "",
+        description: row.label || "",
+        vendor_id: vendorIdOf(row.vendor_id || row.vendor),
+        sku: "",
+        quantity: 1,
+        unit_cost: row.amount ?? 0,
+        receipt_ref: row.receipt_ref || "",
+        notes: "",
+      })),
+    ]);
     setNotes(payload.finance?.notes || "");
   }, []);
 
@@ -225,52 +250,58 @@ function JobDetail() {
       (sum, r) => sum + (Number(r.cost) || 0) * (Number(r.qty) || 1),
       0
     );
-    const extraTotal = extraCosts.reduce(
-      (sum, r) => sum + (Number(r.amount) || 0),
+    const otherTotal = costs.reduce(
+      (sum, r) => sum + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
       0
     );
-    const purchaseTotal = purchases.reduce(
-      (sum, r) =>
-        sum + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
-      0
-    );
-    const revenue = finance?.revenue ?? 0;
-    const costTotal = repairTotal + extraTotal + purchaseTotal;
+    const price = finance?.revenue ?? 0;
+    // Refunds, and the unpaid part of a waived job, did not stay with the
+    // company: they come off the revenue and so off the profit.
+    const refunded = finance?.adjustments?.refunded || 0;
+    const waived = finance?.adjustments?.waived || 0;
+    const revenue = price - refunded - waived;
+    const costTotal = repairTotal + otherTotal;
     return {
+      price,
+      refunded,
+      waived,
       revenue,
       costTotal,
       netProfit: revenue - costTotal,
-      purchaseTotal,
     };
-  }, [repairCosts, extraCosts, purchases, finance?.revenue]);
+  }, [repairCosts, costs, finance?.revenue, finance?.adjustments]);
 
   const buildPayload = () => ({
     repairCosts: repairCosts.map((r) => ({ id: r.id, cost: r.cost })),
-    extraCosts: extraCosts
-      // Mirror the server's own emptiness rule (a row is dropped only when it
-      // has no label, no amount AND no vendor) so a vendor-only row survives.
-      .filter((r) => r.label || r.amount || r.vendor_id)
-      .map((r) => ({
-        label: r.label,
-        amount: r.amount,
-        vendor_id: r.vendor_id || null,
-      })),
-    purchases: purchases
-      // A row counts once something was typed in it; quantity alone (it
-      // starts at 1) does not.
-      .filter((r) => r._id || r.description || r.vendor_id || Number(r.unit_cost) > 0 || r.receipt_ref)
+    // A row with a vendor goes to the purchase ledger; one without is kept as
+    // a plain cost on the job. The auditor never has to choose between them.
+    purchases: filledCosts(costs)
+      .filter((r) => r.vendor_id)
       .map((r) => ({
         ...(r._id ? { _id: r._id } : {}),
-        description: r.description,
-        vendor_id: r.vendor_id || null,
+        description: r.description.trim() || "Other cost",
+        vendor_id: r.vendor_id,
         sku: r.sku || "",
-        quantity: Number(r.quantity) || 0,
+        quantity: Number(r.quantity) || 1,
         unit_cost: Number(r.unit_cost) || 0,
         receipt_ref: r.receipt_ref || "",
         notes: r.notes || "",
       })),
+    extraCosts: filledCosts(costs)
+      .filter((r) => !r.vendor_id)
+      .map((r) => ({
+        label: r.description.trim(),
+        amount: Math.round((Number(r.quantity) || 0) * (Number(r.unit_cost) || 0) * 100) / 100,
+        vendor_id: null,
+        receipt_ref: r.receipt_ref || "",
+      })),
     notes,
   });
+
+  const updateCost = (key, changes) => {
+    markEdited();
+    setCosts((rows) => rows.map((row) => (row.key === key ? { ...row, ...changes } : row)));
+  };
 
   const handleSave = async () => {
     setMessage("");
@@ -494,8 +525,17 @@ function JobDetail() {
           <h2>Finance</h2>
           <div className="job-detail-summary-row">
             <div>
-              <span className="job-detail-summary-label">Price charged</span>
+              <span className="job-detail-summary-label">
+                {preview.refunded || preview.waived ? "Revenue kept" : "Price charged"}
+              </span>
               <strong>QAR {formatMoney(preview.revenue)}</strong>
+              {preview.refunded || preview.waived ? (
+                <span className="job-detail-summary-sub">
+                  QAR {formatMoney(preview.price)} charged
+                  {preview.refunded ? ` − ${formatMoney(preview.refunded)} refunded` : ""}
+                  {preview.waived ? ` − ${formatMoney(preview.waived)} waived` : ""}
+                </span>
+              ) : null}
             </div>
             <div>
               <span className="job-detail-summary-label">Costs</span>
@@ -576,44 +616,42 @@ function JobDetail() {
             </table>
           </div>
 
-          <h3>Bought from a vendor for this job</h3>
+          <h3>Other costs for this job</h3>
           <p className="job-detail-section-hint">
-            Parts or supplies bought from a supplier. Leave empty if nothing was bought.
+            Anything else this job cost: a part bought from a supplier, a garage invoice, fuel, a
+            toll. Pick the vendor if there is one; leave it empty if not.
           </p>
-          {locked && purchases.length === 0 ? (
-            <p className="job-detail-empty">Nothing recorded.</p>
+          {costs.length === 0 ? (
+            <p className="job-detail-empty">
+              {locked ? "Nothing recorded." : "No other costs yet."}
+            </p>
           ) : null}
-          <div className="job-detail-table-wrap" hidden={purchases.length === 0}>
+          <div className="job-detail-table-wrap" hidden={costs.length === 0}>
             <table className="job-detail-table job-detail-purchase-table">
               <thead>
                 <tr>
-                  <th>Description</th>
+                  <th>What</th>
                   <th>Vendor</th>
                   <th>Qty</th>
-                  <th>Unit cost</th>
+                  <th>Cost (each)</th>
                   <th>Total</th>
                   <th>Receipt</th>
                   {!locked ? <th /> : null}
                 </tr>
               </thead>
               <tbody>
-                {purchases.map((row, idx) => {
-                  const lineTotal =
-                    (Number(row.quantity) || 0) * (Number(row.unit_cost) || 0);
+                {costs.map((row) => {
+                  const lineTotal = (Number(row.quantity) || 0) * (Number(row.unit_cost) || 0);
                   return (
-                    <tr key={row._id || `purchase-${idx}`}>
+                    <tr key={row.key}>
                       <td>
                         <input
                           type="text"
-                          placeholder="Part / item"
+                          placeholder="Battery, garage invoice, fuel…"
+                          aria-label="What the cost was"
                           value={row.description}
                           disabled={locked}
-                          onChange={(e) => {
-                            markEdited();
-                            const next = [...purchases];
-                            next[idx] = { ...row, description: e.target.value };
-                            setPurchases(next);
-                          }}
+                          onChange={(e) => updateCost(row.key, { description: e.target.value })}
                         />
                       </td>
                       <td>
@@ -621,19 +659,12 @@ function JobDetail() {
                           value={row.vendor_id || ""}
                           disabled={locked}
                           aria-label="Vendor"
-                          onChange={(e) => {
-                            markEdited();
-                            const next = [...purchases];
-                            next[idx] = { ...row, vendor_id: e.target.value };
-                            setPurchases(next);
-                          }}
+                          onChange={(e) => updateCost(row.key, { vendor_id: e.target.value })}
                         >
-                          <option value="">Select…</option>
+                          <option value="">No vendor</option>
                           {vendorOptions.map((vendor) => (
                             <option key={vendor._id} value={vendor._id}>
-                              {vendor.isActive === false
-                                ? `${vendor.name} (inactive)`
-                                : vendor.name}
+                              {vendor.isActive === false ? `${vendor.name} (inactive)` : vendor.name}
                             </option>
                           ))}
                         </select>
@@ -643,14 +674,10 @@ function JobDetail() {
                           type="number"
                           min="0.01"
                           step="any"
+                          aria-label="Quantity"
                           value={row.quantity}
                           disabled={locked}
-                          onChange={(e) => {
-                            markEdited();
-                            const next = [...purchases];
-                            next[idx] = { ...row, quantity: e.target.value };
-                            setPurchases(next);
-                          }}
+                          onChange={(e) => updateCost(row.key, { quantity: e.target.value })}
                         />
                       </td>
                       <td>
@@ -658,31 +685,22 @@ function JobDetail() {
                           type="number"
                           min="0"
                           step="0.01"
+                          placeholder="0"
+                          aria-label="Cost each"
                           value={row.unit_cost}
                           disabled={locked}
-                          onChange={(e) => {
-                            markEdited();
-                            const next = [...purchases];
-                            next[idx] = { ...row, unit_cost: e.target.value };
-                            setPurchases(next);
-                          }}
+                          onChange={(e) => updateCost(row.key, { unit_cost: e.target.value })}
                         />
                       </td>
-                      <td className="job-detail-purchase-total">
-                        QAR {formatMoney(lineTotal)}
-                      </td>
+                      <td className="job-detail-purchase-total">QAR {formatMoney(lineTotal)}</td>
                       <td>
                         <input
                           type="text"
                           placeholder="Invoice #"
+                          aria-label="Receipt or invoice number"
                           value={row.receipt_ref}
                           disabled={locked}
-                          onChange={(e) => {
-                            markEdited();
-                            const next = [...purchases];
-                            next[idx] = { ...row, receipt_ref: e.target.value };
-                            setPurchases(next);
-                          }}
+                          onChange={(e) => updateCost(row.key, { receipt_ref: e.target.value })}
                         />
                       </td>
                       {!locked ? (
@@ -692,7 +710,7 @@ function JobDetail() {
                             className="job-detail-remove"
                             onClick={() => {
                               markEdited();
-                              setPurchases(purchases.filter((_, i) => i !== idx));
+                              setCosts((rows) => rows.filter((r) => r.key !== row.key));
                             }}
                           >
                             Remove
@@ -711,108 +729,10 @@ function JobDetail() {
               className="job-detail-add-row"
               onClick={() => {
                 markEdited();
-                setPurchases([
-                  ...purchases,
-                  {
-                    _id: "",
-                    description: "",
-                    vendor_id: "",
-                    sku: "",
-                    quantity: 1,
-                    unit_cost: 0,
-                    receipt_ref: "",
-                    notes: "",
-                  },
-                ]);
+                setCosts((rows) => [...rows, blankCost()]);
               }}
             >
-              + Add purchase
-            </button>
-          )}
-
-          <h3>Other costs</h3>
-          <p className="job-detail-section-hint">
-            Anything else this job cost: a garage invoice, fuel, a toll. The vendor is optional.
-          </p>
-          {locked && extraCosts.length === 0 ? (
-            <p className="job-detail-empty">Nothing recorded.</p>
-          ) : null}
-          {extraCosts.map((row, idx) => (
-            <div key={idx} className="job-detail-extra-row">
-              <input
-                type="text"
-                placeholder="Label"
-                value={row.label}
-                disabled={locked}
-                onChange={(e) => {
-                  markEdited();
-                  const next = [...extraCosts];
-                  next[idx] = { ...row, label: e.target.value };
-                  setExtraCosts(next);
-                }}
-              />
-              <select
-                className="job-detail-vendor-select"
-                aria-label="Vendor"
-                value={row.vendor_id || ""}
-                disabled={locked}
-                onChange={(e) => {
-                  markEdited();
-                  const next = [...extraCosts];
-                  next[idx] = { ...row, vendor_id: e.target.value };
-                  setExtraCosts(next);
-                }}
-              >
-                <option value="">No vendor</option>
-                {vendorOptions.map((vendor) => (
-                  <option key={vendor._id} value={vendor._id}>
-                    {vendor.isActive === false
-                      ? `${vendor.name} (inactive)`
-                      : vendor.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Amount"
-                value={row.amount}
-                disabled={locked}
-                onChange={(e) => {
-                  markEdited();
-                  const next = [...extraCosts];
-                  next[idx] = { ...row, amount: e.target.value };
-                  setExtraCosts(next);
-                }}
-              />
-              {!locked && (
-                <button
-                  type="button"
-                  className="job-detail-remove"
-                  onClick={() => {
-                    markEdited();
-                    setExtraCosts(extraCosts.filter((_, i) => i !== idx));
-                  }}
-                >
-                  Remove
-                </button>
-              )}
-            </div>
-          ))}
-          {!locked && (
-            <button
-              type="button"
-              className="job-detail-add-row"
-              onClick={() => {
-                markEdited();
-                setExtraCosts([
-                  ...extraCosts,
-                  { label: "", amount: 0, vendor_id: "" },
-                ]);
-              }}
-            >
-              + Add other cost
+              + Add a cost
             </button>
           )}
 

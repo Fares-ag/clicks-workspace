@@ -602,3 +602,9 @@
   background: #fff;
   border-top: 1px solid #eaecf0;
 }
+
+.job-detail-summary-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: #667085;
+}
