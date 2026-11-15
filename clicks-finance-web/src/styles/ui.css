@@ -561,13 +561,14 @@ body {
 #root .job-detail-purchase-table {
   table-layout: fixed;
 }
-#root .job-detail-purchase-table th:nth-child(1) { width: 28%; }
-#root .job-detail-purchase-table th:nth-child(2) { width: 22%; }
-#root .job-detail-purchase-table th:nth-child(3) { width: 9%; }
-#root .job-detail-purchase-table th:nth-child(4) { width: 12%; }
-#root .job-detail-purchase-table th:nth-child(5) { width: 12%; }
-#root .job-detail-purchase-table th:nth-child(6) { width: 13%; }
-#root .job-detail-purchase-table th:nth-child(7) { width: 76px; }
+#root .job-detail-purchase-table th:nth-child(1) { width: 25%; }
+#root .job-detail-purchase-table th:nth-child(2) { width: 20%; }
+#root .job-detail-purchase-table th:nth-child(3) { width: 7%; }
+#root .job-detail-purchase-table th:nth-child(4) { width: 11%; }
+#root .job-detail-purchase-table th:nth-child(5) { width: 10%; }
+#root .job-detail-purchase-table th:nth-child(6) { width: 11%; }
+#root .job-detail-purchase-table th:nth-child(7) { width: 12%; }
+#root .job-detail-purchase-table th:nth-child(8) { width: 72px; }
 #root .job-detail-purchase-table input,
 #root .job-detail-purchase-table select {
   width: 100%;

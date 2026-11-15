@@ -325,7 +325,7 @@ function Jobs() {
       render: (row) => moneyCell(row.finance_money?.cost, "muted"),
     },
     {
-      title: "Net profit",
+      title: "Gross profit",
       key: "net",
       width: "9%",
       align: "right",
@@ -396,7 +396,7 @@ function Jobs() {
         />
         <SummaryTile label="Cost (QAR)" value={summary ? formatMoney(summary.cost) : "—"} />
         <SummaryTile
-          label="Net profit (QAR)"
+          label="Gross profit (QAR)"
           value={summary ? formatMoney(summary.net) : "—"}
           tone={summary && summary.net < 0 ? "negative" : "positive"}
         />

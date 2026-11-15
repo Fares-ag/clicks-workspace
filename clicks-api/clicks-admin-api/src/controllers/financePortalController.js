@@ -148,7 +148,15 @@ function parseExtraCostRows(rows) {
     const vendorId = row?.vendor_id ? objectId(row.vendor_id) : null;
     if (!label && !amount && !vendorId) continue;
     const receiptRef = str(row?.receipt_ref ?? row?.receiptRef, { maxLength: 120 }).trim();
-    parsed.push({ label, amount, vendor_id: vendorId, receipt_ref: receiptRef });
+    // `amount` is already after the discount; the discount is kept for display.
+    const discount = Number(row?.discount);
+    parsed.push({
+      label,
+      amount,
+      vendor_id: vendorId,
+      receipt_ref: receiptRef,
+      discount: Number.isFinite(discount) && discount > 0 ? roundMoney(discount) : 0,
+    });
   }
   return { rows: parsed };
 }
@@ -177,6 +185,7 @@ async function decorateExtraCostsWithVendors(rows) {
     amount: Number(row.amount) || 0,
     vendor_id: row.vendor_id ?? null,
     receipt_ref: row.receipt_ref || "",
+    discount: Number(row.discount) || 0,
     vendor: null,
   }));
 
@@ -226,7 +235,7 @@ function parseRepairCostRows(repairCosts) {
   return { rows };
 }
 
-async function loadCompletedJob(id) {
+async function loadCompletedJob(id, { allowCancelled = false } = {}) {
   // A malformed id must read as "not found", not as a 500 CastError — the
   // "/jobs/:id" route also catches near-misses of "/jobs/export.csv".
   const _id = objectId(id);
@@ -235,6 +244,7 @@ async function loadCompletedJob(id) {
     .populate("assignedTechnician", "firstName lastName phone")
     .populate("source", "mainSourceName");
   if (!job) return null;
+  if (job.job_status === "cancelled" && allowCancelled) return { job };
   if (job.job_status !== "completed") return { error: "Only completed jobs can be audited" };
   return { job };
 }
@@ -833,14 +843,14 @@ const CSV_COLUMNS = [
   "Completed At",
   "Revenue",
   "Cost Total",
-  "Net Profit",
+  "Gross Profit",
   "Audited",
   "Re-audited Count",
   "Vendors",
   // Added at the end so the columns people already read keep their place.
   "Refunded",
   "Waived",
-  "Net Profit After Refunds",
+  "Gross Profit After Refunds",
 ];
 
 const CSV_JOB_FIELDS =
@@ -1030,7 +1040,9 @@ async function listTechnicians(req, res) {
 
 async function getJob(req, res) {
   try {
-    const loaded = await loadCompletedJob(req.params.id);
+    // Viewing is allowed for a cancelled job too (a refund on one links
+    // here); saving and auditing still go through loadCompletedJob.
+    const loaded = await loadCompletedJob(req.params.id, { allowCancelled: true });
     if (!loaded) return res.status(404).json({ message: "Job not found" });
     if (loaded.error) return res.status(400).json({ message: loaded.error });
 
@@ -1600,4 +1612,8 @@ module.exports = {
   reauditJob,
   reopenAudit,
   getJobHistory,
+  // Shared with the monthly report, so both add money up the same way.
+  moneyForJobs,
+  JOB_MONEY_FIELDS,
+  SCAN_MAX_ROWS,
 };

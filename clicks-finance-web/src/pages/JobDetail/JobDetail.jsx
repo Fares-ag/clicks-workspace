@@ -78,9 +78,17 @@ const blankCost = () => ({
   sku: "",
   quantity: 1,
   unit_cost: "",
+  discount: "",
   receipt_ref: "",
   notes: "",
 });
+
+// What a cost row comes to: quantity × cost each, less any discount.
+const costLineTotal = (row) =>
+  Math.max(
+    (Number(row.quantity) || 0) * (Number(row.unit_cost) || 0) - (Number(row.discount) || 0),
+    0
+  );
 
 // A row counts once something was typed in it; quantity alone (it starts at
 // 1) does not.
@@ -139,7 +147,10 @@ function JobDetail() {
   const settlement = data?.settlement || null;
   const isAudited = finance?.status === "audited";
   const reauditCount = Number(finance?.reauditCount) || 0;
-  const locked = isAudited && !reauditMode;
+  // A cancelled job can be looked at (a refund on one links here) but there
+  // is nothing to audit on it.
+  const isCancelled = job?.job_status === "cancelled";
+  const locked = isCancelled || (isAudited && !reauditMode);
   const trimmedReason = reauditReason.trim();
 
   const seedFromData = useCallback((payload) => {
@@ -164,6 +175,7 @@ function JobDetail() {
         sku: row.sku || "",
         quantity: row.quantity ?? 1,
         unit_cost: row.unit_cost ?? 0,
+        discount: row.discount || "",
         receipt_ref: row.receipt_ref || "",
         notes: row.notes || "",
       })),
@@ -174,7 +186,9 @@ function JobDetail() {
         vendor_id: vendorIdOf(row.vendor_id || row.vendor),
         sku: "",
         quantity: 1,
-        unit_cost: row.amount ?? 0,
+        // The stored amount is after the discount; show the cost before it.
+        unit_cost: (Number(row.amount) || 0) + (Number(row.discount) || 0),
+        discount: row.discount || "",
         receipt_ref: row.receipt_ref || "",
         notes: "",
       })),
@@ -250,10 +264,7 @@ function JobDetail() {
       (sum, r) => sum + (Number(r.cost) || 0) * (Number(r.qty) || 1),
       0
     );
-    const otherTotal = costs.reduce(
-      (sum, r) => sum + (Number(r.quantity) || 0) * (Number(r.unit_cost) || 0),
-      0
-    );
+    const otherTotal = costs.reduce((sum, r) => sum + costLineTotal(r), 0);
     const price = finance?.revenue ?? 0;
     // Refunds, and the unpaid part of a waived job, did not stay with the
     // company: they come off the revenue and so off the profit.
@@ -284,6 +295,7 @@ function JobDetail() {
         sku: r.sku || "",
         quantity: Number(r.quantity) || 1,
         unit_cost: Number(r.unit_cost) || 0,
+        discount: Number(r.discount) || 0,
         receipt_ref: r.receipt_ref || "",
         notes: r.notes || "",
       })),
@@ -291,9 +303,10 @@ function JobDetail() {
       .filter((r) => !r.vendor_id)
       .map((r) => ({
         label: r.description.trim(),
-        amount: Math.round((Number(r.quantity) || 0) * (Number(r.unit_cost) || 0) * 100) / 100,
+        amount: Math.round(costLineTotal(r) * 100) / 100,
         vendor_id: null,
         receipt_ref: r.receipt_ref || "",
+        discount: Number(r.discount) || 0,
       })),
     notes,
   });
@@ -346,7 +359,7 @@ function JobDetail() {
   // Ctrl+Enter (Cmd+Enter on a Mac) audits this job and opens the next one.
   const auditNextRef = useRef(null);
   auditNextRef.current = () => handleAudit({ thenNext: true });
-  const canAudit = Boolean(job) && !isAudited && !saving && !auditing;
+  const canAudit = Boolean(job) && !isAudited && !isCancelled && !saving && !auditing;
   useEffect(() => {
     if (!canAudit) return undefined;
     const onKeyDown = (e) => {
@@ -421,9 +434,13 @@ function JobDetail() {
           ← Jobs
         </button>
         <h1 className="job-detail-title">{formatJobId(job)}</h1>
-        <span className={`job-detail-audit-pill ${isAudited ? "audited" : "pending"}`}>
-          {isAudited ? "Audited" : "Not audited"}
-        </span>
+        {isCancelled ? (
+          <span className="job-detail-audit-pill cancelled">Cancelled</span>
+        ) : (
+          <span className={`job-detail-audit-pill ${isAudited ? "audited" : "pending"}`}>
+            {isAudited ? "Audited" : "Not audited"}
+          </span>
+        )}
         {reauditCount > 0 && (
           <span className="job-detail-reaudit-pill">
             Re-audited ×{reauditCount}
@@ -455,7 +472,21 @@ function JobDetail() {
         </div>
       </div>
 
-      {attention.length > 0 && (
+      {isCancelled && (
+        <div className="job-detail-attention" role="status">
+          <strong>This job was cancelled</strong>
+          <ul>
+            <li>
+              It is shown so its payment and refunds can be checked. A cancelled job is not
+              audited and is not counted in revenue or profit.
+              {job.cancellation_reason ? ` Reason given: ${job.cancellation_reason}.` : ""}
+              {job.cancel_fee_due ? " A cancellation fee is due on it." : ""}
+            </li>
+          </ul>
+        </div>
+      )}
+
+      {!isCancelled && attention.length > 0 && (
         <div className="job-detail-attention" role="alert">
           <strong>{isAudited ? "Needs attention" : "Check before you audit"}</strong>
           <ul>
@@ -542,7 +573,7 @@ function JobDetail() {
               <strong>QAR {formatMoney(preview.costTotal)}</strong>
             </div>
             <div className={`profit${preview.netProfit < 0 ? " negative" : ""}`}>
-              <span className="job-detail-summary-label">Net profit</span>
+              <span className="job-detail-summary-label">Gross profit</span>
               <strong className="job-detail-profit">
                 QAR {formatMoney(preview.netProfit)}
               </strong>
@@ -619,7 +650,8 @@ function JobDetail() {
           <h3>Other costs for this job</h3>
           <p className="job-detail-section-hint">
             Anything else this job cost: a part bought from a supplier, a garage invoice, fuel, a
-            toll. Pick the vendor if there is one; leave it empty if not.
+            toll. Pick the vendor if there is one; leave it empty if not. If you were given a
+            discount, enter it as an amount and it comes off that cost.
           </p>
           {costs.length === 0 ? (
             <p className="job-detail-empty">
@@ -634,6 +666,7 @@ function JobDetail() {
                   <th>Vendor</th>
                   <th>Qty</th>
                   <th>Cost (each)</th>
+                  <th>Discount</th>
                   <th>Total</th>
                   <th>Receipt</th>
                   {!locked ? <th /> : null}
@@ -641,7 +674,7 @@ function JobDetail() {
               </thead>
               <tbody>
                 {costs.map((row) => {
-                  const lineTotal = (Number(row.quantity) || 0) * (Number(row.unit_cost) || 0);
+                  const lineTotal = costLineTotal(row);
                   return (
                     <tr key={row.key}>
                       <td>
@@ -690,6 +723,19 @@ function JobDetail() {
                           value={row.unit_cost}
                           disabled={locked}
                           onChange={(e) => updateCost(row.key, { unit_cost: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          placeholder="0"
+                          aria-label="Discount"
+                          title="A discount the supplier gave on this cost, as an amount"
+                          value={row.discount}
+                          disabled={locked}
+                          onChange={(e) => updateCost(row.key, { discount: e.target.value })}
                         />
                       </td>
                       <td className="job-detail-purchase-total">QAR {formatMoney(lineTotal)}</td>
@@ -753,7 +799,7 @@ function JobDetail() {
 
           {message && <p className="job-detail-message">{message}</p>}
 
-          {!isAudited && (
+          {!isAudited && !isCancelled && (
             <div className="job-detail-actions">
               <PrimaryButton
                 onClick={() => handleAudit({ thenNext: true })}
@@ -813,7 +859,7 @@ function JobDetail() {
           {isAudited && finance?.snapshots && (
             <p className="job-detail-snapshot-note">
               Snapshots saved — revenue QAR {formatMoney(finance.snapshots.revenue)},
-              net profit QAR {formatMoney(finance.snapshots.netProfit)}.
+              gross profit QAR {formatMoney(finance.snapshots.netProfit)}.
             </p>
           )}
 
@@ -866,7 +912,7 @@ function JobDetail() {
                   )}
                   {entry.finance_net_profit != null && (
                     <div className="job-detail-history-money">
-                      Net profit QAR {formatMoney(entry.finance_net_profit)}
+                      Gross profit QAR {formatMoney(entry.finance_net_profit)}
                     </div>
                   )}
                 </li>

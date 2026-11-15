@@ -279,6 +279,8 @@ const JobSchema = new mongoose.Schema(
         },
         // Invoice / receipt number for a cost with no vendor record.
         receipt_ref: { type: String, default: "" },
+        // A discount already taken off `amount`, kept so it can be shown.
+        discount: { type: Number, default: 0 },
       },
     ],
     finance_notes: { type: String, default: "", maxlength: 2000 },

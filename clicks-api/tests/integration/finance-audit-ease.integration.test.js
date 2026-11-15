@@ -519,7 +519,7 @@ describe("Profit is what stayed with the company", () => {
     const csv = await get("/api/finance/jobs/export.csv");
     expect(csv.status).toBe(200);
     const [header, ...rows] = csv.text.trim().split("\r\n");
-    expect(header.endsWith("Vendors,Refunded,Waived,Net Profit After Refunds")).toBe(true);
+    expect(header.endsWith("Vendors,Refunded,Waived,Gross Profit After Refunds")).toBe(true);
     // The columns people already read still show the price before the refund.
     const refundedRow = rows.find((row) => row.includes(",400.00,120.00,280.00,"));
     expect(refundedRow).toBeDefined();
@@ -674,6 +674,210 @@ describe("Closing a settlement takes the cash received off the technician's bala
     expect(closed.status).toBe(200);
     expect(closed.body.settlement.balance_debit).toBe(0);
     expect(await balanceOf(technician)).toBe(300);
+  });
+});
+
+describe("Discounts on costs", () => {
+  test("a discount comes off the cost it was given on, with or without a vendor", async () => {
+    const job = await paidCashJob(1000);
+    const vendor = await Vendor.create({ name: "Doha Batteries" });
+
+    const saved = await patch(`/api/finance/jobs/${job._id}/finance`, {
+      // 2 × 100 with 30 off = 170.
+      purchases: [
+        { description: "Batteries", vendor_id: String(vendor._id), quantity: 2, unit_cost: 100, discount: 30 },
+      ],
+      // 80 with 5 off, already taken off the amount.
+      extraCosts: [{ label: "Garage invoice", amount: 75, discount: 5, receipt_ref: "G-1" }],
+    });
+    expect(saved.status).toBe(200);
+
+    const detail = await get(`/api/finance/jobs/${job._id}`);
+    expect(detail.body.finance.purchases[0]).toMatchObject({
+      quantity: 2,
+      unit_cost: 100,
+      discount: 30,
+      total_cost: 170,
+    });
+    expect(detail.body.finance.extraCosts[0]).toMatchObject({ amount: 75, discount: 5 });
+    expect(detail.body.finance.costTotal).toBe(245);
+    expect(detail.body.finance.netProfit).toBe(755);
+
+    const tooMuch = await patch(`/api/finance/jobs/${job._id}/finance`, {
+      purchases: [
+        { description: "Batteries", vendor_id: String(vendor._id), quantity: 1, unit_cost: 100, discount: 150 },
+      ],
+    });
+    expect(tooMuch.status).toBe(400);
+    expect(tooMuch.body.message).toMatch(/discount/i);
+  });
+});
+
+describe("Cash box and monthly report", () => {
+  const closeSettlement = async (technician, day, amount, collected, entries = []) => {
+    const created = await post("/api/finance/settlements", {
+      technician_id: technician._id,
+      period_from: day,
+      period_to: day,
+    });
+    expect(created.status).toBe(201);
+    const closed = await post(`/api/finance/settlements/${created.body.settlement._id}/close`, {
+      revision: created.body.settlement.revision,
+      jobs: [{ label: "Cash jobs", payment_method: "cash", amount }],
+      entries,
+      collected_amount: collected,
+    });
+    expect(closed.status).toBe(200);
+    return closed.body.settlement;
+  };
+
+  test("cash in hand is what was collected, less deposits, plus adjustments", async () => {
+    const technician = await seedTechnician();
+    const empty = await get("/api/finance/cashbox");
+    expect(empty.status).toBe(200);
+    expect(empty.body.totals).toMatchObject({ received: 0, deposited: 0, adjustments: 0, in_hand: 0 });
+
+    await closeSettlement(technician, "2026-09-29", 1000, 900);
+    await closeSettlement(technician, "2026-09-30", 600, 600);
+
+    const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const opening = await post("/api/finance/cashbox/movements", {
+      type: "adjustment",
+      amount: 250,
+      date: today,
+      note: "Cash already in the box",
+    });
+    expect(opening.status).toBe(201);
+    const deposit = await post("/api/finance/cashbox/movements", {
+      type: "deposit",
+      amount: 1000,
+      date: today,
+      reference: "SLIP-771",
+    });
+    expect(deposit.status).toBe(201);
+    expect(deposit.body.totals).toMatchObject({
+      received: 1500,
+      deposited: 1000,
+      adjustments: 250,
+      in_hand: 750,
+    });
+
+    const box = await get("/api/finance/cashbox");
+    expect(box.body.movements).toHaveLength(4);
+    const kinds = box.body.movements.map((row) => row.kind).sort();
+    expect(kinds).toEqual(["adjustment", "deposit", "received", "received"]);
+    // A deposit takes cash out of the box.
+    expect(box.body.movements.find((row) => row.kind === "deposit").amount).toBe(-1000);
+
+    // Bad input is refused.
+    expect((await post("/api/finance/cashbox/movements", { type: "deposit", amount: -5, date: today })).status).toBe(400);
+    expect((await post("/api/finance/cashbox/movements", { type: "deposit", amount: 5, date: "2999-01-01" })).status).toBe(400);
+    expect((await post("/api/finance/cashbox/movements", { type: "adjustment", amount: 5, date: today })).status).toBe(400);
+
+    // Removing an entry strikes it out and puts the cash back in the total.
+    const removed = await request(adminApp)
+      .delete(`/api/finance/cashbox/movements/${deposit.body.movement._id}`)
+      .set(auth);
+    expect(removed.status).toBe(200);
+    expect(removed.body.totals.in_hand).toBe(1750);
+    const after = await get("/api/finance/cashbox");
+    expect(after.body.movements.find((row) => row.kind === "deposit").is_void).toBe(true);
+  });
+
+  test("the monthly report adds the month up the same way the jobs list does", async () => {
+    const khodor = await seedTechnician({ firstName: "Khodor", lastName: "Saleh" });
+    const rawad = await seedTechnician({
+      firstName: "Rawad", lastName: "Nasser", email: "rawad@test.local", phone: "+97455500002",
+    });
+    const vendor = await Vendor.create({ name: "Doha Batteries" });
+
+    const a = await paidCashJob(400, new Date("2026-09-10T10:00:00+03:00"), khodor);
+    await patch(`/api/finance/jobs/${a._id}/finance`, {
+      purchases: [
+        { description: "Battery", vendor_id: String(vendor._id), quantity: 1, unit_cost: 250, discount: 10 },
+      ],
+    });
+    const b = await paidCashJob(300, new Date("2026-09-20T10:00:00+03:00"), khodor);
+    await Job.updateOne({ _id: b._id }, { $set: { payment_method: "fawran", refunded_amount: 50 } });
+    await paidCashJob(200, new Date("2026-09-30T23:30:00+03:00"), rawad);
+    // Other months stay out of it.
+    await paidCashJob(999, new Date("2026-10-01T00:30:00+03:00"), rawad);
+    await paidCashJob(888, new Date("2026-08-31T23:30:00+03:00"), rawad);
+
+    const cancelled = await seedCompletedJob({ price: 100, technician: rawad });
+    await Job.updateOne(
+      { _id: cancelled._id },
+      { $set: { job_status: "cancelled", cancelled_at: new Date("2026-09-15T10:00:00+03:00"), cancel_fee_due: true } }
+    );
+
+    const res = await get("/api/finance/reports/monthly?month=2026-09");
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ month: "2026-09", from: "2026-09-01", to: "2026-09-30" });
+    expect(res.body.jobs).toMatchObject({
+      completed: 3,
+      truncated: false,
+      revenue: 850,
+      cost: 240,
+      gross_profit: 610,
+      refunded: 50,
+      waived: 0,
+    });
+    expect(res.body.by_method).toEqual([
+      { method: "cash", jobs: 2, revenue: 600 },
+      { method: "fawran", jobs: 1, revenue: 250 },
+    ]);
+    expect(res.body.by_technician).toEqual([
+      expect.objectContaining({ name: "Khodor Saleh", jobs: 2, revenue: 650, cost: 240, gross_profit: 410 }),
+      expect.objectContaining({ name: "Rawad Nasser", jobs: 1, revenue: 200, cost: 0, gross_profit: 200 }),
+    ]);
+    expect(res.body.by_vendor).toEqual([
+      expect.objectContaining({ name: "Doha Batteries", spend: 240, discount: 10, lines: 1 }),
+    ]);
+    expect(res.body.cancelled).toEqual({ count: 1, fee_due: 1 });
+
+    // The same month through the jobs list gives the same money.
+    const summary = await get("/api/finance/jobs/summary?from=2026-09-01&to=2026-09-30");
+    expect(summary.body).toMatchObject({ count: 3, revenue: 850, cost: 240, net: 610 });
+
+    expect((await get("/api/finance/reports/monthly?month=2026-13")).status).toBe(400);
+  });
+
+  test("petrol and work expenses from settlements closed this month come off as running costs", async () => {
+    const technician = await seedTechnician();
+    const month = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 7);
+    await paidCashJob(1000, new Date(), technician);
+    await closeSettlement(technician, `${month}-01`, 1000, 800, [
+      { type: "petrol", amount: 90 },
+      { type: "work_expense_cash", amount: 60 },
+    ]);
+
+    const res = await get(`/api/finance/reports/monthly?month=${month}`);
+    expect(res.status).toBe(200);
+    expect(res.body.settlements).toMatchObject({
+      closed: 1,
+      cash_to_collect: 850,
+      received: 800,
+      short: 50,
+      over: 0,
+      petrol: 90,
+      work_expenses: 60,
+    });
+    expect(res.body.running_costs).toBe(150);
+    expect(res.body.jobs.gross_profit).toBe(1000);
+    expect(res.body.profit_after_running_costs).toBe(850);
+    expect(res.body.cash).toMatchObject({ received: 800, deposited: 0, in_hand: 800 });
+  });
+
+  test("a cancelled job can be opened to look at, but not audited", async () => {
+    const job = await seedCompletedJob({ price: 100 });
+    await Job.updateOne({ _id: job._id }, { $set: { job_status: "cancelled", cancelled_at: new Date() } });
+
+    const view = await get(`/api/finance/jobs/${job._id}`);
+    expect(view.status).toBe(200);
+    expect(view.body.job.job_status).toBe("cancelled");
+
+    expect((await post(`/api/finance/jobs/${job._id}/audit`, {})).status).toBe(400);
+    expect((await patch(`/api/finance/jobs/${job._id}/finance`, { notes: "x" })).status).toBe(400);
   });
 });
 

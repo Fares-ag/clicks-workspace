@@ -608,3 +608,9 @@
   line-height: 16px;
   color: #667085;
 }
+
+.job-detail-audit-pill.cancelled {
+  background: #f2f4f7;
+  color: #344054;
+  border: 1px solid #d0d5dd;
+}

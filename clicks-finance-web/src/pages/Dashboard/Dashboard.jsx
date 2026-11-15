@@ -236,7 +236,7 @@ function Dashboard() {
           <div className="dashboard-earnings-card">
             <div className="dashboard-earnings-content">
               <div className="dashboard-earnings-main">
-                <h3 className="dashboard-earnings-title">Total Net Profit</h3>
+                <h3 className="dashboard-earnings-title">Total Gross Profit</h3>
                 <p className="dashboard-earnings-amount">
                   {isLoading ? "…" : formatMoney(totalNetProfit)}
                 </p>

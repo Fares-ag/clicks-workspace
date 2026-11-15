@@ -10,7 +10,9 @@ const navItems = [
   { label: "Vendors", icon: "/icons/user.svg", to: "/vendors" },
   { label: "Purchases", icon: "/icons/job.svg", to: "/purchases" },
   { label: "Settlements", icon: "/icons/li-check-check.svg", to: "/settlements" },
+  { label: "Cash box", icon: "/icons/li-indent-increase.svg", to: "/cash-box" },
   { label: "Refunds", icon: "/icons/job.svg", to: "/refunds" },
+  { label: "Monthly report", icon: "/icons/li-newspaper.svg", to: "/reports" },
 ];
 
 function FinanceSidebar({ isOpen = true, onNavigate }) {

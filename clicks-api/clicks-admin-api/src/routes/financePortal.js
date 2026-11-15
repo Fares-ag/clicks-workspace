@@ -7,6 +7,8 @@ const financePortalController = require("../controllers/financePortalController"
 const financeVendorController = require("../controllers/financeVendorController");
 const financePurchaseController = require("../controllers/financePurchaseController");
 const financeSettlementController = require("../controllers/financeSettlementController");
+const financeCashboxController = require("../controllers/financeCashboxController");
+const financeReportController = require("../controllers/financeReportController");
 
 router.post("/auth/login", authLimiter, financePortalController.login);
 
@@ -28,6 +30,13 @@ router.patch("/purchases/:id", authenticateFinance, financePurchaseController.up
 router.delete("/purchases/:id", authenticateFinance, financePurchaseController.voidPurchase);
 
 router.get("/technicians", authenticateFinance, financePortalController.listTechnicians);
+
+// Cash box: cash collected from technicians, deposits to the bank, cash in hand.
+router.get("/cashbox", authenticateFinance, financeCashboxController.getCashbox);
+router.post("/cashbox/movements", authenticateFinance, financeCashboxController.createMovement);
+router.delete("/cashbox/movements/:id", authenticateFinance, financeCashboxController.voidMovement);
+
+router.get("/reports/monthly", authenticateFinance, financeReportController.monthlyReport);
 
 // Technician cash settlements. "/settlements/next" is declared before
 // "/settlements/:id" so the param route cannot swallow it.

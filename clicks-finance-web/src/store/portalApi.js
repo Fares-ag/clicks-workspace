@@ -4,7 +4,7 @@ import { apiSlice } from "./apiSlice";
 // register an extra tag from an injecting module (it pushes onto the same array
 // the middleware reads, so "Vendors" is known before any request runs).
 const financeApi = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Vendors", "Purchases", "Technicians", "Settlements"],
+  addTagTypes: ["Vendors", "Purchases", "Technicians", "Settlements", "Cashbox"],
 });
 
 // Settlements: one "LIST" tag for the list (and next-number defaults), one per
@@ -223,6 +223,25 @@ export const portalApi = financeApi.injectEndpoints({
       }),
       providesTags: [settlementListTag],
     }),
+    // Cash box: collected from technicians, deposited to the bank, in hand.
+    // Tagged with the settlements list too, because closing a settlement is
+    // what brings cash in.
+    getCashbox: builder.query({
+      query: () => "/finance/cashbox",
+      providesTags: [settlementListTag, "Cashbox"],
+    }),
+    createCashMovement: builder.mutation({
+      query: (body) => ({ url: "/finance/cashbox/movements", method: "POST", body }),
+      invalidatesTags: ["Cashbox"],
+    }),
+    voidCashMovement: builder.mutation({
+      query: (id) => ({ url: `/finance/cashbox/movements/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Cashbox"],
+    }),
+    getMonthlyReport: builder.query({
+      query: (month) => ({ url: "/finance/reports/monthly", params: { month } }),
+      providesTags: [settlementListTag, "Cashbox", "Jobs"],
+    }),
     // Cash a technician still has to hand in, and what was received from them.
     getTechnicianCashSummary: builder.query({
       query: (params) => ({ url: "/finance/settlements/technician-summary", params }),
@@ -314,6 +333,10 @@ export const {
   useListSettlementsQuery,
   useGetNextSettlementDefaultsQuery,
   useGetTechnicianCashSummaryQuery,
+  useGetCashboxQuery,
+  useCreateCashMovementMutation,
+  useVoidCashMovementMutation,
+  useGetMonthlyReportQuery,
   useGetSettlementQuery,
   useGetSettlementJobCandidatesQuery,
   useLazyGetSettlementJobCandidatesQuery,

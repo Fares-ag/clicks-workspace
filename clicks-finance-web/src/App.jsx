@@ -12,6 +12,8 @@ import Purchases from "./pages/Purchases/Purchases";
 import Settlements from "./pages/Settlements/Settlements";
 import SettlementDetail from "./pages/Settlements/SettlementDetail";
 import Refunds from "./pages/Refunds/Refunds";
+import CashBox from "./pages/Money/CashBox";
+import Reports from "./pages/Money/Reports";
 
 function App() {
   const token = useSelector((state) => state.auth.token);
@@ -38,6 +40,8 @@ function App() {
         <Route path="/settlements" element={<Settlements />} />
         <Route path="/settlements/:id" element={<SettlementDetail />} />
         <Route path="/refunds" element={<Refunds />} />
+        <Route path="/cash-box" element={<CashBox />} />
+        <Route path="/reports" element={<Reports />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
