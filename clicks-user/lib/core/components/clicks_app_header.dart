@@ -47,7 +47,7 @@ class ClicksAppHeader extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: false,
       titleSpacing: showLeading ? 0 : 16.w,
       iconTheme: const IconThemeData(color: ColorsManager.mainColor),
-      title: const ClicksLogo(height: 24),
+      title: const ClicksLogo(height: 28),
       actions: actions == null
           ? null
           : [
