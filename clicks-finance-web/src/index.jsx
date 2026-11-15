@@ -10,6 +10,8 @@ import "./styles/global.css";
 import "./styles/admin-page.css";
 import "./styles/responsive.css";
 import "./styles/fonts.css";
+// Last, so the shared look wins over each page's own control styles.
+import "./styles/ui.css";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(

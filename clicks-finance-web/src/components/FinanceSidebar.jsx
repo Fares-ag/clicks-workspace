@@ -2,7 +2,6 @@ import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { logout } from "../store/authSlice";
-import PrimaryButton from "./PrimaryButton.jsx";
 import "./AdminSidebar.css";
 
 const navItems = [
@@ -50,9 +49,10 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
         ))}
       </nav>
       <div className="sidebar-bottom-container">
-        <PrimaryButton width="100%" height="44px" onClick={handleLogout}>
-          Logout
-        </PrimaryButton>
+        {/* Quiet on purpose: leaving is not the main thing to do here. */}
+        <button type="button" className="sidebar-logout" onClick={handleLogout}>
+          Log out
+        </button>
       </div>
     </aside>
   );
