@@ -3,6 +3,9 @@ const { connectTestDb, disconnectTestDb, clearCollections } = require("../helper
 const { seedCompletedJob, seedFinanceUser, seedTechnician } = require("../helpers/seed");
 const Job = require("../../clicks-shared/models/Job");
 const { Vendor, VendorPurchase, RepairProcedure } = require("../../clicks-shared/models");
+const TechnicianEarnings = require("../../clicks-shared/models/TechnicianEarnings");
+const { seedAdmin } = require("../helpers/seed");
+const { adminToken, bearer } = require("../helpers/tokens");
 
 let adminApp;
 let auth;
@@ -555,6 +558,122 @@ describe("Profit is what stayed with the company", () => {
       amount: 20,
       receipt_ref: "INV-77",
     });
+  });
+});
+
+describe("Closing a settlement takes the cash received off the technician's balance", () => {
+  const day = "2026-09-30";
+  const balanceOf = async (technician) =>
+    (await TechnicianEarnings.findOne({ technician_id: technician._id }).lean())?.cash_balance;
+
+  async function draftFor(technician, extra = {}) {
+    const res = await post("/api/finance/settlements", {
+      technician_id: technician._id,
+      period_from: day,
+      period_to: day,
+      ...extra,
+    });
+    expect(res.status).toBe(201);
+    return res.body.settlement;
+  }
+
+  const closeWith = (settlement, collected) =>
+    post(`/api/finance/settlements/${settlement._id}/close`, {
+      revision: settlement.revision,
+      jobs: [{ label: "Cash jobs", payment_method: "cash", amount: 1000 }],
+      entries: [],
+      collected_amount: collected,
+    });
+
+  afterEach(() => {
+    delete process.env.FINANCE_SETTLEMENT_BALANCE_LINK;
+  });
+
+  test("the amount received comes off, and reopening puts it back", async () => {
+    const technician = await seedTechnician();
+    await TechnicianEarnings.create({ technician_id: technician._id, cash_balance: 1000 });
+
+    const closed = await closeWith(await draftFor(technician), 900);
+    expect(closed.status).toBe(200);
+    expect(closed.body.settlement.balance_debit).toBe(900);
+    expect(closed.body.warning).toBeUndefined();
+    expect(await balanceOf(technician)).toBe(100);
+
+    // Reopening needs a finance admin.
+    const admin = await seedFinanceUser("admin-pass-123", { role: "admin" });
+    const login = await request(adminApp)
+      .post("/api/finance/auth/login")
+      .send({ email: admin.email, password: "admin-pass-123" });
+    const reopened = await request(adminApp)
+      .post(`/api/finance/settlements/${closed.body.settlement._id}/reopen`)
+      .set({ Authorization: `Bearer ${login.body.accessToken}` })
+      .send({ reason: "Counted the cash again" });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.settlement.balance_debit).toBe(0);
+    expect(await balanceOf(technician)).toBe(1000);
+
+    // Closed again with a different count: only the new amount comes off.
+    const reclosed = await closeWith(reopened.body.settlement, 950);
+    expect(reclosed.status).toBe(200);
+    expect(reclosed.body.settlement.balance_debit).toBe(950);
+    expect(await balanceOf(technician)).toBe(50);
+  });
+
+  test("the balance never goes below zero, and paying the technician does not change it", async () => {
+    const technician = await seedTechnician();
+    await TechnicianEarnings.create({ technician_id: technician._id, cash_balance: 300 });
+
+    // 900 handed in, but the system only thought 300 was held.
+    const over = await closeWith(await draftFor(technician), 900);
+    expect(over.body.settlement.balance_debit).toBe(300);
+    expect(await balanceOf(technician)).toBe(0);
+
+    await TechnicianEarnings.updateOne({ technician_id: technician._id }, { $set: { cash_balance: 400 } });
+    // A negative amount means the company paid the technician: nothing was received.
+    const paidOut = await closeWith(
+      await draftFor(technician, { period_from: "2026-10-01", period_to: "2026-10-01" }),
+      -50
+    );
+    expect(paidOut.status).toBe(200);
+    expect(paidOut.body.settlement.balance_debit).toBe(0);
+    expect(await balanceOf(technician)).toBe(400);
+  });
+
+  test("a technician with no balance record can still be settled", async () => {
+    const technician = await seedTechnician();
+    const closed = await closeWith(await draftFor(technician), 500);
+    expect(closed.status).toBe(200);
+    expect(closed.body.settlement.balance_debit).toBe(0);
+    expect(await balanceOf(technician)).toBeUndefined();
+  });
+
+  test("the admin panel's own settle-balance is closed while the link is on, and works when it is off", async () => {
+    const technician = await seedTechnician();
+    await TechnicianEarnings.create({ technician_id: technician._id, cash_balance: 500 });
+    await seedAdmin();
+    const admin = bearer(adminToken("Super Admin"));
+
+    const blocked = await request(adminApp)
+      .post(`/api/technicians/${technician._id}/settle-balance`)
+      .set(admin)
+      .send({ amount: 200 });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.code).toBe("SETTLE_IN_FINANCE_PORTAL");
+    expect(await balanceOf(technician)).toBe(500);
+
+    // Switched off: everything behaves as it did before.
+    process.env.FINANCE_SETTLEMENT_BALANCE_LINK = "off";
+    const allowed = await request(adminApp)
+      .post(`/api/technicians/${technician._id}/settle-balance`)
+      .set(admin)
+      .send({ amount: 200 });
+    expect(allowed.status).toBe(200);
+    expect(await balanceOf(technician)).toBe(300);
+
+    const closed = await closeWith(await draftFor(technician), 100);
+    expect(closed.status).toBe(200);
+    expect(closed.body.settlement.balance_debit).toBe(0);
+    expect(await balanceOf(technician)).toBe(300);
   });
 });
 

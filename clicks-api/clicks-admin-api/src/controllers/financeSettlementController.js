@@ -13,6 +13,11 @@ const {
   roundMoney,
 } = require("../../../clicks-shared/utils/technicianSettlement");
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
+const {
+  settlementBalanceLinkEnabled,
+  debitCashBalance,
+  creditCashBalance,
+} = require("../../../clicks-shared/services/technicianCashBalance");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
 
@@ -391,6 +396,8 @@ async function serializeSettlement(doc) {
       gap: settlementGap(totals.cash_to_collect, collected),
     },
     collected_amount: collected,
+    // What closing took off the technician's cash balance in the admin panel.
+    balance_debit: Number(doc.balance_debit) || 0,
     // Null when the last settlement balanced, or this one is closed.
     carry_forward: carryForward,
     created_by: userName(doc.created_by),
@@ -849,7 +856,31 @@ async function closeSettlement(req, res) {
       return res.status(conflict.status).json({ message: conflict.message });
     }
 
-    res.json({ settlement: await serializeSettlement(updated) });
+    // The cash received comes off what the technician is holding. The
+    // settlement is already closed at this point, so a failure here is
+    // reported, not thrown: the close stands and the balance can be corrected.
+    let balanceWarning = "";
+    if (settlementBalanceLinkEnabled()) {
+      try {
+        const debit = await debitCashBalance(updated.technician_id, collectedAmount);
+        if (debit > 0) {
+          await TechnicianSettlement.updateOne(
+            { _id: updated._id },
+            { $set: { balance_debit: debit } }
+          );
+          updated.balance_debit = debit;
+        }
+      } catch (balanceErr) {
+        console.error("Settlement close: balance update failed:", balanceErr.message);
+        balanceWarning =
+          "The settlement is closed, but the technician's cash balance could not be updated.";
+      }
+    }
+
+    res.json({
+      settlement: await serializeSettlement(updated),
+      ...(balanceWarning ? { warning: balanceWarning } : {}),
+    });
   } catch (err) {
     res.status(500).json({ message: "Failed to close settlement", error: err.message });
   }
@@ -879,7 +910,7 @@ async function reopenSettlement(req, res) {
       {
         // collected_amount stays: that cash really was received, and the next
         // close starts from it.
-        $set: { status: "draft", closed_by: null, closed_at: null },
+        $set: { status: "draft", closed_by: null, closed_at: null, balance_debit: 0 },
         $inc: { revision: 1 },
         $push: {
           history: {
@@ -898,7 +929,25 @@ async function reopenSettlement(req, res) {
       return res.status(409).json({ message: STALE_MESSAGE });
     }
 
-    res.json({ settlement: await serializeSettlement(updated) });
+    // Closing took this much off the technician's balance; an open settlement
+    // has not received anything yet, so it goes back. The next close takes
+    // off whatever is received then.
+    let balanceWarning = "";
+    const debit = Number(current.balance_debit) || 0;
+    if (debit > 0) {
+      try {
+        await creditCashBalance(current.technician_id, debit);
+      } catch (balanceErr) {
+        console.error("Settlement reopen: balance update failed:", balanceErr.message);
+        balanceWarning =
+          "The settlement is reopened, but the technician's cash balance could not be restored.";
+      }
+    }
+
+    res.json({
+      settlement: await serializeSettlement(updated),
+      ...(balanceWarning ? { warning: balanceWarning } : {}),
+    });
   } catch (err) {
     res.status(500).json({ message: "Failed to reopen settlement", error: err.message });
   }

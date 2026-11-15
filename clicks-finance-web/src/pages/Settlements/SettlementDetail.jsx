@@ -517,7 +517,7 @@ function SettlementDetail() {
       }).unwrap();
       seed(res.settlement);
       setCloseOpen(false);
-      setMessage("Settlement closed.");
+      setMessage(res.warning ? `Settlement closed. ${res.warning}` : "Settlement closed.");
     } catch (err) {
       setCloseError(err?.data?.message || "Could not close the settlement.");
     }
@@ -978,6 +978,9 @@ function SettlementDetail() {
             <p className="settlement-hint">
               Closed {formatDateTime(settlement.closed_at)}
               {settlement.closed_by ? ` by ${settlement.closed_by}` : ""}.
+              {settlement.balance_debit > 0
+                ? ` QAR ${formatMoney(settlement.balance_debit)} came off the technician's cash balance.`
+                : ""}
               {!isAdmin && " Closed settlements are locked; a finance admin can reopen one."}
             </p>
           )}
@@ -1063,7 +1066,8 @@ function SettlementDetail() {
               </p>
             )}
             <p className="settlement-form-hint">
-              Closing saves your changes and locks the settlement.
+              Closing saves your changes and locks the settlement. The cash you enter also comes
+              off this technician's cash balance in the admin panel.
             </p>
             {closeError && <p className="settlement-form-error">{closeError}</p>}
             <div className="settlement-modal-actions">
