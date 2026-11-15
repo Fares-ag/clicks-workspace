@@ -773,3 +773,10 @@ body {
     transform: none !important;
   }
 }
+
+/* "hidden" turns the page area into its own scroll box, which stops sticky
+   bars (the audit buttons) from holding to the window. "clip" hides the
+   same overflow without that side effect. */
+#root .admin-layout-main {
+  overflow-x: clip;
+}

@@ -541,3 +541,64 @@
     grid-row: 1 / span 3;
   }
 }
+
+/* The cards beside the costs keep their own height; spare room goes below. */
+@media (min-width: 901px) {
+  .job-detail-grid {
+    grid-template-rows: auto auto 1fr;
+  }
+}
+
+/* The three figures an auditor reads first, as tiles. */
+.job-detail-summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+.job-detail-summary-row > div {
+  gap: 6px;
+  padding: 14px 16px;
+  background: #f9fafb;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+}
+.job-detail-summary-row strong {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.job-detail-summary-row > div.profit {
+  background: #ecfdf3;
+  border-color: #abefc6;
+}
+.job-detail-summary-row > div.profit .job-detail-profit {
+  color: #027a48;
+}
+.job-detail-summary-row > div.profit.negative {
+  background: #fef3f2;
+  border-color: #fecdca;
+}
+.job-detail-summary-row > div.profit.negative .job-detail-profit {
+  color: #b42318;
+}
+@media (max-width: 640px) {
+  .job-detail-summary-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The audit buttons stay in reach however long the cost lists get. */
+.job-detail-finance .job-detail-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  align-items: center;
+  margin-top: 20px;
+  padding: 14px 0;
+  background: #fff;
+  border-top: 1px solid #eaecf0;
+}

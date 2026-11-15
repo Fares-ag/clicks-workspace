@@ -501,7 +501,7 @@ function JobDetail() {
               <span className="job-detail-summary-label">Costs</span>
               <strong>QAR {formatMoney(preview.costTotal)}</strong>
             </div>
-            <div>
+            <div className={`profit${preview.netProfit < 0 ? " negative" : ""}`}>
               <span className="job-detail-summary-label">Net profit</span>
               <strong className="job-detail-profit">
                 QAR {formatMoney(preview.netProfit)}
