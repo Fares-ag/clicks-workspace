@@ -353,3 +353,15 @@
     flex-wrap: wrap;
   }
 }
+
+/* A row that opens something when clicked anywhere. */
+.table-row-clickable {
+  cursor: pointer;
+}
+.table-row-clickable:hover {
+  background: var(--color-bg-hover);
+}
+.table-cell-right {
+  justify-content: flex-end;
+  text-align: right;
+}

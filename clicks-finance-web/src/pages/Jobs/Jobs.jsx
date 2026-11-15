@@ -2,22 +2,29 @@ import React, { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DataTable from "../../components/DataTable/DataTable.jsx";
-import { useListJobsQuery, useListTechniciansQuery, useListVendorsQuery } from "../../store/portalApi";
+import {
+  useJobsSummaryQuery,
+  useListJobsQuery,
+  useListTechniciansQuery,
+  useListVendorsQuery,
+} from "../../store/portalApi";
+import {
+  ATTENTION_LABELS,
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  STATUS_TABS,
+  apiFiltersFromParams,
+  datePresets,
+  formatMoney,
+  hasBarFilters,
+  qatarToday,
+  rememberList,
+} from "./jobFilters";
 import "./Jobs.css";
 
-const PAYMENT_METHODS = [
-  { value: "card", label: "Card" },
-  { value: "wallet", label: "Wallet" },
-  { value: "cash", label: "Cash" },
-  { value: "fawran", label: "Fawran" },
-];
-
-const PAYMENT_METHOD_LABELS = PAYMENT_METHODS.reduce((acc, item) => {
-  acc[item.value] = item.label;
-  return acc;
-}, {});
-
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+const PAGE_SIZE = 25;
 
 function AuditStatusPill({ status }) {
   const audited = status === "audited";
@@ -35,23 +42,9 @@ function formatCompletedAt(value) {
   if (!value) return { date: "—", time: "" };
   const d = new Date(value);
   return {
-    date: d.toLocaleDateString(undefined, {
-      dateStyle: "medium",
-      timeZone: "Asia/Qatar",
-    }),
-    time: d.toLocaleTimeString(undefined, {
-      timeStyle: "short",
-      timeZone: "Asia/Qatar",
-    }),
+    date: d.toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "Asia/Qatar" }),
+    time: d.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: "Asia/Qatar" }),
   };
-}
-
-function formatMoney(value) {
-  if (value == null || value === "") return null;
-  return `QAR ${Number(value).toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
 }
 
 // Every job's display name is its technician-entered Job ID; legacy rows that
@@ -69,20 +62,7 @@ function technicianDisplayName(row) {
     const name = `${tech.firstName || ""} ${tech.lastName || ""}`.trim();
     if (name) return name;
   }
-  const legacy = String(row?.legacyTechnicianName || "").trim();
-  if (legacy) return legacy;
-  return "";
-}
-
-// Qatar is UTC+3 with no DST — toISOString() on a local Date would report the
-// previous day for anyone west of Doha, so shift explicitly before reading the
-// calendar fields.
-function qatarToday() {
-  const now = new Date();
-  const qatar = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
-  const month = String(qatar.getMonth() + 1).padStart(2, "0");
-  const day = String(qatar.getDate()).padStart(2, "0");
-  return `${qatar.getFullYear()}-${month}-${day}`;
+  return String(row?.legacyTechnicianName || "").trim();
 }
 
 // The API names the file in Content-Disposition; cross-origin responses only
@@ -104,38 +84,42 @@ function filenameFromDisposition(header) {
   return "";
 }
 
+function SummaryTile({ label, value, sub, tone = "" }) {
+  return (
+    <div className={`jobs-summary-tile${tone ? ` ${tone}` : ""}`}>
+      <span className="jobs-summary-label">{label}</span>
+      <strong className="jobs-summary-value">{value}</strong>
+      {sub ? <span className="jobs-summary-sub">{sub}</span> : null}
+    </div>
+  );
+}
+
 function Jobs() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const statusFilter = searchParams.get("status") || "all";
   const token = useSelector((state) => state.auth.token);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("");
-  const [vendorId, setVendorId] = useState("");
-  const [technicianId, setTechnicianId] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
-  const financeStatus =
-    statusFilter === "pending" || statusFilter === "audited"
-      ? statusFilter
-      : undefined;
+  // Everything that shapes the list lives in the address bar, so a refresh,
+  // the back button and a shared link all show the same jobs.
+  const statusFilter = searchParams.get("status") || "all";
+  const currentPage = Math.max(Number(searchParams.get("page")) || 1, 1);
+  const fromDate = searchParams.get("from") || "";
+  const toDate = searchParams.get("to") || "";
+  const paymentMethod = searchParams.get("method") || "";
+  const vendorId = searchParams.get("vendor") || "";
+  const technicianId = searchParams.get("tech") || "";
+  const searchTerm = searchParams.get("q") || "";
 
-  const { data, isLoading } = useListJobsQuery({
+  const filters = useMemo(() => apiFiltersFromParams(searchParams), [searchParams]);
+
+  const { data, isLoading, isFetching } = useListJobsQuery({
     page: currentPage,
-    limit: 10,
-    search: searchTerm,
-    finance_status: financeStatus,
-    from: fromDate || undefined,
-    to: toDate || undefined,
-    payment_method: paymentMethod || undefined,
-    vendor_id: vendorId || undefined,
-    technician_id: technicianId || undefined,
+    limit: PAGE_SIZE,
+    ...filters,
   });
-
+  const { data: summary } = useJobsSummaryQuery(filters);
   const { data: vendorData } = useListVendorsQuery({});
   const { data: technicianData } = useListTechniciansQuery();
 
@@ -143,55 +127,29 @@ function Jobs() {
   const total = data?.total || 0;
   const vendors = vendorData?.vendors || [];
   const technicians = technicianData?.technicians || [];
+  const presets = useMemo(() => datePresets(), []);
+  const activePreset = presets.find((p) => p.from === fromDate && p.to === toDate)?.key || "";
 
-  const filterTabs = useMemo(
-    () => [
-      { key: "all", label: "All completed" },
-      { key: "pending", label: "Not audited" },
-      { key: "audited", label: "Audited" },
-    ],
-    []
-  );
-
-  const setStatusFilter = (key) => {
-    setCurrentPage(1);
-    if (key === "all") {
-      searchParams.delete("status");
-    } else {
-      searchParams.set("status", key);
+  // Any change to a filter starts again from page 1: page 2 of the old result
+  // set means nothing against the new one.
+  const updateParams = (changes, { keepPage = false } = {}) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === "" || value === null || value === undefined) next.delete(key);
+      else next.set(key, String(value));
     }
-    setSearchParams(searchParams);
+    if (!keepPage) next.delete("page");
+    setSearchParams(next, { replace: true });
   };
 
-  // Every filter change re-slices the result set, so page 2 of the old set is
-  // meaningless (and often empty) against the new one.
-  const onFilterChange = (setter) => (e) => {
-    setter(e.target.value);
-    setCurrentPage(1);
-  };
+  const setStatusFilter = (key) => updateParams({ status: key === "all" ? "" : key });
+  const setPage = (page) => updateParams({ page: page > 1 ? page : "" }, { keepPage: true });
+  const clearBarFilters = () =>
+    updateParams({ from: "", to: "", method: "", vendor: "", tech: "" });
 
-  const hasBarFilters = Boolean(fromDate || toDate || paymentMethod || vendorId || technicianId);
-
-  const clearBarFilters = () => {
-    setFromDate("");
-    setToDate("");
-    setPaymentMethod("");
-    setVendorId("");
-    setTechnicianId("");
-    setCurrentPage(1);
-  };
-
-  const exportQueryString = () => {
-    const params = new URLSearchParams();
-    if (searchTerm) params.set("search", searchTerm);
-    if (financeStatus) params.set("finance_status", financeStatus);
-    if (fromDate) params.set("from", fromDate);
-    if (toDate) params.set("to", toDate);
-    if (paymentMethod) params.set("payment_method", paymentMethod);
-    if (vendorId) params.set("vendor_id", vendorId);
-    if (technicianId) params.set("technician_id", technicianId);
-    const qs = params.toString();
-    return qs ? `?${qs}` : "";
+  const openJob = (row) => {
+    rememberList(searchParams);
+    navigate(`/jobs/${row._id}`);
   };
 
   // RTK Query cannot stream a file download, so the CSV goes out as a plain
@@ -202,12 +160,10 @@ function Jobs() {
     setExportError("");
     let objectUrl = "";
     try {
+      const qs = new URLSearchParams(filters).toString();
       const response = await fetch(
-        `${API_BASE_URL}/finance/jobs/export.csv${exportQueryString()}`,
-        {
-          method: "GET",
-          headers: token ? { authorization: `Bearer ${token}` } : {},
-        }
+        `${API_BASE_URL}/finance/jobs/export.csv${qs ? `?${qs}` : ""}`,
+        { method: "GET", headers: token ? { authorization: `Bearer ${token}` } : {} }
       );
       if (!response.ok) {
         throw new Error(
@@ -240,41 +196,58 @@ function Jobs() {
     }
   };
 
+  const moneyCell = (value, className = "") => (
+    <span className={`job-money ${className}`}>{formatMoney(value)}</span>
+  );
+
   const columns = [
     {
-      title: "Job ID",
+      title: "Job",
       key: "job_reference",
-      width: "12%",
+      width: "16%",
       render: (row) => (
-        <button
-          type="button"
-          className="job-id-link"
-          onClick={() => navigate(`/jobs/${row._id}`)}
-        >
-          {jobDisplayId(row)}
-        </button>
+        <div className="job-id-cell">
+          {/* The whole row is clickable; this button keeps it reachable by keyboard. */}
+          <button
+            type="button"
+            className="job-id-link"
+            onClick={(e) => {
+              e.stopPropagation();
+              openJob(row);
+            }}
+          >
+            {jobDisplayId(row)}
+          </button>
+          {(row.attention || []).map((flag) => (
+            <span
+              key={flag}
+              className="job-flag"
+              title={ATTENTION_LABELS[flag]?.detail || ""}
+            >
+              {ATTENTION_LABELS[flag]?.short || flag}
+            </span>
+          ))}
+        </div>
       ),
     },
     {
       title: "Client",
       key: "client",
-      width: "18%",
+      width: "15%",
       render: (row) => (
         <div className="job-client-cell">
           <div className="job-client-name">{row.clientName || "—"}</div>
           {row.clientMobileNumber ? (
             <div className="job-client-mobile">{row.clientMobileNumber}</div>
           ) : null}
-          {row.businessName ? (
-            <span className="job-business-tag">{row.businessName}</span>
-          ) : null}
+          {row.businessName ? <span className="job-business-tag">{row.businessName}</span> : null}
         </div>
       ),
     },
     {
       title: "Technician",
       key: "technician",
-      width: "14%",
+      width: "11%",
       render: (row) => {
         const name = technicianDisplayName(row);
         if (!name) return <span className="job-no-tech">—</span>;
@@ -284,21 +257,31 @@ function Jobs() {
     {
       title: "Payment",
       key: "payment_method",
-      width: "10%",
+      width: "12%",
       render: (row) => {
         const method = String(row.payment_method || "").toLowerCase();
-        if (!method) return <span className="job-pay-empty">—</span>;
+        const status = PAYMENT_STATUS_LABELS[row.payment_status] || "";
         return (
-          <span className={`job-pay-pill ${method}`}>
-            {PAYMENT_METHOD_LABELS[method] || method}
-          </span>
+          <div className="job-pay-cell">
+            {method ? (
+              <span className={`job-pay-pill ${method}`}>
+                {PAYMENT_METHOD_LABELS[method] || method}
+              </span>
+            ) : (
+              <span className="job-pay-empty">—</span>
+            )}
+            <span className="job-pay-sub">
+              {status}
+              {row.settlement ? `${status ? " · " : ""}Settlement #${row.settlement.number}` : ""}
+            </span>
+          </div>
         );
       },
     },
     {
       title: "Completed",
       key: "completed_at",
-      width: "13%",
+      width: "11%",
       render: (row) => {
         // createdAt, not updatedAt: the server filters and exports legacy rows
         // (no completed_at) on createdAt.
@@ -312,45 +295,39 @@ function Jobs() {
       },
     },
     {
-      title: "Audit status",
-      key: "finance_status",
-      width: "11%",
-      render: (row) => (
-        <AuditStatusPill status={row.finance_status || "pending"} />
-      ),
+      title: "Price",
+      key: "revenue",
+      width: "8%",
+      align: "right",
+      render: (row) => moneyCell(row.finance_money?.revenue),
+    },
+    {
+      title: "Cost",
+      key: "cost",
+      width: "7%",
+      align: "right",
+      render: (row) => moneyCell(row.finance_money?.cost, "muted"),
     },
     {
       title: "Net profit",
-      key: "finance_net_profit",
-      width: "12%",
-      render: (row) => {
-        const audited = row.finance_status === "audited";
-        const amount = formatMoney(row.finance_net_profit);
-        if (audited && amount) {
-          return <span className="job-profit-value">{amount}</span>;
-        }
-        return <span className="job-profit-pending">Pending audit</span>;
-      },
+      key: "net",
+      width: "9%",
+      align: "right",
+      render: (row) =>
+        moneyCell(row.finance_money?.net, Number(row.finance_money?.net) < 0 ? "negative" : "strong"),
     },
     {
-      title: "Actions",
-      key: "actions",
-      width: "10%",
-      align: "center",
-      render: (row) => (
-        <div className="job-actions">
-          <button
-            type="button"
-            className="job-action-btn"
-            aria-label="View job"
-            onClick={() => navigate(`/jobs/${row._id}`)}
-          >
-            <img src="/icons/eye.svg" alt="" />
-          </button>
-        </div>
-      ),
+      title: "Audit",
+      key: "finance_status",
+      width: "11%",
+      render: (row) => <AuditStatusPill status={row.finance_status || "pending"} />,
     },
   ];
+
+  const auditedShare =
+    summary && summary.audited + summary.pending > 0
+      ? Math.round((summary.audited / (summary.audited + summary.pending)) * 100)
+      : 0;
 
   return (
     <div className="jobs-container">
@@ -358,23 +335,21 @@ function Jobs() {
         <div className="jobs-header-copy">
           <h1 className="jobs-title">Jobs</h1>
           <p className="jobs-subtitle">
-            {total.toLocaleString()} completed job{total === 1 ? "" : "s"}
-            {statusFilter === "pending" ? " · not audited" : ""}
-            {statusFilter === "audited" ? " · audited" : ""}
+            Completed jobs. Click a row to check its costs and mark it audited.
           </p>
         </div>
         <div className="jobs-filter-tabs" role="tablist" aria-label="Audit filter">
-          {filterTabs.map((tab) => {
-            const active =
-              tab.key === statusFilter ||
-              (tab.key === "all" && statusFilter === "all");
+          {STATUS_TABS.map((tab) => {
+            const active = tab.key === statusFilter;
             return (
               <button
                 key={tab.key}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                className={`jobs-filter-tab${active ? " active" : ""}`}
+                className={`jobs-filter-tab${active ? " active" : ""}${
+                  tab.key === "attention" ? " attention" : ""
+                }`}
                 onClick={() => setStatusFilter(tab.key)}
               >
                 {tab.label}
@@ -384,8 +359,75 @@ function Jobs() {
         </div>
       </div>
 
+      <div className="jobs-summary" aria-live="polite">
+        <SummaryTile
+          label="Jobs"
+          value={(summary?.count ?? total).toLocaleString()}
+          sub={
+            summary
+              ? `${summary.audited.toLocaleString()} audited · ${summary.pending.toLocaleString()} to do`
+              : ""
+          }
+        />
+        <SummaryTile label="Price (QAR)" value={summary ? formatMoney(summary.revenue) : "—"} />
+        <SummaryTile label="Cost (QAR)" value={summary ? formatMoney(summary.cost) : "—"} />
+        <SummaryTile
+          label="Net profit (QAR)"
+          value={summary ? formatMoney(summary.net) : "—"}
+          tone={summary && summary.net < 0 ? "negative" : "positive"}
+        />
+        <div className="jobs-summary-tile">
+          <span className="jobs-summary-label">Audited</span>
+          <strong className="jobs-summary-value">{summary ? `${auditedShare}%` : "—"}</strong>
+          <span className="jobs-progress" aria-hidden="true">
+            <span style={{ width: `${auditedShare}%` }} />
+          </span>
+        </div>
+        <button
+          type="button"
+          className={`jobs-summary-tile jobs-summary-button${
+            summary?.attention ? " warning" : ""
+          }`}
+          onClick={() => setStatusFilter(statusFilter === "attention" ? "all" : "attention")}
+          title="Jobs with a payment or price problem to look at"
+        >
+          <span className="jobs-summary-label">Needs attention</span>
+          <strong className="jobs-summary-value">
+            {summary ? summary.attention.toLocaleString() : "—"}
+          </strong>
+          <span className="jobs-summary-sub">
+            {statusFilter === "attention" ? "Showing these · click to clear" : "Click to show only these"}
+          </span>
+        </button>
+      </div>
+      {summary?.truncated ? (
+        <p className="jobs-summary-note">
+          More than 10,000 jobs match. The totals above cover the newest 10,000; narrow the dates
+          for exact totals.
+        </p>
+      ) : null}
+
       <div className="jobs-filter-bar">
-        <div className="jobs-filter-field">
+        <div className="jobs-presets" role="group" aria-label="Date range">
+          {presets.map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              className={`jobs-preset${activePreset === preset.key ? " active" : ""}`}
+              onClick={() =>
+                updateParams(
+                  activePreset === preset.key
+                    ? { from: "", to: "" }
+                    : { from: preset.from, to: preset.to }
+                )
+              }
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="jobs-filter-field narrow">
           <label className="jobs-filter-label" htmlFor="jobs-filter-from">
             From
           </label>
@@ -395,11 +437,11 @@ function Jobs() {
             className="jobs-filter-input"
             value={fromDate}
             max={toDate || undefined}
-            onChange={onFilterChange(setFromDate)}
+            onChange={(e) => updateParams({ from: e.target.value })}
           />
         </div>
 
-        <div className="jobs-filter-field">
+        <div className="jobs-filter-field narrow">
           <label className="jobs-filter-label" htmlFor="jobs-filter-to">
             To
           </label>
@@ -409,8 +451,30 @@ function Jobs() {
             className="jobs-filter-input"
             value={toDate}
             min={fromDate || undefined}
-            onChange={onFilterChange(setToDate)}
+            onChange={(e) => updateParams({ to: e.target.value })}
           />
+        </div>
+
+        <div className="jobs-filter-field">
+          <label className="jobs-filter-label" htmlFor="jobs-filter-technician">
+            Technician
+          </label>
+          <select
+            id="jobs-filter-technician"
+            className="jobs-filter-input"
+            value={technicianId}
+            onChange={(e) => updateParams({ tech: e.target.value })}
+          >
+            <option value="">All technicians</option>
+            {technicians.map((tech) => {
+              const name = `${tech.firstName || ""} ${tech.lastName || ""}`.trim() || "Technician";
+              return (
+                <option key={tech._id} value={tech._id}>
+                  {name}
+                </option>
+              );
+            })}
+          </select>
         </div>
 
         <div className="jobs-filter-field">
@@ -421,7 +485,7 @@ function Jobs() {
             id="jobs-filter-payment"
             className="jobs-filter-input"
             value={paymentMethod}
-            onChange={onFilterChange(setPaymentMethod)}
+            onChange={(e) => updateParams({ method: e.target.value })}
           >
             <option value="">All methods</option>
             {PAYMENT_METHODS.map((method) => (
@@ -440,48 +504,20 @@ function Jobs() {
             id="jobs-filter-vendor"
             className="jobs-filter-input"
             value={vendorId}
-            onChange={onFilterChange(setVendorId)}
+            onChange={(e) => updateParams({ vendor: e.target.value })}
           >
             <option value="">All vendors</option>
             {vendors.map((vendor) => (
               <option key={vendor._id} value={vendor._id}>
-                {vendor.isActive === false
-                  ? `${vendor.name} (inactive)`
-                  : vendor.name}
+                {vendor.isActive === false ? `${vendor.name} (inactive)` : vendor.name}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="jobs-filter-field">
-          <label className="jobs-filter-label" htmlFor="jobs-filter-technician">
-            Technician
-          </label>
-          <select
-            id="jobs-filter-technician"
-            className="jobs-filter-input"
-            value={technicianId}
-            onChange={onFilterChange(setTechnicianId)}
-          >
-            <option value="">All technicians</option>
-            {technicians.map((tech) => {
-              const name = `${tech.firstName || ""} ${tech.lastName || ""}`.trim() || "Technician";
-              return (
-                <option key={tech._id} value={tech._id}>
-                  {name}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-
         <div className="jobs-filter-actions">
-          {hasBarFilters ? (
-            <button
-              type="button"
-              className="jobs-filter-clear"
-              onClick={clearBarFilters}
-            >
+          {hasBarFilters(searchParams) ? (
+            <button type="button" className="jobs-filter-clear" onClick={clearBarFilters}>
               Clear filters
             </button>
           ) : null}
@@ -503,22 +539,21 @@ function Jobs() {
       ) : null}
 
       <DataTable
-        title="Completed jobs"
+        title={`${total.toLocaleString()} job${total === 1 ? "" : "s"}${isFetching && !isLoading ? " · updating…" : ""}`}
         columns={columns}
         data={jobs}
         loading={isLoading}
-        onSearch={(value) => {
-          setSearchTerm(value);
-          setCurrentPage(1);
-        }}
+        onRowClick={openJob}
+        onSearch={(value) => updateParams({ q: value.trim() })}
+        searchValue={searchTerm}
         searchPlaceholder="Search Job ID, client, phone, location…"
         hideFilterIcon
         filterButtonText=""
         pagination={{
           current: currentPage,
           total,
-          pageSize: 10,
-          onChange: setCurrentPage,
+          pageSize: PAGE_SIZE,
+          onChange: setPage,
         }}
       />
     </div>

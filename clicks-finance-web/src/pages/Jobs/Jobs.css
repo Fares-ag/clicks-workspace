@@ -1,9 +1,18 @@
 ﻿.jobs-container {
-  height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   padding: var(--spacing-lg);
+}
+
+/* Nine columns: tighter cells than the default table so nothing is cut off. */
+.jobs-container .table-cell {
+  padding: 14px 12px;
+}
+.jobs-container .table-cell:first-child {
+  padding-inline-start: 24px;
+}
+.jobs-container .table-row {
+  min-height: 64px;
 }
 
 .jobs-header-row {
@@ -592,4 +601,211 @@ select.jobs-filter-input {
   width: 16px;
   height: 16px;
   display: block;
+}
+
+/* ---- Totals for the filtered list -------------------------------------- */
+.jobs-summary {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  flex-shrink: 0;
+  margin-bottom: var(--spacing-md);
+}
+
+.jobs-summary-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 16px;
+  background: var(--color-bg-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-main);
+  text-align: start;
+}
+
+.jobs-summary-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+
+.jobs-summary-value {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.jobs-summary-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+
+.jobs-summary-tile.positive .jobs-summary-value {
+  color: #027a48;
+}
+
+.jobs-summary-tile.negative .jobs-summary-value {
+  color: #b42318;
+}
+
+.jobs-summary-button {
+  appearance: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jobs-summary-button:hover {
+  border-color: var(--color-input-border);
+}
+
+.jobs-summary-button:focus-visible {
+  outline: 2px solid var(--color-primary-light);
+  outline-offset: 2px;
+}
+
+.jobs-summary-button.warning {
+  background: #fffaeb;
+  border-color: #fedf89;
+}
+
+.jobs-summary-button.warning .jobs-summary-value {
+  color: #b54708;
+}
+
+.jobs-progress {
+  display: block;
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--color-bg-selection);
+  overflow: hidden;
+}
+
+.jobs-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-approved);
+}
+
+.jobs-summary-note {
+  margin: -4px 0 var(--spacing-md);
+  font-family: var(--font-main);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1200px) {
+  .jobs-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---- One-click date ranges --------------------------------------------- */
+.jobs-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.jobs-preset {
+  appearance: none;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--color-bg-white);
+  border: 1px solid var(--color-input-border);
+  border-radius: 999px;
+  font-family: var(--font-main);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.jobs-preset:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-page);
+}
+
+.jobs-preset.active {
+  background: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+  color: #fff;
+}
+
+.jobs-filter-field.narrow {
+  min-width: 140px;
+}
+
+.jobs-filter-tab.attention.active {
+  color: #b54708;
+}
+
+/* ---- Row details -------------------------------------------------------- */
+.job-id-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.job-flag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  font-family: var(--font-main);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: #b54708;
+  white-space: nowrap;
+}
+
+.job-pay-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.job-pay-sub {
+  font-family: var(--font-main);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+
+.job-money {
+  font-family: var(--font-main);
+  font-size: 14px;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.job-money.muted {
+  color: var(--color-text-secondary);
+}
+
+.job-money.strong {
+  font-weight: 600;
+}
+
+.job-money.negative {
+  font-weight: 600;
+  color: #b42318;
 }

@@ -460,3 +460,84 @@
   gap: 12px;
   margin-top: 20px;
 }
+
+/* ---- Stepping through the list ------------------------------------------ */
+.job-detail-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.job-detail-stepper .job-detail-secondary-btn {
+  height: 36px;
+  padding: 0 14px;
+}
+
+.job-detail-position {
+  margin-inline-end: 4px;
+  font-family: var(--font-main);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* ---- Warnings to read before auditing ----------------------------------- */
+.job-detail-attention {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  border-radius: var(--border-radius-lg);
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: #7a2e0e;
+}
+
+.job-detail-attention ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.job-detail-attention .job-flag {
+  margin-inline-end: 8px;
+  background: #fff;
+}
+
+.job-detail-empty {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.job-detail-receipt-link {
+  font-size: 12px;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.job-detail-shortcut {
+  align-self: center;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.job-detail-table-wrap[hidden] {
+  display: none;
+}
+
+/* The costs are the work area: they get the wide column, with the job's
+   facts, payment and history stacked beside them. */
+@media (min-width: 901px) {
+  .job-detail-grid > .job-detail-card {
+    grid-column: 1;
+  }
+  .job-detail-grid > .job-detail-finance {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import { useListRefundsQuery, useMarkJobPaidMutation } from "../../store/refundsApi";
 import {
@@ -9,6 +10,7 @@ import {
   formatDateTime,
   formatMoney,
 } from "./refundUi.jsx";
+import { PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS } from "../Jobs/jobFilters";
 import "./Refunds.css";
 
 // Waiving a balance is an admin-console action; finance records real payments.
@@ -99,7 +101,7 @@ function MarkPaidModal({ jobId, onClose, onDone }) {
 }
 
 /** Finance job detail: payment state, mark paid, request refund, refund cases. */
-function JobPayments({ job, onChanged }) {
+function JobPayments({ job, settlement, onChanged }) {
   const [modal, setModal] = useState(null);
   const [openRefundId, setOpenRefundId] = useState(null);
   const [message, setMessage] = useState("");
@@ -114,7 +116,42 @@ function JobPayments({ job, onChanged }) {
       <h2>Payment &amp; refunds</h2>
       <dl className="job-detail-dl">
         <dt>Payment status</dt>
-        <dd>{status}</dd>
+        <dd>{PAYMENT_STATUS_LABELS[status] || status}</dd>
+        <dt>Paid by</dt>
+        <dd>{PAYMENT_METHOD_LABELS[job.payment_method] || job.payment_method || "Not recorded"}</dd>
+        {job.paid_amount != null && (
+          <>
+            <dt>Amount paid</dt>
+            <dd>{formatMoney(job.paid_amount)}</dd>
+          </>
+        )}
+        {job.paid_at && (
+          <>
+            <dt>Paid on</dt>
+            <dd>{formatDateTime(job.paid_at)}</dd>
+          </>
+        )}
+        {job.payment_reference && (
+          <>
+            <dt>Reference</dt>
+            <dd>{job.payment_reference}</dd>
+          </>
+        )}
+        {job.payment_method === "cash" && (
+          <>
+            <dt>Cash settlement</dt>
+            <dd>
+              {settlement ? (
+                <Link to={`/settlements/${settlement._id}`}>
+                  Settlement #{settlement.number}
+                  {settlement.status === "closed" ? " (closed)" : " (open)"}
+                </Link>
+              ) : (
+                "Not in a settlement yet"
+              )}
+            </dd>
+          </>
+        )}
         {job.refunded_amount > 0 && (
           <>
             <dt>Refunded</dt>

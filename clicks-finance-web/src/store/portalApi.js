@@ -36,30 +36,25 @@ export const portalApi = financeApi.injectEndpoints({
       query: () => "/finance/dashboard",
       providesTags: ["Dashboard"],
     }),
+    // `filters` is the object built by pages/Jobs/jobFilters.js: only the
+    // filters that are set, already under their API names.
     listJobs: builder.query({
-      query: ({
-        page = 1,
-        limit = 20,
-        search = "",
-        finance_status,
-        from,
-        to,
-        payment_method,
-        vendor_id,
-        technician_id,
-      } = {}) => ({
+      query: ({ page = 1, limit = 20, ...filters } = {}) => ({
         url: "/finance/jobs",
-        params: {
-          page,
-          limit,
-          ...(search ? { search } : {}),
-          ...(finance_status ? { finance_status } : {}),
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-          ...(payment_method ? { payment_method } : {}),
-          ...(vendor_id ? { vendor_id } : {}),
-          ...(technician_id ? { technician_id } : {}),
-        },
+        params: { page, limit, ...filters },
+      }),
+      providesTags: ["Jobs"],
+    }),
+    // Totals for everything the filters match, not just the page on screen.
+    jobsSummary: builder.query({
+      query: (filters = {}) => ({ url: "/finance/jobs/summary", params: filters }),
+      providesTags: ["Jobs"],
+    }),
+    // Previous / next job in the filtered list the auditor came from.
+    jobNeighbours: builder.query({
+      query: ({ id, ...filters }) => ({
+        url: `/finance/jobs/${id}/neighbours`,
+        params: filters,
       }),
       providesTags: ["Jobs"],
     }),
@@ -294,6 +289,8 @@ export const {
   useMeQuery,
   useDashboardQuery,
   useListJobsQuery,
+  useJobsSummaryQuery,
+  useJobNeighboursQuery,
   useListTechniciansQuery,
   useGetJobQuery,
   useGetJobHistoryQuery,

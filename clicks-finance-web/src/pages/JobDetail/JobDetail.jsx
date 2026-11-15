@@ -6,11 +6,17 @@ import {
   useAuditJobMutation,
   useGetJobHistoryQuery,
   useGetJobQuery,
+  useJobNeighboursQuery,
   useListVendorsQuery,
   useReauditJobMutation,
   useUpdateFinanceMutation,
 } from "../../store/portalApi";
 import JobPayments from "../Refunds/JobPayments.jsx";
+import {
+  ATTENTION_LABELS,
+  apiFiltersFromParams,
+  rememberedListParams,
+} from "../Jobs/jobFilters";
 import "./JobDetail.css";
 import "../Jobs/Jobs.css";
 
@@ -73,21 +79,10 @@ function JobDetail() {
   const [reauditJob, { isLoading: reauditing }] = useReauditJobMutation();
 
   const [repairCosts, setRepairCosts] = useState([]);
-  const [extraCosts, setExtraCosts] = useState([
-    { label: "", amount: 0, vendor_id: "" },
-  ]);
-  const [purchases, setPurchases] = useState([
-    {
-      _id: "",
-      description: "",
-      vendor_id: "",
-      sku: "",
-      quantity: 1,
-      unit_cost: 0,
-      receipt_ref: "",
-      notes: "",
-    },
-  ]);
+  // Both lists start empty: a row appears only when the auditor adds one, so
+  // nothing half-filled is ever sent to the server.
+  const [extraCosts, setExtraCosts] = useState([]);
+  const [purchases, setPurchases] = useState([]);
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
   // An audited job stays read-only until the auditor explicitly starts a
@@ -110,8 +105,16 @@ function JobDetail() {
     editSeqRef.current += 1;
   };
 
+  // The list the auditor came from decides what "previous" and "next" mean.
+  const listParams = useMemo(() => rememberedListParams(), []);
+  const listFilters = useMemo(() => apiFiltersFromParams(listParams), [listParams]);
+  const { data: neighbours } = useJobNeighboursQuery({ id, ...listFilters });
+  const listUrl = `/jobs${listParams.toString() ? `?${listParams.toString()}` : ""}`;
+
   const job = data?.job;
   const finance = data?.finance;
+  const attention = data?.attention || [];
+  const settlement = data?.settlement || null;
   const isAudited = finance?.status === "audited";
   const reauditCount = Number(finance?.reauditCount) || 0;
   const locked = isAudited && !reauditMode;
@@ -123,6 +126,8 @@ function JobDetail() {
         id: r._id,
         name: r.name || r.description || "Repair",
         qty: r.quantity || 1,
+        price: r.price ?? 0,
+        receipt: r.receipt_image_url || "",
         cost: r.cost ?? 0,
       }))
     );
@@ -133,7 +138,7 @@ function JobDetail() {
             amount: r.amount ?? 0,
             vendor_id: vendorIdOf(r.vendor_id || r.vendor),
           }))
-        : [{ label: "", amount: 0, vendor_id: "" }]
+        : []
     );
     setPurchases(
       payload.finance?.purchases?.length
@@ -147,18 +152,7 @@ function JobDetail() {
             receipt_ref: row.receipt_ref || "",
             notes: row.notes || "",
           }))
-        : [
-            {
-              _id: "",
-              description: "",
-              vendor_id: "",
-              sku: "",
-              quantity: 1,
-              unit_cost: 0,
-              receipt_ref: "",
-              notes: "",
-            },
-          ]
+        : []
     );
     setNotes(payload.finance?.notes || "");
   }, []);
@@ -262,7 +256,9 @@ function JobDetail() {
         vendor_id: r.vendor_id || null,
       })),
     purchases: purchases
-      .filter((r) => r.description || r.vendor_id || r.quantity || r.unit_cost)
+      // A row counts once something was typed in it; quantity alone (it
+      // starts at 1) does not.
+      .filter((r) => r._id || r.description || r.vendor_id || Number(r.unit_cost) > 0 || r.receipt_ref)
       .map((r) => ({
         ...(r._id ? { _id: r._id } : {}),
         description: r.description,
@@ -293,21 +289,44 @@ function JobDetail() {
     }
   };
 
-  const handleAudit = async () => {
+  // No "are you sure?" box: auditing dozens of jobs should not need a second
+  // click each time, and a mistake is corrected with Re-audit.
+  const handleAudit = async ({ thenNext = false } = {}) => {
     setMessage("");
-    if (!window.confirm("Mark this job as audited? Snapshots will be saved.")) {
-      return;
-    }
+    // Decided before the audit: afterwards this job is no longer "pending".
+    const nextId = neighbours?.next_pending_id;
     try {
       await auditJob({ id, ...buildPayload() }).unwrap();
-      setMessage("Job audited.");
       // The job is locked from here on, so the server snapshot is the truth.
       unsavedRef.current = false;
+      if (thenNext && nextId && String(nextId) !== String(id)) {
+        navigate(`/jobs/${nextId}`);
+        return;
+      }
+      setMessage(
+        thenNext ? "Job audited. Nothing else in this list is waiting for an audit." : "Job audited."
+      );
       refetch();
     } catch (err) {
       setMessage(err?.data?.message || "Audit failed.");
     }
   };
+
+  // Ctrl+Enter (Cmd+Enter on a Mac) audits this job and opens the next one.
+  const auditNextRef = useRef(null);
+  auditNextRef.current = () => handleAudit({ thenNext: true });
+  const canAudit = Boolean(job) && !isAudited && !saving && !auditing;
+  useEffect(() => {
+    if (!canAudit) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        auditNextRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canAudit]);
 
   const startReaudit = () => {
     setMessage("");
@@ -359,7 +378,7 @@ function JobDetail() {
     return (
       <div className="job-detail-page">
         <p>Job not found.</p>
-        <Link to="/jobs">Back to jobs</Link>
+        <Link to={listUrl}>Back to jobs</Link>
       </div>
     );
   }
@@ -367,7 +386,7 @@ function JobDetail() {
   return (
     <div className="job-detail-page">
       <div className="job-detail-header">
-        <button type="button" className="job-detail-back" onClick={() => navigate("/jobs")}>
+        <button type="button" className="job-detail-back" onClick={() => navigate(listUrl)}>
           ← Jobs
         </button>
         <h1 className="job-detail-title">{formatJobId(job)}</h1>
@@ -379,7 +398,48 @@ function JobDetail() {
             Re-audited ×{reauditCount}
           </span>
         )}
+        <div className="job-detail-stepper">
+          {neighbours?.position ? (
+            <span className="job-detail-position">
+              {neighbours.position} of {neighbours.total}
+              {neighbours.pending_left > 0 ? ` · ${neighbours.pending_left} more to audit` : ""}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="job-detail-secondary-btn"
+            disabled={!neighbours?.previous_id}
+            onClick={() => navigate(`/jobs/${neighbours.previous_id}`)}
+          >
+            ← Previous
+          </button>
+          <button
+            type="button"
+            className="job-detail-secondary-btn"
+            disabled={!neighbours?.next_id}
+            onClick={() => navigate(`/jobs/${neighbours.next_id}`)}
+          >
+            Next →
+          </button>
+        </div>
       </div>
+
+      {attention.length > 0 && (
+        <div className="job-detail-attention" role="alert">
+          <strong>{isAudited ? "Needs attention" : "Check before you audit"}</strong>
+          <ul>
+            {attention.map((flag) => (
+              <li key={flag}>
+                <span className="job-flag">{ATTENTION_LABELS[flag]?.short || flag}</span>
+                {ATTENTION_LABELS[flag]?.detail || ""}
+                {flag === "price_changed" && finance?.snapshots
+                  ? ` Audited at QAR ${formatMoney(finance.snapshots.revenue)}, now QAR ${formatMoney(finance.revenue)}.`
+                  : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="job-detail-grid">
         <section className="job-detail-card">
@@ -412,7 +472,11 @@ function JobDetail() {
             <dt>Completed</dt>
             <dd>
               {job.completed_at
-                ? new Date(job.completed_at).toLocaleString()
+                ? new Date(job.completed_at).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                    timeZone: "Asia/Qatar",
+                  })
                 : "—"}
             </dd>
             <dt>Technician</dt>
@@ -424,13 +488,13 @@ function JobDetail() {
           </dl>
         </section>
 
-        <JobPayments job={job} onChanged={refetch} />
+        <JobPayments job={job} settlement={settlement} onChanged={refetch} />
 
         <section className="job-detail-card job-detail-finance">
           <h2>Finance</h2>
           <div className="job-detail-summary-row">
             <div>
-              <span className="job-detail-summary-label">Revenue</span>
+              <span className="job-detail-summary-label">Price charged</span>
               <strong>QAR {formatMoney(preview.revenue)}</strong>
             </div>
             <div>
@@ -452,21 +516,45 @@ function JobDetail() {
             </p>
           )}
 
-          <h3>Repair costs</h3>
-          <div className="job-detail-table-wrap">
+          <h3>Parts and repairs on this job</h3>
+          <p className="job-detail-section-hint">
+            What the technician added to the job. Type what each one cost us (for example the
+            battery taken from the van).
+          </p>
+          {repairCosts.length === 0 ? (
+            <p className="job-detail-empty">The technician added no parts or repairs.</p>
+          ) : null}
+          <div className="job-detail-table-wrap" hidden={repairCosts.length === 0}>
             <table className="job-detail-table">
               <thead>
                 <tr>
-                  <th>Repair</th>
+                  <th>Item</th>
                   <th>Qty</th>
-                  <th>Cost (unit)</th>
+                  <th>Charged (each)</th>
+                  <th>Our cost (each)</th>
                 </tr>
               </thead>
               <tbody>
                 {repairCosts.map((row, idx) => (
                   <tr key={row.id}>
-                    <td>{row.name}</td>
+                    <td>
+                      {row.name}
+                      {row.receipt ? (
+                        <>
+                          {" "}
+                          <a
+                            className="job-detail-receipt-link"
+                            href={row.receipt}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            View receipt
+                          </a>
+                        </>
+                      ) : null}
+                    </td>
                     <td>{row.qty}</td>
+                    <td>QAR {formatMoney(row.price)}</td>
                     <td>
                       <input
                         type="number"
@@ -488,11 +576,14 @@ function JobDetail() {
             </table>
           </div>
 
-          <h3>Vendor purchases</h3>
+          <h3>Bought from a vendor for this job</h3>
           <p className="job-detail-section-hint">
-            Record parts and supplies bought from vendors (qty × unit cost).
+            Parts or supplies bought from a supplier. Leave empty if nothing was bought.
           </p>
-          <div className="job-detail-table-wrap">
+          {locked && purchases.length === 0 ? (
+            <p className="job-detail-empty">Nothing recorded.</p>
+          ) : null}
+          <div className="job-detail-table-wrap" hidden={purchases.length === 0}>
             <table className="job-detail-table job-detail-purchase-table">
               <thead>
                 <tr>
@@ -502,7 +593,7 @@ function JobDetail() {
                   <th>Unit cost</th>
                   <th>Total</th>
                   <th>Receipt</th>
-                  {!locked && purchases.length > 1 ? <th /> : null}
+                  {!locked ? <th /> : null}
                 </tr>
               </thead>
               <tbody>
@@ -594,7 +685,7 @@ function JobDetail() {
                           }}
                         />
                       </td>
-                      {!locked && purchases.length > 1 ? (
+                      {!locked ? (
                         <td>
                           <button
                             type="button"
@@ -639,7 +730,13 @@ function JobDetail() {
             </button>
           )}
 
-          <h3>Extra costs</h3>
+          <h3>Other costs</h3>
+          <p className="job-detail-section-hint">
+            Anything else this job cost: a garage invoice, fuel, a toll. The vendor is optional.
+          </p>
+          {locked && extraCosts.length === 0 ? (
+            <p className="job-detail-empty">Nothing recorded.</p>
+          ) : null}
           {extraCosts.map((row, idx) => (
             <div key={idx} className="job-detail-extra-row">
               <input
@@ -689,7 +786,7 @@ function JobDetail() {
                   setExtraCosts(next);
                 }}
               />
-              {!locked && extraCosts.length > 1 && (
+              {!locked && (
                 <button
                   type="button"
                   className="job-detail-remove"
@@ -715,7 +812,7 @@ function JobDetail() {
                 ]);
               }}
             >
-              + Add cost row
+              + Add other cost
             </button>
           )}
 
@@ -738,16 +835,31 @@ function JobDetail() {
 
           {!isAudited && (
             <div className="job-detail-actions">
-              <PrimaryButton onClick={handleSave} disabled={saving || auditing}>
-                {saving ? "Saving…" : "Save"}
-              </PrimaryButton>
               <PrimaryButton
-                onClick={handleAudit}
+                onClick={() => handleAudit({ thenNext: true })}
                 disabled={saving || auditing}
                 style={{ background: "var(--color-approved)" }}
+                width="190px"
               >
-                {auditing ? "Auditing…" : "Mark audited"}
+                {auditing ? "Auditing…" : "Audit and next"}
               </PrimaryButton>
+              <button
+                type="button"
+                className="job-detail-secondary-btn"
+                onClick={() => handleAudit()}
+                disabled={saving || auditing}
+              >
+                Audit only
+              </button>
+              <button
+                type="button"
+                className="job-detail-secondary-btn"
+                onClick={handleSave}
+                disabled={saving || auditing}
+              >
+                {saving ? "Saving…" : "Save without auditing"}
+              </button>
+              <span className="job-detail-shortcut">Ctrl + Enter audits and opens the next job</span>
             </div>
           )}
 
@@ -913,4 +1025,12 @@ function JobDetail() {
   );
 }
 
-export default JobDetail;
+// Previous / Next move between jobs without leaving this route. Keying the
+// page on the job id gives each job a fresh page, so nothing typed or loaded
+// for one job can ever be shown, or saved, against another.
+function JobDetailRoute() {
+  const { id } = useParams();
+  return <JobDetail key={id} />;
+}
+
+export default JobDetailRoute;
