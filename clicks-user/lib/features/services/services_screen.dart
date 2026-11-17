@@ -9,6 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+enum _ServiceGroup { maintenance, wash, other }
+
+/// The bookable services, one large photo each. Chips at the top narrow the
+/// list to one group. Tapping a service opens the booking sheet, which names
+/// the service and has its own close button.
 class ServicesScreen extends StatefulWidget {
   const ServicesScreen({super.key});
 
@@ -17,293 +22,346 @@ class ServicesScreen extends StatefulWidget {
 }
 
 class _ServicesScreenState extends State<ServicesScreen> {
-  String? _selectedServiceType;
+  /// The group being shown; null shows every service.
+  _ServiceGroup? _group;
 
   static const List<_ServiceOption> _services = [
     _ServiceOption(
       serviceType: 'Battery Change',
       titleKey: 'services.battery_change',
-      icon: Icons.battery_charging_full_outlined,
+      descriptionKey: 'services.desc_battery_change',
+      group: _ServiceGroup.maintenance,
+      photo: 'assets/images/service_battery.jpg',
     ),
     _ServiceOption(
       serviceType: 'Oil Change',
       titleKey: 'services.oil_change',
-      icon: Icons.water_drop_outlined,
-    ),
-    _ServiceOption(
-      serviceType: 'Full Service',
-      titleKey: 'services.full_service',
-      icon: Icons.build_outlined,
-    ),
-    _ServiceOption(
-      serviceType: 'Car Wash - Interior',
-      titleKey: 'services.car_wash_interior',
-      icon: Icons.airline_seat_recline_normal_outlined,
-    ),
-    _ServiceOption(
-      serviceType: 'Car Wash - Exterior',
-      titleKey: 'services.car_wash_exterior',
-      icon: Icons.local_car_wash_outlined,
-    ),
-    _ServiceOption(
-      serviceType: 'Car Wash - Full',
-      titleKey: 'services.car_wash_full',
-      icon: Icons.directions_car_outlined,
+      descriptionKey: 'services.desc_oil_change',
+      group: _ServiceGroup.maintenance,
+      photo: 'assets/images/service_oil.jpg',
     ),
     _ServiceOption(
       serviceType: 'Tyre Change',
       titleKey: 'services.tire_change',
-      icon: Icons.tire_repair,
+      descriptionKey: 'services.desc_tire_change',
+      group: _ServiceGroup.maintenance,
+      photo: 'assets/images/service_tyre.jpg',
+    ),
+    _ServiceOption(
+      serviceType: 'Full Service',
+      titleKey: 'services.full_service',
+      descriptionKey: 'services.desc_full_service',
+      group: _ServiceGroup.maintenance,
+      photo: 'assets/images/service_full_service.jpg',
+    ),
+    _ServiceOption(
+      serviceType: 'Car Wash - Interior',
+      titleKey: 'services.car_wash_interior',
+      descriptionKey: 'services.desc_car_wash_interior',
+      group: _ServiceGroup.wash,
+      photo: 'assets/images/service_wash_interior.jpg',
+    ),
+    _ServiceOption(
+      serviceType: 'Car Wash - Exterior',
+      titleKey: 'services.car_wash_exterior',
+      descriptionKey: 'services.desc_car_wash_exterior',
+      group: _ServiceGroup.wash,
+      photo: 'assets/images/service_wash_exterior.jpg',
+    ),
+    _ServiceOption(
+      serviceType: 'Car Wash - Full',
+      titleKey: 'services.car_wash_full',
+      descriptionKey: 'services.desc_car_wash_full',
+      group: _ServiceGroup.wash,
+      photo: 'assets/images/service_wash_full.jpg',
     ),
     _ServiceOption(
       serviceType: 'Car Wash - Full Polish',
       titleKey: 'services.car_wash_full_polish',
-      icon: Icons.auto_awesome_outlined,
+      descriptionKey: 'services.desc_car_wash_full_polish',
+      group: _ServiceGroup.wash,
+      photo: 'assets/images/service_wash_polish.jpg',
     ),
     _ServiceOption(
       serviceType: 'Car Tinting',
       titleKey: 'services.car_tinting',
-      icon: Icons.layers_outlined,
+      descriptionKey: 'services.desc_car_tinting',
+      group: _ServiceGroup.other,
+      photo: 'assets/images/service_tinting.jpg',
     ),
     _ServiceOption(
       serviceType: 'Breakdown Vehicle',
       titleKey: 'services.breakdown_vehicle',
-      icon: Icons.car_crash_outlined,
+      descriptionKey: 'services.desc_breakdown_vehicle',
+      group: _ServiceGroup.other,
+      photo: 'assets/images/service_breakdown.jpg',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final selectedService = _services.where(
-      (service) => service.serviceType == _selectedServiceType,
-    );
+    final shown = _services
+        .where((service) => _group == null || service.group == _group)
+        .toList();
 
     return Scaffold(
       backgroundColor: ColorsManager.canvas,
       appBar: ClicksAppHeader(title: 'services.title'.tr()),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(16.w, 18.h, 16.w, 20.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'services.heading'.tr(),
-                      style: TextStyles.font24Medium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 20.sp,
+        child: BlocBuilder<MembershipCubit, MembershipState>(
+          builder: (context, membership) {
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 20.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'services.greeting'.tr(),
+                    style: TextStyles.font20Bold.copyWith(
+                      fontSize: 20.sp,
+                      height: 1.2,
+                      color: ColorsManager.blackColor,
+                    ),
+                  ),
+                  SizedBox(height: 12.h),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _chip('services.filter_all'.tr(), null),
+                        _chip(
+                          'services.group_maintenance'.tr(),
+                          _ServiceGroup.maintenance,
+                        ),
+                        _chip('services.group_wash'.tr(), _ServiceGroup.wash),
+                        _chip(
+                          'services.filter_other'.tr(),
+                          _ServiceGroup.other,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 14.h),
+                  for (final service in shown)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: 12.h),
+                      child: _ServiceCard(
+                        key: ValueKey<String>(
+                          'service-${service.serviceType}',
+                        ),
+                        service: service,
+                        cover: membership.enabled
+                            ? membership.coverFor(service.serviceType)
+                            : MembershipCover.none,
+                        onTap: () => openServiceRequestBottomSheet(
+                          context,
+                          serviceType: service.serviceType,
+                          serviceLabel: service.titleKey.tr(),
+                        ),
                       ),
                     ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      'services.description'.tr(),
-                      style: TextStyles.font14RegularGrey.copyWith(
-                        color: ColorsManager.greyColor,
-                        height: 1.45,
-                      ),
-                    ),
-                    SizedBox(height: 20.h),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 12.h,
-                        crossAxisSpacing: 12.w,
-                        mainAxisExtent: 148.h,
-                      ),
-                      itemCount: _services.length,
-                      itemBuilder: (context, index) {
-                        final service = _services[index];
-                        final isSelected =
-                            service.serviceType == _selectedServiceType;
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 
-                        return BlocBuilder<MembershipCubit, MembershipState>(
-                          builder: (context, membership) {
-                            final cover = membership.enabled
-                                ? membership.coverFor(service.serviceType)
-                                : MembershipCover.none;
-                            return _ServiceCard(
-                              service: service,
-                              isSelected: isSelected,
-                              cover: cover,
-                              onTap: () {
-                                setState(() {
-                                  _selectedServiceType = service.serviceType;
-                                });
-                              },
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ],
+  Widget _chip(String label, _ServiceGroup? group) {
+    final selected = _group == group;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(end: 8.w),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? ColorsManager.mainColor : ColorsManager.card,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected
+                  ? ColorsManager.mainColor
+                  : ColorsManager.cardBorder,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() => _group = group),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+              child: Text(
+                label,
+                style: TextStyles.font14Medium.copyWith(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : ColorsManager.blackColor,
                 ),
               ),
             ),
-            Container(
-              padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: ColorsManager.border)),
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 50.h,
-                child: ElevatedButton(
-                  onPressed:
-                      selectedService.isEmpty
-                          ? null
-                          : () {
-                            openServiceRequestBottomSheet(
-                              context,
-                              serviceType: selectedService.first.serviceType,
-                              serviceLabel: selectedService.first.titleKey.tr(),
-                            );
-                          },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ColorsManager.mainColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    disabledBackgroundColor: Colors.grey.shade300,
-                    disabledForegroundColor: Colors.grey.shade600,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r),
-                    ),
-                  ),
-                  child: Text(
-                    selectedService.isEmpty
-                        ? 'services.request_service'.tr()
-                        : 'services.request_service_named'.tr(namedArgs: {
-                            'service': selectedService.first.titleKey.tr(),
-                          }),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// One service: its photo with the name and a short line over the darkened
+/// lower edge, and a "Book" pill. The whole card is the button.
 class _ServiceCard extends StatelessWidget {
   final _ServiceOption service;
-  final bool isSelected;
   final MembershipCover cover;
   final VoidCallback onTap;
 
   const _ServiceCard({
+    super.key,
     required this.service,
-    required this.isSelected,
     required this.cover,
     required this.onTap,
   });
 
+  String? get _coverLabel => switch (cover.kind) {
+        MembershipCoverKind.none => null,
+        MembershipCoverKind.included => 'membership.pill_included'.tr(
+            namedArgs: {'plan': cover.planName},
+          ),
+        MembershipCoverKind.discounted => 'membership.pill_discount'.tr(
+            namedArgs: {
+              'percent': '${cover.discountPercent}',
+              'plan': cover.planName,
+            },
+          ),
+      };
+
   @override
   Widget build(BuildContext context) {
-    final titleColor =
-        isSelected ? ColorsManager.mainColor : ColorsManager.blackColor;
+    final title = service.titleKey.tr();
+    final description = service.descriptionKey.tr();
+    final coverLabel = _coverLabel;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14.r),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 12.h),
-          decoration: BoxDecoration(
-            color: isSelected ? ColorsManager.wash : ColorsManager.card,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(
-              color: isSelected
-                  ? ColorsManager.mainColor
-                  : ColorsManager.cardBorder,
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
+    return Semantics(
+      button: true,
+      label: [title, description, if (coverLabel != null) coverLabel]
+          .join('. '),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18.r),
+        child: SizedBox(
+          height: 136.h,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40.w,
-                    height: 40.w,
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? ColorsManager.mainColor.withValues(alpha: 0.10)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(11.r),
-                      border: Border.all(color: ColorsManager.cardBorder),
-                    ),
-                    child: Icon(
-                      service.icon,
-                      color: isSelected
-                          ? ColorsManager.mainColor
-                          : ColorsManager.greyColor,
-                      size: 21.sp,
-                    ),
+              // Grey while the photo decodes, so the card never flashes white.
+              const ColoredBox(color: ColorsManager.cardBorder),
+              Image.asset(
+                service.photo,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0),
+                      Colors.black.withValues(alpha: 0.72),
+                    ],
+                    stops: const [0.35, 1],
                   ),
-                  if (isSelected) ...[
-                    const Spacer(),
-                    Icon(
-                      Icons.check_circle_rounded,
-                      color: ColorsManager.mainColor,
-                      size: 22.sp,
+                ),
+              ),
+              if (coverLabel != null)
+                PositionedDirectional(
+                  top: 10.h,
+                  start: 10.w,
+                  child: _Pill(
+                    label: coverLabel,
+                    fontSize: 10.5,
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                  ),
+                ),
+              PositionedDirectional(
+                start: 14.w,
+                bottom: 12.h,
+                end: 96.w,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyles.font14Medium.copyWith(
+                        fontSize: 17.sp,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyles.font14Medium.copyWith(
+                        fontSize: 12.5.sp,
+                        fontWeight: FontWeight.w400,
+                        color: Colors.white.withValues(alpha: 0.88),
+                      ),
                     ),
                   ],
-                ],
-              ),
-              SizedBox(height: 10.h),
-              Text(
-                service.titleKey.tr(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyles.font14Medium.copyWith(
-                  color: titleColor,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
-                  fontSize: 13.5.sp,
                 ),
               ),
-              if (cover.kind != MembershipCoverKind.none) ...[
-                SizedBox(height: 6.h),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-                  decoration: BoxDecoration(
-                    color: ColorsManager.mainColor.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(6.r),
-                  ),
-                  child: Text(
-                    cover.kind == MembershipCoverKind.included
-                        ? 'membership.pill_included'.tr(namedArgs: {
-                            'plan': cover.planName,
-                          })
-                        : 'membership.pill_discount'.tr(namedArgs: {
-                            'percent': '${cover.discountPercent}',
-                            'plan': cover.planName,
-                          }),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyles.font14RegularGrey.copyWith(
-                      color: ColorsManager.mainColor,
-                      fontSize: 10.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+              PositionedDirectional(
+                end: 12.w,
+                bottom: 12.h,
+                child: _Pill(
+                  label: 'services.book'.tr(),
+                  fontSize: 13,
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 16.w, vertical: 7.h),
                 ),
-              ],
+              ),
+              // On top of everything, so the ripple shows over the photo.
+              Material(
+                color: Colors.transparent,
+                child: InkWell(onTap: onTap),
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White pill with red words, readable on any photo.
+class _Pill extends StatelessWidget {
+  final String label;
+  final double fontSize;
+  final EdgeInsetsGeometry padding;
+
+  const _Pill({
+    required this.label,
+    required this.fontSize,
+    required this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyles.font14Medium.copyWith(
+          fontSize: fontSize.sp,
+          fontWeight: FontWeight.w700,
+          color: ColorsManager.mainColor,
         ),
       ),
     );
@@ -313,11 +371,15 @@ class _ServiceCard extends StatelessWidget {
 class _ServiceOption {
   final String serviceType;
   final String titleKey;
-  final IconData icon;
+  final String descriptionKey;
+  final _ServiceGroup group;
+  final String photo;
 
   const _ServiceOption({
     required this.serviceType,
     required this.titleKey,
-    required this.icon,
+    required this.descriptionKey,
+    required this.group,
+    required this.photo,
   });
 }
