@@ -26,7 +26,9 @@ import 'package:clicks_user/features/home/timer_sos_screen.dart';
 import 'package:clicks_user/features/language/change_language_screen.dart';
 import 'package:clicks_user/features/main/ui/cubit/home_cubit.dart';
 import 'package:clicks_user/features/main/ui/view/main_screen.dart';
+import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/membership/membership_hub_screen.dart';
+import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:clicks_user/features/membership/membership_plans_screen.dart';
 import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
 import 'package:clicks_user/features/activity/widgets/contact_support_sheet.dart';
@@ -200,6 +202,50 @@ final List<ShotScreen> screens = [
   ShotScreen('home', (_) => const MainScreen()),
   ShotScreen('activity', (_) => const MainScreen(), after: _tab(1)),
   ShotScreen('services', (_) => const MainScreen(), after: _tab(2)),
+  // A member: covered services say so on their tile.
+  ShotScreen(
+    'services_member',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(MainScreen));
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      context.read<MembershipCubit>().emit(
+            MembershipState(
+              enabled: true,
+              plans: defaultMembershipPlans,
+              mine: [
+                CustomerMembership(
+                  id: 'sub1',
+                  status: 'active',
+                  interval: 'month',
+                  planCode: 'plus',
+                  planName: _ar ? 'بلس' : 'Plus',
+                  priceQar: 39,
+                  discountPercent: 15,
+                  included: defaultMembershipPlans[1].intervals[0].included,
+                  eligibleServiceTypes:
+                      defaultMembershipPlans[1].eligibleServiceTypes,
+                  usage: const [],
+                ),
+              ],
+            ),
+          );
+      context.read<HomeCubit>().changeBottomNavIndex(2);
+    },
+  ),
+  // One tap on a service opens its booking sheet.
+  ShotScreen(
+    'services_tap',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(MainScreen));
+      context.read<HomeCubit>().changeBottomNavIndex(2);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('services.oil_change'.tr()));
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, MainScreen);
+    },
+  ),
   ShotScreen('settings', (_) => const MainScreen(), after: _tab(3)),
   ShotScreen('sos_waiting', (_) => const TimerSosScreen()),
   ShotScreen('in_call', (_) => InCallWithDispatcherScreen()),
