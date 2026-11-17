@@ -246,6 +246,33 @@ final List<ShotScreen> screens = [
       await _seedCars(tester, MainScreen);
     },
   ),
+  // The list narrowed to one group with the chips at the top.
+  ShotScreen(
+    'services_filter',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(MainScreen));
+      context.read<HomeCubit>().changeBottomNavIndex(2);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('services.group_wash'.tr()));
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // Further down the full list.
+  ShotScreen(
+    'services_scroll',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(MainScreen));
+      context.read<HomeCubit>().changeBottomNavIndex(2);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.drag(
+        find.text('services.oil_change'.tr()),
+        const Offset(0, -900),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
   ShotScreen('settings', (_) => const MainScreen(), after: _tab(3)),
   ShotScreen('sos_waiting', (_) => const TimerSosScreen()),
   ShotScreen('in_call', (_) => InCallWithDispatcherScreen()),
