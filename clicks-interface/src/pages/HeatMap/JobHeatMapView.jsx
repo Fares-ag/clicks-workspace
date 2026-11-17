@@ -20,7 +20,6 @@ import {
   DATE_PRESETS,
   TIME_PRESETS,
   RADIUS_OPTIONS,
-  HEAT_CONCENTRATION_LEVELS,
   resolveDateRange,
   resolveTimeRange,
   formatShortDate,
@@ -31,11 +30,20 @@ import {
   mapOptions,
 } from "./jobHeatmapUtils";
 import {
+  DOTS_MIN_ZOOM,
+  heatLegendGradient,
+  hotspotLabel,
+  jobsInView,
+} from "./heatScale.js";
+import {
   GOOGLE_MAPS_API_KEY,
   googleMapsLoaderOptions,
 } from "../../config/googleMapsLoader";
 
 const mapContainerStyle = { width: "100%", height: "100%" };
+const HEAT_LEGEND_STYLE = { background: heatLegendGradient() };
+/** Never zoom out when opening a busy area. */
+const HOTSPOT_MIN_ZOOM = 13;
 const HEATMAP_FETCH_DEBOUNCE_MS = 400;
 
 function useDebouncedValue(value, delayMs) {
@@ -128,10 +136,15 @@ function JobHeatMapView() {
     [heatmapData?.points]
   );
 
+  // Single jobs are shown from street level in; further out they only add
+  // noise on top of the heat.
+  const mapZoom = mapViewport?.zoom ?? MAP_ZOOM;
   const dotPoints = useMemo(
-    () => heatmapData?.dots ?? [],
-    [heatmapData?.dots]
+    () => (mapZoom >= DOTS_MIN_ZOOM ? heatmapData?.dots ?? [] : []),
+    [heatmapData?.dots, mapZoom]
   );
+
+  const inView = useMemo(() => jobsInView(heatPoints), [heatPoints]);
 
   const stats = heatmapData?.stats;
   const hotspots = heatmapData?.hotspots || [];
@@ -185,7 +198,9 @@ function JobHeatMapView() {
     (spot) => {
       if (mapRef.current) {
         mapRef.current.panTo({ lat: spot.lat, lng: spot.lng });
-        mapRef.current.setZoom(13);
+        mapRef.current.setZoom(
+          Math.max(mapRef.current.getZoom() ?? MAP_ZOOM, HOTSPOT_MIN_ZOOM)
+        );
       }
       loadNearby(spot.lat, spot.lng);
     },
@@ -368,9 +383,7 @@ function JobHeatMapView() {
         ) : isFetching ? (
           <span>
             {(stats?.plotted ?? heatPoints.length).toLocaleString()} jobs
-            {dotPoints.length > 0 && (
-              <> · {dotPoints.length.toLocaleString()} in view</>
-            )}
+            {inView > 0 && <> · {inView.toLocaleString()} in this view</>}
             {" · updating…"}
           </span>
         ) : isError ? (
@@ -381,9 +394,7 @@ function JobHeatMapView() {
         ) : (
           <span>
             {(stats?.plotted ?? 0).toLocaleString()} jobs total
-            {dotPoints.length > 0 && (
-              <> · {dotPoints.length.toLocaleString()} jobs in view</>
-            )}
+            {inView > 0 && <> · {inView.toLocaleString()} in this view</>}
             {(stats?.missingCoordinates ?? 0) > 0 && (
               <>
                 {" "}
@@ -402,26 +413,13 @@ function JobHeatMapView() {
       </div>
 
       {!isLoading && !isError && heatmapData && (
-        <div className="heat-map-concentration-legend" aria-label="Job concentration legend">
-          <span className="heat-map-concentration-title">Job concentration</span>
-          <div className="heat-map-concentration-steps">
-            {HEAT_CONCENTRATION_LEVELS.map((level) => (
-              <div key={level.label} className="heat-map-concentration-step">
-                <span
-                  className="heat-map-concentration-swatch"
-                  style={{
-                    backgroundColor: level.cssVar
-                      ? `var(${level.cssVar}, ${level.color})`
-                      : level.color,
-                  }}
-                  aria-hidden
-                />
-                <span className="heat-map-concentration-label">{level.label}</span>
-                <span className="heat-map-concentration-hint">{level.hint}</span>
-              </div>
-            ))}
-          </div>
-          <span className="heat-map-concentration-arrow">Few jobs → Hotspot</span>
+        <div className="heat-map-scale" aria-label="Heat colours, from fewer jobs to more jobs">
+          <span className="heat-map-scale-end">Fewer jobs</span>
+          <span className="heat-map-scale-bar" style={HEAT_LEGEND_STYLE} aria-hidden />
+          <span className="heat-map-scale-end">More jobs</span>
+          <span className="heat-map-scale-note">
+            Red is the busiest place in the current view. Zoom in to compare streets.
+          </span>
         </div>
       )}
 
@@ -447,8 +445,34 @@ function JobHeatMapView() {
                 <JobHeatmapCanvasLayer
                   heatPoints={heatPoints}
                   dotPoints={dotPoints}
+                  gridSize={stats?.gridSize}
                 />
               )}
+              {hotspots.map((spot, i) => (
+                <Marker
+                  key={`pin-${spot.lat}-${spot.lng}`}
+                  position={{ lat: spot.lat, lng: spot.lng }}
+                  label={{
+                    text: String(i + 1),
+                    color: "#ffffff",
+                    fontWeight: "700",
+                    fontSize: "12px",
+                  }}
+                  icon={{
+                    path: window.google.maps.SymbolPath.CIRCLE,
+                    scale: 12,
+                    fillColor: "#981F1F",
+                    fillOpacity: 1,
+                    strokeColor: "#ffffff",
+                    strokeWeight: 2.5,
+                  }}
+                  title={`${hotspotLabel(spot, i)}: ${spot.count.toLocaleString()} ${
+                    spot.count === 1 ? "job" : "jobs"
+                  }`}
+                  zIndex={100 - i}
+                  onClick={() => onHotspotClick(spot)}
+                />
+              ))}
               {clickCenter && (
                 <Marker position={clickCenter} title="Selected area" />
               )}
@@ -458,29 +482,54 @@ function JobHeatMapView() {
 
         <aside className={`heat-map-side${panelOpen ? " open" : ""}`}>
           <div className="heat-map-side-section">
-            <h3 className="heat-map-side-title">Top hotspots</h3>
+            <h3 className="heat-map-side-title">Busiest areas</h3>
+            <p className="heat-map-side-muted heat-map-busy-intro">
+              {inView > 0
+                ? `${inView.toLocaleString()} jobs in this view`
+                : "In the current view"}
+            </p>
             {hotspots.length === 0 ? (
-              <p className="heat-map-side-muted">No hotspot data yet.</p>
+              <p className="heat-map-side-muted">No jobs in this view.</p>
             ) : (
-              <ul className="heat-map-hotspot-list">
+              <ol className="heat-map-busy-list">
                 {hotspots.map((spot, i) => (
                   <li key={`${spot.lat}-${spot.lng}-${i}`}>
                     <button
                       type="button"
-                      className="heat-map-hotspot-btn"
+                      className="heat-map-busy-btn"
                       onClick={() => onHotspotClick(spot)}
                     >
-                      <span className="heat-map-hotspot-rank">#{i + 1}</span>
-                      <span>
-                        {spot.count.toLocaleString()} jobs
-                        <span className="heat-map-hotspot-coords">
-                          {spot.lat.toFixed(3)}, {spot.lng.toFixed(3)}
+                      <span className="heat-map-busy-rank" aria-hidden>
+                        {i + 1}
+                      </span>
+                      <span className="heat-map-busy-main">
+                        <span className="heat-map-busy-name">
+                          {hotspotLabel(spot, i)}
                         </span>
+                        <span className="heat-map-busy-track" aria-hidden>
+                          <span
+                            style={{
+                              width: `${Math.max(
+                                4,
+                                Math.round((spot.count / hotspots[0].count) * 100)
+                              )}%`,
+                            }}
+                          />
+                        </span>
+                        {!spot.name && (
+                          <span className="heat-map-busy-coords">
+                            {spot.lat.toFixed(3)}, {spot.lng.toFixed(3)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="heat-map-busy-count">
+                        {spot.count.toLocaleString()}
+                        <span>{spot.count === 1 ? "job" : "jobs"}</span>
                       </span>
                     </button>
                   </li>
                 ))}
-              </ul>
+              </ol>
             )}
           </div>
 
@@ -640,7 +689,8 @@ function JobHeatMapView() {
 
           {!panelOpen && (
             <p className="heat-map-side-hint">
-              Click a dot to view that job, or empty map area for nearby jobs.
+              Click the map to list the jobs nearby. Zoom in to street level
+              to see single jobs as dots.
             </p>
           )}
         </aside>
