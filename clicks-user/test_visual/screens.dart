@@ -9,6 +9,8 @@ import 'package:clicks_user/features/home/home_screen.dart';
 import 'package:clicks_user/features/home/rating_bottom_sheet.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
+import 'package:clicks_user/features/services/booking_time_picker.dart';
+import 'package:clicks_user/features/services/service_location_sheet.dart';
 import 'package:clicks_user/features/services/service_request_sheet.dart';
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
 import 'package:clicks_user/features/auth/forget_password/ui/cubit/forget_password_cubit.dart';
@@ -171,6 +173,14 @@ List<NotificationModel> _notifications() => [
           'data': {'title_ar': n[3], 'body_ar': n[4], 'job_id': 'job1'},
         }),
     ];
+
+/// Where a sample booking should happen.
+BookingPlace _place({bool pinned = false}) => BookingPlace(
+      latitude: 25.2769,
+      longitude: 51.4840,
+      address: _ar ? 'شارع 840، الوعب، الدوحة' : 'Street 840, Al Waab, Doha',
+      pinned: pinned,
+    );
 
 Future<void> Function(WidgetTester) _sheet(
   Future<void> Function(BuildContext context) open,
@@ -359,11 +369,94 @@ final List<ShotScreen> screens = [
     (_) => ServiceWaitingScreen(
       args: ServiceWaitingArgs(
         requestId: 'sr1',
-        serviceType: 'battery_change',
+        serviceType: 'Battery Change',
         timing: 'scheduled',
         scheduledFor: DateTime(2026, 11, 15, 14, 30),
+        address: _place().address,
       ),
     ),
+  ),
+  // The sheet a customer gets after "Change time" on that screen, with two
+  // times already full.
+  ShotScreen(
+    'sheet_change_time',
+    (_) => const MainScreen(),
+    after: _sheet((context) {
+      final day = DateTime.now().add(const Duration(days: 1));
+      DateTime at(int hour, [int minute = 0]) =>
+          DateTime(day.year, day.month, day.day, hour, minute);
+      return showBookingTimeSheet(
+        context,
+        initial: at(10),
+        fullSlots: {at(8), at(9, 30)},
+      );
+    }),
+  ),
+  // The booking sheet with everything filled in: a chosen place, a note
+  // and two photos.
+  ShotScreen(
+    'sheet_booking_full',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(HomeScreen));
+      // ignore: unawaited_futures
+      openServiceRequestBottomSheet(
+        context,
+        serviceType: 'Tyre Change',
+        serviceLabel: 'services.tire_change'.tr(),
+        initialPlace: _place(pinned: true),
+        initialPhotos: const [
+          'assets/images/service_tyre.jpg',
+          'assets/images/service_breakdown.jpg',
+        ],
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, HomeScreen);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.enterText(
+        find.byType(TextField).first,
+        _ar ? 'فيلا 12' : 'Villa 12',
+      );
+      await tester.enterText(
+        find.byType(TextField).last,
+        _ar ? 'مقاس الإطار 265/65 R17' : 'Tire size 265/65 R17',
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      final scrollable = find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // A service that is only booked for a chosen time: no "Now", and two
+  // times shown as full.
+  ShotScreen(
+    'sheet_booking_schedule_only',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(HomeScreen));
+      final day = DateTime.now().add(const Duration(days: 1));
+      DateTime at(int hour, [int minute = 0]) =>
+          DateTime(day.year, day.month, day.day, hour, minute);
+      // ignore: unawaited_futures
+      openServiceRequestBottomSheet(
+        context,
+        serviceType: 'Car Tinting',
+        serviceLabel: 'services.car_tinting'.tr(),
+        initialPlace: _place(),
+        fullSlots: {at(8), at(9, 30)},
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, HomeScreen);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('services.tomorrow'.tr()));
+      await tester.pump(const Duration(milliseconds: 400));
+    },
   ),
   ShotScreen('activity_details', (_) => ActivityDetailsPage(job: _job('completed'))),
   ShotScreen('my_cars', (_) => MyCarsScreen()),
@@ -398,8 +491,9 @@ final List<ShotScreen> screens = [
       // ignore: unawaited_futures
       openServiceRequestBottomSheet(
         context,
-        serviceType: 'battery_change',
+        serviceType: 'Battery Change',
         serviceLabel: 'services.battery_change'.tr(),
+        initialPlace: _place(),
       );
       await tester.pump(const Duration(milliseconds: 500));
       await _seedCars(tester, HomeScreen);
@@ -529,8 +623,9 @@ final List<ShotScreen> screens = [
       // ignore: unawaited_futures
       openServiceRequestBottomSheet(
         context,
-        serviceType: 'battery_change',
+        serviceType: 'Battery Change',
         serviceLabel: 'services.battery_change'.tr(),
+        initialPlace: _place(),
       );
       await tester.pump(const Duration(milliseconds: 500));
       await _seedCars(tester, HomeScreen);
