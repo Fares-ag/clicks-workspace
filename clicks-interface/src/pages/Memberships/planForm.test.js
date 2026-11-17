@@ -1,10 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  formatQar,
   formToPayload,
   includedSummary,
   planToForm,
-  priceSummary,
   serviceOptions,
   validatePlanForm,
 } from "./planForm.js";
@@ -103,8 +103,10 @@ describe("membership package form", () => {
     assert.equal(includedSummary({ included: [] }), "Discount only");
   });
 
-  it("summarises prices for the list", () => {
-    assert.equal(priceSummary(PLUS), "Monthly QAR 39.00 · Yearly QAR 299.00");
-    assert.equal(priceSummary({ intervals: [] }), "No billing option");
+  it("writes amounts without needless decimals", () => {
+    assert.equal(formatQar(29), "29");
+    assert.equal(formatQar(199 / 12), "16.58");
+    assert.equal(formatQar(1249.5), "1,249.50");
+    assert.equal(formatQar("abc"), "—");
   });
 });

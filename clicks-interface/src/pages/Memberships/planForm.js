@@ -135,13 +135,15 @@ export function serviceOptions(meta, form) {
   return [...names];
 }
 
-/** "Monthly QAR 39 · Yearly QAR 299" for the list. */
-export function priceSummary(plan) {
-  const parts = INTERVALS.map(({ key, label }) => {
-    const row = (plan?.intervals || []).find((r) => r.interval === key);
-    return row ? `${label} QAR ${Number(row.priceQar).toFixed(2)}` : null;
-  }).filter(Boolean);
-  return parts.length ? parts.join(" · ") : "No billing option";
+/** 29 -> "29", 16.5833 -> "16.58", 1200 -> "1,200". The caller adds "QAR". */
+export function formatQar(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return "—";
+  const whole = Math.abs(n - Math.round(n)) < 0.005;
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  });
 }
 
 /** "2× Car Wash - Full, 4× wash (any of 4)" for one billing option. */

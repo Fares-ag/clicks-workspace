@@ -3,6 +3,7 @@ import {
   useCreateMembershipPlanMutation,
   useUpdateMembershipPlanMutation,
 } from "../../store/membershipPlanApi";
+import { CheckIcon, Dialog, InfoIcon, PlusIcon, Switch, TrashIcon } from "./packageUi.jsx";
 import {
   INTERVALS,
   emptyIncluded,
@@ -16,15 +17,34 @@ function ServicePicker({ options, selected, onChange, emergency = [] }) {
   const toggle = (name) =>
     onChange(selected.includes(name) ? selected.filter((t) => t !== name) : [...selected, name]);
   return (
-    <div className="mp-services">
-      {options.map((name) => (
-        <label key={name} className={`mp-service${selected.includes(name) ? " on" : ""}`}>
-          <input type="checkbox" checked={selected.includes(name)} onChange={() => toggle(name)} />
-          {name}
-          {emergency.includes(name) && <span className="mp-tag">emergency</span>}
-        </label>
-      ))}
+    <div className="pk-chips">
+      {options.map((name) => {
+        const on = selected.includes(name);
+        return (
+          <label key={name} className={`pk-chip${on ? " on" : ""}`}>
+            <input type="checkbox" checked={on} onChange={() => toggle(name)} />
+            <span className="pk-chip-mark">
+              <CheckIcon />
+            </span>
+            {name}
+            {emergency.includes(name) && <span className="pk-tag">emergency</span>}
+          </label>
+        );
+      })}
     </div>
+  );
+}
+
+/** A setting explained in words, with its switch on the right. */
+function ToggleRow({ title, text, checked, onChange }) {
+  return (
+    <label className="pk-toggle">
+      <span className="pk-toggle-text">
+        <strong>{title}</strong>
+        {text && <span>{text}</span>}
+      </span>
+      <Switch checked={checked} onChange={onChange} />
+    </label>
   );
 }
 
@@ -34,104 +54,117 @@ function BillingOption({ label, row, onChange, options, emergency }) {
     set({ included: row.included.map((inc, i) => (i === idx ? { ...inc, ...patch } : inc)) });
 
   return (
-    <section className={`mp-billing${row.enabled ? "" : " off"}`}>
-      <label className="mp-switch">
-        <input
-          type="checkbox"
-          checked={row.enabled}
-          onChange={(e) => set({ enabled: e.target.checked })}
-        />
-        <strong>Offer {label.toLowerCase()} billing</strong>
+    <div className={`pk-billing${row.enabled ? " is-on" : ""}`}>
+      <label className="pk-billing-head">
+        <span className="pk-toggle-text">
+          <strong>Offer {label.toLowerCase()} billing</strong>
+          {!row.enabled && <span>Not offered to customers.</span>}
+        </span>
+        <Switch checked={row.enabled} onChange={(enabled) => set({ enabled })} />
       </label>
       {row.enabled && (
-        <>
-          <div className="mp-grid">
-            <div className="pay-field">
-              <span className="pay-field-label">Price (QAR)</span>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={row.priceQar}
-                onChange={(e) => set({ priceQar: e.target.value })}
-              />
-            </div>
-            <div className="pay-field">
-              <span className="pay-field-label">Length (months)</span>
-              <input
-                type="number"
-                min="1"
-                max="60"
-                step="1"
-                value={row.durationMonths}
-                onChange={(e) => set({ durationMonths: e.target.value })}
-              />
-            </div>
+        <div className="pk-billing-body">
+          <div className="pk-row">
+            <label className="pk-field">
+              <span className="pk-label">Price</span>
+              <span className="pk-affix">
+                <span>QAR</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={row.priceQar}
+                  onChange={(e) => set({ priceQar: e.target.value })}
+                />
+              </span>
+            </label>
+            <label className="pk-field">
+              <span className="pk-label">Length</span>
+              <span className="pk-affix">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="60"
+                  step="1"
+                  value={row.durationMonths}
+                  onChange={(e) => set({ durationMonths: e.target.value })}
+                />
+                <span>months</span>
+              </span>
+            </label>
           </div>
-          <div className="mp-included-head">
-            <div>
-              <span className="pay-field-label">Included services</span>
-              <p className="pay-hint">
-                Free for members, up to the quantity. Leave empty if they only get the discount.
-              </p>
-            </div>
+
+          <div className="pk-section-head">
+            <h3>Included services</h3>
+            <p>Free for members, up to the quantity. Leave empty if they only get the discount.</p>
           </div>
+
           {row.included.map((inc, idx) => (
-            <div key={inc.id} className="mp-included">
-              <div className="mp-included-top">
+            <div key={inc.id} className="pk-item">
+              <div className="pk-item-head">
+                <span>Included service {idx + 1}</span>
                 <button
                   type="button"
-                  className="mp-text-btn"
+                  className="pk-btn pk-btn--quiet is-danger"
                   onClick={() => set({ included: row.included.filter((_, i) => i !== idx) })}
                 >
+                  <TrashIcon />
                   Remove
                 </button>
               </div>
-              <div className="mp-included-row">
-                <div className="pay-field mp-included-qty">
-                  <span className="pay-field-label">Quantity</span>
+              <div className="pk-item-row">
+                <label className="pk-field">
+                  <span className="pk-label">Quantity</span>
                   <input
+                    className="pk-input"
                     type="number"
+                    inputMode="numeric"
                     min="1"
                     step="1"
                     value={inc.quota}
                     onChange={(e) => setIncluded(idx, { quota: e.target.value })}
                   />
-                </div>
-                <div className="pay-field">
-                  <span className="pay-field-label">
-                    Counter name <span className="pay-optional">(optional)</span>
+                </label>
+                <label className="pk-field">
+                  <span className="pk-label">
+                    Counter name <em>(optional)</em>
                   </span>
                   <input
+                    className="pk-input"
                     type="text"
                     placeholder="e.g. wash"
                     value={inc.bucket}
                     onChange={(e) => setIncluded(idx, { bucket: e.target.value })}
                   />
-                </div>
+                  <span className="pk-hint">
+                    Leave empty unless a member's usage history already relies on it.
+                  </span>
+                </label>
               </div>
-              <span className="pay-field-hint">
-                Any of the ticked services uses up this quantity. Leave the counter name empty
-                unless a member's usage history already relies on it.
-              </span>
-              <ServicePicker
-                options={options}
-                selected={inc.serviceTypes}
-                emergency={emergency}
-                onChange={(serviceTypes) => setIncluded(idx, { serviceTypes })}
-              />
+              <div className="pk-field">
+                <span className="pk-label">Any of these services uses up the quantity</span>
+                <ServicePicker
+                  options={options}
+                  selected={inc.serviceTypes}
+                  emergency={emergency}
+                  onChange={(serviceTypes) => setIncluded(idx, { serviceTypes })}
+                />
+              </div>
             </div>
           ))}
           <button
             type="button"
-            className="btn-secondary pay-small-btn mp-add"
+            className="pk-add"
             onClick={() => set({ included: [...row.included, emptyIncluded()] })}
           >
-            + Add included service
+            <PlusIcon />
+            Add included service
           </button>
-        </>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -175,88 +208,158 @@ function MembershipPlanEditor({ plan, meta, nextSortOrder = 0, onClose, onSaved 
   const shownErrors = [...(showErrors ? errors : []), ...serverErrors];
 
   return (
-    <div className="confirmation-modal-backdrop" role="presentation">
-      <div className="confirmation-modal pay-modal pay-modal--wide mp-modal" role="dialog" aria-modal="true">
-        <div className="mp-modal-head">
-          <div className="confirmation-modal-title">
-            {isNew ? "New membership package" : `Edit ${plan.name_en}`}
-          </div>
-          <button className="confirmation-modal-close" onClick={onClose} aria-label="Close">
-            <span className="confirmation-modal-close-x">&#10005;</span>
+    <Dialog
+      title={isNew ? "New membership package" : `Edit ${plan.name_en}`}
+      sub={
+        !isNew && (
+          <>
+            <code className="pk-code">{plan.code}</code>
+            {members === 0 ? "No active members" : `${members} active member${members === 1 ? "" : "s"}`}
+          </>
+        )
+      }
+      onClose={onClose}
+      busy={saving}
+      errors={
+        shownErrors.length > 0 && (
+          <ul className="pk-errors" role="alert">
+            {shownErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )
+      }
+      foot={
+        <>
+          <button type="button" className="pk-btn pk-btn--secondary" onClick={onClose} disabled={saving}>
+            Cancel
           </button>
+          <button type="button" className="pk-btn pk-btn--primary" onClick={save} disabled={saving}>
+            {saving ? "Saving…" : isNew ? "Create package" : "Save changes"}
+          </button>
+        </>
+      }
+    >
+      {!isNew && members > 0 && (
+        <div className="pk-note">
+          <InfoIcon />
+          <span>
+            {members === 1 ? "1 active member keeps" : `${members} active members keep`} the price,
+            discount and included services they bought. Changes apply to new purchases.
+          </span>
         </div>
-        <div className="mp-modal-body">
-          {!isNew && members > 0 && (
-            <div className="pay-banner pay-banner--info">
-              {members === 1 ? "1 active member keeps" : `${members} active members keep`} the
-              price, discount and included services they bought. Changes apply to new purchases.
-            </div>
-          )}
+      )}
 
-          <h3 className="mp-section">Package</h3>
-          <div className="mp-grid">
-            <div className="pay-field">
-              <span className="pay-field-label">Name (English)</span>
-              <input type="text" value={form.name_en} onChange={(e) => set({ name_en: e.target.value })} />
-            </div>
-            <div className="pay-field">
-              <span className="pay-field-label">
-                Name (Arabic) <span className="pay-optional">(shown in the Arabic app)</span>
-              </span>
-              <input
-                type="text"
-                dir="rtl"
-                value={form.name_ar}
-                onChange={(e) => set({ name_ar: e.target.value })}
-              />
-            </div>
-            <div className="pay-field">
-              <span className="pay-field-label">Code</span>
-              <input
-                type="text"
-                placeholder="e.g. gold"
-                value={form.code}
-                onChange={(e) => set({ code: e.target.value })}
-              />
-              <span className="pay-field-hint">Internal id, lowercase. Not shown to customers.</span>
-            </div>
-            <div className="pay-field">
-              <span className="pay-field-label">Order in the app</span>
-              <input
-                type="number"
-                step="1"
-                value={form.sortOrder}
-                onChange={(e) => set({ sortOrder: e.target.value })}
-              />
-              <span className="pay-field-hint">Lower numbers are listed first.</span>
-            </div>
-          </div>
-          {codeChanged && (
-            <p className="pay-hint">
+      <section className="pk-section">
+        <div className="pk-section-head">
+          <h3>Package</h3>
+          <p>How the package is named and where it sits in the app.</p>
+        </div>
+        <div className="pk-row">
+          <label className="pk-field">
+            <span className="pk-label">Name (English)</span>
+            <input
+              className="pk-input"
+              type="text"
+              value={form.name_en}
+              onChange={(e) => set({ name_en: e.target.value })}
+            />
+          </label>
+          <label className="pk-field">
+            <span className="pk-label">
+              Name (Arabic) <em>(shown in the Arabic app)</em>
+            </span>
+            <input
+              className="pk-input"
+              type="text"
+              dir="rtl"
+              lang="ar"
+              value={form.name_ar}
+              onChange={(e) => set({ name_ar: e.target.value })}
+            />
+          </label>
+          <label className="pk-field">
+            <span className="pk-label">Code</span>
+            <input
+              className="pk-input"
+              type="text"
+              placeholder="e.g. gold"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={form.code}
+              onChange={(e) => set({ code: e.target.value })}
+            />
+            <span className="pk-hint">Internal id, lowercase. Not shown to customers.</span>
+          </label>
+          <label className="pk-field">
+            <span className="pk-label">Order in the app</span>
+            <input
+              className="pk-input"
+              type="number"
+              inputMode="numeric"
+              step="1"
+              value={form.sortOrder}
+              onChange={(e) => set({ sortOrder: e.target.value })}
+            />
+            <span className="pk-hint">Lower numbers are listed first.</span>
+          </label>
+        </div>
+        {codeChanged && (
+          <div className="pk-note">
+            <InfoIcon />
+            <span>
               Existing memberships keep the old code in their records; reports filtered by code will
               show both.
-            </p>
-          )}
-          <label className="mp-switch">
-            <input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} />
-            <strong>On sale in the customer app</strong>
-          </label>
-          <p className="pay-hint">
-            Taking a package off sale hides it from customers. Existing members keep their membership until
-            it ends.
-          </p>
+            </span>
+          </div>
+        )}
+        <ToggleRow
+          title="On sale in the customer app"
+          text="Taking a package off sale hides it from customers. Existing members keep their membership until it ends."
+          checked={form.active}
+          onChange={(active) => set({ active })}
+        />
+      </section>
 
-          <h3 className="mp-section">Discount</h3>
-          <div className="pay-field mp-field-narrow">
-            <span className="pay-field-label">Discount (%)</span>
+      <section className="pk-section">
+        <div className="pk-section-head">
+          <h3>Discount</h3>
+          <p>What members pay less on the services you tick.</p>
+        </div>
+        <label className="pk-field pk-field--narrow">
+          <span className="pk-label">Discount</span>
+          <span className="pk-affix">
             <input
               type="number"
+              inputMode="numeric"
               min="0"
               max="100"
               step="1"
               value={form.discountPercent}
               onChange={(e) => set({ discountPercent: e.target.value })}
             />
+            <span>%</span>
+          </span>
+        </label>
+        <div className="pk-field">
+          <div className="pk-label-row">
+            <span className="pk-label">Discounted services</span>
+            <span className="pk-label-actions">
+              <button
+                type="button"
+                className="pk-btn pk-btn--quiet"
+                onClick={() => set({ eligibleServiceTypes: [...options] })}
+              >
+                Select all
+              </button>
+              <button
+                type="button"
+                className="pk-btn pk-btn--quiet"
+                onClick={() => set({ eligibleServiceTypes: [] })}
+              >
+                Clear
+              </button>
+            </span>
           </div>
           <ServicePicker
             options={options}
@@ -264,54 +367,41 @@ function MembershipPlanEditor({ plan, meta, nextSortOrder = 0, onClose, onSaved 
             emergency={emergency}
             onChange={(eligibleServiceTypes) => set({ eligibleServiceTypes })}
           />
-          <label className="mp-switch">
-            <input
-              type="checkbox"
-              checked={form.coversEmergency}
-              onChange={(e) => set({ coversEmergency: e.target.checked })}
-            />
-            <strong>Membership also covers emergency services (SOS, towing, jump start, breakdown)</strong>
-          </label>
-          <p className="pay-hint">
-            Off by default: emergency jobs are charged in full even for members.
-          </p>
-          {emergencyChanged && members > 0 && (
-            <div className="pay-banner pay-banner--pending">
+        </div>
+        <ToggleRow
+          title="Also cover emergency services"
+          text="SOS, towing, jump start and breakdown. Off by default: emergency jobs are charged in full even for members."
+          checked={form.coversEmergency}
+          onChange={(coversEmergency) => set({ coversEmergency })}
+        />
+        {emergencyChanged && members > 0 && (
+          <div className="pk-note pk-note--warn">
+            <InfoIcon />
+            <span>
               Unlike the other settings, this applies to the {members} existing member
               {members === 1 ? "" : "s"} immediately (except memberships with their own override).
-            </div>
-          )}
+            </span>
+          </div>
+        )}
+      </section>
 
-          <h3 className="mp-section">Billing options</h3>
-          {INTERVALS.map(({ key, label }) => (
-            <BillingOption
-              key={key}
-              label={label}
-              row={form.intervals[key]}
-              options={options}
-              emergency={emergency}
-              onChange={(row) => setBilling(key, row)}
-            />
-          ))}
-
-          {shownErrors.length > 0 && (
-            <ul className="pay-error mp-errors">
-              {shownErrors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          )}
+      <section className="pk-section">
+        <div className="pk-section-head">
+          <h3>Billing options</h3>
+          <p>The prices customers can choose from. A package on sale needs at least one.</p>
         </div>
-        <div className="confirmation-modal-actions mp-modal-foot">
-          <button className="confirmation-modal-cancel" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
-          <button className="confirmation-modal-confirm" onClick={save} disabled={saving}>
-            {saving ? "Saving…" : isNew ? "Create package" : "Save changes"}
-          </button>
-        </div>
-      </div>
-    </div>
+        {INTERVALS.map(({ key, label }) => (
+          <BillingOption
+            key={key}
+            label={label}
+            row={form.intervals[key]}
+            options={options}
+            emergency={emergency}
+            onChange={(row) => setBilling(key, row)}
+          />
+        ))}
+      </section>
+    </Dialog>
   );
 }
 
