@@ -39,6 +39,8 @@ import 'package:clicks_user/features/settings/ui/view/privacy_policy_screen.dart
 import 'package:clicks_user/features/settings/ui/view/settings_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/terms_conditions_screen.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
+import 'package:clicks_user/features/services/preview/catalog.dart' show servicesScrollKey;
+import 'package:clicks_user/features/services/services_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/change_password_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/contact_us_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/edit_profile_screen.dart';
@@ -182,7 +184,72 @@ Future<void> Function(WidgetTester) _sheet(
       await tester.pump(const Duration(milliseconds: 500));
     };
 
+/// Membership is on at launch: the trial layouts are drawn for a customer
+/// who is not a member, and for one on the Plus plan.
+MembershipState _membership({required bool member}) => MembershipState(
+      enabled: true,
+      plans: defaultMembershipPlans,
+      mine: [
+        if (member)
+          CustomerMembership(
+            id: 'sub1',
+            status: 'active',
+            interval: 'month',
+            planCode: 'plus',
+            planName: _ar ? 'بلس' : 'Plus',
+            priceQar: 39,
+            discountPercent: 15,
+            included: defaultMembershipPlans[1].intervals[0].included,
+            eligibleServiceTypes:
+                defaultMembershipPlans[1].eligibleServiceTypes,
+            usage: const [],
+          ),
+      ],
+    );
+
+/// One trial layout of the Services screen: as it opens, scrolled down,
+/// and for a member.
+List<ShotScreen> _trial(int n) {
+  Future<void> open(WidgetTester tester, {required bool member}) async {
+    ServicesScreen.previewVersion = n;
+    final context = tester.element(find.byType(MainScreen));
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    context.read<MembershipCubit>().emit(_membership(member: member));
+    context.read<HomeCubit>().changeBottomNavIndex(2);
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> scroll(WidgetTester tester) async {
+    final scrollable = find
+        .descendant(
+          of: find.byKey(servicesScrollKey),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final position = tester.state<ScrollableState>(scrollable).position;
+    position.jumpTo(position.maxScrollExtent.clamp(0, 560).toDouble());
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  return [
+    ShotScreen('sv$n', (_) => const MainScreen(),
+        after: (t) => open(t, member: false)),
+    ShotScreen('sv${n}_scroll', (_) => const MainScreen(), after: (t) async {
+      await open(t, member: false);
+      await scroll(t);
+    }),
+    ShotScreen('sv${n}_member', (_) => const MainScreen(),
+        after: (t) => open(t, member: true)),
+    ShotScreen('sv${n}_member_scroll', (_) => const MainScreen(),
+        after: (t) async {
+      await open(t, member: true);
+      await scroll(t);
+    }),
+  ];
+}
+
 final List<ShotScreen> screens = [
+  for (var n = 1; n <= 10; n++) ..._trial(n),
   ShotScreen('welcome', (_) => WelcomeScreen()),
   ShotScreen(
     'login',

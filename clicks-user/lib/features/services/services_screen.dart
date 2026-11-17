@@ -5,6 +5,8 @@ import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:clicks_user/features/services/service_request_sheet.dart';
+import 'package:clicks_user/features/services/preview/versions_a.dart';
+import 'package:clicks_user/features/services/preview/versions_b.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +16,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 /// which names the service and has its own close button.
 class ServicesScreen extends StatelessWidget {
   const ServicesScreen({super.key});
+
+  /// PREVIEW ONLY: 1 to 10 draws one of the trial layouts instead.
+  static int previewVersion = 0;
 
   static const List<_ServiceGroup> _groups = [
     _ServiceGroup('services.group_maintenance', [
@@ -88,6 +93,20 @@ class ServicesScreen extends StatelessWidget {
       body: SafeArea(
         child: BlocBuilder<MembershipCubit, MembershipState>(
           builder: (context, membership) {
+            final trial = switch (previewVersion) {
+              1 => ServicesV1(membership),
+              2 => ServicesV2(membership),
+              3 => ServicesV3(membership),
+              4 => ServicesV4(membership),
+              5 => ServicesV5(membership),
+              6 => ServicesV6(membership),
+              7 => ServicesV7(membership),
+              8 => ServicesV8(membership),
+              9 => ServicesV9(membership),
+              10 => ServicesV10(membership),
+              _ => null,
+            };
+            if (trial != null) return trial;
             return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(16.w, 2.h, 16.w, 20.h),
               child: Column(
