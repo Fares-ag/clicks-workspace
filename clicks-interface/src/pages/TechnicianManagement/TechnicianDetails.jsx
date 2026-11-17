@@ -15,35 +15,20 @@ import { formatJobLocationDisplay } from "../../utils/formatJobLocationDisplay.j
 import "./TechnicianDetails.css";
 
 function StatusPill({ status }) {
-  const color = "#FFFFFF";
-  const bg = status === "Online" ? "#12B76A" : "#667085";
+  const tone =
+    status === "Online" ? "status-completed" : status === "On Job" ? "status-enroute" : "status-ongoing";
   return (
-    <span
-      className="tech-details-status-pill"
-      style={{ background: bg, color }}
-    >
+    <span className={`status-pill ${tone}`}>
       {status}
     </span>
   );
 }
 
 function ApplicationPill({ status }) {
-  let color, bg;
-  if (status === "Approved") {
-    color = "#fff";
-    bg = "#12B76A";
-  } else if (status === "Pending") {
-    color = "#fff";
-    bg = "#F79009";
-  } else {
-    color = "#fff";
-    bg = "#F04438";
-  }
+  const tone =
+    status === "Approved" ? "status-approved" : status === "Pending" ? "status-pending" : "status-rejected";
   return (
-    <span
-      className="tech-details-app-status-pill"
-      style={{ background: bg, color }}
-    >
+    <span className={`status-pill ${tone}`} style={{ marginTop: 12 }}>
       {status}
     </span>
   );

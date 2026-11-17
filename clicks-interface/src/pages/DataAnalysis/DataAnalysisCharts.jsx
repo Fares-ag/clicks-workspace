@@ -61,7 +61,7 @@ export function TrendChart({ items, grain }) {
               type="monotone"
               dataKey="jobs"
               name="Jobs"
-              stroke="#F04438"
+              stroke="#981F1F"
               strokeWidth={2}
               dot={data.length < 40}
             />
@@ -96,7 +96,7 @@ export function RankedBarChart({ title, rows, nameKey, valueKey = "count", empty
             <XAxis type="number" stroke="#667085" style={{ fontSize: 12 }} allowDecimals={false} />
             <YAxis type="category" dataKey="label" width={120} stroke="#667085" style={{ fontSize: 12 }} />
             <Tooltip contentStyle={tooltipStyle} />
-            <Bar dataKey="value" name="Jobs" fill="#F04438" radius={[0, 6, 6, 0]} />
+            <Bar dataKey="value" name="Jobs" fill="#981F1F" radius={[0, 6, 6, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -137,7 +137,7 @@ export function WeekdayChart({ weekdays }) {
             <XAxis dataKey="label" stroke="#667085" style={{ fontSize: 12 }} />
             <YAxis stroke="#667085" style={{ fontSize: 12 }} allowDecimals={false} />
             <Tooltip contentStyle={tooltipStyle} />
-            <Bar dataKey="count" name="Jobs" fill="#EA4949" radius={[6, 6, 0, 0]} />
+            <Bar dataKey="count" name="Jobs" fill="#981F1F" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
