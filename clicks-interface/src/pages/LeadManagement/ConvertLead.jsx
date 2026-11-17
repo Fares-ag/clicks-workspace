@@ -262,8 +262,9 @@ function ConvertLead() {
                 />
                 <button
                   type="button"
+                  className="btn-secondary"
                   onClick={() => refetchTechnicians()}
-                  style={{ marginTop: 8, fontSize: 12 }}
+                  style={{ marginTop: 8, fontSize: 12, padding: "6px 12px" }}
                 >
                   Refresh technicians
                 </button>

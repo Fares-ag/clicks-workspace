@@ -59,14 +59,6 @@ export const TIME_PRESETS = [
 
 export const RADIUS_OPTIONS = [0.5, 1, 2];
 
-/** Brand-aligned concentration bands (theme.css primary scale). */
-export const HEAT_CONCENTRATION_LEVELS = [
-  { label: "Few", color: "#FCEAEA", hint: "Sparse" },
-  { label: "Some", color: "#C5D4DC", cssVar: "--color-primary-lighter", hint: "Low" },
-  { label: "Moderate", color: "#1A4A63", cssVar: "--color-primary-light", hint: "Medium" },
-  { label: "Many", color: "#0A2635", cssVar: "--color-primary", hint: "High" },
-  { label: "Hotspot", color: "#061820", cssVar: "--color-primary-hover", hint: "Very high" },
-];
 
 
 
@@ -304,6 +296,10 @@ export const mapOptions = {
 
   zoomControl: true,
 
+  // The +/- buttons are the zoom control; Google's extra camera pad is off.
+
+  cameraControl: false,
+
   mapTypeControl: false,
 
   streetViewControl: false,
@@ -443,5 +439,3 @@ export function normalizeLocationString(raw) {
   return s;
 
 }
-
-

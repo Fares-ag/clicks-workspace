@@ -1,10 +1,46 @@
 const Job = require("../models/Job");
 const mongoose = require("mongoose");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
+const { areaNameFor } = require("../../../clicks-shared/utils/areaName");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const NEARBY_LIMIT = 50;
 const HOTSPOT_TOP = 5;
-const MAX_VIEWPORT_POINTS = 2000;
+/** Squares read before the top ones are chosen, so neighbours can be skipped. */
+const HOTSPOT_CANDIDATES = 40;
+/** A busy "area" is a square this many heat squares wide: about 2 km across
+ *  on the city-wide view, a few streets when zoomed in. */
+const HOTSPOT_GRID_FACTOR = 5;
+/** Named before merging, so that two squares of one area still leave five. */
+const HOTSPOT_NAMED = 8;
+
+/** One entry per named area: squares that share a name are added together. */
+function mergeByName(spots, top = HOTSPOT_TOP) {
+  const merged = [];
+  for (const spot of spots) {
+    const same = spot.name ? merged.find((m) => m.name === spot.name) : null;
+    if (same) same.count += spot.count;
+    else merged.push({ ...spot });
+  }
+  return merged.sort((a, b) => b.count - a.count).slice(0, top);
+}
+const MAX_VIEWPORT_POINTS = 6000;
+
+/**
+ * The busiest squares, no two of them touching: a busy place that straddles
+ * two squares is listed once, and the list reaches further across the map.
+ */
+function pickSeparateHotspots(cells, top = HOTSPOT_TOP) {
+  const picked = [];
+  for (const cell of cells) {
+    if (picked.length >= top) break;
+    const touches = picked.some(
+      (p) => Math.abs(p.gx - cell.gx) <= 1 && Math.abs(p.gy - cell.gy) <= 1
+    );
+    if (!touches) picked.push(cell);
+  }
+  return picked;
+}
 
 function gridForZoom(zoom) {
   const z = Number(zoom) || 11;
@@ -189,6 +225,9 @@ async function getJobHeatmap(req, res) {
           _id: 0,
         },
       },
+      // Busiest first: if a view ever holds more squares than the limit, the
+      // ones dropped are the emptiest, not whichever came last.
+      { $sort: { weight: -1 } },
       { $limit: MAX_VIEWPORT_POINTS },
     ];
 
@@ -199,8 +238,8 @@ async function getJobHeatmap(req, res) {
       {
         $group: {
           _id: {
-            gx: { $floor: { $divide: ["$lat", gridSize * 2] } },
-            gy: { $floor: { $divide: ["$lng", gridSize * 2] } },
+            gx: { $floor: { $divide: ["$lat", gridSize * HOTSPOT_GRID_FACTOR] } },
+            gy: { $floor: { $divide: ["$lng", gridSize * HOTSPOT_GRID_FACTOR] } },
           },
           count: { $sum: 1 },
           latSum: { $sum: "$lat" },
@@ -208,7 +247,7 @@ async function getJobHeatmap(req, res) {
         },
       },
       { $sort: { count: -1 } },
-      { $limit: HOTSPOT_TOP },
+      { $limit: HOTSPOT_CANDIDATES },
       {
         $project: {
           lat: { $divide: ["$latSum", "$count"] },
@@ -288,6 +327,8 @@ async function getJobHeatmap(req, res) {
       hourFrom: req.query.hourFrom,
       hourTo: req.query.hourTo,
       status: req.query.status,
+      jobType: req.query.jobType,
+      source: req.query.source,
       from: req.query.from,
       to: req.query.to,
     })}`;
@@ -321,14 +362,21 @@ async function getJobHeatmap(req, res) {
         jobType: job.jobType,
       }));
 
-      const hotspots = hotspotCells.map((cell) => {
-        const cellSize = gridSize * 2;
+      const busiest = pickSeparateHotspots(hotspotCells, HOTSPOT_NAMED);
+      // Area names come from Google and are remembered; a lookup that fails
+      // or is slow leaves the name empty and the screen shows coordinates.
+      const names = await Promise.all(
+        busiest.map((cell) => areaNameFor(cell.lat, cell.lng))
+      );
+      const squares = busiest.map((cell, i) => {
+        const cellSize = gridSize * HOTSPOT_GRID_FACTOR;
         const minLat = cell.gx * cellSize;
         const minLng = cell.gy * cellSize;
         return {
           lat: cell.lat,
           lng: cell.lng,
           count: cell.count,
+          name: names[i] || null,
           bounds: {
             south: minLat,
             west: minLng,
@@ -337,6 +385,8 @@ async function getJobHeatmap(req, res) {
           },
         };
       });
+
+      const hotspots = mergeByName(squares);
 
       return {
         points,
@@ -347,6 +397,7 @@ async function getJobHeatmap(req, res) {
           plotted,
           missingCoordinates,
           visibleCells: points.length,
+          inView: points.reduce((sum, p) => sum + (p.weight || 0), 0),
           visibleDots: dots.length,
           gridSize,
           dateMin: dateBounds[0]?.dateMin?.toISOString?.() ?? null,
@@ -360,6 +411,7 @@ async function getJobHeatmap(req, res) {
     res.json(payload);
   } catch (err) {
     console.error("getJobHeatmap failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch heatmap data", error: err.message });
   }
 }
@@ -408,6 +460,7 @@ async function getJobsNearby(req, res) {
     });
   } catch (err) {
     console.error("getJobsNearby failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch nearby jobs", error: err.message });
   }
 }
