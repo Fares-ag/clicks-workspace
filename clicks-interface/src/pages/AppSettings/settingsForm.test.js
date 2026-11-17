@@ -4,6 +4,8 @@ import {
   areaMapUrl,
   areasPayload,
   areasToForm,
+  bookingPayload,
+  bookingToForm,
   filterCountries,
   newAreaRow,
   parsePhoneLines,
@@ -14,6 +16,7 @@ import {
   tidyPhone,
   uniqueAreaId,
   validateAreas,
+  validateBooking,
   validatePhonePolicy,
   validateSupportNumbers,
 } from "./settingsForm.js";
@@ -143,5 +146,44 @@ describe("support and on-call numbers", () => {
       oncall_phones: ["+97455550001", "+97455550002"],
     });
     assert.deepEqual(supportNumbersPayload("", ""), { support_phone: null, oncall_phones: null });
+  });
+});
+
+describe("service bookings", () => {
+  const fromApi = {
+    services: [
+      { type: "Battery Change", enabled: true, allow_now: true },
+      { type: "Car Tinting", enabled: true, allow_now: false },
+    ],
+    slot_capacity: 0,
+    unanswered_minutes: 10,
+    reminder_minutes: 60,
+  };
+
+  it("round-trips what the API sent", () => {
+    const form = bookingToForm(fromApi);
+    assert.equal(form.slot_capacity, "0");
+    assert.equal(form.reminder_minutes, "60");
+    assert.deepEqual(validateBooking(form), []);
+    assert.deepEqual(bookingPayload(form), fromApi);
+  });
+
+  it("sends numbers, not the text typed in the fields", () => {
+    const form = { ...bookingToForm(fromApi), slot_capacity: " 3 " };
+    assert.equal(bookingPayload(form).slot_capacity, 3);
+  });
+
+  it("refuses to switch every service off", () => {
+    const form = bookingToForm(fromApi);
+    form.services = form.services.map((s) => ({ ...s, enabled: false }));
+    assert.deepEqual(validateBooking(form), ["At least one service must stay on"]);
+  });
+
+  it("refuses numbers the server would refuse", () => {
+    const form = bookingToForm(fromApi);
+    assert.equal(validateBooking({ ...form, slot_capacity: "51" }).length, 1);
+    assert.equal(validateBooking({ ...form, unanswered_minutes: "-1" }).length, 1);
+    assert.equal(validateBooking({ ...form, reminder_minutes: "1.5" }).length, 1);
+    assert.equal(validateBooking({ ...form, reminder_minutes: "" }).length, 1);
   });
 });

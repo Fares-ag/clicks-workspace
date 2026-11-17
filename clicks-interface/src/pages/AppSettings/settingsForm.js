@@ -192,3 +192,58 @@ export function supportNumbersPayload(support, oncallText) {
     oncall_phones: oncall.length ? oncall : null,
   };
 }
+
+/* ---- Service bookings ------------------------------------------------- */
+
+/** The three timings, with the largest value the server accepts. */
+export const BOOKING_NUMBERS = [
+  { key: "slot_capacity", max: 50 },
+  { key: "unanswered_minutes", max: 240 },
+  { key: "reminder_minutes", max: 1440 },
+];
+
+/** Booking rules from the API -> editable form (numbers as strings). */
+export function bookingToForm(value) {
+  const form = {
+    services: (value?.services || []).map((s) => ({
+      type: s.type,
+      enabled: s.enabled !== false,
+      allow_now: s.allow_now !== false,
+    })),
+  };
+  for (const { key } of BOOKING_NUMBERS) form[key] = String(value?.[key] ?? 0);
+  return form;
+}
+
+export function validateBooking(form) {
+  const errors = [];
+  if (!form.services.some((s) => s.enabled)) {
+    errors.push("At least one service must stay on");
+  }
+  const labels = {
+    slot_capacity: "Bookings per time",
+    unanswered_minutes: "Minutes before the staff alert",
+    reminder_minutes: "Minutes before the reminder",
+  };
+  for (const { key, max } of BOOKING_NUMBERS) {
+    const text = String(form[key] ?? "").trim();
+    const n = Number(text);
+    if (text === "" || !Number.isInteger(n) || n < 0 || n > max) {
+      errors.push(`${labels[key]}: a whole number from 0 to ${max}`);
+    }
+  }
+  return errors;
+}
+
+/** Form -> request value for `service_booking`. */
+export function bookingPayload(form) {
+  const out = {
+    services: form.services.map((s) => ({
+      type: s.type,
+      enabled: s.enabled,
+      allow_now: s.allow_now,
+    })),
+  };
+  for (const { key } of BOOKING_NUMBERS) out[key] = Number(String(form[key]).trim());
+  return out;
+}

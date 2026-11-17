@@ -1,8 +1,14 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useGetServiceRequestsQuery } from "../../store/serviceRequestApi";
+import {
+  useDeclineServiceRequestMutation,
+  useGetServiceRequestsQuery,
+  useLazyGetServiceRequestByIdQuery,
+} from "../../store/serviceRequestApi";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import "../SOSInbox/SOSInbox.css";
+import "../../components/ConfirmationModal.css";
+import "./ServiceRequests.css";
 
 const STATUS_COLORS = {
   pending: { bg: "#FEF4E6", color: "#F79009", border: "#FECF85", label: "Pending" },
@@ -23,12 +29,112 @@ function StatusBadge({ status }) {
   );
 }
 
+/** "12 min", "1 h 5 min": how long a booking has waited for staff. */
+function waitingLabel(minutes) {
+  if (minutes == null) return "";
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** Staff cannot take the booking: an optional reason, sent to the customer. */
+function DeclineDialog({ row, onClose }) {
+  const [reason, setReason] = useState("");
+  const [decline, { isLoading }] = useDeclineServiceRequestMutation();
+  const [error, setError] = useState("");
+
+  async function confirm() {
+    setError("");
+    try {
+      await decline({ id: row.service_request_id || row._id, reason: reason.trim() }).unwrap();
+      onClose();
+    } catch (err) {
+      setError(err?.data?.error || "Could not decline this request");
+    }
+  }
+
+  return (
+    <div className="confirmation-modal-backdrop">
+      <div className="confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="sr-decline-title">
+        <button className="confirmation-modal-close" onClick={onClose} aria-label="Close">
+          <span className="confirmation-modal-close-x">&#10005;</span>
+        </button>
+        <div className="confirmation-modal-content">
+          <div className="confirmation-modal-title" id="sr-decline-title">
+            Decline this booking?
+          </div>
+          <div className="confirmation-modal-message">
+            {row.customer?.name || "The customer"} booked {row.service_type}. The booking is closed
+            and they get a notification saying it could not be taken.
+          </div>
+          <label className="sr-reason">
+            <span>Reason shown to the customer (optional)</span>
+            <textarea
+              rows={3}
+              maxLength={300}
+              placeholder="For example: no technician in your area on that day"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          {error && <p className="sr-error">{error}</p>}
+          <div className="confirmation-modal-actions">
+            <button className="confirmation-modal-cancel" onClick={onClose} disabled={isLoading}>
+              Keep booking
+            </button>
+            <button className="confirmation-modal-confirm" onClick={confirm} disabled={isLoading}>
+              {isLoading ? "Declining…" : "Decline booking"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The photos a customer attached. They are fetched only when asked for. */
+function PhotosDialog({ photos, loading, onClose }) {
+  return (
+    <div className="confirmation-modal-backdrop" onClick={onClose}>
+      <div
+        className="confirmation-modal sr-photos"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Photos from the customer"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button className="confirmation-modal-close" onClick={onClose} aria-label="Close">
+          <span className="confirmation-modal-close-x">&#10005;</span>
+        </button>
+        <div className="confirmation-modal-content">
+          <div className="confirmation-modal-title">Photos from the customer</div>
+          {loading && <p className="sos-customer-phone">Loading…</p>}
+          {!loading && photos.length === 0 && (
+            <p className="sos-customer-phone">No photos on this booking.</p>
+          )}
+          <div className="sr-photo-grid">
+            {photos.map((src, i) => (
+              <a key={src.slice(-40) + i} href={src} target="_blank" rel="noreferrer">
+                <img src={src} alt={`Photo ${i + 1} from the customer`} />
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ServiceRequestsInbox() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [timingFilter, setTimingFilter] = useState("");
+  const [declining, setDeclining] = useState(null);
+  const [photos, setPhotos] = useState(null); // null = closed
+  const [loadRequest, { isFetching: loadingPhotos }] = useLazyGetServiceRequestByIdQuery();
 
   const { data, isLoading, refetch } = useGetServiceRequestsQuery({
     page,
@@ -66,11 +172,21 @@ function ServiceRequestsInbox() {
     navigate("/service-requests");
   };
 
+  async function showPhotos(row) {
+    setPhotos([]);
+    try {
+      const res = await loadRequest(row.service_request_id || row._id).unwrap();
+      setPhotos(res?.request?.photos || []);
+    } catch {
+      setPhotos([]);
+    }
+  }
+
   const columns = [
     {
       title: "Request ID",
       key: "id",
-      width: "10%",
+      width: "9%",
       mobile: { featured: true, order: 1 },
       render: (row) => (
         <span className="sos-id-cell">
@@ -81,31 +197,36 @@ function ServiceRequestsInbox() {
     {
       title: "Service",
       key: "service",
-      width: "14%",
+      width: "11%",
       render: (row) => row.service_type || "—",
     },
     {
       title: "When",
       key: "timing",
       width: "14%",
-      render: (row) => {
-        if (row.timing === "scheduled" && row.scheduled_for) {
-          return (
-            <div className="sos-customer-cell">
-              <span className="sos-customer-name">Scheduled</span>
-              <span className="sos-customer-phone">
-                {new Date(row.scheduled_for).toLocaleString()}
-              </span>
-            </div>
-          );
-        }
-        return "Now";
-      },
+      render: (row) => (
+        <div className="sos-customer-cell">
+          <span className="sos-customer-name">
+            {row.timing === "scheduled" && row.scheduled_for ? "Scheduled" : "Now"}
+          </span>
+          {row.timing === "scheduled" && row.scheduled_for && (
+            <span className="sos-customer-phone">
+              {new Date(row.scheduled_for).toLocaleString()}
+              {row.rescheduled_at ? " (moved by the customer)" : ""}
+            </span>
+          )}
+          {row.waiting_minutes != null && (
+            <span className={row.unanswered ? "sr-waiting sr-waiting--late" : "sr-waiting"}>
+              Waiting {waitingLabel(row.waiting_minutes)}
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       title: "Customer",
       key: "customer",
-      width: "16%",
+      width: "14%",
       mobile: { order: 2 },
       render: (row) => (
         <div className="sos-customer-cell">
@@ -117,18 +238,49 @@ function ServiceRequestsInbox() {
     {
       title: "Vehicle",
       key: "vehicle",
-      width: "14%",
+      width: "10%",
       render: (row) =>
         row.vehicle
           ? `${row.vehicle.year || ""} ${row.vehicle.color || ""} ${row.vehicle.make || ""} ${row.vehicle.model || ""}`.trim()
           : "—",
     },
     {
+      title: "Where and notes",
+      key: "where",
+      width: "20%",
+      render: (row) => (
+        <div className="sos-customer-cell sr-where">
+          <span className="sos-customer-name">
+            {row.location?.address ||
+              (row.location?.source === "pin" ? "Pin on the map" : "The phone's location")}
+          </span>
+          {row.location?.map_url && (
+            <a className="sr-link" href={row.location.map_url} target="_blank" rel="noreferrer">
+              Open in Maps
+            </a>
+          )}
+          {row.note && <span className="sr-note">“{row.note}”</span>}
+          {row.photo_count > 0 && (
+            <button type="button" className="sr-link" onClick={() => showPhotos(row)}>
+              {row.photo_count} {row.photo_count === 1 ? "photo" : "photos"}
+            </button>
+          )}
+        </div>
+      ),
+    },
+    {
       title: "Status",
       key: "status",
       width: "10%",
       mobile: { featured: true, order: 0 },
-      render: (row) => <StatusBadge status={row.status} />,
+      render: (row) => (
+        <div className="sos-customer-cell">
+          <StatusBadge status={row.status} />
+          {row.status === "cancelled" && row.cancel_reason && (
+            <span className="sos-customer-phone">{row.cancel_reason}</span>
+          )}
+        </div>
+      ),
     },
     {
       title: "Actions",
@@ -137,13 +289,20 @@ function ServiceRequestsInbox() {
       render: (row) => {
         const canOpen = row.status === "pending" || row.lead_id;
         return (
-          <button
-            className="sos-action-btn"
-            disabled={!canOpen && row.status !== "assigned"}
-            onClick={() => handleOpenLead(row)}
-          >
-            {row.status === "pending" || row.lead_id ? "Open lead" : "View only"}
-          </button>
+          <div className="sr-actions">
+            <button
+              className="sos-action-btn"
+              disabled={!canOpen && row.status !== "assigned"}
+              onClick={() => handleOpenLead(row)}
+            >
+              {row.status === "pending" || row.lead_id ? "Open lead" : "View only"}
+            </button>
+            {row.status === "pending" && !row.job_id && (
+              <button type="button" className="sr-link sr-link--danger" onClick={() => setDeclining(row)}>
+                Decline
+              </button>
+            )}
+          </div>
         );
       },
     },
@@ -215,6 +374,11 @@ function ServiceRequestsInbox() {
         title="Service Requests"
         hideTitle
       />
+
+      {declining && <DeclineDialog row={declining} onClose={() => setDeclining(null)} />}
+      {photos && (
+        <PhotosDialog photos={photos} loading={loadingPhotos} onClose={() => setPhotos(null)} />
+      )}
     </div>
   );
 }

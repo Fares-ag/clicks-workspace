@@ -17,10 +17,21 @@ export const serviceRequestApi = apiSlice.injectEndpoints({
       query: (id) => ({ url: `/service-requests/${id}`, method: "GET" }),
       providesTags: ["ServiceRequest"],
     }),
+    // Staff cannot take the booking: closes it and tells the customer why.
+    declineServiceRequest: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: `/service-requests/${id}/decline`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: ["ServiceRequest", "Lead"],
+    }),
   }),
 });
 
 export const {
   useGetServiceRequestsQuery,
   useGetServiceRequestByIdQuery,
+  useLazyGetServiceRequestByIdQuery,
+  useDeclineServiceRequestMutation,
 } = serviceRequestApi;
