@@ -63,7 +63,14 @@ async function ensureLeadFromServiceRequest(populatedSr) {
       `${customer.first_name || ""} ${customer.last_name || ""}`.trim() ||
       "Unknown";
 
+    // What the customer told us beyond the service: where exactly, and any
+    // note. Staff read it on the lead before they call.
+    const extras = [];
+    if (populatedSr.location_label) extras.push(`Address: ${populatedSr.location_label}`);
+    if (populatedSr.customer_note) extras.push(`Customer note: ${populatedSr.customer_note}`);
+
     return await Lead.create({
+      internalNotes: extras.join(" | ").slice(0, 2000),
       clientName,
       clientMobileNumber: customer.phone_number || "",
       clientEmail: customer.email || "",

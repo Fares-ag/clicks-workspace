@@ -28,6 +28,7 @@ let outboxWorkerHandle;
 let sosEscalationHandle;
 let sosEscalationNotifier;
 let paymentReconcilerHandle;
+let serviceBookingHandle;
 
 // Matches the admin API: without this a stray rejection (a Redis blip inside
 // the adapter's publish, say) hits Node's default throw mode and takes the
@@ -60,6 +61,10 @@ async function shutdown(signal) {
     await stopSosEscalationSweeper(sosEscalationHandle);
     const { stopPaymentReconciler } = require("../../clicks-shared/services/paymentReconciler");
     await stopPaymentReconciler(paymentReconcilerHandle);
+    const {
+      stopServiceBookingSweeper,
+    } = require("../../clicks-shared/services/serviceBookingSweeper");
+    await stopServiceBookingSweeper(serviceBookingHandle);
 
     // Socket.IO first. server.close() waits for open connections to drain and
     // a WebSocket never drains on its own, so awaiting it first meant every
@@ -168,6 +173,32 @@ async function bootstrap() {
       notify: (...args) => {
         const fn = app.get("notifyCustomerJobEvent");
         return typeof fn === "function" ? fn(...args) : undefined;
+      },
+    });
+  }
+
+  // Service bookings: remind the customer before a scheduled time, and alert
+  // staff again when a booking has waited too long. Every minute, one
+  // instance (lease). Timings come from App Settings; 0 switches one off.
+  if (process.env.NODE_ENV !== "test" && process.env.BOOKING_SWEEP_DISABLED !== "true") {
+    const {
+      startServiceBookingSweeper,
+    } = require("../../clicks-shared/services/serviceBookingSweeper");
+    serviceBookingHandle = startServiceBookingSweeper({
+      alertAdmins: async (sr, waitingMinutes) => {
+        const notify = app.get("notifyAdminServiceRequest");
+        if (typeof notify !== "function") return;
+        const {
+          mapServiceRequest,
+          populateForResponse,
+        } = require("./controllers/serviceRequestController");
+        const populated = await populateForResponse(sr._id);
+        if (!populated) return;
+        notify({
+          ...mapServiceRequest(populated),
+          unanswered: true,
+          waiting_minutes: waitingMinutes,
+        });
       },
     });
   }

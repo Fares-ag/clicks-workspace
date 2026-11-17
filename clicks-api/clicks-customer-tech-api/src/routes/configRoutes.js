@@ -16,7 +16,10 @@ const {
 
 const router = express.Router();
 
-const { getSupportPhone } = require("../../../clicks-shared/services/opsSettings");
+const {
+  getSupportPhone,
+  getServiceBooking,
+} = require("../../../clicks-shared/services/opsSettings");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** Admin ops setting first, then env SUPPORT_PHONE (see opsSettings). */
@@ -45,7 +48,11 @@ function phoneCountriesPayload(policy) {
 
 async function buildPublicConfig() {
   const flags = getLaunchFlags();
-  const [policy, areas] = await Promise.all([getPhonePolicy(), getServiceAreas()]);
+  const [policy, areas, booking] = await Promise.all([
+    getPhonePolicy(),
+    getServiceAreas(),
+    getServiceBooking(),
+  ]);
   // Older app builds read coverage.{country,bounds}: give them the first area
   // with SOS on (Qatar unless the admin changed it).
   const primary = areas.find((a) => a.sos) || areas[0];
@@ -67,6 +74,12 @@ async function buildPublicConfig() {
       bounds: primary?.bounds || null,
     },
     service_areas: areas,
+    // Which services the app offers, which of them can be asked for "now",
+    // and whether time slots have a limit (the app then asks which are full).
+    service_booking: {
+      services: booking.services,
+      slot_capacity: booking.slot_capacity,
+    },
     phone_countries: phoneCountriesPayload(policy),
     // Older app builds: "+" means any country.
     otp_allowed_prefixes: policy.mode === "all" ? ["+"] : policy.codes,

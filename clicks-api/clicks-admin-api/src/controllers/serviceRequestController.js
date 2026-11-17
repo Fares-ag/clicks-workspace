@@ -6,6 +6,10 @@ const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { objectId } = require("../../../clicks-shared/utils/coerce");
 const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const { getServiceBooking } = require("../../../clicks-shared/services/opsSettings");
+const { cleanText } = require("../../../clicks-shared/services/serviceBooking");
+const { notifyCustomerSafe } = require("../../../clicks-shared/services/notifyCustomer");
+const { recordAudit } = require("../utils/auditLog");
 
 // Cap on how many customer/vehicle ids a single search may expand into, so a
 // very broad term cannot build an unbounded $in list.
@@ -52,7 +56,13 @@ async function buildSearchFilter(search) {
   return { $or: or };
 }
 
-function mapServiceRequest(doc, leadBySrId = {}) {
+const MINUTE_MS = 60 * 1000;
+
+/**
+ * @param {{ withPhotos?: boolean, unansweredMinutes?: number, now?: Date }} [view]
+ *   The list leaves the photos out (they can be large) and sends a count.
+ */
+function mapServiceRequest(doc, leadBySrId = {}, view = {}) {
   if (!doc) return null;
   const o = doc.toObject ? doc.toObject() : doc;
   const customer =
@@ -62,6 +72,12 @@ function mapServiceRequest(doc, leadBySrId = {}) {
       ? o.customer_vehicle_id
       : null;
   const [longitude, latitude] = o.location?.coordinates || [0, 0];
+  const photos = Array.isArray(o.photos) ? o.photos : [];
+  // How long a booking with no job has been waiting for staff.
+  const waiting =
+    o.status === "pending" && !o.job_id && o.createdAt
+      ? Math.max(0, Math.floor(((view.now || new Date()) - new Date(o.createdAt)) / MINUTE_MS))
+      : null;
 
   return {
     service_request_id: o._id.toString(),
@@ -96,7 +112,17 @@ function mapServiceRequest(doc, leadBySrId = {}) {
       latitude,
       longitude,
       coordinates: `${latitude}, ${longitude}`,
+      address: o.location_label || "",
+      source: o.location_source || "gps",
+      map_url: `https://www.google.com/maps?q=${latitude},${longitude}`,
     },
+    note: o.customer_note || "",
+    photo_count: photos.length,
+    ...(view.withPhotos ? { photos } : {}),
+    rescheduled_at: o.rescheduled_at || null,
+    waiting_minutes: waiting,
+    unanswered:
+      waiting != null && view.unansweredMinutes > 0 && waiting >= view.unansweredMinutes,
     job_id: o.job_id?.toString() || null,
     lead_id:
       leadBySrId[o._id?.toString()] ||
@@ -168,9 +194,12 @@ const getServiceRequests = async (req, res) => {
       key: `sr:${status || "default"}:${search}`,
     });
 
+    const { unanswered_minutes: unansweredMinutes } = await getServiceBooking();
+    const view = { unansweredMinutes, now: new Date() };
     res.json({
-      requests: docs.map((d) => mapServiceRequest(d, leadBySrId)),
+      requests: docs.map((d) => mapServiceRequest(d, leadBySrId, view)),
       pagination: { page, limit, total },
+      unanswered_minutes: unansweredMinutes,
     });
   } catch (err) {
     captureHandledError(err, req);
@@ -201,7 +230,10 @@ const getServiceRequestById = async (req, res) => {
     const leadBySrId = linkedLead
       ? { [doc._id.toString()]: linkedLead._id.toString() }
       : {};
-    res.json({ request: mapServiceRequest(doc, leadBySrId) });
+    const { unanswered_minutes: unansweredMinutes } = await getServiceBooking();
+    res.json({
+      request: mapServiceRequest(doc, leadBySrId, { withPhotos: true, unansweredMinutes }),
+    });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({
@@ -211,8 +243,80 @@ const getServiceRequestById = async (req, res) => {
   }
 };
 
+/**
+ * POST /api/service-requests/:id/decline  { reason? }
+ * Staff cannot take a booking: it is closed, its lead is marked lost, and the
+ * customer is told (inbox + push), with the reason if one was given. Only a
+ * booking with no job yet can be declined; after that, cancel the job.
+ */
+const declineServiceRequest = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const reason = cleanText(req.body?.reason, 300);
+    const adminId = req.user?.id || req.user?._id || null;
+
+    const updated = await ServiceRequest.findOneAndUpdate(
+      { _id: id, status: "pending", job_id: null },
+      {
+        $set: {
+          status: "cancelled",
+          cancel_reason: reason ? `Declined: ${reason}` : "Declined by staff",
+          cancelled_at: new Date(),
+          declined_by: adminId,
+        },
+      },
+      { new: true }
+    );
+    if (!updated) {
+      const current = await ServiceRequest.findById(id).select("status job_id");
+      if (!current) return res.status(404).json({ error: "Service request not found" });
+      if (current.job_id) {
+        return res.status(409).json({
+          error: "A job exists for this request. Cancel the job instead.",
+          code: "SERVICE_REQUEST_HAS_JOB",
+          job_id: String(current.job_id),
+        });
+      }
+      return res.status(400).json({
+        error: "Only a pending request can be declined",
+        code: "SERVICE_REQUEST_NOT_DECLINABLE",
+      });
+    }
+
+    await Lead.updateOne(
+      { service_request_id: updated._id, status: { $in: ["new", "contacted", "qualified"] } },
+      { $set: { status: "lost", lost_reason: reason || "Declined by staff" } }
+    ).catch((err) => console.error("decline: lead update failed:", err.message));
+
+    await notifyCustomerSafe(
+      updated.customer_id,
+      "bookingDeclined",
+      {
+        service_request_id: updated._id,
+        service_type: updated.service_type,
+        reason,
+      },
+      { dedupeKey: `bookingDeclined:${updated._id}` }
+    );
+
+    await recordAudit({
+      req,
+      action: "service_request.decline",
+      entityType: "service_request",
+      entityId: updated._id,
+      changes: { status: { from: "pending", to: "cancelled" }, reason },
+    }).catch((err) => console.error("decline: audit failed:", err.message));
+
+    res.json({ message: "Service request declined", request: mapServiceRequest(updated) });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ error: "Failed to decline service request", details: err.message });
+  }
+};
+
 module.exports = {
   getServiceRequests,
   getServiceRequestById,
+  declineServiceRequest,
   mapServiceRequest,
 };

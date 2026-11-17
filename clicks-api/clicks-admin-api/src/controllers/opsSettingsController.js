@@ -13,6 +13,8 @@ const {
   validateServiceAreas,
   envPhonePolicy,
   defaultServiceAreas,
+  validateServiceBooking,
+  defaultServiceBooking,
 } = require("../../../clicks-shared/services/opsSettings");
 const { DIAL_CODES, SERVICE_AREA_PRESETS } = require("../../../clicks-shared/utils/countries");
 const { recordAudit } = require("../utils/auditLog");
@@ -24,6 +26,7 @@ function envDefaults() {
     support_phone: normalizePhone(process.env.SUPPORT_PHONE || ""),
     phone_countries: envPhonePolicy(),
     service_areas: defaultServiceAreas(),
+    service_booking: defaultServiceBooking(),
   };
 }
 
@@ -101,10 +104,18 @@ async function updateOpsSettings(req, res) {
       writes.push({ key: "service_areas", value: checked.value });
     }
 
+    if (Object.prototype.hasOwnProperty.call(body, "service_booking")) {
+      const checked = validateServiceBooking(body.service_booking);
+      if (!checked.ok) {
+        return res.status(400).json({ message: checked.error, code: "INVALID_SERVICE_BOOKING" });
+      }
+      writes.push({ key: "service_booking", value: checked.value });
+    }
+
     if (!writes.length) {
       return res.status(400).json({
         message:
-          "Nothing to update (oncall_phones, support_phone, phone_countries, service_areas)",
+          "Nothing to update (oncall_phones, support_phone, phone_countries, service_areas, service_booking)",
         code: "NO_CHANGES",
       });
     }

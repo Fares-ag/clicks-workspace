@@ -2328,12 +2328,23 @@ function initializeSOSSocket(io) {
         `Broadcasting service request ${payload?.id || payload?._id} to admin namespace`
       );
       adminNamespace.emit("newServiceRequest", payload);
+      // The same alert is raised again when a booking has waited too long
+      // (`unanswered`) or the customer moved it to another time.
+      const who = payload.customer?.name || "A customer";
       recordAdminNotificationFireAndForget({
         type: "service_request.new",
-        title: "New service request",
-        body: payload.customer?.name
-          ? `Service request from ${payload.customer.name}`
-          : "A customer submitted a new service request.",
+        title: payload.unanswered
+          ? "Service request still waiting"
+          : payload.rescheduled
+            ? "Service request rescheduled"
+            : "New service request",
+        body: payload.unanswered
+          ? `${who} has waited ${payload.waiting_minutes} min for a reply.`
+          : payload.rescheduled
+            ? `${who} changed the time of a booking.`
+            : payload.customer?.name
+              ? `Service request from ${payload.customer.name}`
+              : "A customer submitted a new service request.",
         data: {
           service_request_id: String(
             payload?.service_request_id || payload?.id || payload?._id || ""
