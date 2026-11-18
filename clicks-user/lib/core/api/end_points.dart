@@ -53,6 +53,9 @@ class EndPoints {
   static String cancelJobByCustomer(String id) =>
       "/api/jobs/$id/cancel-customer";
 
+  /// The customer cancels an SOS over plain HTTP, when the socket is down.
+  static String cancelSos(String id) => "/api/sos/$id/cancel";
+
   static const String notifications = "/api/notifications/customer";
   static const String notificationsUnreadCount =
       "/api/notifications/customer/unread-count";

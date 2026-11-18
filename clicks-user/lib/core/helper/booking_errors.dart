@@ -70,6 +70,7 @@ const Map<String, String> _legacyKeys = {
   'SERVICE_NOT_AVAILABLE_IN_AREA': 'home.not_available_in_area',
   'DISPATCH_WINDOW': 'home.dispatch_window',
   'JOB_NOT_CANCELLABLE': 'home.job_not_cancellable',
+  'JOB_ON_HOLD_CONTACT_SUPPORT': 'realtime.cancel_contact_support',
   'LAUNCH_PUBLIC_SOS_OFF': 'home.sos_unavailable',
 };
 

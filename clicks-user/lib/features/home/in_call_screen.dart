@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/cancel_feedback.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -199,11 +200,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
           } else if (state is SosError) {
             // A cancel the server refuses comes back as an `error` event, not
             // `sosCancelled` — without this the sheet closes silently.
-            AppSnackBars.errorSnackBar(
-              state.message.trim().isEmpty
-                  ? 'home.cancel_failed'.tr()
-                  : state.message,
-            );
+            showSosCancelRefused(state);
           }
         },
         child: SafeArea(

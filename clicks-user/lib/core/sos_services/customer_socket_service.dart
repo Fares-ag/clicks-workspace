@@ -387,25 +387,46 @@ class CustomerSocketService {
     connect(_customerId!);
   }
 
-  /// Emits `cancelSOS`. Returns false when the request could not be sent
-  /// (socket down, unknown SOS id, missing reason) — the caller must NOT
-  /// treat the SOS as cancelled in that case.
-  bool cancelSOS(String? sosId, {String? reason}) {
+  /// Emits `cancelSOS` and waits for the server's answer.
+  ///
+  /// Returns the answer (`ok`, `code`, ...) or null when none arrived: the
+  /// socket is down, the id or reason is missing, or the server stayed
+  /// silent for [timeout]. Null does NOT mean the SOS is cancelled, and it
+  /// does not mean it is not: the caller asks again over HTTP.
+  Future<Map<String, dynamic>?> cancelSOS(
+    String? sosId, {
+    String? reason,
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
     if (_socket == null || !isConnected || sosId == null || sosId.isEmpty) {
       _log('❌ cancelSOS not sent — connected=$isConnected sos_id=$sosId');
-      return false;
+      return null;
     }
     final trimmed = reason?.trim();
     if (trimmed == null || trimmed.isEmpty) {
       _log('❌ cancelSOS not sent — reason is required');
-      return false;
+      return null;
     }
-    _socket!.emit('cancelSOS', {
+    final completer = Completer<Map<String, dynamic>?>();
+    _socket!.emitWithAck('cancelSOS', {
       'sos_id': sosId,
       'reason': trimmed,
+    }, ack: (dynamic response) {
+      if (completer.isCompleted) return;
+      final data = response is List && response.isNotEmpty
+          ? response.first
+          : response;
+      completer.complete(
+        data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
+      );
     });
     _log('❌ cancelSOS emitted: $sosId reason=$trimmed');
-    return true;
+    try {
+      return await completer.future.timeout(timeout);
+    } on TimeoutException {
+      _log('⏱️ cancelSOS got no answer in ${timeout.inSeconds}s');
+      return null;
+    }
   }
 
   void disconnect() {

@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/cancel_feedback.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/helper/booking_errors.dart';
@@ -13,11 +14,12 @@ class JobCancelApi {
       data: {'reason': reason},
     );
     if (response.statusCode != 200) {
-      throw Exception(
-        bookingErrorMessage(
-          DioHelper.errorCode(response),
-          DioHelper.errorMessage(response) ?? 'Failed to cancel job',
-        ),
+      // The server answered, so this is a refusal with a reason, not a bad
+      // connection. Unknown reasons say "call us", never "check your
+      // connection".
+      throw CancelRefused(
+        errorMessageForResponse(response, fallbackKey: 'home.cancel_refused'),
+        code: DioHelper.errorCode(response),
       );
     }
     final data = response.data;

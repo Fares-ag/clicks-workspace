@@ -1,6 +1,6 @@
+import 'package:clicks_user/features/home/cancel_feedback.dart';
 import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
-import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -210,8 +210,12 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
+      // Says why, with "Call us" one tap away when calling is the next step.
+      showCancelError(e);
       setState(() => _cancelling = false);
+      // The job may have moved on (started, put on hold, already cancelled):
+      // show the screen it is really on.
+      SessionSync.instance.resync(reason: 'cancel:refused', force: true);
     }
   }
 

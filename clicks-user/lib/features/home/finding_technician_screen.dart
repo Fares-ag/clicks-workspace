@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/cancel_feedback.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
 
@@ -5,7 +6,6 @@ import 'package:clicks_user/core/components/clicks_card.dart';
 import 'package:clicks_user/core/constants/map_style.dart';
 import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
-import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/helper/google_maps_loader.dart';
@@ -240,8 +240,12 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
+      // Says why, with "Call us" one tap away when calling is the next step.
+      showCancelError(e);
       setState(() => _busy = false);
+      // The job may have moved on (started, put on hold, already cancelled):
+      // show the screen it is really on.
+      SessionSync.instance.resync(reason: 'cancel:refused', force: true);
     }
   }
 

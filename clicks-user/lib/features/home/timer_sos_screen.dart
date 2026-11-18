@@ -14,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/helper/app_snack_bars.dart';
+import 'cancel_feedback.dart';
 import '../../core/routing/routes.dart';
 import '../../core/services/session_sync.dart';
 import '../../core/sos_services/event_scope.dart';
@@ -133,11 +134,7 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
             // The server answers a rejected cancel with an `error` event
             // instead of `sosCancelled` — surface it, otherwise the sheet just
             // closes and the user gets no feedback and no way to retry.
-            AppSnackBars.errorSnackBar(
-              state.message.trim().isEmpty
-                  ? 'home.cancel_failed'.tr()
-                  : state.message,
-            );
+            showSosCancelRefused(state);
           }
         },
         child: SizedBox(

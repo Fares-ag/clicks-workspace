@@ -291,6 +291,101 @@ function initializeSOSSocket(io) {
     }
   }
 
+  /**
+   * The customer cancels their own SOS. One rule for both ways in: the
+   * `cancelSOS` socket event and POST /api/sos/:id/cancel, which the app
+   * falls back to when its socket is down.
+   *
+   * Nothing is told to anyone until the caller runs `announce()`, so the
+   * caller can answer the customer first.
+   *
+   * @returns {Promise<
+   *   { ok: true, payload: object, announce: () => void } |
+   *   { ok: false, status: number, payload: { message: string, code: string } }
+   * >}
+   */
+  async function cancelSosByCustomer({ sosId, user, reason } = {}) {
+    const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+
+    if (
+      !trimmedReason ||
+      trimmedReason === "cancelled_by_customer" ||
+      trimmedReason === "other"
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        payload: {
+          message: "Cancellation reason is required",
+          code: "SOS_CANCEL_REASON_REQUIRED",
+        },
+      };
+    }
+
+    const customerId = String(user.id);
+    const sos = await SOSRequest.findOneAndUpdate(
+      {
+        _id: sosId,
+        customer_id: customerId,
+        status: { $in: ["pending", "in_call"] },
+        job_id: null,
+      },
+      {
+        $set: {
+          status: "cancelled",
+          outcome: "cancelled",
+          cancel_reason: trimmedReason.slice(0, 500),
+        },
+      },
+      { new: true }
+    );
+
+    if (!sos) {
+      const current = sosId
+        ? await SOSRequest.findById(sosId).select("customer_id status job_id")
+        : null;
+      const own = current && assertSosAccess(current, user);
+      return {
+        ok: false,
+        status: 409,
+        payload: {
+          message:
+            own && current.job_id
+              ? "A technician has already been dispatched for this SOS"
+              : "SOS cannot be cancelled at this stage",
+          code: own && current.job_id ? "SOS_JOB_CREATED" : "SOS_NOT_CANCELLABLE",
+          ...(own ? { sos_id: String(current._id), status: current.status } : {}),
+          ...(own && current.job_id ? { job_id: String(current.job_id) } : {}),
+        },
+      };
+    }
+
+    clearSosTimers(sos._id);
+    const cancelledPayload = {
+      sos_id: sos._id.toString(),
+      status: "cancelled",
+      cancel_reason: trimmedReason,
+    };
+    return {
+      ok: true,
+      payload: cancelledPayload,
+      announce: () => {
+        emitToUser(customerNamespace, customerId, "sosCancelled", cancelledPayload);
+        adminNamespace.emit("sosCancelled", {
+          sos_id: sos._id.toString(),
+          customer_id: String(sos.customer_id),
+          cancel_reason: trimmedReason,
+        });
+        recordAdminNotificationFireAndForget({
+          type: "sos.cancelled",
+          title: "SOS cancelled",
+          body: trimmedReason || "A customer cancelled their SOS request.",
+          data: { sos_id: sos._id.toString() },
+        });
+      },
+    };
+  }
+
   async function markSosExpired(sos, message) {
     // Kept for explicit cancel/admin tools — auto-expiry is disabled.
     // SOS stays pending/in_call until claimed, cancelled, or converted to a job.
@@ -1290,78 +1385,18 @@ function initializeSOSSocket(io) {
       };
       try {
         const { sos_id, reason } = data || {};
-        const trimmedReason = typeof reason === "string" ? reason.trim() : "";
-
-        if (
-          !trimmedReason ||
-          trimmedReason === "cancelled_by_customer" ||
-          trimmedReason === "other"
-        ) {
-          const payload = {
-            message: "Cancellation reason is required",
-            code: "SOS_CANCEL_REASON_REQUIRED",
-          };
-          socket.emit("error", payload);
-          reply({ ok: false, ...payload });
+        const result = await cancelSosByCustomer({
+          sosId: sos_id,
+          user: socket.user,
+          reason,
+        });
+        if (!result.ok) {
+          socket.emit("error", result.payload);
+          reply({ ok: false, ...result.payload });
           return;
         }
-
-        const customerId = String(socket.user.id);
-        const sos = await SOSRequest.findOneAndUpdate(
-          {
-            _id: sos_id,
-            customer_id: customerId,
-            status: { $in: ["pending", "in_call"] },
-            job_id: null,
-          },
-          {
-            $set: {
-              status: "cancelled",
-              outcome: "cancelled",
-              cancel_reason: trimmedReason.slice(0, 500),
-            },
-          },
-          { new: true }
-        );
-
-        if (!sos) {
-          const current = sos_id
-            ? await SOSRequest.findById(sos_id).select("customer_id status job_id")
-            : null;
-          const own = current && assertSosAccess(current, socket.user);
-          const payload = {
-            message:
-              own && current.job_id
-                ? "A technician has already been dispatched for this SOS"
-                : "SOS cannot be cancelled at this stage",
-            code: own && current.job_id ? "SOS_JOB_CREATED" : "SOS_NOT_CANCELLABLE",
-            ...(own ? { sos_id: String(current._id), status: current.status } : {}),
-            ...(own && current.job_id ? { job_id: String(current.job_id) } : {}),
-          };
-          socket.emit("error", payload);
-          reply({ ok: false, ...payload });
-          return;
-        }
-
-        clearSosTimers(sos._id);
-        const cancelledPayload = {
-          sos_id: sos._id.toString(),
-          status: "cancelled",
-          cancel_reason: trimmedReason,
-        };
-        reply({ ok: true, ...cancelledPayload });
-        emitToUser(customerNamespace, customerId, "sosCancelled", cancelledPayload);
-        adminNamespace.emit("sosCancelled", {
-          sos_id: sos._id.toString(),
-          customer_id: String(sos.customer_id),
-          cancel_reason: trimmedReason,
-        });
-        recordAdminNotificationFireAndForget({
-          type: "sos.cancelled",
-          title: "SOS cancelled",
-          body: trimmedReason || "A customer cancelled their SOS request.",
-          data: { sos_id: sos._id.toString() },
-        });
+        reply({ ok: true, ...result.payload });
+        result.announce();
       } catch (err) {
         console.error("Error cancelling SOS:", err);
         captureException(err);
@@ -2481,6 +2516,7 @@ function initializeSOSSocket(io) {
     notifyAdminTechnicianLocation: emitAdminTechnicianLocation,
     notifySosClaimed,
     notifySosOutcome,
+    cancelSosByCustomer,
     notifyTechnicianJobEvent,
     notifyAdminBusinessLead,
     notifyAdminBusinessJob,

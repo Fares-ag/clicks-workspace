@@ -1,4 +1,6 @@
 // lib/cubits/sos_cubit.dart
+import 'package:clicks_user/core/api/dio_helper.dart';
+import 'package:clicks_user/core/api/end_points.dart';
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
@@ -784,7 +786,56 @@ class SosCubit extends Cubit<SosState> {
       }
     }
 
-    return socketService.cancelSOS(sosId, reason: reason);
+    final id = sosId;
+    final why = reason?.trim() ?? '';
+    if (id == null || id.isEmpty || why.isEmpty) return false;
+
+    if (socketService.isConnected) {
+      final answer = await socketService.cancelSOS(id, reason: why);
+      // Yes or no, the server also sends `sosCancelled` or `error`, which the
+      // SOS screens already act on.
+      if (answer != null) return true;
+    }
+    // No socket, or no answer on it: ask over plain HTTP, so a customer on a
+    // bad connection can still cancel.
+    return _cancelSosOverHttp(id, why);
+  }
+
+  /// True when the server answered (cancelled, or refused with a reason the
+  /// customer has now been shown). False when it could not be reached, or it
+  /// is an older server without this route: the caller says so.
+  Future<bool> _cancelSosOverHttp(String id, String reason) async {
+    try {
+      final response = await DioHelper.postData(
+        url: EndPoints.cancelSos(id),
+        data: {'reason': reason},
+        auth: true,
+      ).timeout(const Duration(seconds: 15));
+      final data = response.data is Map
+          ? Map<String, dynamic>.from(response.data as Map)
+          : <String, dynamic>{};
+      final code = data['code']?.toString();
+      // "Not cancellable" because it is already cancelled: the socket attempt
+      // got through after all and only its answer was lost.
+      final alreadyCancelled =
+          code == 'SOS_NOT_CANCELLABLE' && data['status']?.toString() == 'cancelled';
+      if (response.statusCode == 200 || alreadyCancelled) {
+        if (!isClosed && state is! SosCancelled) emit(SosCancelled(sosId: id));
+        return true;
+      }
+      if (code != null && code.isNotEmpty) {
+        if (!isClosed) {
+          emit(SosError(
+            errorMessageForCode(code, fallbackKey: 'home.cancel_refused'),
+            code: code,
+          ));
+        }
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
 }
