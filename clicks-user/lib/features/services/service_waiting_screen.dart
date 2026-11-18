@@ -66,10 +66,22 @@ class ServiceWaitingArgs {
   }
 }
 
+/// The address typed or found for a booking. The booking calls answer with
+/// `address`; the session carries the stored record, where it is
+/// `location_label` (reading only `location.address` showed "Saved at
+/// booking" when the booking was reopened).
 String? addressFromBooking(Map<String, dynamic> data) {
   final location = data['location'];
-  final text = location is Map ? location['address']?.toString().trim() : null;
-  return text == null || text.isEmpty ? null : text;
+  final candidates = [
+    data['address'],
+    data['location_label'],
+    if (location is Map) location['address'],
+  ];
+  for (final raw in candidates) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isNotEmpty) return text;
+  }
+  return null;
 }
 
 String? vehicleNameFromBooking(Map<String, dynamic> data) {

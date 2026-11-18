@@ -114,6 +114,9 @@ class _ServiceLocationSheetState extends State<_ServiceLocationSheet> {
       _pin = next;
       _placed = true;
       _looking = true;
+      // The old address belongs to the old spot: confirming before the new
+      // one is found must not send it with the new pin.
+      _address = '';
     });
     // A dragged pin reports many points; look up the last one.
     _debounce?.cancel();
