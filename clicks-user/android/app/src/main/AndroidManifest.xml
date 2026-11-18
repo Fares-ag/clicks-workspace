@@ -6,7 +6,7 @@
 
     <application
         android:supportsRtl="true"
-        android:label="Clicks"
+        android:label="Sanad RSA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
@@ -75,6 +75,11 @@
         <intent>
             <action android:name="android.intent.action.DIAL"/>
             <data android:scheme="tel"/>
+        </intent>
+        <!-- Lets the app see a PDF viewer, to open a receipt -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:mimeType="application/pdf"/>
         </intent>
     </queries>
 </manifest>

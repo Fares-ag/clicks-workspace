@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
 import 'package:equatable/equatable.dart';
@@ -33,8 +35,9 @@ class LoginCubit extends Cubit<LoginState> {
         
         AuthSession.resetGuards();
 
-        // Register FCM token for push notifications
-        await _registerFcmToken();
+        // Register for push alongside: signing in does not wait for
+        // Google's push service (the splash screen registers again).
+        unawaited(_registerFcmToken());
 
         emit(LoginSuccess());
       } else {

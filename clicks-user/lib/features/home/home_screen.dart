@@ -81,7 +81,7 @@ class HomeScreen extends StatelessWidget {
                             ? ''
                             : '${p.firstName} ${p.lastName}'.trim();
                         return Text(
-                          name.isEmpty ? 'Clicks' : name,
+                          name.isEmpty ? 'Sanad RSA' : name,
                           style: TextStyles.font20Bold.copyWith(
                             color: ColorsManager.blackColor,
                           ),
@@ -354,34 +354,72 @@ Future<void> _openPendingServiceRequest() async {
   } catch (_) {}
 }
 
+/// The car already on a live job cannot be sent again; null when there is
+/// none or the session could not be read.
+Future<String?> _loadBlockedVehicleId() async {
+  try {
+    final session = await SessionService.getCustomerSession();
+    final fromSession = session['sos_blocked_vehicle_id']?.toString();
+    if (fromSession != null && fromSession.isNotEmpty) return fromSession;
+    if (session['live_job'] is Map) {
+      final cv = (session['live_job'] as Map)['customer_vehicle_id'];
+      if (cv is Map) return cv['_id']?.toString();
+      if (cv != null) return cv.toString();
+    }
+  } catch (_) {}
+  return null;
+}
+
+bool _vehicleSheetOpen = false;
+
 Future<void> openConfirmVehicleBottomSheet(
   BuildContext context,
   String? serviceType, {
   bool isEmergency = true,
   String? serviceLabel,
 }) async {
-  context.read<MyCarsCubit>().selectCar(null);
-  context.read<MyCarsCubit>().getCars();
+  // One sheet at a time, however many times the button is tapped.
+  if (_vehicleSheetOpen) return;
+
+  final carsCubit = context.read<MyCarsCubit>();
+  carsCubit.selectCar(null);
+  carsCubit.getCars();
   context.read<SosCubit>().reset();
 
-  String? blockedVehicleId;
+  // The sheet opens at once. The session can take many seconds on a weak
+  // signal, so the car that is already on a live job is marked when the
+  // answer arrives instead of holding the sheet back for it.
+  final blockedVehicle = ValueNotifier<String?>(null);
+  var sheetClosed = false;
+  unawaited(_loadBlockedVehicleId().then((id) {
+    if (sheetClosed || id == null) return;
+    blockedVehicle.value = id;
+    if (carsCubit.selectedCar?.sId == id) carsCubit.selectCar(null);
+  }));
+
+  _vehicleSheetOpen = true;
   try {
-    final session = await SessionService.getCustomerSession();
-    final fromSession = session['sos_blocked_vehicle_id']?.toString();
-    if (fromSession != null && fromSession.isNotEmpty) {
-      blockedVehicleId = fromSession;
-    } else if (session['live_job'] is Map) {
-      final cv = (session['live_job'] as Map)['customer_vehicle_id'];
-      if (cv is Map) {
-        blockedVehicleId = cv['_id']?.toString();
-      } else if (cv != null) {
-        blockedVehicleId = cv.toString();
-      }
-    }
-  } catch (_) {}
+    await _showConfirmVehicleSheet(
+      context,
+      serviceType,
+      isEmergency: isEmergency,
+      serviceLabel: serviceLabel,
+      blockedVehicle: blockedVehicle,
+    );
+  } finally {
+    sheetClosed = true;
+    _vehicleSheetOpen = false;
+    blockedVehicle.dispose();
+  }
+}
 
-  if (!context.mounted) return;
-
+Future<void> _showConfirmVehicleSheet(
+  BuildContext context,
+  String? serviceType, {
+  required bool isEmergency,
+  required String? serviceLabel,
+  required ValueNotifier<String?> blockedVehicle,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -492,7 +530,18 @@ Future<void> openConfirmVehicleBottomSheet(
                   ],
                 ),
                 SizedBox(height: 10.h),
-                BlocBuilder<MyCarsCubit, MyCarsState>(
+                BlocConsumer<MyCarsCubit, MyCarsState>(
+                  listener: (context, state) {
+                    // With one car there is nothing to choose: select it, so
+                    // "Confirm" works straight away.
+                    if (state is! SuccessGetMyCarsState) return;
+                    final cubit = context.read<MyCarsCubit>();
+                    if (cubit.selectedCar != null || cubit.cars.length != 1) {
+                      return;
+                    }
+                    final only = cubit.cars.first;
+                    if (only.sId != blockedVehicle.value) cubit.selectCar(only);
+                  },
                   builder: (context, state) {
                     if (state is LoadingGetMyCarsState) {
                       return Padding(
@@ -512,25 +561,29 @@ Future<void> openConfirmVehicleBottomSheet(
                       );
                     }
 
-                    return Column(
-                      children: cars.map((v) {
-                        final selected =
-                            context.read<MyCarsCubit>().selectedCar == v;
-                        final blocked = blockedVehicleId != null &&
-                            v.sId == blockedVehicleId;
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 10.h),
-                          child: _VehicleSelectTile(
-                            vehicle: v,
-                            selected: selected && !blocked,
-                            disabled: blocked,
-                            onTap: blocked
-                                ? null
-                                : () =>
-                                    context.read<MyCarsCubit>().selectCar(v),
-                          ),
-                        );
-                      }).toList(),
+                    return ValueListenableBuilder<String?>(
+                      valueListenable: blockedVehicle,
+                      builder: (context, blockedVehicleId, _) => Column(
+                        children: cars.map((v) {
+                          final selected =
+                              context.read<MyCarsCubit>().selectedCar == v;
+                          final blocked = blockedVehicleId != null &&
+                              v.sId == blockedVehicleId;
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: 10.h),
+                            child: _VehicleSelectTile(
+                              vehicle: v,
+                              selected: selected && !blocked,
+                              disabled: blocked,
+                              onTap: blocked
+                                  ? null
+                                  : () => context
+                                      .read<MyCarsCubit>()
+                                      .selectCar(v),
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     );
                   },
                 ),
@@ -620,7 +673,14 @@ Future<void> openConfirmVehicleBottomSheet(
                             onPressed: () {
                               final selectedCar =
                                   context.read<MyCarsCubit>().selectedCar;
-                              if (selectedCar == null) return;
+                              if (selectedCar == null ||
+                                  selectedCar.sId == blockedVehicle.value) {
+                                // Say why nothing happened.
+                                AppSnackBars.errorSnackBar(
+                                  'home.pick_vehicle'.tr(),
+                                );
+                                return;
+                              }
                               context.read<SosCubit>().createSOS(
                                     customerVehicleId: selectedCar.sId,
                                     serviceType: serviceType,

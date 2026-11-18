@@ -94,8 +94,22 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
             // call card now, with the number the server sent (S38/40).
             setState(() => _showCallCard = true);
           } else if (state is SosInCall) {
-            context.pop();
-            context.toNamed(Routes.inCall);
+            // Close whatever sits above the timer (cancel or call sheet) and
+            // replace the timer itself, so it is never left under the live
+            // screens.
+            final nav = Navigator.of(context);
+            final self = ModalRoute.of(context);
+            if (self == null) {
+              context.pop();
+              context.toNamed(Routes.inCall);
+            } else {
+              nav.popUntil((route) => route == self || route.isFirst);
+              if (self.isCurrent) {
+                nav.pushReplacementNamed(Routes.inCall);
+              } else {
+                nav.pushNamed(Routes.inCall);
+              }
+            }
           } else if (state is JobCancelled ||
               state is SosCancelled ||
               state is SosClosed) {

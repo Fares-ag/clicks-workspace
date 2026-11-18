@@ -221,6 +221,10 @@ class SosCubit extends Cubit<SosState> {
   DateTime? expiresAt;
   Position? lastKnownPosition;
 
+  /// The pin the customer confirmed for the SOS in progress (it may have
+  /// been moved away from where the phone is). Null after [reset].
+  ({double latitude, double longitude})? confirmedPin;
+
   /// What the customer still owes on earlier jobs (never blocks the SOS).
   double outstandingBalance = 0;
 
@@ -241,6 +245,7 @@ class SosCubit extends Cubit<SosState> {
     expiresAt = null;
     outstandingBalance = 0;
     highDemand = false;
+    confirmedPin = null;
     _clientRequestId = null;
     _awaitingCreateAck = false;
     emit(SosInitial());
@@ -624,6 +629,7 @@ class SosCubit extends Cubit<SosState> {
     required bool pinMoved,
   }) async {
     emit(SosLoading());
+    confirmedPin = (latitude: latitude, longitude: longitude);
     _clientRequestId ??= _newClientRequestId();
 
     if (!await _ensureSocket()) {

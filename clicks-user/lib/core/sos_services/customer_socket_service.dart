@@ -125,10 +125,7 @@ class CustomerSocketService {
         _retryWithRefreshedToken();
         return;
       }
-      SentryConfig.captureException(
-        StateError('Customer socket connect error'),
-        tags: const {'component': 'customer_socket'},
-      );
+      _report('Customer socket connect error', reason: message);
     });
     _socket!.on('accountInactive', (_) => _handleAccountInactive());
     _socket!.onReconnect((_) {
@@ -141,6 +138,39 @@ class CustomerSocketService {
   }
 
   int _authRetries = 0;
+
+  /// The server's error code ("SERVICE_REQUEST_ALREADY_ACTIVE"), or its
+  /// message when it sent no code.
+  static String? _errorCode(dynamic data) {
+    if (data is Map) {
+      return (data['code'] ?? data['message'] ?? data['error'])?.toString();
+    }
+    return data?.toString();
+  }
+
+  final Map<String, DateTime> _lastReported = {};
+
+  /// Reports a socket problem with its reason. These used to be recorded as
+  /// a bare title, so a hundred of them said nothing about the cause. The
+  /// same problem is reported once a minute at most: a phone that keeps
+  /// retrying on a bad signal would otherwise send one per attempt.
+  void _report(String what, {String? reason}) {
+    var why = (reason ?? '').trim();
+    if (why.isEmpty) why = 'unknown';
+    if (why.length > 120) why = why.substring(0, 120);
+    final key = '$what|$why';
+    final now = DateTime.now();
+    final last = _lastReported[key];
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
+    if (_lastReported.length > 50) _lastReported.clear();
+    _lastReported[key] = now;
+    SentryConfig.captureException(
+      StateError('$what: $why'),
+      tags: {'component': 'customer_socket', 'reason': why},
+    );
+  }
 
   void _handleAccountInactive() {
     disconnect();
@@ -273,18 +303,12 @@ class CustomerSocketService {
 
     _socket!.on('error', (data) {
       _log('❌ Socket Error: $data');
-      SentryConfig.captureException(
-        StateError('Customer socket error'),
-        tags: const {'component': 'customer_socket'},
-      );
+      _report('Customer socket error', reason: _errorCode(data));
       onError?.call(data);
     });
     _socket!.on('sosError', (data) {
       _log('❌ SOS Error: $data');
-      SentryConfig.captureException(
-        StateError('Customer SOS socket error'),
-        tags: const {'component': 'customer_socket'},
-      );
+      _report('Customer SOS socket error', reason: _errorCode(data));
       onError?.call(data);
     });
   }

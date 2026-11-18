@@ -30,17 +30,7 @@ class RegisterStepsView extends StatelessWidget {
               top: 0,
               bottom: 0,
               child: GestureDetector(
-                onTap: () {
-                  if (context.read<RegisterCubit>().step == 1) {
-                    if (context.read<RegisterCubit>().showOTPView) {
-                      context.read<RegisterCubit>().changeOTPview();
-                    } else {
-                      _showExitDialog(context);
-                    }
-                  } else {
-                    context.read<RegisterCubit>().previousStep();
-                  }
-                },
+                onTap: () => handleBack(context),
                 child: Icon(
                   Icons.arrow_back_ios,
                   size: 18,
@@ -64,7 +54,24 @@ class RegisterStepsView extends StatelessWidget {
     );
   }
 
-  void _showExitDialog(BuildContext context) async {
+  /// One step back, or the "leave sign-up?" question on the first step.
+  /// Shared by the arrow and the phone's Back button, which used to close
+  /// sign-up outright and throw away the entered details and the SMS code.
+  static void handleBack(BuildContext context) {
+    final cubit = context.read<RegisterCubit>();
+    if (cubit.state is LoadingRegisterState) return;
+    if (cubit.step == 1) {
+      if (cubit.showOTPView) {
+        cubit.changeOTPview();
+      } else {
+        _showExitDialog(context);
+      }
+    } else {
+      cubit.previousStep();
+    }
+  }
+
+  static void _showExitDialog(BuildContext context) async {
     var exit = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: false,

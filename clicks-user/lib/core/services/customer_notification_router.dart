@@ -88,9 +88,11 @@ class CustomerNotificationRouter {
     } catch (e) {
       _log('tap routing failed: $e');
       final context = AppContext.navigatorKey.currentContext;
+      // A failed lookup must not take the customer off a live job screen:
+      // go Home only when neither Home nor a session screen is showing.
       if (context != null &&
           context.mounted &&
-          ActiveSessionScreen.route != Routes.home) {
+          ActiveSessionScreen.route == null) {
         context.offAllNamed(Routes.home);
       }
     } finally {

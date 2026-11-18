@@ -144,6 +144,22 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
     return false;
   }
 
+  /// True when [job] is the job this request turned into. The customer may
+  /// have another live job (a second car) or an old unpaid one; those must
+  /// not pull this screen away from the booking it is showing.
+  bool _jobIsThisRequest(Map job, Map<String, dynamic> session) {
+    final id = widget.args.requestId;
+    if (id.isEmpty) return true;
+    final ref = job['service_request_id'];
+    final refId = ref is Map
+        ? (ref['_id'] ?? ref['id'])?.toString()
+        : ref?.toString();
+    if (refId != null && refId.isNotEmpty) return refId == id;
+    // A job that names no request: it is ours only if our request is no
+    // longer open (it became this job).
+    return !_requestStillOpen(session);
+  }
+
   Future<void> _checkSession() async {
     if (_navigating) return;
     try {
@@ -152,7 +168,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
       final job = session['live_job'] is Map
           ? session['live_job']
           : session['active_job'];
-      if (job is Map) {
+      if (job is Map && _jobIsThisRequest(job, session)) {
         if (job['job_status']?.toString() == 'pending' ||
             job['job_status']?.toString() == 'on_hold') {
           // Job exists but no technician yet: "Finding a technician".

@@ -111,7 +111,9 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             );
           } else if (state is TechnicianEnRoute) {
             // Navigate to live tracking map screen
-            final position = context.read<SosCubit>().lastKnownPosition;
+            // The pin the customer confirmed, not where the phone was: the
+            // two differ whenever the pin was moved.
+            final position = context.read<SosCubit>().confirmedPin;
             final ti = techInfo ?? state.technicianInfo;
             final (techLat, techLng) = TechnicianLocation.latLngFrom(ti);
             context.offNamed(
@@ -130,7 +132,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             );
           } else if (state is TechnicianArrived) {
             // Navigate to tracking in arrived mode
-            final position = context.read<SosCubit>().lastKnownPosition;
+            final position = context.read<SosCubit>().confirmedPin;
             context.offNamed(
               Routes.technicianTracking,
               arguments: TrackingArgs(

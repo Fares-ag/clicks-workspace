@@ -198,6 +198,6 @@ class MyCarsCubit extends Cubit<MyCarsState> {
   CarResponseModel? selectedCar;
   void selectCar(CarResponseModel? car) {
     selectedCar = car;
-    emit(SuccessSelectCarState());
+    emit(SuccessSelectCarState(car?.sId));
   }
 }

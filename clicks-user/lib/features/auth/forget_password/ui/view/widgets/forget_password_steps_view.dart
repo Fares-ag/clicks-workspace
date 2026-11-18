@@ -21,17 +21,7 @@ class ForgetPasswordStepsView extends StatelessWidget {
               top: 0,
               bottom: 0,
               child: GestureDetector(
-                onTap: () {
-                  if (context.read<ForgetPasswordCubit>().step == 1) {
-                    if (context.read<ForgetPasswordCubit>().showOTPView) {
-                      context.read<ForgetPasswordCubit>().changeOTPview();
-                    } else {
-                      _showExitDialog(context);
-                    }
-                  } else {
-                    context.read<ForgetPasswordCubit>().previousStep();
-                  }
-                },
+                onTap: () => handleBack(context),
                 child: Icon(
                   Icons.arrow_back_ios,
                   size: 18,
@@ -55,7 +45,24 @@ class ForgetPasswordStepsView extends StatelessWidget {
     );
   }
 
-  void _showExitDialog(BuildContext context) async {
+  /// One step back, or the "leave?" question on the first step. Shared by
+  /// the arrow and the phone's Back button, which used to close the screen
+  /// outright and throw away the SMS code.
+  static void handleBack(BuildContext context) {
+    final cubit = context.read<ForgetPasswordCubit>();
+    if (cubit.isLoading) return;
+    if (cubit.step == 1) {
+      if (cubit.showOTPView) {
+        cubit.changeOTPview();
+      } else {
+        _showExitDialog(context);
+      }
+    } else {
+      cubit.previousStep();
+    }
+  }
+
+  static void _showExitDialog(BuildContext context) async {
     var exit = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: false,

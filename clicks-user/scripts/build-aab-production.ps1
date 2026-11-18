@@ -105,6 +105,10 @@ if ($CheckOnly) { exit 0 }
 # output is captured (a log file, CI), and the script died mid-build.
 $ErrorActionPreference = "Continue"
 
+# The native Android map reads its key at Gradle time, not from a
+# dart-define: hand it over through the environment as well.
+$env:GOOGLE_MAPS_API_KEY = $MapsKey
+
 & "C:\Users\TS\flutter\bin\flutter.bat" build appbundle --release `
     --dart-define=ENV=production `
     --dart-define=GOOGLE_MAPS_API_KEY=$MapsKey `

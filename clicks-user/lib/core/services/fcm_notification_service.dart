@@ -104,7 +104,7 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
       ?.createNotificationChannel(channel);
 
   final data = message.data;
-  final title = data['title'] ?? message.notification?.title ?? 'Clicks';
+  final title = data['title'] ?? message.notification?.title ?? 'Sanad RSA';
   final body = data['body'] ?? message.notification?.body ?? '';
 
   _log('🔔 BG Notification - title: $title');
@@ -142,7 +142,9 @@ class FCMNotificationService {
   FCMNotificationService._();
   static final FCMNotificationService instance = FCMNotificationService._();
 
-  final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  // Read on first use, not when the service is created: a build without
+  // Firebase must still be able to sign in, just without push.
+  late final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -345,7 +347,7 @@ class FCMNotificationService {
     final title = localizedNotificationText(
       data,
       'title',
-      fallback: message.notification?.title ?? 'Clicks',
+      fallback: message.notification?.title ?? 'Sanad RSA',
     );
     final body = localizedNotificationText(
       data,
@@ -423,7 +425,11 @@ class FCMNotificationService {
   /// Get the FCM token
   Future<String?> getToken() async {
     try {
-      final token = await _firebaseMessaging.getToken();
+      // Google's push service can take very long to answer on a weak
+      // signal; nothing that waits on the token should wait for ever.
+      final token = await _firebaseMessaging
+          .getToken()
+          .timeout(const Duration(seconds: 10));
       _log('🔑 FCM Token: $token');
       return token;
     } catch (e) {

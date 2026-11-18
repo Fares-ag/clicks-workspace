@@ -20,7 +20,12 @@ val localProperties = Properties()
 if (localPropertiesFile.exists()) {
     localPropertiesFile.reader(Charsets.UTF_8).use { localProperties.load(it) }
 }
-val mapsApiKey: String = localProperties.getProperty("GOOGLE_MAPS_API_KEY", "")
+// local.properties first, then the environment: the release script and CI
+// pass the key that way. Without this the native map got an empty key
+// whenever local.properties did not carry it, and showed a blank grid.
+val mapsApiKey: String =
+    localProperties.getProperty("GOOGLE_MAPS_API_KEY")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("GOOGLE_MAPS_API_KEY").orEmpty()
 
 // Read signing config from key.properties
 val keyPropertiesFile = rootProject.file("key.properties")

@@ -5,6 +5,7 @@ import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -103,6 +104,10 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
   late bool _cashChosen;
   var _paying = false;
   num? _total;
+
+  /// False until there is an amount to pay. Before the technician sets the
+  /// price the total is absent or zero, and the server refuses a payment.
+  bool get _hasAmount => (_total ?? 0) > 0;
 
   JobProgressArgs get args => widget.args;
 
@@ -225,8 +230,10 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
         setState(() => _cashChosen = true);
         AppSnackBars.successSnackBar('home.pay_cash_success'.tr());
       } else {
+        // By its code, in the customer's language; never the server's
+        // English sentence.
         AppSnackBars.errorSnackBar(
-          DioHelper.errorMessage(response) ?? 'home.pay_cash_failed'.tr(),
+          errorMessageForResponse(response, fallbackKey: 'home.pay_cash_failed'),
         );
       }
     } catch (_) {
@@ -332,7 +339,26 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       vehicleCode: args.vehicleCode,
                     ),
 
-                    if (!_paid) ...[
+                    if (!_paid && !_hasAmount) ...[
+                      const SizedBox(height: 18),
+                      Text(
+                        'home.price_pending_title'.tr(),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'home.price_pending_body'.tr(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ] else if (!_paid) ...[
                       const SizedBox(height: 18),
                       Text(
                         'home.pay_job_title'.tr(),

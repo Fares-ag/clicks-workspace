@@ -46,12 +46,31 @@ class DioHelper {
           if (status == 401 && _isSessionExpiry(options)) {
             // One silent refresh + retry before giving up, so an expired
             // 7-day token never drops a customer mid-breakdown (S12).
-            if (options.extra[_retriedKey] != true &&
-                await AuthSession.refreshIfNeeded(force: true)) {
-              try {
-                final retried = await _retryWithFreshToken(options);
-                return handler.resolve(retried);
-              } catch (_) {}
+            if (options.extra[_retriedKey] != true) {
+              final refreshed = await AuthSession.refreshNow();
+              if (refreshed == TokenRefresh.unreachable) {
+                // The refresh never got an answer (weak signal, timeout).
+                // Nothing says the session is over, so the customer stays
+                // signed in and the caller sees an ordinary network failure.
+                return handler.reject(
+                  DioException(
+                    requestOptions: options,
+                    type: DioExceptionType.connectionError,
+                    error: 'token refresh not reachable',
+                  ),
+                );
+              }
+              if (refreshed == TokenRefresh.ok) {
+                try {
+                  final retried = await _retryWithFreshToken(options);
+                  return handler.resolve(retried);
+                } on DioException catch (e) {
+                  // The new token is saved; only the retry failed to arrive.
+                  // A second 401 comes back as a response and ends the
+                  // session there, not here.
+                  return handler.reject(e);
+                } catch (_) {}
+              }
             }
             await _endSession();
             onUnauthorized?.call();

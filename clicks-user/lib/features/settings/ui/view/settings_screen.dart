@@ -581,7 +581,11 @@ Future<void> openPayNow(BuildContext context) async {
   try {
     final session = await SessionService.getCustomerSession();
     if (!context.mounted) return;
-    await SessionResume.go(context, session);
+    // An unpaid job is opened over this screen, the way its Home card opens
+    // it. Routed the default way it only goes to Home (already underneath),
+    // so "Pay now" did nothing.
+    final overHome = SessionResume.resolve(session).overHome;
+    await SessionResume.go(context, session, replace: !overHome);
   } catch (_) {
     AppSnackBars.errorSnackBar('errors.generic'.tr());
   }

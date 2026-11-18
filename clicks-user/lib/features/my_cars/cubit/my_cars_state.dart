@@ -39,7 +39,15 @@ class ErrorGetMakesMyCarsState extends MyCarsState {}
 
 //
 
-class SuccessSelectCarState extends MyCarsState {}
+class SuccessSelectCarState extends MyCarsState {
+  /// The chosen car's id. Without it two selections in a row are equal
+  /// states, the second is dropped and the list never redraws.
+  final String? carId;
+  const SuccessSelectCarState([this.carId]);
+
+  @override
+  List<Object> get props => [carId ?? ''];
+}
 
 //
 

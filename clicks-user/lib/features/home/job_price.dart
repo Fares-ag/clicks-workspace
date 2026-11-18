@@ -4,13 +4,19 @@
 /// session, active-job and job-detail payloads. That is what SkipCash charges,
 /// so it is what the app shows — never the bare `job.price`, and never
 /// truncated to an integer.
+///
+/// Null while the technician has not set a price: the server then computes a
+/// total of 0, and showing that asked the customer to pay "QAR 0.00".
 num? jobPayableTotal(Map job) {
   final pricing = job['pricing'];
   if (pricing is Map) {
     final total = pricing['total'];
-    if (total is num) return total;
-    final parsed = num.tryParse(total?.toString() ?? '');
-    if (parsed != null) return parsed;
+    final parsed =
+        total is num ? total : num.tryParse(total?.toString() ?? '');
+    if (parsed != null) {
+      if (parsed == 0 && job['price'] == null) return null;
+      return parsed;
+    }
   }
   final raw = job['price'] ?? job['estimate'];
   if (raw is num) return raw;

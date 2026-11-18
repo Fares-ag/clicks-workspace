@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clicks_user/core/helper/cache_helper.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -38,21 +40,44 @@ class _SplashScreenState extends State<SplashScreen> {
   bool _sessionFailed = false;
   bool _loading = true;
 
+  /// On a weak signal the start can take many seconds. After a short wait a
+  /// spinner shows under the logo, so the app does not look frozen.
+  bool _slow = false;
+  Timer? _slowTimer;
+
   @override
   void initState() {
     super.initState();
     _initData();
   }
 
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _initData() async {
     setState(() {
       _loading = true;
       _sessionFailed = false;
+      _slow = false;
+    });
+    _slowTimer?.cancel();
+    _slowTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted && _loading) setState(() => _slow = true);
     });
 
     // Forced update first (scenario 19): an outdated build must not reach
-    // flows whose API it no longer matches.
-    await PublicConfig.load();
+    // flows whose API it no longer matches. The token renewal does not
+    // depend on the answer, so the two run together instead of one after the
+    // other (a sliding session: a token close to expiry is renewed before
+    // it is used).
+    final hasToken = CacheHelper.getAuthToken() != null;
+    await Future.wait<void>([
+      PublicConfig.load(),
+      if (hasToken) AuthSession.refreshIfNeeded(),
+    ]);
     if (!mounted) return;
     if (PublicConfig.updateRequired) {
       AuthSession.openForceUpdate();
@@ -67,11 +92,10 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    // Sliding session: renew a token that is close to expiry before using it.
-    await AuthSession.refreshIfNeeded();
-
     try {
-      await _registerFcmToken();
+      // Push registration is not needed to open the app, and reading the
+      // push token has no time limit of its own: it runs alongside.
+      unawaited(_registerFcmToken().catchError((_) {}));
 
       final session = await SessionService.getCustomerSession();
       _log('📦 Session: $session');
@@ -91,6 +115,7 @@ class _SplashScreenState extends State<SplashScreen> {
         if (coords is List && coords.length >= 2) {
           final lng = (coords[0] as num).toDouble();
           final lat = (coords[1] as num).toDouble();
+          sosCubit.confirmedPin = (latitude: lat, longitude: lng);
           sosCubit.lastKnownPosition = Position(
             latitude: lat,
             longitude: lng,
@@ -159,6 +184,17 @@ class _SplashScreenState extends State<SplashScreen> {
                 width: 160,
                 fit: BoxFit.contain,
               ),
+              if (_slow && _loading && !_sessionFailed) ...[
+                const SizedBox(height: 32),
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
               if (_sessionFailed) ...[
                 const SizedBox(height: 32),
                 Padding(
