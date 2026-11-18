@@ -11,7 +11,7 @@ const {
   BRAND,
 } = require("./receiptPdf");
 
-test("builds a Sanadcom-branded PDF receipt", async () => {
+test("builds a Sanad RSA-branded PDF receipt", async () => {
   const pdf = await buildReceiptPdf({
     receipt: {
       _id: "507f1f77bcf86cd799439011",
@@ -37,9 +37,9 @@ test("builds a Sanadcom-branded PDF receipt", async () => {
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
   assert.ok(pdf.includes(Buffer.from("DCTDecode")));
   const text = pdf.toString("latin1");
-  assert.match(text, /Sanadcom/);
-  assert.match(text, /SERVICE RECEIPT/);
   assert.match(text, /Sanad RSA/);
+  assert.match(text, /SERVICE RECEIPT/);
+  assert.match(text, /QTree LLC/);
   assert.match(text, /QA-100/);
   assert.match(text, /150\.00/);
   assert.match(text, /7091 9191/);
@@ -124,7 +124,7 @@ test("formats Qatar local time and receipt numbers", () => {
     "REC-20261107-234D"
   );
   assert.equal(receiptFilename({ job_reference: "CLK-26-0147" }), "sanadcom-receipt-CLK-26-0147.pdf");
-  assert.equal(BRAND.company, "Sanadcom");
+  assert.equal(BRAND.company, "Sanad RSA");
   assert.equal(moneyWords(150), "One hundred and fifty Qatari riyals only");
   assert.equal(moneyWords(1150.25), "One thousand one hundred and fifty Qatari riyals and twenty-five dirhams only");
 });

@@ -21,9 +21,7 @@ void _log(String msg) {
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await FirebaseBootstrap.initialize();
   } catch (e) {
     _log('⚠️ Background Firebase init failed: $e');
   }
@@ -72,7 +70,7 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
       ?.createNotificationChannel(channel);
 
   final data = message.data;
-  final title = data['title'] ?? message.notification?.title ?? 'Clicks';
+  final title = data['title'] ?? message.notification?.title ?? 'Sanad RSA';
   final body = data['body'] ?? message.notification?.body ?? '';
 
   _log('🔔 BG Notification - title: $title');
@@ -119,7 +117,7 @@ class FCMNotificationService {
     'clicks_customer_channel',
     'Clicks Customer Notifications',
     description: 'Notifications for SOS updates and job status',
-    importance: Importance.high,
+    importance: Importance.max,
     playSound: true,
     enableVibration: true,
   );
@@ -303,7 +301,7 @@ class FCMNotificationService {
   /// Show a local notification
   Future<void> _showLocalNotification(RemoteMessage message) async {
     final data = message.data;
-    final title = data['title'] ?? message.notification?.title ?? 'Clicks';
+    final title = data['title'] ?? message.notification?.title ?? 'Sanad RSA';
     final body = data['body'] ?? message.notification?.body ?? '';
 
     _log('🔔 Showing local notification:');
@@ -314,8 +312,8 @@ class FCMNotificationService {
       _channel.id,
       _channel.name,
       channelDescription: _channel.description,
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: Importance.max,
+      priority: Priority.max,
       icon: '@mipmap/ic_launcher',
       playSound: true,
       enableVibration: true,
@@ -405,8 +403,8 @@ class FCMNotificationService {
           _channel.id,
           _channel.name,
           channelDescription: _channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
+          importance: Importance.max,
+          priority: Priority.max,
           icon: '@mipmap/ic_launcher',
         ),
         iOS: const DarwinNotificationDetails(

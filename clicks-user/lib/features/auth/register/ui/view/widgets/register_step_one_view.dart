@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/components/app_text_field.dart';
+import '../../../../../../core/components/ltr.dart';
+import '../../../../../../core/components/auth/auth_screen_styles.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import '../../../../../../features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:flutter/material.dart';
@@ -14,47 +16,51 @@ class RegisterStepOneView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (context.read<RegisterCubit>().showOTPView) {
-      return _OTPView();
+      return const _OTPView();
     }
+
+    final fieldBorder = authFieldBorder();
+    final hint = TextStyles.font16RegularBlack.copyWith(
+      color: Colors.black26,
+      fontWeight: FontWeight.normal,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 32.h),
+        SizedBox(height: 8.h),
         Text(
           'auth.enter_phone_verify'.tr(),
-          style: TextStyles.font16RegularBlack.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-            fontSize: 20.sp,
-          ),
+          style: authHeroTitleStyle(),
         ),
         SizedBox(height: 16.h),
-
         AppTextFormField(
           hintText: 'auth.phone_prefix'.tr(),
+          hintStyle: hint,
           type: AppTextFieldType.phone,
           isDefaultValidation: false,
           maxChar: 16,
+          backgroundColor: Colors.white,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder,
           controller: context.read<RegisterCubit>().phoneController,
           onChanged: (value) {
             context.read<RegisterCubit>().validateStepOne();
           },
         ),
         SizedBox(height: 8.h),
-
         AnimatedCrossFade(
           firstChild: Text(
             "*${'errors.phone_invalid'.tr()}",
-            style: TextStyles.font14Regular.copyWith(color: Color(0xFFD92D20)),
+            style: TextStyles.font14Regular.copyWith(color: const Color(0xFFFFB4AB)),
           ),
-          secondChild: SizedBox(),
+          secondChild: const SizedBox(),
           crossFadeState:
               (context.read<RegisterCubit>().phoneController.text.isNotEmpty &&
                       !context.read<RegisterCubit>().stepOneValid)
                   ? CrossFadeState.showFirst
                   : CrossFadeState.showSecond,
-          duration: Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 300),
         ),
       ],
     );
@@ -72,28 +78,41 @@ class CustomOTPField extends StatelessWidget {
       textStyle: TextStyle(
         fontSize: 22,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF2C3E50),
+        color: Colors.white,
       ),
       decoration: BoxDecoration(
-        border: Border.all(color: Color(0xFF494949), width: 1),
+        border: Border.all(color: Colors.white, width: 1),
         borderRadius: BorderRadius.circular(8.r),
       ),
     );
 
-    return Pinput(
-      length: 6,
-      defaultPinTheme: defaultPinTheme,
-      pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
-      showCursor: true,
-      controller: context.read<RegisterCubit>().otpController,
-      onChanged: (value) {
-        context.read<RegisterCubit>().validateOTP();
-      },
+    return Ltr(
+      child: Pinput(
+        length: 6,
+        defaultPinTheme: defaultPinTheme,
+        pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
+        showCursor: true,
+        cursor: const Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: VerticalDivider(width: 2, color: Colors.white),
+            ),
+          ],
+        ),
+        controller: context.read<RegisterCubit>().otpController,
+        onChanged: (value) {
+          context.read<RegisterCubit>().validateOTP();
+        },
+      ),
     );
   }
 }
 
 class _OTPView extends StatefulWidget {
+  const _OTPView();
+
   @override
   State<_OTPView> createState() => _OTPViewState();
 }
@@ -133,47 +152,34 @@ class _OTPViewState extends State<_OTPView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: 32.h),
           Text(
             'auth.enter_otp'.tr(),
-            style: TextStyles.font16RegularBlack.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-              fontSize: 20.sp,
-            ),
+            style: authHeroTitleStyle(),
           ),
           SizedBox(height: 8.h),
           Text(
             'auth.otp_sent_to'.tr(),
-            style: TextStyles.font16RegularBlack.copyWith(
-              color: Color(0xff797979),
-              fontSize: 15.sp,
-            ),
+            style: authHeroSubtitleStyle(),
           ),
           SizedBox(height: 4.h),
           Text(
             phone,
-            style: TextStyles.font16RegularBlack.copyWith(
-              color: Color(0xff252525),
-              fontSize: 15.sp,
-            ),
+            style: authHeroBodyStyle(),
           ),
           SizedBox(height: 24.h),
-          CustomOTPField(),
+          const CustomOTPField(),
           SizedBox(height: 8.h),
           if (_seconds > 0)
             Text(
               '$_seconds seconds remaining..',
-              style: TextStyles.font14Regular,
+              style: TextStyles.font14Regular.copyWith(color: Colors.white70),
             ),
           SizedBox(height: 16.h),
           Row(
             children: [
               Text(
                 'auth.didnt_receive'.tr(),
-                style: TextStyles.font14Regular.copyWith(
-                  color: Color(0xff98A2B3),
-                ),
+                style: TextStyles.font14Regular.copyWith(color: Colors.white70),
               ),
               GestureDetector(
                 onTap: _seconds == 0
@@ -186,8 +192,8 @@ class _OTPViewState extends State<_OTPView> {
                   'auth.send_again'.tr(),
                   style: TextStyles.font14Regular.copyWith(
                     color: _seconds == 0
-                        ? Color(0xffD92D2D)
-                        : Color(0xff98A2B3),
+                        ? const Color(0xffFFB4AB)
+                        : Colors.white38,
                   ),
                 ),
               ),

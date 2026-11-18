@@ -55,6 +55,7 @@ const LeadSchema = new mongoose.Schema(
       default: "new",
     },
     lost_reason: { type: String, default: "" },
+    lost_at: { type: Date, default: null },
     converted_at: { type: Date, default: null },
     converted_by: {
       type: mongoose.Schema.Types.ObjectId,

@@ -2,14 +2,20 @@
 
 ## Production release (required flags)
 
+Place `android/app/google-services.json` from Firebase project **clicks-customer** (package `com.roya.clicks_user`) before any Android build. Without it the Google Services plugin is skipped and FCM never registers a token.
+
 ```powershell
 cd clicks-user
 flutter pub get
+# Preferred: scripts/build-aab-production.ps1 (reads Maps + Firebase keys + Sentry DSN)
 flutter build apk --release `
   --dart-define=ENV=production `
   --dart-define=GOOGLE_MAPS_API_KEY=YOUR_KEY `
+  --dart-define=FIREBASE_ANDROID_API_KEY=YOUR_FIREBASE_ANDROID_KEY `
   --dart-define=SENTRY_DSN=https://examplePublicKey@o0.ingest.sentry.io/0
 ```
+
+`FIREBASE_ANDROID_API_KEY` is the `current_key` in `google-services.json`. A build without it used to initialize Firebase with an empty API key, so login never posted an FCM token and Android push stayed silent.
 
 Replace `SENTRY_DSN` with your project DSN from [sentry.io](https://sentry.io). Omit `--dart-define=SENTRY_DSN=...` entirely for local/staging builds — crash reporting stays disabled (no-op).
 

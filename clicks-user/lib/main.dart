@@ -12,7 +12,6 @@ import 'package:clicks_user/core/services/fcm_notification_service.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -74,9 +73,7 @@ Future<void> _bootstrap() async {
 
   // Initialize Firebase (required before runApp)
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await FirebaseBootstrap.initialize();
     _log('✅ Firebase initialized successfully');
   } catch (e) {
     _log('⚠️ Firebase initialization failed: $e');

@@ -49,7 +49,7 @@ class HomeScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const ClicksLogo(height: 24),
+                          const ClicksLogo(height: 28),
                           const Spacer(),
                           HeaderIconButton(
                             icon: Icons.notifications_outlined,
@@ -74,7 +74,7 @@ class HomeScreen extends StatelessWidget {
                             ? ''
                             : '${p.firstName} ${p.lastName}'.trim();
                         return Text(
-                          name.isEmpty ? 'Clicks' : name,
+                          name.isEmpty ? 'Sanad RSA' : name,
                           style: TextStyles.font20Bold.copyWith(
                             color: ColorsManager.blackColor,
                           ),
@@ -396,7 +396,7 @@ Future<void> openConfirmVehicleBottomSheet(
                 if (serviceType != null) ...[
                   SizedBox(height: 10.h),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Container(
                       padding: EdgeInsets.symmetric(
                         horizontal: 12.w,
@@ -488,7 +488,7 @@ Future<void> openConfirmVehicleBottomSheet(
                 ),
                 SizedBox(height: 4.h),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     'home.location_note'.tr(),
                     style: TextStyles.font12RegularGrey,

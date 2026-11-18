@@ -36,8 +36,9 @@ class AppRoot extends StatelessWidget {
             ],
             child: MaterialApp(
               navigatorKey: AppContext.navigatorKey,
-              title: 'Clicks',
+              title: 'Sanad RSA',
               builder: (context, child) {
+                Intl.defaultLocale = context.locale.toLanguageTag();
                 return MediaQuery.withClampedTextScaling(
                   minScaleFactor: 1.0,
                   maxScaleFactor: 1.0,

@@ -12,7 +12,7 @@ const QATAR_UTC_OFFSET = "+03:00";
 const QATAR_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 const PURCHASE_FIELDS =
-  "job_id vendor_id description sku quantity unit_cost total_cost receipt_ref purchased_at notes is_void created_by createdAt updatedAt";
+  "job_id vendor_id description sku quantity unit_cost discount total_cost receipt_ref purchased_at notes is_void created_by createdAt updatedAt";
 
 function qatarDayStart(value) {
   if (!ISO_DATE_RE.test(value)) return null;
@@ -82,6 +82,16 @@ function parsePurchaseRow(raw, { requireAll = true } = {}) {
     return { error: "Purchase unit cost cannot be negative" };
   }
 
+  const discountRaw = src.discount;
+  const hasDiscount = discountRaw !== null && discountRaw !== undefined && discountRaw !== "";
+  const discount = hasDiscount ? Number(discountRaw) : 0;
+  if (!Number.isFinite(discount) || discount < 0) {
+    return { error: "Purchase discount cannot be negative" };
+  }
+  if (hasQty && hasUnit && discount > roundMoney(quantity * unitCost) + 0.005) {
+    return { error: "A discount cannot be more than the cost it is taken off" };
+  }
+
   let purchasedAt = src.purchased_at ?? src.purchasedAt;
   if (purchasedAt != null && purchasedAt !== "") {
     purchasedAt = new Date(purchasedAt);
@@ -91,7 +101,9 @@ function parsePurchaseRow(raw, { requireAll = true } = {}) {
   }
 
   const totalCost =
-    hasQty && hasUnit ? roundMoney(quantity * unitCost) : roundMoney(Number(src.total_cost ?? src.totalCost) || 0);
+    hasQty && hasUnit
+      ? roundMoney(Math.max(quantity * unitCost - discount, 0))
+      : roundMoney(Number(src.total_cost ?? src.totalCost) || 0);
 
   if (requireAll && (!hasQty || !hasUnit)) {
     return { error: "Purchase quantity and unit cost are required" };
@@ -109,6 +121,7 @@ function parsePurchaseRow(raw, { requireAll = true } = {}) {
       vendor_id: vendorId,
       quantity: hasQty ? quantity : 0,
       unit_cost: hasUnit ? unitCost : 0,
+      discount: roundMoney(discount),
       total_cost: totalCost,
       receipt_ref: receiptRef,
       purchased_at: purchasedAt,
@@ -120,10 +133,27 @@ function parsePurchaseRow(raw, { requireAll = true } = {}) {
 /**
  * Validate purchase rows submitted with a job save/audit/re-audit.
  */
+/**
+ * A row the auditor never filled in: no saved id, no text, no vendor and no
+ * cost. The job form used to send its empty starter row (quantity 1, cost 0),
+ * which failed the whole save with "Purchase description is required".
+ */
+function isUntouchedPurchaseRow(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  if (src._id || src.id) return false;
+  const text = [src.description, src.sku, src.receipt_ref ?? src.receiptRef, src.notes]
+    .map((value) => str(value).trim())
+    .join("");
+  if (text) return false;
+  if (src.vendor_id || src.vendorId) return false;
+  return !(Number(src.unit_cost ?? src.unitCost) > 0);
+}
+
 function parsePurchaseRows(rows) {
   if (!Array.isArray(rows)) return { rows: [] };
   const parsed = [];
   for (const raw of rows) {
+    if (isUntouchedPurchaseRow(raw)) continue;
     const result = parsePurchaseRow(raw, { requireAll: true });
     if (result.error) return { error: result.error };
     if (result.row) parsed.push(result.row);
@@ -160,6 +190,7 @@ function serializePurchase(purchase, { vendor, job } = {}) {
     sku: purchase.sku || "",
     quantity: Number(purchase.quantity) || 0,
     unit_cost: Number(purchase.unit_cost) || 0,
+    discount: Number(purchase.discount) || 0,
     total_cost: Number(purchase.total_cost) || 0,
     receipt_ref: purchase.receipt_ref || "",
     purchased_at: purchase.purchased_at,
@@ -251,7 +282,7 @@ async function syncJobPurchases(jobId, rows, financeUserId) {
       sku: row.sku || "",
       quantity: row.quantity,
       unit_cost: row.unit_cost,
-      total_cost: row.total_cost,
+      discount: row.discount || 0, total_cost: row.total_cost,
       receipt_ref: row.receipt_ref || "",
       notes: row.notes || "",
     };
@@ -415,7 +446,7 @@ async function createPurchase(req, res) {
       sku: row.sku || "",
       quantity: row.quantity,
       unit_cost: row.unit_cost,
-      total_cost: row.total_cost,
+      discount: row.discount || 0, total_cost: row.total_cost,
       receipt_ref: row.receipt_ref || "",
       purchased_at: row.purchased_at || new Date(),
       notes: row.notes || "",
@@ -457,7 +488,7 @@ async function updatePurchase(req, res) {
           sku: row.sku || "",
           quantity: row.quantity,
           unit_cost: row.unit_cost,
-          total_cost: row.total_cost,
+          discount: row.discount || 0, total_cost: row.total_cost,
           receipt_ref: row.receipt_ref || "",
           purchased_at: row.purchased_at || existing.purchased_at,
           notes: row.notes || "",

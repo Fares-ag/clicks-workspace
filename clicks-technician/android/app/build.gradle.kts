@@ -30,7 +30,9 @@ if (keystorePropertiesFile.exists()) {
 
 // Fail closed: release artifacts must be signed with the upload keystore. Without
 // key.properties Gradle would otherwise fall back to the public Android debug key.
-if (!keystorePropertiesFile.exists()) {
+val hasUploadKeystore = keystorePropertiesFile.exists() &&
+    keystoreProperties.getProperty("storeFile")?.trim().orEmpty().isNotEmpty()
+if (!hasUploadKeystore) {
     val releaseRequested = gradle.startParameter.taskNames.any { taskName ->
         taskName.contains("Release", ignoreCase = true)
     }
@@ -59,12 +61,13 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        val storeFilePath = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+        if (keystorePropertiesFile.exists() && storeFilePath.isNotEmpty()) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
                 storePassword = keystoreProperties.getProperty("storePassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile")!!)
+                storeFile = file(storeFilePath)
             }
         }
     }
@@ -83,7 +86,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (hasUploadKeystore) {
                 signingConfigs.getByName("release")
             } else {
                 null

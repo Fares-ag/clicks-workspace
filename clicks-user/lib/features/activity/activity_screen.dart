@@ -10,6 +10,8 @@ import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/features/home/technician_tracking_screen.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -644,7 +646,7 @@ class _ExactJobCard extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.chevron_right,
+                Icons.arrow_forward,
                 color: ColorsManager.listTileArrowForward,
                 size: 22.sp,
               ),
@@ -701,7 +703,7 @@ class _ExactJobCard extends StatelessWidget {
 String? _displayJobId(JobDto job) {
   final ref = (job.jobReference ?? '').trim();
   if (ref.isEmpty) return null;
-  return ref;
+  return ltrText(ref);
 }
 
 bool _isPaid(String? status) {
@@ -716,10 +718,5 @@ bool _isPaid(String? status) {
 }
 
 String _formatDate(BuildContext context, DateTime dt) {
-  final locale = context.locale.toString();
-  try {
-    return DateFormat('MMM d, yyyy - h:mm a', locale).format(dt);
-  } catch (_) {
-    return DateFormat('MMM d, yyyy - h:mm a').format(dt);
-  }
+  return formatDateTimeLabel(dt);
 }

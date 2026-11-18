@@ -80,25 +80,18 @@ async function findCustomerByPhone(Customer, raw, extra = {}, select) {
   return run({ $or: or });
 }
 
-/**
- * OTP sends are restricted to these prefixes (env OTP_ALLOWED_PREFIXES,
- * comma-separated, default "+974"). Blocks SMS pumping to premium
- * international ranges at launch (scenario 11).
- */
+const {
+  parseOtpAllowedPrefixes,
+  isOtpAllowedE164,
+} = require("./otpAllowlist");
+
+/** @see parseOtpAllowedPrefixes */
 function otpAllowedPrefixes() {
-  const raw = process.env.OTP_ALLOWED_PREFIXES;
-  const list = String(raw == null || raw === "" ? "+974" : raw)
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => (s.startsWith("+") ? s : `+${s}`));
-  return list.length ? list : ["+974"];
+  return parseOtpAllowedPrefixes(process.env.OTP_ALLOWED_PREFIXES);
 }
 
 function isOtpAllowedPhone(raw) {
-  const e164 = normalizePhoneE164(raw);
-  if (!/^\+\d{8,15}$/.test(e164)) return false;
-  return otpAllowedPrefixes().some((p) => p === "+" || e164.startsWith(p));
+  return isOtpAllowedE164(normalizePhoneE164(raw), process.env.OTP_ALLOWED_PREFIXES);
 }
 
 module.exports = {

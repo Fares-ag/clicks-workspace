@@ -9,6 +9,7 @@ class AssetsManager {
   static const String arrowSvg = 'assets/icons/arrow.svg';
   static const String rightArrowSvg = 'assets/icons/right_arrow.svg';
 
-  static const String logoImage = 'assets/images/logo.png';
+  static const String logoImage = 'assets/images/sanad_rsa_logo.png';
+  static const String logoHeader = 'assets/images/sanad_rsa_logo_header.png';
   static const String loginBgImage = 'assets/images/login_bg.png';
 }

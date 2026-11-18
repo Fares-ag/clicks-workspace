@@ -20,8 +20,14 @@ const ContactUsSchema = new mongoose.Schema(
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
-      required: true
+      required: false,
+      default: null,
     },
+    // Website / public form visitors are not signed-in customers.
+    guest_name: { type: String, default: "", trim: true, maxlength: 120 },
+    guest_email: { type: String, default: "", trim: true, lowercase: true, maxlength: 200 },
+    guest_phone: { type: String, default: "", trim: true, maxlength: 32 },
+    source: { type: String, default: "app", trim: true, maxlength: 32 },
     // Human ticket number shown to the customer and to support ("CU-000042").
     ticket_number: { type: String, default: undefined },
     // Stable code — see clicks-shared/constants/contactUsCategories.js.

@@ -1,6 +1,6 @@
 class AssetsManager {
   // SVG — Clicks brand
-  static const String logoSvg = "assets/icons/clicks_logo.svg";
+  static const String logoSvg = "assets/images/sanad_rsa_logo.png";
   static const String arrowSvg = "assets/icons/arrow.svg";
   static const String loginIconSvg = "assets/icons/login_icon.svg";
   static const String uploadSvg = "assets/icons/upload.svg";
@@ -29,7 +29,8 @@ class AssetsManager {
   static const String trashSvg = "assets/icons/trash.svg";
 
   // IMAGES
-  static const String logoImage = "assets/icons/clicks_logo.svg";
+  static const String logoImage = "assets/images/sanad_rsa_logo.png";
+  static const String logoHeader = "assets/images/sanad_rsa_logo_header.png";
   static const String loginBgImage = "assets/images/login_bg.png";
   static const String homeProfileImage = "assets/images/home_profile_image.jpg";
   static const String carExampleImage = "assets/images/car_example.png";

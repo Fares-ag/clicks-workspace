@@ -82,7 +82,7 @@ class _ContactSupportSheetState extends State<ContactSupportSheet> {
           children: [
             // Close button row
             Align(
-              alignment: Alignment.topRight,
+              alignment: AlignmentDirectional.topEnd,
               child: GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: Container(

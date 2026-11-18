@@ -45,6 +45,39 @@
   min-width: 220px;
 }
 
+.sos-inbox-container .jobs-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 24px;
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--border-radius-md);
+  color: var(--color-bg-white);
+  font-family: var(--font-main);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sos-inbox-container .job-datetime-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sos-inbox-container .job-date {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.sos-inbox-container .job-time {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
 .sos-refresh-btn,
 .sos-action-btn {
   height: 40px;

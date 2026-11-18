@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/components/app_text_field.dart';
+import '../../../../../../core/components/auth/auth_screen_styles.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import '../../../../../../features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:flutter/material.dart';
@@ -11,91 +12,100 @@ class RegisterStepThreeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(height: 32.h),
+    final fieldBorder = authFieldBorder();
+    final hint = TextStyles.font16RegularBlack.copyWith(
+      color: Colors.black26,
+      fontWeight: FontWeight.normal,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'auth.enter_info_below'.tr(),
+          style: authHeroTitleStyle(),
+        ),
+        SizedBox(height: 16.h),
+        AppTextFormField(
+          hintText: 'auth.first_name'.tr(),
+          hintStyle: hint,
+          type: AppTextFieldType.name,
+          isDefaultValidation: false,
+          backgroundColor: Colors.white,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder,
+          controller: context.read<RegisterCubit>().firstNameController,
+        ),
+        SizedBox(height: 14.h),
+        AppTextFormField(
+          hintText: 'auth.last_name'.tr(),
+          hintStyle: hint,
+          type: AppTextFieldType.name,
+          isDefaultValidation: false,
+          backgroundColor: Colors.white,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder,
+          controller: context.read<RegisterCubit>().lastNameController,
+        ),
+        SizedBox(height: 14.h),
+        AppTextFormField(
+          hintText: 'auth.password'.tr(),
+          hintStyle: hint,
+          type: AppTextFieldType.password,
+          isDefaultValidation: false,
+          backgroundColor: Colors.white,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder,
+          controller: context.read<RegisterCubit>().passwordController,
+          onChanged: (value) {
+            context.read<RegisterCubit>().validateStepThree();
+          },
+        ),
+        if (context.read<RegisterCubit>().errorStepThree != null) ...[
+          SizedBox(height: 8.h),
           Text(
-            'auth.enter_info_below'.tr(),
-            style: TextStyles.font16RegularBlack.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-              fontSize: 20.sp,
-            ),
-          ),
-          SizedBox(height: 16.h),
-
-          AppTextFormField(
-            hintText: 'auth.first_name'.tr(),
-            type: AppTextFieldType.name,
-            isDefaultValidation: false,
-            controller: context.read<RegisterCubit>().firstNameController,
-          ),
-          SizedBox(height: 14.h),
-
-          AppTextFormField(
-            hintText: 'auth.last_name'.tr(),
-            type: AppTextFieldType.name,
-            isDefaultValidation: false,
-            controller: context.read<RegisterCubit>().lastNameController,
-          ),
-          SizedBox(height: 14.h),
-
-          AppTextFormField(
-            hintText: 'auth.password'.tr(),
-            type: AppTextFieldType.password,
-            isDefaultValidation: false,
-            controller: context.read<RegisterCubit>().passwordController,
-            onChanged: (value) {
-              context.read<RegisterCubit>().validateStepThree();
-            },
-          ),
-          if (context.read<RegisterCubit>().errorStepThree != null) ...[
-            SizedBox(height: 8.h),
-            Text(
-              """
+            """
 *Minimum 8 characters.
 *At least one uppercase letter.
 *At least one lowercase letter.
 *At least one number.
 *At least one special character (!@#\$%^&*).
 """,
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: Color(0xff494949),
-              ),
+            style: TextStyles.font12RegularGrey.copyWith(
+              color: Colors.white70,
             ),
-          ],
-
-          SizedBox(height: 14.h),
-
-          AppTextFormField(
-            hintText: 'auth.confirm_password'.tr(),
-            type: AppTextFieldType.password,
-            isDefaultValidation: false,
-            controller: context.read<RegisterCubit>().confirmPasswordController,
-            onChanged: (value) {
-              context.read<RegisterCubit>().validateStepThree();
-            },
-          ),
-          SizedBox(height: 14.h),
-
-          AnimatedCrossFade(
-            firstChild: Text(
-              context.read<RegisterCubit>().errorStepThree ?? "",
-              style: TextStyles.font14Regular.copyWith(
-                color: Color(0xFFD92D20),
-              ),
-            ),
-            secondChild: SizedBox(),
-            crossFadeState:
-                (context.read<RegisterCubit>().errorStepThree != null)
-                    ? CrossFadeState.showFirst
-                    : CrossFadeState.showSecond,
-            duration: Duration(milliseconds: 300),
           ),
         ],
-      ),
+        SizedBox(height: 14.h),
+        AppTextFormField(
+          hintText: 'auth.confirm_password'.tr(),
+          hintStyle: hint,
+          type: AppTextFieldType.password,
+          isDefaultValidation: false,
+          backgroundColor: Colors.white,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder,
+          controller: context.read<RegisterCubit>().confirmPasswordController,
+          onChanged: (value) {
+            context.read<RegisterCubit>().validateStepThree();
+          },
+        ),
+        SizedBox(height: 14.h),
+        AnimatedCrossFade(
+          firstChild: Text(
+            context.read<RegisterCubit>().errorStepThree ?? "",
+            style: TextStyles.font14Regular.copyWith(
+              color: const Color(0xFFFFB4AB),
+            ),
+          ),
+          secondChild: const SizedBox(),
+          crossFadeState:
+              (context.read<RegisterCubit>().errorStepThree != null)
+                  ? CrossFadeState.showFirst
+                  : CrossFadeState.showSecond,
+          duration: const Duration(milliseconds: 300),
+        ),
+      ],
     );
   }
 }

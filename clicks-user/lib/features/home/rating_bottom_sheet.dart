@@ -126,7 +126,7 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
 
               // Close button
               Align(
-                alignment: Alignment.topRight,
+                alignment: AlignmentDirectional.topEnd,
                 child: GestureDetector(
                   onTap: widget.onSkipped,
                   child: const Padding(
@@ -188,7 +188,7 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
 
               // "Tell us a little more"
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'rating.tell_us_more'.tr(),
                   style: const TextStyle(

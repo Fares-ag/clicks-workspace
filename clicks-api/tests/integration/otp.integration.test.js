@@ -5,6 +5,8 @@ const { sendSMS } = require("../../clicks-customer-tech-api/src/services/smsServ
 const { connectTestDb, disconnectTestDb, clearCollections } = require("../helpers/db");
 const { seedOtpRecord, seedCustomer } = require("../helpers/seed");
 
+const { GCC_OTP_ALLOWED_PREFIXES_ENV, GCC_OTP_COUNTRY_PREFIXES } = require("../../clicks-shared/utils/otpAllowlist");
+
 const GENERIC_ERROR = "Invalid or expired code";
 const PHONE = "+97455512345";
 
@@ -299,6 +301,48 @@ describe("OTP send caps and country allowlist (WS-F 2, scenario 11)", () => {
     expect(res.body.code).toBe("PHONE_COUNTRY_NOT_SUPPORTED");
     expect(sendSMS).not.toHaveBeenCalled();
     expect(await OTPVerification.countDocuments({})).toBe(0);
+  });
+});
+
+describe("GCC OTP allowlist (env OTP_ALLOWED_PREFIXES)", () => {
+  const savedPrefixEnv = process.env.OTP_ALLOWED_PREFIXES;
+
+  afterEach(() => {
+    if (savedPrefixEnv === undefined) delete process.env.OTP_ALLOWED_PREFIXES;
+    else process.env.OTP_ALLOWED_PREFIXES = savedPrefixEnv;
+  });
+
+  test.each([
+    ["UAE", "+971501239991"],
+    ["Saudi", "+966501239991"],
+    ["Bahrain", "+97339123991"],
+    ["Oman", "+96891239991"],
+    ["Kuwait", "+96550123991"],
+  ])("with GCC env, %s sample passes allowlist and mocks SMS", async (_label, phone) => {
+    process.env.OTP_ALLOWED_PREFIXES = GCC_OTP_ALLOWED_PREFIXES_ENV;
+    const res = await request(techApp).post("/api/customers/otp/send").send({ phone_number: phone });
+    expect(res.status).toBe(200);
+    expect(sendSMS).toHaveBeenCalled();
+    expect(await OTPVerification.findOne({ phone })).not.toBeNull();
+    sendSMS.mockClear();
+    await clearCollections();
+  });
+
+  test("with GCC env, UK numbers stay blocked", async () => {
+    process.env.OTP_ALLOWED_PREFIXES = GCC_OTP_ALLOWED_PREFIXES_ENV;
+    const res = await request(techApp)
+      .post("/api/customers/otp/send")
+      .send({ phone_number: "+447700900123" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("PHONE_COUNTRY_NOT_SUPPORTED");
+    expect(sendSMS).not.toHaveBeenCalled();
+  });
+
+  test("public config exposes the same prefix list", async () => {
+    process.env.OTP_ALLOWED_PREFIXES = GCC_OTP_ALLOWED_PREFIXES_ENV;
+    const res = await request(techApp).get("/api/config/public");
+    expect(res.status).toBe(200);
+    expect(res.body.otp_allowed_prefixes).toEqual([...GCC_OTP_COUNTRY_PREFIXES]);
   });
 });
 

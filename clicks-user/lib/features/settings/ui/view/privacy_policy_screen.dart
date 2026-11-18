@@ -1,8 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
 import '../../../../core/components/clicks_app_header.dart';
+import '../../../../core/components/ltr.dart';
 import '../../../../core/helper/content_models.dart';
 import '../../../../core/helper/content_repository.dart';
 import '../../../../core/theme/colors_manager.dart';
@@ -23,7 +25,9 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPrivacyPolicy();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadPrivacyPolicy();
+    });
   }
 
   Future<void> _loadPrivacyPolicy() async {
@@ -32,6 +36,24 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
         _isLoading = true;
         _error = null;
       });
+
+      final ar = context.locale.languageCode.toLowerCase().startsWith('ar');
+      if (ar) {
+        final html = await rootBundle.loadString(
+          'assets/legal/privacy-policy.ar.html',
+        );
+        if (!mounted) return;
+        setState(() {
+          _policy = PrivacyPolicyModel(
+            id: 'bundled-ar',
+            content: html,
+            version: '2.3',
+            isActive: true,
+          );
+          _isLoading = false;
+        });
+        return;
+      }
 
       final response = await _repository.getPrivacyPolicy();
       if (!mounted) return;
@@ -96,12 +118,15 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: HtmlWidget(
-        _policy!.content,
-        textStyle: TextStyle(
-          fontSize: 14,
-          color: Colors.black.withValues(alpha: 0.9),
-          height: 1.5,
+      child: ContentDirection(
+        content: _policy!.content,
+        child: HtmlWidget(
+          _policy!.content,
+          textStyle: TextStyle(
+            fontSize: 14,
+            color: Colors.black.withValues(alpha: 0.9),
+            height: 1.5,
+          ),
         ),
       ),
     );

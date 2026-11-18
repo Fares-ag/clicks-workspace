@@ -13,8 +13,19 @@ function rewriteOrigin(proxyReq) {
   proxyReq.setHeader("referer", "https://finance.clicks.qa/");
 }
 
+// Libraries change far less often than the app's own code. In their own
+// files they stay cached in the browser across releases.
+function vendorChunk(id) {
+  return id.includes("node_modules") ? "vendor" : undefined;
+}
+
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: { manualChunks: vendorChunk },
+    },
+  },
   server: {
     host: "0.0.0.0",
     port: 3003,

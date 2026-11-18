@@ -289,7 +289,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 6.h),
       child: Text(
         title,
@@ -377,7 +377,7 @@ class SettingsTile extends StatelessWidget {
                     style: TextStyles.font14RegularGrey.copyWith(fontSize: 12.sp),
                   ),
             trailing: Icon(
-              Icons.chevron_right,
+              Icons.arrow_forward,
               size: 22.sp,
               color: ColorsManager.listTileArrowForward,
             ),
@@ -493,7 +493,7 @@ Future<bool?> showLogoutBottomSheet(
             ),
             const SizedBox(height: 16),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 'settings.logout'.tr(),
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -505,7 +505,7 @@ Future<bool?> showLogoutBottomSheet(
             const Divider(height: 1),
             const SizedBox(height: 16),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('settings.logout_confirm'.tr()),
             ),
             const SizedBox(height: 50),
@@ -702,7 +702,7 @@ Future<DeleteAccountResult?> showDeleteAccountSheet(
               const SizedBox(height: 12),
             ],
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('settings.provide_reason'.tr()),
             ),
             const SizedBox(height: 4),

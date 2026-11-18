@@ -380,6 +380,8 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       arguments: FindingTechnicianArgs(
         jobId: widget.args.jobId,
         jobReference: jobReference,
+        latitude: _custLat,
+        longitude: _custLng,
       ),
     );
   }
@@ -937,7 +939,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
                     ),
                     if (_canCancelJob)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsetsDirectional.only(end: 8),
                         child: TextButton(
                           onPressed: _cancelJob,
                           child: Text(

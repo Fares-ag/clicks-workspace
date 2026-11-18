@@ -11,6 +11,7 @@ function HoldRequestNotification({
 }) {
   const clientName = holdData?.clientName || "Customer";
   const reason = holdData?.reason?.trim() || "No reason provided.";
+  const jobId = holdData?.job_id || holdData?.job_reference;
 
   return (
     <div className="sos-notification-overlay">
@@ -45,10 +46,16 @@ function HoldRequestNotification({
                 <span className="sos-info-label">Customer</span>
                 <span className="sos-info-value">{clientName}</span>
               </div>
-            </div>
-            <div className="sos-info-group hold-request-reason">
-              <span className="sos-info-label">Reason</span>
-              <span className="sos-info-value">{reason}</span>
+              {jobId ? (
+                <div className="sos-info-group">
+                  <span className="sos-info-label">Job ID</span>
+                  <span className="sos-info-value">{jobId}</span>
+                </div>
+              ) : null}
+              <div className="sos-info-group hold-request-reason">
+                <span className="sos-info-label">Reason</span>
+                <span className="sos-info-value">{reason}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -57,7 +64,7 @@ function HoldRequestNotification({
           <button type="button" className="sos-dismiss-btn" onClick={onDismiss}>
             Dismiss
           </button>
-          <button type="button" className="sos-action-btn" onClick={onOpenJob}>
+          <button type="button" className="sos-create-job-btn" onClick={onOpenJob}>
             Open job
           </button>
         </div>

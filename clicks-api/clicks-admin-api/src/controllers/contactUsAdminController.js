@@ -18,6 +18,7 @@ const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { recordAudit } = require("../utils/auditLog");
+const { sendWebsiteContactEmail } = require("../utils/emailService");
 
 function serialize(row) {
   const customer = row.customer_id && typeof row.customer_id === "object" ? row.customer_id : null;
@@ -41,8 +42,20 @@ function serialize(row) {
           email: customer.email,
           client_id: customer.client_id,
         }
-      : null,
+      : row.guest_email
+        ? {
+            id: null,
+            name: row.guest_name || "",
+            phone_number: row.guest_phone || "",
+            email: row.guest_email,
+            client_id: null,
+          }
+        : null,
     customer_id: customer ? customer._id : row.customer_id,
+    guest_name: row.guest_name || "",
+    guest_email: row.guest_email || "",
+    guest_phone: row.guest_phone || "",
+    source: row.source || "app",
     replies: row.replies || [],
     reply_count: (row.replies || []).length,
     last_reply_at: row.last_reply_at || null,
@@ -60,6 +73,75 @@ function notifyCustomer(ticketId, kind, message) {
     kind,
     message,
   });
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// POST /api/contact-us/public  { name, email, phone?, issue|topic, description|message }
+async function createPublicContact(req, res) {
+  try {
+    // Honeypot: bots fill hidden "company". Accept and drop.
+    if (str(req.body?.company, { maxLength: 200 }).trim()) {
+      return res.status(201).json({ message: "Message sent" });
+    }
+
+    const name = str(req.body?.name, { maxLength: 120 }).trim();
+    const email = str(req.body?.email, { maxLength: 200 }).trim().toLowerCase();
+    const phone = str(req.body?.phone, { maxLength: 32 }).trim();
+    const issue = (
+      str(req.body?.issue, { maxLength: 200 }) ||
+      str(req.body?.topic, { maxLength: 200 })
+    ).trim();
+    const description = (
+      str(req.body?.description, { maxLength: 4000 }) ||
+      str(req.body?.message, { maxLength: 4000 })
+    ).trim();
+
+    if (!name || !email || !description) {
+      return res.status(400).json({
+        error: "Name, email and message are required",
+        code: "CONTACT_US_FIELDS_REQUIRED",
+      });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ error: "Invalid email address", code: "INVALID_EMAIL" });
+    }
+    if (description.length < 10) {
+      return res.status(400).json({
+        error: "Please add at least 10 characters",
+        code: "CONTACT_US_MESSAGE_SHORT",
+      });
+    }
+
+    const category = categoryCodeFor(issue);
+    const contactUs = await ContactUs.create({
+      customer_id: null,
+      guest_name: name,
+      guest_email: email,
+      guest_phone: phone,
+      source: str(req.body?.source, { maxLength: 32 }).trim() || "website",
+      category,
+      issue: issue || CONTACT_US_CATEGORIES[category]?.en || "General Inquiry",
+      description,
+    });
+
+    sendWebsiteContactEmail({
+      name,
+      email,
+      phone,
+      issue: contactUs.issue,
+      description,
+      ticketNumber: contactUs.ticket_number,
+    }).catch((err) => console.error("[contact-us/public] email failed:", err.message));
+
+    return res.status(201).json({
+      message: "Message sent",
+      ticket_number: contactUs.ticket_number,
+    });
+  } catch (err) {
+    console.error("createPublicContact failed:", err.message);
+    return res.status(500).json({ error: "Failed to send message" });
+  }
 }
 
 // GET /api/contact-us?status=&category=&search=&page=&limit=
@@ -84,7 +166,12 @@ async function listTickets(req, res) {
     }
     const search = str(req.query.search, { maxLength: 64 }).trim();
     if (search) {
-      const or = [{ ticket_number: new RegExp(`^${escapeRegex(search.toUpperCase())}`) }];
+      const escaped = escapeRegex(search);
+      const or = [
+        { ticket_number: new RegExp(`^${escapeRegex(search.toUpperCase())}`) },
+        { guest_email: new RegExp(escaped, "i") },
+        { guest_name: new RegExp(escaped, "i") },
+      ];
       const digits = search.replace(/\D/g, "");
       if (digits.length >= 4) {
         const customers = await Customer.find({ search_phone: new RegExp(`^${digits}|${digits}$`) })
@@ -223,4 +310,4 @@ async function addReply(req, res) {
   }
 }
 
-module.exports = { listTickets, getTicket, updateTicket, addReply, serialize };
+module.exports = { createPublicContact, listTickets, getTicket, updateTicket, addReply, serialize };

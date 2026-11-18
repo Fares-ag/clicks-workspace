@@ -1,0 +1,93 @@
+.job-detail-issues-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.job-detail-issues-head h2 {
+  margin: 0;
+}
+
+.job-detail-issues-intro {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: #667085;
+}
+
+.job-detail-issues-empty {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.job-detail-issues-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.job-detail-issues-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg-page);
+}
+
+.job-detail-issues-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.job-detail-issues-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+}
+
+.job-detail-issues-meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: #667085;
+}
+
+.job-flag-issue {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+.job-issues-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.job-issues-field select {
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--color-input-border, #d0d5dd);
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.job-issues-flag-btn:not(:disabled) {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}

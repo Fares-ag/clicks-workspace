@@ -3,20 +3,20 @@ const path = require("path");
 const { computeJobPricing } = require("../utils/jobPricing");
 
 const BRAND = {
-  company: "Sanadcom",
-  legalName: "Sanadcom for Roadside Assistance Services",
+  company: "Sanad RSA",
+  legalName: "Sanad RSA",
   product: "Roadside Assistance",
-  legal: "Sanad RSA",
+  legal: "QTree LLC (QFC No. 03245)",
   country: "State of Qatar",
   city: "Doha",
   support: "7091 9191",
 };
 
 const LOGO = {
-  widthPx: 1400,
-  heightPx: 375,
-  drawWidth: 210,
-  drawHeight: 56,
+  widthPx: 624,
+  heightPx: 644,
+  drawWidth: 70,
+  drawHeight: 72,
   bytes: fs.readFileSync(path.join(__dirname, "..", "assets", "sanad-logo.jpg")),
 };
 
@@ -31,6 +31,7 @@ const METHOD_LABELS = {
   fawran: "Fawran",
   membership: "Membership",
   waived: "Waived",
+  pay_later: "Pay Later",
 };
 const NAVY = { r: 0.035, g: 0.2, b: 0.271 };
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
@@ -487,7 +488,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   rect(0, 832, 595, 10);
 
   add("q");
-  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 770 cm`);
+  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 754 cm`);
   add("/Im1 Do");
   add("Q");
 
@@ -747,7 +748,7 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   navy();
   rect(0, 832, 595, 10);
   add("q");
-  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 770 cm`);
+  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 754 cm`);
   add("/Im1 Do");
   add("Q");
   navy();

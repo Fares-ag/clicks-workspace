@@ -106,6 +106,8 @@ function SOSInbox() {
     location: row.location,
     expires_at: row.expires_at,
     status: row.status,
+    skip_vehicle: row.skip_vehicle ?? !row.customer_vehicle_id,
+    service_type: row.service_type,
   });
 
   const claimErrorMessage = (err) => {

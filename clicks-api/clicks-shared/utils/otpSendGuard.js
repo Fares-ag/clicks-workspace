@@ -15,6 +15,7 @@
  */
 const OtpSendLog = require("../models/OtpSendLog");
 const { normalizePhoneE164, isOtpAllowedPhone } = require("./phone");
+const { otpCountryNotSupportedMessage } = require("./otpAllowlist");
 
 function intEnv(name, fallback) {
   const n = Number.parseInt(process.env[name], 10);
@@ -34,7 +35,7 @@ async function reserveOtpSend(rawPhone, { purpose = "", ip = "" } = {}) {
       ok: false,
       status: 400,
       code: "PHONE_COUNTRY_NOT_SUPPORTED",
-      error: "Verification codes can only be sent to Qatar (+974) numbers",
+      error: otpCountryNotSupportedMessage(),
     };
   }
 

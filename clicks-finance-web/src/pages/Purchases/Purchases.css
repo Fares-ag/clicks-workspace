@@ -233,3 +233,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+.purchases-field-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}

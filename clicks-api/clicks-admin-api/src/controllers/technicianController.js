@@ -1,4 +1,7 @@
 const bcrypt = require("bcryptjs");
+const {
+  settlementBalanceLinkEnabled,
+} = require("../../../clicks-shared/services/technicianCashBalance");
 const Technician = require("../models/Technician");
 const Job = require("../models/Job");
 const TechnicianEarnings = require("../models/TechnicianEarnings");
@@ -715,6 +718,17 @@ async function getSettlements(req, res) {
 // POST /api/technicians/:id/settle-balance - Create settlement
 async function settleBalance(req, res) {
   try {
+    // Cash is settled in the finance portal, which takes the amount received
+    // off this balance when a settlement is closed. Settling here as well
+    // would take the same cash off twice.
+    if (settlementBalanceLinkEnabled()) {
+      return res.status(409).json({
+        message:
+          "Technician cash is now settled in the finance portal (Settlements). Closing a settlement there updates this balance.",
+        code: "SETTLE_IN_FINANCE_PORTAL",
+      });
+    }
+
     const { id } = req.params;
     const { notes } = req.body;
 

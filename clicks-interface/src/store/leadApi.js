@@ -1,15 +1,59 @@
 import { apiSlice } from "./apiSlice";
 
+function buildLeadListQueryParams({
+  page,
+  limit,
+  search = "",
+  status,
+  open,
+  businessPortal,
+  dateFrom,
+  dateTo,
+  timeFrom,
+  timeTo,
+  serviceType,
+  source,
+  leadOrigin,
+  timing,
+  kpi,
+} = {}) {
+  const params = new URLSearchParams();
+  if (page != null) params.set("page", String(page));
+  if (limit != null) params.set("limit", String(limit));
+  if (search) params.set("search", search);
+  if (status) params.set("status", status);
+  if (open) params.set("open", "1");
+  if (businessPortal) params.set("businessPortal", "1");
+  if (dateFrom) params.set("dateFrom", dateFrom);
+  if (dateTo) params.set("dateTo", dateTo);
+  if (timeFrom) params.set("timeFrom", timeFrom);
+  if (timeTo) params.set("timeTo", timeTo);
+  if (serviceType) params.set("serviceType", serviceType);
+  if (source) params.set("source", source);
+  if (leadOrigin) params.set("leadOrigin", leadOrigin);
+  if (timing) params.set("timing", timing);
+  if (kpi) params.set("kpi", kpi);
+  return params;
+}
+
 export const leadApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
+    getLeadStats: builder.query({
+      query: (args = {}) => ({
+        url: `/leads/stats?${buildLeadListQueryParams(args).toString()}`,
+        method: "GET",
+      }),
+      providesTags: ["Lead"],
+      keepUnusedDataFor: 60,
+    }),
     getLeads: builder.query({
-      query: ({ page = 1, limit = 20, search = "", status, open, businessPortal } = {}) => {
-        let url = `/leads?page=${page}&limit=${limit}`;
-        if (search) url += `&search=${encodeURIComponent(search)}`;
-        if (status) url += `&status=${encodeURIComponent(status)}`;
-        if (open) url += "&open=1";
-        if (businessPortal) url += "&businessPortal=1";
-        return { url, method: "GET" };
+      query: (args = {}) => {
+        const params = buildLeadListQueryParams({
+          page: args.page ?? 1,
+          limit: args.limit ?? 20,
+          ...args,
+        });
+        return { url: `/leads?${params.toString()}`, method: "GET" };
       },
       providesTags: ["Lead"],
       keepUnusedDataFor: 180,
@@ -57,6 +101,7 @@ export const leadApi = apiSlice.injectEndpoints({
 });
 
 export const {
+  useGetLeadStatsQuery,
   useGetLeadsQuery,
   useGetLeadByIdQuery,
   useGetLeadByServiceRequestQuery,

@@ -8,13 +8,12 @@ import '../../core/api/auth_session.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/config/public_config.dart';
-import '../../core/helper/assets_manager.dart';
+import '../../core/components/clicks_logo.dart';
 import '../../core/helper/extensions.dart';
 import '../../core/services/fcm_notification_service.dart';
 import '../../core/sos_services/customer_socket_service.dart';
 import '../../core/sos_services/sos_cubit.dart';
 import '../../core/theme/colors_manager.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/routing/routes.dart';
@@ -160,11 +159,7 @@ class _SplashScreenState extends State<SplashScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SvgPicture.asset(
-                AssetsManager.loginIconSvg,
-                width: 160,
-                fit: BoxFit.contain,
-              ),
+              const ClicksLogo(height: 140, color: Colors.white, stacked: true),
               if (_sessionFailed) ...[
                 const SizedBox(height: 32),
                 Padding(

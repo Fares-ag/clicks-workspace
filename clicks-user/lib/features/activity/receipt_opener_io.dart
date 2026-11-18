@@ -1,15 +1,17 @@
 import 'dart:io';
 
+import 'package:open_file/open_file.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 Future<bool> openReceiptPdf(List<int> bytes, String filename) async {
   final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/$filename');
+  final safeName = filename.replaceAll(RegExp(r'[\\/]'), '_');
+  final file = File('${dir.path}/$safeName');
   await file.writeAsBytes(bytes, flush: true);
-  final uri = Uri.file(file.path);
-  if (await canLaunchUrl(uri)) {
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-  return false;
+
+  final result = await OpenFile.open(
+    file.path,
+    type: 'application/pdf',
+  );
+  return result.type == ResultType.done;
 }

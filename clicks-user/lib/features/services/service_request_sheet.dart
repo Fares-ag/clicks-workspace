@@ -406,7 +406,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               ),
               SizedBox(height: 10.h),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Container(
                   padding: EdgeInsets.symmetric(
                     horizontal: 12.w,
@@ -428,7 +428,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               ),
               SizedBox(height: 16.h),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'services.when_needed'.tr(),
                   style: TextStyles.font14RegularGrey.copyWith(
@@ -559,7 +559,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               ),
               SizedBox(height: 8.h),
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'home.location_note'.tr(),
                   style: TextStyles.font12RegularGrey,

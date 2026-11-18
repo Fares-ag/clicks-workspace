@@ -307,12 +307,12 @@ void _showDeleteCarDialog(BuildContext context, CarResponseModel car) {
             ),
             const SizedBox(height: 8),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('my_cars.delete_car_q'.tr(), style: TextStyles.font18Bold),
             ),
             const SizedBox(height: 12),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 'my_cars.delete_confirm_msg'.tr(),
                 style: TextStyles.font14RegularGrey,

@@ -153,9 +153,10 @@ const JobSchema = new mongoose.Schema(
     rejection_reasons: [{ type: String }],
     rejection_description: { type: String, maxlength: 500 },
     // membership: fully covered by a plan; waived: nothing collected by decision.
+    // pay_later: completed, customer will pay after the visit.
     payment_method: {
       type: String,
-      enum: ["card", "wallet", "cash", "fawran", "membership", "waived"],
+      enum: ["card", "wallet", "cash", "fawran", "membership", "waived", "pay_later"],
     },
     /** Amount actually collected when the job was marked paid. */
     paid_amount: { type: Number, default: null },
@@ -277,6 +278,10 @@ const JobSchema = new mongoose.Schema(
           ref: "Vendor",
           default: null,
         },
+        // Invoice / receipt number for a cost with no vendor record.
+        receipt_ref: { type: String, default: "" },
+        // A discount already taken off `amount`, kept so it can be shown.
+        discount: { type: Number, default: 0 },
       },
     ],
     finance_notes: { type: String, default: "", maxlength: 2000 },
@@ -291,6 +296,34 @@ const JobSchema = new mongoose.Schema(
     finance_reaudit_count: { type: Number, default: 0 },
     finance_last_reaudit_reason: { type: String, default: "", maxlength: 1000 },
     finance_last_reaudited_at: { type: Date, default: null },
+    finance_last_reaudited_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FinanceUser",
+      default: null,
+    },
+    // Open issues raised by finance (missing paper invoice, etc.). Cleared when resolved.
+    finance_open_issues: [
+      {
+        type: {
+          type: String,
+          enum: [
+            "missing_manual_invoice",
+            "receipt_price_mismatch",
+            "missing_vendor_paper",
+            "settlement_cash_mismatch",
+            "other",
+          ],
+          required: true,
+        },
+        note: { type: String, default: "", maxlength: 500 },
+        raised_at: { type: Date, default: Date.now },
+        raised_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "FinanceUser",
+          required: true,
+        },
+      },
+    ],
     // Normalized search digests — set by pre-save hook and write paths (admin jobs prefix search)
     search_phone: { type: String, default: "", index: true },
     search_name: { type: String, default: "", index: true },

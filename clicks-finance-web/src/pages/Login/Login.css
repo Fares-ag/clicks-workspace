@@ -24,8 +24,10 @@
 .login-logo {
   margin-top: 70px;
   margin-bottom: 52px;
-  width: 116px;
-  height: 32px;
+  width: auto;
+  max-width: min(360px, 100%);
+  height: 56px;
+  object-fit: contain;
 }
 
 .login-title {
@@ -149,7 +151,7 @@
 .login-right {
   flex: 1;
   min-width: 0;
-  background: url("/logo/auth.png") center center no-repeat;
+  background: url("/logo/auth.webp") center center no-repeat;
   background-size: cover;
   display: flex;
   align-items: center;
