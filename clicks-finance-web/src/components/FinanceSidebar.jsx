@@ -2,7 +2,6 @@ import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { logout } from "../store/authSlice";
-import PrimaryButton from "./PrimaryButton.jsx";
 import "./AdminSidebar.css";
 
 const navItems = [
@@ -11,7 +10,9 @@ const navItems = [
   { label: "Vendors", icon: "/icons/user.svg", to: "/vendors" },
   { label: "Purchases", icon: "/icons/job.svg", to: "/purchases" },
   { label: "Settlements", icon: "/icons/li-check-check.svg", to: "/settlements" },
+  { label: "Cash box", icon: "/icons/li-indent-increase.svg", to: "/cash-box" },
   { label: "Refunds", icon: "/icons/job.svg", to: "/refunds" },
+  { label: "Monthly report", icon: "/icons/li-newspaper.svg", to: "/reports" },
 ];
 
 function FinanceSidebar({ isOpen = true, onNavigate }) {
@@ -27,7 +28,7 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
     <aside className={`admin-sidebar${isOpen ? "" : " sidebar-collapsed"}`}>
       <div className="sidebar-logo">
         <NavLink to="/dashboard" onClick={onNavigate}>
-          <img src="/logo/Logo.svg" alt="Clicks Logo" className="logo-img" />
+          <img src="/logo/SanadLogo.png" alt="Sanad RSA by Clicks" className="logo-img" />
         </NavLink>
       </div>
       <nav className="sidebar-nav">
@@ -50,9 +51,10 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
         ))}
       </nav>
       <div className="sidebar-bottom-container">
-        <PrimaryButton width="100%" height="44px" onClick={handleLogout}>
-          Logout
-        </PrimaryButton>
+        {/* Quiet on purpose: leaving is not the main thing to do here. */}
+        <button type="button" className="sidebar-logout" onClick={handleLogout}>
+          Log out
+        </button>
       </div>
     </aside>
   );

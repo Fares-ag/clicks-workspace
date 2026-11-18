@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import { useListRefundsQuery, useMarkJobPaidMutation } from "../../store/refundsApi";
 import {
@@ -9,6 +10,11 @@ import {
   formatDateTime,
   formatMoney,
 } from "./refundUi.jsx";
+import {
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+} from "../Jobs/jobFilters";
 import "./Refunds.css";
 
 // Waiving a balance is an admin-console action; finance records real payments.
@@ -98,8 +104,28 @@ function MarkPaidModal({ jobId, onClose, onDone }) {
   );
 }
 
+function paymentMethodOptions(current) {
+  const options = PAYMENT_METHODS.map((item) => ({ ...item }));
+  if (current && !options.some((item) => item.value === current)) {
+    options.unshift({
+      value: current,
+      label: PAYMENT_METHOD_LABELS[current] || current,
+    });
+  }
+  return options;
+}
+
 /** Finance job detail: payment state, mark paid, request refund, refund cases. */
-function JobPayments({ job, onChanged }) {
+function JobPayments({
+  job,
+  settlement,
+  paymentMethod,
+  locked,
+  reauditing,
+  onPaymentMethodChange,
+  onStartReaudit,
+  onChanged,
+}) {
   const [modal, setModal] = useState(null);
   const [openRefundId, setOpenRefundId] = useState(null);
   const [message, setMessage] = useState("");
@@ -107,14 +133,91 @@ function JobPayments({ job, onChanged }) {
   const refunds = data?.refunds || [];
   const status = job.payment_status || "unpaid";
   const paid = status === "paid" || status === "partially_refunded";
-  const canMarkPaid = status === "unpaid" && job.job_status !== "cancelled";
+  const method = paymentMethod || job.payment_method || "";
+  const canMarkPaid =
+    status === "unpaid" && job.job_status !== "cancelled" && method !== "pay_later";
+  const methodOptions = paymentMethodOptions(method);
 
   return (
     <section className="job-detail-card">
       <h2>Payment &amp; refunds</h2>
       <dl className="job-detail-dl">
         <dt>Payment status</dt>
-        <dd>{status}</dd>
+        <dd>{PAYMENT_STATUS_LABELS[status] || status}</dd>
+        <dt>Paid by</dt>
+        <dd>
+          {locked ? (
+            <div className="job-payments-method-stack">
+              <span className={`job-pay-pill ${method || "empty"}`}>
+                {PAYMENT_METHOD_LABELS[method] || method || "Not recorded"}
+              </span>
+              {job.job_status !== "cancelled" ? (
+                <button
+                  type="button"
+                  className="job-detail-secondary-btn"
+                  onClick={onStartReaudit}
+                  disabled={reauditing}
+                >
+                  Change payment
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="job-payments-method-stack job-payments-method-stack--edit">
+              <select
+                className="job-payments-method"
+                aria-label="Payment method"
+                value={method}
+                onChange={(e) => onPaymentMethodChange?.(e.target.value)}
+              >
+                {!method ? <option value="">Not recorded</option> : null}
+                {methodOptions.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+              <span className="job-payments-hint">
+                {method === "pay_later"
+                  ? "Not collected yet — this is not cash the technician is holding."
+                  : "Save or audit after you change this."}
+              </span>
+            </div>
+          )}
+        </dd>
+        {job.paid_amount != null && (
+          <>
+            <dt>Amount paid</dt>
+            <dd>{formatMoney(job.paid_amount)}</dd>
+          </>
+        )}
+        {job.paid_at && (
+          <>
+            <dt>Paid on</dt>
+            <dd>{formatDateTime(job.paid_at)}</dd>
+          </>
+        )}
+        {job.payment_reference && (
+          <>
+            <dt>Reference</dt>
+            <dd>{job.payment_reference}</dd>
+          </>
+        )}
+        {method === "cash" && (
+          <>
+            <dt>Cash settlement</dt>
+            <dd>
+              {settlement ? (
+                <Link to={`/settlements/${settlement._id}`}>
+                  Settlement #{settlement.number}
+                  {settlement.status === "closed" ? " (closed)" : " (open)"}
+                </Link>
+              ) : (
+                "Not in a settlement yet"
+              )}
+            </dd>
+          </>
+        )}
         {job.refunded_amount > 0 && (
           <>
             <dt>Refunded</dt>

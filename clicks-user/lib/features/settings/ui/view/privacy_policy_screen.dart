@@ -33,7 +33,9 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPrivacyPolicy();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadPrivacyPolicy();
+    });
   }
 
   Future<void> _loadPrivacyPolicy() async {
@@ -42,6 +44,24 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
         _isLoading = true;
         _error = null;
       });
+
+      final ar = context.locale.languageCode.toLowerCase().startsWith('ar');
+      if (ar) {
+        final html = await rootBundle.loadString(
+          'assets/legal/privacy-policy.ar.html',
+        );
+        if (!mounted) return;
+        setState(() {
+          _policy = PrivacyPolicyModel(
+            id: 'bundled-ar',
+            content: html,
+            version: '2.3',
+            isActive: true,
+          );
+          _isLoading = false;
+        });
+        return;
+      }
 
       final response = await _repository.getPrivacyPolicy();
       if (!mounted) return;

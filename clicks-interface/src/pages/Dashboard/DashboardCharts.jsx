@@ -97,9 +97,9 @@ function DashboardCharts({
                       <Line
                         type="monotone"
                         dataKey="earnings"
-                        stroke="#DC6803"
+                        stroke="#981F1F"
                         strokeWidth={2}
-                        dot={{ fill: "#DC6803", r: 4 }}
+                        dot={{ fill: "#981F1F", r: 4 }}
                         activeDot={{ r: 6 }}
                       />
                     </LineChart>
@@ -148,7 +148,7 @@ function DashboardCharts({
                       }}
                       formatter={(value) => [value, "Total No. of jobs"]}
                     />
-                    <Bar dataKey="jobs" fill="#F04438" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="jobs" fill="#981F1F" radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -165,15 +165,15 @@ function DashboardCharts({
             <h3 className="dashboard-card-title">Technician Performance</h3>
             <div className="dashboard-performance-legend">
               <div className="dashboard-performance-legend-item">
-                <span className="dashboard-performance-legend-dot" style={{ backgroundColor: "#FDCBCB" }} />
+                <span className="dashboard-performance-legend-dot" style={{ backgroundColor: "#EBC4C4" }} />
                 <span className="dashboard-performance-legend-label">Completed</span>
               </div>
               <div className="dashboard-performance-legend-item">
-                <span className="dashboard-performance-legend-dot" style={{ backgroundColor: "#EA4949" }} />
+                <span className="dashboard-performance-legend-dot" style={{ backgroundColor: "#C45A5A" }} />
                 <span className="dashboard-performance-legend-label">InProgress</span>
               </div>
               <div className="dashboard-performance-legend-item">
-                <span className="dashboard-performance-legend-dot" style={{ backgroundColor: "#B52020" }} />
+                <span className="dashboard-performance-legend-dot" style={{ backgroundColor: "#7A1919" }} />
                 <span className="dashboard-performance-legend-label">Cancelled</span>
               </div>
             </div>
@@ -195,9 +195,9 @@ function DashboardCharts({
                     borderRadius: "8px",
                   }}
                 />
-                <Bar dataKey="completed" stackId="a" fill="#FDCBCB" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="inProgress" stackId="a" fill="#EA4949" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="cancelled" stackId="a" fill="#B52020" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="completed" stackId="a" fill="#EBC4C4" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="inProgress" stackId="a" fill="#C45A5A" radius={[0, 0, 0, 0]} />
+                <Bar dataKey="cancelled" stackId="a" fill="#7A1919" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

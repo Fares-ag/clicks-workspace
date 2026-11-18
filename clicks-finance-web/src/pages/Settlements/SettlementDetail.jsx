@@ -59,18 +59,31 @@ const lineFromCandidate = (job) => ({
   client_name: job.client_name || "",
   payment_method: job.payment_method,
   amount: moneyField(job.amount),
+  battery_cost: moneyField(job.battery_cost),
 });
 
 const addedMessage = (count) =>
-  `Added ${count} job${count === 1 ? "" : "s"}. Fill in battery, garage and tip where they apply, then save.`;
+  `Added ${count} job${count === 1 ? "" : "s"}. Battery cost is filled in where the technician recorded it; add garage and tip where they apply, then save.`;
 
-const blankEntry = () => ({
+const blankEntry = (type = "fawran_from_company") => ({
   key: nextRowKey(),
-  type: "fawran_from_company",
+  type,
   amount: "",
   date: "",
   note: "",
 });
+
+const CARRY_TYPES = ["previous_shortfall", "previous_overpaid"];
+
+// A column copied from a spreadsheet arrives as one number per line. Returns
+// the numbers when there are at least two, otherwise null (an ordinary paste).
+function amountsFromClipboard(text) {
+  const parts = String(text || "")
+    .split(/[\r\n\t]+/)
+    .map((part) => part.replace(/[^0-9.\-]/g, ""))
+    .filter((part) => part !== "" && Number.isFinite(Number(part)) && Number(part) > 0);
+  return parts.length >= 2 ? parts.map((part) => String(Number(part))) : null;
+}
 
 function formFromSettlement(settlement) {
   return {
@@ -131,9 +144,10 @@ function formatDateTime(value) {
   });
 }
 
-function MoneyInput({ value, onChange, disabled, label }) {
+function MoneyInput({ value, onChange, disabled, label, onPasteMany, onEnter, inputRef }) {
   return (
     <input
+      ref={inputRef}
       type="number"
       min="0"
       step="0.01"
@@ -143,6 +157,26 @@ function MoneyInput({ value, onChange, disabled, label }) {
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
+      onPaste={
+        onPasteMany
+          ? (e) => {
+              const amounts = amountsFromClipboard(e.clipboardData?.getData("text"));
+              if (!amounts) return;
+              e.preventDefault();
+              onPasteMany(amounts);
+            }
+          : undefined
+      }
+      onKeyDown={
+        onEnter
+          ? (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                onEnter();
+              }
+            }
+          : undefined
+      }
     />
   );
 }
@@ -188,6 +222,7 @@ function SettlementSummary({ totals, collected }) {
         }
         value={totals.fawran_from_company_net}
       />
+      <SummaryRow label="Short on last settlement" value={totals.previous_shortfall} />
       <SummaryRow label="Total owed" value={totals.owed_total} strong />
 
       <h3>Credits</h3>
@@ -197,6 +232,7 @@ function SettlementSummary({ totals, collected }) {
       <SummaryRow label="Petrol" value={totals.petrol} />
       <SummaryRow label="Work expenses — cash" value={totals.work_expense_cash} />
       <SummaryRow label="Work expenses — Fawran" value={totals.work_expense_fawran} />
+      <SummaryRow label="Overpaid on last settlement" value={totals.previous_overpaid} />
       <SummaryRow label="Tips kept by technician" value={totals.tips_kept} />
       <SummaryRow label="Total credits" value={totals.credits_total} strong />
 
@@ -204,6 +240,16 @@ function SettlementSummary({ totals, collected }) {
         <span>Cash to collect</span>
         <strong>QAR {formatMoney(totals.cash_to_collect)}</strong>
         {totals.cash_to_collect < 0 && <small>Negative: the company owes the technician.</small>}
+        {gap === null ? (
+          <small>Nothing received yet. You enter the cash received when you close.</small>
+        ) : (
+          <small className={`settlement-received${gap < 0 ? " short" : gap > 0 ? " over" : ""}`}>
+            Received QAR {formatMoney(collected)}
+            {gap < 0 ? ` · QAR ${formatMoney(-gap)} short` : ""}
+            {gap > 0 ? ` · QAR ${formatMoney(gap)} over` : ""}
+            {gap === 0 ? " · balanced" : ""}
+          </small>
+        )}
       </div>
 
       <h3>Battery stock</h3>
@@ -255,6 +301,10 @@ function SettlementDetail() {
   const [reopenReason, setReopenReason] = useState("");
   const [reopenError, setReopenError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // The entry row that should take the cursor once it is on screen (a row
+  // just added with Enter or "+ Add entry").
+  const focusEntryRef = useRef(null);
 
   // The settlement and revision the form was filled from. The revision goes
   // back with every save, so a save can never overwrite someone else's edits.
@@ -373,6 +423,57 @@ function SettlementDetail() {
   const addJobByHand = () =>
     edit((current) => ({ ...current, jobs: [...current.jobs, blankJob()] }));
 
+  // A new entry repeats the type of the row it follows: entries of one kind
+  // are usually typed one after another.
+  const addEntryAfter = (afterKey) => {
+    edit((current) => {
+      const index = afterKey
+        ? current.entries.findIndex((row) => row.key === afterKey)
+        : current.entries.length - 1;
+      const model = current.entries[index];
+      const fresh = blankEntry(model && !CARRY_TYPES.includes(model.type) ? model.type : undefined);
+      if (model) fresh.date = model.date;
+      focusEntryRef.current = fresh.key;
+      const entries = [...current.entries];
+      entries.splice(index + 1, 0, fresh);
+      return { ...current, entries };
+    });
+  };
+
+  // A pasted column: the first number fills this row, each of the others
+  // becomes its own row of the same type underneath.
+  const pasteAmounts = (key, amounts) => {
+    edit((current) => {
+      const index = current.entries.findIndex((row) => row.key === key);
+      if (index === -1) return current;
+      const model = current.entries[index];
+      const entries = [...current.entries];
+      entries[index] = { ...model, amount: amounts[0] };
+      const extra = amounts
+        .slice(1)
+        .map((amount) => ({ ...blankEntry(model.type), amount, date: model.date }));
+      entries.splice(index + 1, 0, ...extra);
+      return { ...current, entries };
+    });
+    setMessage(`Pasted ${amounts.length} amounts as ${amounts.length} rows.`);
+  };
+
+  const carry = settlement.carry_forward;
+  const carryAdded = form.entries.some((row) => CARRY_TYPES.includes(row.type));
+  const addCarryForward = () => {
+    edit((current) => ({
+      ...current,
+      entries: [
+        ...current.entries,
+        {
+          ...blankEntry(carry.type),
+          amount: String(carry.amount),
+          note: `From settlement #${carry.number}`,
+        },
+      ],
+    }));
+  };
+
   const handleSave = async () => {
     setError("");
     setMessage("");
@@ -416,7 +517,7 @@ function SettlementDetail() {
       }).unwrap();
       seed(res.settlement);
       setCloseOpen(false);
-      setMessage("Settlement closed.");
+      setMessage(res.warning ? `Settlement closed. ${res.warning}` : "Settlement closed.");
     } catch (err) {
       setCloseError(err?.data?.message || "Could not close the settlement.");
     }
@@ -465,7 +566,32 @@ function SettlementDetail() {
           {formatPeriod(settlement.period_from, settlement.period_to)}
         </span>
         {dirty && <span className="settlement-unsaved">Unsaved changes</span>}
+        <button
+          type="button"
+          className="settlement-secondary-btn settlement-print-btn"
+          onClick={() => window.print()}
+          title={dirty ? "Save first so the printed sheet matches what is stored" : ""}
+        >
+          Print
+        </button>
       </div>
+
+      {!locked && carry && !carryAdded && (
+        <div className="settlement-carry" role="status">
+          <span>
+            Settlement #{carry.number} closed{" "}
+            <strong>
+              QAR {formatMoney(carry.amount)} {carry.gap < 0 ? "short" : "over"}
+            </strong>
+            . {carry.gap < 0
+              ? "Add it here so the technician settles it this time."
+              : "Add it here so the technician gets it back this time."}
+          </span>
+          <button type="button" className="settlement-secondary-btn" onClick={addCarryForward}>
+            Add to this settlement
+          </button>
+        </div>
+      )}
 
       <div className="settlement-grid">
         <div className="settlement-main">
@@ -666,9 +792,7 @@ function SettlementDetail() {
                   <button
                     type="button"
                     className="settlement-link-btn"
-                    onClick={() =>
-                      edit((current) => ({ ...current, entries: [...current.entries, blankEntry()] }))
-                    }
+                    onClick={() => addEntryAfter(null)}
                   >
                     + Add entry
                   </button>
@@ -678,6 +802,8 @@ function SettlementDetail() {
             <p className="settlement-hint">
               Money that moved outside a job. "Fawran sent by company" is money the company sent the
               technician; "Fawran sent to company" is collected cash the technician transferred in.
+              {!locked &&
+                " Press Enter in an amount to start the next row. To add many at once, copy a column of amounts from a spreadsheet and paste it into an Amount box."}
             </p>
             <div className="settlement-table-wrap">
               <table className="settlement-table">
@@ -721,6 +847,14 @@ function SettlementDetail() {
                           value={row.amount}
                           disabled={locked}
                           onChange={(value) => updateEntry(row.key, { amount: value })}
+                          onPasteMany={(amounts) => pasteAmounts(row.key, amounts)}
+                          onEnter={() => addEntryAfter(row.key)}
+                          inputRef={(el) => {
+                            if (el && focusEntryRef.current === row.key) {
+                              focusEntryRef.current = null;
+                              el.focus();
+                            }
+                          }}
                         />
                       </td>
                       <td>
@@ -844,9 +978,22 @@ function SettlementDetail() {
             <p className="settlement-hint">
               Closed {formatDateTime(settlement.closed_at)}
               {settlement.closed_by ? ` by ${settlement.closed_by}` : ""}.
+              {settlement.balance_debit > 0
+                ? ` QAR ${formatMoney(settlement.balance_debit)} came off the technician's cash balance.`
+                : ""}
               {!isAdmin && " Closed settlements are locked; a finance admin can reopen one."}
             </p>
           )}
+          <div className="settlement-signatures">
+            <div>
+              <span />
+              Technician: {settlement.technician?.name}
+            </div>
+            <div>
+              <span />
+              Accountant
+            </div>
+          </div>
           {message && <p className="settlement-message">{message}</p>}
           {error && (
             <div className="settlement-error">
@@ -919,7 +1066,8 @@ function SettlementDetail() {
               </p>
             )}
             <p className="settlement-form-hint">
-              Closing saves your changes and locks the settlement.
+              Closing saves your changes and locks the settlement. The cash you enter also comes
+              off this technician's cash balance in the admin panel.
             </p>
             {closeError && <p className="settlement-form-error">{closeError}</p>}
             <div className="settlement-modal-actions">

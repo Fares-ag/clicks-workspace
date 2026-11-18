@@ -9,6 +9,7 @@ import {
   useListTechniciansQuery,
 } from "../../store/portalApi";
 import { formatMoney, formatPeriod, settlementTitle } from "./settlementMath";
+import TechnicianCashSummary from "./TechnicianCashSummary.jsx";
 import "./Settlements.css";
 
 const PAGE_SIZE = 15;
@@ -213,6 +214,15 @@ function Settlements() {
         </select>
       </div>
 
+      {technicianFilter ? (
+        <TechnicianCashSummary technicianId={technicianFilter} />
+      ) : (
+        <p className="cash-summary-note">
+          Pick a technician above to see how much cash they still have to settle and how much
+          has been received from them.
+        </p>
+      )}
+
       <DataTable
         title="Settlements"
         columns={columns}
@@ -294,6 +304,14 @@ function Settlements() {
                 to carry on from the spreadsheet's numbering.
               </p>
             </div>
+            {form.technician_id && form.period_from && form.period_to ? (
+              <TechnicianCashSummary
+                technicianId={form.technician_id}
+                from={form.period_from}
+                to={form.period_to}
+                compact
+              />
+            ) : null}
             {formError && <p className="settlement-form-error">{formError}</p>}
             <div className="settlement-modal-actions">
               <button

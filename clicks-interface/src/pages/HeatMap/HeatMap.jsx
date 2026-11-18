@@ -19,9 +19,9 @@ function HeatMap() {
       </div>
 
       <p className="heat-map-description">
-        Job density from all admin jobs with coordinates. Colors use the Clicks
-        brand scale — pale rose for sparse areas up to deep red for hotspots.
-        Click the map to drill into nearby jobs.
+        Where jobs happen, from every job that has a location. Blue is a few
+        jobs; red is the busiest place in view. Click the map to list the jobs
+        nearby, or pick one of the busiest areas.
       </p>
 
       <JobHeatMapView />

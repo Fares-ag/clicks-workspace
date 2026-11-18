@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useUploadDocumentsMutation } from "../store/technicianApi";
 import "./AddTechnicianModal.css"; // Reuse the same styling
+import "./AddAdminModal.css"; // This dialog is built from the add-admin classes
 
 export default function EditDocumentModal({ open, onClose, technicianId, documentType, onSuccess }) {
   const [files, setFiles] = useState({});

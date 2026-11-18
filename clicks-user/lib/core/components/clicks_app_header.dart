@@ -4,7 +4,7 @@ import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// Shared header: wordmark on the first row, optional page title below.
+/// Shared header: Sanad RSA by Clicks lockup on the first row, optional page title below.
 class ClicksAppHeader extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
   final List<Widget>? actions;

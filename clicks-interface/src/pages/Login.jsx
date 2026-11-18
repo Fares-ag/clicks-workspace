@@ -63,7 +63,7 @@ function Login() {
       <div className="login-left">
         <img
           src="/logo/SanadLogo.png"
-          alt="Sanad"
+          alt="Sanad RSA by Clicks"
           className="login-logo"
         />
         <div className="login-title">Log In</div>

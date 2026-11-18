@@ -45,6 +45,7 @@ module.exports = {
   Vendor: require("./Vendor"),
   VendorPurchase: require("./VendorPurchase"),
   TechnicianSettlement: require("./TechnicianSettlement"),
+  FinanceCashMovement: require("./FinanceCashMovement"),
   Subscription: require("./Subscription"),
   SubscriptionPlan: require("./SubscriptionPlan"),
   CustomerSubscription: require("./CustomerSubscription"),

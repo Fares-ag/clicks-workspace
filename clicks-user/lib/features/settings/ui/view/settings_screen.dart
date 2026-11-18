@@ -411,7 +411,7 @@ class SettingsTile extends StatelessWidget {
                     style: TextStyles.font14RegularGrey.copyWith(fontSize: 12.sp),
                   ),
             trailing: Icon(
-              Icons.chevron_right,
+              Icons.arrow_forward,
               size: 22.sp,
               color: ColorsManager.listTileArrowForward,
             ),

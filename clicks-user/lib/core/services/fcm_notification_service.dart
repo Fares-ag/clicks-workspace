@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -25,9 +24,7 @@ void _log(String msg) {
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await FirebaseBootstrap.initialize();
   } catch (e) {
     _log('⚠️ Background Firebase init failed: $e');
   }
@@ -155,7 +152,7 @@ class FCMNotificationService {
     'clicks_customer_channel',
     'Clicks Customer Notifications',
     description: 'Notifications for SOS updates and job status',
-    importance: Importance.high,
+    importance: Importance.max,
     playSound: true,
     enableVibration: true,
   );
@@ -363,8 +360,8 @@ class FCMNotificationService {
       _channel.id,
       _channel.name,
       channelDescription: _channel.description,
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: Importance.max,
+      priority: Priority.max,
       icon: customerNotificationIcon,
       color: customerNotificationColor,
       tag: customerNotificationGroupFor(data),
@@ -488,8 +485,8 @@ class FCMNotificationService {
           _channel.id,
           _channel.name,
           channelDescription: _channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
+          importance: Importance.max,
+          priority: Priority.max,
           icon: customerNotificationIcon,
           color: customerNotificationColor,
         ),

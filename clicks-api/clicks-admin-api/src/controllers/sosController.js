@@ -149,6 +149,8 @@ function mapSos(doc) {
       source: o.location_source || null,
     },
     upcoming_bookings: o.upcoming_bookings || [],
+    service_type: o.service_type || null,
+    skip_vehicle: !o.customer_vehicle_id,
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
   };

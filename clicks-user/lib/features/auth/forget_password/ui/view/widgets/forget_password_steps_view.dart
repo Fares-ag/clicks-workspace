@@ -7,40 +7,45 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../../core/theme/text_styles.dart';
 
 class ForgetPasswordStepsView extends StatelessWidget {
-  const ForgetPasswordStepsView({super.key});
+  const ForgetPasswordStepsView({super.key, this.darkHero = false});
+
+  final bool darkHero;
 
   @override
   Widget build(BuildContext context) {
+    final titleColor = darkHero ? Colors.white : Colors.black;
+    final iconColor = darkHero ? Colors.white : Colors.black;
+
     return Column(
       children: [
         Stack(
           children: [
-            // Back icon positioned at the left
-            PositionedDirectional(
-              start: 16,
+            Positioned.directional(
+              textDirection: Directionality.of(context),
+              start: 0,
               top: 0,
               bottom: 0,
               child: GestureDetector(
                 onTap: () => handleBack(context),
                 child: Icon(
-                  Icons.arrow_back_ios,
+                  Icons.arrow_back,
                   size: 18,
-                  color: Colors.black,
+                  color: iconColor,
                 ),
               ),
             ),
-            // Text centered across the entire width
             Center(
               child: Text(
                 'auth.forgot_your_password'.tr(),
                 style: TextStyles.font16RegularBlack.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.black,
+                  color: titleColor,
                 ),
               ),
             ),
           ],
         ),
+        SizedBox(height: 16),
       ],
     );
   }

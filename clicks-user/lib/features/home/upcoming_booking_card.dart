@@ -118,7 +118,7 @@ class UpcomingBookingCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: ColorsManager.greyColor),
+                Icon(Icons.arrow_forward, color: ColorsManager.greyColor),
               ],
             ),
           ),

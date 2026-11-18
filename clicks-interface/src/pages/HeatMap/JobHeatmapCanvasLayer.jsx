@@ -2,8 +2,11 @@ import { useEffect, useRef } from "react";
 import { useGoogleMap } from "@react-google-maps/api";
 import { attachHeatmapWebGLOverlay } from "./heatmapWebGLOverlay";
 
-/** Smooth heat gradient + tiny blue job dots — reference-style overlay. */
-function JobHeatmapCanvasLayer({ heatPoints, dotPoints }) {
+/**
+ * The heat layer and the job dots on the map. `gridSize` is the size, in
+ * degrees, of the squares the server grouped the jobs into for this view.
+ */
+function JobHeatmapCanvasLayer({ heatPoints, dotPoints, gridSize }) {
   const map = useGoogleMap();
   const overlayRef = useRef(null);
 
@@ -13,6 +16,7 @@ function JobHeatmapCanvasLayer({ heatPoints, dotPoints }) {
     overlayRef.current = attachHeatmapWebGLOverlay(map, {
       heat: heatPoints,
       dots: dotPoints,
+      gridDeg: gridSize,
     });
 
     return () => {
@@ -22,8 +26,8 @@ function JobHeatmapCanvasLayer({ heatPoints, dotPoints }) {
   }, [map]);
 
   useEffect(() => {
-    overlayRef.current?.setHeatPoints(heatPoints);
-  }, [heatPoints]);
+    overlayRef.current?.setHeatPoints(heatPoints, gridSize);
+  }, [heatPoints, gridSize]);
 
   useEffect(() => {
     overlayRef.current?.setDotPoints(dotPoints);

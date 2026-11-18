@@ -14,10 +14,14 @@
 #                 android/local.properties
 #
 # -CheckOnly runs the checks and stops before building.
+# -Apk builds an APK to install on a phone for testing instead of the store
+#      bundle: same checks, same production settings, same signing key. Crash
+#      symbols are not uploaded for it.
 param(
     [string]$MapsKey = "",
     [string]$SentryDsn = "",
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$Apk
 )
 
 $ErrorActionPreference = "Stop"
@@ -109,12 +113,18 @@ $ErrorActionPreference = "Continue"
 # dart-define: hand it over through the environment as well.
 $env:GOOGLE_MAPS_API_KEY = $MapsKey
 
-& "C:\Users\TS\flutter\bin\flutter.bat" build appbundle --release `
+$artifact = if ($Apk) { "apk" } else { "appbundle" }
+& "C:\Users\TS\flutter\bin\flutter.bat" build $artifact --release `
     --dart-define=ENV=production `
     --dart-define=GOOGLE_MAPS_API_KEY=$MapsKey `
     --dart-define=FIREBASE_ANDROID_API_KEY=$firebaseKey `
     --dart-define=SENTRY_DSN=$SentryDsn
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+if ($Apk) {
+    Write-Host "APK: build/app/outputs/flutter-apk/app-release.apk"
+    exit 0
+}
 
 Write-Host "AAB: build/app/outputs/bundle/release/app-release.aab"
 

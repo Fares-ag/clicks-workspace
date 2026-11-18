@@ -12,7 +12,15 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 /// customer back to the phone-number screen; forgot-password's was a label
 /// with no action under a countdown that never moved.
 class OtpResendRow extends StatefulWidget {
-  const OtpResendRow({super.key, required this.onResend, this.waitSeconds = 60});
+  const OtpResendRow({
+    super.key,
+    required this.onResend,
+    this.waitSeconds = 60,
+    this.onDark = false,
+  });
+
+  /// On the dark sign-up background: light text instead of grey and red.
+  final bool onDark;
 
   /// Requests a new code. Returns true when one was sent.
   final Future<bool> Function() onResend;
@@ -74,13 +82,19 @@ class _OtpResendRowState extends State<OtpResendRow> {
   @override
   Widget build(BuildContext context) {
     final canResend = _seconds == 0 && !_sending;
+    final muted = widget.onDark ? Colors.white70 : const Color(0xff98A2B3);
+    final action = widget.onDark
+        ? (canResend ? const Color(0xffFFB4AB) : Colors.white38)
+        : (canResend ? const Color(0xffD92D2D) : const Color(0xff98A2B3));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_seconds > 0)
           Text(
             'auth.seconds_remaining'.tr(namedArgs: {'seconds': '$_seconds'}),
-            style: TextStyles.font14Regular,
+            style: widget.onDark
+                ? TextStyles.font14Regular.copyWith(color: Colors.white70)
+                : TextStyles.font14Regular,
           ),
         SizedBox(height: 16.h),
         Wrap(
@@ -88,9 +102,7 @@ class _OtpResendRowState extends State<OtpResendRow> {
           children: [
             Text(
               'auth.didnt_receive'.tr(),
-              style: TextStyles.font14Regular.copyWith(
-                color: const Color(0xff98A2B3),
-              ),
+              style: TextStyles.font14Regular.copyWith(color: muted),
             ),
             InkWell(
               onTap: canResend ? _resend : null,
@@ -98,11 +110,7 @@ class _OtpResendRowState extends State<OtpResendRow> {
                 padding: EdgeInsets.symmetric(vertical: 6.h),
                 child: Text(
                   'auth.send_again'.tr(),
-                  style: TextStyles.font14Regular.copyWith(
-                    color: canResend
-                        ? const Color(0xffD92D2D)
-                        : const Color(0xff98A2B3),
-                  ),
+                  style: TextStyles.font14Regular.copyWith(color: action),
                 ),
               ),
             ),
@@ -111,7 +119,10 @@ class _OtpResendRowState extends State<OtpResendRow> {
               SizedBox(
                 width: 14.w,
                 height: 14.w,
-                child: const CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: widget.onDark ? Colors.white : null,
+                ),
               ),
             ],
           ],

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import { useGetSettlementJobCandidatesQuery } from "../../store/portalApi";
+import { PAYMENT_METHOD_LABELS } from "../Jobs/jobFilters";
 import { PAYMENT_METHOD_OPTIONS, formatMoney, formatPeriod } from "./settlementMath";
 
 const PICKER_LIMIT = 100;
@@ -101,7 +102,9 @@ function JobPicker({ settlementId, periodFrom, periodTo, addedJobIds, onAdd, onA
           {jobs.map((job) => {
             const key = String(job.job_id);
             const alreadyAdded = addedJobIds.has(key);
-            const blocked = alreadyAdded || Boolean(job.settlement);
+            const method = job.payment_method || "cash";
+            const canSettle = Boolean(METHOD_LABELS[method]);
+            const blocked = alreadyAdded || Boolean(job.settlement) || !canSettle;
             return (
               <label key={key} className={`job-picker-row${blocked ? " blocked" : ""}`}>
                 <input
@@ -119,7 +122,7 @@ function JobPicker({ settlementId, periodFrom, periodTo, addedJobIds, onAdd, onA
                 <span className="job-picker-meta">
                   <span>{formatCompleted(job.completed_at)}</span>
                   <span className="job-picker-method">
-                    {METHOD_LABELS[job.payment_method] || job.payment_method}
+                    {METHOD_LABELS[method] || PAYMENT_METHOD_LABELS[method] || method}
                   </span>
                 </span>
                 <span className="job-picker-amount">
@@ -127,7 +130,9 @@ function JobPicker({ settlementId, periodFrom, periodTo, addedJobIds, onAdd, onA
                     ? "Already added"
                     : job.settlement
                       ? `In settlement #${job.settlement.number}`
-                      : `QAR ${formatMoney(job.amount)}`}
+                      : !canSettle
+                        ? "Not cash to collect"
+                        : `QAR ${formatMoney(job.amount)}`}
                 </span>
               </label>
             );

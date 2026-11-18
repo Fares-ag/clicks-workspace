@@ -6,6 +6,8 @@ Use the scripts. They refuse to build when something a store build needs is miss
 
 ### Android (Google Play)
 
+Place `android/app/google-services.json` from Firebase project **clicks-customer** (package `com.roya.clicks_user`) before any Android build. Without it the Google Services plugin is skipped and FCM never registers a token.
+
 ```powershell
 cd clicks-user
 .\scripts\build-aab-production.ps1 -SentryDsn "https://<key>@<host>/<project>"

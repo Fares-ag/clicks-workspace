@@ -652,7 +652,7 @@ class _ExactJobCard extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.chevron_right,
+                Icons.arrow_forward,
                 color: ColorsManager.listTileArrowForward,
                 size: 22.sp,
               ),

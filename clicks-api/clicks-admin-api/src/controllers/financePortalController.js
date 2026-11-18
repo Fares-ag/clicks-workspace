@@ -2,7 +2,13 @@ const { generateAccessToken, comparePassword } = require("../utils/authUtils");
 const FinanceUser = require("../models/FinanceUser");
 const Job = require("../models/Job");
 const Technician = require("../models/Technician");
-const { RepairProcedure, FinanceAuditLog, Vendor } = require("../../../clicks-shared/models");
+const {
+  RepairProcedure,
+  FinanceAuditLog,
+  Vendor,
+  VendorPurchase,
+} = require("../../../clicks-shared/models");
+const TechnicianSettlement = require("../../../clicks-shared/models/TechnicianSettlement");
 const { computeFinancePreview } = require("../../../clicks-shared/utils/financeJobPreview");
 const {
   parsePurchaseRows,
@@ -15,9 +21,14 @@ const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const {
+  parseFinanceIssueInput,
+  openIssueAttentionTypes,
+} = require("../../../clicks-shared/constants/financeJobIssues");
 
 const AUDITED_LOCK_MESSAGE = "Job is audited and locked. Reopen it first.";
-const PAYMENT_METHODS = ["card", "wallet", "cash", "fawran"];
+const PAYMENT_METHODS = ["card", "wallet", "cash", "fawran", "pay_later"];
+const REFUNDED_STATUSES = ["partially_refunded", "refunded"];
 const REAUDIT_REASON_MIN = 10;
 const REAUDIT_REASON_MAX = 1000;
 const CSV_MAX_ROWS = 10000;
@@ -38,6 +49,16 @@ async function appendFinanceAuditLog({
   financeUserId,
   notes,
   reason,
+  price_before,
+  price_after,
+  job_price_before,
+  job_price_after,
+  repair_price_changes,
+  payment_method_before,
+  payment_method_after,
+  issue_type,
+  issue_note,
+  issue_id,
 }) {
   await FinanceAuditLog.create({
     job_id: jobId,
@@ -48,6 +69,18 @@ async function appendFinanceAuditLog({
     finance_user_id: financeUserId,
     notes: notes != null ? String(notes).slice(0, 2000) : undefined,
     reason: reason != null ? String(reason).slice(0, REAUDIT_REASON_MAX) : undefined,
+    price_before: price_before ?? null,
+    price_after: price_after ?? null,
+    job_price_before: job_price_before ?? null,
+    job_price_after: job_price_after ?? null,
+    payment_method_before: payment_method_before ?? null,
+    payment_method_after: payment_method_after ?? null,
+    issue_type: issue_type ?? null,
+    issue_note: issue_note != null ? String(issue_note).slice(0, 500) : null,
+    issue_id: issue_id != null ? String(issue_id) : null,
+    ...(Array.isArray(repair_price_changes) && repair_price_changes.length
+      ? { repair_price_changes }
+      : {}),
   });
 }
 
@@ -142,7 +175,16 @@ function parseExtraCostRows(rows) {
     // still matters even when the vendor link is stale.
     const vendorId = row?.vendor_id ? objectId(row.vendor_id) : null;
     if (!label && !amount && !vendorId) continue;
-    parsed.push({ label, amount, vendor_id: vendorId });
+    const receiptRef = str(row?.receipt_ref ?? row?.receiptRef, { maxLength: 120 }).trim();
+    // `amount` is already after the discount; the discount is kept for display.
+    const discount = Number(row?.discount);
+    parsed.push({
+      label,
+      amount,
+      vendor_id: vendorId,
+      receipt_ref: receiptRef,
+      discount: Number.isFinite(discount) && discount > 0 ? roundMoney(discount) : 0,
+    });
   }
   return { rows: parsed };
 }
@@ -170,6 +212,8 @@ async function decorateExtraCostsWithVendors(rows) {
     label: row.label ?? "",
     amount: Number(row.amount) || 0,
     vendor_id: row.vendor_id ?? null,
+    receipt_ref: row.receipt_ref || "",
+    discount: Number(row.discount) || 0,
     vendor: null,
   }));
 
@@ -185,11 +229,15 @@ async function decorateExtraCostsWithVendors(rows) {
   }));
 }
 
-/** Distinct vendor names referenced by a job's extra cost rows. */
-function vendorNamesForJob(job, namesById) {
+/** Distinct vendor names on a job: its "other cost" rows and its purchases. */
+function vendorNamesForJob(job, namesById, purchaseVendorIds = []) {
   const seen = new Set();
   for (const row of job.finance_extra_costs || []) {
     const name = row.vendor_id ? namesById.get(String(row.vendor_id)) : null;
+    if (name) seen.add(name);
+  }
+  for (const id of purchaseVendorIds || []) {
+    const name = namesById.get(String(id));
     if (name) seen.add(name);
   }
   return [...seen].join("; ");
@@ -201,29 +249,108 @@ function vendorNamesForJob(job, namesById) {
  * the loop runs after the job's own finance fields have already been claimed —
  * so an unchecked row left the save half applied. Returns { rows } or { error }.
  */
+const MAX_JOB_PRICE = () => Number(process.env.MAX_TECHNICIAN_JOB_PRICE || 100000);
+
 function parseRepairCostRows(repairCosts) {
   if (!Array.isArray(repairCosts)) return { rows: [] };
   const rows = [];
+  const maxPrice = MAX_JOB_PRICE();
   for (const row of repairCosts) {
     if (!row?.id) continue;
     const id = objectId(row.id);
     if (!id) return { error: "Invalid repair procedure id" };
     const cost = row.cost != null && row.cost !== "" ? Number(row.cost) : 0;
     if (!Number.isFinite(cost) || cost < 0) return { error: "Invalid repair cost" };
-    rows.push({ id, cost });
+    const parsed = { id, cost };
+    if (row.price != null && row.price !== "") {
+      const price = Number(row.price);
+      if (!Number.isFinite(price) || price < 0) return { error: "Invalid repair price" };
+      if (price > maxPrice) return { error: `Repair price cannot exceed ${maxPrice} QAR` };
+      parsed.price = roundMoney(price);
+    }
+    rows.push(parsed);
   }
   return { rows };
 }
 
-async function loadCompletedJob(id) {
+/**
+ * Optional charged price on the job itself. Omitted means leave job.price
+ * alone, so older clients that only send costs keep working. Present-and-0
+ * is a real correction (the paper receipt showed nothing charged).
+ */
+function parseJobPriceField(body) {
+  if (!body || !Object.prototype.hasOwnProperty.call(body, "price")) {
+    return { present: false };
+  }
+  const raw = body.price;
+  if (raw === null || raw === "") return { present: true, value: 0 };
+  const price = Number(raw);
+  if (!Number.isFinite(price) || price < 0) return { error: "Invalid price" };
+  const maxPrice = MAX_JOB_PRICE();
+  if (price > maxPrice) return { error: `Price cannot exceed ${maxPrice} QAR` };
+  return { present: true, value: roundMoney(price) };
+}
+
+/** How the customer paid. Omitted means leave job.payment_method alone. */
+function parsePaymentMethodField(body) {
+  if (!body || !Object.prototype.hasOwnProperty.call(body, "payment_method")) {
+    return { present: false };
+  }
+  const value = str(body.payment_method).trim();
+  if (!PAYMENT_METHODS.includes(value)) {
+    return { error: "Invalid payment method" };
+  }
+  return { present: true, value };
+}
+
+function paymentMethodLogFields(before, after) {
+  const from = str(before).trim();
+  const to = str(after).trim();
+  if (!to || from === to) return {};
+  return {
+    payment_method_before: from || null,
+    payment_method_after: to,
+  };
+}
+
+/**
+ * Apply a finance payment-method correction onto a $set document. Pay Later
+ * means the customer has not paid, so a paid job is unmarked — receipts stay.
+ */
+function applyPaymentMethodToSet(set, parsed, job) {
+  if (!parsed.present) return null;
+  const status = job?.payment_status || "unpaid";
+  if (parsed.value === "pay_later" && REFUNDED_STATUSES.includes(status)) {
+    return { error: "A refunded job cannot be marked Pay Later" };
+  }
+  set.payment_method = parsed.value;
+  if (parsed.value === "pay_later" && status === "paid") {
+    set.payment_status = "unpaid";
+  }
+  return null;
+}
+
+async function applyRepairFinanceRows(jobId, rows) {
+  for (const row of rows) {
+    const $set = { cost: row.cost };
+    if (row.price != null) $set.price = row.price;
+    await RepairProcedure.findOneAndUpdate({ _id: row.id, job_id: jobId }, { $set });
+  }
+}
+
+async function loadCompletedJob(id, { allowCancelled = false } = {}) {
   // A malformed id must read as "not found", not as a 500 CastError — the
   // "/jobs/:id" route also catches near-misses of "/jobs/export.csv".
   const _id = objectId(id);
   if (!_id) return null;
   const job = await Job.findById(_id)
     .populate("assignedTechnician", "firstName lastName phone")
-    .populate("source", "mainSourceName");
+    .populate("source", "mainSourceName")
+    .populate("finance_audited_by", "name email")
+    .populate("finance_last_reaudited_by", "name email")
+    .populate("finance_open_issues.raised_by", "name email");
   if (!job) return null;
+  if (job.job_status === "cancelled" && allowCancelled) return { job };
   if (job.job_status !== "completed") return { error: "Only completed jobs can be audited" };
   return { job };
 }
@@ -325,6 +452,32 @@ async function dashboard(req, res) {
             totalNetProfit: { $sum: { $ifNull: ["$finance_net_profit", 0] } },
             totalRevenue: { $sum: { $ifNull: ["$finance_revenue", 0] } },
             totalCost: { $sum: { $ifNull: ["$finance_cost_total", 0] } },
+            refunded: { $sum: { $ifNull: ["$refunded_amount", 0] } },
+            // The part of a waived job's price that nobody paid.
+            waived: {
+              $sum: {
+                $cond: [
+                  { $eq: ["$payment_method", "waived"] },
+                  {
+                    $max: [
+                      {
+                        $subtract: [
+                          { $ifNull: ["$finance_revenue", 0] },
+                          {
+                            $add: [
+                              { $ifNull: ["$refunded_amount", 0] },
+                              { $ifNull: ["$paid_amount", 0] },
+                            ],
+                          },
+                        ],
+                      },
+                      0,
+                    ],
+                  },
+                  0,
+                ],
+              },
+            },
           },
         },
       ]),
@@ -352,15 +505,21 @@ async function dashboard(req, res) {
 
     const auditRate =
       totalCompleted > 0 ? Math.round((audited / totalCompleted) * 100) : 0;
+    // Refunds and waived amounts come off revenue and profit, as everywhere else.
+    const totalRefunded = roundMoney(totals.refunded);
+    const totalWaived = roundMoney(totals.waived);
+    const adjustments = totalRefunded + totalWaived;
 
     res.json({
       totalCompleted,
       pendingAudit,
       audited,
       auditRate,
-      totalNetProfit: totals.totalNetProfit,
-      totalRevenue: totals.totalRevenue,
+      totalNetProfit: roundMoney(totals.totalNetProfit - adjustments),
+      totalRevenue: roundMoney(totals.totalRevenue - adjustments),
       totalCost: totals.totalCost,
+      totalRefunded,
+      totalWaived,
       pendingAuditList,
       recentlyAudited,
     });
@@ -383,6 +542,13 @@ function buildJobsFilter(rawQuery) {
   if (financeStatus === "pending" || financeStatus === "audited") {
     query.finance_status =
       financeStatus === "pending" ? { $ne: "audited" } : "audited";
+  }
+
+  // Re-audited is a subset of audited: the job has been through the re-audit
+  // path at least once. Absent/0 counts must not match.
+  if (str(src.reaudited).trim() === "true") {
+    query.finance_status = "audited";
+    query.finance_reaudit_count = { $gte: 1 };
   }
 
   const paymentMethod = str(src.payment_method).trim();
@@ -455,28 +621,411 @@ function buildJobsFilter(rawQuery) {
   return { query };
 }
 
+// What the money and warning maths needs from a job, and nothing else.
+const JOB_MONEY_FIELDS =
+  "price distance_km membership legacy_id completed_at createdAt finance_status finance_revenue " +
+  "finance_cost_total finance_net_profit finance_extra_costs payment_status payment_method " +
+  "paid_amount refunded_amount payment_flags finance_open_issues";
+const JOB_LIST_FIELDS =
+  "job_reference clientName clientMobileNumber businessName assignedTechnician " +
+  "legacyTechnicianName job_status finance_reaudit_count finance_audited_by finance_audited_at " +
+  "finance_last_reaudited_by finance_last_reaudited_at";
+// Summaries, the "needs attention" filter and previous/next look at the whole
+// filtered set, so they share the export's ceiling.
+const SCAN_MAX_ROWS = CSV_MAX_ROWS;
+const MONEY_EPSILON = 0.005;
+// Nothing is expected to be collected for these.
+const NO_COLLECTION_METHODS = ["membership", "waived"];
+
+function roundMoney(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+function moneyChanged(a, b) {
+  return Math.abs(roundMoney(a) - roundMoney(b)) > MONEY_EPSILON;
+}
+
+function repairPriceRows(repairs) {
+  return (Array.isArray(repairs) ? repairs : []).map((row) => ({
+    id: String(row._id || row.id || ""),
+    name: String(row.name || row.description || "Repair").slice(0, 120),
+    price: roundMoney(row.price),
+  }));
+}
+
+async function snapshotChargedPrice(job) {
+  const [repairs, purchases] = await Promise.all([
+    RepairProcedure.find({ job_id: job._id }).lean(),
+    listActivePurchasesForJob(job._id),
+  ]);
+  const preview = computeFinancePreview(
+    job,
+    repairs,
+    job.finance_extra_costs || [],
+    purchases
+  );
+  return {
+    total: roundMoney(preview.revenue),
+    jobPrice: roundMoney(job.price),
+    repairs: repairPriceRows(repairs),
+  };
+}
+
+function afterChargedPrice(jobLike, repairs, preview) {
+  return {
+    total: roundMoney(preview.revenue),
+    jobPrice: roundMoney(jobLike?.price),
+    repairs: repairPriceRows(repairs),
+  };
+}
+
+function priceChangeLogFields(before, after) {
+  if (!before || !after) return {};
+  const repair_price_changes = [];
+  const afterById = new Map(after.repairs.map((row) => [row.id, row]));
+  for (const row of before.repairs) {
+    const next = afterById.get(row.id);
+    if (!next || !moneyChanged(row.price, next.price)) continue;
+    repair_price_changes.push({
+      id: row.id,
+      name: row.name,
+      from: row.price,
+      to: next.price,
+    });
+  }
+  const totalChanged = moneyChanged(before.total, after.total);
+  const jobPriceChanged = moneyChanged(before.jobPrice, after.jobPrice);
+  if (!totalChanged && !jobPriceChanged && !repair_price_changes.length) {
+    return {};
+  }
+  return {
+    price_before: before.total,
+    price_after: after.total,
+    job_price_before: before.jobPrice,
+    job_price_after: after.jobPrice,
+    repair_price_changes,
+  };
+}
+
+/**
+ * Money that was priced but did not stay with the company: refunds, and the
+ * uncollected part of a job that was waived. Taken off revenue and profit
+ * wherever the portal shows them. The audited snapshot itself stays as it
+ * was signed off, so a refund made after the audit still counts.
+ */
+function revenueAdjustments(job, grossRevenue) {
+  const gross = Math.max(Number(grossRevenue) || 0, 0);
+  const refunded = Math.min(Math.max(Number(job?.refunded_amount) || 0, 0), gross);
+  const waived =
+    job?.payment_method === "waived"
+      ? Math.max(gross - refunded - (Number(job?.paid_amount) || 0), 0)
+      : 0;
+  return {
+    refunded: roundMoney(refunded),
+    waived: roundMoney(waived),
+    total: roundMoney(refunded + waived),
+  };
+}
+
+/**
+ * Revenue, cost and net profit per job: the audited snapshot when there is
+ * one, otherwise what the job's lines add up to right now, with refunds and
+ * waived amounts taken off. `gross` is the price before those; `liveRevenue`
+ * is always today's price, so one edited after the audit can be spotted.
+ * @returns {Promise<Map<string, { audited: boolean, gross: number, refunded: number, waived: number, revenue: number, cost: number, net: number, liveRevenue: number }>>}
+ */
+async function moneyForJobs(jobs) {
+  const ids = jobs.map((job) => job._id);
+  const [repairTotals, purchaseTotals] = await Promise.all([
+    summariseRepairTotals(ids),
+    summarisePurchaseTotals(ids),
+  ]);
+  const out = new Map();
+  for (const job of jobs) {
+    const key = String(job._id);
+    const repairs = repairTotals.get(key) || { price: 0, cost: 0 };
+    const live = computeFinancePreview(
+      job,
+      [{ price: repairs.price, cost: repairs.cost, quantity: 1 }],
+      job.finance_extra_costs || [],
+      [{ total_cost: purchaseTotals.get(key) || 0, quantity: 1 }]
+    );
+    const audited = job.finance_status === "audited";
+    const pick = (snapshot, liveValue) =>
+      roundMoney(audited && snapshot != null ? snapshot : liveValue);
+    const gross = pick(job.finance_revenue, live.revenue);
+    const adjustments = revenueAdjustments(job, gross);
+    out.set(key, {
+      audited,
+      gross,
+      refunded: adjustments.refunded,
+      waived: adjustments.waived,
+      revenue: roundMoney(gross - adjustments.total),
+      cost: pick(job.finance_cost_total, live.costTotal),
+      net: roundMoney(pick(job.finance_net_profit, live.netProfit) - adjustments.total),
+      liveRevenue: roundMoney(live.revenue),
+    });
+  }
+  return out;
+}
+
+/**
+ * Things an auditor should look at before trusting a job's numbers. Each is a
+ * short code the portal turns into a sentence.
+ */
+function jobAttentionFlags(job, money) {
+  const flags = [];
+  const method = job.payment_method || "";
+  const collects = !NO_COLLECTION_METHODS.includes(method);
+  // Jobs imported from the old system never recorded how they were paid.
+  const legacy = job.legacy_id != null;
+  const status = job.payment_status || "unpaid";
+
+  if (!legacy && collects && money.liveRevenue > 0) {
+    if (!method) flags.push("no_payment_method");
+    if (status === "unpaid") {
+      flags.push(method === "pay_later" ? "pay_later" : "unpaid");
+    }
+  }
+  if (
+    job.payment_flags?.amount_mismatch ||
+    (collects &&
+      status === "paid" &&
+      job.paid_amount != null &&
+      Math.abs(Number(job.paid_amount) - money.liveRevenue) > MONEY_EPSILON)
+  ) {
+    flags.push("amount_mismatch");
+  }
+  if (job.payment_flags?.duplicate_capture) flags.push("duplicate_capture");
+  if (Number(job.refunded_amount) > 0) flags.push("refunded");
+  if (
+    money.audited &&
+    job.finance_revenue != null &&
+    Math.abs(money.liveRevenue - Number(job.finance_revenue)) > MONEY_EPSILON
+  ) {
+    flags.push("price_changed");
+  }
+  for (const type of openIssueAttentionTypes(job)) {
+    if (!flags.includes(type)) flags.push(type);
+  }
+  return flags;
+}
+
+/**
+ * The jobs filter plus the one filter Mongo cannot answer by itself:
+ * "needs attention" depends on each job's computed revenue, so the filtered
+ * set is scanned (up to SCAN_MAX_ROWS) and narrowed to the flagged ids.
+ */
+async function resolveJobsQuery(rawQuery) {
+  const built = buildJobsFilter(rawQuery);
+  if (built.error) return built;
+  const resolved = await widenVendorFilter(built.query);
+  if (str(rawQuery?.attention).trim() !== "true") return { query: resolved };
+  return { query: await narrowToAttention(resolved) };
+}
+
+const EXTRA_COST_VENDOR = "finance_extra_costs.vendor_id";
+
+/**
+ * A vendor can be on a job two ways: on one of its "other cost" rows, or on
+ * a purchase recorded against it. The vendor filter has to find both.
+ */
+async function widenVendorFilter(query) {
+  const vendorId = query[EXTRA_COST_VENDOR];
+  if (!vendorId) return query;
+  const purchaseJobIds = await VendorPurchase.distinct("job_id", {
+    vendor_id: vendorId,
+    is_void: false,
+  });
+  const { [EXTRA_COST_VENDOR]: _onExtraCosts, ...rest } = query;
+  return {
+    ...rest,
+    $and: [
+      ...(rest.$and || []),
+      { $or: [{ [EXTRA_COST_VENDOR]: vendorId }, { _id: { $in: purchaseJobIds } }] },
+    ],
+  };
+}
+
+async function narrowToAttention(query) {
+  const candidates = await Job.find(query)
+    .select(JOB_MONEY_FIELDS)
+    .sort({ completed_at: -1, createdAt: -1 })
+    .limit(SCAN_MAX_ROWS)
+    .lean();
+  const money = await moneyForJobs(candidates);
+  const flagged = candidates
+    .filter((job) => jobAttentionFlags(job, money.get(String(job._id))).length > 0)
+    .map((job) => job._id);
+  return { ...query, $and: [...(query.$and || []), { _id: { $in: flagged } }] };
+}
+
+async function settlementsByJob(jobIds) {
+  const map = new Map();
+  if (!jobIds.length) return map;
+  const settlements = await TechnicianSettlement.find({ job_ids: { $in: jobIds } })
+    .select("number status job_ids")
+    .lean();
+  for (const settlement of settlements) {
+    for (const jobId of settlement.job_ids || []) {
+      map.set(String(jobId), {
+        _id: settlement._id,
+        number: settlement.number,
+        status: settlement.status,
+      });
+    }
+  }
+  return map;
+}
+
 async function listJobs(req, res) {
   try {
-    const built = buildJobsFilter(req.query);
+    const built = await resolveJobsQuery(req.query);
     if (built.error) return res.status(400).json({ message: built.error });
 
     const page = Math.min(Math.max(num(req.query.page, { integer: true }) ?? 1, 1), MAX_PAGE);
     const limit = Math.min(Math.max(num(req.query.limit, { integer: true }) ?? 20, 1), 100);
 
+    // Only what the list shows and the money maths needs: a whole job
+    // document (history, coordinates, signatures…) is about 3 kB a row.
     const jobs = await Job.find(built.query)
+      .select(`${JOB_MONEY_FIELDS} ${JOB_LIST_FIELDS}`)
       .populate("assignedTechnician", "firstName lastName")
-      .populate("source", "mainSourceName")
+      .populate("finance_audited_by", "name email")
+      .populate("finance_last_reaudited_by", "name email")
       .sort({ completed_at: -1, createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean();
 
-    const total = await Job.countDocuments(built.query);
+    const ids = jobs.map((job) => job._id);
+    const [total, money, settlements] = await Promise.all([
+      Job.countDocuments(built.query),
+      moneyForJobs(jobs),
+      settlementsByJob(ids),
+    ]);
 
-    res.json({ jobs, total, page, limit });
+    // Each row carries its own money and warnings, so the list can be audited
+    // without opening every job.
+    const rows = jobs.map((job) => {
+      const figures = money.get(String(job._id));
+      return {
+        ...job,
+        finance_money: {
+          revenue: figures.revenue,
+          cost: figures.cost,
+          net: figures.net,
+          gross: figures.gross,
+          refunded: figures.refunded,
+          waived: figures.waived,
+        },
+        attention: jobAttentionFlags(job, figures),
+        settlement: settlements.get(String(job._id)) || null,
+      };
+    });
+
+    res.json({ jobs: rows, total, page, limit });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch jobs", error: err.message });
+  }
+}
+
+/** Totals for everything the current filters match, not just the page shown. */
+async function jobsSummary(req, res) {
+  try {
+    const built = await resolveJobsQuery(req.query);
+    if (built.error) return res.status(400).json({ message: built.error });
+
+    const [count, jobs] = await Promise.all([
+      Job.countDocuments(built.query),
+      Job.find(built.query)
+        .select(JOB_MONEY_FIELDS)
+        .sort({ completed_at: -1, createdAt: -1 })
+        .limit(SCAN_MAX_ROWS)
+        .lean(),
+    ]);
+    const money = await moneyForJobs(jobs);
+
+    const totals = {
+      revenue: 0,
+      cost: 0,
+      net: 0,
+      refunded: 0,
+      waived: 0,
+      audited: 0,
+      pending: 0,
+      attention: 0,
+    };
+    const flagCounts = {};
+    for (const job of jobs) {
+      const figures = money.get(String(job._id));
+      totals.refunded += figures.refunded;
+      totals.waived += figures.waived;
+      totals.revenue += figures.revenue;
+      totals.cost += figures.cost;
+      totals.net += figures.net;
+      if (figures.audited) totals.audited += 1;
+      else totals.pending += 1;
+      const flags = jobAttentionFlags(job, figures);
+      if (flags.length) totals.attention += 1;
+      for (const flag of flags) flagCounts[flag] = (flagCounts[flag] || 0) + 1;
+    }
+
+    res.json({
+      count,
+      // More jobs matched than were added up.
+      truncated: count > jobs.length,
+      revenue: roundMoney(totals.revenue),
+      cost: roundMoney(totals.cost),
+      net: roundMoney(totals.net),
+      // Already taken off revenue and net above; shown so the reader knows why.
+      refunded: roundMoney(totals.refunded),
+      waived: roundMoney(totals.waived),
+      audited: totals.audited,
+      pending: totals.pending,
+      attention: totals.attention,
+      flags: flagCounts,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to summarise jobs", error: err.message });
+  }
+}
+
+/**
+ * Where a job sits in the filtered list, so the auditor can step to the
+ * previous or next job (or the next one still waiting for an audit) without
+ * going back to the list.
+ */
+async function jobNeighbours(req, res) {
+  try {
+    const id = objectId(req.params.id);
+    if (!id) return res.status(404).json({ message: "Job not found" });
+    const built = await resolveJobsQuery(req.query);
+    if (built.error) return res.status(400).json({ message: built.error });
+
+    const rows = await Job.find(built.query)
+      .select("_id finance_status")
+      .sort({ completed_at: -1, createdAt: -1 })
+      .limit(SCAN_MAX_ROWS)
+      .lean();
+    const index = rows.findIndex((row) => String(row._id) === String(id));
+    const isPending = (row) => row.finance_status !== "audited";
+    // After this job, wrapping round to the top, so "audit and next" keeps
+    // going until nothing in the list is left to audit.
+    const after = index === -1 ? rows : [...rows.slice(index + 1), ...rows.slice(0, index)];
+    const nextPending = after.find(isPending) || null;
+
+    res.json({
+      position: index === -1 ? null : index + 1,
+      total: rows.length,
+      previous_id: index > 0 ? rows[index - 1]._id : null,
+      next_id: index !== -1 && index < rows.length - 1 ? rows[index + 1]._id : null,
+      next_pending_id: nextPending ? nextPending._id : null,
+      pending_left: rows.filter((row) => isPending(row) && String(row._id) !== String(id)).length,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to find neighbouring jobs", error: err.message });
   }
 }
 
@@ -490,16 +1039,21 @@ const CSV_COLUMNS = [
   "Completed At",
   "Revenue",
   "Cost Total",
-  "Net Profit",
+  "Gross Profit",
   "Audited",
   "Re-audited Count",
   "Vendors",
+  // Added at the end so the columns people already read keep their place.
+  "Refunded",
+  "Waived",
+  "Gross Profit After Refunds",
 ];
 
 const CSV_JOB_FIELDS =
   "job_reference clientName clientMobileNumber legacyTechnicianName payment_method finance_status " +
   "finance_revenue finance_cost_total finance_net_profit finance_reaudit_count " +
-  "finance_extra_costs completed_at createdAt price dateTime assignedTechnician";
+  "finance_extra_costs completed_at createdAt price dateTime assignedTechnician " +
+  "distance_km membership refunded_amount paid_amount";
 
 /** RFC 4180 quoting: wrap on comma/quote/newline, double any inner quote. */
 function csvQuote(value) {
@@ -571,7 +1125,8 @@ async function summariseRepairTotals(jobIds) {
 
 async function exportJobsCsv(req, res) {
   try {
-    const built = buildJobsFilter(req.query);
+    // Same resolution as the list, so the file holds exactly what is on screen.
+    const built = await resolveJobsQuery(req.query);
     if (built.error) return res.status(400).json({ message: built.error });
 
     // page/limit are deliberately ignored — an export covers the whole filter.
@@ -582,19 +1137,32 @@ async function exportJobsCsv(req, res) {
       .limit(CSV_MAX_ROWS)
       .lean();
 
+    const jobIds = jobs.map((job) => job._id);
+    // Vendors a job bought from, whether on a purchase or an "other cost" row.
+    const purchaseVendorRows = jobIds.length
+      ? await VendorPurchase.aggregate([
+          { $match: { job_id: { $in: jobIds }, is_void: false } },
+          { $group: { _id: "$job_id", vendors: { $addToSet: "$vendor_id" } } },
+        ])
+      : [];
+    const purchaseVendorsByJob = new Map(
+      purchaseVendorRows.map((row) => [String(row._id), row.vendors.filter(Boolean)])
+    );
+
     const [repairTotals, vendors, purchaseTotals] = await Promise.all([
-      summariseRepairTotals(jobs.map((job) => job._id)),
+      summariseRepairTotals(jobIds),
       (async () => {
         const ids = new Set();
         for (const job of jobs) {
           for (const row of job.finance_extra_costs || []) {
             if (row.vendor_id) ids.add(String(row.vendor_id));
           }
+          for (const id of purchaseVendorsByJob.get(String(job._id)) || []) ids.add(String(id));
         }
         if (!ids.size) return [];
         return Vendor.find({ _id: { $in: [...ids] } }).select("name").lean();
       })(),
-      summarisePurchaseTotals(jobs.map((job) => job._id)),
+      summarisePurchaseTotals(jobIds),
     ]);
 
     const vendorNamesById = new Map(vendors.map((vendor) => [String(vendor._id), vendor.name]));
@@ -617,6 +1185,7 @@ async function exportJobsCsv(req, res) {
         audited && job.finance_cost_total != null ? job.finance_cost_total : preview.costTotal;
       const netProfit =
         audited && job.finance_net_profit != null ? job.finance_net_profit : preview.netProfit;
+      const adjustments = revenueAdjustments(job, revenue);
 
       lines.push(
         [
@@ -632,7 +1201,12 @@ async function exportJobsCsv(req, res) {
           csvNumberCell(csvMoney(netProfit)),
           csvCell(audited ? "Yes" : "No"),
           csvNumberCell(Number(job.finance_reaudit_count) || 0),
-          csvCell(vendorNamesForJob(job, vendorNamesById)),
+          csvCell(
+            vendorNamesForJob(job, vendorNamesById, purchaseVendorsByJob.get(String(job._id)))
+          ),
+          csvNumberCell(csvMoney(adjustments.refunded)),
+          csvNumberCell(csvMoney(adjustments.waived)),
+          csvNumberCell(csvMoney(netProfit - adjustments.total)),
         ].join(",")
       );
     }
@@ -664,7 +1238,9 @@ async function listTechnicians(req, res) {
 
 async function getJob(req, res) {
   try {
-    const loaded = await loadCompletedJob(req.params.id);
+    // Viewing is allowed for a cancelled job too (a refund on one links
+    // here); saving and auditing still go through loadCompletedJob.
+    const loaded = await loadCompletedJob(req.params.id, { allowCancelled: true });
     if (!loaded) return res.status(404).json({ message: "Job not found" });
     if (loaded.error) return res.status(400).json({ message: loaded.error });
 
@@ -687,22 +1263,36 @@ async function getJob(req, res) {
     // payment_method reach the portal untouched.
     const extraCosts = await decorateExtraCostsWithVendors(job.finance_extra_costs || []);
 
+    const figures = {
+      audited: job.finance_status === "audited",
+      liveRevenue: roundMoney(preview.revenue),
+    };
+    const settlement = (await settlementsByJob([job._id])).get(String(job._id)) || null;
+
     res.json({
       job,
       repairs,
+      // Warnings and where the cash was settled, so the auditor does not have
+      // to cross-check other pages.
+      attention: jobAttentionFlags(job, figures),
+      settlement,
       finance: {
         status: job.finance_status || "pending",
         revenue: preview.revenue,
         costTotal: preview.costTotal,
         netProfit: preview.netProfit,
+        // Refunds and waived amounts to take off the revenue and the profit.
+        adjustments: revenueAdjustments(job, preview.revenue),
         extraCosts,
         purchases,
         purchaseTotal: preview.purchaseTotal,
         notes: job.finance_notes || "",
         auditedAt: job.finance_audited_at,
+        auditedBy: job.finance_audited_by || null,
         reauditCount: Number(job.finance_reaudit_count) || 0,
         lastReauditReason: job.finance_last_reaudit_reason || "",
         lastReauditedAt: job.finance_last_reaudited_at || null,
+        lastReauditedBy: job.finance_last_reaudited_by || null,
         snapshots:
           job.finance_status === "audited"
             ? {
@@ -731,6 +1321,16 @@ async function updateFinance(req, res) {
     // Checked up front: the claim below commits finance_extra_costs/finance_notes,
     // so a row that only blows up once the write loop reaches it would leave the
     // notes and extra costs persisted against unwritten repair costs.
+    const parsedPrice = parseJobPriceField(req.body);
+    if (parsedPrice.error) {
+      return res.status(400).json({ message: parsedPrice.error });
+    }
+
+    const parsedMethod = parsePaymentMethodField(req.body);
+    if (parsedMethod.error) {
+      return res.status(400).json({ message: parsedMethod.error });
+    }
+
     const parsedRepairs = parseRepairCostRows(repairCosts);
     if (parsedRepairs.error) {
       return res.status(400).json({ message: parsedRepairs.error });
@@ -746,11 +1346,18 @@ async function updateFinance(req, res) {
       return res.status(400).json({ message: parsedPurchases.error });
     }
 
+    const priceBefore = await snapshotChargedPrice(job);
+
     // The status on the document read above is advisory only — an audit can
     // commit between that read and this write. Claim the job atomically while
     // it is still unaudited instead. finance_status is re-asserted so the
     // update document is never empty (its enum is pending|audited).
     const financeSet = { finance_status: "pending" };
+    if (parsedPrice.present) financeSet.price = parsedPrice.value;
+    const methodError = applyPaymentMethodToSet(financeSet, parsedMethod, job);
+    if (methodError) {
+      return res.status(400).json({ message: methodError.error });
+    }
     if (extraCosts != null) {
       financeSet.finance_extra_costs = await resolveExtraCostVendors(parsedExtras.rows);
     }
@@ -767,12 +1374,7 @@ async function updateFinance(req, res) {
       return res.status(409).json({ message: AUDITED_LOCK_MESSAGE });
     }
 
-    for (const row of parsedRepairs.rows) {
-      await RepairProcedure.findOneAndUpdate(
-        { _id: row.id, job_id: claimed._id },
-        { cost: row.cost }
-      );
-    }
+    await applyRepairFinanceRows(claimed._id, parsedRepairs.rows);
 
     if (purchases != null) {
       try {
@@ -822,6 +1424,8 @@ async function updateFinance(req, res) {
         netProfit: reconciled.netProfit,
         financeUserId: req.financeUser._id,
         notes: claimed.finance_notes,
+        ...priceChangeLogFields(priceBefore, afterChargedPrice(claimed, repairs, reconciled)),
+        ...paymentMethodLogFields(job.payment_method, claimed.payment_method),
       });
       return res.status(409).json({ message: AUDITED_LOCK_MESSAGE });
     }
@@ -834,6 +1438,8 @@ async function updateFinance(req, res) {
       netProfit: preview.netProfit,
       financeUserId: req.financeUser._id,
       notes: claimed.finance_notes,
+      ...priceChangeLogFields(priceBefore, afterChargedPrice(claimed, repairs, preview)),
+      ...paymentMethodLogFields(job.payment_method, claimed.payment_method),
     });
 
     res.json({
@@ -866,6 +1472,16 @@ async function auditJob(req, res) {
     // Same up-front check as updateFinance: the audit claim below commits
     // finance_extra_costs/finance_notes, and the rollback only restores
     // finance_status, so a row that fails mid-loop must never reach the loop.
+    const parsedPrice = parseJobPriceField(req.body);
+    if (parsedPrice.error) {
+      return res.status(400).json({ message: parsedPrice.error });
+    }
+
+    const parsedMethod = parsePaymentMethodField(req.body);
+    if (parsedMethod.error) {
+      return res.status(400).json({ message: parsedMethod.error });
+    }
+
     const parsedRepairs = parseRepairCostRows(repairCosts);
     if (parsedRepairs.error) {
       return res.status(400).json({ message: parsedRepairs.error });
@@ -881,11 +1497,18 @@ async function auditJob(req, res) {
       return res.status(400).json({ message: parsedPurchases.error });
     }
 
+    const priceBefore = await snapshotChargedPrice(job);
+
     const auditSet = {
       finance_status: "audited",
       finance_audited_by: req.financeUser._id,
       finance_audited_at: new Date(),
     };
+    if (parsedPrice.present) auditSet.price = parsedPrice.value;
+    const methodError = applyPaymentMethodToSet(auditSet, parsedMethod, job);
+    if (methodError) {
+      return res.status(400).json({ message: methodError.error });
+    }
     if (extraCosts != null) {
       auditSet.finance_extra_costs = await resolveExtraCostVendors(parsedExtras.rows);
     }
@@ -908,12 +1531,7 @@ async function auditJob(req, res) {
     let preview;
     let repairs;
     try {
-      for (const row of parsedRepairs.rows) {
-        await RepairProcedure.findOneAndUpdate(
-          { _id: row.id, job_id: claimed._id },
-          { cost: row.cost }
-        );
-      }
+      await applyRepairFinanceRows(claimed._id, parsedRepairs.rows);
 
       if (purchases != null) {
         await syncJobPurchases(claimed._id, parsedPurchases.rows, req.financeUser._id);
@@ -953,6 +1571,8 @@ async function auditJob(req, res) {
       netProfit: claimed.finance_net_profit,
       financeUserId: req.financeUser._id,
       notes: claimed.finance_notes,
+      ...priceChangeLogFields(priceBefore, afterChargedPrice(claimed, repairs, preview)),
+      ...paymentMethodLogFields(job.payment_method, claimed.payment_method),
     });
 
     res.json({
@@ -1001,6 +1621,16 @@ async function reauditJob(req, res) {
     // Same up-front validation as auditJob: the claim below commits the cost
     // rows, so a row that would only fail inside the write loop must never
     // reach it.
+    const parsedPrice = parseJobPriceField(req.body);
+    if (parsedPrice.error) {
+      return res.status(400).json({ message: parsedPrice.error });
+    }
+
+    const parsedMethod = parsePaymentMethodField(req.body);
+    if (parsedMethod.error) {
+      return res.status(400).json({ message: parsedMethod.error });
+    }
+
     const parsedRepairs = parseRepairCostRows(repairCosts);
     if (parsedRepairs.error) {
       return res.status(400).json({ message: parsedRepairs.error });
@@ -1016,11 +1646,19 @@ async function reauditJob(req, res) {
       return res.status(400).json({ message: parsedPurchases.error });
     }
 
+    const priceBefore = await snapshotChargedPrice(job);
+
     const reauditSet = {
       finance_status: "audited",
       finance_last_reaudit_reason: reason,
       finance_last_reaudited_at: new Date(),
+      finance_last_reaudited_by: req.financeUser._id,
     };
+    if (parsedPrice.present) reauditSet.price = parsedPrice.value;
+    const methodError = applyPaymentMethodToSet(reauditSet, parsedMethod, job);
+    if (methodError) {
+      return res.status(400).json({ message: methodError.error });
+    }
     if (extraCosts != null) {
       reauditSet.finance_extra_costs = await resolveExtraCostVendors(parsedExtras.rows);
     }
@@ -1053,21 +1691,18 @@ async function reauditJob(req, res) {
         .json({ message: "Job changed while re-auditing. Reload and try again." });
     }
 
+    let repairs;
+    let preview;
     try {
-      for (const row of parsedRepairs.rows) {
-        await RepairProcedure.findOneAndUpdate(
-          { _id: row.id, job_id: claimed._id },
-          { cost: row.cost }
-        );
-      }
+      await applyRepairFinanceRows(claimed._id, parsedRepairs.rows);
 
       if (purchases != null) {
         await syncJobPurchases(claimed._id, parsedPurchases.rows, req.financeUser._id);
       }
 
-      const repairs = await RepairProcedure.find({ job_id: claimed._id }).sort({ created_at: 1 });
+      repairs = await RepairProcedure.find({ job_id: claimed._id }).sort({ created_at: 1 });
       const purchaseRows = await listActivePurchasesForJob(claimed._id);
-      const preview = computeFinancePreview(claimed, repairs, claimed.finance_extra_costs, purchaseRows);
+      preview = computeFinancePreview(claimed, repairs, claimed.finance_extra_costs, purchaseRows);
 
       claimed.finance_revenue = preview.revenue;
       claimed.finance_cost_total = preview.costTotal;
@@ -1096,6 +1731,14 @@ async function reauditJob(req, res) {
             finance_notes: before.finance_notes || "",
             finance_last_reaudit_reason: before.finance_last_reaudit_reason || "",
             finance_last_reaudited_at: before.finance_last_reaudited_at || null,
+            finance_last_reaudited_by: before.finance_last_reaudited_by || null,
+            ...(parsedPrice.present ? { price: before.price } : {}),
+            ...(parsedMethod.present
+              ? {
+                  payment_method: before.payment_method,
+                  payment_status: before.payment_status,
+                }
+              : {}),
           },
           $inc: { finance_reaudit_count: -1 },
         }
@@ -1118,6 +1761,8 @@ async function reauditJob(req, res) {
         financeUserId: req.financeUser._id,
         notes: claimed.finance_notes,
         reason,
+        ...priceChangeLogFields(priceBefore, afterChargedPrice(claimed, repairs, preview)),
+        ...paymentMethodLogFields(job.payment_method, claimed.payment_method),
       });
     } catch (logErr) {
       auditLogWritten = false;
@@ -1190,6 +1835,95 @@ async function reopenAudit(req, res) {
   }
 }
 
+async function flagJobIssue(req, res) {
+  try {
+    const loaded = await loadCompletedJob(req.params.id);
+    if (!loaded) return res.status(404).json({ message: "Job not found" });
+    if (loaded.error) return res.status(400).json({ message: loaded.error });
+
+    const parsed = parseFinanceIssueInput(req.body);
+    if (parsed.error) return res.status(400).json({ message: parsed.error });
+
+    const { job } = loaded;
+    const open = job.finance_open_issues || [];
+    if (open.some((row) => row.type === parsed.type)) {
+      return res.status(400).json({ message: "This issue is already open on the job" });
+    }
+
+    job.finance_open_issues.push({
+      type: parsed.type,
+      note: parsed.note,
+      raised_by: req.financeUser._id,
+      raised_at: new Date(),
+    });
+    await job.save();
+
+    const flagged = job.finance_open_issues[job.finance_open_issues.length - 1];
+    await appendFinanceAuditLog({
+      jobId: job._id,
+      action: "flag_issue",
+      financeUserId: req.financeUser._id,
+      notes: parsed.note || undefined,
+      issue_type: parsed.type,
+      issue_note: parsed.note,
+      issue_id: String(flagged._id),
+    });
+
+    await job.populate("finance_open_issues.raised_by", "name email");
+    res.json({
+      message: "Issue flagged",
+      openIssues: job.finance_open_issues,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to flag issue", error: err.message });
+  }
+}
+
+async function clearJobIssue(req, res) {
+  try {
+    const jobId = objectId(req.params.id);
+    const issueId = objectId(req.params.issueId);
+    if (!jobId || !issueId) return res.status(404).json({ message: "Issue not found" });
+
+    const job = await Job.findOne({
+      _id: jobId,
+      job_status: "completed",
+      "finance_open_issues._id": issueId,
+    });
+    if (!job) return res.status(404).json({ message: "Issue not found" });
+
+    const row = (job.finance_open_issues || []).find(
+      (item) => String(item._id) === String(issueId)
+    );
+    if (!row) return res.status(404).json({ message: "Issue not found" });
+
+    const resolution = str(req.body?.note, { maxLength: 500 }).trim();
+    job.finance_open_issues = job.finance_open_issues.filter(
+      (item) => String(item._id) !== String(issueId)
+    );
+    await job.save();
+
+    await appendFinanceAuditLog({
+      jobId: job._id,
+      action: "clear_issue",
+      financeUserId: req.financeUser._id,
+      notes: resolution || undefined,
+      reason: resolution || undefined,
+      issue_type: row.type,
+      issue_note: row.note,
+      issue_id: String(row._id),
+    });
+
+    await job.populate("finance_open_issues.raised_by", "name email");
+    res.json({
+      message: "Issue cleared",
+      openIssues: job.finance_open_issues,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to clear issue", error: err.message });
+  }
+}
+
 async function getJobHistory(req, res) {
   try {
     const _id = objectId(req.params.id);
@@ -1218,6 +1952,8 @@ module.exports = {
   me,
   dashboard,
   listJobs,
+  jobsSummary,
+  jobNeighbours,
   listTechnicians,
   exportJobsCsv,
   getJob,
@@ -1225,5 +1961,11 @@ module.exports = {
   auditJob,
   reauditJob,
   reopenAudit,
+  flagJobIssue,
+  clearJobIssue,
   getJobHistory,
+  // Shared with the monthly report, so both add money up the same way.
+  moneyForJobs,
+  JOB_MONEY_FIELDS,
+  SCAN_MAX_ROWS,
 };

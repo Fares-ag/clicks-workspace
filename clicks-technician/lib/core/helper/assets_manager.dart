@@ -10,7 +10,8 @@ class AssetsManager {
   static const String rightArrowSvg = "assets/icons/right_arrow.svg";
 
   // IMAGES
-  static const String logoImage = "assets/images/logo.png";
+  static const String logoImage = "assets/images/sanad_rsa_logo.png";
+  static const String logoHeader = "assets/images/sanad_rsa_logo_header.png";
   static const String loginBgImage = "assets/images/login_bg.png";
   /// Figma Home page/online hero (node 56426:275520)
   static const String homeHeroTech = "assets/images/home_hero_tech.png";

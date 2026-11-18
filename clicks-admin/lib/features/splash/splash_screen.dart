@@ -74,7 +74,7 @@ class _SplashScreenState extends State<SplashScreen> {
             children: [
               Image.asset(
                 AssetsManager.brandLogo,
-                height: 148,
+                height: 56,
                 fit: BoxFit.contain,
               ),
               const SizedBox(height: 28),

@@ -413,4 +413,8 @@ module.exports = {
   calendarDateAnchor,
   qatarBoundsForCalendarDate,
   parseTimeMinutes,
+  qatarMinutesExpr,
+  mergeAnd,
+  startOfQatarDay,
+  endOfQatarDay,
 };

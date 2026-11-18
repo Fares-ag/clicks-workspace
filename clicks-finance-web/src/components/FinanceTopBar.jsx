@@ -5,6 +5,12 @@ import "./AdminTopBar.css";
 function FinanceTopBar({ onToggleSidebar }) {
   const user = useSelector((state) => state.auth.user);
   const adminName = user?.name || "Finance";
+  const initials = adminName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
 
   return (
     <div className="admin-topbar">
@@ -19,7 +25,9 @@ function FinanceTopBar({ onToggleSidebar }) {
         </button>
       </div>
       <div className="topbar-right">
-        <span className="admin-avatar" />
+        <span className="admin-avatar" aria-hidden="true">
+          {initials}
+        </span>
         <span className="admin-name">{adminName}</span>
         {user?.role && <span className="admin-role">{user.role}</span>}
         <img className="arrow-down-icon" src="/icons/arrow-down.svg" alt="" />

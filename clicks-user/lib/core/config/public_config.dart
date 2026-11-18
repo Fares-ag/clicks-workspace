@@ -153,6 +153,15 @@ class PublicConfig {
             .whereType<PhoneCountry>()
             .toList();
         if (parsed.isNotEmpty) phoneCountries = parsed;
+      } else if (data['otp_allowed_prefixes'] is List) {
+        // A server that does not send `phone_countries` yet still says which
+        // dial codes it accepts. Offer those, so a customer from an allowed
+        // country is not shown Qatar alone.
+        final parsed = (data['otp_allowed_prefixes'] as List)
+            .map((p) => PhoneCountry.fromDialCode(p?.toString() ?? ''))
+            .whereType<PhoneCountry>()
+            .toList();
+        if (parsed.isNotEmpty) phoneCountries = parsed;
       }
       final flags = data['flags'];
       if (flags is Map && flags['public_sos'] is bool) {

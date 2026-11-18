@@ -190,82 +190,149 @@
   color: #b42318;
 }
 
-.heat-map-concentration-legend {
+/* ---- Heat scale ---------------------------------------------------------- */
+
+.heat-map-scale {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 8px 12px;
   margin-bottom: 10px;
   padding: 10px 14px;
   background: var(--color-bg-white);
-  border: 1px solid var(--color-primary-lighter);
-  border-left: 3px solid var(--color-primary);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   flex-shrink: 0;
 }
 
-.heat-map-concentration-title {
+.heat-map-scale-end {
   font-size: 12px;
   font-weight: var(--font-weight-semibold, 600);
-  color: var(--color-primary);
-  flex-shrink: 0;
-}
-
-.heat-map-concentration-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  flex: 1;
-}
-
-.heat-map-concentration-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.heat-map-concentration-swatch {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  flex-shrink: 0;
-}
-
-.heat-map-concentration-label {
-  font-size: 12px;
-  font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
 }
 
-.heat-map-concentration-hint {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-.heat-map-concentration-arrow {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  flex-shrink: 0;
-}
-
-.heat-map-concentration-arrow::before {
-  content: "";
-  display: inline-block;
-  width: 28px;
-  height: 6px;
-  margin-right: 6px;
-  vertical-align: middle;
+.heat-map-scale-bar {
+  width: 180px;
+  max-width: 40vw;
+  height: 10px;
   border-radius: 99px;
-  background: linear-gradient(
-    90deg,
-    #e8eef2 0%,
-    #c5d4dc 25%,
-    #1a4a63 50%,
-    #0a2635 75%,
-    #061820 100%
-  );
+}
+
+.heat-map-scale-note {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* ---- Busiest areas -------------------------------------------------------- */
+
+.heat-map-busy-intro {
+  margin-bottom: 8px;
+}
+
+.heat-map-busy-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.heat-map-busy-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-white);
+  border-radius: 10px;
+  padding: 9px 10px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-text-primary);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.heat-map-busy-btn:focus-visible {
+  outline: 2px solid #981f1f;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .heat-map-busy-btn:hover {
+    border-color: #e6b3b3;
+    background: #fdf2f2;
+  }
+}
+
+/* Same red disc as the numbered pin on the map. */
+.heat-map-busy-rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #981f1f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: var(--font-weight-bold, 700);
+}
+
+.heat-map-busy-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heat-map-busy-name {
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold, 600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heat-map-busy-track {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: #f0e3e3;
+}
+
+.heat-map-busy-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: #c9302c;
+}
+
+.heat-map-busy-coords {
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.heat-map-busy-count {
+  display: grid;
+  justify-items: end;
+  font-size: 14px;
+  font-weight: var(--font-weight-bold, 700);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.heat-map-busy-count > span {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heat-map-busy-btn {
+    transition: none;
+  }
 }
 
 .heat-map-body {
@@ -342,7 +409,6 @@
   color: var(--color-text-secondary);
 }
 
-.heat-map-hotspot-list,
 .heat-map-job-list {
   list-style: none;
   margin: 0;
@@ -350,39 +416,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.heat-map-hotspot-btn {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  text-align: left;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-page);
-  border-radius: 8px;
-  padding: 8px 10px;
-  cursor: pointer;
-  font-size: 12px;
-  color: var(--color-text-primary);
-}
-
-.heat-map-hotspot-btn:hover {
-  border-color: var(--color-primary-lighter);
-  background: #fdf2f2;
-}
-
-.heat-map-hotspot-rank {
-  font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
-  min-width: 24px;
-}
-
-.heat-map-hotspot-coords {
-  display: block;
-  color: var(--color-text-secondary);
-  font-size: 11px;
-  margin-top: 2px;
 }
 
 .heat-map-drilldown-header {

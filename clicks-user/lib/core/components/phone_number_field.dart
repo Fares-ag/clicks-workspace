@@ -20,6 +20,8 @@ class PhoneNumberField extends StatelessWidget {
   final Color? backgroundColor;
   final TextStyle? hintStyle;
   final int? maxChar;
+  final InputBorder? enabledBorder;
+  final InputBorder? focusedBorder;
 
   const PhoneNumberField({
     super.key,
@@ -30,6 +32,8 @@ class PhoneNumberField extends StatelessWidget {
     this.backgroundColor,
     this.hintStyle,
     this.maxChar = 16,
+    this.enabledBorder,
+    this.focusedBorder,
   });
 
   PhoneCountry _selected(List<PhoneCountry> countries, String code) {
@@ -78,6 +82,8 @@ class PhoneNumberField extends StatelessWidget {
           isDefaultValidation: isDefaultValidation,
           maxChar: maxChar,
           backgroundColor: backgroundColor,
+          enabledBorder: enabledBorder,
+          focusedBorder: focusedBorder,
           onChanged: onChanged,
           prefixIcon: InkWell(
             onTap: canPick ? () => _pick(context, countries) : null,

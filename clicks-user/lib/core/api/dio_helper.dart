@@ -194,6 +194,10 @@ class DioHelper {
   }) async {
     final options = _authOptions(auth);
     options.responseType = ResponseType.bytes;
+    options.headers = {
+      ...?options.headers,
+      'Accept': 'application/pdf',
+    };
     return dio.get<List<int>>(
       url,
       queryParameters: query,

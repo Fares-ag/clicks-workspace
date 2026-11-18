@@ -144,7 +144,36 @@ async function sendPasswordResetConfirmationEmail(recipientEmail, recipientName)
   }
 }
 
+/**
+ * Ops copy of a website contact form. Missing Azure config is a no-op so
+ * the ticket is still saved in Contact Us.
+ */
+async function sendWebsiteContactEmail({ name, email, phone, issue, description, ticketNumber }) {
+  if (!emailClient || !senderAddress) return null;
+  const to = process.env.SUPPORT_INBOX_EMAIL || "support@sanad.qa";
+  const poller = await emailClient.beginSend({
+    senderAddress,
+    content: {
+      subject: `[Clicks website] ${ticketNumber || ""} ${issue || "Message"}`.trim(),
+      plainText: [
+        `Ticket: ${ticketNumber || "—"}`,
+        `From: ${name} <${email}>`,
+        phone ? `Phone: ${phone}` : null,
+        `Topic: ${issue || "—"}`,
+        "",
+        description,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    recipients: { to: [{ address: to }] },
+    replyTo: email ? [{ address: email }] : undefined,
+  });
+  return poller.pollUntilDone();
+}
+
 module.exports = {
   sendPasswordResetEmail,
-  sendPasswordResetConfirmationEmail
+  sendPasswordResetConfirmationEmail,
+  sendWebsiteContactEmail,
 };

@@ -162,38 +162,15 @@ function TechnicianVehicleDropdown({ technicianId, assignedVehicle, onAssign }) 
 }
 
 function TechnicianStatusPill({ status }) {
-  const color = "#FFFFFF";
-  const bg = status === "Online" ? "#12B76A" : "#667085";
-  return (
-    <span
-      className="tech-pill"
-      style={{ background: bg, color }}
-    >
-      {status}
-    </span>
-  );
+  const tone =
+    status === "Online" ? "status-completed" : status === "On Job" ? "status-enroute" : "status-ongoing";
+  return <span className={`status-pill ${tone}`}>{status}</span>;
 }
 
 function TechnicianApplicationPill({ status }) {
-  let color, bg;
-  if (status === "Approved") {
-    color = "#fff";
-    bg = "#12B76A";
-  } else if (status === "Pending") {
-    color = "#fff";
-    bg = "#F79009";
-  } else {
-    color = "#fff";
-    bg = "#F04438";
-  }
-  return (
-    <span
-      className="tech-pill"
-      style={{ background: bg, color }}
-    >
-      {status}
-    </span>
-  );
+  const tone =
+    status === "Approved" ? "status-approved" : status === "Pending" ? "status-pending" : "status-rejected";
+  return <span className={`status-pill ${tone}`}>{status}</span>;
 }
 
 function TechnicianActivationToggle({ active, onToggle, busy = false }) {

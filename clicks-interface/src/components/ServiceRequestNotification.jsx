@@ -20,7 +20,9 @@ function ServiceRequestNotification({
     <div className="sos-notification-overlay">
       <div className="sos-notification-modal">
         <div className="sos-header">
-          <h2 className="sos-header-title">New Service Request</h2>
+          <div className="biz-job-header-titles">
+            <h2 className="sos-header-title">New Service Request</h2>
+          </div>
           <button className="sos-close-btn" type="button" onClick={onDismiss}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
@@ -93,21 +95,20 @@ function ServiceRequestNotification({
           </div>
         </div>
 
-        <div className="sos-actions">
+        <div className="sos-footer">
           <button
-            className="sos-btn-create-job"
+            className="sos-dismiss-btn"
             type="button"
-            style={{ background: "#fff", color: "#344054", borderColor: "#D0D5DD" }}
             onClick={onDismiss}
           >
             Dismiss
           </button>
           <button
-            className="sos-btn-create-job"
+            className="sos-create-job-btn"
             type="button"
             onClick={() => onCreateJob(requestData)}
           >
-            Open Lead
+            Open lead
           </button>
         </div>
       </div>

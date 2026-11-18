@@ -1,0 +1,985 @@
+/* ==========================================================================
+   Sanad brand layer for the admin. Loaded last.
+
+   The page stylesheets keep their layout. This file decides how the shared
+   pieces look (colour, buttons, fields, tables, dialogs, status pills) so
+   every screen reads as the same product. Rules start with :is(#root, body):
+   that outranks the page stylesheets without editing each one, and still
+   reaches the few pop-ups that are drawn outside the app's root element.
+   ========================================================================== */
+
+:root {
+  /* Brand red replaces the old navy everywhere the theme tokens are used. */
+  --color-primary: #981f1f;
+  --color-primary-hover: #7a1919;
+  --color-primary-light: #b23333;
+  --color-primary-lighter: #e6b3b3;
+  --color-bg-nav-highlight: #fdf1f1;
+
+  --color-text-primary: #101828;
+  --color-text-muted: #344054;
+  --color-border: #eaecf0;
+  --color-bg-page: #f5f6f8;
+  --polish-card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 16px -8px rgba(16, 24, 40, 0.1);
+  --polish-lift-shadow: 0 2px 4px rgba(16, 24, 40, 0.06), 0 12px 24px -10px rgba(16, 24, 40, 0.16);
+
+  --brand: #981f1f;
+  --brand-hover: #7a1919;
+  --brand-deep: #5e1212;
+  --brand-tint: #fdf1f1;
+  --brand-line: #efc9c9;
+  --brand-ink: #101828;
+  --brand-ink-2: #344054;
+  --brand-ink-3: #667085;
+  --brand-line-strong: #d0d5dd;
+  --brand-ring: 0 0 0 3px rgba(152, 31, 31, 0.16);
+  --brand-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --brand-shadow-card: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+  /* Strong ease-out: quick to respond, soft to settle. */
+  --brand-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  accent-color: var(--brand);
+}
+
+::selection {
+  background: rgba(152, 31, 31, 0.16);
+}
+
+/* ---- Page titles --------------------------------------------------------- */
+
+:is(#root, body) .admin-page-title,
+:is(#root, body) .biz-title,
+:is(#root, body) .partner-title,
+:is(#root, body) .sources-title,
+:is(#root, body) .tech-logs-title,
+:is(#root, body) .live-map-title,
+:is(#root, body) .heat-map-title,
+:is(#root, body) .add-new-job-title,
+:is(#root, body) .vehicle-makes-page-title,
+:is(#root, body) .vehicle-details-page-title,
+:is(#root, body) .tech-details-page-title,
+:is(#root, body) .ticket-details-title,
+:is(#root, body) .job-details-page-header,
+:is(#root, body) .dashboard-title,
+:is(#root, body) .admin-management-title,
+:is(#root, body) .client-management-title,
+:is(#root, body) .data-analysis-title,
+:is(#root, body) .fin-title,
+:is(#root, body) .jobs-title,
+:is(#root, body) .performance-title,
+:is(#root, body) .sos-inbox-title,
+:is(#root, body) .support-tickets-title,
+:is(#root, body) .technicians-title,
+:is(#root, body) .vehicles-title,
+:is(#root, body) .vehicle-insurance-title,
+:is(#root, body) .admin-details-page-title,
+:is(#root, body) .client-details-page-title,
+:is(#root, body) .job-details-page-title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--brand-ink);
+}
+
+/* ---- Sidebar ------------------------------------------------------------- */
+
+:is(#root, body) .sidebar-nav-item {
+  position: relative;
+  color: var(--brand-ink-2);
+}
+
+:is(#root, body) .sidebar-nav-item.active {
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+:is(#root, body) .sidebar-nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand);
+}
+
+/* The menu icons are images; this tints the active one brand red. */
+:is(#root, body) .sidebar-nav-item.active .sidebar-icon {
+  filter: brightness(0) saturate(100%) invert(15%) sepia(62%) saturate(3300%) hue-rotate(347deg)
+    brightness(86%) contrast(95%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) .sidebar-nav-item:hover:not(.active) {
+    background: #f9fafb;
+    color: var(--brand-ink);
+  }
+}
+
+/* Log out is not the main action of the screen: quiet, not a solid block. */
+:is(#root, body) .sidebar-bottom-container {
+  background: #fff;
+}
+
+:is(#root, body) .sidebar-bottom-container .primary-btn {
+  background: #fff;
+  border: 1px solid var(--brand-line-strong);
+  color: var(--brand-ink-2);
+  box-shadow: var(--brand-shadow-xs);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) .sidebar-bottom-container .primary-btn:hover {
+    background: #f9fafb;
+    color: var(--brand-ink);
+  }
+}
+
+/* ---- Buttons -------------------------------------------------------------
+   Every main button in the admin, by name. They already take their colour
+   from the theme; this gives them one finish. */
+
+:is(#root, body) :is(
+    .primary-btn, .btn-primary, .admin-page-add-btn,
+    .login-signin-btn, .add-admin-modal-submit, .add-insurance-modal-submit,
+    .add-job-modal-submit, .add-source-modal-submit, .add-tech-modal-submit,
+    .add-vehicle-config-modal-submit, .add-vehicle-modal-submit, .approve-app-modal-submit-approve,
+    .confirmation-modal-confirm, .datepicker-btn-apply, .datetime-picker-btn-apply,
+    .edit-admin-submit-btn, .edit-client-modal-submit, .edit-insurance-modal-submit,
+    .edit-job-modal-submit, .edit-source-add-subsource-btn, .edit-source-modal-submit,
+    .edit-vehicle-modal-submit, .filter-apply-btn, .import-jobs-confirm,
+    .reassign-modal-submit, .settle-modal-take-photo-btn, .settle-modal-settle-btn,
+    .sos-btn-create-job, .sos-create-job-btn, .admin-management-add-btn,
+    .biz-add-btn, .biz-btn-primary, .job-details-add-button,
+    .job-details-btn-primary, .admin-note-submit, .add-new-job-submit,
+    .jobs-add-btn, .partner-add-btn, .sos-refresh-btn,
+    .sources-add-btn, .ticket-admin-notes-save, .ticket-status-update-btn,
+    .tech-details-docs-approve-btn, .tech-details-cash-settle-btn, .technicians-add-btn,
+    .vehicle-details-btn-primary, .vehicle-insurance-add-btn, .vehicle-makes-add-btn,
+    .vehicles-add-btn, .support-form-submit
+  ) {
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(94, 18, 18, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+    transform 140ms var(--brand-ease);
+}
+
+:is(#root, body) :is(
+    .primary-btn, .btn-primary, .admin-page-add-btn,
+    .login-signin-btn, .add-admin-modal-submit, .add-insurance-modal-submit,
+    .add-job-modal-submit, .add-source-modal-submit, .add-tech-modal-submit,
+    .add-vehicle-config-modal-submit, .add-vehicle-modal-submit, .approve-app-modal-submit-approve,
+    .confirmation-modal-confirm, .datepicker-btn-apply, .datetime-picker-btn-apply,
+    .edit-admin-submit-btn, .edit-client-modal-submit, .edit-insurance-modal-submit,
+    .edit-job-modal-submit, .edit-source-add-subsource-btn, .edit-source-modal-submit,
+    .edit-vehicle-modal-submit, .filter-apply-btn, .import-jobs-confirm,
+    .reassign-modal-submit, .settle-modal-take-photo-btn, .settle-modal-settle-btn,
+    .sos-btn-create-job, .sos-create-job-btn, .admin-management-add-btn,
+    .biz-add-btn, .biz-btn-primary, .job-details-add-button,
+    .job-details-btn-primary, .admin-note-submit, .add-new-job-submit,
+    .jobs-add-btn, .partner-add-btn, .sos-refresh-btn,
+    .sources-add-btn, .ticket-admin-notes-save, .ticket-status-update-btn,
+    .tech-details-docs-approve-btn, .tech-details-cash-settle-btn, .technicians-add-btn,
+    .vehicle-details-btn-primary, .vehicle-insurance-add-btn, .vehicle-makes-add-btn,
+    .vehicles-add-btn, .support-form-submit
+  ):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* The two main buttons that were not brand-coloured. */
+:is(#root, body) :is(.confirmation-modal-confirm, .login-signin-btn):not(:disabled) {
+  background: var(--brand);
+  color: #fff;
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) :is(.confirmation-modal-confirm, .login-signin-btn):hover:not(:disabled) {
+    background: var(--brand-hover);
+    opacity: 1;
+  }
+}
+
+/* Every secondary button, by name: one corner radius, one weight. */
+:is(#root, body) :is(
+    .btn-secondary, .confirmation-modal-cancel, .datepicker-btn-cancel,
+    .datetime-picker-btn-cancel, .datetime-picker-btn-reset, .edit-admin-cancel-btn,
+    .filter-clear-btn, .import-jobs-file-btn, .import-jobs-cancel,
+    .reassign-modal-cancel, .biz-btn-secondary, .job-details-btn-secondary,
+    .add-new-job-cancel, .vehicles-config-btn, .vehicle-details-btn-edit,
+    .admin-details-edit-btn, .fin-reset-btn, .jobs-stats-action,
+    .dashboard-filter-btn, .tech-details-logs-btn, .heat-map-nearby-btn,
+    .heat-map-date-btn, .vehicle-makes-filter-btn, .filter-btn
+  ),
+:is(#root, body) .approve-app-modal-submit:not(.approve-app-modal-submit-approve),
+:is(#root, body) .data-analysis-actions button {
+  border-radius: 8px;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+    transform 140ms var(--brand-ease);
+}
+
+:is(#root, body) :is(
+    .btn-secondary, .confirmation-modal-cancel, .datepicker-btn-cancel,
+    .datetime-picker-btn-cancel, .datetime-picker-btn-reset, .edit-admin-cancel-btn,
+    .filter-clear-btn, .import-jobs-file-btn, .import-jobs-cancel,
+    .reassign-modal-cancel, .biz-btn-secondary, .job-details-btn-secondary,
+    .add-new-job-cancel, .vehicles-config-btn, .vehicle-details-btn-edit,
+    .admin-details-edit-btn, .fin-reset-btn, .jobs-stats-action,
+    .dashboard-filter-btn, .tech-details-logs-btn, .heat-map-nearby-btn,
+    .heat-map-date-btn, .vehicle-makes-filter-btn, .filter-btn
+  ):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Secondary buttons that were grey blocks become outlined, like the rest. */
+:is(#root, body) :is(.btn-secondary, .confirmation-modal-cancel, .import-jobs-cancel, .import-jobs-file-btn):not(:disabled) {
+  background: #fff;
+  border: 1px solid var(--brand-line-strong);
+  color: var(--brand-ink-2);
+  box-shadow: var(--brand-shadow-xs);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) :is(.btn-secondary, .confirmation-modal-cancel, .import-jobs-cancel, .import-jobs-file-btn):hover:not(:disabled) {
+    background: #f9fafb;
+  }
+}
+
+:is(#root, body) button:focus-visible,
+:is(#root, body) a:focus-visible {
+  outline: none;
+  box-shadow: var(--brand-ring);
+}
+
+/* ---- Fields -------------------------------------------------------------- */
+
+:is(#root, body) input[type="text"],
+:is(#root, body) input[type="email"],
+:is(#root, body) input[type="password"],
+:is(#root, body) input[type="number"],
+:is(#root, body) input[type="tel"],
+:is(#root, body) input[type="search"],
+:is(#root, body) input[type="date"],
+:is(#root, body) input:not([type]),
+:is(#root, body) textarea,
+:is(#root, body) select {
+  border-radius: 8px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+:is(#root, body) input[type="text"]:focus,
+:is(#root, body) input[type="email"]:focus,
+:is(#root, body) input[type="password"]:focus,
+:is(#root, body) input[type="number"]:focus,
+:is(#root, body) input[type="tel"]:focus,
+:is(#root, body) input[type="date"]:focus,
+:is(#root, body) input:not([type]):focus,
+:is(#root, body) textarea:focus,
+:is(#root, body) select:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: var(--brand-ring);
+}
+
+/* Fields that sit inside a framed wrapper show the ring on the wrapper. */
+:is(#root, body) .search-bar input:focus,
+:is(#root, body) .phone-input input:focus,
+:is(#root, body) [class*="-password"] input:focus,
+:is(#root, body) .pk-affix input:focus {
+  box-shadow: none;
+}
+
+:is(#root, body) .search-bar {
+  border-radius: 8px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+:is(#root, body) .search-bar:focus-within,
+:is(#root, body) .phone-input:focus-within,
+:is(#root, body) .custom-select.open,
+:is(#root, body) .custom-select:focus-within {
+  border-color: var(--brand);
+  box-shadow: var(--brand-ring);
+}
+
+/* ---- Cards and tables ---------------------------------------------------- */
+
+:is(#root, body) .data-table,
+:is(#root, body) .admin-card {
+  border-radius: 12px;
+  box-shadow: var(--brand-shadow-card);
+}
+
+:is(#root, body) .table-header-cell {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand-ink-3);
+}
+
+:is(#root, body) .table-cell {
+  color: var(--brand-ink-2);
+}
+
+:is(#root, body) .table-row:not(.table-header-row) .table-cell:first-child {
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+:is(#root, body) .filter-btn {
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--brand-ink-2);
+}
+
+:is(#root, body) .pagination-btn,
+:is(#root, body) .pagination-page-btn {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  color: var(--brand-ink-2);
+  font-weight: 600;
+}
+
+:is(#root, body) .pagination-page-btn.active {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+:is(#root, body) .pagination-btn:disabled,
+:is(#root, body) .pagination-page-btn:disabled {
+  background: #f9fafb;
+  color: #98a2b3;
+}
+
+/* ---- Status pills: a tint and a readable colour, never a solid block ----- */
+
+:is(#root, body) .job-status-pill {
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+:is(#root, body) .job-status-pill.completed {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #067647;
+}
+
+:is(#root, body) .job-status-pill.pending,
+:is(#root, body) .job-status-pill.on_hold,
+:is(#root, body) .job-status-pill.on-hold,
+:is(#root, body) .job-status-pill.in_call,
+:is(#root, body) .job-status-pill.in-call {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #b54708;
+}
+
+:is(#root, body) .job-status-pill.cancelled {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+:is(#root, body) .job-status-pill.assigned,
+:is(#root, body) .job-status-pill.technician-assigned {
+  background: #f2f4f7;
+  border-color: #e4e7ec;
+  color: #344054;
+}
+
+:is(#root, body) .job-status-pill.accepted,
+:is(#root, body) .job-status-pill.confirmed,
+:is(#root, body) .job-status-pill.en_route,
+:is(#root, body) .job-status-pill.en-route {
+  background: #eff8ff;
+  border-color: #b2ddff;
+  color: #175cd3;
+}
+
+:is(#root, body) .job-status-pill.arrived {
+  background: #f0fdf9;
+  border-color: #99f6e0;
+  color: #107569;
+}
+
+:is(#root, body) .job-status-pill.in_progress,
+:is(#root, body) .job-status-pill.in-progress {
+  background: #fff4ed;
+  border-color: #f9dbaf;
+  color: #b93815;
+}
+
+/* The shared badge: same shape as the job pills, readable text colours. */
+:is(#root, body) .status-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+:is(#root, body) .status-pill.status-completed,
+:is(#root, body) .status-pill.status-approved {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #067647;
+}
+
+:is(#root, body) .status-pill.status-pending {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #b54708;
+}
+
+:is(#root, body) .status-pill.status-rejected,
+:is(#root, body) .status-pill.status-cancelled {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+:is(#root, body) .status-pill.status-enroute {
+  background: #eff8ff;
+  border-color: #b2ddff;
+  color: #175cd3;
+}
+
+:is(#root, body) .status-pill.status-ongoing {
+  background: #f2f4f7;
+  border-color: #e4e7ec;
+  color: #344054;
+}
+
+/* ---- Dialogs -------------------------------------------------------------
+   Every dialog and its backdrop, by name. */
+
+:is(#root, body) :is(
+    .add-admin-modal-backdrop, .add-insurance-modal-backdrop, .add-job-modal-backdrop,
+    .add-source-modal-backdrop, .add-tech-modal-backdrop, .add-vehicle-config-modal-backdrop,
+    .add-vehicle-modal-backdrop, .approve-app-modal-backdrop, .confirmation-modal-backdrop,
+    .doc-review-modal-backdrop, .edit-admin-modal-overlay, .edit-client-modal-backdrop,
+    .edit-insurance-modal-backdrop, .edit-job-modal-backdrop, .edit-source-modal-backdrop,
+    .edit-vehicle-modal-backdrop, .import-jobs-modal-backdrop, .reassign-modal-overlay,
+    .settle-modal-backdrop, .success-modal-backdrop, .biz-modal-backdrop,
+    .data-analysis-modal-backdrop, .partner-modal-backdrop
+  ) {
+  background: rgba(16, 24, 40, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+:is(#root, body) :is(
+    .add-admin-modal, .add-insurance-modal, .add-job-modal,
+    .add-source-modal, .add-tech-modal, .add-vehicle-config-modal,
+    .add-vehicle-modal, .approve-app-modal, .confirmation-modal,
+    .doc-review-modal, .edit-admin-modal, .edit-client-modal,
+    .edit-insurance-modal, .edit-job-modal, .edit-source-modal,
+    .edit-vehicle-modal, .import-jobs-modal, .reassign-modal,
+    .settle-modal, .success-modal, .biz-modal,
+    .data-analysis-modal, .partner-modal, .dashboard-datepicker-modal
+  ) {
+  border-radius: 16px;
+  box-shadow: 0 24px 48px -12px rgba(16, 24, 40, 0.28);
+}
+
+:is(#root, body) [class$="-modal-title"] {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--brand-ink);
+}
+
+:is(#root, body) [class$="-modal-section-title"] {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+:is(#root, body) [class$="-modal-close"] {
+  border-radius: 8px;
+  transition: background-color 150ms ease;
+}
+
+/* ---- Dashboard ----------------------------------------------------------- */
+
+:is(#root, body) .dashboard-earnings-card {
+  border-radius: 12px;
+  background: linear-gradient(165deg, #8a1c1c 0%, #4a0e0e 100%);
+}
+
+:is(#root, body) .dashboard-earnings-card .dashboard-metric-trend,
+:is(#root, body) .dashboard-earnings-main .dashboard-metric-trend.up,
+:is(#root, body) .dashboard-earnings-main .dashboard-metric-trend.down {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+:is(#root, body) .dashboard-earnings-chart {
+  opacity: 0.9;
+  mix-blend-mode: screen;
+}
+
+/* ---- Table details ------------------------------------------------------- */
+
+/* Names and reference numbers are text, not actions: ink, not brand red. */
+:is(#root, body) .tech-name-text,
+:is(#root, body) .admin-name-text,
+:is(#root, body) .job-id-cell,
+:is(#root, body) .client-id-cell {
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+
+/* Row buttons are secondary; the page keeps one solid button for its main action. */
+:is(#root, body) .table-cell :not(.sos-inbox-actions) > .sos-action-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--brand-line-strong);
+  background: #fff;
+  color: var(--brand-ink-2);
+  font-size: 13px;
+  box-shadow: var(--brand-shadow-xs);
+  transition: background-color 150ms ease, transform 140ms var(--brand-ease);
+}
+
+:is(#root, body) .table-cell .sos-action-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) .table-cell :not(.sos-inbox-actions) > .sos-action-btn:hover:not(:disabled) {
+    background: #f9fafb;
+  }
+}
+
+/* ---- Detail pages -------------------------------------------------------- */
+
+/* The job page's status badges: same soft badges as the job list. */
+:is(#root, body) .job-details-status-badge {
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+:is(#root, body) .job-details-status-badge.completed,
+:is(#root, body) .job-details-status-badge.paid {
+  background: #ecfdf3;
+  border-color: #abefc6;
+  color: #067647;
+}
+
+:is(#root, body) .job-details-status-badge.pending {
+  background: #fffaeb;
+  border-color: #fedf89;
+  color: #b54708;
+}
+
+:is(#root, body) .job-details-status-badge.cancelled {
+  background: #fef3f2;
+  border-color: #fecdca;
+  color: #b42318;
+}
+
+:is(#root, body) .job-details-status-badge.assigned {
+  background: #f2f4f7;
+  border-color: #e4e7ec;
+  color: #344054;
+}
+
+:is(#root, body) .job-details-status-badge.confirmed,
+:is(#root, body) .job-details-status-badge.accepted,
+:is(#root, body) .job-details-status-badge.en_route,
+:is(#root, body) .job-details-status-badge.enroute {
+  background: #eff8ff;
+  border-color: #b2ddff;
+  color: #175cd3;
+}
+
+:is(#root, body) .job-details-status-badge.arrived {
+  background: #f0fdf9;
+  border-color: #99f6e0;
+  color: #107569;
+}
+
+:is(#root, body) .job-details-status-badge.in_progress,
+:is(#root, body) .job-details-status-badge.inprogress {
+  background: #fff4ed;
+  border-color: #f9dbaf;
+  color: #b93815;
+}
+
+:is(#root, body) .job-details-vehicle-box {
+  border-color: var(--color-border);
+  border-radius: 10px;
+}
+
+/* Links that were orange follow the brand. */
+:is(#root, body) .tech-details-docs-update-link {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* ---- Smaller fixes ------------------------------------------------------- */
+
+/* A plain browser button on Data Analysis. */
+:is(#root, body) .data-analysis-actions button {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--brand-line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--brand-shadow-xs);
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-ink-2);
+  cursor: pointer;
+}
+
+:is(#root, body) .data-analysis-chip.active {
+  background: var(--brand-tint);
+}
+
+:is(#root, body) .performance-cancellation-badge {
+  padding: 3px 9px;
+  border: 1px solid #e4e7ec;
+  border-radius: 999px;
+  background: #f2f4f7;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #344054;
+}
+
+/* ---- Status badges on every other screen ----------------------------------
+   Same shape everywhere: a pill, on one line. Their colours already say
+   done / waiting / trouble and are left alone. */
+
+:is(#root, body) :is(
+    .admin-status-badge, .biz-badge, .biz-status-pill,
+    .client-details-status, .fin-pill, .fin-summary-pill,
+    .fin-reaudit-badge, .heat-map-status, .insurance-status-pill,
+    .job-details-insurance-badge, .add-new-job-insurance-badge, .partner-badge,
+    .sos-status-badge, .sos-escalation-badge, .ticket-status-badge,
+    .ticket-source-badge, .tech-log-badge, .job-payment-pill,
+    .dashboard-business-tag, .dashboard-technician-tag, .job-business-tag,
+    .job-technician-tag, .job-details-business-tag, .job-details-technician-tag,
+    .tech-details-job-status-ongoing, .tech-details-job-status-pending, .tech-details-job-status-completed
+  ) {
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Paid and unpaid were solid blocks; soft like the others. */
+:is(#root, body) .job-payment-pill.paid {
+  border: 1px solid #abefc6;
+  background: #ecfdf3;
+  color: #067647;
+}
+
+:is(#root, body) .job-payment-pill.unpaid {
+  border: 1px solid #fecdca;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+:is(#root, body) .tech-details-job-status-pending {
+  background: #fffaeb;
+  color: #b54708;
+}
+
+:is(#root, body) .tech-details-job-status-completed {
+  color: #067647;
+}
+
+/* ---- The last pieces that were navy, blue or orange ------------------------ */
+
+:is(#root, body) .job-details-progress-step.is-current .job-details-progress-dot {
+  background: var(--brand);
+}
+
+:is(#root, body) .table-fetching-bar {
+  background: var(--brand);
+}
+
+:is(#root, body) .heat-map-concentration-arrow::before {
+  background: linear-gradient(90deg, var(--color-primary-lighter), var(--brand));
+}
+
+/* ==========================================================================
+   A light polish. Nothing moves: this evens out cards, numbers, tables and
+   small details.
+   ========================================================================== */
+
+/* ---- Cards: one corner radius, one soft shadow --------------------------- */
+
+:is(#root, body) .dashboard-metric-card,
+:is(#root, body) .dashboard-card,
+:is(#root, body) .dashboard-ops-chip,
+:is(#root, body) .jobs-stats-panel,
+:is(#root, body) .data-table,
+:is(#root, body) .admin-card {
+  border-radius: 14px;
+  box-shadow: var(--polish-card-shadow);
+}
+
+:is(#root, body) .jobs-stats-panel {
+  background: #fff;
+}
+
+:is(#root, body) .data-table {
+  overflow: hidden;
+}
+
+:is(#root, body) .dashboard-ops-chip,
+:is(#root, body) .jobs-stat-chip {
+  transition: border-color 150ms ease, box-shadow 180ms ease, transform 180ms var(--brand-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) .dashboard-ops-chip:hover,
+  :is(#root, body) .jobs-stat-chip:hover {
+    box-shadow: var(--polish-lift-shadow);
+    transform: translateY(-1px);
+  }
+}
+
+/* ---- Numbers: a little larger, digits that line up ----------------------- */
+
+:is(#root, body) .dashboard-metric-value,
+:is(#root, body) .dashboard-ops-chip-value,
+:is(#root, body) .dashboard-earnings-amount,
+:is(#root, body) .jobs-stat-chip strong,
+:is(#root, body) .table-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(#root, body) .dashboard-metric-value {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+}
+
+:is(#root, body) .dashboard-ops-chip-value {
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+/* The small icon on each dashboard card sits in a soft square. */
+:is(#root, body) .dashboard-metric-icon {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  border-radius: 10px;
+  background: #f2f4f7;
+}
+
+:is(#root, body) .dashboard-metric-icon img {
+  width: 20px;
+  height: 20px;
+}
+
+:is(#root, body) .dashboard-card-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* A little depth on the earnings panel. */
+:is(#root, body) .dashboard-earnings-card {
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(165deg, #8a1c1c 0%, #4a0e0e 100%);
+  box-shadow: 0 10px 28px -14px rgba(94, 18, 18, 0.55);
+}
+
+/* ---- Menu and top bar ---------------------------------------------------- */
+
+:is(#root, body) .sidebar-nav-item {
+  border-radius: 10px;
+}
+
+:is(#root, body) .sidebar-nav-item:not(.active) .sidebar-icon {
+  opacity: 0.82;
+}
+
+:is(#root, body) .sidebar-toggle-btn {
+  border-radius: 10px;
+  transition: background-color 150ms ease;
+}
+
+:is(#root, body) .admin-role {
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* ---- Tables -------------------------------------------------------------- */
+
+:is(#root, body) .table-header-row {
+  background: #f9fafb;
+}
+
+:is(#root, body) .table-row:not(.table-header-row) {
+  min-height: 60px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(#root, body) .table-row:hover:not(.table-header-row) {
+    background: #fafbfc;
+  }
+}
+
+:is(#root, body) .search-bar {
+  background: #fff;
+  box-shadow: var(--brand-shadow-xs);
+}
+
+:is(#root, body) .filter-btn {
+  box-shadow: var(--brand-shadow-xs);
+}
+
+/* The empty-table picture was shouting; smaller and softer. */
+:is(#root, body) .table-empty-state {
+  padding: 48px 20px;
+}
+
+:is(#root, body) .table-empty-icon {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 12px;
+  opacity: 0.85;
+}
+
+/* ---- Fields ----------------------------------------------------------------- */
+
+:is(#root, body) input::placeholder,
+:is(#root, body) textarea::placeholder {
+  color: #98a2b3;
+}
+
+/* ---- Scrollbars: thin and quiet ------------------------------------------ */
+
+:is(#root, body) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+:is(#root, body) ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #d0d5dd;
+  background-clip: content-box;
+}
+
+:is(#root, body) ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .dashboard-ops-chip:hover,
+  :is(#root, body) .jobs-stat-chip:hover {
+    transform: none;
+  }
+}
+
+/* Phone numbers stay on one line. */
+:is(#root, body) .tech-phone-cell {
+  white-space: nowrap;
+  font-size: 13.5px;
+}
+
+/* ---- Reduced motion ------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) :is(
+      .primary-btn, .btn-primary, .admin-page-add-btn,
+      .login-signin-btn, .add-admin-modal-submit, .add-insurance-modal-submit,
+      .add-job-modal-submit, .add-source-modal-submit, .add-tech-modal-submit,
+      .add-vehicle-config-modal-submit, .add-vehicle-modal-submit, .approve-app-modal-submit-approve,
+      .confirmation-modal-confirm, .datepicker-btn-apply, .datetime-picker-btn-apply,
+      .edit-admin-submit-btn, .edit-client-modal-submit, .edit-insurance-modal-submit,
+      .edit-job-modal-submit, .edit-source-add-subsource-btn, .edit-source-modal-submit,
+      .edit-vehicle-modal-submit, .filter-apply-btn, .import-jobs-confirm,
+      .reassign-modal-submit, .settle-modal-take-photo-btn, .settle-modal-settle-btn,
+      .sos-btn-create-job, .sos-create-job-btn, .admin-management-add-btn,
+      .biz-add-btn, .biz-btn-primary, .job-details-add-button,
+      .job-details-btn-primary, .admin-note-submit, .add-new-job-submit,
+      .jobs-add-btn, .partner-add-btn, .sos-refresh-btn,
+      .sources-add-btn, .ticket-admin-notes-save, .ticket-status-update-btn,
+      .tech-details-docs-approve-btn, .tech-details-cash-settle-btn, .technicians-add-btn,
+      .vehicle-details-btn-primary, .vehicle-insurance-add-btn, .vehicle-makes-add-btn,
+      .vehicles-add-btn, .support-form-submit, .btn-secondary,
+      .confirmation-modal-cancel, .datepicker-btn-cancel, .datetime-picker-btn-cancel,
+      .datetime-picker-btn-reset, .edit-admin-cancel-btn, .filter-clear-btn,
+      .import-jobs-file-btn, .import-jobs-cancel, .reassign-modal-cancel,
+      .biz-btn-secondary, .job-details-btn-secondary, .add-new-job-cancel,
+      .vehicles-config-btn, .vehicle-details-btn-edit, .admin-details-edit-btn,
+      .fin-reset-btn, .jobs-stats-action, .dashboard-filter-btn,
+      .tech-details-logs-btn, .heat-map-nearby-btn, .heat-map-date-btn,
+      .vehicle-makes-filter-btn, .filter-btn
+    ):active {
+    transform: none !important;
+  }
+}
+
+/* ---- Controls that had no styling of their own --------------------------- */
+
+/* A small button used on its own (e.g. Grant membership on a client's page). */
+:is(#root, body) .pay-small-btn:not(.btn-primary):not(.primary-btn) {
+  border: 1px solid var(--brand-line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--brand-shadow-xs);
+  font-family: var(--font-main);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-ink-2);
+  cursor: pointer;
+}
+
+/* The search box inside an open dropdown: one outline, not two. */
+:is(#root, body) .custom-select-search-input:focus {
+  border-color: var(--brand);
+  box-shadow: none;
+}
+
+/* "Export CSV" was breaking onto two lines. */
+:is(#root, body) .filter-btn {
+  width: auto;
+  min-width: 92px;
+  white-space: nowrap;
+}
+
+/* The two Support Tickets screens were drawn hard against the edges. */
+:is(#root, body) .support-tickets-container,
+:is(#root, body) .ticket-details-container {
+  padding: var(--spacing-lg);
+}
+
+/* A confirm button that is waiting for a choice: faded brand, not orange. */
+:is(#root, body) .confirmation-modal-confirm:disabled {
+  background: var(--brand);
+  color: #fff;
+  opacity: 0.45;
+  cursor: not-allowed;
+}

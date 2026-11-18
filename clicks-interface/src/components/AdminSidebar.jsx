@@ -193,7 +193,7 @@ function AdminSidebar({ isOpen = true, onNavigate }) {
     <aside className={`admin-sidebar${isOpen ? "" : " sidebar-collapsed"}`}>
       <div className="sidebar-logo">
         <NavLink to="/dashboard" onClick={onNavigate}>
-          <img src="/logo/SanadLogo.png" alt="Sanad" className="logo-img" />
+          <img src="/logo/SanadLogo.png" alt="Sanad RSA by Clicks" className="logo-img" />
         </NavLink>
       </div>
       <nav className="sidebar-nav">

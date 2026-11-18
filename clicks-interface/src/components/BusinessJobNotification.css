@@ -5,13 +5,13 @@
 }
 
 .biz-portal-modal {
-  width: min(520px, calc(100vw - 32px));
-  max-width: 520px;
-  max-height: min(88vh, 680px);
+  width: min(560px, calc(100vw - 32px));
+  max-width: 560px;
+  max-height: min(88vh, 760px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: 16px;
   animation: slideUp 0.3s ease;
 }
 

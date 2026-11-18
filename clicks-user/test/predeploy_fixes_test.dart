@@ -1,4 +1,5 @@
 import 'package:clicks_user/core/components/app_button.dart';
+import 'package:clicks_user/core/helper/phone_number.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_user/features/auth/register/ui/view/register_screen.dart';
@@ -135,6 +136,27 @@ void main() {
       expect(find.byType(RegisterScreen), findsOneWidget,
           reason: 'Back used to close sign-up and drop what was entered');
       expect(cubit.step, 2);
+    });
+  });
+
+  group('countries from a list of dial codes', () {
+    test('known codes get their name and flag', () {
+      final uae = PhoneCountry.fromDialCode('+971')!;
+      expect(uae.iso, 'AE');
+      expect(uae.flag, isNotEmpty);
+      expect(PhoneCountry.fromDialCode('974'), PhoneCountry.qatar);
+    });
+
+    test('an unknown code is offered as the code itself', () {
+      final other = PhoneCountry.fromDialCode('+20')!;
+      expect(other.dialCode, '+20');
+      expect(other.name, '+20');
+      expect(other.flag, isEmpty);
+    });
+
+    test('anything that is not a dial code is dropped', () {
+      expect(PhoneCountry.fromDialCode('abc'), isNull);
+      expect(PhoneCountry.fromDialCode(''), isNull);
     });
   });
 

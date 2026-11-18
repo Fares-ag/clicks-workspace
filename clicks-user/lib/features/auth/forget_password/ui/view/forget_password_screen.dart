@@ -1,13 +1,15 @@
 import 'package:easy_localization/easy_localization.dart';
+import '../../../../../core/components/app_button.dart';
+import '../../../../../core/components/auth/auth_screen_styles.dart';
+import '../../../../../core/helper/app_snack_bars.dart';
 import '../../../../../core/helper/extensions.dart';
 import '../../../../../core/routing/routes.dart';
+import '../../../../../core/theme/colors_manager.dart';
 import '../../../../../features/auth/forget_password/ui/view/widgets/forget_password_step_one_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../../core/components/app_button.dart';
-import '../../../../../core/helper/app_snack_bars.dart';
-import '../../../../../core/theme/colors_manager.dart';
 import '../cubit/forget_password_cubit.dart';
 import 'widgets/forget_password_step_two_view.dart';
 import 'widgets/forget_password_steps_view.dart';
@@ -28,30 +30,39 @@ class ForgetPasswordScreen extends StatelessWidget {
 
   Widget _buildScaffold(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Container(
-          padding: EdgeInsets.all(16),
-          width: MediaQuery.sizeOf(context).width,
-          height: MediaQuery.sizeOf(context).height,
-          child: BlocConsumer<ForgetPasswordCubit, ForgetPasswordState>(
-            listener: (context, state) {
-              if (state is ForgetPasswordError) {
-                AppSnackBars.errorSnackBar(state.message);
-              }
-              if (state is ForgetPasswordSuccess) {
-                AppSnackBars.successSnackBar('auth.password_reset_success'.tr());
-                context.offAllNamed(Routes.login);
-              }
-            },
-            builder: (context, state) {
-              return Column(
-                children: [
-                  ForgetPasswordStepsView(),
-                  Expanded(child: _buildForm(context)),
-                  _buildForgetPasswordButtons(context),
-                ],
-              );
-            },
+      resizeToAvoidBottomInset: true,
+      body: Container(
+        width: MediaQuery.sizeOf(context).width,
+        height: MediaQuery.sizeOf(context).height,
+        decoration: authMarketingDecoration(),
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: BlocConsumer<ForgetPasswordCubit, ForgetPasswordState>(
+              listener: (context, state) {
+                if (state is ForgetPasswordError) {
+                  AppSnackBars.errorSnackBar(state.message);
+                }
+                if (state is ForgetPasswordSuccess) {
+                  AppSnackBars.successSnackBar('auth.password_reset_success'.tr());
+                  context.offAllNamed(Routes.login);
+                }
+              },
+              builder: (context, state) {
+                return Column(
+                  children: [
+                    const ForgetPasswordStepsView(darkHero: true),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: _buildForm(context),
+                      ),
+                    ),
+                    SizedBox(height: 12.h),
+                    _buildForgetPasswordButtons(context),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -77,12 +88,13 @@ class ForgetPasswordScreen extends StatelessWidget {
               }
             },
             width: double.infinity,
-            borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
+            borderColor: valid ? null : Colors.white38,
+            bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+            textColor: !valid ? Colors.white70 : Colors.white,
             margin: 0,
             fontWeight: FontWeight.w400,
             elevation: 0,
+            radius: 12.r,
           );
         } else {
           final valid = cubit.stepOneValid;
@@ -97,12 +109,13 @@ class ForgetPasswordScreen extends StatelessWidget {
               }
             },
             width: double.infinity,
-            borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
+            borderColor: valid ? null : Colors.white38,
+            bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+            textColor: !valid ? Colors.white70 : Colors.white,
             margin: 0,
             fontWeight: FontWeight.w400,
             elevation: 0,
+            radius: 12.r,
           );
         }
 
@@ -122,16 +135,17 @@ class ForgetPasswordScreen extends StatelessWidget {
             }
           },
           width: double.infinity,
-          borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
+          borderColor: valid ? null : Colors.white38,
+          bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+          textColor: !valid ? Colors.white70 : Colors.white,
           margin: 0,
           fontWeight: FontWeight.w400,
           elevation: 0,
+          radius: 12.r,
         );
 
       default:
-        return SizedBox();
+        return const SizedBox();
     }
   }
 
@@ -141,12 +155,12 @@ class ForgetPasswordScreen extends StatelessWidget {
   Widget _buildForm(BuildContext context) {
     switch (context.read<ForgetPasswordCubit>().step) {
       case 1:
-        return ForgetPasswordStepOneView();
+        return const ForgetPasswordStepOneView();
       case 2:
       case 3:
-        return ForgetPasswordStepTwoView();
+        return const ForgetPasswordStepTwoView();
       default:
-        return ForgetPasswordStepOneView();
+        return const ForgetPasswordStepOneView();
     }
   }
 }

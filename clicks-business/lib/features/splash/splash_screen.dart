@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
@@ -91,9 +90,11 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SvgPicture.asset(
-              AssetsManager.loginIconSvg,
-              height: 36,
+            Image.asset(
+              AssetsManager.logoImage,
+              height: 80,
+              color: Colors.white,
+              colorBlendMode: BlendMode.srcIn,
             ),
           ],
         ),

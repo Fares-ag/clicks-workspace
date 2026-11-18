@@ -25,6 +25,26 @@ class PhoneCountry {
     );
   }
 
+  static const _knownByDialCode = {
+    '+974': PhoneCountry.qatar,
+    '+971': PhoneCountry(dialCode: '+971', iso: 'AE', name: 'United Arab Emirates'),
+    '+966': PhoneCountry(dialCode: '+966', iso: 'SA', name: 'Saudi Arabia'),
+    '+973': PhoneCountry(dialCode: '+973', iso: 'BH', name: 'Bahrain'),
+    '+968': PhoneCountry(dialCode: '+968', iso: 'OM', name: 'Oman'),
+    '+965': PhoneCountry(dialCode: '+965', iso: 'KW', name: 'Kuwait'),
+  };
+
+  /// From a bare dial code ("+971" or "971"), for a server that sends only
+  /// its list of allowed codes. Null when it is not a dial code. A code the
+  /// app has no name for is shown as the code itself.
+  static PhoneCountry? fromDialCode(String raw) {
+    final trimmed = raw.trim();
+    final dial = trimmed.startsWith('+') ? trimmed : '+$trimmed';
+    if (!RegExp(r'^\+\d{1,4}$').hasMatch(dial)) return null;
+    return _knownByDialCode[dial] ??
+        PhoneCountry(dialCode: dial, iso: '', name: dial);
+  }
+
   /// Flag emoji from the ISO code ("QA" → 🇶🇦); empty when there is none.
   String get flag {
     if (!RegExp(r'^[A-Z]{2}$').hasMatch(iso)) return '';

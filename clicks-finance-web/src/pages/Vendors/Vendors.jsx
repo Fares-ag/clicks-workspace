@@ -16,6 +16,21 @@ const PAGE_SIZE = 10;
 const VENDOR_LIST_CAP = 500;
 const SEARCH_DEBOUNCE_MS = 300;
 
+// What a supplier sells. One list, so vendors can be grouped and compared;
+// a vendor saved earlier with some other category keeps it.
+const VENDOR_CATEGORIES = [
+  "Batteries",
+  "Tyres",
+  "Spare parts",
+  "Garage / workshop",
+  "Towing",
+  "Fuel",
+  "Oils and fluids",
+  "Car wash supplies",
+  "Tools and equipment",
+  "Other",
+];
+
 const emptyForm = {
   name: "",
   category: "",
@@ -412,15 +427,23 @@ function Vendors() {
               </div>
               <div className="vendors-form-group">
                 <label htmlFor="vendor-category">Category</label>
-                <input
+                <select
                   id="vendor-category"
                   value={form.category}
-                  maxLength={100}
-                  placeholder="Parts, towing, tyres…"
                   onChange={(e) =>
                     setForm({ ...form, category: e.target.value })
                   }
-                />
+                >
+                  <option value="">Select a category…</option>
+                  {form.category && !VENDOR_CATEGORIES.includes(form.category) ? (
+                    <option value={form.category}>{form.category}</option>
+                  ) : null}
+                  {VENDOR_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="vendors-form-group">
                 <label htmlFor="vendor-contact">Contact person</label>

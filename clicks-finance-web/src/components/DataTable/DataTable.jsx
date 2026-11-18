@@ -20,6 +20,8 @@ const DataTable = ({
     onChange: () => {}
   },
   searchPlaceholder = "Search...",
+  searchValue,
+  onRowClick,
   filterOptions = [],
   filterDropdown,
   filterButtonRef,
@@ -29,7 +31,8 @@ const DataTable = ({
   ],
   hasBorders = false,
   filterButtonText = "Filter",
-  hideFilterIcon = false
+  hideFilterIcon = false,
+  hideSearch = false
 }) => {
   return (
     <div className="data-table-outer">
@@ -39,16 +42,19 @@ const DataTable = ({
           onSearch={onSearch}
           onFilter={onFilter}
           searchPlaceholder={searchPlaceholder}
+          searchValue={searchValue}
           filterOptions={filterOptions}
           filterDropdown={filterDropdown}
           filterButtonRef={filterButtonRef}
           filterButtonText={filterButtonText}
           hideFilterIcon={hideFilterIcon}
+          hideSearch={hideSearch}
         />
         <TableContent
           columns={columns}
           data={data}
           loading={loading}
+          onRowClick={onRowClick}
           onEdit={onEdit}
           onDelete={onDelete}
           actionIcons={actionIcons}

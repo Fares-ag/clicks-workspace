@@ -1,5 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../core/components/app_button.dart';
+import '../../../../../core/components/auth/auth_login_signup_tabs.dart';
+import '../../../../../core/components/auth/auth_screen_styles.dart';
+import '../../../../../core/components/clicks_logo.dart';
 import '../../../../../core/helper/app_snack_bars.dart';
 import '../../../../../core/helper/extensions.dart';
 import '../../../../../core/routing/routes.dart';
@@ -11,6 +14,7 @@ import '../../../../../features/auth/register/ui/view/widgets/register_step_two_
 import '../../../../../features/auth/register/ui/view/widgets/register_steps_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 class RegisterScreen extends StatelessWidget {
   const RegisterScreen({super.key});
@@ -28,40 +32,65 @@ class RegisterScreen extends StatelessWidget {
 
   Widget _buildScaffold(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Container(
-          padding: EdgeInsets.all(16),
-          width: MediaQuery.sizeOf(context).width,
-          height: MediaQuery.sizeOf(context).height,
-          child: BlocConsumer<RegisterCubit, RegisterState>(
-            listener: (context, state) {
-              if (state is ErrorRegisterState) {
-                AppSnackBars.errorSnackBar(state.message);
-              } else if (state is SuccessRegisterState) {
-                AppSnackBars.successSnackBar(
-                  context.read<RegisterCubit>().restoredAccount
-                      ? 'errors.ACCOUNT_RESTORED'.tr()
-                      : 'auth.account_created'.tr(),
-                );
-                context.offAllNamed(Routes.registerSuccess);
-              } else if (context.read<RegisterCubit>().step == 4 &&
-                  state is ChangeProgressRegister) {
-                context.read<RegisterCubit>().createAccount();
-              }
-            },
-            builder: (context, state) {
-              if (state is LoadingRegisterState) {
-                return Center(child: CircularProgressIndicator());
-              }
-              return Column(
-                children: [
-                  RegisterStepsView(),
-                  Expanded(child: _buildRegisterSteps(context)),
+      resizeToAvoidBottomInset: true,
+      body: Container(
+        width: MediaQuery.sizeOf(context).width,
+        height: MediaQuery.sizeOf(context).height,
+        decoration: authMarketingDecoration(),
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: BlocConsumer<RegisterCubit, RegisterState>(
+              listener: (context, state) {
+                if (state is ErrorRegisterState) {
+                  AppSnackBars.errorSnackBar(state.message);
+                } else if (state is SuccessRegisterState) {
+                  AppSnackBars.successSnackBar(
+                    context.read<RegisterCubit>().restoredAccount
+                        ? 'errors.ACCOUNT_RESTORED'.tr()
+                        : 'auth.account_created'.tr(),
+                  );
+                  context.offAllNamed(Routes.registerSuccess);
+                } else if (context.read<RegisterCubit>().step == 4 &&
+                    state is ChangeProgressRegister) {
+                  context.read<RegisterCubit>().createAccount();
+                }
+              },
+              builder: (context, state) {
+                if (state is LoadingRegisterState) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Colors.white),
+                  );
+                }
 
-                  _buildRegisterButtons(context),
-                ],
-              );
-            },
+                final cubit = context.read<RegisterCubit>();
+                final showMarketingChrome =
+                    cubit.step == 1 && !cubit.showOTPView;
+
+                return Column(
+                  children: [
+                    if (!showMarketingChrome)
+                      RegisterStepsView(darkHero: true),
+                    if (showMarketingChrome) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ClicksLogo(height: 32, color: Colors.white),
+                      ),
+                      SizedBox(height: 24.h),
+                      const AuthLoginSignupTabs(loginActive: false),
+                      SizedBox(height: 16.h),
+                    ],
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: _buildRegisterSteps(context),
+                      ),
+                    ),
+                    SizedBox(height: 12.h),
+                    _buildRegisterButtons(context),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -84,13 +113,13 @@ class RegisterScreen extends StatelessWidget {
               }
             },
             width: double.infinity,
-            borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
+            borderColor: valid ? null : Colors.white38,
+            bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+            textColor: !valid ? Colors.white70 : Colors.white,
             margin: 0,
             fontWeight: FontWeight.w400,
             elevation: 0,
+            radius: 12.r,
           );
         } else {
           bool valid = context.read<RegisterCubit>().stepOneValid;
@@ -104,13 +133,13 @@ class RegisterScreen extends StatelessWidget {
               }
             },
             width: double.infinity,
-            borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
+            borderColor: valid ? null : Colors.white38,
+            bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+            textColor: !valid ? Colors.white70 : Colors.white,
             margin: 0,
             fontWeight: FontWeight.w400,
             elevation: 0,
+            radius: 12.r,
           );
         }
 
@@ -129,13 +158,13 @@ class RegisterScreen extends StatelessWidget {
             }
           },
           width: double.infinity,
-          borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
+          borderColor: valid ? null : Colors.white38,
+          bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+          textColor: !valid ? Colors.white70 : Colors.white,
           margin: 0,
           fontWeight: FontWeight.w400,
           elevation: 0,
+          radius: 12.r,
         );
       case 3:
         bool valid = context.read<RegisterCubit>().stepThreeValid;
@@ -154,31 +183,31 @@ class RegisterScreen extends StatelessWidget {
             }
           },
           width: double.infinity,
-          borderColor: valid ? null : Color.fromARGB(255, 215, 215, 215),
-
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
+          borderColor: valid ? null : Colors.white38,
+          bgColor: !valid ? Colors.transparent : ColorsManager.mainColor,
+          textColor: !valid ? Colors.white70 : Colors.white,
           margin: 0,
           fontWeight: FontWeight.w400,
           elevation: 0,
+          radius: 12.r,
         );
 
       default:
-        return SizedBox();
+        return const SizedBox();
     }
   }
 
   Widget _buildRegisterSteps(BuildContext context) {
     switch (context.read<RegisterCubit>().step) {
       case 1:
-        return RegisterStepOneView();
+        return const RegisterStepOneView();
       case 2:
-        return RegisterStepTwoView();
+        return const RegisterStepTwoView();
       case 3:
-        return RegisterStepThreeView();
+        return const RegisterStepThreeView();
 
       default:
-        return RegisterStepThreeView();
+        return const RegisterStepThreeView();
     }
   }
 }

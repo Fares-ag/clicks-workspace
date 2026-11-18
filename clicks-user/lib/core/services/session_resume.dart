@@ -214,11 +214,15 @@ class SessionResume {
         open(target.route);
         return;
       case Routes.findingTechnician:
+        final pending = liveJob as Map;
+        final loc = customerLatLng(pending, context);
         open(
           Routes.findingTechnician,
           arguments: FindingTechnicianArgs(
             jobId: target.jobId,
-            jobReference: (liveJob as Map)['job_reference']?.toString() ?? '',
+            jobReference: pending['job_reference']?.toString() ?? '',
+            latitude: loc?.$1,
+            longitude: loc?.$2,
           ),
         );
         return;

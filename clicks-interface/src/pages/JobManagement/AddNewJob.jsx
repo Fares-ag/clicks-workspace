@@ -21,6 +21,23 @@ import {
   matchesJobTypeExpertise,
 } from "../../constants/jobTypes";
 
+function vehicleFieldsFromPayload(vehicle) {
+  if (!vehicle) {
+    return {
+      vehicleMake: "",
+      vehicleModel: "",
+      vehicleYear: "",
+      licensePlate: "",
+    };
+  }
+  return {
+    vehicleMake: vehicle.make && vehicle.make !== "Unknown" ? vehicle.make : "",
+    vehicleModel: vehicle.model && vehicle.model !== "Unknown" ? vehicle.model : "",
+    vehicleYear: vehicle.year && vehicle.year !== "Unknown" ? String(vehicle.year) : "",
+    licensePlate: vehicle.plate && vehicle.plate !== "Unknown" ? vehicle.plate : "",
+  };
+}
+
 function AddNewJob() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,6 +138,8 @@ function AddNewJob() {
       ? "SOS — vehicle not provided by customer"
       : "";
 
+    const sosVehicle = sosData.skip_vehicle ? null : sosData.vehicle;
+
     setFormData((prev) => {
       const sosChanged = prev.sos_id !== sosData.sos_id;
       return {
@@ -132,10 +151,17 @@ function AddNewJob() {
           sosData.customer?.phone || "",
           prev.countryCode || DEFAULT_COUNTRY_CODE
         ),
+        ...(sosVehicle && (sosChanged || !prev.vehicleMake)
+          ? vehicleFieldsFromPayload(sosVehicle)
+          : {}),
         issue: sosChanged ? skipIssue : (prev.issue.trim() ? prev.issue : skipIssue),
         location: sosChanged
           ? sosData.location?.coordinates || ""
           : prev.location || sosData.location?.coordinates || "",
+        jobType:
+          sosChanged && sosData.service_type
+            ? sosData.service_type
+            : prev.jobType,
         source: prev.source || sosSource?._id || "",
         sos_id: sosData.sos_id,
       };
@@ -171,13 +197,7 @@ function AddNewJob() {
           serviceRequestData.customer?.phone || "",
           prev.countryCode || DEFAULT_COUNTRY_CODE
         ),
-        vehicleMake: vehicle.make && vehicle.make !== "Unknown" ? vehicle.make : "",
-        vehicleModel:
-          vehicle.model && vehicle.model !== "Unknown" ? vehicle.model : "",
-        vehicleYear:
-          vehicle.year && vehicle.year !== "Unknown" ? String(vehicle.year) : "",
-        licensePlate:
-          vehicle.plate && vehicle.plate !== "Unknown" ? vehicle.plate : "",
+        ...vehicleFieldsFromPayload(vehicle),
         issue: srChanged ? catalogIssue : (prev.issue.trim() ? prev.issue : catalogIssue),
         location: srChanged
           ? serviceRequestData.location?.coordinates || ""
@@ -542,9 +562,9 @@ function AddNewJob() {
                 <CustomSelect
                   value={formData.assignedTechnician}
                   onChange={(value) => setFormData(prev => ({ ...prev, assignedTechnician: value }))}
-                  options={availableTechnicians.map(tech => ({
+                  options={availableTechnicians.map((tech) => ({
                     value: tech._id,
-                    label: `${tech.firstName} ${tech.lastName}${tech.expertise?.length ? ` (${tech.expertise.join(', ')})` : ''}`
+                    label: `${tech.firstName} ${tech.lastName}${tech.currentStatus ? ` · ${tech.currentStatus}` : ""}`,
                   }))}
                   placeholder={formData.jobType ? "Select Technician" : "Select Job Type First"}
                   disabled={!formData.jobType}

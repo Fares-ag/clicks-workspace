@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/components/otp_resend_row.dart';
 import '../../../../../../core/components/phone_number_field.dart';
 import '../../../../../../core/helper/input_formatters.dart';
+import '../../../../../../core/components/auth/auth_screen_styles.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,45 +17,40 @@ class ForgetPasswordStepOneView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fieldBorder = authFieldBorder();
+    final hint = TextStyles.font16RegularBlack.copyWith(
+      color: Colors.black26,
+      fontWeight: FontWeight.normal,
+    );
+
     if (context.read<ForgetPasswordCubit>().showOTPView) {
       return SizedBox(
         width: MediaQuery.sizeOf(context).width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(height: 32.h),
             Text(
               'auth.enter_otp'.tr(),
-              style: TextStyles.font16RegularBlack.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-                fontSize: 20.sp,
-              ),
+              style: authHeroTitleStyle(),
             ),
             SizedBox(height: 8.h),
             Text(
               'auth.otp_sent_to'.tr(),
-              style: TextStyles.font16RegularBlack.copyWith(
-                color: Color(0xff797979),
-                fontSize: 15.sp,
-              ),
+              style: authHeroSubtitleStyle(),
             ),
             SizedBox(height: 4.h),
             Text(
               context.read<ForgetPasswordCubit>().phoneController.text,
-              style: TextStyles.font16RegularBlack.copyWith(
-                color: Color(0xff252525),
-                fontSize: 15.sp,
-              ),
+              style: authHeroBodyStyle(),
             ),
             SizedBox(height: 24.h),
-
-            CustomOTPField(),
+            const CustomOTPField(),
             SizedBox(height: 8.h),
 
             // A real countdown and a "Send again" that sends. This was a
             // fixed "55 seconds remaining" label over a text with no action.
             OtpResendRow(
+              onDark: true,
               onResend: () => context.read<ForgetPasswordCubit>().resendResetOtp(),
             ),
           ],
@@ -65,28 +61,23 @@ class ForgetPasswordStepOneView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 32.h),
         Text(
           'auth.forgot_your_password'.tr(),
-          style: TextStyles.font16RegularBlack.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-            fontSize: 20.sp,
-          ),
+          style: authHeroTitleStyle(),
         ),
         SizedBox(height: 8.h),
         Text(
           'auth.enter_phone_reset'.tr(),
-          style: TextStyles.font16RegularBlack.copyWith(
-            color: Color(0xff797979),
-            fontSize: 15.sp,
-          ),
+          style: authHeroSubtitleStyle(),
         ),
         SizedBox(height: 16.h),
-
         PhoneNumberField(
+          hintStyle: hint,
           isDefaultValidation: false,
           maxChar: 16,
+          backgroundColor: Colors.white,
+          enabledBorder: fieldBorder,
+          focusedBorder: fieldBorder,
           controller: context.read<ForgetPasswordCubit>().phoneController,
           dialCode: context.read<ForgetPasswordCubit>().dialCode,
           onChanged: (value) {
@@ -94,13 +85,12 @@ class ForgetPasswordStepOneView extends StatelessWidget {
           },
         ),
         SizedBox(height: 8.h),
-
         AnimatedCrossFade(
           firstChild: Text(
             "*${'errors.phone_invalid'.tr()}",
-            style: TextStyles.font14Regular.copyWith(color: Color(0xFFD92D20)),
+            style: TextStyles.font14Regular.copyWith(color: const Color(0xFFFFB4AB)),
           ),
-          secondChild: SizedBox(),
+          secondChild: const SizedBox(),
           crossFadeState:
               (context
                           .read<ForgetPasswordCubit>()
@@ -110,7 +100,7 @@ class ForgetPasswordStepOneView extends StatelessWidget {
                       !context.read<ForgetPasswordCubit>().stepOneValid)
                   ? CrossFadeState.showFirst
                   : CrossFadeState.showSecond,
-          duration: Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 300),
         ),
       ],
     );
@@ -125,14 +115,13 @@ class CustomOTPField extends StatelessWidget {
     final defaultPinTheme = PinTheme(
       width: 50.w,
       height: 54.h,
-      textStyle: TextStyle(
+      textStyle: const TextStyle(
         fontSize: 24,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF2C3E50),
+        color: Colors.white,
       ),
       decoration: BoxDecoration(
-        // color: Color(0xFFF8F9FA),
-        border: Border.all(color: Color(0xFF494949), width: 1),
+        border: Border.all(color: Colors.white, width: 1),
         borderRadius: BorderRadius.circular(8.r),
       ),
     );

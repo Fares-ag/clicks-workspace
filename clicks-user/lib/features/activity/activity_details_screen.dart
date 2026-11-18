@@ -33,7 +33,7 @@ class ActivityDetailsPage extends StatelessWidget {
 
   String? get _jobRef {
     final ref = (job.jobReference ?? '').trim();
-    return ref.isEmpty ? null : ref;
+    return ref.isEmpty ? null : ltrText(ref);
   }
 
   String get _shortJobId => _jobRef ?? 'job';
@@ -127,14 +127,6 @@ class ActivityDetailsPage extends StatelessWidget {
     var data = <String, dynamic>{};
 
     try {
-      final pdf = await DioHelper.getBytes(
-        url: EndPoints.jobReceiptDownload(job.id),
-      );
-      if (pdf.statusCode == 200 && pdf.data != null && pdf.data!.isNotEmpty) {
-        final header = String.fromCharCodes(pdf.data!.take(5));
-        if (header == '%PDF-') pdfBytes = pdf.data;
-      }
-
       final response = await DioHelper.getData(
         url: '/api/receipts/job/${job.id}',
       );
@@ -144,6 +136,23 @@ class ActivityDetailsPage extends StatelessWidget {
           data = Map<String, dynamic>.from(body['receipt'] as Map);
         } else {
           data = body;
+        }
+      }
+
+      Future<List<int>?> fetchPdf(String path) async {
+        final pdf = await DioHelper.getBytes(url: path);
+        if (pdf.statusCode == 200 && pdf.data != null && pdf.data!.isNotEmpty) {
+          final header = String.fromCharCodes(pdf.data!.take(5));
+          if (header == '%PDF-') return pdf.data;
+        }
+        return null;
+      }
+
+      pdfBytes = await fetchPdf(EndPoints.jobReceiptDownload(job.id));
+      if (pdfBytes == null) {
+        final receiptId = data['_id']?.toString();
+        if (receiptId != null && receiptId.isNotEmpty) {
+          pdfBytes = await fetchPdf(EndPoints.receiptDownload(receiptId));
         }
       }
     } catch (_) {

@@ -384,6 +384,8 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       arguments: FindingTechnicianArgs(
         jobId: widget.args.jobId,
         jobReference: jobReference,
+        latitude: _custLat,
+        longitude: _custLng,
       ),
     );
   }
