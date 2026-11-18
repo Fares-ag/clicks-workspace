@@ -14,6 +14,7 @@ const {
   FinanceUser,
 } = require("../../../clicks-shared/models");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const QATAR_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -136,6 +137,7 @@ async function getCashbox(req, res) {
 
     res.json({ totals, movements: movements.slice(0, LIST_LIMIT) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load the cash box", error: err.message });
   }
 }
@@ -174,6 +176,7 @@ async function createMovement(req, res) {
     });
     res.status(201).json({ movement: created.toObject(), totals: await cashTotals() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to record the cash movement", error: err.message });
   }
 }
@@ -191,6 +194,7 @@ async function voidMovement(req, res) {
     if (!updated) return res.status(404).json({ message: "Entry not found" });
     res.json({ movement: updated, totals: await cashTotals() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to remove the entry", error: err.message });
   }
 }

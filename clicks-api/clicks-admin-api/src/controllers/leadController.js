@@ -226,6 +226,7 @@ async function getLeadListStats(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch lead stats",
       error: err.message,

@@ -12,6 +12,7 @@ const {
 const { str } = require("../../../clicks-shared/utils/coerce");
 const { moneyForJobs, JOB_MONEY_FIELDS, SCAN_MAX_ROWS } = require("./financePortalController");
 const { cashTotals } = require("./financeCashboxController");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const QATAR_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -207,6 +208,7 @@ async function monthlyReport(req, res) {
       cancelled: { count: cancelled, fee_due: cancelFeeDue },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to build the monthly report", error: err.message });
   }
 }

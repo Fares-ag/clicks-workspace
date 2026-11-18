@@ -185,7 +185,7 @@ describe("Clicks receipt PDF", () => {
     expect(pdf.status).toBe(200);
     expect(pdf.headers["content-type"]).toMatch(/pdf/);
     expect(pdf.body.toString("utf8", 0, 5)).toBe("%PDF-");
-    expect(pdf.body.toString("latin1")).toMatch(/Sanadcom/);
+    expect(pdf.body.toString("latin1")).toMatch(/Sanad RSA/);
     expect(pdf.body.toString("latin1")).toMatch(/QTree LLC/);
     expect(pdf.body.toString("latin1")).toMatch(/Customer/);
 

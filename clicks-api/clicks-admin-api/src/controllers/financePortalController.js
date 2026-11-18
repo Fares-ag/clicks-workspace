@@ -988,6 +988,7 @@ async function jobsSummary(req, res) {
       flags: flagCounts,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to summarise jobs", error: err.message });
   }
 }
@@ -1025,6 +1026,7 @@ async function jobNeighbours(req, res) {
       pending_left: rows.filter((row) => isPending(row) && String(row._id) !== String(id)).length,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to find neighbouring jobs", error: err.message });
   }
 }
@@ -1875,6 +1877,7 @@ async function flagJobIssue(req, res) {
       openIssues: job.finance_open_issues,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to flag issue", error: err.message });
   }
 }
@@ -1920,6 +1923,7 @@ async function clearJobIssue(req, res) {
       openIssues: job.finance_open_issues,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to clear issue", error: err.message });
   }
 }

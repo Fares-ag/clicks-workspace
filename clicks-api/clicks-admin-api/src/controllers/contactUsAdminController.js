@@ -141,6 +141,7 @@ async function createPublicContact(req, res) {
     });
   } catch (err) {
     console.error("createPublicContact failed:", err.message);
+    captureHandledError(err, req);
     return res.status(500).json({ error: "Failed to send message" });
   }
 }

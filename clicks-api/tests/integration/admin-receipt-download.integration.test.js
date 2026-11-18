@@ -41,7 +41,7 @@ describe("Admin receipt download", () => {
     expect(pdf.headers["content-type"]).toMatch(/pdf/);
     expect(pdf.headers["content-disposition"]).toMatch(/sanadcom-receipt-CLK-26-0147\.pdf/);
     expect(pdf.body.toString("utf8", 0, 5)).toBe("%PDF-");
-    expect(pdf.body.toString("latin1")).toMatch(/Sanadcom/);
+    expect(pdf.body.toString("latin1")).toMatch(/Sanad RSA/);
     expect(pdf.body.toString("latin1")).toMatch(/1150\.00/);
     // The PDF prints the payment state in capitals ("UNPAID | ...").
     expect(pdf.body.toString("latin1")).toMatch(/UNPAID/);

@@ -685,6 +685,7 @@ async function getTechnicianCashSummary(req, res) {
       ),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load the technician's cash summary", error: err.message });
   }
 }
