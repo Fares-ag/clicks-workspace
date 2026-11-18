@@ -17,11 +17,34 @@ class UpcomingBookingCard extends StatelessWidget {
 
   const UpcomingBookingCard({super.key, required this.session});
 
+  /// Every upcoming booking, soonest first as the server sends them. Only
+  /// the first used to be shown, so a second booking could not be opened or
+  /// cancelled from the app.
+  static List<Map<String, dynamic>> bookingsOf(Map<String, dynamic> session) {
+    final all = session['upcoming_bookings'];
+    if (all is List) {
+      final list = all
+          .whereType<Map>()
+          .map((b) => Map<String, dynamic>.from(b))
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
+    final first = session['upcoming_booking'];
+    return first is Map ? [Map<String, dynamic>.from(first)] : const [];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final raw = session['upcoming_booking'];
-    if (raw is! Map) return const SizedBox.shrink();
-    final booking = Map<String, dynamic>.from(raw);
+    final bookings = bookingsOf(session);
+    if (bookings.isEmpty) return const SizedBox.shrink();
+    if (bookings.length == 1) return _card(context, bookings.first);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final b in bookings) _card(context, b)],
+    );
+  }
+
+  Widget _card(BuildContext context, Map<String, dynamic> booking) {
     final when = DateTime.tryParse(booking['scheduled_for']?.toString() ?? '')
         ?.toLocal();
     final service = serviceTypeLabel(

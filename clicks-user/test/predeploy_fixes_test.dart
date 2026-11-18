@@ -1,9 +1,13 @@
 import 'package:clicks_user/core/components/app_button.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
+import 'package:clicks_user/features/auth/register/ui/cubit/register_cubit.dart';
+import 'package:clicks_user/features/auth/register/ui/view/register_screen.dart';
 import 'package:clicks_user/features/home/job_price.dart';
+import 'package:clicks_user/features/home/upcoming_booking_card.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,6 +64,77 @@ void main() {
       await cubit.close();
       expect(states, hasLength(2));
       expect(cubit.selectedCar?.sId, 'b');
+    });
+  });
+
+  group('upcoming bookings on Home', () {
+    test('every booking gets a card, not only the nearest', () {
+      final session = {
+        'upcoming_booking': {'_id': 'a'},
+        'upcoming_bookings': [
+          {'_id': 'a'},
+          {'_id': 'b'},
+        ],
+      };
+      expect(
+        UpcomingBookingCard.bookingsOf(session).map((b) => b['_id']),
+        ['a', 'b'],
+      );
+    });
+
+    test('an older server that sends only the first still shows it', () {
+      expect(
+        UpcomingBookingCard.bookingsOf({
+          'upcoming_booking': {'_id': 'a'},
+        }).single['_id'],
+        'a',
+      );
+      expect(UpcomingBookingCard.bookingsOf({}), isEmpty);
+    });
+  });
+
+  group('phone Back button in sign-up', () {
+    testWidgets('goes one step back and keeps the screen', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final cubit = RegisterCubit()..changeStep(3);
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder: (_, __) => BlocProvider.value(
+            value: cubit,
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RegisterScreen(),
+                      ),
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterScreen), findsOneWidget);
+
+      // The system Back button.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RegisterScreen), findsOneWidget,
+          reason: 'Back used to close sign-up and drop what was entered');
+      expect(cubit.step, 2);
     });
   });
 
