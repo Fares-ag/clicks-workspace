@@ -54,10 +54,19 @@ final _safeArea = Platform.environment['SHOT_SAFE_AREA'] == '1';
 Future<void> _loadFonts() async {
   final fontPath =
       Platform.environment['SHOT_FONT'] ?? r'C:\Windows\Fonts\arial.ttf';
-  final text = File(fontPath).readAsBytesSync();
+  // SHOT_FONTS: several files of one family (its weights), comma-separated,
+  // so bold text is drawn bold. It wins over SHOT_FONT.
+  final fontPaths = (Platform.environment['SHOT_FONTS'] ?? fontPath)
+      .split(',')
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
   for (final family in ['HelveticaNeue', 'Roboto', 'Arial']) {
-    final loader = FontLoader(family)
-      ..addFont(Future.value(ByteData.view(text.buffer)));
+    final loader = FontLoader(family);
+    for (final path in fontPaths) {
+      final bytes = File(path).readAsBytesSync();
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+    }
     await loader.load();
   }
   final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
