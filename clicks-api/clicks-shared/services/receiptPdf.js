@@ -9,7 +9,7 @@ const BRAND = {
   legal: "QTree LLC (QFC No. 03245)",
   country: "State of Qatar",
   city: "Doha",
-  support: "7091 9191",
+  support: "7009 0118",
 };
 
 const LOGO = {

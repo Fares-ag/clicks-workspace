@@ -42,7 +42,7 @@ test("builds a Sanad RSA-branded PDF receipt", async () => {
   assert.match(text, /QTree LLC/);
   assert.match(text, /QA-100/);
   assert.match(text, /150\.00/);
-  assert.match(text, /7091 9191/);
+  assert.match(text, /7009 0118/);
   assert.match(text, /PAID/);
   assert.match(text, /West Bay, Doha/);
   assert.match(text, /TOTAL/);

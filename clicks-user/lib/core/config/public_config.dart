@@ -16,9 +16,9 @@ class PublicConfig {
   static const String endpoint = '/api/config/public';
 
   /// Fallback when the server has no SUPPORT_PHONE yet (or is unreachable
-  /// on first launch). Chosen from the Clicks-branded receipt PDF
-  /// ("7091 9191") — confirm with ops before launch.
-  static const String fallbackSupportPhone = '+97470919191';
+  /// on first launch). The support number for all of Sanad, 7009 0118
+  /// (given by the owner on 19 Nov 2026); the receipt PDF prints the same.
+  static const String fallbackSupportPhone = '+97470090118';
 
   static const String _supportPhoneCacheKey = 'public_config_support_phone';
 
