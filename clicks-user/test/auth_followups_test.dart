@@ -10,6 +10,7 @@ import 'package:clicks_user/features/auth/forget_password/ui/cubit/forget_passwo
 import 'package:clicks_user/features/auth/forget_password/ui/view/widgets/forget_password_step_one_view.dart';
 import 'package:clicks_user/features/auth/forget_password/ui/view/widgets/forget_password_steps_view.dart';
 import 'package:clicks_user/features/auth/register/ui/cubit/register_cubit.dart';
+import 'package:clicks_user/features/auth/register/ui/view/widgets/register_step_one_view.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -183,6 +184,104 @@ void main() {
         ..body = {};
       expect(await cubit.sendOtpToPhone(), isTrue);
       expect(server.requests, hasLength(2));
+    });
+  });
+
+  group('sign-up with a number that already has an account', () {
+    late RegisterCubit cubit;
+    late _FakeServer server;
+
+    setUp(() {
+      server = _serve()
+        ..status = 409
+        ..body = {
+          'code': 'PHONE_ALREADY_REGISTERED',
+          'error': 'This phone number is already registered',
+        };
+      cubit = RegisterCubit()..phoneController.text = '55512345';
+    });
+
+    tearDown(() => cubit.close());
+
+    test('stays on the phone number and says so, without an error flash', () async {
+      final states = <RegisterState>[];
+      final sub = cubit.stream.listen(states.add);
+      expect(await cubit.sendOtpToPhone(), isFalse);
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+
+      expect(cubit.accountExists, isTrue);
+      expect(cubit.showOTPView, isFalse, reason: 'no code boxes: no code was sent');
+      expect(states.whereType<ErrorRegisterState>(), isEmpty);
+    });
+
+    test('is forgotten as soon as the number is changed', () async {
+      await cubit.sendOtpToPhone();
+      cubit.phoneController.text = '55500000';
+      expect(cubit.accountExists, isFalse);
+      cubit.phoneController.text = '55512345';
+      expect(cubit.accountExists, isTrue);
+    });
+
+    test('an older server that answers "sent" still shows the code boxes', () async {
+      server
+        ..status = 200
+        ..body = {'message': 'OTP sent'};
+      expect(await cubit.sendOtpToPhone(), isTrue);
+      expect(cubit.accountExists, isFalse);
+      expect(cubit.showOTPView, isTrue);
+    });
+
+    testWidgets('the phone step shows the notice with Sign in and Reset password', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder: (_, __) => BlocProvider.value(
+            value: cubit,
+            child: const MaterialApp(
+              home: Scaffold(
+                backgroundColor: Colors.black,
+                body: SingleChildScrollView(child: RegisterStepOneView()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('auth.number_has_account'), findsNothing);
+
+      await tester.runAsync(() => cubit.sendOtpToPhone());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // No translations are loaded in tests, so the keys are what is shown.
+      expect(find.text('auth.number_has_account'), findsOneWidget);
+      expect(find.text('auth.sign_in'), findsOneWidget);
+      expect(find.text('auth.reset_password'), findsOneWidget);
+    });
+  });
+
+  group('forgot password opened from that notice', () {
+    test('starts with the number typed in sign-up', () {
+      final cubit = ForgetPasswordCubit()
+        ..prefill({'phone': '55512345', 'dialCode': '+974'});
+      addTearDown(cubit.close);
+      expect(cubit.phoneController.text, '55512345');
+      expect(cubit.fullPhone, '+97455512345');
+      expect(cubit.stepOneValid, isTrue, reason: 'Next is ready');
+    });
+
+    test('opened the usual way starts empty', () {
+      for (final args in [null, 'x', <String, String>{}, {'phone': '  '}]) {
+        final cubit = ForgetPasswordCubit()..prefill(args);
+        expect(cubit.phoneController.text, isEmpty);
+        expect(cubit.stepOneValid, isFalse);
+        cubit.close();
+      }
     });
   });
 

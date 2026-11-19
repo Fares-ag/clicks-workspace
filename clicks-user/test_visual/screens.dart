@@ -1,5 +1,9 @@
 // The screens rendered by arabic_screens_test.dart, built the way the router
 // builds them, with representative data.
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/components/app_button.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/features/activity/activity_details_screen.dart';
@@ -182,6 +186,33 @@ Future<void> Function(WidgetTester) _sheet(
       open(context);
       await tester.pump(const Duration(milliseconds: 500));
     };
+
+/// The server's answer to sign-up for a number that has an account.
+class _AlreadyRegistered implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (!options.path.contains('otp/send')) {
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'no network in the screenshot harness',
+      );
+    }
+    return ResponseBody.fromString(
+      '{"code":"PHONE_ALREADY_REGISTERED","error":"This phone number is already registered"}',
+      409,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 final List<ShotScreen> screens = [
   ShotScreen('welcome', (_) => WelcomeScreen()),
@@ -492,6 +523,26 @@ final List<ShotScreen> screens = [
   ),
   ShotScreen('terms', (_) => const TermsAndConditionsScreen()),
   ShotScreen('privacy_policy', (_) => const PrivacyPolicyScreen()),
+  // Sign-up with a number that already has an account.
+  ShotScreen(
+    'register_exists',
+    (_) => BlocProvider(create: (_) => RegisterCubit(), child: RegisterScreen()),
+    after: (tester) async {
+      final cubit =
+          tester.element(find.byType(RegisterScreen)).read<RegisterCubit>();
+      cubit.phoneController.text = '55512345';
+      cubit.validateStepOne();
+      // The harness has no network client; this one answers sign-up's code
+      // request and fails everything else, as having none does.
+      DioHelper.dio = Dio(BaseOptions(
+        baseUrl: 'https://example.invalid',
+        validateStatus: (s) => s != null && s < 600,
+      ))
+        ..httpClientAdapter = _AlreadyRegistered();
+      await tester.runAsync(() => cubit.sendOtpToPhone());
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
   // The later steps of both flows: text runs further down the photo there.
   ShotScreen(
     'register_email',

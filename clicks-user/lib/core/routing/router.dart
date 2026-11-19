@@ -80,7 +80,8 @@ class AppRouter {
       case Routes.forgetPassword:
         return page(
           BlocProvider(
-            create: (context) => ForgetPasswordCubit(),
+            create: (context) =>
+                ForgetPasswordCubit()..prefill(settings.arguments),
             child: ForgetPasswordScreen(),
           ),
         );

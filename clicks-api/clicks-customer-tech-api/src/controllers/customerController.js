@@ -704,18 +704,28 @@ const sendRegisterOTP = async (req, res) => {
     if (!phone_number) {
       return fail(res, 400, "PHONE_REQUIRED", "phone_number is required");
     }
+    const existing = await findCustomerByPhone(Customer, phone_number);
+    // A live account is told so, plainly. This used to answer "OTP sent" and
+    // send nothing, to keep the roster private; the customer then waited for
+    // an SMS that was never coming (owner's decision, 19 Nov 2026). Checked
+    // before the send is reserved: nothing is sent, so nothing counts toward
+    // the number's hourly codes, and "Forgot password" still works right
+    // after. Probing stays capped per IP by otpLimiter on the route.
+    // A DELETED account does get a code: that is the restore path.
+    if (existing && !existing.deleted_at) {
+      return fail(
+        res,
+        409,
+        "PHONE_ALREADY_REGISTERED",
+        "This phone number is already registered"
+      );
+    }
     const reservation = await reserveOtpSend(phone_number, {
       purpose: "registration",
       ip: req.ip,
     });
     if (!reservation.ok) {
       return fail(res, reservation.status, reservation.code, reservation.error);
-    }
-    const existing = await findCustomerByPhone(Customer, phone_number);
-    // Same answer for a live account (no SMS) so the roster stays private.
-    // A DELETED account does get a code: that is the restore path.
-    if (existing && !existing.deleted_at) {
-      return res.json({ message: "OTP sent" });
     }
     const otp = generateOtp();
     await OTPVerification.deleteMany({

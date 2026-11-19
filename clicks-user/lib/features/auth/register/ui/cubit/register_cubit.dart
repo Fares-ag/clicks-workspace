@@ -54,6 +54,15 @@ class RegisterCubit extends Cubit<RegisterState> {
   /// Country picked beside the phone field.
   final dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
 
+  /// The number the server said already has an account.
+  String? _accountExistsFor;
+
+  /// True while the number on screen is one that already has an account:
+  /// the phone step then says so and offers Sign in and Reset password.
+  /// Typing a different number clears it.
+  bool get accountExists =>
+      _accountExistsFor != null && _accountExistsFor == _normalizedPhone();
+
   String _normalizedPhone() => composePhone(phoneController.text, dialCode.value);
 
   void validateStepOne() {
@@ -116,6 +125,10 @@ class RegisterCubit extends Cubit<RegisterState> {
         showOTPView = true;
         emit(ShowOTPViewRegisterSteps(true));
         return true;
+      } else if (DioHelper.errorCode(response) == 'PHONE_ALREADY_REGISTERED') {
+        // Not an error to flash and forget: the phone step shows it, with
+        // what to do next, for as long as this number is on screen.
+        _accountExistsFor = phone;
       } else if (response.statusCode == 429 &&
           DioHelper.errorCode(response) == null) {
         otpError = 'auth.too_many_otp_attempts'.tr();

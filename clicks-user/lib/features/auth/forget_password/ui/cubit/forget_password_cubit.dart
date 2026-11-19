@@ -49,6 +49,19 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
 
   String get _phone => composePhone(phoneController.text, dialCode.value);
 
+  /// Opened from sign-up with a number that already has an account: start
+  /// with that number so it is not typed twice. [args] is the route's
+  /// map of 'phone' and 'dialCode'; anything else is ignored.
+  void prefill(Object? args) {
+    if (args is! Map) return;
+    final phone = args['phone'];
+    final code = args['dialCode'];
+    if (phone is! String || phone.trim().isEmpty) return;
+    if (code is String && code.isNotEmpty) dialCode.value = code;
+    phoneController.text = phone.trim();
+    stepOneValid = isValidPhone(_phone);
+  }
+
   /// The number the code is sent to, with its country code.
   String get fullPhone => _phone;
 

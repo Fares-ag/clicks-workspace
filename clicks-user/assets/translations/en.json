@@ -113,6 +113,8 @@
     "choose_country": "Choose your country",
     "no_code_existing_account": "No code? If this number already has an account, sign in or reset your password instead.",
     "go_to_sign_in": "Go to sign in",
+    "number_has_account": "This number already has an account.",
+    "number_has_account_body": "Sign in with it, or reset your password if you have forgotten it.",
     "search_country": "Search country or code",
     "enter_email_title": "Please Enter Your Email",
     "email_address": "email address",

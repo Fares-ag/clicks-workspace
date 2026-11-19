@@ -271,6 +271,44 @@ describe("OTP send caps and country allowlist (WS-F 2, scenario 11)", () => {
     expect(sendSMS).toHaveBeenCalledTimes(3);
   });
 
+  test("a number that already has an account is told so, and no SMS is sent", async () => {
+    const phone = "+97455500210";
+    await seedCustomer({ phone_number: phone });
+
+    const res = await request(techApp).post("/api/customers/otp/send").send({ phone_number: phone });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("PHONE_ALREADY_REGISTERED");
+    expect(sendSMS).not.toHaveBeenCalled();
+    expect(await OTPVerification.countDocuments({ phone, purpose: "registration" })).toBe(0);
+
+    // Same answer for the local way of writing the number.
+    const local = await request(techApp).post("/api/customers/otp/send").send({ phone_number: "55500210" });
+    expect(local.status).toBe(409);
+    expect(local.body.code).toBe("PHONE_ALREADY_REGISTERED");
+  });
+
+  test("being told so does not use up the number's codes: forgot password still sends", async () => {
+    const phone = "+97455500211";
+    await seedCustomer({ phone_number: phone });
+    for (let i = 0; i < 5; i += 1) {
+      const res = await request(techApp).post("/api/customers/otp/send").send({ phone_number: phone });
+      expect(res.status).toBe(409);
+    }
+    expect(await OtpSendLog.countDocuments({ phone })).toBe(0);
+
+    const reset = await request(techApp).post("/api/customers/forgot-password").send({ phone_number: phone });
+    expect(reset.status).toBe(200);
+    expect(sendSMS).toHaveBeenCalledTimes(1);
+  });
+
+  test("a deleted account still gets a sign-up code (the restore path)", async () => {
+    const phone = "+97455500212";
+    await seedCustomer({ phone_number: phone, deleted_at: new Date() });
+    const res = await request(techApp).post("/api/customers/otp/send").send({ phone_number: phone });
+    expect(res.status).toBe(200);
+    expect(sendSMS).toHaveBeenCalledTimes(1);
+  });
+
   test("forgot-password shares the per-phone cap", async () => {
     const phone = "+97455500202";
     await seedCustomer({ phone_number: phone });

@@ -1,12 +1,14 @@
 import 'package:clicks_user/core/components/ltr.dart';
 import 'dart:ui' as ui;
 
+import '../../../../../../core/components/app_button.dart';
 import '../../../../../../core/components/otp_resend_row.dart';
 import '../../../../../../core/helper/input_formatters.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/components/phone_number_field.dart';
 import '../../../../../../core/components/auth/auth_screen_styles.dart';
 import '../../../../../../core/routing/routes.dart';
+import '../../../../../../core/theme/colors_manager.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import '../../../../../../features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:flutter/material.dart';
@@ -69,7 +71,99 @@ class RegisterStepOneView extends StatelessWidget {
                   : CrossFadeState.showSecond,
           duration: const Duration(milliseconds: 300),
         ),
+        if (context.read<RegisterCubit>().accountExists) ...[
+          SizedBox(height: 12.h),
+          const _AccountExistsNotice(),
+        ],
       ],
+    );
+  }
+}
+
+/// "This number already has an account", with the two ways forward.
+///
+/// The server used to answer "code sent" for such a number and send
+/// nothing, and the customer waited for an SMS that never came.
+class _AccountExistsNotice extends StatelessWidget {
+  const _AccountExistsNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<RegisterCubit>();
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: Colors.white38),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'auth.number_has_account'.tr(),
+            style: authHeroBodyStyle().copyWith(fontWeight: FontWeight.bold),
+          ),
+          SizedBox(height: 4.h),
+          Text(
+            'auth.number_has_account_body'.tr(),
+            style: TextStyles.font14Regular.copyWith(color: Colors.white),
+          ),
+          SizedBox(height: 12.h),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'auth.sign_in'.tr(),
+                  onPressed: () {
+                    final nav = Navigator.of(context);
+                    // Sign-up is normally opened from sign-in: go back to it.
+                    if (nav.canPop()) {
+                      nav.pop();
+                    } else {
+                      nav.pushReplacementNamed(Routes.login);
+                    }
+                  },
+                  width: double.infinity,
+                  height: 44.h,
+                  margin: 0,
+                  radius: 12.r,
+                  elevation: 0,
+                  bgColor: ColorsManager.mainColor,
+                  textColor: Colors.white,
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: AppButton(
+                  label: 'auth.reset_password'.tr(),
+                  onPressed: () => Navigator.of(context).pushReplacementNamed(
+                    Routes.forgetPassword,
+                    // The number just typed, so it is not typed again.
+                    arguments: {
+                      'phone': cubit.phoneController.text,
+                      'dialCode': cubit.dialCode.value,
+                    },
+                  ),
+                  width: double.infinity,
+                  height: 44.h,
+                  margin: 0,
+                  radius: 12.r,
+                  elevation: 0,
+                  bgColor: Colors.transparent,
+                  borderColor: Colors.white,
+                  textColor: Colors.white,
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -166,10 +260,10 @@ class _OTPView extends StatelessWidget {
             onResend: () => cubit.sendOtpToPhone(resend: true),
           ),
           SizedBox(height: 20.h),
-          // A number that already has an account is sent no code: the server
-          // answers the same either way, so nobody can use sign-up to find
-          // out who is a customer. Without this line that customer waited
-          // for an SMS that was never coming.
+          // For a server from before 19 Nov 2026, which answers "code sent"
+          // for a number that already has an account and sends nothing. The
+          // current server says so on the phone step instead; this line can
+          // go once every server is on that version.
           Text(
             'auth.no_code_existing_account'.tr(),
             style: TextStyles.font14Regular.copyWith(color: Colors.white70),
