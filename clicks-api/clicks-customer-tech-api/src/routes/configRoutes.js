@@ -20,6 +20,7 @@ const {
   getSupportPhone,
   getServiceBooking,
 } = require("../../../clicks-shared/services/opsSettings");
+const { bookingPhotosEnabled } = require("../../../clicks-shared/services/serviceBooking");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** Admin ops setting first, then env SUPPORT_PHONE (see opsSettings). */
@@ -79,6 +80,8 @@ async function buildPublicConfig() {
     service_booking: {
       services: booking.services,
       slot_capacity: booking.slot_capacity,
+      // The app offers "Add a photo" only when this is true.
+      photos: bookingPhotosEnabled(),
     },
     phone_countries: phoneCountriesPayload(policy),
     // Older app builds: "+" means any country.

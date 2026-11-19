@@ -167,7 +167,41 @@ describe("where, and what the customer told us", () => {
     expect(row.note).toContain("Tire size");
   });
 
+  test("photos are off until BOOKING_PHOTOS_ENABLED is set, and the app is told", async () => {
+    const before = process.env.BOOKING_PHOTOS_ENABLED;
+    delete process.env.BOOKING_PHOTOS_ENABLED;
+    try {
+      const { auth } = await newCustomer();
+      const res = await book(auth, scheduled());
+      const id = res.body.service_request.id;
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64"
+      );
+      const refused = await request(techApp)
+        .post(`/api/service-requests/${id}/photos`)
+        .set(auth)
+        .attach("photo", png, { filename: "tire.png", contentType: "image/png" });
+      expect(refused.status).toBe(403);
+      expect(refused.body.code).toBe("PHOTOS_DISABLED");
+
+      const off = await request(techApp).get("/api/config/public");
+      expect(off.body.service_booking.photos).toBe(false);
+
+      process.env.BOOKING_PHOTOS_ENABLED = "true";
+      const on = await request(techApp).get("/api/config/public");
+      expect(on.body.service_booking.photos).toBe(true);
+
+      const one = await request(adminApp).get(`/api/service-requests/${id}`).set(admin());
+      expect(one.body.request.photos).toHaveLength(0);
+    } finally {
+      if (before === undefined) delete process.env.BOOKING_PHOTOS_ENABLED;
+      else process.env.BOOKING_PHOTOS_ENABLED = before;
+    }
+  });
+
   test("photos: up to four, only by the customer who booked", async () => {
+    process.env.BOOKING_PHOTOS_ENABLED = "true";
     const { auth } = await newCustomer();
     const other = await newCustomer();
     const res = await book(auth, scheduled());
@@ -197,6 +231,7 @@ describe("where, and what the customer told us", () => {
     expect(list.body.requests[0].photos).toBeUndefined();
     const one = await request(adminApp).get(`/api/service-requests/${id}`).set(admin());
     expect(one.body.request.photos).toHaveLength(4);
+    delete process.env.BOOKING_PHOTOS_ENABLED;
   });
 });
 

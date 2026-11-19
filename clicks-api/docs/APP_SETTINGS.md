@@ -61,6 +61,8 @@ The reminder and the alert are sent by a sweeper in the customer/technician API 
 
 Defaults: every service on; Full Service and Car Tinting by booked time only. Older builds of the app still offer "now" for those two and are refused with `SERVICE_SCHEDULE_ONLY`; tick "Can be asked for now" for them if that matters before customers update.
 
-A booking also carries the address the app showed (`location_label`), a customer note and up to four photos. Photos go through the same blob storage as technician documents; without it they are kept inline and anything larger than about 450 KB is refused. Customers can move a booking (`POST /api/service-requests/:id/reschedule`) until a job exists; staff can decline one (`POST /api/service-requests/:id/decline` on the admin API), which tells the customer.
+A booking also carries the address the app showed (`location_label`) and a customer note.
+
+**Photos on a booking are off** (decision, 19 Nov 2026) until `BOOKING_PHOTOS_ENABLED=true` is set on the customer/technician API. While off, the app does not offer "Add a photo" (`service_booking.photos` in the public config is false) and the upload route answers `PHOTOS_DISABLED`. The reason: production has no blob storage configured, so photos would be kept inside the database and anything larger than about 450 KB refused. Set up the storage that technician documents use (`AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_STORAGE_ACCOUNT_KEY`, `AZURE_BLOB_CONTAINER`) first, then switch photos on; a booking then takes up to four. Customers can move a booking (`POST /api/service-requests/:id/reschedule`) until a job exists; staff can decline one (`POST /api/service-requests/:id/decline` on the admin API), which tells the customer.
 
 Code: `clicks-shared/services/serviceBooking.js` (rules and slots), `serviceBookingSweeper.js`, the two `serviceRequestController.js` files. Tests: `tests/integration/service-booking-upgrade.integration.test.js`.

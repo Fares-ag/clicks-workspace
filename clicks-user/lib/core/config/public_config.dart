@@ -67,6 +67,10 @@ class PublicConfig {
   /// not ask which times are full.
   static int slotCapacity = 0;
 
+  /// Whether a customer may attach photos to a booking. Off until the
+  /// server says so: it needs file storage that production does not have yet.
+  static bool bookingPhotos = false;
+
   /// False when an admin switched the service off.
   static bool serviceEnabled(String serviceType) =>
       _serviceRules[serviceType]?.enabled ?? true;
@@ -95,12 +99,14 @@ class PublicConfig {
     if (rules.isNotEmpty) _serviceRules = rules;
     final capacity = raw['slot_capacity'];
     slotCapacity = capacity is num ? capacity.toInt() : 0;
+    bookingPhotos = raw['photos'] == true;
   }
 
   /// Back to "nothing heard from the server" (tests).
   static void resetServiceBookingForTests() {
     _serviceRules = const {};
     slotCapacity = 0;
+    bookingPhotos = false;
   }
 
   static const String _dialCodeCacheKey = 'last_phone_dial_code';

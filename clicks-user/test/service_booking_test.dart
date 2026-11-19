@@ -130,7 +130,7 @@ void main() {
   });
 
   group('the booking sheet', () {
-    testWidgets('offers now or a time, the place, a note and photos',
+    testWidgets('offers now or a time, the place and a note; no photos yet',
         (tester) async {
       await _phone(tester);
       await tester.pumpWidget(_opener('Battery Change'));
@@ -142,8 +142,26 @@ void main() {
       expect(find.text('services.location_current'), findsOneWidget);
       expect(find.text('Street 840, Al Waab'), findsOneWidget);
       expect(find.text('services.note_label'), findsOneWidget);
-      expect(find.text('services.photo_add'), findsOneWidget);
+      expect(find.text('services.photo_add'), findsNothing);
       expect(find.text('services.confirm_and_request'), findsOneWidget);
+    });
+
+    testWidgets('offers photos once the server switches them on',
+        (tester) async {
+      await _phone(tester);
+      PublicConfig.applyServiceBooking({'photos': true});
+      await tester.pumpWidget(_opener('Battery Change'));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('services.photo_add'), findsOneWidget);
+    });
+
+    test('an older server, or one that says nothing, means no photos', () {
+      PublicConfig.applyServiceBooking({'slot_capacity': 2});
+      expect(PublicConfig.bookingPhotos, isFalse);
+      PublicConfig.applyServiceBooking({'photos': 'true'});
+      expect(PublicConfig.bookingPhotos, isFalse);
     });
 
     testWidgets('a service booked by time only has no "now"', (tester) async {

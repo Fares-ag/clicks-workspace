@@ -540,12 +540,15 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
           maxLength: 500,
           lines: 3,
         ),
-        SizedBox(height: 12.h),
-        _PhotoRow(
-          photos: _photos,
-          onAdd: _photos.length >= maxBookingPhotos ? null : _addPhoto,
-          onRemove: (path) => setState(() => _photos.remove(path)),
-        ),
+        // Only when the server accepts photos (off for now).
+        if (PublicConfig.bookingPhotos) ...[
+          SizedBox(height: 12.h),
+          _PhotoRow(
+            photos: _photos,
+            onAdd: _photos.length >= maxBookingPhotos ? null : _addPhoto,
+            onRemove: (path) => setState(() => _photos.remove(path)),
+          ),
+        ],
       ],
     );
   }

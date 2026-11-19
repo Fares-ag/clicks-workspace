@@ -14,6 +14,7 @@ const {
   fullSlotsForDay,
   cleanText,
   OPEN_STATUSES,
+  bookingPhotosEnabled,
 } = require("../../../clicks-shared/services/serviceBooking");
 const Lead = require("../../../clicks-shared/models/Lead");
 
@@ -565,9 +566,16 @@ async function rescheduleServiceRequest(req, res) {
 /**
  * POST /api/service-requests/:id/photos  (multipart, field "photo")
  * One photo per call, up to MAX_PHOTOS on a booking that is still open.
+ * Refused while BOOKING_PHOTOS_ENABLED is not "true".
  */
 async function addServiceRequestPhoto(req, res) {
   try {
+    if (!bookingPhotosEnabled()) {
+      return res.status(403).json({
+        error: "Photos are not available yet",
+        code: "PHOTOS_DISABLED",
+      });
+    }
     const customer_id = String(req.user.id);
     const { id } = req.params;
     const doc = await ServiceRequest.findById(id).select("customer_id status photos");

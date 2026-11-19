@@ -121,8 +121,19 @@ function formatQatarWhen(date, locale = "en-GB") {
   }
 }
 
+/**
+ * Customers may attach photos to a booking only when BOOKING_PHOTOS_ENABLED
+ * is "true". Off by default (decision, 19 Nov 2026): production has no file
+ * storage yet, so photos would be kept inside the database and most phone
+ * photos refused for their size. Switch on once storage is configured.
+ */
+function bookingPhotosEnabled() {
+  return String(process.env.BOOKING_PHOTOS_ENABLED || "").trim().toLowerCase() === "true";
+}
+
 module.exports = {
   OPEN_STATUSES,
+  bookingPhotosEnabled,
   bookingRuleError,
   cleanText,
   resolveBookableService,
