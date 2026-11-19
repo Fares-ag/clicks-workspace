@@ -8,7 +8,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../core/api/auth_session.dart';
 import '../../core/config/public_config.dart';
-import '../../core/components/clicks_logo.dart';
+import '../../core/helper/assets_manager.dart';
 import '../../core/helper/extensions.dart';
 import '../../core/services/fcm_notification_service.dart';
 import '../../core/sos_services/customer_socket_service.dart';
@@ -171,56 +171,85 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The logo sits exactly where, and at the size, Android's own start
+    // screen draws it (res/drawable/launch_background.xml, 134 dp, the middle
+    // of the whole screen), so the app appears to open in one piece. What
+    // comes later (the spinner, the retry) is placed under it and never
+    // moves it.
     return Scaffold(
       backgroundColor: ColorsManager.mainColor,
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ClicksLogo(height: 140, color: Colors.white, stacked: true),
-              if (_slow && _loading && !_sessionFailed) ...[
-                const SizedBox(height: 32),
-                const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+      body: LayoutBuilder(
+        builder:
+            (context, box) => Stack(
+              children: [
+                Center(
+                  child: Semantics(
+                    label: 'Sanad RSA by Clicks',
+                    image: true,
+                    child: Image.asset(
+                      AssetsManager.logoImage,
+                      height: _logoHeight,
+                      fit: BoxFit.contain,
+                      color: Colors.white,
+                      colorBlendMode: BlendMode.srcIn,
+                    ),
                   ),
+                ),
+                Positioned(
+                  top: box.maxHeight / 2 + _logoHeight / 2 + 32,
+                  left: 0,
+                  right: 0,
+                  child: _belowLogo(),
                 ),
               ],
-              if (_sessionFailed) ...[
-                const SizedBox(height: 32),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    'errors.session_load_failed'.tr(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 15),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: ColorsManager.mainColor,
-                  ),
-                  onPressed: _loading ? null : _initData,
-                  child: Text('common.retry'.tr()),
-                ),
-                TextButton(
-                  onPressed: PublicConfig.callSupport,
-                  child: Text(
-                    'errors.call_support'.tr(),
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+            ),
       ),
+    );
+  }
+
+  static const double _logoHeight = 134;
+
+  Widget _belowLogo() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_slow && _loading && !_sessionFailed) ...[
+          const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.white,
+            ),
+          ),
+        ],
+        if (_sessionFailed) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: Text(
+              'errors.session_load_failed'.tr(),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: ColorsManager.mainColor,
+            ),
+            onPressed: _loading ? null : _initData,
+            child: Text('common.retry'.tr()),
+          ),
+          TextButton(
+            onPressed: PublicConfig.callSupport,
+            child: Text(
+              'errors.call_support'.tr(),
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

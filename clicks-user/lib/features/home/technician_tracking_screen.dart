@@ -34,6 +34,7 @@ import 'job_cancel_api.dart';
 import '../settings/ui/cubit/settings_cubit.dart';
 import '../my_cars/cubit/my_cars_cubit.dart';
 import 'rating_bottom_sheet.dart';
+import 'tracking_motion.dart';
 
 void _log(String msg) {
   if (kDebugMode) {
@@ -94,27 +95,33 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
   // Custom van icon
   BitmapDescriptor? _vanIcon;
 
-  // Animation for smooth marker movement
+  // The van glides from one position fix to the next, at a steady speed, for
+  // about as long as fixes are apart. While it moves only the map is redrawn
+  // (through [_mapTick]), not the whole screen.
   AnimationController? _animController;
-  Animation<double>? _animation;
-  LatLng? _animStartPos;
-  LatLng? _animEndPos;
-  double _animStartHeading = 0;
-  double _animEndHeading = 0;
 
-  // Timer-based animation updates (~10fps instead of 60fps)
-  Timer? _animUpdateTimer;
+  /// The line the van is gliding along now, and the fix it leads to.
+  GlidePath? _glide;
+  LatLng? _glideTargetFix;
+  final ValueNotifier<int> _mapTick = ValueNotifier<int>(0);
+  DateTime _lastGlideFrameAt = DateTime(2000);
+  DateTime _lastRouteTrimAt = DateTime(2000);
+  DateTime? _lastGlideStartedAt;
+
+  /// When the customer last touched the map. The camera leaves the map
+  /// where they put it for a while after that.
+  DateTime _lastMapTouchAt = DateTime(2000);
 
   // --- Location update throttling (20-second intervals) ---
   DateTime _lastLocationProcessedAt = DateTime(2000);
   static const _locationUpdateInterval = Duration(seconds: 5);
   Timer? _pendingLocationTimer;
   LatLng? _pendingTechLocation;
-  double _pendingTechHeading = 0;
 
   // --- Route polyline from Directions API ---
   List<LatLng> _routePoints = [];
   bool _fetchingRoute = false;
+  DateTime _routeFetchedAt = DateTime(2000);
 
   late Map<String, dynamic> _techInfo;
   Timer? _locationPollTimer;
@@ -424,27 +431,37 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       _pendingTechLocation = newPos;
       _processLocationUpdate();
     } else {
-      _animateMarkerTo(newPos, _techHeading);
+      _animateMarkerTo(newPos);
       _fetchRoute(newPos);
     }
   }
 
+  /// The van's size on the map, in logical pixels.
+  static const double _vanIconSize = 56;
+
+  /// The van is drawn at the screen's own sharpness. It used to be a fixed
+  /// 48-pixel image that the map stretched to about three times its size on
+  /// today's phones, which made it look soft.
   Future<void> _loadVanIcon() async {
     try {
       final data = await rootBundle.load('assets/images/map_icon.png');
-      final bytes = data.buffer.asUint8List();
-      // Decode and resize the image to a suitable marker size
+      final views = ui.PlatformDispatcher.instance.views;
+      final ratio = views.isEmpty ? 3.0 : views.first.devicePixelRatio;
+      final pixels = (_vanIconSize * ratio).round().clamp(48, 500);
       final codec = await ui.instantiateImageCodec(
-        bytes,
-        targetWidth: 48,
-        targetHeight: 48,
+        data.buffer.asUint8List(),
+        targetWidth: pixels,
+        targetHeight: pixels,
       );
       final frame = await codec.getNextFrame();
-      final resizedBytes = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+      final resizedBytes =
+          await frame.image.toByteData(format: ui.ImageByteFormat.png);
       if (resizedBytes != null && mounted) {
-        setState(() {
-          _vanIcon = BitmapDescriptor.bytes(resizedBytes.buffer.asUint8List());
-        });
+        _vanIcon = BitmapDescriptor.bytes(
+          resizedBytes.buffer.asUint8List(),
+          width: _vanIconSize,
+          height: _vanIconSize,
+        );
         _updateMarkers();
       }
     } catch (e) {
@@ -458,96 +475,139 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
     _syncSub?.cancel();
     _staleTicker?.cancel();
     _animController?.dispose();
-    _animUpdateTimer?.cancel();
+    _mapTick.dispose();
     _pendingLocationTimer?.cancel();
     _locationPollTimer?.cancel();
     _mapController?.dispose();
     super.dispose();
   }
 
-  /// Animate the technician marker from current position to new position.
-  /// Uses easeOut curve polled at ~10fps for good visuals with low overhead.
-  void _animateMarkerTo(LatLng newPos, double newHeading) {
-    _animStartPos = _techLocation ?? newPos;
-    _animEndPos = newPos;
-    _animStartHeading = _techHeading;
-    _animEndHeading = newHeading;
+  /// Glides the van from where it is drawn now to [newPos].
+  ///
+  /// It moves at a steady speed for about as long as fixes are apart, so it
+  /// arrives as the next fix does and does not stop and start. While it is on
+  /// the route it follows the road, bends included; otherwise it goes
+  /// straight. It faces the way it is travelling. A new fix that comes while
+  /// it is moving carries on from the point it has reached.
+  void _animateMarkerTo(LatLng newPos) {
+    final from = _techLocation ?? newPos;
+    final moving = _animController?.isAnimating ?? false;
 
-    _animController?.stop();
+    // The fix it is already heading for (the socket and the poll both
+    // report it): nothing new.
+    if (moving &&
+        _glideTargetFix != null &&
+        metersBetween(_glideTargetFix!, newPos) < 8) {
+      return;
+    }
+
+    final now = DateTime.now();
+    final sinceLast = _lastGlideStartedAt == null
+        ? null
+        : now.difference(_lastGlideStartedAt!);
+    _lastGlideStartedAt = now;
+
     _animController?.dispose();
-    _animUpdateTimer?.cancel();
+    _animController = null;
 
-    _animController = AnimationController(
+    // Too far to have been driven since the last fix (a long gap in
+    // reports): place it there.
+    if (metersBetween(from, newPos) > 1500) {
+      _glide = null;
+      _glideTargetFix = null;
+      _techLocation = newPos;
+      _updateMarkers();
+      return;
+    }
+
+    final alongRoad =
+        _phase == 'en_route' ? pathAlongRoute(_routePoints, from, newPos) : null;
+    final path = GlidePath(alongRoad ?? [from, newPos]);
+    _glide = path;
+    _glideTargetFix = newPos;
+
+    final controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: glideDuration(sinceLast),
     );
-    _animation = CurvedAnimation(
-      parent: _animController!,
-      curve: Curves.easeOut,
-    );
-
-    // Poll animation value at ~10fps instead of 60fps to reduce map rebuilds
-    _animUpdateTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      _onAnimationTick();
+    _animController = controller;
+    controller.addListener(() => _onGlideFrame(controller));
+    controller.addStatusListener((status) {
+      if (status != AnimationStatus.completed || !mounted) return;
+      _techLocation = path.points.last;
+      // The whole screen once per fix: the arrival estimate follows.
+      _updateMarkers();
     });
-
-    _animController!.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _animUpdateTimer?.cancel();
-        _techLocation = newPos;
-        _techHeading = newHeading;
-        _updateMarkers();
-      }
-    });
-
-    _animController!.forward();
+    controller.forward();
   }
 
-  /// Called at ~10fps during animation. Interpolates position & heading.
-  void _onAnimationTick() {
-    if (_animStartPos == null || _animEndPos == null || _animation == null) return;
+  /// One step of the glide. Redraws the map alone, at most 30 times a second.
+  void _onGlideFrame(AnimationController controller) {
+    final path = _glide;
+    if (path == null || !mounted) return;
 
-    final t = _animation!.value;
-    final lat = _animStartPos!.latitude +
-        (_animEndPos!.latitude - _animStartPos!.latitude) * t;
-    final lng = _animStartPos!.longitude +
-        (_animEndPos!.longitude - _animStartPos!.longitude) * t;
+    final now = DateTime.now();
+    if (controller.value < 1 &&
+        now.difference(_lastGlideFrameAt) < const Duration(milliseconds: 33)) {
+      return;
+    }
+    _lastGlideFrameAt = now;
 
-    // Interpolate heading (handle 360° wrap)
-    double dh = _animEndHeading - _animStartHeading;
-    if (dh > 180) dh -= 360;
-    if (dh < -180) dh += 360;
-    final heading = _animStartHeading + dh * t;
+    final at = path.at(controller.value);
+    _techLocation = at.point;
+    // Turn towards the road's direction a part of the way each step, so a
+    // corner is a short turn and not a snap. A van that has barely moved
+    // keeps facing the way it was.
+    if (at.bearing != null) {
+      _techHeading = lerpHeading(_techHeading, at.bearing!, 0.22);
+    }
 
-    _techLocation = LatLng(lat, lng);
-    _techHeading = heading;
-
-    if (mounted) _updateMarkers();
+    // The route line is cut back to the van a few times a second: it is the
+    // costly part to send to the map.
+    final trimRoute =
+        now.difference(_lastRouteTrimAt) >= const Duration(milliseconds: 250);
+    if (trimRoute) _lastRouteTrimAt = now;
+    _markers = _buildMarkers();
+    if (trimRoute) _polylines = _buildPolylines();
+    _mapTick.value++;
   }
 
-  /// Processes a buffered location update: animates marker and fetches route.
+  /// Processes a buffered location update: glides the van there, refreshes
+  /// the route if needed, and brings the camera back only if the van has
+  /// left the view.
   void _processLocationUpdate() {
     if (_pendingTechLocation == null) return;
     _lastLocationProcessedAt = DateTime.now();
 
     final newPos = _pendingTechLocation!;
-    final newHeading = _pendingTechHeading;
     _pendingTechLocation = null;
 
-    // Small delay before starting animation to let the map settle
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        _animateMarkerTo(newPos, newHeading);
-        _fetchRoute(newPos);
-      }
-    });
+    if (_techLocation == null) {
+      _techLocation = newPos;
+      _updateMarkers();
+      if (_phase == 'en_route') _fetchRoute(newPos);
+      _animateToTech();
+      return;
+    }
 
-    _animateToTech();
+    _animateMarkerTo(newPos);
+    _fetchRoute(newPos);
+    _keepInView(newPos);
   }
 
   /// Fetches the real driving route from the Google Directions API.
+  ///
+  /// The route is kept while the van stays on it: asking again on every fix
+  /// redrew the line every few seconds for the same answer. It is asked for
+  /// again when the van leaves the line, or once a minute.
   Future<void> _fetchRoute(LatLng techPos) async {
     if (_fetchingRoute || !_hasCustomerPoint) return;
+    if (_routePoints.length >= 2 &&
+        DateTime.now().difference(_routeFetchedAt) <
+            const Duration(seconds: 60) &&
+        nearestOnRoute(_routePoints, techPos).meters < 60) {
+      return;
+    }
     _fetchingRoute = true;
 
     try {
@@ -565,6 +625,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
         _routePoints = result.points
             .map((p) => LatLng(p.latitude, p.longitude))
             .toList();
+        _routeFetchedAt = DateTime.now();
         _updateMarkers();
       }
     } catch (e) {
@@ -574,7 +635,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
     }
   }
 
-  void _updateMarkers() {
+  Set<Marker> _buildMarkers() {
     final markers = <Marker>{};
 
     // Customer location marker (red pin) — only for a real point.
@@ -605,26 +666,66 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
                   : 'job_progress.technician'.tr()),
         ),
       );
-
-      // Route polyline from tech → customer if en_route
-      if (_phase == 'en_route' && _hasCustomerPoint) {
-        final routePoints = _routePoints.isNotEmpty
-            ? _routePoints
-            : [_techLocation!, LatLng(_custLat!, _custLng!)];
-        _polylines = {
-          Polyline(
-            polylineId: const PolylineId('route'),
-            points: routePoints,
-            color: const Color(0xFF8B1A1B),
-            width: 4,
-          ),
-        };
-      } else {
-        _polylines = {};
-      }
     }
+    return markers;
+  }
 
-    setState(() => _markers = markers);
+  /// The route line, from the van to the customer: what is still ahead.
+  Set<Polyline> _buildPolylines() {
+    if (_techLocation == null || _phase != 'en_route' || !_hasCustomerPoint) {
+      return {};
+    }
+    final customer = LatLng(_custLat!, _custLng!);
+    final routePoints = _routePoints.length >= 2
+        ? remainingRoute(_routePoints, _techLocation!)
+        : [_techLocation!, customer];
+    return {
+      Polyline(
+        polylineId: const PolylineId('route'),
+        points: routePoints,
+        color: const Color(0xFF8B1A1B),
+        width: 5,
+        jointType: JointType.round,
+        startCap: Cap.roundCap,
+        endCap: Cap.roundCap,
+      ),
+    };
+  }
+
+  void _updateMarkers() {
+    if (!mounted) return;
+    setState(() {
+      _markers = _buildMarkers();
+      _polylines = _buildPolylines();
+    });
+    _mapTick.value++;
+  }
+
+  /// Brings the camera back when the van has reached the edge of what is
+  /// shown, or left it. Refitting on every fix made the map jump every few
+  /// seconds; this leaves it still while the van is comfortably in view, and
+  /// leaves it where the customer put it for a while after they touch it.
+  Future<void> _keepInView(LatLng tech) async {
+    final controller = _mapController;
+    if (controller == null) return;
+    if (DateTime.now().difference(_lastMapTouchAt) < const Duration(seconds: 20)) {
+      return;
+    }
+    try {
+      final view = await controller.getVisibleRegion();
+      if (!mounted) return;
+      final latPad = (view.northeast.latitude - view.southwest.latitude) * 0.12;
+      final lngPad = (view.northeast.longitude - view.southwest.longitude) * 0.12;
+      final comfortable = LatLngBounds(
+        southwest: LatLng(view.southwest.latitude + latPad, view.southwest.longitude + lngPad),
+        northeast: LatLng(view.northeast.latitude - latPad, view.northeast.longitude - lngPad),
+      );
+      final customerShown =
+          !_hasCustomerPoint || view.contains(LatLng(_custLat!, _custLng!));
+      if (!comfortable.contains(tech) || !customerShown) _animateToTech();
+    } catch (_) {
+      // The map is not ready or is being disposed: nothing to move.
+    }
   }
 
   void _animateToTech() {
@@ -731,7 +832,25 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       );
     }
 
+    return Listener(
+      onPointerDown: (_) => _lastMapTouchAt = DateTime.now(),
+      child: ValueListenableBuilder<int>(
+        valueListenable: _mapTick,
+        builder: (_, __, ___) => _googleMap(),
+      ),
+    );
+  }
+
+  Widget _googleMap() {
+    final media = MediaQuery.of(context);
     return GoogleMap(
+      // The banner covers the top of the map and the panel its lower part.
+      // Telling the map makes "show the van and the customer" mean the part
+      // that can be seen: the customer's pin used to sit under the panel.
+      padding: EdgeInsets.only(
+        top: media.viewPadding.top + 96,
+        bottom: media.size.height * 0.42,
+      ),
       initialCameraPosition: CameraPosition(
         // The job's point, else the technician; only the camera falls back
         // to central Qatar — never the ETA.
@@ -767,7 +886,6 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
             _lastTechFixAt = state.at ?? DateTime.now();
             // Buffer location and throttle to 20-second intervals
             _pendingTechLocation = LatLng(state.latitude, state.longitude);
-            _pendingTechHeading = state.heading;
 
             final now = DateTime.now();
             final elapsed = now.difference(_lastLocationProcessedAt);
@@ -792,6 +910,11 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
             setState(() {
               _phase = 'assigned';
               _holdReason = null;
+              // The old technician's van stops where it is and is removed.
+              _animController?.stop();
+              _glide = null;
+              _glideTargetFix = null;
+              _lastGlideStartedAt = null;
               _techLocation = null;
               _routePoints = [];
               _lastTechFixAt = null;

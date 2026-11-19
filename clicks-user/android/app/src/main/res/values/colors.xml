@@ -2,4 +2,6 @@
 <resources>
     <!-- Accent colour of Clicks notifications (the app's main red). -->
     <color name="clicks_notification">#981F1F</color>
+    <!-- Sanad red: the start screen, same as ColorsManager.mainColor. -->
+    <color name="splash_background">#981F1F</color>
 </resources>
