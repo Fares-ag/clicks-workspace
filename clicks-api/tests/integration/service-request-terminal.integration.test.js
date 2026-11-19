@@ -212,6 +212,24 @@ describe("overdue bookings stop taking over the app (QA 2026-11-13)", () => {
     expect(session.body.upcoming_bookings.map((b) => b.overdue)).toEqual([false, true]);
   });
 
+  test("a request whose job was deleted stops being the active session (and is closed)", async () => {
+    const customer = await seedCustomer();
+    const { job, sr } = await srWithJob(customer, "assigned");
+    await Job.deleteOne({ _id: job._id });
+
+    const session = await sessionOf(customer);
+    expect(session.body.active_service_request).toBeNull();
+    expect(session.body.has_active_session).toBe(false);
+
+    // Healed in the background: wait for the write.
+    let status;
+    for (let i = 0; i < 20 && status !== "cancelled"; i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+      status = (await ServiceRequest.findById(sr._id)).status;
+    }
+    expect(status).toBe("cancelled");
+  });
+
   test("an upcoming booking carries its car, so the app can show it", async () => {
     const customer = await seedCustomer();
     const car = await seedCustomerVehicle(customer, { plate_number: "141451" });

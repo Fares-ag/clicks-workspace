@@ -133,13 +133,23 @@ async function openServiceRequests(customerId, { limit = 20 } = {}) {
   const jobIds = rows.map((r) => r.job_id).filter(Boolean);
   const finished = new Map();
   if (jobIds.length) {
-    const jobs = await Job.find({
-      _id: { $in: jobIds },
-      job_status: { $in: TERMINAL_JOB_STATUSES },
-    })
+    const jobs = await Job.find({ _id: { $in: jobIds } })
       .select("_id job_status")
       .lean();
-    for (const j of jobs) finished.set(String(j._id), j.job_status);
+    const found = new Set();
+    for (const j of jobs) {
+      found.add(String(j._id));
+      if (TERMINAL_JOB_STATUSES.includes(j.job_status)) {
+        finished.set(String(j._id), j.job_status);
+      }
+    }
+    // A job that no longer exists (deleted in the admin) is finished too.
+    // Seen on production, 19 Nov 2026: a request from August stayed
+    // "assigned" to a deleted job, so the app opened on "Waiting for
+    // dispatch" at every launch and refused to cancel it.
+    for (const id of jobIds) {
+      if (!found.has(String(id))) finished.set(String(id), "cancelled");
+    }
   }
 
   const open = [];
@@ -147,7 +157,9 @@ async function openServiceRequests(customerId, { limit = 20 } = {}) {
     const finishedStatus = row.job_id ? finished.get(String(row.job_id)) : null;
     if (finishedStatus) {
       const { markServiceRequestForJob } = require("../services/serviceRequestLifecycle");
-      markServiceRequestForJob(row.job_id, finishedStatus).catch((err) => {
+      markServiceRequestForJob(row.job_id, finishedStatus, {
+        reason: "job_no_longer_exists_or_finished",
+      }).catch((err) => {
         console.error("[booking-guard] heal service request failed:", err.message);
       });
       continue;
