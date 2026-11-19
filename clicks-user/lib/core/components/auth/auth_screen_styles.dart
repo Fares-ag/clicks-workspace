@@ -12,6 +12,35 @@ BoxDecoration authMarketingDecoration() => BoxDecoration(
       ),
     );
 
+/// Darkens the photo where a screen puts its text, and leaves the rest of
+/// the photo as it is.
+///
+/// The photo carries no tint of its own. Sign-in keeps its text in the lower
+/// half ([textAtTop] false): the sky stays bright and the road under the
+/// fields goes dark. Sign-up and forgot password start at the top
+/// ([textAtTop] true) and can run past the middle on the code step, so they
+/// are dark from the top down. Both end near black behind the buttons.
+///
+/// The strengths were set against the photo so white text keeps at least a
+/// 4.5 to 1 contrast, the light grey lines included.
+BoxDecoration authScrim({required bool textAtTop}) {
+  const dark = Color(0xFF0C0406);
+  Color a(double opacity) => dark.withValues(alpha: opacity);
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      stops: textAtTop
+          ? const [0.0, 0.50, 0.66, 0.84, 1.0]
+          : const [0.0, 0.12, 0.40, 0.56, 0.80, 1.0],
+      colors: textAtTop
+          ? [a(0.72), a(0.72), a(0.62), a(0.94), a(1.0)]
+          // A little at the very top for the clock and battery icons.
+          : [a(0.62), a(0.12), a(0.12), a(0.66), a(0.95), a(1.0)],
+    ),
+  );
+}
+
 OutlineInputBorder authFieldBorder() => OutlineInputBorder(
       borderRadius: BorderRadius.circular(12.r),
       borderSide: BorderSide.none,

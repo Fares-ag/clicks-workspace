@@ -35,7 +35,10 @@ class LoginScreen extends StatelessWidget {
         width: MediaQuery.sizeOf(context).width,
         height: MediaQuery.sizeOf(context).height,
         decoration: authMarketingDecoration(),
-        child: SingleChildScrollView(
+        // Dark behind the text, which sits in the lower half on this screen.
+        child: DecoratedBox(
+          decoration: authScrim(textAtTop: false),
+          child: SingleChildScrollView(
           padding: EdgeInsets.all(16),
           child: SizedBox(
             height: MediaQuery.sizeOf(context).height - 32,
@@ -55,6 +58,7 @@ class LoginScreen extends StatelessWidget {
                 SizedBox(height: 55.h),
               ],
             ),
+          ),
           ),
         ),
       ),

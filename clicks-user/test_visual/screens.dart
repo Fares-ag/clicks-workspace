@@ -492,6 +492,47 @@ final List<ShotScreen> screens = [
   ),
   ShotScreen('terms', (_) => const TermsAndConditionsScreen()),
   ShotScreen('privacy_policy', (_) => const PrivacyPolicyScreen()),
+  // The later steps of both flows: text runs further down the photo there.
+  ShotScreen(
+    'register_email',
+    (_) => BlocProvider(create: (_) => RegisterCubit(), child: RegisterScreen()),
+    after: (tester) async {
+      tester.element(find.byType(RegisterScreen)).read<RegisterCubit>().changeStep(2);
+    },
+  ),
+  ShotScreen(
+    'register_details',
+    (_) => BlocProvider(create: (_) => RegisterCubit(), child: RegisterScreen()),
+    after: (tester) async {
+      tester.element(find.byType(RegisterScreen)).read<RegisterCubit>().changeStep(3);
+    },
+  ),
+  ShotScreen(
+    'forgot_otp',
+    (_) => BlocProvider(
+      create: (_) => ForgetPasswordCubit(),
+      child: ForgetPasswordScreen(),
+    ),
+    after: (tester) async {
+      tester
+          .element(find.byType(ForgetPasswordScreen))
+          .read<ForgetPasswordCubit>()
+          .changeOTPview();
+    },
+  ),
+  ShotScreen(
+    'forgot_new_password',
+    (_) => BlocProvider(
+      create: (_) => ForgetPasswordCubit(),
+      child: ForgetPasswordScreen(),
+    ),
+    after: (tester) async {
+      tester
+          .element(find.byType(ForgetPasswordScreen))
+          .read<ForgetPasswordCubit>()
+          .changeStep(2);
+    },
+  ),
   ShotScreen(
     'register_otp',
     (_) => BlocProvider(create: (_) => RegisterCubit(), child: RegisterScreen()),

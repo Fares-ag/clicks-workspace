@@ -31,7 +31,7 @@ class AssetsManager {
   // IMAGES
   static const String logoImage = "assets/images/sanad_rsa_logo.png";
   static const String logoHeader = "assets/images/sanad_rsa_logo_header.png";
-  static const String loginBgImage = "assets/images/login_bg.png";
+  static const String loginBgImage = "assets/images/auth_bg.jpg";
   static const String homeProfileImage = "assets/images/home_profile_image.jpg";
   static const String carExampleImage = "assets/images/car_example.png";
   static const String carExample2Image = "assets/images/car_example2.png";

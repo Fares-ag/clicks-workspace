@@ -35,7 +35,10 @@ class ForgetPasswordScreen extends StatelessWidget {
         width: MediaQuery.sizeOf(context).width,
         height: MediaQuery.sizeOf(context).height,
         decoration: authMarketingDecoration(),
-        child: SafeArea(
+        // Dark behind the text, which starts at the top on this screen.
+        child: DecoratedBox(
+          decoration: authScrim(textAtTop: true),
+          child: SafeArea(
           child: Padding(
             padding: EdgeInsets.all(16),
             child: BlocConsumer<ForgetPasswordCubit, ForgetPasswordState>(
@@ -63,6 +66,7 @@ class ForgetPasswordScreen extends StatelessWidget {
                 );
               },
             ),
+          ),
           ),
         ),
       ),

@@ -306,6 +306,27 @@ void main() {
     });
   });
 
+  group('dark layer over the background photo', () {
+    for (final textAtTop in [true, false]) {
+      test('is a valid gradient that ends near black (textAtTop: $textAtTop)', () {
+        final gradient = authScrim(textAtTop: textAtTop).gradient! as LinearGradient;
+        expect(gradient.stops, hasLength(gradient.colors.length));
+        expect(gradient.stops, orderedEquals([...gradient.stops!]..sort()));
+        expect(gradient.colors.last.a, 1.0, reason: 'behind the buttons');
+      });
+    }
+
+    test('is dark where each screen starts its text', () {
+      final top = authScrim(textAtTop: true).gradient! as LinearGradient;
+      final bottom = authScrim(textAtTop: false).gradient! as LinearGradient;
+      // Sign-up and forgot password write over the sky from the first line.
+      expect(top.colors.first.a, greaterThanOrEqualTo(0.7));
+      // Sign-in leaves the sky alone and darkens from the middle down.
+      expect(bottom.colors[1].a, lessThan(0.2));
+      expect(bottom.colors[3].a, greaterThanOrEqualTo(0.6));
+    });
+  });
+
   group('field errors on the photo background', () {
     testWidgets('use the light error colour, not the theme red', (tester) async {
       final form = GlobalKey<FormState>();
