@@ -9,6 +9,7 @@ const { connectTestDb, disconnectTestDb, clearCollections } = require("../helper
 const {
   seedCustomer,
   seedCustomerJob,
+  seedCustomerVehicle,
   seedSource,
   JOB_LAT,
   JOB_LNG,
@@ -209,6 +210,20 @@ describe("overdue bookings stop taking over the app (QA 2026-11-13)", () => {
     expect(String(session.body.upcoming_booking._id)).toBe(String(next._id));
     expect(session.body.upcoming_booking.overdue).toBe(false);
     expect(session.body.upcoming_bookings.map((b) => b.overdue)).toEqual([false, true]);
+  });
+
+  test("an upcoming booking carries its car, so the app can show it", async () => {
+    const customer = await seedCustomer();
+    const car = await seedCustomerVehicle(customer, { plate_number: "141451" });
+    await scheduledSr(customer, 72, { customer_vehicle_id: car._id });
+    await scheduledSr(customer, 96); // booked with "Skip vehicle"
+
+    const session = await sessionOf(customer);
+    const [withCar, withoutCar] = session.body.upcoming_bookings;
+    expect(withCar.customer_vehicle_id.plate_number).toBe("141451");
+    expect(withCar.customer_vehicle_id.vehicle_make.makeName).toMatch(/^Make-/);
+    expect(withCar.customer_vehicle_id.vehicle_model.modelName).toMatch(/^Model-/);
+    expect(withoutCar.customer_vehicle_id == null).toBe(true);
   });
 
   test("the rating prompt of a job completed since is no longer hidden behind the old booking", async () => {

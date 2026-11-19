@@ -176,8 +176,15 @@ async function upcomingBookingsForCustomer(customerId) {
   if (!customerId) return [];
   const open = await openServiceRequests(customerId);
   const now = Date.now();
-  return open
-    .filter((sr) => sr.timing === "scheduled")
+  const scheduled = open.filter((sr) => sr.timing === "scheduled");
+  // With the car, as on the active request: the app shows it on the booking.
+  // An id alone left the "Vehicle" line out when a booking was opened from Home.
+  if (scheduled.length) {
+    await ServiceRequest.populate(scheduled, VEHICLE_POPULATE).catch((err) => {
+      console.error("[booking-guard] upcoming vehicles not loaded:", err.message);
+    });
+  }
+  return scheduled
     .map((sr) => ({
       ...(typeof sr.toObject === "function" ? sr.toObject() : sr),
       overdue: isOverdueScheduled(sr, now),

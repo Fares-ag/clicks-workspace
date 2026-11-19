@@ -29,6 +29,9 @@ Future<void> openServiceRequestBottomSheet(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    // With a full day of times the sheet grows to the top of the screen;
+    // without this its title slid under the clock and battery icons.
+    useSafeArea: true,
     backgroundColor: Colors.white,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
