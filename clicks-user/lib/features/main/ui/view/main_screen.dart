@@ -94,7 +94,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final fabBottom = navBarHeight * 0.30;
     final navStackHeight = barPanelHeight + systemNavPadding;
 
-    return SafeArea(
+    // The strip behind the status bar is painted white, like the headers
+    // under it. Left unpainted it is black on phones that draw apps edge to
+    // edge (Android 15 and later), and the dark clock and icons vanish.
+    return ColoredBox(
+      color: Colors.white,
+      child: SafeArea(
       bottom: false,
       child: Scaffold(
         backgroundColor: ColorsManager.canvas,
@@ -237,6 +242,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             );
           },
         ),
+      ),
       ),
     );
   }

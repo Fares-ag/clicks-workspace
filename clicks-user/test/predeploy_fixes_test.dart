@@ -3,6 +3,7 @@ import 'package:clicks_user/core/helper/phone_number.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_user/features/auth/register/ui/view/register_screen.dart';
+import 'package:clicks_user/features/auth/register/ui/view/widgets/register_step_one_view.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/upcoming_booking_card.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pinput/pinput.dart';
 
 /// Defects found in the pre-deploy review of the customer app.
 void main() {
@@ -157,6 +159,49 @@ void main() {
     test('anything that is not a dial code is dropped', () {
       expect(PhoneCountry.fromDialCode('abc'), isNull);
       expect(PhoneCountry.fromDialCode(''), isNull);
+    });
+  });
+
+  group('sign-up code step', () {
+    testWidgets('the code boxes appear once the code has been sent', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final cubit = RegisterCubit();
+      addTearDown(cubit.close);
+
+      // The screen creates this view as a const, exactly like this.
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder: (_, __) => BlocProvider.value(
+            value: cubit,
+            child: const MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(child: RegisterStepOneView()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(Pinput), findsNothing);
+
+      // What a successful "send code" does.
+      cubit.changeOTPview();
+      // One pump delivers the cubit's state, the next builds the frame.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        find.byType(Pinput),
+        findsOneWidget,
+        reason: 'the step view was a const that never rebuilt, so the phone '
+            'field stayed on screen and nobody could type the code',
+      );
+      // Let the resend countdown's timer be disposed with the view.
+      await tester.pumpWidget(const SizedBox());
     });
   });
 

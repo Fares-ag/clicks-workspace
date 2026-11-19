@@ -111,6 +111,8 @@
     "enter_phone_verify": "Please enter your phone number we will send you a verification code",
     "phone_prefix": "+ 974",
     "choose_country": "Choose your country",
+    "no_code_existing_account": "No code? If this number already has an account, sign in or reset your password instead.",
+    "go_to_sign_in": "Go to sign in",
     "search_country": "Search country or code",
     "enter_email_title": "Please Enter Your Email",
     "email_address": "email address",

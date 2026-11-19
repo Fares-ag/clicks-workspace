@@ -43,6 +43,9 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
 
   String get _phone => composePhone(phoneController.text, dialCode.value);
 
+  /// The number the code is sent to, with its country code.
+  String get fullPhone => _phone;
+
   void changeOTPview() {
     showOTPView = !showOTPView;
     emit(ShowOTPViewForgetPasswordSteps(showOTPView));

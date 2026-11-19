@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../../../../../../core/components/app_text_field.dart';
 import '../../../../../../core/components/auth/auth_screen_styles.dart';
+import '../../../../../../core/helper/password_validator.dart';
 import '../../../../../../core/theme/text_styles.dart';
 import '../../../../../../features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,10 @@ class RegisterStepThreeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuild whenever the cubit changes. The parent creates this view as a
+    // const, and a const widget that only reads the cubit is never built
+    // again: the code boxes did not appear after the code was sent.
+    context.watch<RegisterCubit>();
     final fieldBorder = authFieldBorder();
     final hint = TextStyles.font16RegularBlack.copyWith(
       color: Colors.black26,
@@ -69,7 +74,11 @@ class RegisterStepThreeView extends StatelessWidget {
             context.read<RegisterCubit>().validateStepThree();
           },
         ),
-        if (context.read<RegisterCubit>().errorStepThree != null) ...[
+        // Only while the password itself does not meet the rules.
+        if (context.read<RegisterCubit>().passwordController.text.isNotEmpty &&
+            !PasswordValidator.isValid(
+              context.read<RegisterCubit>().passwordController.text,
+            )) ...[
           SizedBox(height: 8.h),
           Text(
             'auth.password_rules'.tr(),

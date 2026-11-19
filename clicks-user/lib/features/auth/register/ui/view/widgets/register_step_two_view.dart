@@ -12,6 +12,10 @@ class RegisterStepTwoView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuild whenever the cubit changes. The parent creates this view as a
+    // const, and a const widget that only reads the cubit is never built
+    // again: the code boxes did not appear after the code was sent.
+    context.watch<RegisterCubit>();
     final fieldBorder = authFieldBorder();
     final hint = TextStyles.font16RegularBlack.copyWith(
       color: Colors.black26,

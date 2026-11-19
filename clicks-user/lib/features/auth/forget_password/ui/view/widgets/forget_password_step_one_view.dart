@@ -17,6 +17,10 @@ class ForgetPasswordStepOneView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuild whenever the cubit changes. The parent creates this view as a
+    // const, and a const widget that only reads the cubit is never built
+    // again: the code boxes did not appear after the code was sent.
+    context.watch<ForgetPasswordCubit>();
     final fieldBorder = authFieldBorder();
     final hint = TextStyles.font16RegularBlack.copyWith(
       color: Colors.black26,
@@ -39,9 +43,12 @@ class ForgetPasswordStepOneView extends StatelessWidget {
               style: authHeroSubtitleStyle(),
             ),
             SizedBox(height: 4.h),
-            Text(
-              context.read<ForgetPasswordCubit>().phoneController.text,
-              style: authHeroBodyStyle(),
+            // The full number with its country code, always left to right.
+            Ltr(
+              child: Text(
+                context.read<ForgetPasswordCubit>().fullPhone,
+                style: authHeroBodyStyle(),
+              ),
             ),
             SizedBox(height: 24.h),
             const CustomOTPField(),
