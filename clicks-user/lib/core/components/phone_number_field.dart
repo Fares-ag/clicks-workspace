@@ -19,6 +19,7 @@ class PhoneNumberField extends StatelessWidget {
   final bool? isDefaultValidation;
   final Color? backgroundColor;
   final TextStyle? hintStyle;
+  final TextStyle? errorStyle;
   final int? maxChar;
   final InputBorder? enabledBorder;
   final InputBorder? focusedBorder;
@@ -31,6 +32,7 @@ class PhoneNumberField extends StatelessWidget {
     this.isDefaultValidation,
     this.backgroundColor,
     this.hintStyle,
+    this.errorStyle,
     this.maxChar = 16,
     this.enabledBorder,
     this.focusedBorder,
@@ -78,6 +80,7 @@ class PhoneNumberField extends StatelessWidget {
           controller: controller,
           hintText: 'auth.phone_number'.tr(),
           hintStyle: hintStyle,
+          errorStyle: errorStyle,
           type: AppTextFieldType.phone,
           isDefaultValidation: isDefaultValidation,
           maxChar: maxChar,

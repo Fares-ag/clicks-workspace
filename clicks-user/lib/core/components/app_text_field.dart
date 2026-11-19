@@ -46,6 +46,9 @@ class AppTextFormField extends StatefulWidget {
   /// Style for hint text
   final TextStyle? hintStyle;
 
+  /// Style for the error line under the field (defaults to the theme's)
+  final TextStyle? errorStyle;
+
   /// Localized hint text key
   final String hintText;
 
@@ -123,6 +126,7 @@ class AppTextFormField extends StatefulWidget {
     this.autoFocus,
     this.prefixIcon,
     this.hintStyle,
+    this.errorStyle,
     this.nameText,
     this.nameTextStyle,
     this.inputFormatters,
@@ -199,6 +203,9 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                   color: ColorsManager.hintColor,
                 ),
             hintText: widget.hintText,
+            errorStyle: widget.errorStyle,
+            // A long message wraps instead of ending in "…".
+            errorMaxLines: widget.errorStyle == null ? null : 2,
             suffixIcon:
                 widget.type == AppTextFieldType.password
                     ? IconButton(

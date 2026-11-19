@@ -58,6 +58,11 @@ class ForgetPasswordStepOneView extends StatelessWidget {
             // fixed "55 seconds remaining" label over a text with no action.
             OtpResendRow(
               onDark: true,
+              // Coming back to these boxes continues the wait, not restarts it.
+              startAt: context
+                  .read<ForgetPasswordCubit>()
+                  .sentCode
+                  .secondsLeftOf(60),
               onResend: () => context.read<ForgetPasswordCubit>().resendResetOtp(),
             ),
           ],

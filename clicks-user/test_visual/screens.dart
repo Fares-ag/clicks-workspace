@@ -1,5 +1,6 @@
 // The screens rendered by arabic_screens_test.dart, built the way the router
 // builds them, with representative data.
+import 'package:clicks_user/core/components/app_button.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/features/activity/activity_details_screen.dart';
 import 'package:clicks_user/features/activity/activity_screen.dart';
@@ -187,6 +188,15 @@ final List<ShotScreen> screens = [
   ShotScreen(
     'login',
     (_) => BlocProvider(create: (_) => LoginCubit(), child: LoginScreen()),
+  ),
+  // Sign in tapped with nothing typed: both fields show their error line.
+  ShotScreen(
+    'login_errors',
+    (_) => BlocProvider(create: (_) => LoginCubit(), child: LoginScreen()),
+    after: (tester) async {
+      await tester.tap(find.byType(AppButton).first);
+      await tester.pump(const Duration(milliseconds: 300));
+    },
   ),
   ShotScreen(
     'register',

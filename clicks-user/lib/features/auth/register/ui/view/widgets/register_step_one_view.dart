@@ -161,6 +161,8 @@ class _OTPView extends StatelessWidget {
           // Stays on this screen: a new code is sent and the wait restarts.
           OtpResendRow(
             onDark: true,
+            // Coming back to these boxes continues the wait, not restarts it.
+            startAt: cubit.sentCode.secondsLeftOf(60),
             onResend: () => cubit.sendOtpToPhone(resend: true),
           ),
           SizedBox(height: 20.h),

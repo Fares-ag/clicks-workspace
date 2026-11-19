@@ -8,13 +8,19 @@ import '../../../../../../core/helper/password_validator.dart';
 import '../../../../../../core/helper/validation_helper.dart';
 import '../../../../../../core/config/public_config.dart';
 import '../../../../../../core/helper/phone_number.dart';
+import '../../../../../../core/helper/sent_code.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
 
 part 'register_state.dart';
 
 class RegisterCubit extends Cubit<RegisterState> {
-  RegisterCubit() : super(RegisterInitial());
+  RegisterCubit({DateTime Function()? now})
+      : sentCode = SentCode(now: now),
+        super(RegisterInitial());
+
+  /// The code last sent, so Back and Next does not send another SMS.
+  final SentCode sentCode;
 
   int step = 1;
 
@@ -82,6 +88,16 @@ class RegisterCubit extends Cubit<RegisterState> {
   /// number and the only way forward was to send yet another code.
   Future<bool> sendOtpToPhone({bool resend = false}) async {
     if (isSendingOtp) return false;
+    final phone = _normalizedPhone();
+    // Back to the phone number and Next again, same number: the code
+    // already sent still works, so show its boxes and send nothing.
+    if (!resend && sentCode.stillGoodFor(phone)) {
+      otpError = null;
+      showOTPView = true;
+      emit(StartValidationsRegisterSteps());
+      emit(ShowOTPViewRegisterSteps(true));
+      return true;
+    }
     isSendingOtp = true;
     otpError = null;
     emit(StartValidationsRegisterSteps());
@@ -89,9 +105,10 @@ class RegisterCubit extends Cubit<RegisterState> {
       final response = await DioHelper.postData(
         url: EndPoints.sendOtp,
         auth: false,
-        data: {"phone_number": _normalizedPhone()},
+        data: {"phone_number": phone},
       );
       if (response.statusCode == 200) {
+        sentCode.sent(phone);
         if (resend) {
           otpController.clear();
           stepOTPValid = false;
@@ -138,6 +155,10 @@ class RegisterCubit extends Cubit<RegisterState> {
       if (response.statusCode == 200) {
         nextStep();
       } else {
+        // Too many wrong tries: that code is finished.
+        if (DioHelper.errorCode(response) == 'OTP_TOO_MANY_ATTEMPTS') {
+          sentCode.forget();
+        }
         otpError = errorMessageForResponse(response, fallbackKey: 'auth.invalid_otp');
         emit(ErrorRegisterState(otpError!));
       }
@@ -254,6 +275,7 @@ class RegisterCubit extends Cubit<RegisterState> {
   /// with Submit ready to try again.
   void _backToFixableStep(String? code) {
     if (_codeGoneCodes.contains(code)) {
+      sentCode.forget();
       step = 1;
       showOTPView = false;
       otpController.clear();

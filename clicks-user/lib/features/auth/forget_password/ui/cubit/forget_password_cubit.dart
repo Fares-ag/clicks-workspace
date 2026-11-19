@@ -10,11 +10,17 @@ import 'package:flutter/material.dart';
 import '../../../../../core/helper/password_validator.dart';
 import '../../../../../core/config/public_config.dart';
 import '../../../../../core/helper/phone_number.dart';
+import '../../../../../core/helper/sent_code.dart';
 
 part 'forget_password_state.dart';
 
 class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
-  ForgetPasswordCubit() : super(ForgetPasswordInitial());
+  ForgetPasswordCubit({DateTime Function()? now})
+      : sentCode = SentCode(now: now),
+        super(ForgetPasswordInitial());
+
+  /// The code last sent, so Back and Next does not send another SMS.
+  final SentCode sentCode;
 
   int step = 1;
   bool isLoading = false;
@@ -71,16 +77,25 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       emit(ForgetPasswordError('errors.phone_invalid'.tr()));
       return;
     }
+    final phone = _phone;
+    // Back to the phone number and Next again, same number: the code
+    // already sent still works, so show its boxes and send nothing.
+    if (sentCode.stillGoodFor(phone)) {
+      showOTPView = true;
+      emit(ShowOTPViewForgetPasswordSteps(true));
+      return;
+    }
     isLoading = true;
     emit(ForgetPasswordLoading());
     try {
       final res = await DioHelper.postData(
         url: EndPoints.forgetPassword,
         auth: false,
-        data: {"phone_number": _phone},
+        data: {"phone_number": phone},
       );
       isLoading = false;
       if (res.statusCode == 200) {
+        sentCode.sent(phone);
         showOTPView = true;
         emit(ShowOTPViewForgetPasswordSteps(true));
       } else {
@@ -110,6 +125,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
         data: {"phone_number": _phone},
       );
       if (res.statusCode == 200) {
+        sentCode.sent(_phone);
         otpController.clear();
         stepOTPValid = false;
         emit(ShowOTPViewForgetPasswordSteps(true));
@@ -155,6 +171,10 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       if (res.statusCode == 200) {
         nextStep();
       } else {
+        // Too many wrong tries: that code is finished.
+        if (DioHelper.errorCode(res) == 'OTP_TOO_MANY_ATTEMPTS') {
+          sentCode.forget();
+        }
         emit(ForgetPasswordError(
           errorMessageForResponse(res, fallbackKey: 'auth.invalid_otp'),
         ));
@@ -214,6 +234,11 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       if (res.statusCode == 200) {
         emit(ForgetPasswordSuccess());
       } else {
+        // The verified code has lapsed: the next "Next" sends a new one.
+        if (const {'OTP_INVALID', 'OTP_TOO_MANY_ATTEMPTS'}
+            .contains(DioHelper.errorCode(res))) {
+          sentCode.forget();
+        }
         emit(ForgetPasswordError(
           errorMessageForResponse(res, fallbackKey: 'errors.password_reset_failed'),
         ));

@@ -16,8 +16,14 @@ class OtpResendRow extends StatefulWidget {
     super.key,
     required this.onResend,
     this.waitSeconds = 60,
+    this.startAt,
     this.onDark = false,
   });
+
+  /// Seconds left when the row first appears, when the code was sent some
+  /// time ago (the customer went back to the number and returned). Defaults
+  /// to the full [waitSeconds].
+  final int? startAt;
 
   /// On the dark sign-up background: light text instead of grey and red.
   final bool onDark;
@@ -38,12 +44,13 @@ class _OtpResendRowState extends State<OtpResendRow> {
   @override
   void initState() {
     super.initState();
-    _start();
+    _start(from: widget.startAt);
   }
 
-  void _start() {
+  void _start({int? from}) {
     _timer?.cancel();
-    _seconds = widget.waitSeconds;
+    _seconds = (from ?? widget.waitSeconds).clamp(0, widget.waitSeconds);
+    if (_seconds == 0) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();

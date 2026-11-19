@@ -83,11 +83,13 @@ class LoginScreen extends StatelessWidget {
             backgroundColor: Colors.white,
             enabledBorder: fieldBorder,
             focusedBorder: fieldBorder,
+            errorStyle: authFieldErrorStyle(),
           ),
           AppTextFormField(
             controller: passController,
             hintText: 'auth.password'.tr(),
             hintStyle: hint,
+            errorStyle: authFieldErrorStyle(),
             type: AppTextFieldType.password,
             backgroundColor: Colors.white,
             enabledBorder: fieldBorder,

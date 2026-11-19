@@ -35,8 +35,10 @@ class ForgetPasswordStepsView extends StatelessWidget {
               ),
             ),
             Center(
+              // The bar names the task; each step's own heading sits below.
+              // Both said "Forgot your password?" on the first step.
               child: Text(
-                'auth.forgot_your_password'.tr(),
+                'auth.reset_password'.tr(),
                 style: TextStyles.font16RegularBlack.copyWith(
                   fontWeight: FontWeight.bold,
                   color: titleColor,

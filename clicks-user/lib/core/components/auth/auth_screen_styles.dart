@@ -17,6 +17,14 @@ OutlineInputBorder authFieldBorder() => OutlineInputBorder(
       borderSide: BorderSide.none,
     );
 
+/// A field's own error line on the photo background. The theme's dark red
+/// is made for white pages and could not be read here.
+TextStyle authFieldErrorStyle() => TextStyle(
+      color: const Color(0xFFFFB4AB),
+      fontSize: 13.sp,
+      fontWeight: FontWeight.w500,
+    );
+
 TextStyle authHeroTitleStyle() => TextStyles.font16RegularBlack.copyWith(
       fontWeight: FontWeight.bold,
       color: Colors.white,
