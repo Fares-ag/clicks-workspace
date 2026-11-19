@@ -12,11 +12,15 @@ const BRAND = {
   support: "7009 0118",
 };
 
+// The logo sits between the top bar (y 832) and the address line (text
+// baseline 756, reaching up to about 763). Drawn 72 high from y 754 it ran
+// over that line; 60 x 62 from y 766 clears both.
 const LOGO = {
   widthPx: 624,
   heightPx: 644,
-  drawWidth: 70,
-  drawHeight: 72,
+  drawWidth: 60,
+  drawHeight: 62,
+  y: 766,
   bytes: fs.readFileSync(path.join(__dirname, "..", "assets", "sanad-logo.jpg")),
 };
 
@@ -488,7 +492,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   rect(0, 832, 595, 10);
 
   add("q");
-  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 754 cm`);
+  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} ${LOGO.y} cm`);
   add("/Im1 Do");
   add("Q");
 
@@ -748,7 +752,7 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   navy();
   rect(0, 832, 595, 10);
   add("q");
-  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 754 cm`);
+  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} ${LOGO.y} cm`);
   add("/Im1 Do");
   add("Q");
   navy();
