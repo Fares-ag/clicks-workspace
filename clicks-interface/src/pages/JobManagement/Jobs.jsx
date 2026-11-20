@@ -1,3 +1,4 @@
+import { InspectionFeeTag } from "../../components/InspectionFeePanel.jsx";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useGetJobsQuery, useGetJobStatsQuery } from "../../store/jobApi";
@@ -522,7 +523,10 @@ function Jobs() {
       width: "11%",
       mobile: { featured: true, order: 0 },
       render: (row) => (
-        <JobStatusPill status={row.job_status || row.status} />
+        <>
+          <JobStatusPill status={row.job_status || row.status} />
+          <InspectionFeeTag job={row} />
+        </>
       )
     },
     {

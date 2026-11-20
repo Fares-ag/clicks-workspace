@@ -281,7 +281,7 @@ async function getJobs(req, res) {
       const findStarted = Date.now();
       const listQuery = Job.find(query)
         .select(
-          "job_reference clientName clientMobileNumber job_status hold_reason dateTime location source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
+          "job_reference clientName clientMobileNumber job_status inspection_fee hold_reason dateTime location source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
         )
         .sort(listSort || (hasFilter ? { createdAt: -1 } : { _id: -1 }))
         .skip(skip)
@@ -930,6 +930,18 @@ async function reassignJob(req, res) {
   }
 }
 
+// GET /api/jobs/inspection-fee/setting
+/** Whether the SOS inspection fee is on, for the dispatch form. */
+function getInspectionFeeSetting(_req, res) {
+  const { feeSetting } = require("../../../clicks-shared/services/inspectionFee");
+  const setting = feeSetting();
+  res.json({
+    enabled: setting.enabled,
+    amount: setting.amount,
+    pay_minutes: setting.payMinutes,
+  });
+}
+
 // POST /api/jobs/:id/inspection-fee/waive
 /**
  * Dispatch confirms a job that is waiting for the SOS inspection fee without
@@ -1519,6 +1531,7 @@ module.exports = {
   cancelJobByAdmin,
   reassignJob,
   waiveInspectionFee,
+  getInspectionFeeSetting,
   deleteJob,
   getJobRepairs,
   importJobs,

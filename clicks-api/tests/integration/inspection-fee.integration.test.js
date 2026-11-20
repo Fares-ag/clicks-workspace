@@ -387,6 +387,52 @@ describe("Cancelling after the fee was paid", () => {
   });
 });
 
+describe("What dispatch sees", () => {
+  const { Notification } = require("../../clicks-shared/models");
+
+  test("not paid in time: one notification in the bell, linked to the job", async () => {
+    const { job } = await dispatchSos();
+    await Job.updateOne(
+      { _id: job._id },
+      { $set: { "inspection_fee.due_until": new Date(Date.now() - 1000) } }
+    );
+    await inspectionFee.expireOverdueFees({ fetchImpl: sc.fetch });
+    await inspectionFee.expireOverdueFees({ fetchImpl: sc.fetch });
+    const rows = await Notification.find({ audience: "admin", type: "job.inspection_fee" });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].title).toMatch(/call the customer/);
+    expect(rows[0].data).toMatchObject({ job_id: String(job._id), kind: "expired" });
+    expect(rows[0].body).toMatch(/Stranded Customer/);
+  });
+
+  test("paid but the technician could not be assigned: dispatch is told", async () => {
+    const { job, customer, technician } = await dispatchSos();
+    const session = (await startPayment(customer, job)).body;
+    technician.currentStatus = "Offline";
+    await technician.save();
+    await feeWebhook(job, session);
+    const row = await Notification.findOne({ audience: "admin", type: "job.inspection_fee" });
+    expect(row.title).toMatch(/assign a technician/);
+    expect(row.data.kind).toBe("paid_unassigned");
+  });
+
+  test("the dispatch form can ask whether the fee is on, and the list carries its state", async () => {
+    const setting = await request(adminApp).get("/api/jobs/inspection-fee/setting").set(dispatcher());
+    expect(setting.status).toBe(200);
+    expect(setting.body).toEqual({ enabled: true, amount: 100, pay_minutes: 10 });
+
+    const { job } = await dispatchSos();
+    const list = await request(adminApp).get("/api/jobs?limit=10").set(dispatcher());
+    expect(list.status).toBe(200);
+    const row = (list.body.jobs || []).find((j) => String(j._id) === String(job._id));
+    expect(row.inspection_fee).toMatchObject({ status: "due", amount: 100 });
+
+    delete process.env.SOS_INSPECTION_FEE_QAR;
+    const off = await request(adminApp).get("/api/jobs/inspection-fee/setting").set(dispatcher());
+    expect(off.body.enabled).toBe(false);
+  });
+});
+
 test("the app is told the fee's state, not who waived it or why", async () => {
   const { job, customer } = await dispatchSos();
   const res = await request(techApp)

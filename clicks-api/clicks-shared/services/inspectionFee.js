@@ -227,6 +227,35 @@ async function tellCustomer(job, event, extra = {}) {
   }
 }
 
+/**
+ * Something dispatch must act on, in the admin's notification bell (the
+ * server log alone reaches nobody on shift). Once per job and kind.
+ */
+async function tellDispatch(job, kind, title, body) {
+  try {
+    const Notification = require("../models/Notification");
+    await Notification.create({
+      audience: "admin",
+      type: "job.inspection_fee",
+      title,
+      body,
+      data: { job_id: String(job._id), kind },
+      read_by: [],
+      dedupe_key: `inspection-fee:${kind}:${job._id}`,
+    });
+  } catch (err) {
+    if (err?.code !== 11000) {
+      console.error("[inspection-fee] dispatch notification failed:", err.message);
+    }
+  }
+}
+
+function jobName(job) {
+  return [job?.clientName, job?.job_reference ? `(${job.job_reference})` : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** After a held job is created: the customer is asked to pay. */
 async function announceDue(job) {
   await tellCustomer(job, "inspectionFeeDue");
@@ -329,6 +358,12 @@ async function settleFeeAttempt(attempt, input = {}) {
       job_id: String(job._id),
       reason: result.reason,
     });
+    await tellDispatch(
+      job,
+      "paid_unassigned",
+      "Inspection fee paid: assign a technician",
+      `${jobName(job) || "A customer"} has paid. The technician chosen could not be assigned.`
+    );
     await tellCustomer(job, "inspectionFeePaid");
   }
   return { state: "paid", attempt: claimed || current, job, outcome: "applied" };
@@ -430,6 +465,12 @@ async function expireOverdueFees({ now = new Date(), limit = 100, fetchImpl } = 
       job_id: String(job._id),
       job_reference: job.job_reference || null,
     });
+    await tellDispatch(
+      job,
+      "expired",
+      "Inspection fee not paid: call the customer",
+      `${jobName(job) || "A customer"} did not pay in time. The request is still open.`
+    );
     await tellCustomer(job, "inspectionFeeExpired");
   }
   return { checked: overdue.length, expired };

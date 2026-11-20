@@ -11,6 +11,12 @@ router.get("/", authenticateToken, requireOps, jobController.getJobs);
 router.post("/", authenticateToken, requireOps, jobController.createJob);
 // Must be registered before /:id so named paths are not captured as an id
 router.get(
+  "/inspection-fee/setting",
+  authenticateToken,
+  requireOps,
+  jobController.getInspectionFeeSetting
+);
+router.get(
   "/heatmap",
   authenticateToken,
   requireFullAdmin,

@@ -1,0 +1,141 @@
+/* SOS inspection fee: the state shown on a job, in the list and on its page. */
+
+.fee-tag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.fee-tag--pending { background: #FFFAEB; border-color: #FEC84B; color: #93370D; }
+.fee-tag--alert { background: #FEF3F2; border-color: #FECACA; color: #B42318; }
+
+.fee-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid;
+}
+
+.fee-panel--pending { background: #FFFAEB; border-color: #FEC84B; }
+.fee-panel--alert { background: #FEF3F2; border-color: #FECACA; }
+.fee-panel--ok { background: #ECFDF3; border-color: #A7F3D0; }
+.fee-panel--muted { background: #F2F4F7; border-color: #E4E7EC; }
+
+.fee-panel-text { min-width: 0; flex: 1 1 260px; }
+
+.fee-panel-label {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand-ink, #101828);
+}
+
+.fee-panel-detail {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--brand-ink-2, #344054);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fee-panel-action {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid var(--brand, #981f1f);
+  background: #fff;
+  color: var(--brand, #981f1f);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fee-panel-action:hover { background: var(--brand-tint, #fdf1f1); }
+.fee-panel-action:focus-visible { outline: 2px solid var(--brand, #981f1f); outline-offset: 2px; }
+
+.fee-modal { max-width: 520px; text-align: left; }
+
+.fee-modal-text {
+  margin: 8px 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--brand-ink-2, #344054);
+}
+
+.fee-modal-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-ink-2, #344054);
+}
+
+.fee-modal-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #D0D5DD;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.fee-modal-input:focus-visible { outline: 2px solid var(--brand, #981f1f); outline-offset: 1px; }
+
+.fee-modal-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 4px;
+  font-size: 14px;
+  color: var(--brand-ink-2, #344054);
+}
+
+.fee-modal-error {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #B42318;
+}
+
+/* The note and the override on the dispatch form. */
+.fee-dispatch {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #FEC84B;
+  background: #FFFAEB;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--brand-ink-2, #344054);
+}
+
+.fee-dispatch-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-weight: 600;
+}
+
+.fee-dispatch-reason {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid #D0D5DD;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+}

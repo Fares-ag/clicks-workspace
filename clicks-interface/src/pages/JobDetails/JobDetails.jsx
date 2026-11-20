@@ -4,6 +4,7 @@ import { useGetJobByIdQuery, useGetJobRepairsQuery, useUpdateJobMutation, useLaz
 import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import SuccessModal from "../../components/SuccessModal";
 import ReassignJobModal from "../../components/ReassignJobModal.jsx";
+import InspectionFeePanel from "../../components/InspectionFeePanel.jsx";
 import { canReassignJob, jobReassignReasonLabel } from "../../utils/jobReassign.js";
 import "../../components/ConfirmationModal.css";
 import { useAdminSocket } from "../../context/AdminSocketContext.jsx";
@@ -572,6 +573,7 @@ function JobDetails() {
         </div>
 
         <div className="job-details-content">
+          <InspectionFeePanel job={job} />
           {/* Job Information Section */}
           <div className="job-details-section">
             <div className="job-details-section-left">
