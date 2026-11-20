@@ -266,6 +266,14 @@ export const portalApi = financeApi.injectEndpoints({
       query: (month) => ({ url: "/finance/reports/monthly", params: { month } }),
       providesTags: [settlementListTag, "Cashbox", "Jobs"],
     }),
+    // The receipt for a job's inspection fee (a card payment apart from the bill).
+    downloadInspectionFeeReceipt: builder.query({
+      query: (jobId) => ({
+        url: `/finance/jobs/${jobId}/inspection-fee/receipt`,
+        cache: "no-cache",
+        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+      }),
+    }),
     // Cash a technician still has to hand in, and what was received from them.
     getTechnicianCashSummary: builder.query({
       query: (params) => ({ url: "/finance/settlements/technician-summary", params }),
@@ -363,6 +371,7 @@ export const {
   useCreateCashMovementMutation,
   useVoidCashMovementMutation,
   useGetMonthlyReportQuery,
+  useLazyDownloadInspectionFeeReceiptQuery,
   useGetSettlementQuery,
   useGetSettlementJobCandidatesQuery,
   useLazyGetSettlementJobCandidatesQuery,

@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useGetMonthlyReportQuery } from "../../store/portalApi";
 import { PAYMENT_METHOD_LABELS, formatMoney, qatarToday } from "../Jobs/jobFilters";
+import { canOpenFeeJob, feeStateLabel, showFees } from "./inspectionFees.js";
 import "./Money.css";
 
 const shiftMonth = (month, by) => {
@@ -18,6 +19,114 @@ const monthLabel = (month) => {
     timeZone: "UTC",
   });
 };
+
+const paidOn = (raw) => {
+  const at = new Date(raw);
+  if (Number.isNaN(at.getTime())) return "—";
+  return at.toLocaleString(undefined, {
+    timeZone: "Asia/Qatar",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+/** Inspection fees paid by card: income apart from the jobs, matched to SkipCash. */
+function InspectionFees({ fees }) {
+  const rows = fees.rows || [];
+  return (
+    <div className="money-card">
+      <div className="money-card-head">
+        <h2>Inspection fees</h2>
+      </div>
+      <div className="money-tiles four flat">
+        <Tile
+          label="Paid by card"
+          value={`QAR ${formatMoney(fees.collected)}`}
+          sub={`${fees.payments.toLocaleString()} payment${fees.payments === 1 ? "" : "s"} through SkipCash`}
+        />
+        <Tile
+          label="Refunded"
+          value={`QAR ${formatMoney(fees.refunded)}`}
+          sub={
+            fees.refunds_waiting > 0
+              ? `and QAR ${formatMoney(fees.refunds_waiting)} waiting to be refunded`
+              : ""
+          }
+          tone={fees.refunds_waiting > 0 ? "negative" : ""}
+        />
+        <Tile
+          label="Kept"
+          value={`QAR ${formatMoney(fees.net)}`}
+          sub="Paid − refunded"
+          tone={fees.net > 0 ? "positive" : ""}
+        />
+        <Tile
+          label="Put on the bill"
+          value={fees.on_bill.count}
+          sub={
+            fees.on_bill.count
+              ? `QAR ${formatMoney(fees.on_bill.amount)}, already in those jobs' bills`
+              : "Jobs confirmed without the card payment"
+          }
+        />
+      </div>
+      <p className="money-hint">
+        A fee paid by card is taken before the job has a bill. It is not in any job's revenue
+        and is never cash a technician holds, so it is added to the month's profit here. Match
+        the payments below to the SkipCash statement.
+        {fees.rows_truncated ? " Only the newest 300 payments are listed." : ""}
+      </p>
+      <div className="money-table-wrap">
+        <table className="money-table">
+          <thead>
+            <tr>
+              <th>Paid on</th>
+              <th>Job</th>
+              <th>Customer</th>
+              <th className="num">Amount</th>
+              <th className="num">Refunded</th>
+              <th>Status</th>
+              <th>SkipCash reference</th>
+              <th>Receipt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="money-empty">
+                  No inspection fees were paid by card this month.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr key={row.attempt_id}>
+                  <td>{paidOn(row.paid_at)}</td>
+                  <td>
+                    {canOpenFeeJob(row) ? (
+                      <Link to={`/jobs/${row.job_id}`} className="money-link">
+                        {row.job_reference || "Open job"}
+                      </Link>
+                    ) : (
+                      row.job_reference || "—"
+                    )}
+                  </td>
+                  <td>{row.customer || "—"}</td>
+                  <td className="num">{formatMoney(row.amount)}</td>
+                  <td className="num">{row.refunded ? formatMoney(row.refunded) : "—"}</td>
+                  <td>{feeStateLabel(row)}</td>
+                  <td>{row.reference || "—"}</td>
+                  <td>{row.receipt_number || "—"}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 function Tile({ label, value, sub, tone = "" }) {
   return (
@@ -41,6 +150,8 @@ function Reports() {
 
   const jobs = report?.jobs;
   const settled = report?.settlements;
+  const fees = report?.inspection_fees;
+  const feesShown = showFees(fees);
   const jobsLink = report ? `/jobs?from=${report.from}&to=${report.to}` : "/jobs";
 
   return (
@@ -110,7 +221,11 @@ function Reports() {
             <Tile
               label="Profit after running costs"
               value={`QAR ${formatMoney(report.profit_after_running_costs)}`}
-              sub="Gross profit − running costs"
+              sub={
+                feesShown
+                  ? `Gross profit + QAR ${formatMoney(fees.net)} inspection fees − running costs`
+                  : "Gross profit − running costs"
+              }
               tone={report.profit_after_running_costs < 0 ? "negative" : "positive"}
             />
             <Tile
@@ -256,6 +371,8 @@ function Reports() {
               </div>
             </div>
           </div>
+
+          {feesShown ? <InspectionFees fees={fees} /> : null}
 
           <div className="money-card">
             <div className="money-card-head">

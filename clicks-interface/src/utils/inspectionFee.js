@@ -87,6 +87,12 @@ export function canConfirmWithoutPayment(job) {
   return (status === "due" || status === "expired") && job?.job_status !== "cancelled";
 }
 
+/** A fee paid by card has its own receipt (kept when it is refunded). */
+export function hasFeeReceipt(job) {
+  const fee = job?.inspection_fee;
+  return Boolean(fee?.attempt_id) && (fee.status === "paid" || fee.status === "refunded");
+}
+
 /** The dispatch form's note for an SOS job, or null when the fee is off. */
 export function dispatchFeeNote(setting) {
   if (!setting?.enabled) return null;

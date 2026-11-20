@@ -13,6 +13,7 @@ import {
   useUpdateFinanceMutation,
 } from "../../store/portalApi";
 import JobPayments from "../Refunds/JobPayments.jsx";
+import JobInspectionFee from "./JobInspectionFee.jsx";
 import JobDetailIssues from "./JobDetailIssues.jsx";
 import "./JobDetailIssues.css";
 import {
@@ -716,6 +717,8 @@ function JobDetail() {
           onStartReaudit={startReaudit}
           onChanged={refetch}
         />
+
+        <JobInspectionFee job={job} fee={data?.inspection_fee} />
 
         {!isCancelled ? (
           <JobDetailIssues

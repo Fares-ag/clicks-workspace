@@ -84,6 +84,14 @@
   color: var(--color-text-secondary);
 }
 
+/* The note under a card's details (where the inspection fee is counted). */
+.job-detail-card-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
 .job-detail-purchase-table input,
 .job-detail-purchase-table select {
   width: 100%;

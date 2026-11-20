@@ -141,6 +141,10 @@
 .money-page > .money-hint {
   margin: -8px 0 0;
 }
+/* A note between a card's tiles and its table. */
+.money-card .money-tiles + .money-hint {
+  margin-top: 12px;
+}
 
 .money-form-row {
   display: flex;

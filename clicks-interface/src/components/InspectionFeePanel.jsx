@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useWaiveInspectionFeeMutation } from "../store/jobApi";
-import { canConfirmWithoutPayment, feeView } from "../utils/inspectionFee.js";
+import {
+  useLazyDownloadInspectionFeeReceiptQuery,
+  useWaiveInspectionFeeMutation,
+} from "../store/jobApi";
+import { canConfirmWithoutPayment, feeView, hasFeeReceipt } from "../utils/inspectionFee.js";
 import "./ConfirmationModal.css";
 import "./InspectionFee.css";
 
@@ -26,6 +29,7 @@ function InspectionFeePanel({ job }) {
   const [onBill, setOnBill] = useState(true);
   const [error, setError] = useState("");
   const [waive, { isLoading }] = useWaiveInspectionFeeMutation();
+  const [downloadReceipt, { isFetching: downloading }] = useLazyDownloadInspectionFeeReceiptQuery();
 
   const view = feeView(job);
   const counting = view?.state === "due";
@@ -46,6 +50,24 @@ function InspectionFeePanel({ job }) {
     setOnBill(true);
     setError("");
   };
+
+  async function saveReceipt() {
+    try {
+      const blob = await downloadReceipt(job._id).unwrap();
+      if (!(blob instanceof Blob)) throw { data: blob };
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const ref = String(job.job_reference || job._id).replace(/[^\w.-]+/g, "-");
+      link.href = url;
+      link.download = `sanadcom-inspection-fee-receipt-${ref}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(err?.data?.error || err?.data?.message || "Could not download the fee receipt.");
+    }
+  }
 
   async function confirm() {
     const why = reason.trim();
@@ -71,6 +93,16 @@ function InspectionFeePanel({ job }) {
       {canConfirm && (
         <button type="button" className="fee-panel-action" onClick={() => setOpen(true)}>
           Confirm without payment
+        </button>
+      )}
+      {hasFeeReceipt(job) && (
+        <button
+          type="button"
+          className="fee-panel-action"
+          onClick={saveReceipt}
+          disabled={downloading}
+        >
+          {downloading ? "Downloading…" : "Fee receipt"}
         </button>
       )}
 

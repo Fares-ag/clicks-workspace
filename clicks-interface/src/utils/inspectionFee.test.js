@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canConfirmWithoutPayment,
   dispatchFeeNote,
+  hasFeeReceipt,
   feeView,
   formatTimeLeft,
 } from "./inspectionFee.js";
@@ -79,6 +80,14 @@ describe("inspection fee in the admin", () => {
       dispatchFeeNote({ enabled: true, amount: 100, pay_minutes: 10 }),
       /pay QAR 100 in the app first.*10 minutes to pay/
     );
+  });
+
+  it("only a fee paid by card has a receipt", () => {
+    assert.equal(hasFeeReceipt(held({ status: "paid", attempt_id: "a1" })), true);
+    assert.equal(hasFeeReceipt(held({ status: "refunded", attempt_id: "a1" })), true);
+    assert.equal(hasFeeReceipt(held({ status: "due" })), false);
+    assert.equal(hasFeeReceipt(held({ status: "waived", collect_on_site: true })), false);
+    assert.equal(hasFeeReceipt({}), false);
   });
 
   it("formats the countdown", () => {

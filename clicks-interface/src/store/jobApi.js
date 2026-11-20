@@ -227,6 +227,15 @@ export const jobApi = apiSlice.injectEndpoints({
         method: "GET"
       })
     }),
+    // The receipt for a job's inspection fee (paid by card, apart from the bill).
+    downloadInspectionFeeReceipt: builder.query({
+      query: (jobId) => ({
+        url: `/receipts/job/${jobId}/inspection-fee/download`,
+        method: "GET",
+        cache: "no-cache",
+        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+      }),
+    }),
     downloadJobReceipt: builder.query({
       query: (jobId) => ({
         url: `/receipts/job/${jobId}/download`,
@@ -332,6 +341,7 @@ export const {
   useGetJobReceiptQuery,
   useLazyGetJobReceiptQuery,
   useLazyDownloadJobReceiptQuery,
+  useLazyDownloadInspectionFeeReceiptQuery,
   useImportJobsMutation,
   useGetJobHeatmapQuery,
   useLazyGetJobHeatmapQuery,
