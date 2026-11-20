@@ -53,6 +53,10 @@ class PublicConfig {
     } catch (_) {}
   }
 
+  /// Whether a customer can keep a card on SkipCash's page and pay with it
+  /// next time. Off until the server says it is on.
+  static bool savedCards = false;
+
   static const String _dialCodeCacheKey = 'last_phone_dial_code';
 
   /// Countries whose phone numbers customers may use, as allowed by the
@@ -170,6 +174,7 @@ class PublicConfig {
       if (flags is Map && flags['skipcash'] is bool) {
         cardPayments = flags['skipcash'] as bool;
       }
+      savedCards = flags is Map && flags['saved_cards'] == true;
       loaded = true;
       return true;
     } catch (_) {

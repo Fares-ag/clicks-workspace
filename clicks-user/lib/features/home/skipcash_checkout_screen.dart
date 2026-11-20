@@ -10,6 +10,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import 'checkout_wallets.dart';
 import 'skipcash_api.dart';
 
 class SkipcashCheckoutArgs {
@@ -41,7 +42,8 @@ class SkipcashCheckoutScreen extends StatefulWidget {
   State<SkipcashCheckoutScreen> createState() => _SkipcashCheckoutScreenState();
 }
 
-class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen> {
+class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
+    with WidgetsBindingObserver {
   WebViewController? _controller;
   Timer? _pollTimer;
   var _finishing = false;
@@ -59,7 +61,8 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen> {
       );
       return;
     }
-    _controller = WebViewController()
+    WidgetsBinding.instance.addObserver(this);
+    final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.white)
       ..setNavigationDelegate(
@@ -84,14 +87,50 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen> {
             }
           },
         ),
-      )
-      ..loadRequest(Uri.parse(widget.args.payUrl));
+      );
+    _controller = controller;
+    unawaited(_openPage(controller));
+  }
+
+  /// SkipCash's page offers Google Pay on Android and Apple Pay on iPhone
+  /// next to the card form. Google Pay only works inside an in-app page once
+  /// the page is allowed to reach the phone's payment apps, which has to be
+  /// switched on before the page loads. Apple Pay needs nothing from us.
+  Future<void> _openPage(WebViewController controller) async {
+    await enableWalletPayments(controller);
+    if (!mounted) return;
+    await controller.loadRequest(Uri.parse(widget.args.payUrl));
   }
 
   @override
   void dispose() {
+    if (!kIsWeb) WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     super.dispose();
+  }
+
+  /// Back from the browser (see [_openInBrowser]): has it been paid?
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _pollTimer != null) {
+      _finish(silent: true);
+    }
+  }
+
+  /// The way out when something on the in-app page will not work on this
+  /// phone (an older Android cannot run Google Pay inside an app): the same
+  /// payment, in the phone's browser. We keep asking the server whether it
+  /// was paid, and ask again the moment the customer comes back.
+  Future<void> _openInBrowser() async {
+    final opened = await launchUrl(
+      Uri.parse(widget.args.payUrl),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened || !mounted) return;
+    _pollTimer ??= Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => _finish(silent: true),
+    );
   }
 
   bool _isReturnUrl(String url) {
@@ -370,8 +409,26 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
-            child: _secureNote(),
+            padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _secureNote(),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const Key('checkout_open_browser'),
+                    onPressed: _openInBrowser,
+                    style: TextButton.styleFrom(
+                      foregroundColor: ColorsManager.mainColor,
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(0, 44.h),
+                    ),
+                    child: Text('home.checkout_open_browser'.tr()),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],

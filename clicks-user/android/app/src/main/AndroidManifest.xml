@@ -77,6 +77,17 @@
             <action android:name="android.intent.action.DIAL"/>
             <data android:scheme="tel"/>
         </intent>
+        <!-- Google Pay on the in-app payment page: lets that page find the
+             phone's payment apps (WebView Payment Request). -->
+        <intent>
+            <action android:name="org.chromium.intent.action.PAY"/>
+        </intent>
+        <intent>
+            <action android:name="org.chromium.intent.action.IS_READY_TO_PAY"/>
+        </intent>
+        <intent>
+            <action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS"/>
+        </intent>
         <!-- Lets the app see a PDF viewer, to open a receipt -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>

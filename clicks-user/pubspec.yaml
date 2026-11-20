@@ -40,6 +40,8 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   sentry_flutter: ^9.27.0
   webview_flutter: ^4.13.0
+  # Named so the payment page can switch on Google Pay (Payment Request).
+  webview_flutter_android: ^4.10.0
   path_provider: ^2.1.5
   open_file: ^4.0.0
 

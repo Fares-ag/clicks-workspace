@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
+import '../../core/helper/booking_errors.dart';
 import '../../features/home/skipcash_api.dart';
 import 'membership_models.dart';
 
@@ -134,6 +135,7 @@ class MembershipApi {
     required String planId,
     required String interval,
     required String vehicleId,
+    String? cardId,
   }) async {
     final response = await DioHelper.postData(
       url: EndPoints.membershipCheckout,
@@ -142,8 +144,17 @@ class MembershipApi {
         'plan_id': planId,
         'interval': interval,
         'customer_vehicle_id': vehicleId,
+        if (cardId != null) 'card_id': cardId,
       },
     );
+    if (response.statusCode != 200) {
+      // A saved card that cannot be used is said in the customer's language.
+      final refused = SkipcashException(
+        DioHelper.errorCode(response),
+        errorMessageForResponse(response, fallbackKey: 'errors.card_payment_start_failed'),
+      );
+      if (refused.savedCardProblem) throw refused;
+    }
     if (response.statusCode != 200 || response.data is! Map) {
       throw Exception(
         DioHelper.errorMessage(response) ?? 'Failed to start membership checkout',

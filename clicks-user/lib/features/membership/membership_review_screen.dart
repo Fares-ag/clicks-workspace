@@ -10,6 +10,7 @@ import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:clicks_user/features/membership/membership_ui.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
+import 'package:clicks_user/features/payment_cards/saved_cards.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -66,10 +67,13 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
     }
     setState(() => _paying = true);
     try {
+      final choice = await choosePayment(context);
+      if (choice == null || !mounted) return;
       final session = await MembershipApi.checkout(
         planId: plan.id,
         interval: widget.args.interval,
         vehicleId: vehicleId,
+        cardId: choice.cardId,
       );
       if (!mounted) return;
       if (session.alreadyPaid) {
@@ -102,6 +106,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
               summaryTitle: 'membership.review_plan'.tr(
                 namedArgs: {'plan': plan.localizedName(arabic)},
               ),
+              summarySubtitle: choice.checkoutNote,
               summaryAmount: sku != null
                   ? priceLine(sku.priceQar, widget.args.interval)
                   : null,

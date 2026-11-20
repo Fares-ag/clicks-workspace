@@ -1,7 +1,9 @@
 // The SOS inspection fee: a job dispatch has created waits for the customer
 // to pay a fixed fee by card. Paying confirms the request and the technician
 // is assigned. The fee is on top of the work, which is billed as always.
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/routing/app_page_route.dart';
+import 'package:clicks_user/features/payment_cards/saved_cards.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -88,11 +90,14 @@ String formatFeeTimeLeft(Duration left) {
 }
 
 class InspectionFeeApi {
-  static Future<SkipcashSession> createSession(String jobId) async {
+  static Future<SkipcashSession> createSession(
+    String jobId, {
+    String? cardId,
+  }) async {
     final response = await DioHelper.postData(
       url: EndPoints.inspectionFeeSession(jobId),
       auth: true,
-      data: const {},
+      data: {if (cardId != null) 'card_id': cardId},
     );
     if (response.statusCode != 200) {
       throw SkipcashException(
@@ -143,7 +148,9 @@ class InspectionFeePay {
   ) async {
     if (jobId.isEmpty) return SkipcashPayResult.unavailable;
     try {
-      final session = await InspectionFeeApi.createSession(jobId);
+      final choice = await choosePayment(context);
+      if (choice == null || !context.mounted) return SkipcashPayResult.cancelled;
+      final session = await InspectionFeeApi.createSession(jobId, cardId: choice.cardId);
       if (!context.mounted) return SkipcashPayResult.cancelled;
       if (session.alreadyPaid) return SkipcashPayResult.paid;
       final payUrl = session.payUrl;
@@ -158,6 +165,7 @@ class InspectionFeePay {
               returnUrl: session.returnUrl ?? '',
               checkPaid: () => InspectionFeeApi.isPaid(jobId),
               summaryTitle: 'dispatch.fee_checkout_title'.tr(),
+              summarySubtitle: choice.checkoutNote,
               summaryAmount: '${'common.qar'.tr()} $amount',
             ),
           ),
@@ -167,6 +175,10 @@ class InspectionFeePay {
       if (paid == false) return SkipcashPayResult.failed;
       return SkipcashPayResult.cancelled;
     } catch (err) {
+      if (err is SkipcashException && err.savedCardProblem) {
+        AppSnackBars.errorSnackBar(err.message);
+        return SkipcashPayResult.cancelled;
+      }
       if (err is SkipcashException && err.cardPaymentOff) {
         return SkipcashPayResult.unavailable;
       }

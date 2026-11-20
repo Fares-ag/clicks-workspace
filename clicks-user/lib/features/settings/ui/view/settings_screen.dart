@@ -1,6 +1,7 @@
 import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
@@ -10,6 +11,7 @@ import 'package:clicks_user/core/services/fcm_notification_service.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
+import 'package:clicks_user/features/payment_cards/payment_cards_screen.dart';
 import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -121,6 +123,15 @@ class SettingsScreen extends StatelessWidget {
                         icon: Icons.translate_outlined,
                         title: 'settings.language'.tr(),
                       ),
+                      // Only once the server says customers can keep a card.
+                      if (PublicConfig.savedCards)
+                        SettingsTile(
+                          key: const Key('settings_payment_cards'),
+                          icon: Icons.credit_card_outlined,
+                          title: 'cards.title'.tr(),
+                          onTap: () =>
+                              context.pushSmooth(const PaymentCardsScreen()),
+                        ),
                     ],
                   ),
 

@@ -44,6 +44,8 @@ import 'package:clicks_user/features/notifications/notifications_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/privacy_policy_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/settings_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/terms_conditions_screen.dart';
+import 'package:clicks_user/features/payment_cards/payment_cards_screen.dart';
+import 'package:clicks_user/features/payment_cards/saved_cards.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/change_password_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/contact_us_screen.dart';
@@ -71,6 +73,13 @@ class ShotScreen {
 }
 
 const _phone = '+974 5512 3456';
+
+/// Sample saved cards (made-up numbers).
+const _sampleCards = [
+  SavedCard(id: 'c1', brand: 'visa', last4: '1111', expiry: '03/2031'),
+  SavedCard(id: 'c2', brand: 'mastercard', last4: '4444', expiry: '11/2028'),
+  SavedCard(id: 'c3', brand: 'visa', last4: '0002', expiry: '01/2024', expired: true),
+];
 
 /// The sample technician's picture. The harness answers this address with
 /// test_visual/technician.jpg (a generated portrait, not a real person).
@@ -646,6 +655,33 @@ final List<ShotScreen> screens = [
     after: (tester) async {
       await tester.ensureVisible(find.byKey(const Key('fee_receipt_button')));
       await tester.pump(const Duration(milliseconds: 400));
+    },
+  ),
+  // Settings > Payment cards: cards kept on SkipCash's page, one expired.
+  ShotScreen(
+    'payment_cards',
+    (_) => PaymentCardsScreen(
+      load: () async => _sampleCards,
+      remove: (_) async => _sampleCards,
+    ),
+    pushed: true,
+  ),
+  ShotScreen(
+    'payment_cards_empty',
+    (_) => PaymentCardsScreen(load: () async => const []),
+    pushed: true,
+  ),
+  // Pressing Pay with a saved card on file: how would you like to pay?
+  ShotScreen(
+    'payment_choice',
+    (_) => const Scaffold(backgroundColor: Color(0xFFF5F5F5)),
+    after: (tester) async {
+      final context = tester.element(find.byType(Scaffold));
+      showPaymentChoiceSheet(
+        context,
+        _sampleCards.where((c) => !c.expired).toList(),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
     },
   ),
   ShotScreen('my_cars', (_) => MyCarsScreen()),

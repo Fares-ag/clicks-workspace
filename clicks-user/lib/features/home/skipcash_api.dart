@@ -46,16 +46,30 @@ class SkipcashException implements Exception {
 
   bool get cardPaymentOff => code == 'SKIPCASH_DISABLED';
 
+  /// The saved card could not be used (removed, expired, refused by
+  /// SkipCash), or a payment is already under way. [message] says which;
+  /// the customer can pay another way.
+  bool get savedCardProblem => const {
+        'SAVED_CARD_NOT_FOUND',
+        'SAVED_CARD_EXPIRED',
+        'SAVED_CARD_REJECTED',
+        'SAVED_CARD_UNAVAILABLE',
+        'CHECKOUT_IN_PROGRESS',
+      }.contains(code);
+
   @override
   String toString() => message;
 }
 
 class SkipcashApi {
-  static Future<SkipcashSession> createSession(String jobId) async {
+  static Future<SkipcashSession> createSession(
+    String jobId, {
+    String? cardId,
+  }) async {
     final response = await DioHelper.postData(
       url: EndPoints.skipcashSession(jobId),
       auth: true,
-      data: const {},
+      data: {if (cardId != null) 'card_id': cardId},
     );
     if (response.statusCode != 200) {
       // The code travels with the error: the caller hides the card button
