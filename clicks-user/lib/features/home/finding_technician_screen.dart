@@ -19,7 +19,9 @@ import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
+import 'package:clicks_user/features/home/inspection_fee.dart';
 import 'package:clicks_user/features/home/job_cancel_api.dart';
+import 'package:clicks_user/features/home/skipcash_pay.dart';
 import 'package:clicks_user/features/home/timer_sos_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart' show Factory, kIsWeb, visibleForTesting;
@@ -36,11 +38,16 @@ class FindingTechnicianArgs {
   final String jobReference;
   final double? latitude;
   final double? longitude;
+
+  /// The job's inspection fee as last seen, so a request waiting for the
+  /// payment opens on "Confirm your request" and not on "Finding" first.
+  final InspectionFee? fee;
   const FindingTechnicianArgs({
     required this.jobId,
     this.jobReference = '',
     this.latitude,
     this.longitude,
+    this.fee,
   });
 }
 
@@ -82,6 +89,11 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
   String? _vehicle;
   String? _location;
   LatLng? _pin;
+
+  /// The SOS inspection fee on this job, when it has one. While it is
+  /// unpaid this screen asks for the payment instead of "finding".
+  late InspectionFee? _fee = widget.args.fee;
+  bool _paying = false;
 
   late final EventScope _scope = EventScope(jobId: widget.args.jobId);
 
@@ -182,10 +194,12 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
     final location = locationLineFromJob(job, context);
     final point = SessionResume.customerLatLng(job, context);
     final pin = point == null ? null : LatLng(point.$1, point.$2);
+    final fee = InspectionFee.fromJob(job);
     if (ref == _jobReference &&
         vehicle == _vehicle &&
         location == _location &&
-        pin == _pin) {
+        pin == _pin &&
+        fee == _fee) {
       return;
     }
     setState(() {
@@ -193,7 +207,30 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
       _vehicle = vehicle;
       _location = location;
       if (pin != null) _pin = pin;
+      _fee = fee;
     });
+  }
+
+  /// Opens the card checkout for the inspection fee. When it is paid the
+  /// server assigns the technician; the next check moves this screen on.
+  Future<void> _payFee() async {
+    final fee = _fee;
+    if (fee == null || _paying || _busy) return;
+    setState(() => _paying = true);
+    final result = await InspectionFeePay.start(context, widget.args.jobId, fee);
+    if (!mounted) return;
+    setState(() => _paying = false);
+    switch (result) {
+      case SkipcashPayResult.paid:
+        AppSnackBars.successSnackBar('dispatch.fee_paid'.tr());
+      case SkipcashPayResult.failed:
+        AppSnackBars.errorSnackBar('dispatch.fee_pay_failed'.tr());
+      case SkipcashPayResult.unavailable:
+        AppSnackBars.errorSnackBar('dispatch.fee_pay_unavailable'.tr());
+      case SkipcashPayResult.cancelled:
+        break;
+    }
+    await _check();
   }
 
   Future<void> _copyReference() async {
@@ -258,6 +295,9 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
       highDemand: cubit.highDemand,
     );
     final outstanding = cubit.outstandingBalance;
+    final fee = _fee;
+    final feeDue = fee != null && fee.awaitingPayment;
+    final feeLeft = feeDue ? fee.timeLeft(DateTime.now()) : null;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -282,7 +322,10 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                     child: Column(
                       children: [
                         Text(
-                          'dispatch.finding_technician_title'.tr(),
+                          (feeDue
+                                  ? 'dispatch.fee_title'
+                                  : 'dispatch.finding_technician_title')
+                              .tr(),
                           style:
                               TextStyles.font28Bold.copyWith(fontSize: 28.sp),
                           textAlign: TextAlign.center,
@@ -295,21 +338,50 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                           ),
                         ],
                         SizedBox(height: 8.h),
-                        Text(
-                          'dispatch.finding_elapsed'.tr(
-                            namedArgs: {
-                              'time': ltrText(formatFindingElapsed(_elapsed)),
-                            },
+                        if (!feeDue)
+                          Text(
+                            'dispatch.finding_elapsed'.tr(
+                              namedArgs: {
+                                'time': ltrText(formatFindingElapsed(_elapsed)),
+                              },
+                            ),
+                            key: const ValueKey('finding-elapsed'),
+                            style: TextStyles.font14Medium.copyWith(
+                              color: ColorsManager.mainColor,
+                            ),
+                            textAlign: TextAlign.center,
+                          )
+                        else if (!fee.expired &&
+                            feeLeft != null &&
+                            feeLeft > Duration.zero)
+                          Text(
+                            'dispatch.fee_time_left'.tr(
+                              namedArgs: {
+                                'time': ltrText(formatFeeTimeLeft(feeLeft)),
+                              },
+                            ),
+                            key: const ValueKey('fee-time-left'),
+                            style: TextStyles.font14Medium.copyWith(
+                              color: ColorsManager.mainColor,
+                            ),
+                            textAlign: TextAlign.center,
+                          )
+                        else
+                          Text(
+                            'dispatch.fee_expired'.tr(),
+                            key: const ValueKey('fee-expired'),
+                            style: TextStyles.font14Medium.copyWith(
+                              color: ColorsManager.mainColor,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          key: const ValueKey('finding-elapsed'),
-                          style: TextStyles.font14Medium.copyWith(
-                            color: ColorsManager.mainColor,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
                         SizedBox(height: 12.h),
                         Text(
-                          'dispatch.finding_technician_body'.tr(),
+                          feeDue
+                              ? 'dispatch.fee_body'.tr(
+                                  namedArgs: {'amount': fee.amountLabel},
+                                )
+                              : 'dispatch.finding_technician_body'.tr(),
                           style: TextStyles.font14Regular.copyWith(
                             color: ColorsManager.grey,
                             height: 1.4,
@@ -320,12 +392,16 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                           OutstandingBalanceBanner(amount: outstanding),
                         if (cubit.highDemand) const HighDemandBanner(),
                         SizedBox(height: 20.h),
-                        if (_pin != null && _canShowGoogleMap)
-                          _SearchingMap(pin: _pin!)
-                        else
-                          const _SearchingPulse(),
-                        SizedBox(height: 8.h),
-                        _StatusSteps(),
+                        if (feeDue)
+                          _FeeCard(fee: fee)
+                        else ...[
+                          if (_pin != null && _canShowGoogleMap)
+                            _SearchingMap(pin: _pin!)
+                          else
+                            const _SearchingPulse(),
+                          SizedBox(height: 8.h),
+                          _StatusSteps(),
+                        ],
                         if (_vehicle != null || _location != null) ...[
                           SizedBox(height: 16.h),
                           _ContextCard(
@@ -337,7 +413,26 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                     ),
                   ),
                 ),
-                if (callPrimary) ...[
+                if (feeDue) ...[
+                  _ActionButton(
+                    filled: true,
+                    onPressed: _paying || _busy ? null : _payFee,
+                    label: 'dispatch.fee_pay_button'.tr(
+                      namedArgs: {'amount': fee.amountLabel},
+                    ),
+                    child: _paying
+                        ? SizedBox(
+                            width: 22.w,
+                            height: 22.w,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : null,
+                  ),
+                  SizedBox(height: 12.h),
+                ] else if (callPrimary) ...[
                   Text(
                     'dispatch.still_connecting_body'.tr(),
                     style: TextStyles.font12RegularBlack.copyWith(
@@ -349,36 +444,123 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                   SizedBox(height: 10.h),
                 ],
                 _ActionButton(
-                  filled: true,
+                  // While the fee is due, paying is the one filled button.
+                  filled: !feeDue,
                   onPressed: SosSupportContact.call,
                   leading: SvgPicture.asset(
                     AssetsManager.phoneCallSvg,
                     width: 20.w,
                     height: 20.w,
+                    colorFilter: feeDue
+                        ? const ColorFilter.mode(
+                            ColorsManager.mainColor,
+                            BlendMode.srcIn,
+                          )
+                        : null,
                   ),
                   label: 'dispatch.call_us_now'.tr(),
                 ),
-                SizedBox(height: 12.h),
-                _ActionButton(
-                  filled: false,
-                  onPressed: _busy ? null : _confirmCancel,
-                  label: 'dispatch.cancel_free'.tr(),
-                  child: _busy
-                      ? SizedBox(
-                          width: 22.w,
-                          height: 22.w,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: ColorsManager.mainColor,
-                          ),
-                        )
-                      : null,
-                ),
-                SizedBox(height: 24.h),
+                SizedBox(height: feeDue ? 4.h : 12.h),
+                if (feeDue)
+                  TextButton(
+                    onPressed: _busy || _paying ? null : _confirmCancel,
+                    style: TextButton.styleFrom(
+                      foregroundColor: ColorsManager.grey,
+                      minimumSize: Size(double.infinity, 44.h),
+                    ),
+                    child: Text('dispatch.cancel_free'.tr()),
+                  )
+                else
+                  _ActionButton(
+                    filled: false,
+                    onPressed: _busy ? null : _confirmCancel,
+                    label: 'dispatch.cancel_free'.tr(),
+                    child: _busy
+                        ? SizedBox(
+                            width: 22.w,
+                            height: 22.w,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: ColorsManager.mainColor,
+                            ),
+                          )
+                        : null,
+                  ),
+                SizedBox(height: feeDue ? 12.h : 24.h),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the customer is paying and what it does, while the fee is due.
+class _FeeCard extends StatelessWidget {
+  const _FeeCard({required this.fee});
+
+  final InspectionFee fee;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(18.w, 18.h, 18.w, 16.h),
+      decoration: BoxDecoration(
+        color: ColorsManager.wash,
+        borderRadius: BorderRadius.circular(16.r),
+        border: Border.all(
+          color: ColorsManager.mainColor.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'dispatch.fee_card_label'.tr(),
+            style: TextStyles.font14Medium.copyWith(
+              color: const Color(0xFF475467),
+            ),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            ltrText('${'common.qar'.tr()} ${fee.amountLabel}'),
+            style: TextStyles.font28Bold.copyWith(
+              fontSize: 32.sp,
+              color: ColorsManager.mainColor,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          for (final key in const [
+            'dispatch.fee_point_confirm',
+            'dispatch.fee_point_on_top',
+            'dispatch.fee_point_refund',
+          ])
+            Padding(
+              padding: EdgeInsets.only(bottom: 8.h),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.check_rounded,
+                    size: 18.sp,
+                    color: ColorsManager.mainColor,
+                  ),
+                  SizedBox(width: 10.w),
+                  Expanded(
+                    child: Text(
+                      key.tr(),
+                      style: TextStyles.font14Regular.copyWith(
+                        color: const Color(0xFF344054),
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

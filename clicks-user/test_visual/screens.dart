@@ -23,6 +23,7 @@ import 'package:clicks_user/features/auth/login/ui/view/login_screen.dart';
 import 'package:clicks_user/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_user/features/auth/register/ui/view/register_screen.dart';
 import 'package:clicks_user/features/home/finding_technician_screen.dart';
+import 'package:clicks_user/features/home/inspection_fee.dart';
 import 'package:clicks_user/features/home/in_call_screen.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
 import 'package:clicks_user/features/home/payment_hold_screen.dart';
@@ -383,6 +384,31 @@ Future<void> _seedPackages(WidgetTester tester, Type screen) async {
 }
 
 final List<ShotScreen> screens = [
+  // A request waiting for the SOS inspection fee, and one whose time ran out.
+  ShotScreen(
+    'fee_due',
+    (_) => FindingTechnicianScreen(
+      args: FindingTechnicianArgs(
+        jobId: 'job1',
+        jobReference: 'CLK-26-0147',
+        fee: InspectionFee(
+          status: 'due',
+          amount: 100,
+          dueUntil: DateTime.now().add(const Duration(minutes: 9, seconds: 5)),
+        ),
+      ),
+    ),
+  ),
+  ShotScreen(
+    'fee_expired',
+    (_) => const FindingTechnicianScreen(
+      args: FindingTechnicianArgs(
+        jobId: 'job1',
+        jobReference: 'CLK-26-0147',
+        fee: InspectionFee(status: 'expired', amount: 100),
+      ),
+    ),
+  ),
   // Packages: browsing by kind, one kind chosen, and "my packages".
   ShotScreen(
     'packages_browse',

@@ -34,7 +34,20 @@
     "upcoming_booking_title": "Upcoming booking",
     "overdue_booking_title": "Booking past its time",
     "upcoming_booking_body": "{service} · {when}",
-    "request_finished": "This request has been closed"
+    "request_finished": "This request has been closed",
+    "fee_title": "Confirm your request",
+    "fee_body": "Pay the QAR {amount} inspection fee and we will send your technician.",
+    "fee_time_left": "Pay within {time}",
+    "fee_expired": "Time to pay has passed. You can still pay now, or we will call you.",
+    "fee_card_label": "Inspection fee",
+    "fee_point_confirm": "Paying confirms your request and a technician is assigned.",
+    "fee_point_on_top": "It covers the visit and inspection. Any work is priced after the inspection and paid separately.",
+    "fee_point_refund": "If we cannot reach you, or you cancel before the technician sets off, you get it back.",
+    "fee_pay_button": "Pay QAR {amount}",
+    "fee_checkout_title": "Inspection fee",
+    "fee_paid": "Payment received. We are assigning your technician.",
+    "fee_pay_failed": "The payment did not go through. Please try again, or call us.",
+    "fee_pay_unavailable": "Card payment is not available right now. Please call us."
   },
   "common": {
     "ok": "OK",

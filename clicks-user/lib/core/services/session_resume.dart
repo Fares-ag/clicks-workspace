@@ -7,6 +7,7 @@ import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
 import 'package:clicks_user/features/home/finding_technician_screen.dart';
+import 'package:clicks_user/features/home/inspection_fee.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/payment_hold_screen.dart';
@@ -223,6 +224,7 @@ class SessionResume {
             jobReference: pending['job_reference']?.toString() ?? '',
             latitude: loc?.$1,
             longitude: loc?.$2,
+            fee: InspectionFee.fromJob(pending),
           ),
         );
         return;

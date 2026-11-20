@@ -37,6 +37,10 @@ class EndPoints {
   static const String jobs = "/api/jobs";
   static String skipcashSession(String id) => "/api/jobs/$id/skipcash/session";
   static String skipcashStatus(String id) => "/api/jobs/$id/skipcash/status";
+  static String inspectionFeeSession(String id) =>
+      "/api/jobs/$id/inspection-fee/session";
+  static String inspectionFeeStatus(String id) =>
+      "/api/jobs/$id/inspection-fee/status";
 
   static const String launchFlags = "/api/launch-flags";
   static const String membershipPlans = "/api/membership/plans";

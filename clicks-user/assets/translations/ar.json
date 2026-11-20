@@ -34,7 +34,20 @@
     "upcoming_booking_title": "حجز قادم",
     "overdue_booking_title": "حجز تجاوز موعده",
     "upcoming_booking_body": "{service} · {when}",
-    "request_finished": "تم إغلاق هذا الطلب"
+    "request_finished": "تم إغلاق هذا الطلب",
+    "fee_title": "أكّد طلبك",
+    "fee_body": "ادفع رسوم الفحص {amount} ر.ق وسنرسل الفني إليك.",
+    "fee_time_left": "ادفع خلال {time}",
+    "fee_expired": "انتهى وقت الدفع. ما زال بإمكانك الدفع الآن، أو سنتصل بك.",
+    "fee_card_label": "رسوم الفحص",
+    "fee_point_confirm": "الدفع يؤكد طلبك ويتم تعيين الفني.",
+    "fee_point_on_top": "تغطي الزيارة والفحص. يُسعَّر أي عمل بعد الفحص ويُدفع على حدة.",
+    "fee_point_refund": "إذا تعذّر وصولنا إليك، أو ألغيت قبل انطلاق الفني، نعيد لك المبلغ.",
+    "fee_pay_button": "ادفع {amount} ر.ق",
+    "fee_checkout_title": "رسوم الفحص",
+    "fee_paid": "تم استلام الدفع. نقوم الآن بتعيين الفني.",
+    "fee_pay_failed": "لم تتم عملية الدفع. حاول مرة أخرى أو اتصل بنا.",
+    "fee_pay_unavailable": "الدفع بالبطاقة غير متاح حالياً. يرجى الاتصال بنا."
   },
   "common": {
     "ok": "موافق",
