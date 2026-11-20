@@ -17,6 +17,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/components/success_screen.dart';
+import '../home/inspection_fee.dart';
 import 'models/job_history_response.dart';
 import 'receipt_opener.dart';
 import 'widgets/contact_support_sheet.dart';
@@ -313,6 +314,105 @@ class ActivityDetailsPage extends StatelessWidget {
     await PublicConfig.callSupport();
   }
 
+  /// The receipt for an inspection fee paid by card: its own PDF, apart from
+  /// the job's receipt, and there for a cancelled job too.
+  Future<void> _openFeeReceipt(BuildContext context) async {
+    final nav = Navigator.of(context);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    final bytes = await InspectionFeeApi.receiptPdf(job.id);
+    nav.pop();
+    if (bytes == null) {
+      AppSnackBars.errorSnackBar('activity_details.failed_get_receipt'.tr());
+      return;
+    }
+    final opened = await openReceiptPdf(
+      bytes,
+      'sanad-inspection-fee-receipt-$_shortJobId.pdf',
+    );
+    if (!opened) {
+      AppSnackBars.errorSnackBar('activity_details.cannot_open_receipt'.tr());
+    }
+  }
+
+  Widget _buildInspectionFee(BuildContext context, InspectionFee fee) {
+    final state = fee.refunded
+        ? 'activity_details.fee_refunded'.tr()
+        : 'activity_details.fee_paid_card'.tr();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle('activity_details.fee_title'.tr()),
+        Padding(
+          padding: EdgeInsets.only(bottom: 12.h),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _qarAmount(context, fee.amount),
+                      style: TextStyles.font14Medium.copyWith(
+                        color: const Color(0xFF252525),
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      state,
+                      style: TextStyle(
+                        fontFamily: 'HelveticaNeue',
+                        fontSize: 13.sp,
+                        color: const Color(0xFF667085),
+                        height: 18 / 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 12.w),
+              OutlinedButton(
+                key: const Key('fee_receipt_button'),
+                onPressed: () => _openFeeReceipt(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ColorsManager.mainColor,
+                  side: const BorderSide(color: ColorsManager.mainColor),
+                  minimumSize: Size(0, 44.h),
+                  padding: EdgeInsets.symmetric(horizontal: 16.w),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                ),
+                child: Text(
+                  'activity_details.fee_receipt'.tr(),
+                  style: TextStyles.font14Medium.copyWith(
+                    color: ColorsManager.mainColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(bottom: 20.h),
+          child: Text(
+            'activity_details.fee_note'.tr(),
+            style: TextStyle(
+              fontFamily: 'HelveticaNeue',
+              fontSize: 13.sp,
+              color: const Color(0xFF667085),
+              height: 18 / 13,
+            ),
+          ),
+        ),
+        const Divider(height: 1, color: Color(0xFFE4E7EC)),
+      ],
+    );
+  }
+
   // ──────── Build ────────
 
   @override
@@ -377,6 +477,10 @@ class ActivityDetailsPage extends StatelessWidget {
                 ),
               ),
               const Divider(height: 1, color: Color(0xFFE4E7EC)),
+
+              // ─── Inspection fee (paid by card, with its own receipt) ───
+              if (job.inspectionFee?.hasReceipt ?? false)
+                _buildInspectionFee(context, job.inspectionFee!),
 
               // ─── Help ───
               _buildHelpSection(context),

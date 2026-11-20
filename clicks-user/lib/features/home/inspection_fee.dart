@@ -18,6 +18,7 @@ class InspectionFee {
     required this.status,
     required this.amount,
     this.dueUntil,
+    this.hasReceipt = false,
   });
 
   final String status;
@@ -26,6 +27,10 @@ class InspectionFee {
   /// When the time to pay runs out. After it the request stays open, and
   /// dispatch calls.
   final DateTime? dueUntil;
+
+  /// The fee was paid by card, so it has a receipt of its own (kept when the
+  /// fee is refunded). A fee collected with the bill is on the job's receipt.
+  final bool hasReceipt;
 
   /// Null when the job has no fee (the usual case, and every older server).
   static InspectionFee? fromJob(Map<dynamic, dynamic>? job) {
@@ -37,6 +42,7 @@ class InspectionFee {
       status: status,
       amount: num.tryParse('${raw['amount']}') ?? 0,
       dueUntil: DateTime.tryParse(raw['due_until']?.toString() ?? '')?.toLocal(),
+      hasReceipt: raw['receipt'] == true,
     );
   }
 
@@ -47,6 +53,9 @@ class InspectionFee {
   bool get expired => status == 'expired';
 
   bool get paid => status == 'paid';
+
+  /// The fee went back to the customer's card.
+  bool get refunded => status == 'refunded';
 
   /// Time left to pay, never negative; null when no deadline was sent.
   Duration? timeLeft(DateTime now) {
@@ -65,10 +74,11 @@ class InspectionFee {
       other is InspectionFee &&
       other.status == status &&
       other.amount == amount &&
-      other.dueUntil == dueUntil;
+      other.dueUntil == dueUntil &&
+      other.hasReceipt == hasReceipt;
 
   @override
-  int get hashCode => Object.hash(status, amount, dueUntil);
+  int get hashCode => Object.hash(status, amount, dueUntil, hasReceipt);
 }
 
 /// "9:05" for the countdown.
@@ -105,6 +115,20 @@ class InspectionFeeApi {
     );
     if (response.statusCode != 200 || response.data is! Map) return false;
     return (response.data as Map)['paid'] == true;
+  }
+
+  /// The fee receipt as a PDF, or null when it could not be fetched.
+  static Future<List<int>?> receiptPdf(String jobId) async {
+    try {
+      final response = await DioHelper.getBytes(
+        url: EndPoints.inspectionFeeReceiptDownload(jobId),
+      );
+      final bytes = response.data;
+      if (response.statusCode != 200 || bytes == null || bytes.length < 5) return null;
+      return String.fromCharCodes(bytes.take(5)) == '%PDF-' ? bytes : null;
+    } catch (_) {
+      return null;
+    }
   }
 }
 

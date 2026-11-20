@@ -91,7 +91,8 @@ Future<void> Function(WidgetTester) _tab(int index) => (tester) async {
       context.read<HomeCubit>().changeBottomNavIndex(index);
     };
 
-JobDto _job(String status) => JobDto.fromJson({
+JobDto _job(String status, {Map<String, dynamic>? fee}) => JobDto.fromJson({
+      if (fee != null) 'inspection_fee': fee,
       '_id': '6af6fea823056263b0d66d9d',
       'job_reference': 'CLK-26-0147',
       'job_status': status,
@@ -635,6 +636,18 @@ final List<ShotScreen> screens = [
     ),
   ),
   ShotScreen('activity_details', (_) => ActivityDetailsPage(job: _job('completed'))),
+  // A past job whose inspection fee was paid by card: the fee and its receipt.
+  ShotScreen(
+    'activity_details_fee',
+    (_) => ActivityDetailsPage(
+      job: _job('completed', fee: {'status': 'paid', 'amount': 100, 'receipt': true}),
+    ),
+    pushed: true,
+    after: (tester) async {
+      await tester.ensureVisible(find.byKey(const Key('fee_receipt_button')));
+      await tester.pump(const Duration(milliseconds: 400));
+    },
+  ),
   ShotScreen('my_cars', (_) => MyCarsScreen()),
   ShotScreen(
     'my_cars_list',

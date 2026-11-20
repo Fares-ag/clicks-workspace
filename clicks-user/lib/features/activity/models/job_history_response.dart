@@ -1,3 +1,4 @@
+import '../../home/inspection_fee.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 
 enum JobStatus { ongoing, completed, cancelled }
@@ -68,6 +69,9 @@ class JobDto {
   final int? rating;
   final String? serviceDescription;
 
+  /// The SOS inspection fee on this job, when it had one.
+  final InspectionFee? inspectionFee;
+
   const JobDto({
     required this.id,
     this.jobReference,
@@ -97,6 +101,7 @@ class JobDto {
     this.totalJobTimeMinutes,
     this.rating,
     this.serviceDescription,
+    this.inspectionFee,
     required this.rejectionReasons,
   });
 
@@ -204,6 +209,7 @@ class JobDto {
       totalJobTimeMinutes: totalJobTimeMinutes,
       rating: (json['rating'] is num) ? (json['rating'] as num).toInt() : null,
       serviceDescription: json['serviceDescription'] ?? json['issue'],
+      inspectionFee: InspectionFee.fromJob(json),
       rejectionReasons:
           (json['rejection_reasons'] as List? ?? [])
               .map((e) => e.toString())

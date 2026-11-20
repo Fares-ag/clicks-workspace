@@ -1,4 +1,5 @@
 // The SOS inspection fee as the app reads it from a job.
+import 'package:clicks_user/features/activity/models/job_history_response.dart';
 import 'package:clicks_user/features/home/inspection_fee.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,5 +42,36 @@ void main() {
     expect(of('paid').paid, isTrue);
     expect(of('waived').awaitingPayment, isFalse);
     expect(of('due').amountLabel, '99.50');
+  });
+
+  test('only a fee paid by card has a receipt of its own', () {
+    InspectionFee of(Map<String, dynamic> fee) =>
+        InspectionFee.fromJob({'inspection_fee': fee})!;
+    expect(of({'status': 'paid', 'amount': 100, 'receipt': true}).hasReceipt, isTrue);
+    final refunded = of({'status': 'refunded', 'amount': 100, 'receipt': true});
+    expect(refunded.hasReceipt, isTrue);
+    expect(refunded.refunded, isTrue);
+    // Put on the bill by dispatch: it is on the job's receipt, not its own.
+    expect(of({'status': 'waived', 'amount': 100, 'collect_on_site': true}).hasReceipt, isFalse);
+    // An older server never sends the field.
+    expect(of({'status': 'paid', 'amount': 100}).hasReceipt, isFalse);
+  });
+
+  test('a past job carries its fee, and one without a fee carries none', () {
+    Map<String, dynamic> job([Map<String, dynamic>? fee]) => {
+          '_id': 'j1',
+          'dateTime': '2026-11-20T09:00:00.000Z',
+          'jobType': 'Jump Start',
+          'issue': 'Car will not start',
+          'location': 'Doha',
+          'job_status': 'cancelled',
+          if (fee != null) 'inspection_fee': fee,
+        };
+    final withFee = JobDto.fromJson(
+      job({'status': 'refunded', 'amount': 100, 'receipt': true}),
+    );
+    expect(withFee.inspectionFee?.hasReceipt, isTrue);
+    expect(withFee.inspectionFee?.refunded, isTrue);
+    expect(JobDto.fromJson(job()).inspectionFee, isNull);
   });
 }

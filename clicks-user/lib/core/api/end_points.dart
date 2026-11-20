@@ -41,6 +41,8 @@ class EndPoints {
       "/api/jobs/$id/inspection-fee/session";
   static String inspectionFeeStatus(String id) =>
       "/api/jobs/$id/inspection-fee/status";
+  static String inspectionFeeReceiptDownload(String id) =>
+      "/api/jobs/$id/inspection-fee/receipt/download";
 
   static const String launchFlags = "/api/launch-flags";
   static const String membershipPlans = "/api/membership/plans";
