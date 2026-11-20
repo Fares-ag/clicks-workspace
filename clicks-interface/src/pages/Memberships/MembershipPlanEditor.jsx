@@ -5,6 +5,8 @@ import {
 } from "../../store/membershipPlanApi";
 import {
   INTERVALS,
+  PERIODS,
+  categoryOptions,
   emptyIncluded,
   formToPayload,
   planToForm,
@@ -99,6 +101,19 @@ function BillingOption({ label, row, onChange, options, emergency }) {
                   />
                 </div>
                 <div className="pay-field">
+                  <span className="pay-field-label">How often</span>
+                  <select
+                    value={inc.per || "period"}
+                    onChange={(e) => setIncluded(idx, { per: e.target.value })}
+                  >
+                    {PERIODS.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="pay-field">
                   <span className="pay-field-label">
                     Counter name <span className="pay-optional">(optional)</span>
                   </span>
@@ -111,8 +126,10 @@ function BillingOption({ label, row, onChange, options, emergency }) {
                 </div>
               </div>
               <span className="pay-field-hint">
-                Any of the ticked services uses up this quantity. Leave the counter name empty
-                unless a member's usage history already relies on it.
+                Any of the ticked services uses up this quantity. "Every week" and "Every month"
+                start again on the day of the week or month the customer bought the package; what
+                is not used by then is lost. Leave the counter name empty unless a member's usage
+                history already relies on it.
               </span>
               <ServicePicker
                 options={options}
@@ -211,6 +228,19 @@ function MembershipPlanEditor({ plan, meta, nextSortOrder = 0, onClose, onSaved 
               />
             </div>
             <div className="pay-field">
+              <span className="pay-field-label">Kind of package</span>
+              <select value={form.category} onChange={(e) => set({ category: e.target.value })}>
+                {categoryOptions(meta).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name_en}
+                  </option>
+                ))}
+              </select>
+              <span className="pay-field-hint">
+                Customers filter by kind, and a car can hold one package of each kind at a time.
+              </span>
+            </div>
+            <div className="pay-field">
               <span className="pay-field-label">Code</span>
               <input
                 type="text"
@@ -231,6 +261,33 @@ function MembershipPlanEditor({ plan, meta, nextSortOrder = 0, onClose, onSaved 
               <span className="pay-field-hint">Lower numbers are listed first.</span>
             </div>
           </div>
+          <div className="mp-grid">
+            <div className="pay-field">
+              <span className="pay-field-label">
+                Description (English) <span className="pay-optional">(optional)</span>
+              </span>
+              <textarea
+                rows={2}
+                maxLength={600}
+                placeholder="e.g. Three full washes every week and a polish once a month."
+                value={form.description_en}
+                onChange={(e) => set({ description_en: e.target.value })}
+              />
+            </div>
+            <div className="pay-field">
+              <span className="pay-field-label">
+                Description (Arabic) <span className="pay-optional">(optional)</span>
+              </span>
+              <textarea
+                rows={2}
+                maxLength={600}
+                dir="rtl"
+                value={form.description_ar}
+                onChange={(e) => set({ description_ar: e.target.value })}
+              />
+            </div>
+          </div>
+          <p className="pay-hint">One or two lines shown under the name where customers choose a package.</p>
           {codeChanged && (
             <p className="pay-hint">
               Existing memberships keep the old code in their records; reports filtered by code will
