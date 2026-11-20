@@ -73,6 +73,7 @@ async function recordCreatedAttempt({
   amount,
   createdBy,
   source = "create",
+  savedCardId = null,
 }) {
   const providerId = String(result?.id || result?.payment_id || "").trim();
   if (!providerId) throw new Error("SkipCash result has no payment id");
@@ -91,6 +92,7 @@ async function recordCreatedAttempt({
     status: status === "paid" ? "pending" : status, // paid is applied via recordProviderResult
     provider_status_id: statusId == null ? null : Number(statusId),
     pay_url: String(result?.payUrl || result?.pay_url || ""),
+    saved_card_id: savedCardId || null,
     events: [eventFrom(source, { statusId, amount, transactionId: result?.transactionId })],
     created_by: createdBy || {},
   };
@@ -190,6 +192,11 @@ async function recordProviderResult(
       { new: true }
     );
     transitioned = Boolean(updated);
+    if (transitioned && target === "paid") {
+      // Once per payment: keep the card if the customer asked SkipCash to
+      // save it. Does nothing unless saved cards are switched on.
+      await require("./savedCards").captureFromPaidAttempt(updated);
+    }
   }
   if (!updated) {
     updated = await PaymentAttempt.findOneAndUpdate(

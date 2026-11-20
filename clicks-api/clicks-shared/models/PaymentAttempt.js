@@ -73,6 +73,8 @@ const PaymentAttemptSchema = new mongoose.Schema(
     },
     provider_status_id: { type: Number, default: null },
     pay_url: { type: String, default: "" },
+    /** The saved card this checkout was opened for; null for the ordinary page. */
+    saved_card_id: { type: mongoose.Schema.Types.ObjectId, ref: "SavedCard", default: null },
     events: { type: [PaymentAttemptEventSchema], default: [] },
     /** How a captured payment was treated. Set once, by whoever settles it first. */
     outcome: {

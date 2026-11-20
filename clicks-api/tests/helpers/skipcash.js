@@ -46,7 +46,9 @@ let seq = 0;
 
 function fakeSkipcash() {
   const payments = new Map();
-  const calls = { create: 0, get: 0, refund: 0 };
+  // Saved-card tokens SkipCash knows: token id -> card details.
+  const tokens = new Map();
+  const calls = { create: 0, get: 0, refund: 0, cardDetails: 0 };
   const refunds = [];
   let failRefund = null;
   let failGet = false;
@@ -66,6 +68,20 @@ function fakeSkipcash() {
     if (method === "POST" && path === "/api/v1/payments") {
       calls.create += 1;
       const body = JSON.parse(opts.body || "{}");
+      if (body.TokenId && !tokens.has(String(body.TokenId))) {
+        // As the sandbox answers a token it does not know (20 Nov 2026).
+        return jsonResponse(
+          {
+            returnCode: 400,
+            errorCode: 0,
+            errorMessage: "Unknown card token id!",
+            validationErrors: [{ propertyName: "TokenId", errorMessage: "Unknown card token id!" }],
+            hasError: false,
+            hasValidationError: true,
+          },
+          400
+        );
+      }
       seq += 1;
       const id = `pay-${Date.now().toString(36)}-${seq}`;
       const payment = {
@@ -78,9 +94,21 @@ function fakeSkipcash() {
         custom1: body.Custom1,
         custom2: body.Custom2,
         created: new Date().toISOString(),
+        // Empty until the customer ticks "Save Card" and pays.
+        tokenId: "",
+        cardType: "Credit Card",
+        cardNumber: null,
+        // The saved card this payment was opened for, if any.
+        paidWithToken: body.TokenId ? String(body.TokenId) : "",
       };
       payments.set(id, payment);
       return ok({ ...payment });
+    }
+    if (method === "GET" && path.startsWith("/token/cardDetails/")) {
+      calls.cardDetails += 1;
+      if (failGet) return jsonResponse({ errorMessage: "unavailable" }, 503);
+      const ids = decodeURIComponent(path.slice("/token/cardDetails/".length)).split("|");
+      return ok(ids.map((id) => tokens.get(id)).filter(Boolean));
     }
     if (method === "GET" && path.startsWith("/api/v1/payments/")) {
       calls.get += 1;
@@ -96,7 +124,25 @@ function fakeSkipcash() {
   return {
     fetch: fetchImpl,
     payments,
+    tokens,
     calls,
+    /**
+     * The customer ticked "Save Card" on SkipCash's page for this payment:
+     * once paid it carries a token, and SkipCash can describe the card.
+     */
+    saveCardOn(id, { tokenId, cardNumber = "411111******1111", cardType = 1, cardExpiry = "03/2031" } = {}) {
+      const p = payments.get(id);
+      if (!p) throw new Error(`fake SkipCash has no payment ${id}`);
+      p.tokenId = tokenId;
+      p.cardNumber = cardNumber;
+      p.scheme = Number(cardType) === 2 ? "MASTERCARD" : "VISA";
+      tokens.set(tokenId, { cardNumber: String(cardNumber).slice(-4), cardType, cardExpiry });
+      return p;
+    },
+    /** SkipCash stops accepting a token (card replaced by the bank, say). */
+    forgetToken(tokenId) {
+      tokens.delete(tokenId);
+    },
     refunds,
     setStatus(id, statusId) {
       const p = payments.get(id);

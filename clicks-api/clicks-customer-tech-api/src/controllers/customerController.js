@@ -463,6 +463,11 @@ const deleteAccount = async (req, res) => {
     customer.token_version = tokenVersionOf(customer) + 1;
     await customer.save();
 
+    // Saved cards go with the account: nothing of them is kept.
+    await require("../../../clicks-shared/services/savedCards")
+      .forgetCustomerCards(id)
+      .catch((err) => console.warn("[saved-cards] cleanup failed:", err.message));
+
     // Open item 2: deleting the account deactivates the membership. No
     // automatic refund — finance can refund through the admin refund flow.
     const cancelled = await CustomerSubscription.updateMany(

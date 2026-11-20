@@ -125,6 +125,7 @@ function createTechApp(opts = {}) {
   app.use("/api/analytics", require("./routes/analyticsRoutes"));
   app.use("/api/receipts", require("./routes/receiptRoutes"));
   app.use("/api/membership", require("./routes/membershipRoutes"));
+  app.use("/api/payment-cards", require("./routes/paymentCardRoutes"));
   // /api/repairs removed: unauthenticated-by-job CRUD on billable line items.
   // Repairs are managed through POST /api/jobs/:id/repairs, which enforces assertJobAccess.
   app.use("/api/notifications", require("./routes/notificationRoutes"));

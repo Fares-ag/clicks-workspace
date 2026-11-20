@@ -60,6 +60,7 @@ function buildCreatePayload({
   custom2,
   subject,
   description,
+  tokenId,
 }) {
   const shopper = shopperFromCustomer(customer, job);
   const reference = String(job?.job_reference || "").trim() || String(job?._id || "");
@@ -77,6 +78,9 @@ function buildCreatePayload({
     Description: (description || reference).slice(0, 120),
   };
   if (custom2) payload.Custom2 = custom2;
+  // A saved card: SkipCash opens the page on the bank's one-time-code step.
+  // Sent in the body only; it is not one of the signed fields.
+  if (tokenId) payload.TokenId = String(tokenId);
   if (cfg.returnUrl) payload.ReturnUrl = cfg.returnUrl;
   if (cfg.webhookUrl) payload.WebhookUrl = cfg.webhookUrl;
   return payload;
@@ -123,6 +127,7 @@ async function createPayment(input, { fetchImpl, env } = {}) {
     custom2: input.custom2,
     subject: input.subject,
     description: input.description,
+    tokenId: input.tokenId,
   });
   const doFetch = fetchImpl || fetch;
   const response = await doFetch(`${cfg.baseUrl}/api/v1/payments`, {
@@ -169,6 +174,33 @@ async function getPayment(paymentId, { fetchImpl, env } = {}) {
     );
   }
   return assertSkipcashResult(json, "SkipCash payment lookup failed");
+}
+
+/**
+ * The card behind a saved-card token: last four digits, brand, expiry.
+ * GET {baseUrl}/token/cardDetails/{tokenId} with the client id, as for a
+ * payment lookup (no /api/v1 prefix: checked on the sandbox, 20 Nov 2026).
+ *
+ * @returns {Promise<{ cardNumber?: string, cardType?: number|string, cardExpiry?: string }|null>}
+ */
+async function getCardDetails(tokenId, { fetchImpl, env } = {}) {
+  const cfg = requireConfig(env);
+  const id = String(tokenId || "").trim();
+  if (!id) return null;
+  const doFetch = fetchImpl || fetch;
+  const response = await doFetch(`${cfg.baseUrl}/token/cardDetails/${encodeURIComponent(id)}`, {
+    method: "GET",
+    headers: { Authorization: cfg.clientId, Accept: "application/json" },
+  });
+  const json = await readJson(response);
+  if (!response.ok) {
+    throw new SkipcashError(
+      json.errorMessage || json.error || `SkipCash card lookup failed (${response.status})`,
+      { details: json }
+    );
+  }
+  const rows = assertSkipcashResult(json, "SkipCash card lookup failed");
+  return Array.isArray(rows) ? rows[0] || null : rows || null;
 }
 
 /**
@@ -243,5 +275,6 @@ module.exports = {
   buildCreatePayload,
   createPayment,
   getPayment,
+  getCardDetails,
   refundPayment,
 };

@@ -172,9 +172,13 @@ function getSkipcashConfig(env = process.env) {
   // 2026). Unset means "on whenever the gateway is on", as before.
   const jobs = String(env.SKIPCASH_JOB_PAYMENTS || "").trim().toLowerCase();
   const jobPayments = enabled && !["false", "0", "off", "no"].includes(jobs);
+  // Saved cards (SkipCash tokens) are opt-in: SKIPCASH_SAVED_CARDS=true.
+  const saved = String(env.SKIPCASH_SAVED_CARDS || "").trim().toLowerCase();
+  const savedCards = enabled && ["true", "1", "on", "yes"].includes(saved);
   return {
     enabled,
     jobPayments,
+    savedCards,
     keyId,
     keySecret,
     clientId,

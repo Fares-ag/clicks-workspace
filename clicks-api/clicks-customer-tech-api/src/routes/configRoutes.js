@@ -56,6 +56,7 @@ async function buildPublicConfig() {
       customer_membership: flags.customerMembership,
       skipcash: flags.skipcash,
       membership_card: flags.membershipCard,
+      saved_cards: flags.savedCards,
     },
     region: flags.region,
     min_app_version: minAppVersions(),

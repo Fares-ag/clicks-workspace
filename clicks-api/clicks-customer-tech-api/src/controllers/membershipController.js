@@ -18,10 +18,13 @@ const {
   isReusableStatus,
   buildTransactionId,
 } = require("../../../clicks-shared/utils/skipcash");
+const { getPayment } = require("../services/skipcashClient");
 const {
-  createPayment,
-  getPayment,
-} = require("../services/skipcashClient");
+  cardForCheckout,
+  sameCard,
+  assertNotMidPayment,
+  createCheckoutPayment,
+} = require("../../../clicks-shared/services/savedCards");
 const {
   settleMembershipAttempt,
   skipcashSnapshot,
@@ -209,7 +212,7 @@ async function checkout(req, res) {
       });
     }
 
-    const { plan_id, interval, customer_vehicle_id } = req.body || {};
+    const { plan_id, interval, customer_vehicle_id, card_id } = req.body || {};
     if (!["month", "year"].includes(interval)) {
       return res.status(400).json({
         error: "interval must be month or year",
@@ -294,6 +297,7 @@ async function checkout(req, res) {
     // and must activate. Reuse the one for this plan + interval when SkipCash
     // still considers it payable.
     const fetchImpl = fetchImplFor(req);
+    const card = await cardForCheckout(customerId, card_id);
     const pendingSubs = await CustomerSubscription.find({
       customer_vehicle_id: vehicle._id,
       status: "pending_payment",
@@ -330,7 +334,8 @@ async function checkout(req, res) {
           settled.state === "pending" &&
           isReusableStatus(remote.statusId) &&
           (remote.payUrl || attempt.pay_url) &&
-          amountsMatch(attempt.amount, amount)
+          amountsMatch(attempt.amount, amount) &&
+          sameCard(attempt, card)
         ) {
           return res.json({
             already_paid: false,
@@ -342,6 +347,11 @@ async function checkout(req, res) {
             return_url: cfg.returnUrl,
             subscription_id: pending._id.toString(),
           });
+        }
+        // The same package, paid another way: not while the first link is
+        // being paid.
+        if (sameSku && settled.state === "pending" && !sameCard(attempt, card)) {
+          assertNotMidPayment(remote.statusId);
         }
       }
     }
@@ -365,7 +375,7 @@ async function checkout(req, res) {
     });
 
     const customer = await Customer.findById(customerId);
-    const created = await createPayment(
+    const created = await createCheckoutPayment(
       {
         amount,
         customer,
@@ -376,7 +386,7 @@ async function checkout(req, res) {
         subject: `Clicks ${plan.name_en} membership`,
         description: `${plan.code} ${interval}`,
       },
-      { fetchImpl }
+      { card, fetchImpl }
     );
 
     if (!created.payUrl) {
@@ -393,6 +403,7 @@ async function checkout(req, res) {
       result: created,
       amount: Number(amount),
       createdBy: { type: "customer", id: customerId },
+      savedCardId: card?._id || null,
     });
     const snap = skipcashSnapshot(created, amount);
     sub.skipcash = snap;

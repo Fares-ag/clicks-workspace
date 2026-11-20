@@ -22,6 +22,8 @@ function getLaunchFlags() {
     skipcash: gateway.jobPayments,
     // Card payment for PACKAGES: the gateway is on and packages are sold.
     membershipCard: gateway.enabled && customerMembership,
+    // Customers can keep a card on SkipCash's page and pay with it next time.
+    savedCards: gateway.savedCards,
   };
 }
 

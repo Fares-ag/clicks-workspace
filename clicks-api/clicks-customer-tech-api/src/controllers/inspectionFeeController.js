@@ -12,7 +12,13 @@ const {
   isReusableStatus,
   buildTransactionId,
 } = require("../../../clicks-shared/utils/skipcash");
-const { createPayment, getPayment } = require("../services/skipcashClient");
+const { getPayment } = require("../services/skipcashClient");
+const {
+  cardForCheckout,
+  sameCard,
+  assertNotMidPayment,
+  createCheckoutPayment,
+} = require("../../../clicks-shared/services/savedCards");
 const {
   recordCreatedAttempt,
   ensureAttempt,
@@ -131,6 +137,7 @@ const createSession = async (req, res) => {
     }
 
     const fetchImpl = fetchImplFor(req);
+    const card = await cardForCheckout(req.user.id, req.body?.card_id);
     const open = await PaymentAttempt.find({
       kind: FEE_KIND,
       fee_job_id: job._id,
@@ -142,7 +149,12 @@ const createSession = async (req, res) => {
         remote = await getPayment(attempt.provider_payment_id, { fetchImpl });
       } catch {
         // SkipCash unreachable: hand back the stored link, not a second live one.
-        if (attempt === open[0] && attempt.pay_url && amountsMatch(attempt.amount, amount)) {
+        if (
+          attempt === open[0] &&
+          attempt.pay_url &&
+          amountsMatch(attempt.amount, amount) &&
+          sameCard(attempt, card)
+        ) {
           return res.json(sessionResponse(job, attempt, { amount, cfg, reused: true }));
         }
         continue;
@@ -162,17 +174,19 @@ const createSession = async (req, res) => {
         settled.state === "pending" &&
         isReusableStatus(remote.statusId) &&
         (remote.payUrl || attempt.pay_url) &&
-        amountsMatch(attempt.amount, amount)
+        amountsMatch(attempt.amount, amount) &&
+        sameCard(attempt, card)
       ) {
         return res.json(sessionResponse(job, settled.attempt, { amount, cfg, reused: true }));
       }
       if (settled.state === "pending") {
+        if (!sameCard(attempt, card)) assertNotMidPayment(remote.statusId);
         await cancelAttemptLocally(attempt._id, "superseded by a new fee checkout");
       }
     }
 
     const customer = job.customer_id ? await Customer.findById(job.customer_id) : null;
-    const created = await createPayment(
+    const created = await createCheckoutPayment(
       {
         amount,
         customer,
@@ -181,7 +195,7 @@ const createSession = async (req, res) => {
         custom1: job._id.toString(),
         custom2: FEE_KIND,
       },
-      { fetchImpl }
+      { card, fetchImpl }
     );
     if (!created.payUrl) {
       return res.status(502).json({
@@ -196,6 +210,7 @@ const createSession = async (req, res) => {
       result: created,
       amount: Number(amount),
       createdBy: { type: req.user.role, id: req.user.id },
+      savedCardId: card?._id || null,
     });
     if (created.statusId != null && Number(created.statusId) === 2) {
       const settled = await settleFeeAttempt(attempt, {
@@ -210,7 +225,7 @@ const createSession = async (req, res) => {
     return res.json(sessionResponse(job, attempt, { amount, cfg, reused: false }));
   } catch (err) {
     console.error("inspection fee checkout failed:", err.message);
-    captureHandledError(err, req);
+    if (!err.status || err.status >= 500) captureHandledError(err, req);
     return res.status(err.status || 500).json({
       error: err.message || "Failed to start the inspection fee payment",
       code: err.code || "INSPECTION_FEE_CHECKOUT_FAILED",

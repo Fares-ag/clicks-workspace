@@ -11,11 +11,7 @@ const {
   verifyWebhookSignature,
   buildTransactionId,
 } = require("../../../clicks-shared/utils/skipcash");
-const {
-  createPayment,
-  getPayment,
-  SkipcashError,
-} = require("../services/skipcashClient");
+const { getPayment, SkipcashError } = require("../services/skipcashClient");
 const {
   isJobPaid,
   settleJobAttempt,
@@ -35,6 +31,13 @@ const {
   pendingAttempts,
   alertOps,
 } = require("../../../clicks-shared/services/paymentAttempts");
+
+const {
+  cardForCheckout,
+  sameCard,
+  assertNotMidPayment,
+  createCheckoutPayment,
+} = require("../../../clicks-shared/services/savedCards");
 
 const PAYABLE_STATUSES = ["in_progress", "completed"];
 const CHECKOUT_LOCK_MS = 20 * 1000;
@@ -183,6 +186,8 @@ const createSession = async (req, res) => {
       const pricing = await jobPricingPayload(current);
       const fetchImpl = fetchImplFor(req);
       const notify = notifyFor(req);
+      // "Pay with my saved card": the customer's own card, or a refusal.
+      const card = await cardForCheckout(req.user.id, req.body?.card_id);
 
       // Reuse the newest pending checkout when SkipCash says it is still live.
       const open = await pendingAttempts({ jobId: current._id });
@@ -193,7 +198,12 @@ const createSession = async (req, res) => {
         } catch (lookupErr) {
           // SkipCash unreachable: hand back the stored link rather than create
           // a second live one the customer could also pay.
-          if (attempt === open[0] && attempt.pay_url && amountsMatch(attempt.amount, amount)) {
+          if (
+            attempt === open[0] &&
+            attempt.pay_url &&
+            amountsMatch(attempt.amount, amount) &&
+            sameCard(attempt, card)
+          ) {
             return res.json(sessionResponse(attempt, { amount, cfg, pricing, reused: true }));
           }
           continue;
@@ -215,7 +225,8 @@ const createSession = async (req, res) => {
           settled.state === "pending" &&
           isReusableStatus(remote.statusId) &&
           (remote.payUrl || attempt.pay_url) &&
-          amountsMatch(attempt.amount, amount)
+          amountsMatch(attempt.amount, amount) &&
+          sameCard(attempt, card)
         ) {
           return res.json(
             sessionResponse(settled.attempt, { amount, cfg, pricing, reused: true })
@@ -223,13 +234,20 @@ const createSession = async (req, res) => {
         }
         if (settled.state === "pending") {
           // Live but for another amount (price changed before the lock
-          // existed): retire it; if it is ever paid it is still recorded.
-          await cancelAttemptLocally(attempt._id, "superseded by a new amount");
+          // existed), or for another way to pay (a saved card instead of the
+          // page, or back): retire it; if it is ever paid it is still recorded.
+          if (!sameCard(attempt, card)) assertNotMidPayment(remote.statusId);
+          await cancelAttemptLocally(
+            attempt._id,
+            sameCard(attempt, card)
+              ? "superseded by a new amount"
+              : "superseded: the customer chose another way to pay"
+          );
         }
       }
 
       const customer = current.customer_id ? await Customer.findById(current.customer_id) : null;
-      const created = await createPayment(
+      const created = await createCheckoutPayment(
         {
           amount,
           customer,
@@ -237,7 +255,7 @@ const createSession = async (req, res) => {
           transactionId: buildTransactionId(current._id),
           custom1: current._id.toString(),
         },
-        { fetchImpl }
+        { card, fetchImpl }
       );
       if (!created.payUrl) {
         return res.status(502).json({
@@ -253,6 +271,7 @@ const createSession = async (req, res) => {
         result: created,
         amount: Number(amount),
         createdBy: { type: req.user.role, id: req.user.id },
+        savedCardId: card?._id || null,
       });
       await Job.updateOne(
         { _id: current._id },

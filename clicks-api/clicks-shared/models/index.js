@@ -60,6 +60,7 @@ module.exports = {
   PlatformStats: require("./PlatformStats"),
   Notification: require("./Notification"),
   PaymentAttempt: require("./PaymentAttempt"),
+  SavedCard: require("./SavedCard"),
   Refund: require("./Refund"),
   Counter: require("./Counter"),
   OpsLease: require("./OpsLease"),
