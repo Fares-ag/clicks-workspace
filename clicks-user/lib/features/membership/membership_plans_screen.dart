@@ -21,6 +21,9 @@ class MembershipPlansScreen extends StatefulWidget {
 class _MembershipPlansScreenState extends State<MembershipPlansScreen> {
   String? _selectedPlanId;
 
+  /// The kind of package shown; null shows every kind.
+  String? _category;
+
   @override
   void initState() {
     super.initState();
@@ -46,7 +49,13 @@ class _MembershipPlansScreenState extends State<MembershipPlansScreen> {
       ),
       body: BlocBuilder<MembershipCubit, MembershipState>(
         builder: (context, state) {
-          final selectedId = _resolvedPlanId(state.plans);
+          // A kind that is no longer on sale falls back to "All".
+          final category =
+              state.categories.any((c) => c.code == _category) ? _category : null;
+          final plans = state.plans
+              .where((p) => category == null || p.category == category)
+              .toList();
+          final selectedId = _resolvedPlanId(plans);
           return Column(
             children: [
               Expanded(
@@ -72,13 +81,34 @@ class _MembershipPlansScreenState extends State<MembershipPlansScreen> {
                       const MembershipPreviewBanner(),
                       SizedBox(height: 16.h),
                     ],
+                    if (state.categories.length > 1) ...[
+                      SizedBox(height: 16.h),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _KindChip(
+                              label: 'membership.filter_all'.tr(),
+                              selected: category == null,
+                              onTap: () => setState(() => _category = null),
+                            ),
+                            for (final kind in state.categories)
+                              _KindChip(
+                                label: kind.localizedName(arabic),
+                                selected: category == kind.code,
+                                onTap: () => setState(() => _category = kind.code),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                     SizedBox(height: 20.h),
                     MembershipSegmentedToggle(
                       interval: state.interval,
                       onChanged: context.read<MembershipCubit>().setInterval,
                     ),
                     SizedBox(height: 20.h),
-                    for (final plan in state.plans)
+                    for (final plan in plans)
                       _PlanCard(
                         plan: plan,
                         interval: state.interval,
@@ -191,6 +221,16 @@ class _PlanCard extends StatelessWidget {
                   SizedBox(height: 10.h),
                   MembershipBadge(label: 'membership.recommended'.tr()),
                 ],
+                if (plan.localizedDescription(arabic).isNotEmpty) ...[
+                  SizedBox(height: 8.h),
+                  Text(
+                    plan.localizedDescription(arabic),
+                    style: TextStyles.font14RegularGrey.copyWith(
+                      color: const Color(0xFF475467),
+                      height: 1.4,
+                    ),
+                  ),
+                ],
                 SizedBox(height: 14.h),
                 Text(
                   'membership.whats_covered'.tr(),
@@ -218,6 +258,53 @@ class _PlanCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A filter chip, the same as the ones on the Services screen.
+class _KindChip extends StatelessWidget {
+  const _KindChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsetsDirectional.only(end: 8.w),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? ColorsManager.mainColor : ColorsManager.card,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: selected ? ColorsManager.mainColor : ColorsManager.cardBorder,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+              child: Text(
+                label,
+                style: TextStyles.font14Medium.copyWith(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : ColorsManager.blackColor,
+                ),
+              ),
             ),
           ),
         ),

@@ -32,20 +32,96 @@ class MembershipIncluded {
   final int quota;
   final String bucket;
 
+  /// What [quota] is for: the whole package ('period'), each package 'week'
+  /// or each package 'month'.
+  final String per;
+
   const MembershipIncluded({
     required this.serviceTypes,
     required this.quota,
     required this.bucket,
+    this.per = 'period',
   });
 
   factory MembershipIncluded.fromJson(Map<String, dynamic> json) {
     final types = json['serviceTypes'];
+    final per = json['per']?.toString() ?? 'period';
     return MembershipIncluded(
       serviceTypes: types is List ? types.map((e) => e.toString()).toList() : const [],
       quota: int.tryParse('${json['quota']}') ?? 0,
       bucket: json['bucket']?.toString() ?? '',
+      per: per == 'week' || per == 'month' ? per : 'period',
     );
   }
+}
+
+/// A kind of package the customer can filter by ("Car wash", "Maintenance").
+class MembershipCategory {
+  final String code;
+  final String nameEn;
+  final String nameAr;
+
+  const MembershipCategory({
+    required this.code,
+    required this.nameEn,
+    required this.nameAr,
+  });
+
+  factory MembershipCategory.fromJson(Map<String, dynamic> json) {
+    return MembershipCategory(
+      code: json['code']?.toString() ?? 'general',
+      nameEn: json['name_en']?.toString() ?? '',
+      nameAr: json['name_ar']?.toString() ?? '',
+    );
+  }
+
+  String localizedName(bool arabic) =>
+      arabic && nameAr.trim().isNotEmpty ? nameAr : nameEn;
+}
+
+/// What is left of one allowance right now, as the server counts it.
+class MembershipAllowance {
+  final List<String> serviceTypes;
+  final String key;
+  final int quota;
+  final String per;
+  final int used;
+  final int remaining;
+
+  /// When the count starts again (weekly and monthly allowances), if that is
+  /// before the package ends.
+  final DateTime? resetsAt;
+
+  const MembershipAllowance({
+    required this.serviceTypes,
+    required this.key,
+    required this.quota,
+    required this.per,
+    required this.used,
+    required this.remaining,
+    this.resetsAt,
+  });
+
+  factory MembershipAllowance.fromJson(Map<String, dynamic> json) {
+    final types = json['serviceTypes'];
+    return MembershipAllowance(
+      serviceTypes: types is List ? types.map((e) => e.toString()).toList() : const [],
+      key: json['key']?.toString() ?? '',
+      quota: int.tryParse('${json['quota']}') ?? 0,
+      per: json['per']?.toString() ?? 'period',
+      used: int.tryParse('${json['used']}') ?? 0,
+      remaining: int.tryParse('${json['remaining']}') ?? 0,
+      resetsAt: DateTime.tryParse(json['resets_at']?.toString() ?? '')?.toLocal(),
+    );
+  }
+
+  /// The plan row this allowance belongs to, for naming it.
+  MembershipIncluded get asIncluded => MembershipIncluded(
+        serviceTypes: serviceTypes,
+        quota: quota,
+        bucket: key,
+        per: per,
+      );
 }
 
 class MembershipPlan {
@@ -53,6 +129,12 @@ class MembershipPlan {
   final String code;
   final String nameEn;
   final String nameAr;
+
+  /// The kind of package ('wash', 'maintenance', 'general'). A car holds one
+  /// live package of each kind.
+  final String category;
+  final String descriptionEn;
+  final String descriptionAr;
   final num discountPercent;
   final List<String> eligibleServiceTypes;
   final List<MembershipPlanInterval> intervals;
@@ -69,6 +151,9 @@ class MembershipPlan {
     required this.discountPercent,
     required this.eligibleServiceTypes,
     required this.intervals,
+    this.category = 'general',
+    this.descriptionEn = '',
+    this.descriptionAr = '',
     this.coversEmergency = false,
     this.excludedServiceTypes = const ['SOS', 'Towing', 'Jump Start', 'Breakdown Vehicle'],
   });
@@ -91,6 +176,9 @@ class MembershipPlan {
       code: json['code']?.toString() ?? '',
       nameEn: json['name_en']?.toString() ?? '',
       nameAr: json['name_ar']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'general',
+      descriptionEn: json['description_en']?.toString() ?? '',
+      descriptionAr: json['description_ar']?.toString() ?? '',
       discountPercent: num.tryParse('${json['discountPercent']}') ?? 0,
       eligibleServiceTypes:
           eligible is List ? eligible.map((e) => e.toString()).toList() : const [],
@@ -102,6 +190,9 @@ class MembershipPlan {
           : const [],
     );
   }
+
+  String localizedDescription(bool arabic) =>
+      (arabic && descriptionAr.trim().isNotEmpty ? descriptionAr : descriptionEn).trim();
 
   MembershipPlanInterval? skuFor(String interval) {
     for (final row in intervals) {
@@ -251,15 +342,23 @@ class CustomerMembership {
   final String interval;
   final String planCode;
   final String planName;
+  final String category;
   final num priceQar;
   final num discountPercent;
   final List<MembershipIncluded> included;
   final List<String> eligibleServiceTypes;
   final List<MembershipUsage> usage;
+
+  /// What is left of each allowance now. Empty from a server that does not
+  /// send it yet; [usage] is then all there is.
+  final List<MembershipAllowance> allowances;
   final String? startDate;
   final String? endDate;
   final String? vehicleId;
   final String? vehiclePlate;
+
+  /// "Audi A6", when the server sent the car.
+  final String vehicleName;
   /// Cancelled by the customer: stays active until [endDate], then ends.
   final bool cancelAtPeriodEnd;
 
@@ -274,10 +373,13 @@ class CustomerMembership {
     required this.included,
     required this.eligibleServiceTypes,
     required this.usage,
+    this.category = 'general',
+    this.allowances = const [],
     this.startDate,
     this.endDate,
     this.vehicleId,
     this.vehiclePlate,
+    this.vehicleName = '',
     this.cancelAtPeriodEnd = false,
   });
 
@@ -286,12 +388,26 @@ class CustomerMembership {
     final usage = json['usage'];
     final eligible = json['eligibleServiceTypes'];
     final vehicle = json['vehicle'];
+    final allowances = json['allowances'];
     return CustomerMembership(
       id: (json['id'] ?? json['_id'])?.toString() ?? '',
       status: json['status']?.toString() ?? '',
       interval: json['interval']?.toString() ?? 'month',
       planCode: json['planCode']?.toString() ?? '',
       planName: json['planName']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'general',
+      allowances: allowances is List
+          ? allowances
+              .whereType<Map>()
+              .map((e) => MembershipAllowance.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const [],
+      vehicleName: vehicle is Map
+          ? [vehicle['make'], vehicle['model']]
+              .map((v) => v?.toString().trim() ?? '')
+              .where((v) => v.isNotEmpty)
+              .join(' ')
+          : '',
       priceQar: num.tryParse('${json['priceQar']}') ?? 0,
       discountPercent: num.tryParse('${json['discountPercent']}') ?? 0,
       included: included is List
@@ -345,6 +461,9 @@ const _emergencyTypes = {
   'Breakdown Vehicle',
 };
 
+/// What the customer's packages do for a service, for the pill on the
+/// Services screen. Every live package counts (a car can hold a wash package
+/// and a maintenance package): an included visit wins, else the best discount.
 MembershipCover coverForService({
   required String serviceType,
   required List<CustomerMembership> subscriptions,
@@ -353,40 +472,49 @@ MembershipCover coverForService({
       serviceType.toLowerCase().contains('sos')) {
     return MembershipCover.none;
   }
-  CustomerMembership? active;
+  MembershipCover? discounted;
   for (final sub in subscriptions) {
-    if (sub.isActive) {
-      active = sub;
-      break;
+    if (!sub.isActive) continue;
+    if (_hasVisitLeft(sub, serviceType)) {
+      return MembershipCover(
+        kind: MembershipCoverKind.included,
+        planName: sub.planName,
+      );
+    }
+    if (sub.discountPercent > 0 &&
+        sub.eligibleServiceTypes.contains(serviceType) &&
+        (discounted == null || sub.discountPercent > discounted.discountPercent)) {
+      discounted = MembershipCover(
+        kind: MembershipCoverKind.discounted,
+        planName: sub.planName,
+        discountPercent: sub.discountPercent,
+      );
     }
   }
-  if (active == null) return MembershipCover.none;
+  return discounted ?? MembershipCover.none;
+}
 
-  for (final row in active.included) {
+bool _hasVisitLeft(CustomerMembership sub, String serviceType) {
+  // The server's count knows about weeks, months and visits on hold.
+  if (sub.allowances.isNotEmpty) {
+    return sub.allowances.any(
+      (a) => a.serviceTypes.contains(serviceType) && a.remaining > 0,
+    );
+  }
+  for (final row in sub.included) {
     if (!row.serviceTypes.contains(serviceType)) continue;
-    final key = row.bucket.isNotEmpty ? row.bucket : (row.serviceTypes.isNotEmpty ? row.serviceTypes.first : '');
+    final key = row.bucket.isNotEmpty
+        ? row.bucket
+        : (row.serviceTypes.isNotEmpty ? row.serviceTypes.first : '');
     var used = 0;
-    for (final u in active.usage) {
+    for (final u in sub.usage) {
       if ((u.bucket.isNotEmpty && u.bucket == key) ||
           (u.serviceType.isNotEmpty && u.serviceType == key)) {
         used = u.used;
         break;
       }
     }
-    if (row.quota - used > 0) {
-      return MembershipCover(
-        kind: MembershipCoverKind.included,
-        planName: active.planName,
-      );
-    }
+    if (row.quota - used > 0) return true;
   }
-  if (active.discountPercent > 0 &&
-      active.eligibleServiceTypes.contains(serviceType)) {
-    return MembershipCover(
-      kind: MembershipCoverKind.discounted,
-      planName: active.planName,
-      discountPercent: active.discountPercent,
-    );
-  }
-  return MembershipCover.none;
+  return false;
 }

@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
@@ -20,16 +21,42 @@ bool _isWash(MembershipIncluded row) =>
         row.serviceTypes.every((t) => t.toLowerCase().contains('wash')));
 
 String includedServiceName(MembershipIncluded row) {
+  // Several wash types sharing one count are "car wash"; one type alone
+  // keeps its own name ("Car Wash - Full").
+  if (row.serviceTypes.length > 1 && _isWash(row)) return 'membership.wash_label'.tr();
+  if (row.serviceTypes.isNotEmpty) {
+    final type = row.serviceTypes.first;
+    final key = serviceTypeKey(type);
+    final label = key.tr();
+    return label == key ? type : label;
+  }
   if (_isWash(row)) return 'membership.wash_label'.tr();
-  if (row.serviceTypes.isNotEmpty) return row.serviceTypes.first;
   return row.bucket;
 }
 
+/// "3 × Car Wash - Full every week", "1 × Oil Change every month", or for a
+/// count over the whole package, "1 Oil Change".
 String includedBenefitLabel(MembershipIncluded row) {
-  return 'membership.benefit_visit'.tr(namedArgs: {
-    'count': '${row.quota}',
-    'service': includedServiceName(row),
-  });
+  final args = {'count': '${row.quota}', 'service': includedServiceName(row)};
+  return switch (row.per) {
+    'week' => 'membership.benefit_week'.tr(namedArgs: args),
+    'month' => 'membership.benefit_month'.tr(namedArgs: args),
+    _ => 'membership.benefit_visit'.tr(namedArgs: args),
+  };
+}
+
+/// "2 of 3 left this week" for an allowance as the server counts it.
+String allowanceLeftLabel(MembershipAllowance allowance) {
+  final args = {
+    'label': includedServiceName(allowance.asIncluded),
+    'left': '${allowance.remaining}',
+    'quota': '${allowance.quota}',
+  };
+  return switch (allowance.per) {
+    'week' => 'membership.left_week'.tr(namedArgs: args),
+    'month' => 'membership.left_month'.tr(namedArgs: args),
+    _ => 'membership.left_total'.tr(namedArgs: args),
+  };
 }
 
 List<String> planBenefitLines(MembershipPlan plan, MembershipPlanInterval sku) {

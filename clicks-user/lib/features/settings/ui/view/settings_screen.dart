@@ -94,11 +94,14 @@ class SettingsScreen extends StatelessWidget {
                             SettingsTile(
                               icon: Icons.workspace_premium_outlined,
                               title: 'settings.membership'.tr(),
-                              subtitle: membership.active == null
-                                  ? 'membership.status_none'.tr()
-                                  : 'membership.status_active'.tr(namedArgs: {
-                                      'plan': membership.active!.planName,
-                                    }),
+                              subtitle: switch (membership.activeList.length) {
+                                0 => 'membership.status_none'.tr(),
+                                1 => 'membership.status_active'.tr(namedArgs: {
+                                    'plan': membership.active!.planName,
+                                  }),
+                                final count => 'membership.status_count'
+                                    .tr(namedArgs: {'count': '$count'}),
+                              },
                               onTap: () =>
                                   context.toNamed(Routes.membershipHub),
                             ),

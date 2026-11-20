@@ -1,4 +1,6 @@
 import 'package:clicks_user/core/components/clicks_app_header.dart';
+import 'package:clicks_user/core/helper/extensions.dart';
+import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
@@ -123,6 +125,17 @@ class _ServicesScreenState extends State<ServicesScreen> {
                       color: ColorsManager.blackColor,
                     ),
                   ),
+                  if (membership.enabled) ...[
+                    SizedBox(height: 12.h),
+                    _PackagesLink(
+                      hasPackages: membership.activeList.isNotEmpty,
+                      onTap: () => context.toNamed(
+                        membership.activeList.isEmpty
+                            ? Routes.membershipPlans
+                            : Routes.membershipHub,
+                      ),
+                    ),
+                  ],
                   SizedBox(height: 12.h),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -382,4 +395,72 @@ class _ServiceOption {
     required this.group,
     required this.photo,
   });
+}
+
+/// The way from Services to the packages: one quiet row above the filters.
+class _PackagesLink extends StatelessWidget {
+  const _PackagesLink({required this.hasPackages, required this.onTap});
+
+  final bool hasPackages;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: ColorsManager.wash,
+      borderRadius: BorderRadius.circular(14.r),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+          child: Row(
+            children: [
+              Icon(
+                Icons.workspace_premium_outlined,
+                color: ColorsManager.mainColor,
+                size: 24.sp,
+              ),
+              SizedBox(width: 12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (hasPackages
+                              ? 'membership.link_mine_title'
+                              : 'membership.link_title')
+                          .tr(),
+                      style: TextStyles.font14Medium.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: ColorsManager.blackColor,
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      (hasPackages
+                              ? 'membership.link_mine_body'
+                              : 'membership.link_body')
+                          .tr(),
+                      style: TextStyles.font14RegularGrey.copyWith(
+                        fontSize: 12.sp,
+                        color: const Color(0xFF475467),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 8.w),
+              Icon(
+                Icons.arrow_forward,
+                color: ColorsManager.mainColor,
+                size: 20.sp,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

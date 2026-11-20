@@ -91,9 +91,9 @@ class _MembershipHubScreenState extends State<MembershipHubScreen> {
           if (!state.enabled) {
             return Center(child: Text('membership.unavailable'.tr()));
           }
-          final active = state.active;
+          final actives = state.activeList;
           final expired = state.mine.where((s) => s.isExpired).toList();
-          if (active == null) {
+          if (actives.isEmpty) {
             return _EmptyHub(
               renew: expired.isNotEmpty,
               onChoose: () {
@@ -106,32 +106,24 @@ class _MembershipHubScreenState extends State<MembershipHubScreen> {
               },
             );
           }
-          return Column(
+          // One card per live package: a customer can hold several, for
+          // different cars or of different kinds.
+          return ListView(
+            padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
             children: [
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
-                  children: [
-                    _ActiveCard(membership: active),
-                    SizedBox(height: 8.h),
-                    _HubRow(
-                      label: 'membership.renew_plan'.tr(),
-                      onTap: () {
-                        context.read<MembershipCubit>().setInterval(
-                              active.interval,
-                            );
-                        context.toNamed(Routes.membershipPlans);
-                      },
-                    ),
-                  ],
+              for (final membership in actives) ...[
+                _ActiveCard(
+                  membership: membership,
+                  onCancel: membership.cancelAtPeriodEnd
+                      ? null
+                      : () => _cancel(membership),
                 ),
+                SizedBox(height: 12.h),
+              ],
+              _HubRow(
+                label: 'membership.add_package'.tr(),
+                onTap: () => context.toNamed(Routes.membershipPlans),
               ),
-              if (!active.cancelAtPeriodEnd)
-                MembershipStickyCta(
-                  label: 'membership.cancel'.tr(),
-                  outlined: true,
-                  onPressed: () => _cancel(active),
-                ),
             ],
           );
         },
@@ -197,13 +189,17 @@ class _EmptyHub extends StatelessWidget {
 }
 
 class _ActiveCard extends StatelessWidget {
-  const _ActiveCard({required this.membership});
+  const _ActiveCard({required this.membership, this.onCancel});
 
   final CustomerMembership membership;
+
+  /// Null once the package is already set to end.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
     final vehicleBits = [
+      if (membership.vehicleName.isNotEmpty) membership.vehicleName,
       if ((membership.vehiclePlate ?? '').isNotEmpty) membership.vehiclePlate!,
     ];
     return Container(
@@ -272,10 +268,27 @@ class _ActiveCard extends StatelessWidget {
               ),
             ),
           ),
-          if (membership.included.isNotEmpty) ...[
+          if (membership.allowances.isNotEmpty) ...[
+            SizedBox(height: 18.h),
+            for (final allowance in membership.allowances)
+              _AllowanceRow(allowance: allowance),
+          ] else if (membership.included.isNotEmpty) ...[
             SizedBox(height: 18.h),
             for (final row in membership.included) _UsageRow(membership: membership, row: row),
           ],
+          if (onCancel != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onCancel,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size(0, 44.h),
+                  foregroundColor: ColorsManager.mainColor,
+                ),
+                child: Text('membership.cancel'.tr()),
+              ),
+            ),
         ],
       ),
     );
@@ -288,6 +301,58 @@ class _ActiveCard extends StatelessWidget {
     } catch (_) {
       return iso;
     }
+  }
+}
+
+/// One allowance as the server counts it: what is left now, and when the
+/// count starts again.
+class _AllowanceRow extends StatelessWidget {
+  const _AllowanceRow({required this.allowance});
+
+  final MembershipAllowance allowance;
+
+  @override
+  Widget build(BuildContext context) {
+    final quota = allowance.quota <= 0 ? 1 : allowance.quota;
+    final spent = ((quota - allowance.remaining) / quota).clamp(0.0, 1.0);
+    final resets = allowance.resetsAt;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 12.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            allowanceLeftLabel(allowance),
+            style: TextStyles.font14RegularGrey.copyWith(
+              color: const Color(0xFF344054),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: 8.h),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4.r),
+            child: LinearProgressIndicator(
+              value: spent,
+              minHeight: 6.h,
+              backgroundColor: const Color(0xFFE4E7EC),
+              color: ColorsManager.mainColor,
+            ),
+          ),
+          if (resets != null) ...[
+            SizedBox(height: 6.h),
+            Text(
+              'membership.resets_on'.tr(namedArgs: {
+                'date': DateFormat.MMMEd(context.locale.languageCode).format(resets),
+              }),
+              style: TextStyles.font14RegularGrey.copyWith(
+                fontSize: 12.sp,
+                color: const Color(0xFF667085),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

@@ -218,7 +218,205 @@ class _AlreadyRegistered implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Sample packages of two kinds, and what a customer who holds two of them
+/// sees. The names and prices are examples, not a price list.
+MembershipState _packagesState() {
+  const fullWash = ['Car Wash - Full'];
+  final plans = [
+    MembershipPlan(
+      id: 'aaaaaaaaaaaaaaaaaaaaaaa1',
+      code: 'plus',
+      nameEn: 'Weekly Wash',
+      nameAr: 'غسيل أسبوعي',
+      category: 'wash',
+      descriptionEn: 'Three full washes every week and a polish once a month.',
+      descriptionAr: 'ثلاث غسلات كاملة كل أسبوع وتلميع مرة في الشهر.',
+      discountPercent: 10,
+      eligibleServiceTypes: const [],
+      intervals: const [
+        MembershipPlanInterval(
+          interval: 'month',
+          durationMonths: 1,
+          priceQar: 249,
+          included: [
+            MembershipIncluded(serviceTypes: fullWash, quota: 3, bucket: 'wash', per: 'week'),
+            MembershipIncluded(
+              serviceTypes: ['Car Wash - Full Polish'],
+              quota: 1,
+              bucket: 'polish',
+              per: 'month',
+            ),
+          ],
+        ),
+      ],
+    ),
+    MembershipPlan(
+      id: 'aaaaaaaaaaaaaaaaaaaaaaa2',
+      code: 'wash-lite',
+      nameEn: 'Wash Lite',
+      nameAr: 'غسيل خفيف',
+      category: 'wash',
+      descriptionEn: 'One exterior wash every week.',
+      descriptionAr: 'غسلة خارجية واحدة كل أسبوع.',
+      discountPercent: 0,
+      eligibleServiceTypes: const [],
+      intervals: const [
+        MembershipPlanInterval(
+          interval: 'month',
+          durationMonths: 1,
+          priceQar: 99,
+          included: [
+            MembershipIncluded(
+              serviceTypes: ['Car Wash - Exterior'],
+              quota: 1,
+              bucket: 'wash',
+              per: 'week',
+            ),
+          ],
+        ),
+      ],
+    ),
+    MembershipPlan(
+      id: 'aaaaaaaaaaaaaaaaaaaaaaa3',
+      code: 'care',
+      nameEn: 'Care',
+      nameAr: 'عناية',
+      category: 'maintenance',
+      descriptionEn: 'An oil change and a battery check-up, with a discount on other services.',
+      descriptionAr: 'تغيير زيت وفحص للبطارية مع خصم على الخدمات الأخرى.',
+      discountPercent: 15,
+      eligibleServiceTypes: const ['Battery Change', 'Tyre Change'],
+      intervals: const [
+        MembershipPlanInterval(
+          interval: 'month',
+          durationMonths: 1,
+          priceQar: 149,
+          included: [
+            MembershipIncluded(serviceTypes: ['Oil Change'], quota: 1, bucket: 'oil'),
+          ],
+        ),
+      ],
+    ),
+  ];
+  final in4Days = DateTime(2026, 11, 25);
+  final nextMonth = DateTime(2026, 12, 18);
+  return MembershipState(
+    enabled: true,
+    skipcashEnabled: true,
+    categories: const [
+      MembershipCategory(code: 'wash', nameEn: 'Car wash', nameAr: 'غسيل السيارة'),
+      MembershipCategory(code: 'maintenance', nameEn: 'Maintenance', nameAr: 'الصيانة'),
+    ],
+    plans: plans,
+    mine: [
+      CustomerMembership(
+        id: 'sub1',
+        status: 'active',
+        interval: 'month',
+        planCode: 'wash',
+        planName: _ar ? 'غسيل أسبوعي' : 'Weekly Wash',
+        category: 'wash',
+        priceQar: 249,
+        discountPercent: 10,
+        included: plans[0].intervals[0].included,
+        eligibleServiceTypes: const [],
+        usage: const [],
+        allowances: [
+          MembershipAllowance(
+            serviceTypes: fullWash,
+            key: 'wash',
+            quota: 3,
+            per: 'week',
+            used: 1,
+            remaining: 2,
+            resetsAt: in4Days,
+          ),
+          MembershipAllowance(
+            serviceTypes: const ['Car Wash - Full Polish'],
+            key: 'polish',
+            quota: 1,
+            per: 'month',
+            used: 0,
+            remaining: 1,
+            resetsAt: null,
+          ),
+        ],
+        endDate: nextMonth.toIso8601String(),
+        vehicleName: 'Audi A6',
+        vehiclePlate: '129874',
+      ),
+      CustomerMembership(
+        id: 'sub2',
+        status: 'active',
+        interval: 'month',
+        planCode: 'care',
+        planName: _ar ? 'عناية' : 'Care',
+        category: 'maintenance',
+        priceQar: 149,
+        discountPercent: 15,
+        included: plans[2].intervals[0].included,
+        eligibleServiceTypes: const ['Battery Change', 'Tyre Change'],
+        usage: const [],
+        allowances: const [
+          MembershipAllowance(
+            serviceTypes: ['Oil Change'],
+            key: 'oil',
+            quota: 1,
+            per: 'period',
+            used: 1,
+            remaining: 0,
+          ),
+        ],
+        endDate: nextMonth.toIso8601String(),
+        vehicleName: 'Audi A6',
+        vehiclePlate: '129874',
+      ),
+    ],
+  );
+}
+
+Future<void> _seedPackages(WidgetTester tester, Type screen) async {
+  final context = tester.element(find.byType(screen).first);
+  // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+  context.read<MembershipCubit>().emit(_packagesState());
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 final List<ShotScreen> screens = [
+  // Packages: browsing by kind, one kind chosen, and "my packages".
+  ShotScreen(
+    'packages_browse',
+    (_) => const MembershipPlansScreen(),
+    pushed: true,
+    after: (tester) => _seedPackages(tester, MembershipPlansScreen),
+  ),
+  ShotScreen(
+    'packages_maintenance',
+    (_) => const MembershipPlansScreen(),
+    pushed: true,
+    after: (tester) async {
+      await _seedPackages(tester, MembershipPlansScreen);
+      await tester.tap(find.text(_ar ? 'الصيانة' : 'Maintenance'));
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  ShotScreen(
+    'packages_mine',
+    (_) => const MembershipHubScreen(),
+    pushed: true,
+    after: (tester) => _seedPackages(tester, MembershipHubScreen),
+  ),
+  ShotScreen(
+    'services_packages',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(MainScreen));
+      context.read<HomeCubit>().changeBottomNavIndex(2);
+      await tester.pump(const Duration(milliseconds: 300));
+      await _seedPackages(tester, MainScreen);
+    },
+  ),
+
   ShotScreen('welcome', (_) => WelcomeScreen()),
   ShotScreen(
     'login',

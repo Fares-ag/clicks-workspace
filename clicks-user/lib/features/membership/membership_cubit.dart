@@ -10,6 +10,9 @@ class MembershipState {
   final bool enabled;
   final String interval;
   final List<MembershipPlan> plans;
+
+  /// The kinds of package on sale, in display order (empty: one kind only).
+  final List<MembershipCategory> categories;
   final List<CustomerMembership> mine;
   final String? error;
   /// True when showing local catalog because API returned no plans.
@@ -21,6 +24,7 @@ class MembershipState {
     this.enabled = false,
     this.interval = 'month',
     this.plans = const [],
+    this.categories = const [],
     this.mine = const [],
     this.error,
     this.previewCatalog = false,
@@ -34,6 +38,10 @@ class MembershipState {
     return null;
   }
 
+  /// Every live package: a customer can hold several (one per kind per car).
+  List<CustomerMembership> get activeList =>
+      mine.where((sub) => sub.isActive).toList();
+
   MembershipCover coverFor(String serviceType) =>
       coverForService(serviceType: serviceType, subscriptions: mine);
 
@@ -42,6 +50,7 @@ class MembershipState {
     bool? enabled,
     String? interval,
     List<MembershipPlan>? plans,
+    List<MembershipCategory>? categories,
     List<CustomerMembership>? mine,
     String? error,
     bool? previewCatalog,
@@ -52,6 +61,7 @@ class MembershipState {
       enabled: enabled ?? this.enabled,
       interval: interval ?? this.interval,
       plans: plans ?? this.plans,
+      categories: categories ?? this.categories,
       mine: mine ?? this.mine,
       error: error,
       previewCatalog: previewCatalog ?? this.previewCatalog,
@@ -74,10 +84,13 @@ class MembershipCubit extends Cubit<MembershipState> {
       }
       final token = CacheHelper.getAuthToken();
       var plans = <MembershipPlan>[];
+      var categories = <MembershipCategory>[];
       var mine = <CustomerMembership>[];
       if (token != null && token.isNotEmpty) {
         try {
-          plans = await MembershipApi.plans();
+          final catalog = await MembershipApi.catalog();
+          plans = catalog.plans;
+          categories = catalog.categories;
         } catch (_) {}
         try {
           mine = await MembershipApi.mine();
@@ -91,9 +104,10 @@ class MembershipCubit extends Cubit<MembershipState> {
         enabled: true,
         interval: state.interval,
         plans: plans,
+        categories: preview ? const [] : categories,
         mine: mine,
         previewCatalog: preview,
-        skipcashEnabled: flags.skipcash,
+        skipcashEnabled: flags.membershipCard,
       ));
     } catch (err) {
       emit(MembershipState(

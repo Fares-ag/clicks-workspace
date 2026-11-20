@@ -9,13 +9,31 @@ class LaunchFlags {
   const LaunchFlags({
     required this.customerMembership,
     required this.skipcash,
+    required this.membershipCard,
   });
 
   final bool customerMembership;
+
+  /// Card payment for jobs.
   final bool skipcash;
 
-  static const LaunchFlags off =
-      LaunchFlags(customerMembership: false, skipcash: false);
+  /// Card payment for packages. The two can differ: packages may be sold by
+  /// card while jobs are paid to the technician.
+  final bool membershipCard;
+
+  static const LaunchFlags off = LaunchFlags(
+    customerMembership: false,
+    skipcash: false,
+    membershipCard: false,
+  );
+}
+
+/// The packages on sale and the kinds they come in.
+class MembershipCatalog {
+  const MembershipCatalog({this.plans = const [], this.categories = const []});
+
+  final List<MembershipPlan> plans;
+  final List<MembershipCategory> categories;
 }
 
 /// What the server says about one subscription. `subscriptionStatus` is the
@@ -51,6 +69,10 @@ class MembershipApi {
         return LaunchFlags(
           customerMembership: map['customerMembership'] == true,
           skipcash: map['skipcash'] == true,
+          // A server from before the two were separate sends only `skipcash`.
+          membershipCard: map['membershipCard'] is bool
+              ? map['membershipCard'] == true
+              : map['skipcash'] == true,
         );
       }
     } catch (_) {}
@@ -65,16 +87,31 @@ class MembershipApi {
     return kDebugMode;
   }
 
-  static Future<List<MembershipPlan>> plans() async {
+  static Future<MembershipCatalog> catalog() async {
     final response = await DioHelper.getData(url: EndPoints.membershipPlans, auth: true);
-    if (response.statusCode != 200 || response.data is! Map) return [];
-    final list = (response.data as Map)['plans'];
-    if (list is! List) return [];
-    return list
-        .whereType<Map>()
-        .map((e) => MembershipPlan.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    if (response.statusCode != 200 || response.data is! Map) {
+      return const MembershipCatalog();
+    }
+    final data = response.data as Map;
+    final list = data['plans'];
+    final kinds = data['categories'];
+    return MembershipCatalog(
+      plans: list is List
+          ? list
+              .whereType<Map>()
+              .map((e) => MembershipPlan.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const [],
+      categories: kinds is List
+          ? kinds
+              .whereType<Map>()
+              .map((e) => MembershipCategory.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : const [],
+    );
   }
+
+  static Future<List<MembershipPlan>> plans() async => (await catalog()).plans;
 
   static Future<List<CustomerMembership>> mine({String? vehicleId}) async {
     final response = await DioHelper.getData(
