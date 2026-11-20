@@ -7,6 +7,7 @@ const {
 } = require("../../../clicks-shared/models");
 const {
   findInterval,
+  PACKAGE_CATEGORIES,
 } = require("../../../clicks-shared/services/membershipPlans");
 const { getLaunchFlags } = require("../utils/featureFlags");
 const {
@@ -33,6 +34,9 @@ const {
 const {
   isEmergencyServiceType,
   pushHistory,
+  allowanceSummary,
+  categoryOf,
+  categoryFilter,
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { randomUUID } = require("crypto");
 const { acquireLease, PROCESS_HOLDER } = require("../../../clicks-shared/services/opsLease");
@@ -90,6 +94,9 @@ function serializePlan(plan) {
     code: o.code,
     name_en: o.name_en,
     name_ar: o.name_ar,
+    category: categoryOf(o),
+    description_en: o.description_en || "",
+    description_ar: o.description_ar || "",
     discountPercent: o.discountPercent,
     eligibleServiceTypes: o.eligibleServiceTypes || [],
     intervals: o.intervals || [],
@@ -126,6 +133,7 @@ function serializeSubscription(sub) {
     plan_id: o.plan_id?.toString?.() || o.plan_id,
     planCode: o.planCode,
     planName: o.planName,
+    category: categoryOf(o),
     interval: o.interval,
     durationMonths: o.durationMonths,
     priceQar: o.priceQar,
@@ -133,6 +141,8 @@ function serializeSubscription(sub) {
     included: o.included || [],
     eligibleServiceTypes: o.eligibleServiceTypes || [],
     usage: o.usage || [],
+    // What is left of each allowance now, and when it resets.
+    allowances: status === "active" ? allowanceSummary(o) : [],
     status,
     subscription_status: status,
     startDate: o.startDate,
@@ -148,13 +158,20 @@ function serializeSubscription(sub) {
 async function listPlans(req, res) {
   const { customerMembership } = getLaunchFlags();
   if (!customerMembership) {
-    return res.json({ plans: [], enabled: false });
+    return res.json({ plans: [], categories: [], enabled: false });
   }
   const plans = await SubscriptionPlan.find({ active: true }).sort({
     sortOrder: 1,
     code: 1,
   });
-  res.json({ plans: plans.map(serializePlan), enabled: true });
+  const serialized = plans.map(serializePlan);
+  // Only the kinds that have something to sell, in their fixed order.
+  const inUse = new Set(serialized.map((p) => p.category));
+  res.json({
+    plans: serialized,
+    categories: PACKAGE_CATEGORIES.filter((c) => inUse.has(c.code)),
+    enabled: true,
+  });
 }
 
 async function listMine(req, res) {
@@ -249,17 +266,22 @@ async function checkout(req, res) {
       });
     }
 
+    // One live package per category per car: a wash package does not stop
+    // a maintenance package, a second wash package is refused.
     const active = await CustomerSubscription.findOne({
       customer_vehicle_id: vehicle._id,
       status: "active",
+      ...categoryFilter(plan.category),
     });
     if (active) {
       const resolved = active.resolveStatus();
       if (resolved === "active") {
         return res.status(409).json({
-          error: "This vehicle already has an active membership",
+          error: "This car already has a package of this kind",
           code: "MEMBERSHIP_ALREADY_ACTIVE",
+          category: categoryOf(plan),
           subscription_id: active._id.toString(),
+          ends_at: active.endDate || null,
         });
       }
       if (resolved === "expired") {
@@ -330,6 +352,7 @@ async function checkout(req, res) {
       plan_id: plan._id,
       planCode: plan.code,
       planName: plan.name_en,
+      category: categoryOf(plan),
       interval,
       durationMonths: sku.durationMonths,
       priceQar: sku.priceQar,

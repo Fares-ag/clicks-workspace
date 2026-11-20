@@ -2,6 +2,8 @@ const { SubscriptionPlan, CustomerSubscription } = require("../../../clicks-shar
 const {
   DISCOUNT_ELIGIBLE_TYPES,
   SERVICE_TAB_TYPES,
+  PACKAGE_CATEGORIES,
+  PACKAGE_PERIODS,
 } = require("../../../clicks-shared/services/membershipPlans");
 const { isEmergencyServiceType } = require("../../../clicks-shared/services/membershipEntitlement");
 const { recordAudit } = require("../utils/auditLog");
@@ -10,6 +12,14 @@ const { captureHandledError } = require("../../../clicks-shared/middleware/sentr
 const CODE_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
 const MAX_PRICE_QAR = 100000;
 const MAX_QUOTA = 1000;
+// A slip of the finger must not sell "100 washes a week".
+const MAX_PER_WEEK = 21;
+const MAX_PER_MONTH = 90;
+const CATEGORY_CODES = PACKAGE_CATEGORIES.map((c) => c.code);
+
+function cleanCategory(value) {
+  return String(value ?? "").trim().toLowerCase() || "general";
+}
 
 function cleanTypes(list) {
   if (!Array.isArray(list)) return [];
@@ -28,6 +38,12 @@ function planProblems(p, check = { identity: true, pricing: true, intervals: tru
       errors.push("Code must be 2-32 lowercase letters, digits or dashes (e.g. plus, gold-2026)");
     }
     if (!String(p.name_en || "").trim()) errors.push("English name is required");
+    if (!CATEGORY_CODES.includes(cleanCategory(p.category))) {
+      errors.push(`Category must be one of: ${CATEGORY_CODES.join(", ")}`);
+    }
+    for (const field of ["description_en", "description_ar"]) {
+      if (String(p[field] || "").length > 600) errors.push("A description is at most 600 characters");
+    }
   }
   if (check.pricing) {
     const d = Number(p.discountPercent);
@@ -54,6 +70,14 @@ function planProblems(p, check = { identity: true, pricing: true, intervals: tru
         }
         if (!Number.isInteger(inc.quota) || inc.quota < 1 || inc.quota > MAX_QUOTA) {
           errors.push(`${label}: included quantity must be a whole number, 1-${MAX_QUOTA}`);
+        }
+        const per = inc.per || "period";
+        if (!PACKAGE_PERIODS.includes(per)) {
+          errors.push(`${label}: an included quantity is per week, per month, or for the whole package`);
+        } else if (per === "week" && inc.quota > MAX_PER_WEEK) {
+          errors.push(`${label}: at most ${MAX_PER_WEEK} visits a week can be included`);
+        } else if (per === "month" && inc.quota > MAX_PER_MONTH) {
+          errors.push(`${label}: at most ${MAX_PER_MONTH} visits a month can be included`);
         }
         // Usage is counted per bucket (or the first service when blank), so
         // two items sharing a key would share one counter.
@@ -94,6 +118,9 @@ function serialize(plan, activeMembers) {
     code: o.code,
     name_en: o.name_en,
     name_ar: o.name_ar,
+    category: cleanCategory(o.category),
+    description_en: o.description_en || "",
+    description_ar: o.description_ar || "",
     discountPercent: o.discountPercent,
     eligibleServiceTypes: o.eligibleServiceTypes || [],
     intervals: o.intervals || [],
@@ -119,6 +146,7 @@ function normalizeIntervals(raw) {
             serviceTypes: cleanTypes(inc?.serviceTypes),
             quota: Number(inc?.quota || 0),
             bucket: String(inc?.bucket || "").trim(),
+            per: String(inc?.per || "period").trim().toLowerCase(),
           }))
         : [],
     }));
@@ -174,7 +202,15 @@ function getPlanMeta(_req, res) {
     serviceTypes: SERVICE_TAB_TYPES,
     defaultDiscountServiceTypes: DISCOUNT_ELIGIBLE_TYPES,
     emergencyServiceTypes: SERVICE_TAB_TYPES.filter((t) => isEmergencyServiceType(t)),
-    limits: { maxPriceQar: MAX_PRICE_QAR, maxQuota: MAX_QUOTA, maxDurationMonths: 60 },
+    categories: PACKAGE_CATEGORIES,
+    periods: PACKAGE_PERIODS,
+    limits: {
+      maxPriceQar: MAX_PRICE_QAR,
+      maxQuota: MAX_QUOTA,
+      maxPerWeek: MAX_PER_WEEK,
+      maxPerMonth: MAX_PER_MONTH,
+      maxDurationMonths: 60,
+    },
   });
 }
 
@@ -190,6 +226,9 @@ async function createPlan(req, res) {
       active,
       sortOrder,
       coversEmergency,
+      category,
+      description_en,
+      description_ar,
     } = req.body || {};
     if (!code || !name_en) {
       return res.status(400).json({ message: "code and name_en are required" });
@@ -198,6 +237,9 @@ async function createPlan(req, res) {
       code: String(code).trim().toLowerCase(),
       name_en: String(name_en).trim(),
       name_ar: name_ar || "",
+      category: cleanCategory(category),
+      description_en: String(description_en || "").trim(),
+      description_ar: String(description_ar || "").trim(),
       discountPercent: Number(discountPercent || 0),
       eligibleServiceTypes: Array.isArray(eligibleServiceTypes)
         ? cleanTypes(eligibleServiceTypes)
@@ -233,6 +275,9 @@ async function updatePlan(req, res) {
     const body = req.body || {};
     if (body.name_en != null) plan.name_en = String(body.name_en).trim();
     if (body.name_ar != null) plan.name_ar = String(body.name_ar);
+    if (body.category != null) plan.category = cleanCategory(body.category);
+    if (body.description_en != null) plan.description_en = String(body.description_en).trim();
+    if (body.description_ar != null) plan.description_ar = String(body.description_ar).trim();
     if (body.discountPercent != null) plan.discountPercent = Number(body.discountPercent);
     if (Array.isArray(body.eligibleServiceTypes)) {
       plan.eligibleServiceTypes = cleanTypes(body.eligibleServiceTypes);
@@ -248,7 +293,12 @@ async function updatePlan(req, res) {
     // allowed; switching one on needs a billing option to sell.
     const intervalsTouched = Array.isArray(body.intervals);
     const problems = planProblems(plan.toObject(), {
-      identity: body.code != null || body.name_en != null,
+      identity:
+        body.code != null ||
+        body.name_en != null ||
+        body.category != null ||
+        body.description_en != null ||
+        body.description_ar != null,
       pricing: body.discountPercent != null,
       intervals: intervalsTouched,
       active: (body.active != null && plan.active) || intervalsTouched,

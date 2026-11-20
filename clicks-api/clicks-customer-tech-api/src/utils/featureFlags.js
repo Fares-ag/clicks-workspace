@@ -11,12 +11,17 @@ function flag(name, defaultValue = false) {
 function getLaunchFlags() {
   const isProd = process.env.NODE_ENV === "production";
   const { getSkipcashConfig } = require("../../../clicks-shared/utils/skipcash");
+  const gateway = getSkipcashConfig();
+  const customerMembership = flag("LAUNCH_CUSTOMER_MEMBERSHIP", !isProd);
   return {
     publicSos: flag("LAUNCH_PUBLIC_SOS", !isProd),
     publicSignup: flag("LAUNCH_PUBLIC_SIGNUP", !isProd),
-    customerMembership: flag("LAUNCH_CUSTOMER_MEMBERSHIP", !isProd),
+    customerMembership,
     region: process.env.LAUNCH_REGION || "QA",
-    skipcash: getSkipcashConfig().enabled,
+    // Card payment for JOBS. The app shows "pay by card" on a job from this.
+    skipcash: gateway.jobPayments,
+    // Card payment for PACKAGES: the gateway is on and packages are sold.
+    membershipCard: gateway.enabled && customerMembership,
   };
 }
 

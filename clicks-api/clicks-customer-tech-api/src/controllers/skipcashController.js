@@ -152,7 +152,8 @@ function sessionResponse(attempt, { amount, cfg, pricing, reused }) {
 const createSession = async (req, res) => {
   try {
     const cfg = getSkipcashConfig();
-    if (!cfg.enabled) {
+    // Off for jobs while on for packages is a setting (SKIPCASH_JOB_PAYMENTS).
+    if (!cfg.jobPayments) {
       return res.status(503).json({
         error: "Card payment is not available right now",
         code: "SKIPCASH_DISABLED",

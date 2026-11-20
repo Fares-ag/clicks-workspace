@@ -43,6 +43,8 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
     },
     planCode: { type: String, default: "", trim: true },
     planName: { type: String, default: "", trim: true },
+    /** The plan's category when it was bought (see SubscriptionPlan.category). */
+    category: { type: String, default: "general", trim: true, lowercase: true },
     interval: { type: String, enum: ["month", "year"], required: true },
     durationMonths: { type: Number, required: true, min: 1 },
     priceQar: { type: Number, required: true, min: 0 },
@@ -90,11 +92,15 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One live package per category per car: a wash package and a maintenance
+// package can run side by side, two wash packages cannot. (It was one per
+// car, index "active_membership_per_vehicle"; a database that still has that
+// index needs scripts/migrate-package-categories.js.)
 CustomerSubscriptionSchema.index(
-  { customer_vehicle_id: 1 },
+  { customer_vehicle_id: 1, category: 1 },
   {
     unique: true,
-    name: "active_membership_per_vehicle",
+    name: "active_package_per_vehicle_category",
     partialFilterExpression: { status: "active" },
   }
 );

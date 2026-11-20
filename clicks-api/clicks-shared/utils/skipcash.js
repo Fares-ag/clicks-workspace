@@ -167,8 +167,14 @@ function getSkipcashConfig(env = process.env) {
     explicit === "false" || explicit === "0" || explicit === "off"
       ? false
       : keysPresent;
+  // Card payment for jobs can be switched off on its own, leaving the gateway
+  // on for packages: SKIPCASH_JOB_PAYMENTS=false (owner's decision, 20 Nov
+  // 2026). Unset means "on whenever the gateway is on", as before.
+  const jobs = String(env.SKIPCASH_JOB_PAYMENTS || "").trim().toLowerCase();
+  const jobPayments = enabled && !["false", "0", "off", "no"].includes(jobs);
   return {
     enabled,
+    jobPayments,
     keyId,
     keySecret,
     clientId,

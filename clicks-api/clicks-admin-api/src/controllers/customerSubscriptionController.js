@@ -16,6 +16,9 @@ const { findInterval, addMonths } = require("../../../clicks-shared/services/mem
 const {
   pushHistory,
   usageCountersAre,
+  allowanceSummary,
+  categoryOf,
+  categoryFilter,
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { requestRefund } = require("../../../clicks-shared/services/refunds");
 const { recordAudit, serializeAuditValue } = require("../utils/auditLog");
@@ -42,10 +45,12 @@ function serialize(sub) {
     priceQar: o.priceQar,
     planCode: o.planCode,
     planName: o.planName,
+    category: categoryOf(o),
     plan_id: o.plan_id?.toString?.() || o.plan_id || null,
     discountPercent: o.discountPercent,
     included: o.included || [],
     usage: o.usage || [],
+    allowances: status === "active" ? allowanceSummary(o) : [],
     startDate: o.startDate,
     endDate: o.endDate,
     source: o.source,
@@ -209,10 +214,11 @@ async function grantSubscription(req, res) {
     const live = await CustomerSubscription.findOne({
       customer_vehicle_id: vehicle._id,
       status: "active",
+      ...categoryFilter(plan.category),
     });
     if (live && live.resolveStatus() === "active") {
       return res.status(409).json({
-        message: "This vehicle already has an active membership. Extend it instead.",
+        message: "This vehicle already has a package of this kind. Extend it instead.",
         code: "MEMBERSHIP_ALREADY_ACTIVE",
         subscription_id: live._id.toString(),
       });
@@ -230,6 +236,7 @@ async function grantSubscription(req, res) {
         plan_id: plan._id,
         planCode: plan.code,
         planName: plan.name_en,
+        category: categoryOf(plan),
         interval,
         durationMonths: duration,
         priceQar: 0,
@@ -441,8 +448,11 @@ async function adjustUsage(req, res) {
     const why = String(reason || "").trim();
     if (!key) return badRequest(res, "bucket is required");
     if (!why) return badRequest(res, "A reason is required", "REASON_REQUIRED");
+    // A weekly or monthly allowance has one counter per week or month
+    // ("wash#w3"): the name before the "#" is the allowance.
+    const allowance = key.replace(/#[wm]\d+$/, "");
     const known = (sub.included || []).some(
-      (row) => String(row.bucket || row.serviceTypes?.[0] || "").trim() === key
+      (row) => String(row.bucket || row.serviceTypes?.[0] || "").trim() === allowance
     );
     if (!known) return badRequest(res, "This membership has no such bucket", "UNKNOWN_BUCKET");
 

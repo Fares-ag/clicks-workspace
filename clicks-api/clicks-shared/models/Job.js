@@ -210,6 +210,11 @@ const JobSchema = new mongoose.Schema(
       reserved_at: { type: Date, default: null },
       reserved_key: { type: String, default: "" },
       released_at: { type: Date, default: null },
+      /** When the covered visit takes place, and its Qatar day number. */
+      visit_at: { type: Date, default: null },
+      visit_day: { type: Number, default: null },
+      /** Set when the customer cancelled too late and the visit counted as used. */
+      forfeited_at: { type: Date, default: null },
     },
     rating: { type: Number, min: 1, max: 5 },
     rating_description: { type: String, maxlength: 500, default: "" },

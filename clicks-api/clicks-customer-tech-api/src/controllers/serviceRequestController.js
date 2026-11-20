@@ -272,10 +272,12 @@ async function createServiceRequest(req, res) {
       resolveCover,
       stampRequestMembership,
     } = require("../../../clicks-shared/services/membershipEntitlement");
+    // Counted in the week or month of the appointment, not of the booking.
     const cover = await resolveCover({
       customerId: customer_id,
       vehicleId: vehicle?._id,
       serviceType,
+      at: scheduledFor || undefined,
     });
     const requestFields = {
       customer_id,

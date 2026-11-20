@@ -24,6 +24,19 @@ const DISCOUNT_ELIGIBLE_TYPES = SERVICE_TAB_TYPES.filter(
   (t) => t !== "Breakdown Vehicle"
 );
 
+/**
+ * Kinds of package. Customers filter by these, and a car can hold one live
+ * package of each. "general" is every plan made before categories existed.
+ */
+const PACKAGE_CATEGORIES = [
+  { code: "wash", name_en: "Car wash", name_ar: "غسيل السيارة" },
+  { code: "maintenance", name_en: "Maintenance", name_ar: "الصيانة" },
+  { code: "general", name_en: "All-round", name_ar: "شاملة" },
+];
+
+/** What an included quantity can be for. */
+const PACKAGE_PERIODS = ["period", "week", "month"];
+
 const WASH_INCLUDED = {
   serviceTypes: WASH_TYPES,
   quota: 1,
@@ -148,6 +161,8 @@ async function seedMembershipPlans(SubscriptionPlan, { overwrite = false } = {})
 }
 
 module.exports = {
+  PACKAGE_CATEGORIES,
+  PACKAGE_PERIODS,
   SERVICE_TAB_TYPES,
   WASH_TYPES,
   DISCOUNT_ELIGIBLE_TYPES,
