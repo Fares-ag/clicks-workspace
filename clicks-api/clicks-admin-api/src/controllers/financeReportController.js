@@ -12,6 +12,8 @@ const {
 const { str } = require("../../../clicks-shared/utils/coerce");
 const { moneyForJobs, JOB_MONEY_FIELDS, SCAN_MAX_ROWS } = require("./financePortalController");
 const { cashTotals } = require("./financeCashboxController");
+const { feeReport } = require("../../../clicks-shared/services/inspectionFeeReport");
+const { feeSetting } = require("../../../clicks-shared/services/inspectionFee");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const QATAR_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -54,7 +56,7 @@ async function monthlyReport(req, res) {
       job_status: "completed",
       $or: [{ completed_at: range }, { completed_at: null, createdAt: range }],
     };
-    const [completedCount, jobs, cancelled, cancelFeeDue, closedSettlements, cash] =
+    const [completedCount, jobs, cancelled, cancelFeeDue, closedSettlements, cash, fees] =
       await Promise.all([
         Job.countDocuments(completedQuery),
         Job.find(completedQuery)
@@ -68,6 +70,7 @@ async function monthlyReport(req, res) {
           .select("totals collected_amount")
           .lean(),
         cashTotals({ from, to }),
+        feeReport({ range }),
       ]);
 
     const money = await moneyForJobs(jobs);
@@ -184,7 +187,11 @@ async function monthlyReport(req, res) {
       // Petrol and work expenses come from settlements closed in the month:
       // they are costs of running the vans, not of any one job.
       running_costs: runningCosts,
-      profit_after_running_costs: roundMoney(grossProfit - runningCosts),
+      // Inspection fees paid by card are income on top of the jobs (a fee is
+      // kept even when its job was cancelled), so they are added here and
+      // never to a job's revenue. Zero while the fee is off.
+      profit_after_running_costs: roundMoney(grossProfit + fees.net - runningCosts),
+      inspection_fees: { enabled: feeSetting().enabled, ...fees },
       by_method: [...byMethod.values()]
         .map((row) => ({ ...row, revenue: roundMoney(row.revenue) }))
         .sort((a, b) => METHOD_ORDER.indexOf(a.method) - METHOD_ORDER.indexOf(b.method)),

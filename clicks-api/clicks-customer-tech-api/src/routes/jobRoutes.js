@@ -87,6 +87,16 @@ router.get(
   authenticate(["customer"]),
   require("../controllers/inspectionFeeController").getStatus
 );
+router.get(
+  "/:id/inspection-fee/receipt",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").getReceipt
+);
+router.get(
+  "/:id/inspection-fee/receipt/download",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").downloadReceipt
+);
 // Customer polling and the technician's "re-check card payment" button.
 router.get(
   "/:id/skipcash/status",

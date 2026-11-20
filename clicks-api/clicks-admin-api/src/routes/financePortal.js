@@ -37,6 +37,12 @@ router.post("/cashbox/movements", authenticateFinance, financeCashboxController.
 router.delete("/cashbox/movements/:id", authenticateFinance, financeCashboxController.voidMovement);
 
 router.get("/reports/monthly", authenticateFinance, financeReportController.monthlyReport);
+// The receipt for a job's inspection fee (card payment apart from the bill).
+router.get(
+  "/jobs/:id/inspection-fee/receipt",
+  authenticateFinance,
+  require("../controllers/receiptController").downloadFeeReceiptByJob
+);
 
 // Technician cash settlements. "/settlements/next" is declared before
 // "/settlements/:id" so the param route cannot swallow it.

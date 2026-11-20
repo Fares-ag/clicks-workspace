@@ -61,6 +61,11 @@ function sendError(res, err, fallback) {
 const JOB_SUMMARY_FIELDS =
   "job_reference clientName clientMobileNumber job_status payment_status payment_method price refunded_amount";
 
+/** An inspection fee payment is kept under fee_job_id, never job_id. */
+function rowJobId(row) {
+  return row?.job_id || row?.fee_job_id || null;
+}
+
 /**
  * Admin / finance refund and ledger screens show which job a row is about.
  * Adds `job` (a small summary, or null) next to each row's raw job_id.
@@ -69,7 +74,7 @@ async function withJobSummaries(rows) {
   const ids = [
     ...new Set(
       (rows || [])
-        .map((row) => (row?.job_id ? String(row.job_id) : ""))
+        .map((row) => String(rowJobId(row) || ""))
         .filter((id) => mongoose.isValidObjectId(id))
     ),
   ];
@@ -78,7 +83,7 @@ async function withJobSummaries(rows) {
   const byId = new Map(jobs.map((job) => [String(job._id), job]));
   return rows.map((row) => ({
     ...row,
-    job: row?.job_id ? byId.get(String(row.job_id)) || null : null,
+    job: rowJobId(row) ? byId.get(String(rowJobId(row))) || null : null,
   }));
 }
 
@@ -273,7 +278,10 @@ async function creditNotePdfHandler(req, res) {
     if (!refund || refund.status !== "succeeded" || !refund.job_id) {
       return res.status(404).json({ message: "No credit note for this refund" });
     }
-    const receipt = await Receipt.findOne({ job_id: refund.job_id }).lean();
+    const receipt = await Receipt.findOne({
+      $or: [{ job_id: refund.job_id }, { fee_job_id: refund.job_id }],
+      "credit_notes.refund_id": refund._id,
+    }).lean();
     const creditNote = (receipt?.credit_notes || []).find(
       (note) => String(note.refund_id) === String(refund._id)
     );

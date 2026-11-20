@@ -164,7 +164,8 @@ const downloadReceipt = async (req, res) => {
     if (!(await canAccessReceipt(receipt, req.user))) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    const job = receipt.job_id ? await loadJob(receipt.job_id) : {};
+    const receiptJobId = receipt.job_id || receipt.fee_job_id;
+    const job = receiptJobId ? await loadJob(receiptJobId) : {};
     const repairs = receipt.job_id
       ? await RepairProcedure.find({ job_id: receipt.job_id }).lean()
       : [];

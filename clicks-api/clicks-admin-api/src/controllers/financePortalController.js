@@ -1270,10 +1270,14 @@ async function getJob(req, res) {
       liveRevenue: roundMoney(preview.revenue),
     };
     const settlement = (await settlementsByJob([job._id])).get(String(job._id)) || null;
+    const { feeSummaryForJob } = require("../../../clicks-shared/services/inspectionFeeReport");
 
     res.json({
       job,
       repairs,
+      // The SOS inspection fee: paid by card apart from this bill, or a line
+      // on it. Null when the job never had one.
+      inspection_fee: await feeSummaryForJob(job),
       // Warnings and where the cash was settled, so the auditor does not have
       // to cross-check other pages.
       attention: jobAttentionFlags(job, figures),

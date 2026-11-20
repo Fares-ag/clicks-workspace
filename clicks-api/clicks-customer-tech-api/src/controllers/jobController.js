@@ -202,7 +202,7 @@ const getCustomerJobs = async (req, res) => {
 
     const jobs = await Job.find(filter)
       // membership + distance are needed to price the row (see below).
-      .select(`${MOBILE_JOB_LIST_SELECT} membership distance_km price_locked`)
+      .select(`${MOBILE_JOB_LIST_SELECT} membership distance_km price_locked inspection_fee`)
       .populate(MOBILE_JOB_LIST_POPULATE)
       .sort({ dateTime: -1 })
       .skip(skip)
@@ -212,6 +212,14 @@ const getCustomerJobs = async (req, res) => {
     // What the customer was charged, not the base price: one query for the
     // page's parts, then the same pricing the payment screens use. The app
     // showed `price` alone, so a job with parts looked cheaper than it was.
+    // The fee's state for the app, as on a single job: no dispatch notes.
+    const { feePayload } = require("../../../clicks-shared/services/inspectionFee");
+    for (const job of jobs) {
+      const fee = feePayload(job);
+      if (fee) job.inspection_fee = fee;
+      else delete job.inspection_fee;
+    }
+
     if (jobs.length) {
       const repairs = await RepairProcedure.find({
         job_id: { $in: jobs.map((j) => j._id) },

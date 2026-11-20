@@ -23,7 +23,9 @@ const {
   feePayload,
   settleFeeAttempt,
   liveCheckFee,
+  feeReceiptFor,
 } = require("../../../clicks-shared/services/inspectionFee");
+const { buildReceiptPdf, receiptFilename } = require("../../../clicks-shared/services/receiptPdf");
 const { randomUUID } = require("crypto");
 const { acquireLease, PROCESS_HOLDER } = require("../../../clicks-shared/services/opsLease");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
@@ -233,6 +235,63 @@ const getStatus = async (req, res) => {
   }
 };
 
+function receiptSummary(receipt, jobId) {
+  return {
+    _id: receipt._id,
+    kind: receipt.kind,
+    receipt_number: receipt.receipt_number || "",
+    total_amount: Number(receipt.total_amount) || 0,
+    payment_status: receipt.payment_status,
+    payment_method: receipt.payment_method,
+    refunded_amount: Number(receipt.refunded_amount) || 0,
+    issued_at: receipt.issued_at,
+    pdf_url: `/api/jobs/${jobId}/inspection-fee/receipt/download`,
+  };
+}
+
+const NO_RECEIPT = {
+  error: "There is no inspection fee receipt for this request",
+  code: "INSPECTION_FEE_NO_RECEIPT",
+};
+
+/** The receipt for the fee the customer paid by card. */
+const getReceipt = async (req, res) => {
+  try {
+    const job = await loadOwnJob(req, res);
+    if (!job) return undefined;
+    const receipt = await feeReceiptFor(job);
+    if (!receipt) return res.status(404).json(NO_RECEIPT);
+    return res.json({ receipt: receiptSummary(receipt, job._id) });
+  } catch (err) {
+    captureHandledError(err, req);
+    return res.status(500).json({ error: "Could not load the inspection fee receipt" });
+  }
+};
+
+const downloadReceipt = async (req, res) => {
+  try {
+    const own = await loadOwnJob(req, res);
+    if (!own) return undefined;
+    const receipt = await feeReceiptFor(own);
+    if (!receipt) return res.status(404).json(NO_RECEIPT);
+    const job = await Job.findById(own._id)
+      .populate("assignedTechnician", "firstName lastName")
+      .populate("customer_id", "first_name last_name phone_number email client_id")
+      .lean();
+    const doc = typeof receipt.toObject === "function" ? receipt.toObject() : receipt;
+    const pdf = await buildReceiptPdf({ receipt: doc, job: job || {}, repairs: [], photos: [] });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${receiptFilename(job || {}, doc)}"`
+    );
+    return res.send(pdf);
+  } catch (err) {
+    captureHandledError(err, req);
+    return res.status(500).json({ error: "Could not download the inspection fee receipt" });
+  }
+};
+
 /** SkipCash's webhook for a fee payment (routed here by skipcashController). */
 async function handleWebhook(body, res, existing) {
   let attempt = existing;
@@ -265,4 +324,4 @@ async function handleWebhook(body, res, existing) {
   });
 }
 
-module.exports = { createSession, getStatus, handleWebhook };
+module.exports = { createSession, getStatus, getReceipt, downloadReceipt, handleWebhook };

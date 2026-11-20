@@ -27,11 +27,18 @@
 const mongoose = require("mongoose");
 const Job = require("../models/Job");
 const PaymentAttempt = require("../models/PaymentAttempt");
-const { getSkipcashConfig } = require("../utils/skipcash");
+const {
+  getSkipcashConfig,
+  isRefundedStatus,
+  isRefundFailedStatus,
+  isPendingRefundStatus,
+} = require("../utils/skipcash");
 const { alertOps, recordProviderResult, claimOutcome } = require("./paymentAttempts");
 
 const FEE_KIND = "inspection_fee";
 const HELD_STATUSES = ["due", "expired"];
+/** The fee was taken by card: it has a receipt. */
+const RECEIPT_STATUSES = ["paid", "refunded"];
 /** Before the technician has set off (customer cancel still gets the fee back). */
 const NOT_SET_OFF = ["pending", "assigned", "accepted"];
 /** Before the technician has arrived (Sanad's cancel still gives it back). */
@@ -149,7 +156,39 @@ function feePayload(job) {
     due_until: fee.due_until || null,
     paid_at: fee.paid_at || null,
     collect_on_site: fee.collect_on_site === true,
+    // A fee paid by card has its own receipt (kept when it is refunded).
+    receipt: Boolean(fee.attempt_id) && RECEIPT_STATUSES.includes(fee.status),
   };
+}
+
+/** Never lets a receipt problem stop a paid job from being confirmed. */
+async function issueReceiptSafe(job, attempt) {
+  try {
+    return await require("./receipts").issueFeeReceipt(job, attempt);
+  } catch (err) {
+    alertOps("Inspection fee receipt could not be issued", {
+      job_id: String(job?._id || ""),
+      attempt_id: String(attempt?._id || ""),
+      error: err.message,
+    });
+    return null;
+  }
+}
+
+/**
+ * The receipt for a job's card-paid fee, or null when there is none. Issues
+ * it if the payment was applied without one (a fee paid before receipts
+ * existed, or a receipt that failed at the time).
+ */
+async function feeReceiptFor(job) {
+  const fee = job?.inspection_fee;
+  if (!fee || !fee.attempt_id || !RECEIPT_STATUSES.includes(fee.status)) return null;
+  const { findFeeReceipt, issueFeeReceipt } = require("./receipts");
+  const existing = await findFeeReceipt(job._id);
+  if (existing && existing.receipt_number) return existing;
+  const attempt = await PaymentAttempt.findById(fee.attempt_id);
+  if (!attempt) return existing || null;
+  return issueFeeReceipt(job, attempt);
 }
 
 /** The fee is collected with the bill: one line on the job, added once. */
@@ -267,7 +306,8 @@ async function raiseRefund(job, attempt, reason) {
     const refund = await requestRefund({
       jobId: job._id,
       attemptId: attempt._id,
-      reason,
+      // Shown in the refund lists next to the job's own refunds.
+      reason: `Inspection fee: ${reason}`,
       requestedBy: { type: "system", name: "Inspection fee" },
       source: FEE_KIND,
     });
@@ -288,13 +328,33 @@ async function raiseRefund(job, attempt, reason) {
  * the fee paid (once) and confirms the job; a second capture for the same job
  * is flagged for refund.
  *
- * @returns {Promise<{ state: "paid"|"pending"|"failed", attempt: object, job: object|null, outcome?: string }>}
+ * @returns {Promise<{ state: "paid"|"pending"|"failed"|"refunded"|"refund_pending"|"refund_failed", attempt: object, job: object|null, outcome?: string }>}
  */
 async function settleFeeAttempt(attempt, input = {}) {
   const recorded = await recordProviderResult(attempt, input);
   const current = recorded.attempt;
   const jobId = current.fee_job_id;
   let job = jobId ? await Job.findById(jobId) : null;
+
+  // SkipCash reporting on a refund of this payment, as for any other payment.
+  if (isRefundFailedStatus(input.statusId)) {
+    const { recordProviderRefundFailed } = require("./refunds");
+    const refund = await recordProviderRefundFailed({ attempt: current });
+    return { state: "refund_failed", attempt: current, job, refund };
+  }
+  if (isPendingRefundStatus(input.statusId)) {
+    return { state: "refund_pending", attempt: current, job };
+  }
+  if (isRefundedStatus(input.statusId)) {
+    const { recordProviderRefund } = require("./refunds");
+    const refund = await recordProviderRefund({ attempt: current, amount: input.amount });
+    return {
+      state: "refunded",
+      attempt: (await PaymentAttempt.findById(current._id)) || current,
+      job: jobId ? await Job.findById(jobId) : null,
+      refund,
+    };
+  }
 
   if (current.status !== "paid") {
     const failed = ["failed", "cancelled", "rejected"].includes(current.status);
@@ -329,7 +389,7 @@ async function settleFeeAttempt(attempt, input = {}) {
       expected_amount: Number(job.inspection_fee?.amount || 0),
     });
     if (claimed) {
-      await raiseRefund(job, claimed, "Inspection fee was paid twice, or was no longer due");
+      await raiseRefund(job, claimed, "paid twice, or no longer due");
       alertOps("Inspection fee captured when none was due", {
         job_id: String(job._id),
         attempt_id: String(current._id),
@@ -343,10 +403,11 @@ async function settleFeeAttempt(attempt, input = {}) {
     expected_amount: Number(applied.inspection_fee?.amount || 0),
   });
   job = applied;
+  await issueReceiptSafe(job, claimed || current);
 
   if (job.job_status === "cancelled") {
     // Paid after the request was cancelled: give it back.
-    await raiseRefund(job, claimed || current, "The request was cancelled before the fee was paid");
+    await raiseRefund(job, claimed || current, "the request was cancelled before the fee was paid");
     return { state: "paid", attempt: claimed || current, job, outcome: "applied" };
   }
 
@@ -493,8 +554,8 @@ async function refundOnCancel(job, { actor, statusBefore } = {}) {
     job,
     attempt,
     actor === "customer"
-      ? "Customer cancelled before the technician set off"
-      : "Cancelled by Sanad before the technician arrived"
+      ? "the customer cancelled before the technician set off"
+      : "cancelled by Sanad before the technician arrived"
   );
 }
 
@@ -547,6 +608,7 @@ module.exports = {
   expireOverdueFees,
   refundOnCancel,
   markRefunded,
+  feeReceiptFor,
   setAssignmentNotifier,
   startInspectionFeeSweeper,
   isValidJobId: (id) => mongoose.isValidObjectId(String(id)),

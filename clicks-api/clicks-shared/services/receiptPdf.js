@@ -138,12 +138,18 @@ function jobRef(job = {}, receipt = {}) {
   return "";
 }
 
+/** The receipt for an SOS inspection fee, not for a job's bill. */
+function isFeeReceipt(receipt = {}) {
+  return receipt != null && receipt.kind === "inspection_fee";
+}
+
 function receiptFilename(job = {}, receipt = {}) {
   const ref = String(job.job_reference || job._id || receipt._id || "receipt")
     .replace(/[^a-zA-Z0-9._-]/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
-  return `sanadcom-receipt-${ref || "receipt"}.pdf`;
+  const name = isFeeReceipt(receipt) ? "inspection-fee-receipt" : "receipt";
+  return `sanadcom-${name}-${ref || "receipt"}.pdf`;
 }
 
 function accountFromJob(job = {}) {
@@ -306,6 +312,22 @@ function moneyWords(value) {
 }
 
 function buildLineItems({ receipt = {}, job = {}, repairs } = {}) {
+  if (isFeeReceipt(receipt)) {
+    // Only what the receipt itself says: the job's price, parts, distance and
+    // package belong to the job's own receipt.
+    const total = roundMoney(receipt.total_amount);
+    const lines = (Array.isArray(receipt.items) ? receipt.items : []).map((row) => ({
+      description: row.description || "Inspection fee",
+      quantity: Number(row.quantity) || 1,
+      price: Number(row.price) || 0,
+    }));
+    return {
+      items: lines.length ? lines : [{ description: "Inspection fee", quantity: 1, price: total }],
+      total,
+      pricing: { total },
+      membership: membershipFromJob({}),
+    };
+  }
   const repairList = resolveRepairs(receipt, repairs);
   const snap = hasSnapshot(receipt) ? receipt.snapshot : null;
   const pricedJob = snap
@@ -497,7 +519,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   add("Q");
 
   navy();
-  textRight("F2", 14, LAYOUT.right, 806, "SERVICE RECEIPT");
+  textRight("F2", 14, LAYOUT.right, 806, isFeeReceipt(receipt) ? "INSPECTION FEE RECEIPT" : "SERVICE RECEIPT");
   fill(0.35, 0.4, 0.44);
   textRight("F1", 9, LAYOUT.right, 788, receiptNumber(receipt, job));
   const issued = receipt.issued_at || job.completed_at || job.paid_at || job.dateTime;
@@ -603,6 +625,11 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   if (skipRef && methodLabel(job, receipt) === "SkipCash") {
     fill(0.32, 0.36, 0.4);
     textAt("F1", 8, 40, y, `SkipCash reference  ${clip(skipRef, 42)}`);
+    y -= 16;
+  }
+  if (isFeeReceipt(receipt)) {
+    fill(0.32, 0.36, 0.4);
+    textAt("F1", 8, 40, y, "The inspection fee is separate from the bill for the work, which has its own receipt.");
     y -= 16;
   }
   (Array.isArray(receipt.credit_notes) ? receipt.credit_notes : []).forEach((note) => {
@@ -829,6 +856,7 @@ module.exports = {
   buildReceiptPdf,
   buildCreditNotePdf,
   buildLineItems,
+  isFeeReceipt,
   customerIdentity,
   receiptNumber,
   receiptFilename,

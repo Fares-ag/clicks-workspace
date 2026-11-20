@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Job = require("clicks-shared/models/Job");
 const Receipt = require("clicks-shared/models/Receipt");
 const RepairProcedure = require("clicks-shared/models/RepairProcedure");
@@ -95,6 +96,35 @@ const downloadReceiptByJob = async (req, res) => {
   }
 };
 
+/** The receipt for a job's inspection fee (paid by card, separate from the bill). */
+const downloadFeeReceiptByJob = async (req, res) => {
+  try {
+    const jobId = req.params.jobId || req.params.id;
+    if (!mongoose.isValidObjectId(jobId)) {
+      return res.status(404).json({ error: "Job not found" });
+    }
+    const { feeReceiptFor } = require("clicks-shared/services/inspectionFee");
+    const feeJob = await Job.findById(jobId);
+    if (!feeJob) return res.status(404).json({ error: "Job not found" });
+    const receipt = await feeReceiptFor(feeJob);
+    if (!receipt) {
+      return res.status(404).json({ error: "This job has no inspection fee receipt" });
+    }
+    const job = await loadJob(jobId);
+    const doc = typeof receipt.toObject === "function" ? receipt.toObject() : receipt;
+    const pdf = await buildReceiptPdf({ receipt: doc, job: job || {}, repairs: [], photos: [] });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${receiptFilename(job || {}, doc)}"`
+    );
+    return res.send(pdf);
+  } catch (err) {
+    captureHandledError(err, req);
+    return res.status(500).json({ error: "PDF download failed", details: err.message });
+  }
+};
+
 const downloadReceipt = async (req, res) => {
   try {
     const { id } = req.params;
@@ -102,7 +132,8 @@ const downloadReceipt = async (req, res) => {
     if (!receipt) {
       return res.status(404).json({ error: "Receipt not found" });
     }
-    const job = receipt.job_id ? await loadJob(receipt.job_id) : {};
+    const receiptJobId = receipt.job_id || receipt.fee_job_id;
+    const job = receiptJobId ? await loadJob(receiptJobId) : {};
     const repairs = receipt.job_id
       ? await RepairProcedure.find({ job_id: receipt.job_id }).lean()
       : [];
@@ -116,5 +147,6 @@ const downloadReceipt = async (req, res) => {
 module.exports = {
   getReceiptByJob,
   downloadReceiptByJob,
+  downloadFeeReceiptByJob,
   downloadReceipt,
 };
