@@ -1,2 +1,2 @@
 /* Shown by iOS when the app asks for location. */
-"NSLocationWhenInUseUsageDescription" = "Clicks uses your location to send a roadside technician to you and to show how far away they are.";
+"NSLocationWhenInUseUsageDescription" = "Sanad RSA uses your location to send a technician to you and to show how far away they are.";

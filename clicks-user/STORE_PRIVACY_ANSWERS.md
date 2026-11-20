@@ -1,6 +1,6 @@
-# Clicks customer app: answers for the store privacy forms
+# Sanad RSA customer app: answers for the store privacy forms
 
-What to enter in Google Play's **Data safety** form and Apple's **App Privacy** section for the Clicks customer app (Android `com.roya.clicks_user`, iOS `com.roya.clicksUser`), version 1.1.6.
+What to enter in Google Play's **Data safety** form and Apple's **App Privacy** section for the Sanad RSA customer app (Android `com.roya.clicks_user`, iOS `com.roya.clicksUser`), version 1.2.0.
 
 The answers come from what the app's code sends. They match `ios/Runner/PrivacyInfo.xcprivacy` and the privacy policy at `https://admin.clicks.qa/privacy-policy.html`. If the app starts collecting something new, change all three together.
 
@@ -107,7 +107,7 @@ Do not tick Coarse Location, Payment Info, Contacts, Photos or Videos, Health, B
 
 Apple and Google both need a login that works without a real SMS. Create one customer account on production for review only and put its phone number and password in the review notes. Do not reuse the QA demo account: its password has been in the repository's documents.
 
-Write in the review notes: "Roadside assistance in Qatar. To see the full flow, sign in with the demo account and tap SOS. This raises a real request that our dispatch team answers, so please cancel it when done. Location outside Qatar is refused by design; place the pin in Doha."
+Write in the review notes: "Sanad RSA: roadside help and booked car care in Qatar. To see the full flow, sign in with the demo account and tap SOS. This raises a real request that our dispatch team answers, so please cancel it when done. Location outside Qatar is refused by design; place the pin in Doha."
 
 ## Listing text and screenshots
 

@@ -1,2 +1,2 @@
 /* Shown by iOS when the app asks for location. */
-"NSLocationWhenInUseUsageDescription" = "يستخدم Clicks موقعك لإرسال فني المساعدة على الطريق إليك ولعرض المسافة بينك وبينه.";
+"NSLocationWhenInUseUsageDescription" = "يستخدم سند موقعك لإرسال الفني إليك ولعرض المسافة بينك وبينه.";

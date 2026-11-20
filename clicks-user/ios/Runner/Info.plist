@@ -53,7 +53,7 @@
 		</dict>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Clicks uses your location to send a roadside technician to you and to show how far away they are.</string>
+	<string>Sanad RSA uses your location to send a technician to you and to show how far away they are.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -64,10 +64,12 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>CFBundleLocalizations</key>
+	<!-- The app asks iOS whether it can place a call before every Call
+	     button (canLaunchUrl). iOS answers "no" for any scheme not listed
+	     here, and the button would then do nothing. -->
+	<key>LSApplicationQueriesSchemes</key>
 	<array>
-		<string>en</string>
-		<string>ar</string>
+		<string>tel</string>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
