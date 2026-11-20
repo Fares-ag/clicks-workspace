@@ -216,6 +216,34 @@ const JobSchema = new mongoose.Schema(
       /** Set when the customer cancelled too late and the visit counted as used. */
       forfeited_at: { type: Date, default: null },
     },
+    /**
+     * The SOS inspection fee (services/inspectionFee.js). "due": the job is
+     * held (pending, no technician) until the customer pays. "none": this job
+     * never had one.
+     */
+    inspection_fee: {
+      status: {
+        type: String,
+        enum: ["none", "due", "paid", "waived", "expired", "refunded"],
+        default: "none",
+      },
+      amount: { type: Number, default: 0, min: 0 },
+      /** The technician dispatch chose; assigned when the fee is settled. */
+      technician_id: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
+      requested_at: { type: Date, default: null },
+      due_until: { type: Date, default: null },
+      paid_at: { type: Date, default: null },
+      attempt_id: { type: mongoose.Schema.Types.ObjectId, ref: "PaymentAttempt", default: null },
+      expired_at: { type: Date, default: null },
+      waived_at: { type: Date, default: null },
+      waived_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+      waived_reason: { type: String, default: "" },
+      /** Not paid by card: the fee is a line on the bill instead. */
+      collect_on_site: { type: Boolean, default: false },
+      on_site_line_at: { type: Date, default: null },
+      refund_id: { type: mongoose.Schema.Types.ObjectId, ref: "Refund", default: null },
+      refunded_at: { type: Date, default: null },
+    },
     rating: { type: Number, min: 1, max: 5 },
     rating_description: { type: String, maxlength: 500, default: "" },
     /** First rating; the customer may edit it for 24 h after this (scenario 76). */

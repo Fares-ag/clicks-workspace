@@ -151,6 +151,10 @@ function createTechApp(opts = {}) {
 
 function wireSosNotifyHandlers(app, sosHandlers) {
   app.set("notifyAssignedTechnician", sosHandlers.notifyAssignedTechnician);
+  // A paid inspection fee confirms a held job: this is how its technician is told.
+  require("../../clicks-shared/services/inspectionFee").setAssignmentNotifier(
+    sosHandlers.notifyAssignedTechnician
+  );
   app.set("notifyJobReassigned", sosHandlers.notifyJobReassigned);
   app.set("notifyCustomerTechnicianAssigned", sosHandlers.notifyCustomerTechnicianAssigned);
   app.set("notifyCustomerTechnicianAccepted", sosHandlers.notifyCustomerTechnicianAccepted);

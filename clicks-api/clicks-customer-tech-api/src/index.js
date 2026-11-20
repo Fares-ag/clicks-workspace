@@ -99,6 +99,10 @@ async function bootstrap() {
   app.set("io", io); // /api/customers/internal/disconnect (admin block)
 
   app.set("notifyAssignedTechnician", sosHandlers.notifyAssignedTechnician);
+  // A paid inspection fee confirms a held job: this is how its technician is told.
+  require("../../clicks-shared/services/inspectionFee").setAssignmentNotifier(
+    sosHandlers.notifyAssignedTechnician
+  );
   app.set("notifyJobReassigned", sosHandlers.notifyJobReassigned);
   app.set("notifyCustomerTechnicianAssigned", sosHandlers.notifyCustomerTechnicianAssigned);
   app.set("notifyCustomerTechnicianAccepted", sosHandlers.notifyCustomerTechnicianAccepted);
@@ -171,6 +175,11 @@ async function bootstrap() {
         return typeof fn === "function" ? fn(...args) : undefined;
       },
     });
+  }
+
+  // Held SOS jobs whose inspection fee was not paid in time: every minute.
+  if (process.env.NODE_ENV !== "test") {
+    require("../../clicks-shared/services/inspectionFee").startInspectionFeeSweeper();
   }
 
   server.listen(PORT, () => {

@@ -930,6 +930,62 @@ async function reassignJob(req, res) {
   }
 }
 
+// POST /api/jobs/:id/inspection-fee/waive
+/**
+ * Dispatch confirms a job that is waiting for the SOS inspection fee without
+ * the card payment (a real emergency, the customer has no card). A reason is
+ * required. By default the fee goes on the bill and is collected on site.
+ */
+async function waiveInspectionFee(req, res) {
+  try {
+    const { waiveFee } = require("../../../clicks-shared/services/inspectionFee");
+    const collectOnSite = req.body?.collect_on_site !== false;
+    const result = await waiveFee({
+      jobId: req.params.id,
+      adminId: req.user?.id || req.user?._id,
+      reason: req.body?.reason,
+      collectOnSite,
+    });
+    if (result.assigned) {
+      try {
+        await postToTechApi("/api/sos/notify-technician", { job_id: String(result.job._id) });
+      } catch (e) {
+        console.error("Failed to notify technician:", e.message);
+      }
+    }
+    await recordAudit({
+      req,
+      action: "job.inspection_fee.waive",
+      entityType: "job",
+      entityId: result.job._id,
+      changes: {
+        reason: serializeAuditValue(String(req.body?.reason || "").trim()),
+        collect_on_site: serializeAuditValue(collectOnSite),
+        assigned: serializeAuditValue(result.assigned),
+      },
+    });
+    const job = await Job.findById(result.job._id)
+      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("source", "mainSourceName");
+    res.json({
+      message: result.assigned
+        ? "Job confirmed and technician assigned"
+        : "Job confirmed. Assign a technician.",
+      job,
+      assigned: result.assigned,
+      reason: result.reason,
+    });
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
+    res.status(status).json({
+      message: err.message || "Failed to confirm the job",
+      error: err.message,
+      ...(err.code ? { code: err.code } : {}),
+    });
+  }
+}
+
 // DELETE /api/jobs/:id
 /**
  * Soft delete: the job moves to the archive collection (still readable via
@@ -1462,6 +1518,7 @@ module.exports = {
   updateJob,
   cancelJobByAdmin,
   reassignJob,
+  waiveInspectionFee,
   deleteJob,
   getJobRepairs,
   importJobs,

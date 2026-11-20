@@ -232,7 +232,15 @@ async function applyRefundEffects(refundDoc) {
     }
   }
 
-  if (refund.kind === "job" && refund.job_id) {
+  if (attempt?.kind === "inspection_fee") {
+    // The fee is separate from the job's bill: only the fee is marked.
+    const refunded = round2((Number(attempt.refunded_amount) || 0) + amount);
+    if (refunded >= (Number(attempt.amount) || 0) - EPSILON) {
+      await require("./inspectionFee").markRefunded(attempt);
+    }
+  }
+
+  if (refund.kind === "job" && refund.job_id && attempt?.kind !== "inspection_fee") {
     const job = await Job.findById(refund.job_id);
     if (job && (!attempt || attemptPaidJob(job, attempt))) {
       const receipt = await findJobReceipt(job._id);

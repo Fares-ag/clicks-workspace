@@ -504,6 +504,8 @@ async function withPricing(job) {
   if (!job) return job;
   const plain = typeof job.toObject === "function" ? job.toObject() : { ...job };
   plain.pricing = await jobPricingPayload(plain);
+  // Apps get the fee's state, not who waived it or why.
+  plain.inspection_fee = require("../../../clicks-shared/services/inspectionFee").feePayload(plain);
   return plain;
 }
 

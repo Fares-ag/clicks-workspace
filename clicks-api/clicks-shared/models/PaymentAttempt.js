@@ -44,8 +44,14 @@ const PaymentAttemptEventSchema = new mongoose.Schema(
 
 const PaymentAttemptSchema = new mongoose.Schema(
   {
-    kind: { type: String, enum: ["job", "membership"], required: true },
+    kind: { type: String, enum: ["job", "membership", "inspection_fee"], required: true },
     job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null },
+    /**
+     * The job an inspection fee was paid for. Deliberately not `job_id`: the
+     * fee is on top of the job's own bill, and everything that looks up "this
+     * job's card payments" must keep seeing only those.
+     */
+    fee_job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null },
     subscription_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "CustomerSubscription",
@@ -90,6 +96,7 @@ const PaymentAttemptSchema = new mongoose.Schema(
 
 PaymentAttemptSchema.index({ provider_payment_id: 1 }, { unique: true });
 PaymentAttemptSchema.index({ job_id: 1, createdAt: -1 });
+PaymentAttemptSchema.index({ fee_job_id: 1, createdAt: -1 }, { sparse: true });
 PaymentAttemptSchema.index({ subscription_id: 1, createdAt: -1 });
 PaymentAttemptSchema.index({ status: 1, createdAt: 1 });
 

@@ -282,6 +282,14 @@ async function cancelJob({
     console.error("[cancelJob] membership quota release failed:", err.message);
   });
 
+  // A paid inspection fee goes back when Sanad cancels before arriving, or
+  // the customer cancels before the technician sets off (a refund case).
+  await require("./inspectionFee")
+    .refundOnCancel(job, { actor, statusBefore: before.job_status })
+    .catch((err) => {
+      console.error("[cancelJob] inspection fee refund failed:", err.message);
+    });
+
   if (job.sos_request_id) {
     await SOSRequest.updateOne(
       {

@@ -440,6 +440,11 @@ const handleWebhook = async (req, res) => {
     if (existing?.kind === "membership" || (!existing && custom2 === "membership")) {
       return handleMembershipWebhook(body, res);
     }
+    // Before the job lookup below: a fee carries the job id in Custom1 too,
+    // and must never be applied as the job's own payment.
+    if (existing?.kind === "inspection_fee" || (!existing && custom2 === "inspection_fee")) {
+      return require("./inspectionFeeController").handleWebhook(body, res, existing);
+    }
 
     let attempt = existing;
     if (!attempt) {

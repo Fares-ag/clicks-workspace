@@ -171,6 +171,40 @@ const CUSTOMER_EVENTS = {
       };
     },
   },
+  inspectionFeeDue: {
+    type: "inspection_fee_due",
+    copy: (d) => {
+      const amount = money(d.amount);
+      return {
+        title: "Pay to confirm your request",
+        body: amount != null
+          ? `Pay the QAR ${amount} inspection fee in the app and we will send your technician.`
+          : "Pay the inspection fee in the app and we will send your technician.",
+        title_ar: "ادفع لتأكيد طلبك",
+        body_ar: amount != null
+          ? `ادفع رسوم الفحص ${amount} ر.ق في التطبيق وسنرسل الفني إليك.`
+          : "ادفع رسوم الفحص في التطبيق وسنرسل الفني إليك.",
+      };
+    },
+  },
+  inspectionFeePaid: {
+    type: "inspection_fee_paid",
+    copy: () => ({
+      title: "Payment received",
+      body: "Your request is confirmed. We are assigning your technician.",
+      title_ar: "تم استلام الدفع",
+      body_ar: "تم تأكيد طلبك. نقوم الآن بتعيين الفني.",
+    }),
+  },
+  inspectionFeeExpired: {
+    type: "inspection_fee_expired",
+    copy: () => ({
+      title: "We have not received your payment",
+      body: "Your request is still open. You can pay now in the app, or our team will call you.",
+      title_ar: "لم نستلم الدفع",
+      body_ar: "طلبك ما زال قائماً. يمكنك الدفع الآن في التطبيق أو سيتصل بك فريقنا.",
+    }),
+  },
   paymentConfirmed: {
     type: "payment_received",
     copy: (d) => {

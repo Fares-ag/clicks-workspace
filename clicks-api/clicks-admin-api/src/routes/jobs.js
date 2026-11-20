@@ -40,6 +40,13 @@ router.get("/:id", authenticateToken, requireOps, jobController.getJobById);
 router.put("/:id", authenticateToken, requireOps, jobController.updateJob);
 router.post("/:id/cancel", authenticateToken, requireOps, jobController.cancelJobByAdmin);
 router.post("/:id/reassign", authenticateToken, requireOps, jobController.reassignJob);
+// Confirm a held SOS job without the inspection fee payment (reason required).
+router.post(
+  "/:id/inspection-fee/waive",
+  authenticateToken,
+  requireOps,
+  jobController.waiveInspectionFee
+);
 router.post("/:id/hold", authenticateToken, requireOps, jobController.holdJob);
 router.post("/:id/resume", authenticateToken, requireOps, jobController.resumeJob);
 router.post("/:id/garage", authenticateToken, requireOps, jobController.sendAdminJobToGarage);

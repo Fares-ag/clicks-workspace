@@ -67,6 +67,7 @@ async function recordCreatedAttempt({
   kind,
   jobId = null,
   subscriptionId = null,
+  feeJobId = null,
   customerId = null,
   result,
   amount,
@@ -81,6 +82,7 @@ async function recordCreatedAttempt({
     kind,
     job_id: jobId,
     subscription_id: subscriptionId,
+    fee_job_id: feeJobId,
     customer_id: customerId,
     provider_payment_id: providerId,
     transaction_id: String(result?.transactionId || result?.transaction_id || ""),
@@ -101,6 +103,7 @@ async function recordCreatedAttempt({
       existing &&
       existing.kind === kind &&
       String(existing.job_id || "") === String(jobId || "") &&
+      String(existing.fee_job_id || "") === String(feeJobId || "") &&
       String(existing.subscription_id || "") === String(subscriptionId || "");
     if (!sameTarget) {
       // Never attach one provider payment to two different things.
@@ -122,6 +125,7 @@ async function ensureAttempt({
   providerPaymentId,
   jobId = null,
   subscriptionId = null,
+  feeJobId = null,
   customerId = null,
   amount,
   transactionId,
@@ -135,6 +139,7 @@ async function ensureAttempt({
       kind,
       job_id: jobId,
       subscription_id: subscriptionId,
+      fee_job_id: feeJobId,
       customer_id: customerId,
       provider_payment_id: id,
       transaction_id: transactionId ? String(transactionId) : "",

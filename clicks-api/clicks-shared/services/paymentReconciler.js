@@ -48,7 +48,9 @@ async function reconcilePendingAttempts({
       const result =
         attempt.kind === "membership"
           ? await settleMembershipAttempt(attempt, input)
-          : await settleJobAttempt(attempt, { ...input, notify });
+          : attempt.kind === "inspection_fee"
+            ? await require("./inspectionFee").settleFeeAttempt(attempt, input)
+            : await settleJobAttempt(attempt, { ...input, notify });
       if (result.state === "paid") summary.paid += 1;
       else if (result.state === "pending") summary.pending += 1;
       else summary.failed += 1;
