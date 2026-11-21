@@ -2,12 +2,13 @@ import { apiSlice } from "./apiSlice";
 
 /** Customer onboarding: the Mobile Support Specialist's workspace. */
 
-function listParams({ page = 1, limit = 15, search = "", status, due, mine } = {}) {
+function listParams({ page = 1, limit = 15, search = "", status, due, mine, inspection } = {}) {
   const params = new URLSearchParams();
   params.set("page", String(page));
   params.set("limit", String(limit));
   if (search) params.set("search", search);
   if (due) params.set("due", "1");
+  else if (inspection) params.set("inspection", inspection);
   else if (status) params.set("status", status);
   if (mine) params.set("mine", "1");
   return params.toString();
@@ -74,6 +75,19 @@ export const onboardingApi = apiSlice.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/onboarding/${id}/vehicles`, method: "POST", body }),
       invalidatesTags: ["Onboarding"],
     }),
+    // Free inspection: offer a time (or change it), or take the offer back.
+    offerOnboardingInspection: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/onboarding/${id}/inspection`, method: "POST", body }),
+      invalidatesTags: ["Onboarding"],
+    }),
+    withdrawOnboardingInspection: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: `/onboarding/${id}/inspection/withdraw`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: ["Onboarding"],
+    }),
     removeOnboardingVehicle: builder.mutation({
       query: ({ id, vehicleId }) => ({
         url: `/onboarding/${id}/vehicles/${vehicleId}`,
@@ -98,4 +112,6 @@ export const {
   useRecordOnboardingInviteMutation,
   useAddOnboardingVehicleMutation,
   useRemoveOnboardingVehicleMutation,
+  useOfferOnboardingInspectionMutation,
+  useWithdrawOnboardingInspectionMutation,
 } = onboardingApi;

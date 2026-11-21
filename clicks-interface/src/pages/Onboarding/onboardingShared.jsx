@@ -20,6 +20,35 @@ export function StatusBadge({ status }) {
   return <span className={`onb-badge onb-badge--${meta.tone}`}>{meta.label}</span>;
 }
 
+/** Where the customer's free inspection stands. */
+export const INSPECTION_META = {
+  none: { label: "Not offered", tone: "muted" },
+  proposed: { label: "Waiting for customer", tone: "info" },
+  time_requested: { label: "Asked for another time", tone: "warn" },
+  confirmed: { label: "Confirmed", tone: "good" },
+  completed: { label: "Done", tone: "neutral" },
+  cancelled: { label: "Cancelled", tone: "muted" },
+};
+
+export function InspectionBadge({ status }) {
+  const meta = INSPECTION_META[status] || INSPECTION_META.none;
+  return <span className={`onb-badge onb-badge--${meta.tone}`}>{meta.label}</span>;
+}
+
+/** "Tue 24 Nov 2026, 10:00 AM": a booking time, always with its weekday. */
+export function formatWhen(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const day = date.toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `${day}, ${date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+}
+
 export function formatDate(value, withTime = false) {
   if (!value) return "—";
   const date = new Date(value);

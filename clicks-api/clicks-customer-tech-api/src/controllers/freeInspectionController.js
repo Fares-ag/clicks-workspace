@@ -7,14 +7,14 @@ const { captureHandledError } = require("../../../clicks-shared/middleware/sentr
 const freeInspection = require("../../../clicks-shared/services/freeInspection");
 const { mapServiceRequest } = require("./serviceRequestController");
 
-function fail(req, res, err, fallback) {
-  const status = Number(err?.status) || 500;
-  if (status >= 500) {
-    captureHandledError(err, req);
-    console.error(`${fallback}:`, err?.message);
-    return res.status(500).json({ error: fallback });
+/** A rule that refused (4xx, with its code) or a fault (500, reported). */
+function refusal(err, fallback) {
+  const status = Number(err?.status);
+  if (status >= 400 && status < 500) {
+    return { status, body: { error: err.message || fallback, code: err.code } };
   }
-  return res.status(status).json({ error: err.message || fallback, code: err.code });
+  console.error(`${fallback}:`, err?.message);
+  return { status: 500, body: { error: fallback } };
 }
 
 /** GET /api/free-inspection — the open offer, or null. */
@@ -22,7 +22,9 @@ async function getFreeInspection(req, res) {
   try {
     res.json({ free_inspection: await freeInspection.customerView(req.user.id) });
   } catch (err) {
-    fail(req, res, err, "Could not load the free inspection");
+    const out = refusal(err, "Could not load the free inspection");
+    if (out.status >= 500) captureHandledError(err, req);
+    res.status(out.status).json(out.body);
   }
 }
 
@@ -55,7 +57,9 @@ async function confirmFreeInspection(req, res) {
       free_inspection: null,
     });
   } catch (err) {
-    fail(req, res, err, "Could not confirm the free inspection");
+    const out = refusal(err, "Could not confirm the free inspection");
+    if (out.status >= 500) captureHandledError(err, req);
+    res.status(out.status).json(out.body);
   }
 }
 
@@ -76,7 +80,9 @@ async function requestAnotherTime(req, res) {
       free_inspection: await freeInspection.customerView(req.user.id),
     });
   } catch (err) {
-    fail(req, res, err, "Could not send your preferred time");
+    const out = refusal(err, "Could not send your preferred time");
+    if (out.status >= 500) captureHandledError(err, req);
+    res.status(out.status).json(out.body);
   }
 }
 

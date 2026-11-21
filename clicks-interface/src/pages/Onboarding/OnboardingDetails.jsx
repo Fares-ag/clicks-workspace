@@ -26,6 +26,8 @@ import {
   toLocalInput,
 } from "./onboardingShared.jsx";
 import { inviteMessage, whatsappLink } from "./inviteMessage";
+import FreeInspectionCard from "./FreeInspectionCard.jsx";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import "../JobManagement/AddNewJob.css";
 import "./Onboarding.css";
 
@@ -34,7 +36,12 @@ const NOTE_KIND_LABEL = { note: "Note", call: "Call", system: "Update" };
 function OnboardingDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data, isLoading, isError, error } = useGetOnboardingCustomerQuery(id);
+  // Refreshed while the page is open, so a customer who confirms in the app
+  // (or asks for another time) shows up without a reload.
+  const pageVisible = usePageVisible();
+  const { data, isLoading, isError, error } = useGetOnboardingCustomerQuery(id, {
+    pollingInterval: pageVisible ? 30000 : 0,
+  });
   const { data: staffData } = useGetOnboardingStaffQuery();
   const { data: catalog } = useGetOnboardingCatalogQuery();
   const makes = useMemo(() => catalog?.makes || [], [catalog]);
@@ -91,7 +98,7 @@ function OnboardingDetails() {
     );
   }
 
-  const { vehicles, history } = data;
+  const { vehicles, history, inspection } = data;
   const signedIn = onboarding.status === "signed_in";
   const claimed = customer.claimed;
 
@@ -357,6 +364,14 @@ function OnboardingDetails() {
               </p>
             </section>
           )}
+
+          <FreeInspectionCard
+            id={id}
+            inspection={inspection}
+            vehicles={vehicles}
+            signedIn={signedIn}
+            run={run}
+          />
 
           <section className="onb-card">
             <div className="onb-card-head">

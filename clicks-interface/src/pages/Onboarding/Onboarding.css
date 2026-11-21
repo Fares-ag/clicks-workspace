@@ -230,6 +230,23 @@
   color: var(--brand-ink-2, #344054);
 }
 .onb-state--good { background: #ecfdf3; border-color: #abefc6; color: #067647; }
+.onb-state--warn { background: #fffaeb; border-color: #fedf89; color: #93370d; }
+.onb-state strong { font-weight: 600; }
+
+/* Free inspection */
+.onb-inspection-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.onb-inspection .add-new-job-field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.onb-subhead {
+  margin: 18px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--brand-ink-2, #344054);
+}
 
 .onb-segment {
   display: inline-flex;
@@ -326,6 +343,7 @@
 @media (max-width: 640px) {
   .onb-car-grid,
   .onb-car-grid--3,
+  .onb-inspection-grid,
   .onb-facts { grid-template-columns: minmax(0, 1fr); }
   .onb-lookup-label { min-width: 0; width: 100%; }
   .onb-inline { flex-direction: column; align-items: stretch; }

@@ -5,7 +5,8 @@ import {
   useGetOnboardingListQuery,
   useGetOnboardingSummaryQuery,
 } from "../../store/onboardingApi";
-import { StatusBadge, formatDate, isDue } from "./onboardingShared.jsx";
+import { InspectionBadge, StatusBadge, formatDate, isDue } from "./onboardingShared.jsx";
+import { usePageVisible } from "../../hooks/usePageVisible";
 import "../JobManagement/Jobs.css";
 import "../SOSInbox/SOSInbox.css";
 import "./Onboarding.css";
@@ -22,6 +23,20 @@ const CARDS = [
   { key: "unreachable", label: "Unreachable", hint: "No answer so far" },
   { key: "not_interested", label: "Not interested", hint: "Declined for now" },
 ];
+
+// Free inspections, by where they stand. The first is the one to act on.
+const INSPECTION_CARDS = [
+  {
+    key: "time_requested",
+    label: "Asked for another time",
+    hint: "Offer them a new time",
+    variant: "warn",
+  },
+  { key: "proposed", label: "Waiting for customer", hint: "Offered, not confirmed yet", variant: "info" },
+  { key: "confirmed", label: "Confirmed", hint: "Booked and with dispatch", variant: "revenue" },
+  { key: "completed", label: "Done", hint: "Free inspection used" },
+];
+const INSPECTION_TAB = "inspection:";
 
 function summaryLine(summary) {
   if (!summary) return "";
@@ -50,18 +65,26 @@ function Onboarding() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data, isLoading, isFetching, isError } = useGetOnboardingListQuery({
-    page,
-    limit: PAGE_SIZE,
-    search,
-    mine,
-    due: tab === "due",
-    status: tab !== "all" && tab !== "due" ? tab : undefined,
-  });
+  const inspectionTab = tab.startsWith(INSPECTION_TAB) ? tab.slice(INSPECTION_TAB.length) : "";
+  const pageVisible = usePageVisible();
+  const { data, isLoading, isFetching, isError } = useGetOnboardingListQuery(
+    {
+      page,
+      limit: PAGE_SIZE,
+      search,
+      mine,
+      due: tab === "due",
+      inspection: inspectionTab || undefined,
+      status: tab !== "all" && tab !== "due" && !inspectionTab ? tab : undefined,
+    },
+    // Customers answer from the app; keep the list current while it is open.
+    { pollingInterval: pageVisible ? 60000 : 0 }
+  );
   const { data: summary } = useGetOnboardingSummaryQuery();
 
   const items = data?.items || [];
   const counts = data?.counts || {};
+  const inspectionCounts = data?.inspection_counts || {};
   const chooseTab = (key) => {
     setTab((current) => (current === key ? "all" : key));
     setPage(1);
@@ -71,7 +94,7 @@ function Onboarding() {
     {
       title: "Customer",
       key: "customer",
-      width: "20%",
+      width: "17%",
       render: (row) => (
         <div className="sos-customer-cell">
           <span className="sos-customer-name">{row.name || "—"}</span>
@@ -82,19 +105,30 @@ function Onboarding() {
     {
       title: "Cars",
       key: "cars",
-      width: "7%",
+      width: "5%",
       render: (row) => <span className="onb-cell-muted">{row.vehicles_count || "—"}</span>,
     },
     {
       title: "Status",
       key: "status",
-      width: "13%",
+      width: "12%",
       render: (row) => <StatusBadge status={row.status} />,
+    },
+    {
+      title: "Free inspection",
+      key: "inspection",
+      width: "15%",
+      render: (row) =>
+        !row.inspection_status || row.inspection_status === "none" ? (
+          <span className="onb-cell-muted">Not offered</span>
+        ) : (
+          <InspectionBadge status={row.inspection_status} />
+        ),
     },
     {
       title: "Follow-up",
       key: "followUp",
-      width: "13%",
+      width: "11%",
       render: (row) => {
         if (!row.follow_up_at) return <span className="onb-cell-muted">—</span>;
         const due = row.status !== "signed_in" && isDue(row.follow_up_at);
@@ -109,7 +143,7 @@ function Onboarding() {
     {
       title: "Last note",
       key: "lastNote",
-      width: "18%",
+      width: "13%",
       render: (row) => (
         <span className="onb-note-cell" title={row.last_note?.text || ""}>
           {row.last_note?.text || "—"}
@@ -119,7 +153,7 @@ function Onboarding() {
     {
       title: "Added",
       key: "added",
-      width: "11%",
+      width: "10%",
       render: (row) => (
         <div className="sos-customer-cell">
           <span>{formatDate(row.created_at)}</span>
@@ -130,13 +164,13 @@ function Onboarding() {
     {
       title: "Followed by",
       key: "owner",
-      width: "10%",
+      width: "9%",
       render: (row) => <span>{row.assigned_to?.name || "—"}</span>,
     },
     {
       title: "Action",
       key: "action",
-      width: "9%",
+      width: "8%",
       render: (row) => (
         <button className="sos-action-btn onb-open-btn" onClick={() => navigate(`/onboarding/${row.id}`)}>
           Open
@@ -151,7 +185,8 @@ function Onboarding() {
         <div>
           <span className="sos-inbox-title">Customer Onboarding</span>
           <p className="sos-inbox-subtitle">
-            Create the app account for an existing customer, then follow up until they have signed in.
+            Create the app account for an existing customer, follow up until they have signed in, and
+            book their free inspection.
           </p>
         </div>
         <div className="sos-inbox-filters">
@@ -194,6 +229,29 @@ function Onboarding() {
                 type="button"
                 className={`jobs-stat-chip${variant}${active ? " jobs-stat-chip--active" : ""}`}
                 onClick={() => chooseTab(card.key)}
+                aria-pressed={active}
+                title={card.hint}
+              >
+                <span className="jobs-stat-chip-label">{card.label}</span>
+                <span className="jobs-stat-chip-value">{data ? value.toLocaleString() : "–"}</span>
+                <span className="jobs-stat-chip-hint">{card.hint}</span>
+              </button>
+            );
+          })}
+        </div>
+        <h3 className="onb-subhead">Free inspections</h3>
+        <div className="jobs-stats-grid" role="group" aria-label="Customers by free inspection">
+          {INSPECTION_CARDS.map((card) => {
+            const value = inspectionCounts[card.key] ?? 0;
+            const key = `${INSPECTION_TAB}${card.key}`;
+            const active = tab === key;
+            const variant = value > 0 && card.variant ? ` jobs-stat-chip--${card.variant}` : "";
+            return (
+              <button
+                key={key}
+                type="button"
+                className={`jobs-stat-chip${variant}${active ? " jobs-stat-chip--active" : ""}`}
+                onClick={() => chooseTab(key)}
                 aria-pressed={active}
                 title={card.hint}
               >

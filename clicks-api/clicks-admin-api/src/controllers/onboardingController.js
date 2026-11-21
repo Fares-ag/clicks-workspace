@@ -92,8 +92,9 @@ function handle(fn, failure) {
       await fn(req, res);
     } catch (err) {
       if (err instanceof Refusal) return refuse(res, err);
+      // The shared booking rules refuse with a status and a code of their own.
       if (err?.code && Number(err.status) >= 400 && Number(err.status) < 500) {
-        return res.status(err.status).json({ message: err.message, code: err.code });
+        return refuse(res, new Refusal(Number(err.status), err.code, err.message));
       }
       if (err?.name === "CastError") {
         return res.status(404).json({ message: "Not found", code: "NOT_FOUND" });
