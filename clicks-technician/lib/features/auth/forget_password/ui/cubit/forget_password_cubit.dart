@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/api/dio_helper.dart';
 import '../../../../../core/api/end_points/end_points.dart';
+import '../../../../../core/helper/account_errors.dart';
 import '../../../../../core/helper/password_validator.dart';
+import '../../../../../core/helper/phone_input.dart';
 import '../../../register/logic/services/phone_validation_service.dart';
 
 part 'forget_password_state.dart';
@@ -34,19 +36,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
   bool stepOneValid = false;
   bool showOTPView = false;
 
-  String _normalizedPhone() {
-    var phone = phoneController.text.trim().replaceAll(RegExp(r'[\s-]'), '');
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (RegExp(r'^\d{8}$').hasMatch(digits)) {
-      return '+974$digits';
-    }
-    if (phone.isNotEmpty &&
-        !phone.startsWith('+') &&
-        RegExp(r'^\d+$').hasMatch(phone)) {
-      phone = '+$phone';
-    }
-    return phone;
-  }
+  String _normalizedPhone() => PhoneInput.e164(phoneController.text);
 
   void changeOTPview() {
     showOTPView = !showOTPView;
@@ -61,26 +51,21 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       emit(EndValidationsForgetPasswordSteps());
       return;
     }
-    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
-    final subscriber = digits.length == 8
-        ? digits
-        : (phoneNumber.startsWith('+974')
-            ? phoneNumber.substring(4)
-            : (digits.startsWith('974') && digits.length == 11
-                ? digits.substring(3)
-                : ''));
-    if (subscriber.isNotEmpty) {
+    final subscriber = PhoneInput.localDigits(phoneNumber);
+    if (subscriber.length == 8) {
       stepOneValid =
           PhoneValidationService.validateSubscriberNumber(subscriber);
     }
     emit(EndValidationsForgetPasswordSteps());
   }
 
-  Future<void> sendResetOtp() async {
+  /// Sends the reset code, for the first time and again from "Send Again.".
+  /// True when the server accepted the request.
+  Future<bool> sendResetOtp() async {
     validateStepOne();
     if (!stepOneValid) {
       emit(ForgetPasswordError("Please enter a valid phone number"));
-      return;
+      return false;
     }
     isLoading = true;
     emit(ForgetPasswordLoading());
@@ -92,23 +77,37 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       );
       isLoading = false;
       if (res.statusCode == 200) {
+        // A new code replaces the last one, so what was typed is no use now.
+        otpController.clear();
+        stepOTPValid = false;
+        // Back to the code step when this was asked for from the
+        // new-password step because the code had run out.
+        step = 1;
         showOTPView = true;
+        emit(ChangeProgressForgetPassword(step));
         emit(ShowOTPViewForgetPasswordSteps(true));
-      } else {
-        emit(ForgetPasswordError(DioHelper.errorMessage(res) ?? "Failed to send OTP"));
+        return true;
       }
-    } catch (_) {
+      emit(ForgetPasswordError(AccountErrors.fromResponse(
+        res,
+        fallback: "Could not send the code. Try again.",
+      )));
+    } catch (e) {
       isLoading = false;
-      emit(ForgetPasswordError("Failed to send OTP"));
+      emit(ForgetPasswordError(AccountErrors.fromException(e)));
     }
+    return false;
   }
 
   final otpController = TextEditingController();
   bool stepOTPValid = false;
 
+  /// The typed code as Western digits, which is what the server compares.
+  String get _otp => PhoneInput.digitsOnly(otpController.text);
+
   void validateOTP() {
     emit(StartValidationsForgetPasswordSteps());
-    stepOTPValid = otpController.text.trim().length == 6;
+    stepOTPValid = _otp.length == 6;
     emit(EndValidationsForgetPasswordSteps());
   }
 
@@ -124,17 +123,20 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       final res = await DioHelper.postData(
         url: EndPoints.verifyResetOtp,
         auth: false,
-        data: {"phone": _normalizedPhone(), "otp": otpController.text.trim()},
+        data: {"phone": _normalizedPhone(), "otp": _otp},
       );
       isLoading = false;
       if (res.statusCode == 200) {
         nextStep();
       } else {
-        emit(ForgetPasswordError(DioHelper.errorMessage(res) ?? "Invalid OTP"));
+        emit(ForgetPasswordError(AccountErrors.fromResponse(
+          res,
+          fallback: AccountErrors.wrongCode,
+        )));
       }
-    } catch (_) {
+    } catch (e) {
       isLoading = false;
-      emit(ForgetPasswordError("OTP verification failed"));
+      emit(ForgetPasswordError(AccountErrors.fromException(e)));
     }
   }
 
@@ -176,7 +178,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
         auth: false,
         data: {
           "phone": _normalizedPhone(),
-          "otp": otpController.text.trim(),
+          "otp": _otp,
           "new_password": passwordController.text,
           "confirm_password": confirmPasswordController.text,
         },
@@ -184,12 +186,19 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       isLoading = false;
       if (res.statusCode == 200) {
         emit(ForgetPasswordSuccess());
+      } else if (AccountErrors.isCodeRefused(res)) {
+        // The code was accepted on the step before, so being refused here
+        // means it ran out (it lasts 10 minutes) while the password was typed.
+        emit(ForgetPasswordCodeExpired());
       } else {
-        emit(ForgetPasswordError(DioHelper.errorMessage(res) ?? "Reset failed"));
+        emit(ForgetPasswordError(AccountErrors.fromResponse(
+          res,
+          fallback: "Could not change the password. Try again.",
+        )));
       }
-    } catch (_) {
+    } catch (e) {
       isLoading = false;
-      emit(ForgetPasswordError("Reset failed"));
+      emit(ForgetPasswordError(AccountErrors.fromException(e)));
     }
   }
 }

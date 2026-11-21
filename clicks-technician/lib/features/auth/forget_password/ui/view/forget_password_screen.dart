@@ -16,6 +16,49 @@ class ForgetPasswordScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The phone's Back button does what the arrow on screen does. Left alone
+    // it closed the reset from any step and what was typed was lost.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ForgetPasswordStepsView.goBack(context);
+      },
+      child: _buildScreen(context),
+    );
+  }
+
+  /// The code ran out while the new password was being typed. Offers a new
+  /// one; the password stays typed, so only the code is entered again.
+  Future<void> _offerNewCode(BuildContext context) async {
+    final cubit = context.read<ForgetPasswordCubit>();
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Code expired'),
+        content: const Text(
+          'Your code has expired. Send a new code to your phone?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancel',
+                style: TextStyle(color: ColorsManager.greyColor)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Send new code',
+                style: TextStyle(color: ColorsManager.mainColor)),
+          ),
+        ],
+      ),
+    );
+    if (send != true) return;
+    if (await cubit.sendResetOtp()) {
+      AppSnackBars.successSnackBar("A new code was sent");
+    }
+  }
+
+  Widget _buildScreen(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Container(
@@ -26,6 +69,9 @@ class ForgetPasswordScreen extends StatelessWidget {
             listener: (context, state) {
               if (state is ForgetPasswordError) {
                 AppSnackBars.errorSnackBar(state.message);
+              }
+              if (state is ForgetPasswordCodeExpired) {
+                _offerNewCode(context);
               }
               if (state is ForgetPasswordSuccess) {
                 AppSnackBars.successSnackBar("Password reset successfully");

@@ -18,6 +18,18 @@ class RegisterScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The phone's Back button does what the arrow on screen does. Left alone
+    // it closed sign-up from any step and what was typed was lost.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) RegisterStepsView.goBack(context);
+      },
+      child: _buildScreen(context),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Container(

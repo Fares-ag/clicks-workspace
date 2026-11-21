@@ -60,7 +60,11 @@ class RegisterStepFourView extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                CircleAvatar(radius: 60.r, backgroundImage: FileImage(f)),
+                CircleAvatar(
+                  radius: 60.r,
+                  // Decoded at about the size it is drawn, not full size.
+                  backgroundImage: ResizeImage(FileImage(f), width: 360),
+                ),
                 SizedBox(height: 12.h),
                 Row(
                   children: [

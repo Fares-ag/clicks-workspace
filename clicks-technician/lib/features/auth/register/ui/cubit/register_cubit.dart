@@ -1,7 +1,9 @@
 import 'package:bloc/bloc.dart';
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/helper/account_errors.dart';
 import 'package:clicks_technician/core/helper/password_validator.dart';
+import 'package:clicks_technician/core/helper/phone_input.dart';
 import 'package:clicks_technician/features/auth/register/logic/services/phone_validation_service.dart';
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
@@ -35,19 +37,7 @@ class RegisterCubit extends Cubit<RegisterState> {
   bool stepOneValid = false;
   bool showOTPView = false;
 
-  String _normalizedPhone() {
-    var phone = phoneController.text.trim().replaceAll(RegExp(r'[\s-]'), '');
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (RegExp(r'^\d{8}$').hasMatch(digits)) {
-      return '+974$digits';
-    }
-    if (phone.isNotEmpty &&
-        !phone.startsWith('+') &&
-        RegExp(r'^\d+$').hasMatch(phone)) {
-      phone = '+$phone';
-    }
-    return phone;
-  }
+  String _normalizedPhone() => PhoneInput.e164(phoneController.text);
 
   void changeOTPview() {
     showOTPView = !showOTPView;
@@ -64,26 +54,21 @@ class RegisterCubit extends Cubit<RegisterState> {
       return;
     }
 
-    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
-    final subscriber = digits.length == 8
-        ? digits
-        : (phoneNumber.startsWith('+974')
-            ? phoneNumber.substring(4)
-            : (digits.startsWith('974') && digits.length == 11
-                ? digits.substring(3)
-                : ''));
-    if (subscriber.isNotEmpty) {
+    final subscriber = PhoneInput.localDigits(phoneNumber);
+    if (subscriber.length == 8) {
       stepOneValid =
           PhoneValidationService.validateSubscriberNumber(subscriber);
     }
     emit(EndValidationsRegisterSteps());
   }
 
-  Future<void> sendOtp() async {
+  /// Sends the code, for the first time and again from "Send Again.".
+  /// True when the server accepted the request.
+  Future<bool> sendOtp() async {
     validateStepOne();
     if (!stepOneValid) {
       emit(RegisterError("Please enter a valid phone number"));
-      return;
+      return false;
     }
     isLoading = true;
     emit(RegisterLoading());
@@ -95,24 +80,34 @@ class RegisterCubit extends Cubit<RegisterState> {
       );
       isLoading = false;
       if (res.statusCode == 200) {
+        // A new code replaces the last one, so what was typed is no use now.
+        otpController.clear();
+        stepOTPValid = false;
         showOTPView = true;
         emit(RegisterOtpSent());
         emit(ShowOTPViewRegisterSteps(true));
-      } else {
-        emit(RegisterError(DioHelper.errorMessage(res) ?? "Failed to send OTP"));
+        return true;
       }
+      emit(RegisterError(AccountErrors.fromResponse(
+        res,
+        fallback: "Could not send the code. Try again.",
+      )));
     } catch (e) {
       isLoading = false;
-      emit(RegisterError("Failed to send OTP"));
+      emit(RegisterError(AccountErrors.fromException(e)));
     }
+    return false;
   }
 
   final otpController = TextEditingController();
   bool stepOTPValid = false;
 
+  /// The typed code as Western digits, which is what the server compares.
+  String get _otp => PhoneInput.digitsOnly(otpController.text);
+
   void validateOTP() {
     emit(StartValidationsRegisterSteps());
-    stepOTPValid = otpController.text.trim().length == 6;
+    stepOTPValid = _otp.length == 6;
     emit(EndValidationsRegisterSteps());
   }
 
@@ -128,18 +123,21 @@ class RegisterCubit extends Cubit<RegisterState> {
       final res = await DioHelper.postData(
         url: EndPoints.verifyOtp,
         auth: false,
-        data: {"phone": _normalizedPhone(), "otp": otpController.text.trim()},
+        data: {"phone": _normalizedPhone(), "otp": _otp},
       );
       isLoading = false;
       if (res.statusCode == 200) {
         nextStep();
       } else {
-        emit(RegisterError(DioHelper.errorMessage(res) ?? "Invalid OTP"));
+        emit(RegisterError(AccountErrors.fromResponse(
+          res,
+          fallback: AccountErrors.wrongCode,
+        )));
         emit(EndValidationsRegisterSteps());
       }
     } catch (e) {
       isLoading = false;
-      emit(RegisterError("OTP verification failed"));
+      emit(RegisterError(AccountErrors.fromException(e)));
     }
   }
 
@@ -258,11 +256,29 @@ class RegisterCubit extends Cubit<RegisterState> {
         emit(RegisterSuccess());
         emit(ChangeProgressRegister(5));
       } else {
-        emit(RegisterError(DioHelper.errorMessage(res) ?? "Registration failed"));
+        emit(RegisterError(submitProblem(res)));
       }
     } catch (e) {
       isLoading = false;
-      emit(RegisterError("Registration failed — check network / Azure uploads"));
+      emit(RegisterError(AccountErrors.fromException(e)));
     }
+  }
+
+  /// Why the server turned the application down, in words that name the
+  /// cause: a photo it will not take, or whatever reason it gave.
+  static String submitProblem(Response<dynamic> res) {
+    final data = res.data;
+    final text =
+        data is Map ? (data['error']?.toString().toLowerCase() ?? '') : '';
+    if (res.statusCode == 413 || text.contains('file too large')) {
+      return "A photo is too large. Take it again and send the application once more.";
+    }
+    if (text.contains('unsupported file type')) {
+      return "A photo is in a file type that is not supported. Use JPG or PNG photos.";
+    }
+    return AccountErrors.fromResponse(
+      res,
+      fallback: "Could not send your application. Try again.",
+    );
   }
 }
