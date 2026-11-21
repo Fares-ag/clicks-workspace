@@ -342,7 +342,9 @@ describe("the customer confirms", () => {
     const lead = await Lead.findOne({ service_request_id: booking._id }).lean();
     expect(lead).toMatchObject({
       status: "new",
-      serviceType: "Free Inspection",
+      inquiry: "Free Inspection",
+      // The job type the dispatcher's form starts from.
+      serviceType: "Inspection",
       proposedPrice: 0,
       clientMobileNumber: "+97455512345",
       vehicleMake: "Toyota",
@@ -440,8 +442,11 @@ describe("the customer confirms", () => {
     const res = await request(adminApp)
       .post(`/api/leads/${lead._id}/convert`)
       .set(asDispatcher())
-      .send({ jobType: "Mechanical", issue: "Free inspection" });
+      .send({});
     expect(res.status).toBe(201);
+    // Nothing typed by the dispatcher: the lead carries the type and the price.
+    expect(res.body.job.jobType).toBe("Inspection");
+    expect(res.body.job.issue).toBe("Free Inspection");
     expect(res.body.job.price).toBe(0);
     expect(String(res.body.job.service_request_id?._id || res.body.job.service_request_id)).toBe(
       String(lead.service_request_id)
@@ -575,6 +580,29 @@ describe("one free inspection per customer", () => {
     const again = await offer(c.id, { scheduled_for: slot(5).toISOString() });
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("INSPECTION_ALREADY_USED");
+  });
+
+  test("Inspection is a job type and a skill a technician can be given", async () => {
+    const { JOB_TYPES, TECHNICIAN_EXPERTISE } = require("../../clicks-shared/constants/jobTypes");
+    const Technician = require("../../clicks-shared/models/Technician");
+    const Job = require("../../clicks-shared/models/Job");
+    expect(JOB_TYPES).toContain("Inspection");
+    expect(TECHNICIAN_EXPERTISE).toContain("Inspection");
+    expect(new Technician({ expertise: ["Inspection"] }).validateSync(["expertise"])).toBeUndefined();
+    expect(new Job({ jobType: "Inspection" }).validateSync(["jobType"])).toBeUndefined();
+    expect(new Job({ jobType: "Free Inspection" }).validateSync(["jobType"])).toBeTruthy();
+
+    // The leads list can be filtered to them.
+    const c = await onboard();
+    await offer(c.id, { scheduled_for: slot().toISOString() });
+    await confirm(c.auth);
+    const filtered = await request(adminApp)
+      .get("/api/leads?serviceType=Inspection")
+      .set(asDispatcher());
+    expect(filtered.status).toBe(200);
+    const rows = filtered.body.leads || filtered.body.items || [];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].inquiry).toBe("Free Inspection");
   });
 
   test("the lead source is the app, as for every booking made there", async () => {

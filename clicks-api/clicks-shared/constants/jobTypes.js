@@ -21,6 +21,9 @@ const JOB_TYPES = [
   "Fuel Bump",
   "Body Work",
   "Car Wash",
+  // A check of the car with nothing to repair, such as the free inspection
+  // offered to customers brought into the app.
+  "Inspection",
 ];
 
 const JOB_TYPE_LABELS = {
@@ -40,6 +43,7 @@ const JOB_TYPE_LABELS = {
   "Fuel Bump": "Fuel Bump",
   "Body Work": "Body Work",
   "Car Wash": "Car Wash",
+  Inspection: "Inspection",
 };
 
 /** Previous canonical strings — still valid on stored jobs. */

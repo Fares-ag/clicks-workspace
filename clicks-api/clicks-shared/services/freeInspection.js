@@ -28,6 +28,8 @@ const { PENDING_STATUSES } = FreeInspection;
 
 /** The service name on the booking, the lead and in the app's translations. */
 const SERVICE_TYPE = "Free Inspection";
+/** The job type the dispatcher's form starts from when converting the lead. */
+const JOB_TYPE = "Inspection";
 /** A minute of grace, as for every other booking time. */
 const PAST_GRACE_MS = 60 * 1000;
 
@@ -579,7 +581,15 @@ async function confirm({
     if (lead.internalNotes) lines.push(lead.internalNotes);
     await Lead.updateOne(
       { _id: lead._id },
-      { $set: { proposedPrice: 0, internalNotes: lines.join(" | ").slice(0, 2000) } }
+      {
+        $set: {
+          proposedPrice: 0,
+          // The lead's service type is what the convert form uses as the job
+          // type; its inquiry still reads "Free Inspection".
+          serviceType: JOB_TYPE,
+          internalNotes: lines.join(" | ").slice(0, 2000),
+        },
+      }
     ).catch((err) => console.error("[free-inspection] lead not updated:", err.message));
   }
 
@@ -598,6 +608,7 @@ async function confirm({
 
 module.exports = {
   SERVICE_TYPE,
+  JOB_TYPE,
   inspectionError,
   propose,
   withdraw,

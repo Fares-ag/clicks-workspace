@@ -23,6 +23,7 @@ const kJobTypes = <JobTypeOption>[
   JobTypeOption(value: 'Fuel Bump', label: 'Fuel Bump'),
   JobTypeOption(value: 'Body Work', label: 'Body Work'),
   JobTypeOption(value: 'Car Wash', label: 'Car Wash'),
+  JobTypeOption(value: 'Inspection', label: 'Inspection'),
 ];
 
 const _legacyJobTypeLabels = <String, String>{
