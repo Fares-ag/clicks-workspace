@@ -49,6 +49,22 @@ class TechnicianPermissions {
     return missing.isEmpty;
   }
 
+  /// Whether [step] is already satisfied. Checks only; opens nothing.
+  static Future<bool> isGranted(PermissionSetupStep step) async {
+    switch (step) {
+      case PermissionSetupStep.notifications:
+        return _notificationsGranted();
+      case PermissionSetupStep.locationAlways:
+        return _locationAlwaysGranted();
+      case PermissionSetupStep.doNotDisturb:
+        return _dndBypassGranted();
+      case PermissionSetupStep.fullScreenAlerts:
+        return _fullScreenIntentGranted();
+      case PermissionSetupStep.battery:
+        return _batteryUnrestricted();
+    }
+  }
+
   /// Run one wizard step. Returns true when that step is satisfied.
   static Future<bool> runStep(PermissionSetupStep step) async {
     switch (step) {
@@ -81,7 +97,11 @@ class TechnicianPermissions {
             AndroidFlutterLocalNotificationsPlugin>();
     final result = await android?.requestNotificationsPermission();
     if (result == true) return true;
-    return _notificationsGranted();
+    if (await _notificationsGranted()) return true;
+    // Refused twice: Android no longer shows its dialog, so the button did
+    // nothing. The app's own settings page is the only place left to allow it.
+    await Geolocator.openAppSettings();
+    return false;
   }
 
   static Future<bool> _locationAlwaysGranted() async {
@@ -154,18 +174,24 @@ class TechnicianPermissions {
   }
 
   static Future<bool> _fullScreenIntentGranted() async {
-    // flutter_local_notifications 19.x has requestFullScreenIntentPermission
-    // but no canUseFullScreenIntent — treat as optional / already handled.
-    return true;
+    if (!Platform.isAndroid) return true;
+    try {
+      final ok =
+          await _batteryChannel.invokeMethod<bool>('canUseFullScreenIntent');
+      return ok != false;
+    } catch (_) {
+      return true;
+    }
   }
 
   static Future<bool> _requestFullScreenIntent() async {
     if (!Platform.isAndroid) return true;
+    if (await _fullScreenIntentGranted()) return true;
     final android = FlutterLocalNotificationsPlugin()
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestFullScreenIntentPermission();
-    return true;
+    return _fullScreenIntentGranted();
   }
 
   static Future<bool> _batteryUnrestricted() async {
@@ -223,12 +249,12 @@ extension PermissionSetupStepCopy on PermissionSetupStep {
             'On the next screen: tap Permissions → Location → Allow all the time.';
       case PermissionSetupStep.doNotDisturb:
         return 'Urgent job alarms should ring even when Do Not Disturb is on.\n\n'
-            'On the next screen: turn on access for Clicks Technician.';
+            'On the next screen: turn on access for Sanad Technician.';
       case PermissionSetupStep.fullScreenAlerts:
         return 'New jobs can pop up over the lock screen so you see them immediately.\n\n'
             'On the next screen: allow full-screen notifications for this app.';
       case PermissionSetupStep.battery:
-        return 'Some phones stop background apps and hide alerts. Unrestricted battery lets Clicks stay online reliably.\n\n'
+        return 'Some phones stop background apps and hide alerts. Unrestricted battery lets the app stay online reliably.\n\n'
             'On the next screen: tap Allow or Unrestricted.';
     }
   }
@@ -254,9 +280,9 @@ extension PermissionSetupStepCopy on PermissionSetupStep {
       case PermissionSetupStep.doNotDisturb:
       case PermissionSetupStep.fullScreenAlerts:
       case PermissionSetupStep.battery:
-        return true;
+      // After two refusals the only way left is the app's settings page.
       case PermissionSetupStep.notifications:
-        return false;
+        return true;
     }
   }
 }

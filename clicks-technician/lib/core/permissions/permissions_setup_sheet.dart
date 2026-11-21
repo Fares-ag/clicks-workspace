@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/helper/cache_helper.dart';
 import 'package:clicks_technician/core/permissions/background_location_disclosure.dart';
 import 'package:clicks_technician/core/permissions/technician_permissions.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
@@ -16,10 +17,26 @@ class PermissionsSetupSheet extends StatefulWidget {
   final List<PermissionSetupStep> steps;
   final VoidCallback? onComplete;
 
+  static const String _snoozeKey = 'permissions_setup_snoozed_until';
+
+  /// "Not now" at app start holds for this long. Going Online still asks.
+  static const Duration _snooze = Duration(hours: 24);
+
   /// Shows the wizard when anything required is missing. Returns true if ready.
-  static Future<bool> showIfNeeded(BuildContext context) async {
+  ///
+  /// [atAppStart] is the unprompted check when the app opens. It used to come
+  /// back on every start after "Not now", in front of a job in progress; it
+  /// now waits a day. Going Online always asks, whatever was answered before.
+  static Future<bool> showIfNeeded(
+    BuildContext context, {
+    bool atAppStart = false,
+  }) async {
     final missing = await TechnicianPermissions.missingSteps();
     if (missing.isEmpty) return true;
+    if (atAppStart) {
+      final until = int.tryParse('${CacheHelper.get(_snoozeKey) ?? ''}') ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch < until) return false;
+    }
     if (!context.mounted) return false;
 
     final result = await showModalBottomSheet<bool>(
@@ -33,6 +50,12 @@ class PermissionsSetupSheet extends StatefulWidget {
       ),
       builder: (_) => PermissionsSetupSheet(steps: missing),
     );
+    if (result != true && atAppStart) {
+      await CacheHelper.save(
+        _snoozeKey,
+        DateTime.now().add(_snooze).millisecondsSinceEpoch,
+      );
+    }
     return result == true;
   }
 
@@ -67,14 +90,15 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
     }
   }
 
+  /// Back from Settings, a system dialog, a phone call or the status bar:
+  /// look at what is granted now, and nothing more. This used to run the step
+  /// again, which reopened Settings or the battery dialog every time the
+  /// technician came back without granting, with no way to reach "Not now".
   Future<void> _recheckAfterExternalSettings() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      if (!await _ensureBackgroundLocationDisclosure()) {
-        return;
-      }
-      final ok = await TechnicianPermissions.runStep(_current);
+      final ok = await TechnicianPermissions.isGranted(_current);
       if (!mounted) return;
       if (ok) {
         _advanceOrFinish();

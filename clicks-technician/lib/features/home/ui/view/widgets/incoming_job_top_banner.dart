@@ -13,11 +13,17 @@ class IncomingJobTopBanner extends StatelessWidget {
     required this.cubit,
     required this.onExpand,
     this.onAccept,
+    this.moreWaiting = 0,
+    this.onViewAll,
   });
 
   final HomeCubit cubit;
   final VoidCallback onExpand;
   final Future<void> Function()? onAccept;
+
+  /// Other jobs waiting to be accepted besides the one shown.
+  final int moreWaiting;
+  final VoidCallback? onViewAll;
 
   @override
   Widget build(BuildContext context) {
@@ -124,8 +130,37 @@ class IncomingJobTopBanner extends StatelessWidget {
                             label: 'notif.job_assigned.accept'.tr(),
                             isLoading: cubit.isLoadingAction,
                             fontSize: 12.sp,
+                            // The button's default 20 px margin is taller than
+                            // this 34 px slot, so it was drawn with no height:
+                            // the banner had a blank gap and no Accept.
+                            margin: 0,
+                            height: 34.h,
+                            radius: 8.r,
+                            bgColor: Colors.white,
+                            textColor: ColorsManager.mainColor,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (moreWaiting > 0) ...[
+                          SizedBox(height: 4.h),
+                          InkWell(
+                            onTap: onViewAll,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 6.h),
+                              child: Text(
+                                moreWaiting == 1
+                                    ? '+1 more job waiting · View all'
+                                    : '+$moreWaiting more jobs waiting · View all',
+                                style: TextStyles.font12RegularGrey.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

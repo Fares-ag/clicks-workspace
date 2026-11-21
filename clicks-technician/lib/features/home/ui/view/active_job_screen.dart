@@ -14,6 +14,7 @@ import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/collect_payment_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,12 +45,17 @@ class _SheetSizes {
 _SheetSizes _sheetSizesFor(String status) {
   switch (status) {
     case 'en_route':
-      // Compact peek — map-first while navigating.
-      return const _SheetSizes(initial: 0.20, min: 0.18, max: 0.78);
+      // Map-first while navigating, but tall enough to show "I've Arrived":
+      // at 0.20 the button was below the fold.
+      return const _SheetSizes(initial: 0.36, min: 0.18, max: 0.78);
     case 'accepted':
-      return const _SheetSizes(initial: 0.30, min: 0.22, max: 0.78);
+      return const _SheetSizes(initial: 0.34, min: 0.22, max: 0.78);
+    case 'arrived':
+    case 'in_progress':
+      // Price box and the action button both in view without dragging.
+      return const _SheetSizes(initial: 0.50, min: 0.22, max: 0.78);
     default:
-      return const _SheetSizes(initial: 0.30, min: 0.22, max: 0.78);
+      return const _SheetSizes(initial: 0.34, min: 0.22, max: 0.78);
   }
 }
 
@@ -76,9 +82,29 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
         'Could not update the price. Check your connection and try again.';
   }
 
+  /// The job this screen was opened for. If that job leaves the technician's
+  /// list (cancelled, reassigned, closed by the office) the screen closes.
+  /// It used to carry on with whatever job the app picked next, under a new
+  /// customer name and price, with no word about the change.
+  String? _pinnedJobId;
+  bool _closing = false;
+
+  void _closeIfJobGone() {
+    if (_closing || !mounted) return;
+    if (cubit.jobId == _pinnedJobId) return;
+    // The technician completed it: the Complete screen says so, then closes
+    // both screens.
+    if (cubit.lastCompletedJobId == _pinnedJobId) return;
+    _closing = true;
+    // Also closes any sheet, dialog or the Complete screen opened from here.
+    // The shell then explains what happened.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   @override
   void initState() {
     super.initState();
+    _pinnedJobId = cubit.jobId;
     _lastStatus = cubit.jobStatus;
     if (cubit.jobStatus == 'en_route') {
       WidgetsBinding.instance.addPostFrameCallback((_) => _collapseIfEnRoute());
@@ -121,7 +147,10 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     return BlocConsumer<HomeCubit, HomeState>(
       bloc: cubit,
       listener: (context, state) {
-        if (state is HomeLoaded) _collapseIfEnRoute();
+        if (state is HomeLoaded) {
+          _closeIfJobGone();
+          _collapseIfEnRoute();
+        }
       },
       builder: (context, _) {
         // GPS ticks update the van and the start-distance label without
@@ -135,13 +164,16 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
   }
 
   Widget _buildScreen(BuildContext context) {
+    if (cubit.jobId != _pinnedJobId) {
+      // The job is gone and this screen is on its way out.
+      return const Scaffold(backgroundColor: Color(0xFFE8EEF2));
+    }
     final status = cubit.jobStatus;
+    final unpaid = cubit.activeJob?['payment_status'] != 'paid';
     final title = switch (status) {
       'arrived' => 'You have Arrived!',
-      'in_progress' => cubit.activeJob?['payment_status'] == 'paid'
-          ? 'Job In Progress'
-          : 'Collect Payment',
-      'completed' => 'Job Completed',
+      'in_progress' => unpaid ? 'Collect Payment' : 'Job In Progress',
+      'completed' => unpaid ? 'Collect Payment' : 'Job Completed',
       'en_route' => JobStatusLabels.labelFor('en_route'),
       _ => 'Active Job',
     };
@@ -162,10 +194,20 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             techLng: cubit.lastLongitude,
             bottomPadding: bottomPad,
           ),
-          SafeArea(
+          // Pinned to the top. Unpositioned in this Stack it filled the screen
+          // and its row sat in the middle of the map.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+            bottom: false,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+              Row(
                 children: [
                   if (Navigator.canPop(context))
                     InkWell(
@@ -234,7 +276,12 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                   ),
                 ],
               ),
+                  SizedBox(height: 8.h),
+                  WaitingJobStrip(cubit: cubit),
+                ],
+              ),
             ),
+          ),
           ),
           DraggableScrollableSheet(
             controller: _sheetController,
@@ -456,6 +503,14 @@ class _ClientBlock extends StatelessWidget {
                       'clientMobileNumber': phoneCtrl.text.trim(),
                       'issue': issueCtrl.text.trim(),
                     });
+                    if (!ok) {
+                      // Stay open: closing here threw away what was typed.
+                      AppSnackBars.errorSnackBar(
+                        cubit.lastActionError ??
+                            'Could not save. Check your connection and try again.',
+                      );
+                      return;
+                    }
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (cubit.signatureClearedBanner) {
                       // ignore: use_build_context_synchronously
@@ -465,12 +520,6 @@ class _ClientBlock extends StatelessWidget {
                             'Customer must sign again after job edits',
                           ),
                         ),
-                      );
-                    }
-                    if (!ok) {
-                      // ignore: use_build_context_synchronously
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Update failed')),
                       );
                     }
                   },
@@ -592,15 +641,18 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
       'vinNumber': _vinCtrl.text.trim(),
     });
     if (!mounted) return;
+    if (!ok) {
+      // Stay open: closing here threw away what was typed.
+      AppSnackBars.errorSnackBar(
+        widget.cubit.lastActionError ??
+            'Could not save. Check your connection and try again.',
+      );
+      return;
+    }
     Navigator.pop(context);
     if (widget.cubit.signatureClearedBanner) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Customer must sign again after job edits')),
-      );
-    }
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Update failed')),
       );
     }
   }
@@ -969,6 +1021,18 @@ class _Actions extends StatelessWidget {
 
   Widget _primaryAction(BuildContext context) {
     switch (cubit.jobStatus) {
+      case 'assigned':
+        return AppButton(
+          isLoading: cubit.isLoadingAction,
+          onPressed: cubit.isLoadingAction ? null : cubit.acceptJob,
+          label: 'Accept Job',
+          margin: 0,
+          width: double.infinity,
+          bgColor: ColorsManager.mainColor,
+          textColor: Colors.white,
+          height: 48.h,
+          radius: 10.r,
+        );
       case 'accepted':
         return AppButton(
           isLoading: cubit.isLoadingAction,
@@ -1016,8 +1080,8 @@ class _Actions extends StatelessWidget {
             ),
             SizedBox(height: 8.h),
             AppButton(
-              isLoading: cubit.isLoadingAction,
-              onPressed: cubit.isLoadingAction || !near
+              isLoading: cubit.isLoadingAction || cubit.isLocating,
+              onPressed: cubit.isLoadingAction || cubit.isLocating || !near
                   ? null
                   : () async {
                       // A typed price is saved first, never dropped.
@@ -1074,6 +1138,34 @@ class _Actions extends StatelessWidget {
           radius: 10.r,
         );
       case 'completed':
+        if (cubit.activeJob?['payment_status'] != 'paid') {
+          // The office completed the job before payment was recorded. The
+          // server accepts the payment; this screen used to offer no button,
+          // and "Continue to payment" in Activity led back to it.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'The office closed this job. Record the payment to finish it.',
+                textAlign: TextAlign.center,
+                style: TextStyles.font12RegularGrey,
+              ),
+              SizedBox(height: 8.h),
+              AppButton(
+                isLoading: cubit.isLoadingAction,
+                onPressed:
+                    cubit.isLoadingAction ? null : () => _showPayment(context),
+                label: 'Collect Payment',
+                margin: 0,
+                width: double.infinity,
+                bgColor: ColorsManager.mainColor,
+                textColor: Colors.white,
+                height: 48.h,
+                radius: 10.r,
+              ),
+            ],
+          );
+        }
         return Text(
           'Job completed',
           style: TextStyles.font14RegularGrey,

@@ -210,7 +210,13 @@ class _PendingJobRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final customer = (job['clientName'] ?? job['customerName'] ?? 'Customer')
+    // A job that arrived over the live connection carries the name under
+    // `customer`; one from a refresh carries `clientName`.
+    final live = job['customer'];
+    final customer = (job['clientName'] ??
+            job['customerName'] ??
+            (live is Map ? live['name'] : null) ??
+            'Customer')
         .toString();
     final location = (job['location'] ?? '').toString();
     final issue = (job['issue'] ?? '').toString();

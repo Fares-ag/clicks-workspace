@@ -8,6 +8,7 @@ import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/signature_pad_sheet.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -227,7 +228,9 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     await CacheHelper.remove(jobRefDraftKey);
     if (!mounted) return;
     await _showCompletionSuccessDialog(issueLabel);
-    if (mounted) Navigator.pop(context);
+    // Back to Home. Closing only this screen left the job screen underneath,
+    // empty, as if the completion had failed.
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -260,6 +263,8 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
         children: [
+          WaitingJobStrip(cubit: widget.cubit),
+          SizedBox(height: 8.h),
           Text(
             widget.cubit.jobIssue,
             style: TextStyles.font14RegularGrey.copyWith(color: Colors.black87),
@@ -406,21 +411,28 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
                     .copyWith(color: Colors.black87)),
           ),
           SizedBox(height: 10.h),
-          AppButton(
-            isLoading: _submitting || widget.cubit.isLoadingAction,
-            onPressed: (_submitting ||
-                    !_isPaid ||
-                    !_isInProgress ||
-                    _readinessMessage != null)
-                ? null
-                : _complete,
-            label: 'Complete Job',
-            margin: 0,
-            width: double.infinity,
-            bgColor: ColorsManager.mainColor,
-            textColor: Colors.white,
-            height: 48.h,
-            radius: 10.r,
+          // Greyed out while it cannot be used: at full colour it looked
+          // ready and did nothing when tapped.
+          Opacity(
+            opacity: (!_isPaid || !_isInProgress || _readinessMessage != null)
+                ? 0.45
+                : 1,
+            child: AppButton(
+              isLoading: _submitting || widget.cubit.isLoadingAction,
+              onPressed: (_submitting ||
+                      !_isPaid ||
+                      !_isInProgress ||
+                      _readinessMessage != null)
+                  ? null
+                  : _complete,
+              label: 'Complete Job',
+              margin: 0,
+              width: double.infinity,
+              bgColor: ColorsManager.mainColor,
+              textColor: Colors.white,
+              height: 48.h,
+              radius: 10.r,
+            ),
           ),
         ],
       ),

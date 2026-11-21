@@ -28,7 +28,7 @@ class TechnicianSocketService {
   String? _boundToken;
   bool _listenersBound = false;
 
-  /// Reconnection runs 999 times at 2 s apart, so report a connect failure at
+  /// Reconnection keeps trying at 2 s apart, so report a connect failure at
   /// most once per outage instead of once per attempt. Cleared on reconnect.
   bool _connectErrorReported = false;
 
@@ -73,7 +73,9 @@ class TechnicianSocketService {
           .setAuth({'token': token})
           .enableForceNew()
           .enableReconnection()
-          .setReconnectionAttempts(999)
+          // Never give up: after a long outage in the background nothing else
+          // would bring the technician back Online.
+          .setReconnectionAttempts(double.infinity)
           .setReconnectionDelay(2000)
           .disableAutoConnect()
           .build(),

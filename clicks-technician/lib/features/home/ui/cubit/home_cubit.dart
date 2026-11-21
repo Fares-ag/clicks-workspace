@@ -5,7 +5,8 @@ import 'dart:typed_data';
 import 'package:bloc/bloc.dart';
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show ValueNotifier, debugPrint, kIsWeb, visibleForTesting;
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -16,6 +17,7 @@ import '../../../../core/api/dio_helper.dart';
 import '../../../../core/api/end_points/end_points.dart';
 import '../../../../core/helper/action_errors.dart';
 import '../../../../core/helper/cache_helper.dart';
+import '../../../../core/helper/payment_reply.dart';
 import '../../../../core/notifications/job_notification_service.dart';
 import '../../../../core/monitoring/sentry_config.dart';
 import '../../../../core/sos_services/technician_socket_service.dart';
@@ -26,6 +28,18 @@ class HomeCubit extends Cubit<HomeState> {
   HomeCubit() : super(HomeInitial()) {
     _init();
   }
+
+  /// For tests: no socket, no session fetch, no timers.
+  @visibleForTesting
+  HomeCubit.detached() : super(HomeInitial());
+
+  @visibleForTesting
+  void debugJobTakenAway(dynamic data, {required bool reassigned}) =>
+      _onJobTakenAway(data, reassigned: reassigned);
+
+  @visibleForTesting
+  void debugSyncQueueAfterAction(String? actedId) =>
+      _syncQueueAfterAction(actedId);
 
   final TechnicianSocketService _socketService = TechnicianSocketService();
 
@@ -53,6 +67,29 @@ class HomeCubit extends Cubit<HomeState> {
   String? homeHeroUrl;
   bool signatureClearedBanner = false;
   String? lastActionError;
+
+  /// Waiting for a GPS fix before Start Job is sent.
+  bool isLocating = false;
+
+  /// Android "Use precise location" is off for this app.
+  bool preciseLocationOff = false;
+
+  /// Tracking is on but no usable GPS fix has arrived yet.
+  bool weakGps = false;
+  DateTime? _locationStreamStartedAt;
+  bool _locationErrorReported = false;
+
+  /// The job the technician has just completed. The job screen underneath
+  /// then leaves the closing to the Complete screen.
+  String? lastCompletedJobId;
+
+  /// What to tell the technician about jobs that left their list without
+  /// them doing anything (cancelled, reassigned, closed by the office).
+  final List<String> _jobNotices = [];
+
+  /// Next waiting notice, or null. The shell shows it in a dialog.
+  String? takeJobNotice() =>
+      _jobNotices.isEmpty ? null : _jobNotices.removeAt(0);
 
   /// Last GPS fix from location tracking (for live Active Job map).
   double? lastLatitude;
@@ -106,6 +143,9 @@ class HomeCubit extends Cubit<HomeState> {
   bool historyHasMore = true;
   bool historyLoadingMore = false;
 
+  /// The last jobs request failed. Activity says so instead of "no jobs".
+  bool historyLoadFailed = false;
+
   /// Bumped on every history load so a newer reset can discard the response of
   /// an older in-flight append instead of interleaving the two.
   int _historyRequestToken = 0;
@@ -141,6 +181,10 @@ class HomeCubit extends Cubit<HomeState> {
 
   /// After session load: surface notification accept results and retry real jobs.
   Future<void> _reconcileNotificationAcceptState() async {
+    // The alert's Accept button runs in another isolate; pick up what it saved.
+    try {
+      await CacheHelper.reload();
+    } catch (_) {}
     final failedMsg = CacheHelper.get(kAcceptNotifFailedKey)?.toString();
     if (failedMsg != null && failedMsg.isNotEmpty) {
       await CacheHelper.remove(kAcceptNotifFailedKey);
@@ -158,6 +202,8 @@ class HomeCubit extends Cubit<HomeState> {
       return;
     }
 
+    await _retryAcceptPressedOnAlert();
+
     final pendingId = CacheHelper.get(kPendingJobIdKey)?.toString();
     if (pendingId == null || pendingId.isEmpty) return;
 
@@ -172,13 +218,23 @@ class HomeCubit extends Cubit<HomeState> {
       }
       return;
     }
+  }
 
-    // Background accept may have failed — retry in foreground while logged in.
-    if (activeJob != null &&
-        jobStatus == 'assigned' &&
-        jobId == pendingId) {
+  /// The technician pressed Accept on the alert and that request failed: try
+  /// again now. This used to run for any job whose alert had merely arrived,
+  /// so coming back to the app accepted a job nobody had tapped.
+  Future<void> _retryAcceptPressedOnAlert() async {
+    final requestedId = CacheHelper.get(kAcceptRequestedJobIdKey)?.toString();
+    if (requestedId == null || requestedId.isEmpty) return;
+    if (activeJob == null && activeJobs.isEmpty) await fetchSession();
+    await CacheHelper.remove(kAcceptRequestedJobIdKey);
+    if (activeJob != null && jobStatus == 'assigned' && jobId == requestedId) {
       await acceptJob();
+      return;
     }
+    final queued = _findQueuedJob(requestedId);
+    final status = (queued?['job_status'] ?? queued?['status'] ?? '').toString();
+    if (status == 'assigned') await acceptJobById(requestedId);
   }
 
   /// On resume: refresh session when Accept succeeded from a background
@@ -289,6 +345,9 @@ class HomeCubit extends Cubit<HomeState> {
     };
 
     _socketService.onNewJobAssigned = (data) {
+      // A refresh sent before this job existed may still be on its way back.
+      // Its reply would drop the job from the list and silence its alarm.
+      _sessionRequestToken++;
       final incoming = Map<String, dynamic>.from(data as Map);
       final incomingId =
           (incoming['_id'] ?? incoming['job_id'])?.toString();
@@ -324,11 +383,15 @@ class HomeCubit extends Cubit<HomeState> {
         // ignore: discarded_futures
         JobNotificationService.instance.clearAlarmHandledForJob(incomingId);
         // Keep beeping until Accept — start alarm even if FCM was missed.
+        // In the background this also posts the alert itself: the alarm used
+        // to ring with nothing on screen or in the notification list.
         // ignore: discarded_futures
-        JobNotificationService.instance.startInsistentAlarm(jobId: incomingId);
-      } else       if (incomingStatus != 'assigned' && !hasIncomingAssignedJob) {
+        JobNotificationService.instance
+            .showFromRemoteData(_alertData(incoming, incomingId));
+      } else if (incomingStatus != 'assigned' && !hasIncomingAssignedJob) {
         // ignore: discarded_futures
-        JobNotificationService.instance.cancelUrgentJobNotification();
+        JobNotificationService.instance
+            .cancelUrgentJobNotification(markHandled: false);
       }
       _upsertHistoryJob(incoming);
       _emitLoaded();
@@ -362,26 +425,11 @@ class HomeCubit extends Cubit<HomeState> {
       _syncSessionPoll();
     };
 
-    _socketService.onJobCancelled = (data) {
-      activeJob = null;
-      _focusedJobId = null;
-      // ignore: discarded_futures
-      JobNotificationService.instance.cancelUrgentJobNotification();
-      fetchSession();
-      _syncLocationTracking();
-      _syncSessionPoll();
-    };
+    _socketService.onJobCancelled =
+        (data) => _onJobTakenAway(data, reassigned: false);
 
-    _socketService.onJobReassigned = (data) {
-      activeJob = null;
-      _focusedJobId = null;
-      // ignore: discarded_futures
-      JobNotificationService.instance.cancelUrgentJobNotification();
-      fetchSession();
-      _syncLocationTracking();
-      _syncSessionPoll();
-      fetchHistory();
-    };
+    _socketService.onJobReassigned =
+        (data) => _onJobTakenAway(data, reassigned: true);
 
     _socketService.onError = (data) {
       final message =
@@ -391,6 +439,90 @@ class HomeCubit extends Cubit<HomeState> {
       emit(HomeActionError(message));
       _emitLoaded();
     };
+  }
+
+  /// The office or the customer took a job away. Only that job is touched.
+  /// Both events used to clear whatever job was on screen, whichever job they
+  /// were about, and say nothing: the screen went blank or showed another
+  /// customer and price.
+  void _onJobTakenAway(dynamic data, {required bool reassigned}) {
+    final goneId =
+        data is Map ? (data['job_id'] ?? data['_id'])?.toString() ?? '' : '';
+    final onScreen = goneId.isEmpty || goneId == jobId;
+    final byCustomer =
+        data is Map && data['cancelled_by']?.toString() == 'customer';
+
+    if (goneId.isNotEmpty) {
+      activeJobs.removeWhere(
+        (j) => (j['_id'] ?? j['job_id'])?.toString() == goneId,
+      );
+      // If the office assigns it again later it must ring again.
+      // ignore: discarded_futures
+      JobNotificationService.instance.clearAlarmHandledForJob(goneId);
+    }
+
+    final String notice;
+    if (onScreen) {
+      notice = reassigned
+          ? 'The office gave this job to another technician.'
+          : byCustomer
+              ? 'The customer cancelled this job.'
+              : 'This job was cancelled.';
+      activeJob = null;
+      _focusedJobId = null;
+    } else {
+      notice = reassigned
+          ? 'Another of your jobs was given to another technician.'
+          : 'Another of your jobs was cancelled.';
+    }
+    _jobNotices.add(notice);
+
+    if (!hasIncomingAssignedJob) {
+      // ignore: discarded_futures
+      JobNotificationService.instance
+          .cancelUrgentJobNotification(markHandled: false);
+    }
+    _emitLoaded();
+    fetchSession();
+    _syncLocationTracking();
+    _syncSessionPoll();
+    fetchHistory();
+  }
+
+  /// What the alert needs to show a job: id, issue and where.
+  Map<String, dynamic> _alertData(Map<String, dynamic> job, String id) {
+    final location = job['location'];
+    return {
+      'type': 'job_assigned',
+      'job_id': id,
+      'issue': (job['issue'] ?? '').toString(),
+      'location': location is String ? location : '',
+    };
+  }
+
+  /// Ring for a job that is waiting to be accepted and is not ringing: one
+  /// that arrived while another was being accepted, one whose accept failed,
+  /// or one first seen in a refresh because its live event and push were both
+  /// missed. Jobs assigned long ago stay quiet.
+  void _ringForWaitingJob() {
+    final waiting = [
+      if (activeJob != null && jobStatus == 'assigned') activeJob!,
+      ...pendingAssignedJobs,
+    ];
+    for (final job in waiting) {
+      final id = (job['_id'] ?? job['job_id'])?.toString() ?? '';
+      if (id.isEmpty) continue;
+      final at = DateTime.tryParse(
+        (job['assigned_at'] ?? job['createdAt'] ?? '').toString(),
+      );
+      if (at != null &&
+          DateTime.now().difference(at) > const Duration(hours: 6)) {
+        continue;
+      }
+      // ignore: discarded_futures
+      JobNotificationService.instance.showFromRemoteData(_alertData(job, id));
+      return;
+    }
   }
 
   void _mergeJobStatus(dynamic data) {
@@ -475,9 +607,16 @@ class HomeCubit extends Cubit<HomeState> {
     _syncSessionPoll();
     if (!hasIncomingAssignedJob) {
       // Session refresh is authoritative — stop alarm when nothing is waiting.
+      // Not recorded as dealt with: this reply may be older than a job that
+      // has just been assigned.
       // ignore: discarded_futures
-      JobNotificationService.instance.cancelUrgentJobNotification();
+      JobNotificationService.instance
+          .cancelUrgentJobNotification(markHandled: false);
+    } else {
+      _ringForWaitingJob();
     }
+    // ignore: discarded_futures
+    JobNotificationService.instance.registerTokenWithBackend();
   }
 
   /// Focus a job from the queue (Activities Continue).
@@ -637,6 +776,7 @@ class HomeCubit extends Cubit<HomeState> {
     } catch (_) {
       // History is best-effort
     }
+    if (token == _historyRequestToken) historyLoadFailed = !ok;
     historyLoadingMore = false;
     _emitLoaded();
     return ok;
@@ -662,7 +802,12 @@ class HomeCubit extends Cubit<HomeState> {
     if (shouldPoll && _sessionPollTimer == null) {
       _sessionPollTimer = Timer.periodic(
         const Duration(seconds: 45),
-        (_) => fetchSession(),
+        (_) {
+          // The socket gives up after a long outage; nothing else restarts it
+          // while the app stays in the background.
+          _socketService.ensureConnected();
+          fetchSession();
+        },
       );
     } else if (!shouldPoll && _sessionPollTimer != null) {
       _sessionPollTimer?.cancel();
@@ -698,7 +843,9 @@ class HomeCubit extends Cubit<HomeState> {
           locationWarning = true;
           if (isClosed) return;
           emit(HomeActionError(
-            !kIsWeb && Platform.isIOS
+            preciseLocationOff
+                ? 'Turn on "Use precise location" for this app, then slide to go Online again.'
+                : !kIsWeb && Platform.isIOS
                 ? 'On iPhone, location must be set to Always so dispatch can see you on the Live Map when the app is in the background.'
                 : !kIsWeb && Platform.isAndroid
                     ? 'On Android, location must be set to Allow all the time so dispatch can see you on the Live Map when the app is in the background.'
@@ -780,6 +927,28 @@ class HomeCubit extends Cubit<HomeState> {
       .where((j) =>
           (j['job_status'] ?? j['status'] ?? '').toString() == 'assigned')
       .toList();
+
+  /// Jobs the technician has taken on and not finished, the one opened last
+  /// first. Home offers the way back to them.
+  List<Map<String, dynamic>> get jobsInProgress {
+    const open = {'accepted', 'en_route', 'arrived', 'in_progress', 'on_hold'};
+    String idOf(Map<String, dynamic> j) =>
+        (j['_id'] ?? j['job_id'])?.toString() ?? '';
+    bool isOpen(Map<String, dynamic> j) =>
+        open.contains((j['job_status'] ?? j['status'] ?? '').toString());
+
+    final list = activeJobs.where(isOpen).toList();
+    final current = activeJob;
+    if (current != null &&
+        isOpen(current) &&
+        !list.any((j) => idOf(j) == idOf(current))) {
+      list.insert(0, current);
+    }
+    final focused = _focusedJobId ?? jobId;
+    final i = list.indexWhere((j) => idOf(j) == focused);
+    if (i > 0) list.insert(0, list.removeAt(i));
+    return list;
+  }
 
   /// Add job is available whenever the tech is online.
   bool get canShowAddJob => isOnline;
@@ -913,8 +1082,11 @@ class HomeCubit extends Cubit<HomeState> {
     final id = jobId;
     if (id == null) return false;
     // Stop alarm immediately — do not wait for the accept API round-trip.
-    await JobNotificationService.instance.cancelUrgentJobNotification(jobId: id);
-    return _runJobAction(
+    // The job is recorded as dealt with only once the server has accepted it;
+    // marking it first left a failed accept with no alarm.
+    await JobNotificationService.instance
+        .cancelUrgentJobNotification(jobId: id, markHandled: false);
+    final ok = await _runJobAction(
       () => DioHelper.postData(url: EndPoints.acceptJob(id), data: {}),
       optimisticStatus: 'accepted',
       onSuccess: () {
@@ -929,15 +1101,24 @@ class HomeCubit extends Cubit<HomeState> {
         _upsertHistoryJob(activeJob!);
       },
     );
+    // Another job may still be waiting, or this accept failed.
+    _ringForWaitingJob();
+    return ok;
   }
 
   /// Accept a specific assigned job by id (Activity details / pending banner)
   /// without swapping [activeJob] away from a job mid-fulfill.
   Future<bool> acceptJobById(String jobId) async {
     if (jobId.isEmpty || isLoadingAction) return false;
-    await JobNotificationService.instance.cancelUrgentJobNotification(jobId: jobId);
+    await JobNotificationService.instance
+        .cancelUrgentJobNotification(jobId: jobId, markHandled: false);
     final touchThisActiveJob = this.jobId == jobId && activeJob != null;
-    return _runJobAction(
+    // Busy on another job: accept this one and stay on the current one. The
+    // screen, and the live position the customer sees, must not move to it.
+    final busyElsewhere = activeJob != null &&
+        this.jobId != jobId &&
+        _isFulfillPathStatus(jobStatus);
+    final ok = await _runJobAction(
       () => DioHelper.postData(url: EndPoints.acceptJob(jobId), data: {}),
       optimisticStatus: touchThisActiveJob ? 'accepted' : null,
       onSuccess: () {
@@ -954,16 +1135,21 @@ class HomeCubit extends Cubit<HomeState> {
           activeJob!['job_status'] = 'accepted';
           activeJob!['status'] = 'accepted';
         }
-        _focusedJobId = jobId;
+        if (!busyElsewhere) _focusedJobId = jobId;
+        // ignore: discarded_futures
+        JobNotificationService.instance.markAlarmHandledForJob(jobId);
         if (!hasIncomingAssignedJob) {
           // ignore: discarded_futures
-          JobNotificationService.instance.cancelUrgentJobNotification();
+          JobNotificationService.instance
+              .cancelUrgentJobNotification(markHandled: false);
         }
         // Sync queue in background — do not block Accept → navigate.
         // ignore: discarded_futures
         fetchSession();
       },
     );
+    _ringForWaitingJob();
+    return ok;
   }
 
   /// Insert or merge a job payload into [activeJobs] by id.
@@ -1030,20 +1216,28 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> startJob() async {
     final id = jobId;
-    if (id == null) return;
+    if (id == null || isLocating || isLoadingAction) return;
+    lastActionError = null;
     double? lat = lastLatitude;
     double? lng = lastLongitude;
     if (!isOwnCreatedJob) {
+      // The fix can take seconds. Show progress and refuse further taps: the
+      // button used to look dead, and each extra tap queued another request.
+      isLocating = true;
+      _emitLoaded();
       try {
         final pos = await Geolocator.getCurrentPosition(
-          locationSettings:
-              const LocationSettings(accuracy: LocationAccuracy.high),
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
         );
         lat = pos.latitude;
         lng = pos.longitude;
         lastLatitude = lat;
         lastLongitude = lng;
       } catch (_) {}
+      isLocating = false;
     }
     await _runJobAction(
       () => DioHelper.postData(
@@ -1199,6 +1393,9 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<bool> createJobCard(Map<String, dynamic> body) async {
     lastActionError = null;
+    final knownIds = {
+      for (final j in activeJobs) (j['_id'] ?? j['job_id'])?.toString(),
+    };
     try {
       final res = await DioHelper.postData(
         url: EndPoints.createTechnicianJob,
@@ -1223,6 +1420,21 @@ class HomeCubit extends Cubit<HomeState> {
       var msg = 'Failed to create job';
       if (e is DioException && e.response != null) {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
+      } else {
+        // No reply reached the phone, but the server may have created the
+        // job. Look before reporting failure, or a second tap makes a
+        // duplicate the technician cannot remove.
+        await fetchSession();
+        for (final j in activeJobs) {
+          final id = (j['_id'] ?? j['job_id'])?.toString();
+          if (id != null && id.isNotEmpty && !knownIds.contains(id)) {
+            _focusedJobId = id;
+            activeJob = Map<String, dynamic>.from(j);
+            await fetchHistory();
+            _emitLoaded();
+            return true;
+          }
+        }
       }
       lastActionError = msg;
     }
@@ -1435,10 +1647,11 @@ class HomeCubit extends Cubit<HomeState> {
       ),
       optimisticStatus: 'completed',
       onSuccess: () {
+        lastCompletedJobId = id;
         activeJob = null;
         _focusedJobId = null;
         fetchHistory();
-        fetchHomeMeta();
+        fetchHomeMeta(force: true);
       },
     );
   }
@@ -1497,22 +1710,51 @@ class HomeCubit extends Cubit<HomeState> {
   }) async {
     final id = jobId;
     if (id == null) return;
+    dynamic body;
     await _runJobAction(
-      () => DioHelper.postData(
-        url: EndPoints.confirmPayment(id),
-        data: {
-          'payment_method': paymentMethod,
-          if (cancelCard) 'cancel_card': true,
-        },
-      ),
+      () async {
+        final res = await DioHelper.postData(
+          url: EndPoints.confirmPayment(id),
+          data: {
+            'payment_method': paymentMethod,
+            if (cancelCard) 'cancel_card': true,
+          },
+        );
+        body = res.data;
+        return res;
+      },
       onSuccess: () {
-        // Best-effort customer socket notify; stay On Job until Complete.
-        _socketService.paymentReceived(id, paymentMethod: paymentMethod);
+        // The server answers 200 both for a new payment and for a job that
+        // was already paid, and says which method is on record. Showing the
+        // method just tapped let a job paid by card look paid by cash.
+        final reply = PaymentReply(
+          body,
+          tapped: paymentMethod,
+          statusBefore: jobStatus,
+        );
+        final method = reply.method;
+        if (!reply.alreadyPaid) {
+          // Best-effort customer socket notify; stay On Job until Complete.
+          _socketService.paymentReceived(id, paymentMethod: method);
+        }
         if (activeJob != null) {
           activeJob!['payment_status'] = 'paid';
-          activeJob!['payment_method'] = paymentMethod;
+          activeJob!['payment_method'] = method;
         }
-        fetchHomeMeta();
+        if (reply.paidAnotherWay) {
+          _jobNotices.add(
+            'This job was already paid by ${PaymentReply.label(method)}. '
+            'Do not collect it again.',
+          );
+        }
+        if (reply.jobClosed) {
+          // A job the office had already completed: paying it finishes it.
+          _jobNotices.add('Payment recorded. The job is closed.');
+          activeJob = null;
+          _focusedJobId = null;
+          fetchHistory();
+        }
+        fetchHomeMeta(force: true);
       },
     );
   }
@@ -1555,6 +1797,9 @@ class HomeCubit extends Cubit<HomeState> {
     // race the first and surface the server's "already accepted" 400 as an error.
     if (isLoadingAction) return false;
     isLoadingAction = true;
+    // An earlier failure must not be shown again after this one succeeds.
+    lastActionError = null;
+    final actedId = jobId;
     final previousStatus = jobStatus;
     if (optimisticStatus != null && activeJob != null) {
       activeJob!['job_status'] = optimisticStatus;
@@ -1566,7 +1811,11 @@ class HomeCubit extends Cubit<HomeState> {
     try {
       final response = await request();
       if (response.statusCode == 200 || response.statusCode == 201) {
+        // A refresh sent before this action may still be on its way back;
+        // its reply would put the job back a stage.
+        _sessionRequestToken++;
         onSuccess();
+        _syncQueueAfterAction(actedId);
         ok = true;
       } else {
         if (optimisticStatus != null && activeJob != null) {
@@ -1594,6 +1843,26 @@ class HomeCubit extends Cubit<HomeState> {
     _syncLocationTracking();
     _syncSessionPoll();
     return ok;
+  }
+
+  /// Home and Activity read the queue, which only a refresh used to update.
+  /// Until the next one (up to 45 s) a finished job still blocked Offline and
+  /// an accepted job still showed as waiting.
+  void _syncQueueAfterAction(String? actedId) {
+    if (actedId == null || actedId.isEmpty) return;
+    final idx = activeJobs.indexWhere(
+      (j) => (j['_id'] ?? j['job_id'])?.toString() == actedId,
+    );
+    final current = activeJob;
+    if (current != null && jobId == actedId) {
+      if (idx >= 0) {
+        activeJobs[idx] = {...activeJobs[idx], ...current};
+      } else {
+        activeJobs.add(Map<String, dynamic>.from(current));
+      }
+    } else if (current == null && idx >= 0) {
+      activeJobs.removeAt(idx);
+    }
   }
 
   // ─── Location stream management ─────────────────────────────────────────────
@@ -1646,7 +1915,7 @@ class HomeCubit extends Cubit<HomeState> {
         intervalDuration: interval,
         // Foreground service keeps the process alive when the app is backgrounded.
         foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Clicks — You\'re Online',
+          notificationTitle: 'Sanad Technician: you are online',
           notificationText: 'Your location is being shared with dispatch.',
           enableWakeLock: true,
           enableWifiLock: true,
@@ -1676,16 +1945,26 @@ class HomeCubit extends Cubit<HomeState> {
 
   void _startLocationStream() {
     _locationStream?.cancel();
+    _locationStreamStartedAt = DateTime.now();
     _locationStream = Geolocator.getPositionStream(
       locationSettings: _buildLocationSettings(),
     ).listen(
       _onPositionUpdate,
       onError: (_) {
         locationWarning = true;
-        SentryConfig.captureException(
-          StateError('Technician location stream error'),
-          tags: const {'component': 'location_stream'},
-        );
+        if (!_locationErrorReported) {
+          _locationErrorReported = true;
+          SentryConfig.captureException(
+            StateError('Technician location stream error'),
+            tags: const {'component': 'location_stream'},
+          );
+        }
+        // After an error (permission missing, GPS off) the plugin delivers
+        // nothing more. Drop the dead subscription so the next refresh, or the
+        // return from Settings, starts a new one. Keeping it made the pin
+        // freeze until the technician went Offline and Online again.
+        _locationStream?.cancel();
+        _locationStream = null;
         _emitLoaded();
       },
       cancelOnError: false,
@@ -1742,6 +2021,17 @@ class HomeCubit extends Cubit<HomeState> {
   /// GPS healthy" from "GPS died and we are replaying a frozen point" — the
   /// admin Live Map used to show both as a confident live marker.
   Future<void> _sendCurrentPositionNow() async {
+    // Tracking has run for a while with nothing accurate enough to send:
+    // say so, instead of looking Online with a pin that never moves.
+    final startedAt = _locationStreamStartedAt;
+    if (_lastDispatchedLat == null &&
+        startedAt != null &&
+        DateTime.now().difference(startedAt) > const Duration(seconds: 45) &&
+        !weakGps) {
+      weakGps = true;
+      locationWarning = true;
+      _emitLoaded();
+    }
     // Cheap: reads the OS cache, does not pay for an acquisition.
     try {
       final last = await Geolocator.getLastKnownPosition();
@@ -1794,6 +2084,11 @@ class HomeCubit extends Cubit<HomeState> {
         (position.longitude - lastLongitude!).abs() > 0.000025;
     lastLatitude = position.latitude;
     lastLongitude = position.longitude;
+    _locationErrorReported = false;
+    if (weakGps) {
+      weakGps = false;
+      locationWarning = true; // cleared, with a redraw, just below
+    }
 
     _lastFixAt = position.timestamp;
 
@@ -1976,12 +2271,39 @@ class HomeCubit extends Cubit<HomeState> {
         return false;
       }
 
-      locationWarning = false;
+      // Android 12+: with "Use precise location" off every fix is about 2 km
+      // wide and is thrown away, so nothing is ever sent and Start Job stays
+      // disabled, with no message.
+      if (!kIsWeb && Platform.isAndroid) {
+        final accuracy = await Geolocator.getLocationAccuracy();
+        preciseLocationOff = accuracy == LocationAccuracyStatus.reduced;
+        if (preciseLocationOff) {
+          locationWarning = true;
+          if (request) await Geolocator.openAppSettings();
+          return false;
+        }
+      }
+
+      locationWarning = weakGps;
       return true;
     } catch (_) {
       locationWarning = true;
       return false;
     }
+  }
+
+  /// One line for the Home banner saying what is wrong with location.
+  String get locationWarningText {
+    if (preciseLocationOff) {
+      return 'Precise location is off, so dispatch cannot see you. '
+          'Tap, open Permissions > Location and turn on "Use precise location".';
+    }
+    if (weakGps) {
+      return 'No accurate GPS position yet. Move to open sky; '
+          'dispatch cannot see you until it arrives.';
+    }
+    return 'Location or alerts need setup — tap to fix permissions '
+        '(Allow all the time + notifications).';
   }
 
   // Called by the home shell's WidgetsBindingObserver when app is resumed.
@@ -1998,6 +2320,9 @@ class HomeCubit extends Cubit<HomeState> {
   /// Last chance to ping dispatch before the OS may freeze Dart.
   void onAppBackgrounded() {
     _reportLifecycle('background');
+    // A job still waiting to be accepted goes back into the notification
+    // list now that the app's own banner is out of sight.
+    if (hasIncomingAssignedJob) _ringForWaitingJob();
     if (!isOnline && activeJob == null) return;
     _sendCurrentPositionNow();
   }
@@ -2026,11 +2351,15 @@ class HomeCubit extends Cubit<HomeState> {
 
   /// Clear location warning after user returns from Android Settings.
   Future<void> recheckLocationPermission() async {
+    final hadWarning = locationWarning;
     final ok = await _ensureLocationPermission(requireAlways: true);
-    if (ok && locationWarning) {
-      locationWarning = false;
-      _emitLoaded();
+    if (!ok) {
+      if (!hadWarning) _emitLoaded();
+      return;
     }
+    // Restart tracking if it had stopped; the warning goes when a fix arrives.
+    _syncLocationTracking();
+    if (hadWarning != locationWarning) _emitLoaded();
   }
 
   // ─── Cleanup ─────────────────────────────────────────────────────────────────

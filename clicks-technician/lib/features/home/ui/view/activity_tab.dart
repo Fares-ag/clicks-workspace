@@ -60,6 +60,26 @@ class _ActivityTabState extends State<ActivityTab> {
     }
   }
 
+  /// Only the newest 20 jobs are loaded at first. Ask for older ones when the
+  /// technician has reached the end of what is loaded and the month or day
+  /// they picked may reach further back. Without this an older month showed
+  /// "No jobs" although jobs existed.
+  bool _wantsOlderJobs(HomeCubit cubit, {required bool atEnd}) {
+    if (!atEnd ||
+        !cubit.historyHasMore ||
+        cubit.historyLoadingMore ||
+        cubit.historyLoadFailed) {
+      return false;
+    }
+    final from = _filterDay ?? _month;
+    DateTime? oldest;
+    for (final job in cubit.jobHistory) {
+      final d = _jobDate(job);
+      if (d != null && (oldest == null || d.isBefore(oldest))) oldest = d;
+    }
+    return oldest == null || !oldest.isBefore(from);
+  }
+
   DateTime? _jobDate(Map<String, dynamic> job) {
     final raw = job['dateTime'] ?? job['createdAt'] ?? job['completed_at'];
     final dt = DateTime.tryParse(raw?.toString() ?? '');
@@ -200,7 +220,21 @@ class _ActivityTabState extends State<ActivityTab> {
                     (start + _pageSize).clamp(0, jobs.length),
                   );
 
-            final emptyLabel = allJobs.isEmpty
+            final wantsOlder = _wantsOlderJobs(
+              cubit,
+              atEnd: jobs.isEmpty || page == pageCount - 1,
+            );
+            if (wantsOlder) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) cubit.loadMoreHistory();
+              });
+            }
+
+            final emptyLabel = cubit.historyLoadFailed && jobs.isEmpty
+                ? 'Could not load your jobs. Check your connection, then open this tab again.'
+                : (wantsOlder || cubit.historyLoadingMore) && jobs.isEmpty
+                    ? 'Loading older jobs…'
+                    : allJobs.isEmpty
                 ? 'No activities yet.'
                 : statusFilteredJobs.isEmpty
                     ? _emptyStatusLabel()

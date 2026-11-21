@@ -83,6 +83,13 @@ class CacheHelper {
     _cachedRefreshToken = null;
   }
 
+  /// Re-read saved values from disk. A push and the alert's Accept button run
+  /// in their own isolates, each with its own in-memory copy, so the open app
+  /// does not see what they saved until it reloads.
+  static Future<void> reload() async {
+    await _instance?.reload();
+  }
+
   /// Save a value dynamically based on its type (non-sensitive prefs only).
   static Future<bool> save(String key, dynamic value) async {
     if (_secureKeys.contains(key)) {

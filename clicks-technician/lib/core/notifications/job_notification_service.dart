@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:isolate';
 import 'dart:typed_data';
-import 'dart:ui' show PlatformDispatcher;
+import 'dart:ui' show IsolateNameServer, PlatformDispatcher;
 
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -24,6 +25,10 @@ const int kJobAssignedNotifId = 42001;
 const String kPendingJobIdKey = 'pending_fcm_job_id';
 const String kAcceptedFromNotifJobIdKey = 'accepted_from_notif_job_id';
 const String kAcceptNotifFailedKey = 'accept_notif_failed_message';
+/// Set only when the technician pressed Accept on the alert itself. The app
+/// retries that accept when it opens; it must never accept a job just because
+/// an alert for it arrived.
+const String kAcceptRequestedJobIdKey = 'accept_requested_job_id';
 /// Job ids whose urgent alarm was dismissed (accept/cancel). Cleared when the
 /// same job is assigned again so a legitimate re-dispatch still alerts.
 const String kHandledAlarmJobIdsKey = 'handled_alarm_job_ids';
@@ -31,6 +36,14 @@ const int _kMaxHandledAlarmJobIds = 32;
 
 /// Android Notification.FLAG_INSISTENT — sound/vibration repeats until cancel.
 const int kInsistentFlag = 4;
+
+/// A push is handled in its own Dart isolate, and so is the alert's Accept
+/// button. Each has its own ringtone player and its own copy of saved values,
+/// so they talk through these named ports: "stop" silences a ringtone another
+/// isolate started; `accepted:<jobId>` tells the open app a job was accepted
+/// from the alert.
+const String _kMainIsolatePort = 'clicks_job_alert_main';
+const String _kPushIsolatePort = 'clicks_job_alert_push';
 
 bool _isQaOnlyJobId(String jobId) =>
     jobId.startsWith('qa-live-') || jobId.startsWith('qa-bg-');
@@ -46,6 +59,7 @@ void _log(String msg) {
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
+  JobNotificationService.instance._listenToOtherIsolates(_kPushIsolatePort);
   try {
     await FirebaseBootstrap.initialize();
   } catch (e) {
@@ -67,6 +81,13 @@ class JobNotificationService {
 
   bool enabled = false;
   bool _initialized = false;
+
+  /// Local notifications are set up in this isolate.
+  bool _localReady = false;
+
+  /// The push token reached the server during this run of the app.
+  bool _tokenRegistered = false;
+  String? _isolatePortName;
   bool _appInForeground = true;
   bool _tokenRefreshWired = false;
   bool _alarmPlaying = false;
@@ -80,7 +101,17 @@ class JobNotificationService {
   void Function(Map<String, dynamic> data)? onForegroundJobAssigned;
   void Function(String jobId, String message)? onJobAcceptFromNotificationFailed;
 
-  void setForeground(bool value) => _appInForeground = value;
+  void setForeground(bool value) {
+    final cameToFront = value && !_appInForeground;
+    _appInForeground = value;
+    if (cameToFront && _localReady) {
+      // The app shows the waiting job itself. Left in place, the alert stays
+      // pinned over the top of every screen until the job is accepted. The
+      // ringtone carries on.
+      // ignore: discarded_futures
+      _local.cancel(kJobAssignedNotifId).catchError((_) {});
+    }
+  }
 
   Future<void> init() async {
     if (_initialized) return;
@@ -91,6 +122,12 @@ class JobNotificationService {
       return;
     }
 
+    // Before Firebase, and not depending on it: a job that arrives over the
+    // live connection while the app is in the background must still be able
+    // to post its alert on a phone or build where push is unavailable.
+    await _initLocalNotifications();
+    _listenToOtherIsolates(_kMainIsolatePort);
+
     try {
       await FirebaseBootstrap.initialize();
     } catch (e) {
@@ -100,26 +137,6 @@ class JobNotificationService {
     }
 
     enabled = true;
-
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
-    const initSettings = InitializationSettings(
-      android: androidInit,
-      iOS: iosInit,
-    );
-
-    await _local.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: _onNotificationResponse,
-      onDidReceiveBackgroundNotificationResponse: notificationActionBackground,
-    );
-
-    await _ensureChannel();
-    await _handleLaunchNotificationAction();
 
     // Registered in main() before any await — do not register again here.
 
@@ -159,7 +176,10 @@ class JobNotificationService {
       final jobId = initial.data['job_id']?.toString();
       if (jobId != null && jobId.isNotEmpty) {
         await CacheHelper.save(kPendingJobIdKey, jobId);
-        await showFromRemoteData(initial.data, fromBackground: true);
+        // Not awaited: this runs before the first frame, and the app must
+        // open even if the alert cannot be shown.
+        // ignore: discarded_futures
+        showFromRemoteData(initial.data, fromBackground: true);
       }
     }
 
@@ -219,6 +239,8 @@ class JobNotificationService {
       await Dio(
         BaseOptions(
           baseUrl: EndPoints.baseUrl,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
           headers: {
             'Authorization': 'Bearer $authToken',
             'Accept': 'application/json',
@@ -226,6 +248,7 @@ class JobNotificationService {
           },
         ),
       ).post(EndPoints.fcmToken, data: {'fcm_token': fcmToken});
+      _tokenRegistered = true;
       _log('FCM token registered with backend');
     } catch (e) {
       _log('FCM backend register failed: $e');
@@ -268,8 +291,11 @@ class JobNotificationService {
     }
   }
 
+  /// Safe to call often: it does nothing once the token has reached the
+  /// server in this run. It used to be tried once per app start, so one failed
+  /// request left the phone without push alerts until the next restart.
   Future<void> registerTokenWithBackend() async {
-    if (!enabled) return;
+    if (!enabled || _tokenRegistered) return;
     final token = CacheHelper.getAuthToken();
     if (token == null || token.isEmpty) return;
 
@@ -290,12 +316,16 @@ class JobNotificationService {
   }
 
   Future<void> clearTokenOnBackend() async {
+    _tokenRegistered = false;
     final token = CacheHelper.getAuthToken();
     if (token == null || token.isEmpty) return;
     try {
       await Dio(
         BaseOptions(
           baseUrl: EndPoints.baseUrl,
+          // Sign-out waits for this; never let a dead connection hold it.
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
           headers: {
             'Authorization': 'Bearer $token',
             'Accept': 'application/json',
@@ -303,6 +333,64 @@ class JobNotificationService {
         ),
       ).delete(EndPoints.fcmToken);
     } catch (_) {}
+  }
+
+  Future<void> _initLocalNotifications() async {
+    if (_localReady) return;
+    try {
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      await _local.initialize(
+        const InitializationSettings(android: androidInit, iOS: iosInit),
+        onDidReceiveNotificationResponse: _onNotificationResponse,
+        onDidReceiveBackgroundNotificationResponse:
+            notificationActionBackground,
+      );
+      await _ensureChannel();
+      _localReady = true;
+      await _handleLaunchNotificationAction();
+    } catch (e) {
+      _log('local notifications init failed: $e');
+    }
+  }
+
+  /// Listen for "stop" and "accepted" from the other isolates of this app.
+  void _listenToOtherIsolates(String portName) {
+    if (kIsWeb || _isolatePortName != null) return;
+    try {
+      final port = ReceivePort();
+      IsolateNameServer.removePortNameMapping(portName);
+      if (!IsolateNameServer.registerPortWithName(port.sendPort, portName)) {
+        port.close();
+        return;
+      }
+      _isolatePortName = portName;
+      port.listen((message) {
+        final text = message?.toString() ?? '';
+        if (text == 'stop') {
+          // ignore: discarded_futures
+          _stopOwnRingtone();
+        } else if (text.startsWith('accepted:')) {
+          onJobAcceptedFromNotification?.call(text.substring(9));
+        }
+      });
+    } catch (e) {
+      _log('isolate port setup failed: $e');
+    }
+  }
+
+  void _tellOtherIsolates(String message) {
+    if (kIsWeb) return;
+    for (final name in const [_kMainIsolatePort, _kPushIsolatePort]) {
+      if (name == _isolatePortName) continue;
+      try {
+        IsolateNameServer.lookupPortByName(name)?.send(message);
+      } catch (_) {}
+    }
   }
 
   Future<void> _ensureChannel() async {
@@ -324,12 +412,18 @@ class JobNotificationService {
     await android.createNotificationChannel(channel);
   }
 
+  /// Reads the saved list every time: the push isolate and the open app each
+  /// keep their own copy in memory, and each used to overwrite the other's.
   Future<void> _ensureHandledAlarmJobIdsLoaded() async {
-    if (_handledAlarmJobIdsLoaded) return;
-    _handledAlarmJobIdsLoaded = true;
     try {
-      await CacheHelper.init();
+      if (_handledAlarmJobIdsLoaded) {
+        await CacheHelper.reload();
+      } else {
+        await CacheHelper.init();
+      }
     } catch (_) {}
+    _handledAlarmJobIdsLoaded = true;
+    _handledAlarmJobIds.clear();
     final raw = CacheHelper.get(kHandledAlarmJobIdsKey)?.toString() ?? '';
     if (raw.isEmpty) return;
     try {
@@ -355,6 +449,11 @@ class JobNotificationService {
   Future<void> clearAlarmHandledForJob(String jobId) async {
     if (jobId.isEmpty) return;
     await _ensureHandledAlarmJobIdsLoaded();
+    final accepted =
+        CacheHelper.get(kAcceptedFromNotifJobIdKey)?.toString() ?? '';
+    if (accepted == jobId) {
+      await CacheHelper.remove(kAcceptedFromNotifJobIdKey);
+    }
     if (!_handledAlarmJobIds.remove(jobId)) return;
     await _persistHandledAlarmJobIds();
   }
@@ -363,9 +462,6 @@ class JobNotificationService {
     if (jobId.isEmpty) return false;
     await _ensureHandledAlarmJobIdsLoaded();
     if (_handledAlarmJobIds.contains(jobId)) return false;
-    try {
-      await CacheHelper.init();
-    } catch (_) {}
     final accepted =
         CacheHelper.get(kAcceptedFromNotifJobIdKey)?.toString() ?? '';
     if (accepted.isNotEmpty && accepted == jobId) return false;
@@ -398,13 +494,17 @@ class JobNotificationService {
     if (_alarmPlaying) return;
     _alarmPlaying = true;
     try {
-      await FlutterRingtonePlayer().play(
-        android: AndroidSounds.alarm,
-        ios: IosSounds.alarm,
-        looping: true,
-        volume: 1.0,
-        asAlarm: true,
-      );
+      // A phone with no alarm tone set never answers this call. Do not let
+      // that hold up the alert or the app start.
+      await FlutterRingtonePlayer()
+          .play(
+            android: AndroidSounds.alarm,
+            ios: IosSounds.alarm,
+            looping: true,
+            volume: 1.0,
+            asAlarm: true,
+          )
+          .timeout(const Duration(seconds: 4));
       _log('insistent ringtone started job=${jobId ?? _activeAlarmJobId ?? "?"}');
     } catch (e) {
       _alarmPlaying = false;
@@ -412,12 +512,21 @@ class JobNotificationService {
     }
   }
 
-  Future<void> stopInsistentAlarm() async {
+  Future<void> _stopOwnRingtone() async {
     if (kIsWeb) return;
     _alarmPlaying = false;
     try {
-      await FlutterRingtonePlayer().stop();
+      await FlutterRingtonePlayer().stop().timeout(const Duration(seconds: 4));
     } catch (_) {}
+  }
+
+  /// Stops the ringtone here and in the app's other isolates. A ringtone
+  /// started by a push while the app was in the background belongs to the push
+  /// isolate; stopping only this isolate's player left it ringing after Accept.
+  Future<void> stopInsistentAlarm() async {
+    if (kIsWeb) return;
+    _tellOtherIsolates('stop');
+    await _stopOwnRingtone();
   }
 
   /// Entry point for FCM background/killed isolates — does not rely on singleton state.
@@ -506,7 +615,9 @@ class JobNotificationService {
             strings['accept'] ?? 'Accept Job',
             // Run accept in background without forcing a cold-start race.
             showsUserInterface: false,
-            cancelNotification: true,
+            // The alert is removed when the accept succeeds, not before: if
+            // the request fails the technician must still see and hear it.
+            cancelNotification: false,
           ),
         ],
       ),
@@ -518,37 +629,42 @@ class JobNotificationService {
       ),
     );
 
-    // Ensure plugin is ready in background isolate
-    if (fromBackground) {
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const iosInit = DarwinInitializationSettings();
-      await _local.initialize(
-        const InitializationSettings(android: androidInit, iOS: iosInit),
-        onDidReceiveBackgroundNotificationResponse: notificationActionBackground,
-      );
-      final android = _local.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      await android?.requestNotificationPolicyAccess();
-      await _ensureChannel();
-    }
+    // The plugin may not be set up yet in a push isolate. Access to Do Not
+    // Disturb is asked for in the setup sheet only: asking here needs a screen
+    // to ask on, and from a push isolate it threw, so neither the alert nor
+    // the ringtone below ever ran.
+    await _initLocalNotifications();
 
-    await UrgentAlarmVolume.boostToMax();
+    try {
+      await UrgentAlarmVolume.boostToMax();
+    } catch (_) {}
 
     if (forceShow) {
-      await _local.show(
-        kJobAssignedNotifId,
-        strings['title'] ?? 'New job assigned',
-        body,
-        details,
-        payload: payload,
-      );
+      try {
+        await _local.show(
+          kJobAssignedNotifId,
+          strings['title'] ?? 'New job assigned',
+          body,
+          details,
+          payload: payload,
+        );
+      } catch (e) {
+        _log('urgent notification could not be shown: $e');
+      }
     }
     // Extra looping ringtone while the app/isolate is alive.
     await startInsistentAlarm(jobId: jobId);
     _log('showed insistent urgent notif job=$jobId bg=$fromBackground force=$forceShow');
   }
 
-  Future<void> cancelUrgentJobNotification({String? jobId}) async {
+  /// Silences the alert. [markHandled] also records the job as dealt with, so
+  /// a late or repeated push for it stays silent. Pass false when the alert is
+  /// only being cleared because nothing appears to be waiting: a refresh that
+  /// was sent before a new job was assigned must not mute that job for good.
+  Future<void> cancelUrgentJobNotification({
+    String? jobId,
+    bool markHandled = true,
+  }) async {
     var id = jobId ?? _activeAlarmJobId;
     if (id == null || id.isEmpty) {
       try {
@@ -556,7 +672,7 @@ class JobNotificationService {
       } catch (_) {}
       id = CacheHelper.get(kPendingJobIdKey)?.toString();
     }
-    if (id != null && id.isNotEmpty) {
+    if (markHandled && id != null && id.isNotEmpty) {
       await markAlarmHandledForJob(id);
     }
     _activeAlarmJobId = null;
@@ -622,6 +738,10 @@ class JobNotificationService {
         _log('accept skipped for QA-only job=$jobId');
         return;
       }
+      try {
+        await CacheHelper.init();
+        await CacheHelper.save(kAcceptRequestedJobIdKey, jobId);
+      } catch (_) {}
       final ok = await acceptJobById(jobId);
       if (ok) {
         try {
@@ -629,10 +749,14 @@ class JobNotificationService {
           await CacheHelper.save(kAcceptedFromNotifJobIdKey, jobId);
           await CacheHelper.remove(kPendingJobIdKey);
           await CacheHelper.remove(kAcceptNotifFailedKey);
+          await CacheHelper.remove(kAcceptRequestedJobIdKey);
         } catch (_) {}
-        await JobNotificationService.instance.cancelUrgentJobNotification();
+        await JobNotificationService.instance
+            .cancelUrgentJobNotification(jobId: jobId);
         JobNotificationService.instance.onJobAcceptedFromNotification
             ?.call(jobId);
+        // The open app runs in another isolate and has not seen any of this.
+        JobNotificationService.instance._tellOtherIsolates('accepted:$jobId');
         _log('accept action succeeded job=$jobId');
       } else {
         _log('accept action failed job=$jobId');
@@ -670,6 +794,8 @@ class JobNotificationService {
       final dio = Dio(
         BaseOptions(
           baseUrl: EndPoints.baseUrl,
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(seconds: 20),
           headers: {
             'Authorization': 'Bearer $token',
             'Accept': 'application/json',

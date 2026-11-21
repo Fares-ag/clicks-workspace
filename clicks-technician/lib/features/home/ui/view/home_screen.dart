@@ -2,10 +2,12 @@ import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/permissions/background_location_disclosure.dart';
 import 'package:clicks_technician/core/permissions/permissions_setup_sheet.dart';
+import 'package:clicks_technician/core/permissions/technician_permissions.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/add_job_screen.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/continue_job_card.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/home_hero_image.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/pending_assignments_banner.dart';
@@ -301,7 +303,17 @@ class _IdleHeroHome extends StatelessWidget {
                       Padding(
                         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
                         child: _LocationBanner(
-                          onFix: () => PermissionsSetupSheet.showIfNeeded(context),
+                          text: cubit.locationWarningText,
+                          onFix: () async {
+                            // Precise location and missing GPS are not steps of
+                            // the setup sheet; send the technician straight to
+                            // where they are fixed.
+                            if (cubit.preciseLocationOff) {
+                              await TechnicianPermissions.openAppSettings();
+                            } else if (!cubit.weakGps) {
+                              await PermissionsSetupSheet.showIfNeeded(context);
+                            }
+                          },
                         ),
                       ),
                     // Multi-job: assignments that arrived while busy on another
@@ -314,6 +326,10 @@ class _IdleHeroHome extends StatelessWidget {
                         child: PendingAssignmentsBanner(cubit: cubit),
                       ),
                     const Spacer(),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 70.h),
+                      child: ContinueJobCard(cubit: cubit),
+                    ),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 28.w),
                       child: SlideStatusToggle(
@@ -339,10 +355,12 @@ class _IdleHeroHome extends StatelessWidget {
                     SizedBox(height: 10.h),
                     Text(
                       cubit.socketConnected
-                          ? (cubit.isOnline
-                              ? 'Online — waiting for jobs'
-                              : 'Offline')
-                          : 'Socket reconnecting…',
+                          ? (cubit.jobsInProgress.isNotEmpty
+                              ? 'On a job'
+                              : cubit.isOnline
+                                  ? 'Online — waiting for jobs'
+                                  : 'Offline')
+                          : 'Reconnecting…',
                       style: TextStyles.font12RegularGrey
                           .copyWith(color: Colors.white),
                     ),
@@ -436,9 +454,10 @@ Widget _sessionBanner(HomeCubit cubit) {
 }
 
 class _LocationBanner extends StatelessWidget {
-  const _LocationBanner({required this.onFix});
+  const _LocationBanner({required this.onFix, required this.text});
 
   final VoidCallback onFix;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -458,7 +477,7 @@ class _LocationBanner extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Location or alerts need setup — tap to fix permissions (Allow all the time + notifications).',
+                  text,
                   style: TextStyles.font12RegularGrey
                       .copyWith(color: const Color(0xFFB54708)),
                 ),

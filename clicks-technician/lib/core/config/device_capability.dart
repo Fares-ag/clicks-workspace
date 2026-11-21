@@ -20,6 +20,17 @@ class DeviceCapability {
   /// Synchronous read after [ensureLoaded]. False until loaded or on failure.
   static bool get isLowEnd => _isLowEnd ?? false;
 
+  /// Send the app to the background, as the Home button does. False when the
+  /// platform cannot (the caller then lets the system handle Back).
+  static Future<bool> moveAppToBackground() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('moveTaskToBack') == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> ensureLoaded() async {
     if (_isLowEnd != null) return;
     if (kIsWeb || !Platform.isAndroid) {

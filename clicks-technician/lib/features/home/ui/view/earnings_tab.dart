@@ -41,14 +41,17 @@ class _EarningsTabState extends State<EarningsTab> {
   @override
   void didUpdateWidget(covariant EarningsTab oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.visible && !oldWidget.visible && !_loadedOnce) {
+    // Every time the tab is opened, not only the first: the figures used to
+    // stay as they were until the technician pulled the screen down.
+    if (widget.visible && !oldWidget.visible) {
       _load();
     }
   }
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      // Keep the last figures on screen while the new ones load.
+      _loading = !_loadedOnce;
       _error = null;
     });
     try {

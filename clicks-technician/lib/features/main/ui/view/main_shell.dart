@@ -13,6 +13,7 @@ import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.d
 import 'package:clicks_technician/features/home/ui/view/settings_tab.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_modal.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_top_banner.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/pending_assignments_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -28,7 +29,6 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _index = 0;
   final Set<int> _visited = {0};
-  String? _lastJobStatus;
   bool _hadIncomingAssignedJob = false;
   bool _showIncomingDetails = false;
 
@@ -41,7 +41,57 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _promptPermissionsIfNeeded() async {
     if (!mounted) return;
-    await PermissionsSetupSheet.showIfNeeded(context);
+    await PermissionsSetupSheet.showIfNeeded(context, atAppStart: true);
+  }
+
+  /// Tell the technician about jobs that left their list on their own. Shown
+  /// after the frame, once any job screen has closed itself.
+  void _showJobNotices(HomeCubit cubit) {
+    final lines = <String>[];
+    for (var n = cubit.takeJobNotice(); n != null; n = cubit.takeJobNotice()) {
+      lines.add(n);
+    }
+    if (lines.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.r),
+          ),
+          content: Text(
+            lines.join('\n\n'),
+            style: TextStyles.font16RegularBlack
+                .copyWith(fontWeight: FontWeight.w600),
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: ColorsManager.mainColor,
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  /// System Back on the shell. Flutter's default closes the screen, which
+  /// ends the live connection and location sharing while the technician
+  /// believes the app is merely in the background.
+  Future<void> _onSystemBack() async {
+    if (_showIncomingDetails) {
+      setState(() => _showIncomingDetails = false);
+      return;
+    }
+    if (_index != 0) {
+      setState(() => _index = 0);
+      return;
+    }
+    await DeviceCapability.moveAppToBackground();
   }
 
   @override
@@ -82,15 +132,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         if (status != 'assigned' && _showIncomingDetails) {
           setState(() => _showIncomingDetails = false);
         }
-        if (_lastJobStatus == 'assigned' && status != 'assigned') {
-          JobNotificationService.instance.cancelUrgentJobNotification();
-        }
+        // Silence the alarm only when no job at all is waiting. It used to
+        // stop as soon as the job on screen was accepted, although another
+        // job was still waiting.
         final incomingAssigned = cubit.hasIncomingAssignedJob;
         if (_hadIncomingAssignedJob && !incomingAssigned) {
-          JobNotificationService.instance.cancelUrgentJobNotification();
+          JobNotificationService.instance
+              .cancelUrgentJobNotification(markHandled: false);
         }
         _hadIncomingAssignedJob = incomingAssigned;
-        _lastJobStatus = status.isEmpty ? null : status;
+        _showJobNotices(cubit);
       },
       builder: (context, state) {
         final cubit = context.read<HomeCubit>();
@@ -99,8 +150,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             cubit.activeJob != null && status == 'assigned';
         final photoHome = _index == 0;
         final idleIcon = photoHome ? Colors.white : ColorsManager.greyColor;
+        final shownId = cubit.jobId;
+        final moreWaiting = cubit.pendingAssignedJobs
+            .where((j) => (j['_id'] ?? j['job_id'])?.toString() != shownId)
+            .length;
 
-        return Stack(
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _onSystemBack();
+          },
+          child: Stack(
           children: [
             Scaffold(
               backgroundColor:
@@ -163,6 +223,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   cubit: cubit,
                   onExpand: () => setState(() => _showIncomingDetails = true),
                   onAccept: () => _acceptAndOpenJob(cubit),
+                  moreWaiting: moreWaiting,
+                  onViewAll: () => showPendingAssignmentsSheet(context, cubit),
                 ),
               ),
             if (showIncoming && _showIncomingDetails)
@@ -173,6 +235,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
               ),
           ],
+          ),
         );
       },
     );
