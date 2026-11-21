@@ -4,6 +4,7 @@ import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -103,7 +104,9 @@ class _AddJobScreenState extends State<AddJobScreen> {
   }
 
   Future<void> _submit() async {
-    final phone = _phone.text.replaceAll(RegExp(r'\D'), '');
+    // Arabic digits become Western ones first; they used to be stripped out.
+    final phone =
+        PriceInput.normalize(_phone.text).replaceAll(RegExp(r'\D'), '');
     final vs = _vehicleKey.currentState;
     final make = _useCatalog && vs != null ? vs.make : _make.text.trim();
     final model = _useCatalog && vs != null ? vs.model : _model.text.trim();
@@ -118,6 +121,14 @@ class _AddJobScreenState extends State<AddJobScreen> {
       AppSnackBars.errorSnackBar('Fill required fields (phone = 8 digits)');
       return;
     }
+    // A price that could not be read used to be sent as 0.
+    final price = PriceInput.parse(_price.text);
+    if (price == null) {
+      AppSnackBars.errorSnackBar(
+        'Enter the price in digits, for example 150 or 150.50',
+      );
+      return;
+    }
     setState(() => _saving = true);
     final ok = await widget.cubit.createJobCard({
       'clientName': _name.text.trim(),
@@ -130,9 +141,11 @@ class _AddJobScreenState extends State<AddJobScreen> {
       'vinNumber': _vin.text.trim(),
       'issue': _issue.text.trim(),
       'location': _location.text.trim(),
-      'dateTime': DateTime.now().toIso8601String(),
+      // In UTC, marked as such. Phone time with no zone was read by the
+      // server as its own time, which put the job three hours ahead.
+      'dateTime': DateTime.now().toUtc().toIso8601String(),
       'jobType': _jobType,
-      'price': double.tryParse(_price.text.trim()) ?? 0,
+      'price': price,
     });
     if (!mounted) return;
     setState(() => _saving = false);
