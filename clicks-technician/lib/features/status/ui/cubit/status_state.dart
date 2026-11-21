@@ -18,3 +18,13 @@ class ChangeStatusTypeStatusState extends StatusState {
   @override
   List<Object> get props => [type];
 }
+
+/// The status could not be read; [problem] says why, for the screen.
+class StatusCheckFailedState extends StatusState {
+  final String problem;
+
+  const StatusCheckFailedState(this.problem);
+
+  @override
+  List<Object> get props => [problem];
+}

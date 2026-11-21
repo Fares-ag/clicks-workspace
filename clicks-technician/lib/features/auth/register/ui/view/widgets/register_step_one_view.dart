@@ -1,6 +1,9 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
+import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/helper/phone_input.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
+import 'package:clicks_technician/features/auth/widgets/resend_code_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -47,27 +50,14 @@ class RegisterStepOneView extends StatelessWidget {
             CustomOTPField(),
             SizedBox(height: 8.h),
 
-            Text(
-              "55 seconds remaining..",
-              style: TextStyles.font14Regular.copyWith(),
-            ),
-            SizedBox(height: 16.h),
-
-            Row(
-              children: [
-                Text(
-                  "Didn't receive a code? ",
-                  style: TextStyles.font14Regular.copyWith(
-                    color: Color(0xff98A2B3),
-                  ),
-                ),
-                Text(
-                  "Send Again.",
-                  style: TextStyles.font14Regular.copyWith(
-                    color: Color(0xffD92D2D),
-                  ),
-                ),
-              ],
+            ResendCodeView(
+              onResend: () async {
+                // A refusal (3 codes an hour) is shown by the screen, from
+                // the error the cubit emits.
+                final sent = await context.read<RegisterCubit>().sendOtp();
+                if (sent) AppSnackBars.successSnackBar("A new code was sent");
+                return sent;
+              },
             ),
           ],
         ),
@@ -140,6 +130,7 @@ class CustomOTPField extends StatelessWidget {
 
     return Pinput(
       length: 6,
+      inputFormatters: const [CodeInputFormatter()],
       defaultPinTheme: defaultPinTheme,
       pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
       showCursor: true,

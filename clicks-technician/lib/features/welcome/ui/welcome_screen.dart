@@ -72,7 +72,6 @@ class WelcomeScreen extends StatelessWidget {
                 if (state is WelcomeError) {
                   AppSnackBars.errorSnackBar(state.message);
                 } else if (state is WelcomeSuccess) {
-                  AppSnackBars.successSnackBar("Got Location successfully");
                   context.offNamed(Routes.login);
                 }
               },

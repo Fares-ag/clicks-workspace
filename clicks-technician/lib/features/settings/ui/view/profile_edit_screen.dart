@@ -9,7 +9,8 @@ import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// Edit technician profile (firstName, lastName, email, phone).
+/// Edit technician profile (firstName, lastName, email). The phone number is
+/// shown but only the office can change it.
 class ProfileEditScreen extends StatefulWidget {
   const ProfileEditScreen({super.key, required this.profile});
 
@@ -36,33 +37,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         TextEditingController(text: widget.profile['lastName']?.toString() ?? '');
     _emailCtrl =
         TextEditingController(text: widget.profile['email']?.toString() ?? '');
-    _phoneCtrl = TextEditingController(
-      text: _toLocalDigits(widget.profile['phone']?.toString() ?? ''),
-    );
-  }
-
-  static String _toLocalDigits(String raw) {
-    var digits = raw.replaceAll(RegExp(r'\D'), '');
-    // Only strip the 974 country code when the total is exactly 11 digits
-    // (3 country code + 8 local). Guards against incorrectly stripping
-    // numbers that merely happen to start with 974 in the local part.
-    if (digits.startsWith('974') && digits.length == 11) {
-      digits = digits.substring(3);
-    }
-    if (digits.length > 8) digits = digits.substring(digits.length - 8);
-    return digits;
-  }
-
-  static String _toE164(String raw) {
-    final local = _toLocalDigits(raw);
-    if (RegExp(r'^\d{8}$').hasMatch(local)) return '+974$local';
-    final trimmed = raw.trim().replaceAll(RegExp(r'[\s-]'), '');
-    if (trimmed.isNotEmpty &&
-        !trimmed.startsWith('+') &&
-        RegExp(r'^\d+$').hasMatch(trimmed)) {
-      return '+$trimmed';
-    }
-    return trimmed;
+    // Shown as the account holds it; it cannot be edited here.
+    _phoneCtrl =
+        TextEditingController(text: widget.profile['phone']?.toString() ?? '');
   }
 
   @override
@@ -84,7 +61,6 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           'firstName': _firstNameCtrl.text.trim(),
           'lastName': _lastNameCtrl.text.trim(),
           'email': _emailCtrl.text.trim(),
-          'phone': _toE164(_phoneCtrl.text),
         },
       );
       if (res.statusCode == 200) {
@@ -139,11 +115,25 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               controller: _emailCtrl,
             ),
             SizedBox(height: 12.h),
+            // The phone number is the sign-in name and where reset codes go,
+            // so the server does not let this screen change it. It used to
+            // be editable here and "Profile updated" was shown regardless.
             AppTextFormField(
               nameText: 'Phone',
-              hintText: '12345678',
+              hintText: 'Phone',
               type: AppTextFieldType.phone,
               controller: _phoneCtrl,
+              enabled: false,
+              isDefaultValidation: false,
+              backgroundColor: ColorsManager.fieldColor,
+              inputTextStyle: TextStyles.font12RegularBlack.copyWith(
+                color: ColorsManager.greyColor,
+              ),
+            ),
+            SizedBox(height: 6.h),
+            Text(
+              'To change your phone number, contact the office.',
+              style: TextStyles.font12RegularGrey,
             ),
             SizedBox(height: 24.h),
             AppButton(

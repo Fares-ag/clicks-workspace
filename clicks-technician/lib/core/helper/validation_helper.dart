@@ -9,9 +9,9 @@ class ValidationHelper {
   /// \param email The email string to validate.
   /// \return `true` if the email is valid, `false` otherwise.
   static bool isEmail(String email) {
-    return RegExp(
-      r'^[a-zA-Z0-9]+([._-][a-zA-Z0-9]+)*@[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*\.[a-zA-Z]{2,}$',
-    ).hasMatch(email);
+    // Something before the @, and a domain with a dot after it. The part
+    // before the @ may hold "+", "-", "'" and other marks real addresses use.
+    return RegExp(r'^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$').hasMatch(email);
   }
 
   /// Validates if the given [phone] is in a valid phone number format.
@@ -50,8 +50,12 @@ class ValidationHelper {
   /// \param name The name string to validate.
   /// \return `true` if the name is valid, `false` otherwise.
   static bool isName(String name) {
-    // only arabic and english letters and spaces and length > 3
-    return RegExp(r"^[a-zA-Z\u0600-\u06FF\s]{3,}$").hasMatch(name);
+    // Letters of any script, with spaces, hyphens, apostrophes and dots
+    // between them ("Al-Thani", "O'Brien", "Jos\u00E9", "\u0639\u0644\u064A"), and at least two
+    // letters ("Li").
+    final shape = RegExp(r"^[\p{L}\p{M}\s'\u2019.\-]+$", unicode: true);
+    final letters = RegExp(r'\p{L}', unicode: true);
+    return shape.hasMatch(name) && letters.allMatches(name).length >= 2;
   }
 
   /// Validates if the given [number] is in a valid number format.

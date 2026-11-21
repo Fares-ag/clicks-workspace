@@ -36,14 +36,17 @@ class DioHelper {
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (response, handler) async {
-          if (response.statusCode == 401) {
+          if (isSessionExpired(response.statusCode, response.requestOptions)) {
             await CacheHelper.clear();
             onUnauthorized?.call();
           }
           return handler.next(response);
         },
         onError: (error, handler) async {
-          if (error.response?.statusCode == 401) {
+          if (isSessionExpired(
+            error.response?.statusCode,
+            error.requestOptions,
+          )) {
             await CacheHelper.clear();
             onUnauthorized?.call();
           }
@@ -51,6 +54,14 @@ class DioHelper {
         },
       ),
     );
+  }
+
+  /// A 401 ends the session only when the request carried a sign-in token.
+  /// Sign-in, one-time codes, password reset and sign-up are sent without
+  /// one; there a 401 is a wrong answer (such as a wrong password), and
+  /// signing out would wipe the form the technician is filling in.
+  static bool isSessionExpired(int? statusCode, RequestOptions request) {
+    return statusCode == 401 && request.headers['Authorization'] != null;
   }
 
   static String _platformName() {

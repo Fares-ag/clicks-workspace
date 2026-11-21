@@ -56,9 +56,9 @@ Future<void> _bootstrap() async {
   setupGetIt();
   runApp(
     EasyLocalization(
-      supportedLocales: const [Locale('en'), Locale('ar')],
+      supportedLocales: appLocales,
       path: 'assets/translations',
-      fallbackLocale: const Locale('en'),
+      fallbackLocale: appLocales.first,
       child: const AppRoot(),
     ),
   );

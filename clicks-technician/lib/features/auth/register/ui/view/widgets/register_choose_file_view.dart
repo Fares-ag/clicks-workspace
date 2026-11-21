@@ -1,6 +1,8 @@
+import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/features/auth/register/logic/services/document_photo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -98,6 +100,28 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
     );
   }
 
+  /// Picks one photo, scaled down so a phone photo of several megabytes
+  /// uploads as a few hundred kilobytes, and keeps it only if the server
+  /// will take it.
+  Future<void> _pick(ImageSource source) async {
+    final image = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: DocumentPhoto.maxSide,
+      maxHeight: DocumentPhoto.maxSide,
+      imageQuality: DocumentPhoto.quality,
+    );
+    if (image == null) return;
+    final problem = DocumentPhoto.problem(
+      name: image.name,
+      bytes: await image.length(),
+    );
+    if (problem != null) {
+      AppSnackBars.errorSnackBar(problem);
+      return;
+    }
+    file = image;
+  }
+
   void _showSelectDialog() async {
     await showGeneralDialog(
       context: context,
@@ -124,12 +148,7 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
               children: [
                 InkWell(
                   onTap: () async {
-                    var image = await ImagePicker().pickImage(
-                      source: ImageSource.gallery,
-                    );
-                    if (image != null) {
-                      file = image;
-                    }
+                    await _pick(ImageSource.gallery);
 
                     setState(() {});
 
@@ -154,12 +173,7 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
                 SizedBox(height: 12.h),
                 InkWell(
                   onTap: () async {
-                    var image = await ImagePicker().pickImage(
-                      source: ImageSource.camera,
-                    );
-                    if (image != null) {
-                      file = image;
-                    }
+                    await _pick(ImageSource.camera);
                     setState(() {});
                     if (context.mounted) context.pop();
                   },

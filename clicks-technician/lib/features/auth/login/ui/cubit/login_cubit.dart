@@ -3,7 +3,9 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../../core/api/dio_helper.dart';
 import '../../../../../core/api/end_points/end_points.dart';
+import '../../../../../core/helper/account_errors.dart';
 import '../../../../../core/helper/cache_helper.dart';
+import '../../../../../core/helper/phone_input.dart';
 import '../../../../../core/sos_services/technician_socket_service.dart';
 
 part 'login_state.dart';
@@ -11,28 +13,20 @@ part 'login_state.dart';
 class LoginCubit extends Cubit<LoginState> {
   LoginCubit() : super(LoginInitial());
 
-  Map<String, dynamic> _loginPayload(String identifier, String password) {
+  /// What is sent to sign in. A Qatar number in any shape ("55123456",
+  /// "+974 5512 3456", Arabic digits) goes as +974XXXXXXXX.
+  static Map<String, dynamic> loginPayload(String identifier, String password) {
     final raw = identifier.trim();
     if (raw.contains('@')) {
       return {"email": raw, "password": password};
     }
-    var phone = raw.replaceAll(RegExp(r'[\s-]'), '');
-    final digits = phone.replaceAll(RegExp(r'\D'), '');
-    // 8-digit local Qatar number → +974XXXXXXXX
-    if (RegExp(r'^\d{8}$').hasMatch(digits)) {
-      phone = '+974$digits';
-    } else if (phone.isNotEmpty &&
-        !phone.startsWith('+') &&
-        RegExp(r'^\d+$').hasMatch(phone)) {
-      phone = '+$phone';
-    }
-    return {"phone": phone, "password": password};
+    return {"phone": PhoneInput.e164(raw), "password": password};
   }
 
   void login(String phone, String password) async {
     emit(LoginLoading());
     try {
-      final payload = _loginPayload(phone, password);
+      final payload = loginPayload(phone, password);
       var response = await DioHelper.postData(
         url: EndPoints.login,
         auth: false,
@@ -75,14 +69,18 @@ class LoginCubit extends Cubit<LoginState> {
         TechnicianSocketService().reconnect();
 
         emit(LoginSuccess(applicationStatus));
+      } else if (response.statusCode == 401) {
+        emit(LoginError("Wrong phone number or password."));
       } else {
-        final err = response.data is Map
-            ? response.data["error"]?.toString()
-            : null;
-        emit(LoginError(err ?? "Invalid phone number or password"));
+        // Anything else is not about the password: a deactivated account,
+        // too many tries, or the server being down.
+        emit(LoginError(AccountErrors.fromResponse(
+          response,
+          fallback: "Could not sign in. Try again.",
+        )));
       }
     } catch (e) {
-      emit(LoginError('Cannot reach API. Check API_BASE_URL / network.'));
+      emit(LoginError(AccountErrors.fromException(e)));
     }
   }
 }
