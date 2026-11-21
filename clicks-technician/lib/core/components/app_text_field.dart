@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../helper/phone_input.dart';
 import '../helper/validation_helper.dart';
 import '../theme/colors_manager.dart';
 import '../theme/text_styles.dart';
@@ -292,8 +293,10 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
   _customRegex(AppTextFieldType type, int? max) {
     switch (type) {
       case AppTextFieldType.email:
+        // An address can hold "+", "-", "'" and more, so only spaces are
+        // kept out. Whether it is a real address is the validator's job.
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9@_.]+')),
+          FilteringTextInputFormatter.deny(RegExp(r'\s')),
           LengthLimitingTextInputFormatter(max ?? 250),
         ];
       case AppTextFieldType.password:
@@ -311,20 +314,19 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
           LengthLimitingTextInputFormatter(max ?? 250),
         ];
       case AppTextFieldType.phone:
+        // The formatter runs before the length limit, so a pasted
+        // "+974 5512 3456" is already 8 digits when the limit is applied.
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'^\+?[0-9]*')),
-          LengthLimitingTextInputFormatter(max ?? 12),
+          const PhoneInputFormatter(),
+          LengthLimitingTextInputFormatter(max ?? 15),
         ];
       case AppTextFieldType.name:
+        // Letters of any script (Arabic, accented Latin) with their marks,
+        // plus what real names carry: spaces, hyphens, apostrophes, dots.
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\u0600-\u06FF ]+')),
-          FilteringTextInputFormatter.deny(
-            RegExp(r'[!@#<>?":_`~;[\]\\|=+)(*&^%0-9-]'),
+          FilteringTextInputFormatter.allow(
+            RegExp(r"[\p{L}\p{M} '’.\-]", unicode: true),
           ),
-          FilteringTextInputFormatter.deny(
-            RegExp(r'[!@#<>؟"؛٪:_`~;[\]\\|=+)(*&^%0-9-]'),
-          ),
-          FilteringTextInputFormatter.deny(RegExp(r'[٠١٢٣٤٥٦٧٨٩]')),
           LengthLimitingTextInputFormatter(max ?? 50),
         ];
       case AppTextFieldType.price:
