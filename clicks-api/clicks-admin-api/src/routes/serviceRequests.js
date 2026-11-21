@@ -17,4 +17,11 @@ router.get(
   serviceRequestController.getServiceRequestById
 );
 
+router.post(
+  "/:id/decline",
+  authenticateToken,
+  requireOps,
+  serviceRequestController.declineServiceRequest
+);
+
 module.exports = router;

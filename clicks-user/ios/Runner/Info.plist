@@ -52,6 +52,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Sanad RSA uses the camera so you can add a photo to a service booking.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Sanad RSA opens your photos so you can add one to a service booking.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Clicks uses your location to send a roadside technician to you and to show how far away they are.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

@@ -1,0 +1,145 @@
+/**
+ * Rules for booking a service from the app: which services are on, which can
+ * be asked for "now", and how many bookings one time slot takes. The values
+ * come from the `service_booking` ops setting (App Settings in the admin).
+ */
+const ServiceRequest = require("../models/ServiceRequest");
+const { getServiceBooking } = require("./opsSettings");
+const { findBookableService } = require("../constants/bookableServices");
+const { QATAR_OFFSET_MS } = require("../utils/qatarBusinessHours");
+
+/** A booking that still holds its time slot. */
+const OPEN_STATUSES = ["pending", "assigned"];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function bookingRuleError(message, code, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  err.code = code;
+  return err;
+}
+
+/** Trimmed text no longer than `max`; "" for anything that is not text. */
+function cleanText(raw, max) {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+/**
+ * The service name as the catalogue spells it, or an error the app can show:
+ * SERVICE_NOT_AVAILABLE (unknown, or switched off by an admin) and
+ * SERVICE_SCHEDULE_ONLY (asked for "now" where only a chosen time is offered).
+ */
+async function resolveBookableService(rawType, timing) {
+  const known = findBookableService(rawType);
+  const booking = await getServiceBooking();
+  const rule = known ? booking.services.find((s) => s.type === known.type) : null;
+  if (!rule || !rule.enabled) {
+    throw bookingRuleError(
+      "This service is not available right now",
+      "SERVICE_NOT_AVAILABLE"
+    );
+  }
+  if (timing === "immediate" && !rule.allow_now) {
+    throw bookingRuleError(
+      "This service needs a booked time. Please choose a date and time.",
+      "SERVICE_SCHEDULE_ONLY"
+    );
+  }
+  return known.type;
+}
+
+/** How many open bookings already sit on exactly this time. */
+function countSlot(scheduledFor, { excludeId } = {}) {
+  const filter = { scheduled_for: scheduledFor, status: { $in: OPEN_STATUSES } };
+  if (excludeId) filter._id = { $ne: excludeId };
+  return ServiceRequest.countDocuments(filter);
+}
+
+/**
+ * Refuse a time that is already full (SLOT_FULL). No limit is set until an
+ * admin chooses one. Two bookings arriving in the same instant can both pass;
+ * the limit is a planning aid, not a lock.
+ */
+async function assertSlotAvailable(scheduledFor, options) {
+  const { slot_capacity: capacity } = await getServiceBooking();
+  if (!capacity) return;
+  const taken = await countSlot(scheduledFor, options);
+  if (taken >= capacity) {
+    throw bookingRuleError(
+      "That time is fully booked. Please choose another time.",
+      "SLOT_FULL",
+      409
+    );
+  }
+}
+
+/** A Qatar calendar day ("2026-11-18") as a UTC range, or null if not a date. */
+function qatarDayRange(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ""));
+  if (!m) return null;
+  const startMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - QATAR_OFFSET_MS;
+  if (Number.isNaN(startMs)) return null;
+  return { start: new Date(startMs), end: new Date(startMs + DAY_MS) };
+}
+
+/** The times on one Qatar day that cannot take another booking. */
+async function fullSlotsForDay(day) {
+  const { slot_capacity: capacity } = await getServiceBooking();
+  const range = qatarDayRange(day);
+  if (!capacity || !range) return { capacity, full: [] };
+  const rows = await ServiceRequest.aggregate([
+    {
+      $match: {
+        status: { $in: OPEN_STATUSES },
+        scheduled_for: { $gte: range.start, $lt: range.end },
+      },
+    },
+    { $group: { _id: "$scheduled_for", n: { $sum: 1 } } },
+    { $match: { n: { $gte: capacity } } },
+    { $sort: { _id: 1 } },
+  ]);
+  return { capacity, full: rows.map((r) => new Date(r._id).toISOString()) };
+}
+
+/** "Tue 18 Nov, 10:00 AM" in Qatar time, for messages to the customer. */
+function formatQatarWhen(date, locale = "en-GB") {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: "Asia/Qatar",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(d);
+  } catch (_) {
+    return d.toISOString();
+  }
+}
+
+/**
+ * Customers may attach photos to a booking only when BOOKING_PHOTOS_ENABLED
+ * is "true". Off by default (decision, 19 Nov 2026): production has no file
+ * storage yet, so photos would be kept inside the database and most phone
+ * photos refused for their size. Switch on once storage is configured.
+ */
+function bookingPhotosEnabled() {
+  return String(process.env.BOOKING_PHOTOS_ENABLED || "").trim().toLowerCase() === "true";
+}
+
+module.exports = {
+  OPEN_STATUSES,
+  bookingPhotosEnabled,
+  bookingRuleError,
+  cleanText,
+  resolveBookableService,
+  countSlot,
+  assertSlotAvailable,
+  qatarDayRange,
+  fullSlotsForDay,
+  formatQatarWhen,
+};

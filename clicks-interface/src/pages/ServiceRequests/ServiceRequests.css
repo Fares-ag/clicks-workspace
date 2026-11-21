@@ -1,0 +1,102 @@
+/* Service Requests inbox: where the customer wants us, their note and
+   photos, how long a booking has waited, and the decline dialog. */
+
+.sr-where {
+  gap: 3px;
+  min-width: 0;
+}
+
+.sr-note {
+  font-size: 12px;
+  color: #475467;
+  overflow-wrap: anywhere;
+}
+
+.sr-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary, #981f1f);
+  text-decoration: underline;
+  text-align: start;
+  cursor: pointer;
+  width: fit-content;
+}
+
+.sr-link--danger {
+  color: #b42318;
+}
+
+.sr-waiting {
+  font-size: 12px;
+  color: #475467;
+}
+
+/* Past the time set in App Settings: staff were alerted again. */
+.sr-waiting--late {
+  font-weight: 700;
+  color: #b42318;
+}
+
+.sr-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sr-reason {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 16px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #344054;
+  text-align: start;
+}
+
+.sr-reason textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.sr-reason textarea:focus-visible {
+  outline: 2px solid var(--color-primary, #981f1f);
+  outline-offset: 1px;
+}
+
+.sr-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #b42318;
+}
+
+.sr-photos {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.sr-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.sr-photo-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid #eaecf0;
+}

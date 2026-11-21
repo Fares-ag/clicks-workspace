@@ -273,6 +273,33 @@ const CUSTOMER_EVENTS = {
       body_ar: "تم تحديث حالة طلبك.",
     }),
   },
+  bookingReminder: {
+    type: "booking_reminder",
+    copy: (d) => ({
+      title: "Booking reminder",
+      body: d.when
+        ? `Your ${d.service_type || "service"} is booked for ${d.when}.`
+        : `Your ${d.service_type || "service"} booking is coming up.`,
+      title_ar: "تذكير بالحجز",
+      body_ar: d.when_ar ? `موعد خدمتك: ${d.when_ar}.` : "موعد خدمتك يقترب.",
+    }),
+  },
+  bookingDeclined: {
+    type: "booking_declined",
+    copy: (d) => {
+      const reason = clip(d.reason, 160);
+      return {
+        title: "Booking not accepted",
+        body: reason
+          ? `We couldn't take your ${d.service_type || "service"} booking: ${reason}`
+          : `We couldn't take your ${d.service_type || "service"} booking. You can book another time or contact us.`,
+        title_ar: "تعذّر قبول الحجز",
+        body_ar: reason
+          ? `لم نتمكن من قبول حجزك: ${reason}`
+          : "لم نتمكن من قبول حجزك. يمكنك الحجز في وقت آخر أو التواصل معنا.",
+      };
+    },
+  },
 };
 
 /** Realtime-only: socket room, no inbox row, no push. */

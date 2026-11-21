@@ -8,14 +8,25 @@
  *                      and receive codes on: { mode: "list", codes } or { mode: "all" }
  *   service_areas  <- OpsSetting "service_areas"  || Qatar
  *                      where customers may request SOS / book services
+ *   service_booking <- OpsSetting "service_booking" || defaults
+ *                      which services can be booked, which of them can be
+ *                      asked for "now", how many bookings one time slot takes,
+ *                      and when reminders / unanswered alerts go out
  *
  * Reads are cached briefly; the escalation sweeper runs every 30 seconds and
  * every customer session asks for the support number.
  */
 const OpsSetting = require("../models/OpsSetting");
 const { isKnownDialCode, SERVICE_AREA_PRESETS } = require("../utils/countries");
+const { BOOKABLE_SERVICES, findBookableService } = require("../constants/bookableServices");
 
-const OPS_SETTING_KEYS = ["oncall_phones", "support_phone", "phone_countries", "service_areas"];
+const OPS_SETTING_KEYS = [
+  "oncall_phones",
+  "support_phone",
+  "phone_countries",
+  "service_areas",
+  "service_booking",
+];
 const MAX_SERVICE_AREAS = 50;
 const E164 = /^\+[1-9]\d{7,14}$/;
 const CACHE_MS = 15_000;
@@ -162,6 +173,71 @@ function validateServiceAreas(raw) {
   return { ok: true, value: out };
 }
 
+/**
+ * Booking rules before an admin changes anything: every service on, "now"
+ * as the catalogue says, no limit per time slot, a reminder an hour ahead
+ * and a staff alert when a booking has waited ten minutes.
+ */
+const BOOKING_NUMBER_RULES = {
+  slot_capacity: { fallback: 0, max: 50 }, // bookings per time slot; 0 = no limit
+  unanswered_minutes: { fallback: 10, max: 240 }, // 0 = never alert
+  reminder_minutes: { fallback: 60, max: 1440 }, // 0 = no reminder
+};
+
+function defaultServiceBooking() {
+  const out = {
+    services: BOOKABLE_SERVICES.map((s) => ({
+      type: s.type,
+      enabled: true,
+      allow_now: s.allow_now,
+    })),
+  };
+  for (const [key, rule] of Object.entries(BOOKING_NUMBER_RULES)) out[key] = rule.fallback;
+  return out;
+}
+
+/**
+ * @returns {{ok: true, value: object|null} | {ok: false, error: string}}
+ *   value null = clear the admin setting (back to the defaults). Services the
+ *   admin did not mention keep their defaults, so the stored value always
+ *   lists every bookable service.
+ */
+function validateServiceBooking(raw) {
+  if (raw == null) return { ok: true, value: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "service_booking must be an object" };
+  }
+  const value = defaultServiceBooking();
+
+  if (raw.services != null) {
+    if (!Array.isArray(raw.services)) {
+      return { ok: false, error: "service_booking.services must be a list" };
+    }
+    for (const row of raw.services) {
+      const known = findBookableService(row?.type);
+      if (!known) {
+        return { ok: false, error: `Not a bookable service: ${row?.type}` };
+      }
+      const target = value.services.find((s) => s.type === known.type);
+      if (row.enabled != null) target.enabled = row.enabled === true;
+      if (row.allow_now != null) target.allow_now = row.allow_now === true;
+    }
+    if (!value.services.some((s) => s.enabled)) {
+      return { ok: false, error: "At least one service must stay on" };
+    }
+  }
+
+  for (const [key, rule] of Object.entries(BOOKING_NUMBER_RULES)) {
+    if (raw[key] == null || raw[key] === "") continue;
+    const n = Number(raw[key]);
+    if (!Number.isInteger(n) || n < 0 || n > rule.max) {
+      return { ok: false, error: `${key} must be a whole number from 0 to ${rule.max}` };
+    }
+    value[key] = n;
+  }
+  return { ok: true, value };
+}
+
 async function loadStoredValues() {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.values;
   const rows = await OpsSetting.find({ key: { $in: OPS_SETTING_KEYS } }).lean();
@@ -227,7 +303,20 @@ async function getEffectiveOpsSettings() {
       ? { value: storedAreas.value, source: "admin" }
       : { value: defaultServiceAreas(), source: "default" };
 
+  const storedBooking = stored.service_booking
+    ? validateServiceBooking(stored.service_booking.value)
+    : null;
+  const booking =
+    storedBooking?.ok && storedBooking.value
+      ? { value: storedBooking.value, source: "admin" }
+      : { value: defaultServiceBooking(), source: "default" };
+
   return {
+    service_booking: {
+      ...booking,
+      updated_at: stored.service_booking?.updatedAt || null,
+      updated_by: stored.service_booking?.updatedBy || null,
+    },
     phone_countries: {
       ...phonePolicy,
       updated_at: stored.phone_countries?.updatedAt || null,
@@ -269,8 +358,19 @@ async function getServiceAreas() {
   return (await getEffectiveOpsSettings()).service_areas.value;
 }
 
+/**
+ * @returns {Promise<{services: Array<{type, enabled, allow_now}>,
+ *   slot_capacity: number, unanswered_minutes: number, reminder_minutes: number}>}
+ */
+async function getServiceBooking() {
+  return (await getEffectiveOpsSettings()).service_booking.value;
+}
+
 module.exports = {
   OPS_SETTING_KEYS,
+  defaultServiceBooking,
+  validateServiceBooking,
+  getServiceBooking,
   envPhonePolicy,
   validatePhoneCountries,
   defaultServiceAreas,

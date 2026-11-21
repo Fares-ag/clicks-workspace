@@ -314,7 +314,7 @@ describe("dedupe (scenario 53)", () => {
     const otherService = await request(techApp)
       .post("/api/service-requests")
       .set(bearer(customerToken(customer._id)))
-      .send({ ...payload, service_type: "car_wash_full" });
+      .send({ ...payload, service_type: "Car Wash - Full" });
     expect(otherService.body.duplicate).not.toBe(true);
     expect(otherService.body.service_request?.id).not.toBe(first.body.service_request.id);
 
