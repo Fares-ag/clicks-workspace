@@ -33,7 +33,9 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _route() async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    // Leaving has to wait for the first frame (a route cannot be pushed while
+    // this one is still being built), and for nothing longer than that.
+    await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
 
     final token = CacheHelper.getAuthToken();

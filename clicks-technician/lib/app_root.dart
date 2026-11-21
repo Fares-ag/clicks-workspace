@@ -9,6 +9,11 @@ import 'core/routing/routes.dart';
 import 'core/theme/colors_manager.dart';
 import 'core/theme/text_styles.dart';
 
+/// Every screen is written in English, so the app runs in English, left to
+/// right, whatever the phone language is. With Arabic in this list an Arabic
+/// phone got a right-to-left layout under English text and Arabic dates.
+const List<Locale> appLocales = [Locale('en')];
+
 class AppRoot extends StatelessWidget {
   const AppRoot({super.key});
 
