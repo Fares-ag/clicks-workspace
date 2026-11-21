@@ -5,11 +5,14 @@ import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
+import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/complete_job_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/collect_payment_sheet.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
 import 'package:flutter/material.dart';
@@ -55,7 +58,23 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
       DraggableScrollableController();
   String? _lastStatus;
 
+  /// A price typed but not saved yet; Start Job and Collect Payment save it.
+  final PriceDraftController _priceDraft = PriceDraftController();
+
   HomeCubit get cubit => widget.cubit;
+
+  bool get _canEditPrice {
+    final status = cubit.jobStatus;
+    final paid = cubit.activeJob?['payment_status']?.toString() == 'paid';
+    return (status == 'arrived' || status == 'in_progress') && !paid;
+  }
+
+  Future<String?> _savePrice(double price) async {
+    final ok = await cubit.updateJobDetails({'price': price});
+    if (ok) return null;
+    return cubit.lastActionError ??
+        'Could not update the price. Check your connection and try again.';
+  }
 
   @override
   void initState() {
@@ -278,9 +297,19 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                       ),
                     ],
                     SizedBox(height: 16.h),
-                    _PriceHeader(cubit: cubit),
+                    JobPriceField(
+                      // One box per job: a draft never carries to another job.
+                      key: ValueKey('price-${cubit.jobId}'),
+                      savedPrice: cubit.jobPrice,
+                      canEdit: _canEditPrice,
+                      draft: _priceDraft,
+                      onSave: _savePrice,
+                      onNotice: (message, {required isError}) => isError
+                          ? AppSnackBars.errorSnackBar(message)
+                          : AppSnackBars.successSnackBar(message),
+                    ),
                     SizedBox(height: 14.h),
-                    _Actions(cubit: cubit),
+                    _Actions(cubit: cubit, priceDraft: _priceDraft),
                     SizedBox(height: 10.h),
                     _HoldRequestPanel(cubit: cubit),
                     if (compactEnRoute) ...[
@@ -314,171 +343,6 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _PriceHeader extends StatefulWidget {
-  const _PriceHeader({required this.cubit});
-
-  final HomeCubit cubit;
-
-  @override
-  State<_PriceHeader> createState() => _PriceHeaderState();
-}
-
-class _PriceHeaderState extends State<_PriceHeader> {
-  late TextEditingController _priceCtrl;
-  bool _saving = false;
-
-  bool get _canEdit {
-    final status = widget.cubit.jobStatus;
-    final paid =
-        widget.cubit.activeJob?['payment_status']?.toString() == 'paid';
-    return (status == 'arrived' || status == 'in_progress') && !paid;
-  }
-
-  String _priceText(double? value) {
-    if (value == null) return '';
-    return value == value.roundToDouble()
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(2);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _priceCtrl = TextEditingController(text: _priceText(widget.cubit.jobPrice));
-  }
-
-  @override
-  void didUpdateWidget(covariant _PriceHeader oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final next = _priceText(widget.cubit.jobPrice);
-    if (!_saving && next != _priceCtrl.text) {
-      _priceCtrl.text = next;
-    }
-  }
-
-  @override
-  void dispose() {
-    _priceCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _savePrice() async {
-    if (!_canEdit || _saving) return;
-    final parsed = double.tryParse(_priceCtrl.text.trim());
-    if (parsed == null || parsed < 0) {
-      AppSnackBars.errorSnackBar('Enter a valid price');
-      return;
-    }
-    setState(() => _saving = true);
-    final ok = await widget.cubit.updateJobDetails({'price': parsed});
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (!ok) {
-      AppSnackBars.errorSnackBar('Could not update price');
-      return;
-    }
-    AppSnackBars.successSnackBar('Price updated');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final price = widget.cubit.jobPrice;
-    if (price == null && !_canEdit) return const SizedBox.shrink();
-
-    final priceStyle = TextStyles.font16RegularBlack.copyWith(
-      fontSize: 32.sp,
-      fontWeight: FontWeight.w800,
-      color: ColorsManager.mainColor,
-      height: 1.1,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Price',
-          style: TextStyles.font12RegularGrey.copyWith(
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF667085),
-          ),
-        ),
-        SizedBox(height: 6.h),
-        if (_canEdit)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _priceCtrl,
-                  enabled: !_saving,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _savePrice(),
-                  style: priceStyle.copyWith(color: const Color(0xFF101828)),
-                  decoration: InputDecoration(
-                    prefixText: 'QAR ',
-                    prefixStyle: priceStyle.copyWith(
-                      color: ColorsManager.mainColor,
-                    ),
-                    isDense: true,
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-                    filled: true,
-                    fillColor: const Color(0xFFF9FAFB),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: const BorderSide(color: Color(0xFFD0D5DD)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: const BorderSide(color: Color(0xFFD0D5DD)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: BorderSide(color: ColorsManager.mainColor),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 8.w),
-              TextButton(
-                onPressed: _saving ? null : _savePrice,
-                child: _saving
-                    ? SizedBox(
-                        width: 18.w,
-                        height: 18.w,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: ColorsManager.mainColor,
-                        ),
-                      )
-                    : Text(
-                        'Save',
-                        style: TextStyles.font14RegularGrey.copyWith(
-                          color: ColorsManager.mainColor,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-              ),
-            ],
-          )
-        else if (price != null)
-          Text('QAR ${_priceText(price)}', style: priceStyle),
-        if (_canEdit) ...[
-          SizedBox(height: 4.h),
-          Text(
-            'Adjust before collecting payment',
-            style: TextStyles.font12RegularGrey.copyWith(
-              color: const Color(0xFF98A2B3),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
@@ -1094,8 +958,9 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _Actions extends StatelessWidget {
-  const _Actions({required this.cubit});
+  const _Actions({required this.cubit, required this.priceDraft});
   final HomeCubit cubit;
+  final PriceDraftController priceDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -1155,6 +1020,8 @@ class _Actions extends StatelessWidget {
               onPressed: cubit.isLoadingAction || !near
                   ? null
                   : () async {
+                      // A typed price is saved first, never dropped.
+                      if (!await priceDraft.flush()) return;
                       await cubit.startJob();
                       if (!context.mounted) return;
                       if (cubit.lastActionError != null) {
@@ -1176,8 +1043,14 @@ class _Actions extends StatelessWidget {
         if (!paid) {
           return AppButton(
             isLoading: cubit.isLoadingAction,
-            onPressed:
-                cubit.isLoadingAction ? null : () => _showPayment(context),
+            onPressed: cubit.isLoadingAction
+                ? null
+                : () async {
+                    // Collect what is on screen: save a typed price first.
+                    if (!await priceDraft.flush()) return;
+                    if (!context.mounted) return;
+                    _showPayment(context);
+                  },
             label: 'Collect Payment',
             margin: 0,
             width: double.infinity,
@@ -1238,113 +1111,14 @@ class _Actions extends StatelessWidget {
     // job.price alone drops the distance / night / repairs fees, but the receipt
     // the server issues on confirmPayment uses the computed total — collect that
     // same number. fetchJobTotal falls back to job.price if the call fails.
-    final totalFuture = cubit.fetchJobTotal();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
+    showCollectPaymentSheet(
+      context,
+      total: cubit.fetchJobTotal(),
+      onConfirm: (method, {required cancelCard}) => cubit.confirmPayment(
+        paymentMethod: method,
+        cancelCard: cancelCard,
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.all(16.w),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Collect your Payment',
-                  style: TextStyles.font16RegularBlack
-                      .copyWith(fontWeight: FontWeight.bold),
-                ),
-                FutureBuilder<double?>(
-                  future: totalFuture,
-                  builder: (_, snap) {
-                    if (snap.connectionState != ConnectionState.done) {
-                      return Padding(
-                        padding: EdgeInsets.symmetric(vertical: 20.h),
-                        child: const Center(
-                          child: SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      );
-                    }
-                    final total = snap.data;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (total != null) ...[
-                          SizedBox(height: 12.h),
-                          Text(
-                            'Amount',
-                            style: TextStyles.font12RegularGrey.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF667085),
-                            ),
-                          ),
-                          SizedBox(height: 4.h),
-                          Text(
-                            '${total.toStringAsFixed(2)} QAR',
-                            style: TextStyles.font16RegularBlack.copyWith(
-                              fontSize: 28.sp,
-                              fontWeight: FontWeight.w800,
-                              color: ColorsManager.mainColor,
-                            ),
-                          ),
-                        ],
-                        SizedBox(height: 12.h),
-                        ...const [
-                          ('cash', 'Cash'),
-                          ('card', 'Card'),
-                          ('wallet', 'Wallet'),
-                          ('fawran', 'Fawran'),
-                        ].map(
-                          (method) => ListTile(
-                            leading: Icon(
-                              method.$1 == 'cash'
-                                  ? Icons.payments_outlined
-                                  : Icons.credit_card,
-                            ),
-                            title: Text(method.$2),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              cubit.confirmPayment(paymentMethod: method.$1);
-                            },
-                          ),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.sync),
-                          title: const Text('Re-check card payment'),
-                          subtitle: const Text('Customer paid by card in the app'),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            cubit.recheckCardPayment();
-                          },
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.credit_card_off_outlined),
-                          title: const Text('Cancel card payment, take cash'),
-                          subtitle: const Text('Checks SkipCash first'),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            cubit.confirmPayment(cancelCard: true);
-                          },
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      onRecheck: cubit.recheckCardPayment,
     );
   }
-
 }

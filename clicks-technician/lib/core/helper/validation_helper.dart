@@ -33,6 +33,12 @@ class ValidationHelper {
   ///
   /// \param password The password string to validate.
   /// \return `true` if the password is valid, `false` otherwise.
+  /// Sign-in only asks that something was typed. The strength rule below is
+  /// for choosing a new password; the server decides whether this one is right.
+  static String? signInPassword(String? value) {
+    return (value == null || value.isEmpty) ? 'Please enter Password' : null;
+  }
+
   static bool isPassword(String password) {
     return RegExp(
       r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*])[a-zA-Z\d!@#$%^&*]{8,}$",

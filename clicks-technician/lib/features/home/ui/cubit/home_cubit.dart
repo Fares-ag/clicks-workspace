@@ -1064,6 +1064,7 @@ class HomeCubit extends Cubit<HomeState> {
   Future<bool> updateJobDetails(Map<String, dynamic> fields) async {
     final id = jobId;
     if (id == null) return false;
+    lastActionError = null;
     isLoadingAction = true;
     _emitLoaded();
     try {
@@ -1087,6 +1088,9 @@ class HomeCubit extends Cubit<HomeState> {
         _emitLoaded();
         return true;
       }
+      // Keep the server's reason (price locked by a card payment, already
+      // paid, over the limit) so the screen can say why nothing was saved.
+      lastActionError = DioHelper.errorMessage(res);
     } catch (_) {}
     isLoadingAction = false;
     _emitLoaded();

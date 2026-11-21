@@ -2,6 +2,7 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/helper/validation_helper.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
@@ -118,6 +119,11 @@ class LoginScreen extends StatelessWidget {
             type: AppTextFieldType.password,
             backgroundColor: Colors.white,
             isObscureText: true,
+            // The strength rule is for choosing a new password. Applied here
+            // it refused accounts whose existing password does not meet it,
+            // before the request ever reached the server.
+            isDefaultValidation: false,
+            validator: ValidationHelper.signInPassword,
           ),
         ],
       ),
