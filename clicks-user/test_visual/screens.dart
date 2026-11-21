@@ -10,7 +10,10 @@ import 'package:clicks_user/features/activity/activity_details_screen.dart';
 import 'package:clicks_user/features/activity/activity_screen.dart';
 import 'package:clicks_user/features/activity/cubit/activity_cubit.dart';
 import 'package:clicks_user/features/activity/models/activity_repos.dart';
+import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/features/home/home_screen.dart';
+import 'package:clicks_user/features/inspection/free_inspection_api.dart';
+import 'package:clicks_user/features/inspection/free_inspection_sheet.dart';
 import 'package:clicks_user/features/home/rating_bottom_sheet.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
@@ -179,6 +182,30 @@ List<NotificationModel> _notifications() => [
         }),
     ];
 
+DateTime _inspectionTime({int days = 3, int hour = 10}) {
+  final day = DateTime.now().add(Duration(days: days));
+  return DateTime(day.year, day.month, day.day, hour);
+}
+
+/// The free inspection as the server sends it on the Home session.
+Map<String, dynamic> _inspection({
+  String status = 'proposed',
+  DateTime? requested,
+}) =>
+    {
+      'id': 'insp1',
+      'status': status,
+      'service_type': 'Free Inspection',
+      'proposed_for': _inspectionTime().toUtc().toIso8601String(),
+      'time_passed': false,
+      'note': _ar
+          ? 'نفحص البطارية والإطارات والفرامل والسوائل. نحو 30 دقيقة.'
+          : 'We check the battery, tyres, brakes and fluids. About 30 minutes.',
+      'vehicle': {'id': 'car1', 'make': 'Audi', 'model': 'A6', 'plate': '129874'},
+      'requested_for': requested?.toUtc().toIso8601String(),
+      'requested_note': '',
+    };
+
 /// Where a sample booking should happen.
 BookingPlace _place({bool pinned = false}) => BookingPlace(
       latitude: 25.2769,
@@ -251,6 +278,48 @@ final List<ShotScreen> screens = [
     ),
   ),
   ShotScreen('home', (_) => const MainScreen()),
+  // The free inspection our team offered, waiting on Home for an answer.
+  ShotScreen(
+    'home_free_inspection',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SessionSync.instance.pushForTest({'free_inspection': _inspection()});
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // The customer asked for another time and is waiting for the team.
+  ShotScreen(
+    'home_free_inspection_requested',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SessionSync.instance.pushForTest({
+        'free_inspection': _inspection(
+          status: 'time_requested',
+          requested: _inspectionTime(days: 4, hour: 17),
+        ),
+      });
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // Confirming it: the time, a note from the team, the place and the car.
+  ShotScreen(
+    'sheet_free_inspection',
+    (_) => const MainScreen(),
+    after: (tester) async {
+      final context = tester.element(find.byType(HomeScreen));
+      // ignore: unawaited_futures
+      openFreeInspectionSheet(
+        context,
+        FreeInspectionOffer.fromJson(_inspection())!,
+        initialPlace: _place(),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await _seedCars(tester, HomeScreen);
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
   ShotScreen('activity', (_) => const MainScreen(), after: _tab(1)),
   ShotScreen('services', (_) => const MainScreen(), after: _tab(2)),
   // A member: covered services say so on their tile.

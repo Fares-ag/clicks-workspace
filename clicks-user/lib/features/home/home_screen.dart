@@ -26,6 +26,7 @@ import 'confirm_location_sheet.dart';
 import 'garage_job_card.dart';
 import 'home_session_cards.dart';
 import 'upcoming_booking_card.dart';
+import '../inspection/free_inspection_card.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -874,6 +875,9 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
           HeldJobCard(session: _session, onReturn: _load),
           UnpaidJobCard(session: _session, onReturn: _load),
           ActiveServiceRequestCard(session: _session, onReturn: _load),
+          // The free inspection our team offered: confirm the time here, or
+          // ask for another one.
+          FreeInspectionCard(session: _session, onReturn: _load),
           // A booking outside its active window lives here instead of
           // trapping the customer on the waiting screen (scenario 55).
           UpcomingBookingCard(session: _session),

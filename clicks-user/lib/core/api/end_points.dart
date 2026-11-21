@@ -55,6 +55,11 @@ class EndPoints {
       "/api/service-requests/$id/reschedule";
   static String serviceRequestPhotos(String id) =>
       "/api/service-requests/$id/photos";
+  // The free inspection staff offer a customer they brought into the app
+  static const String freeInspection = "/api/free-inspection";
+  static const String freeInspectionConfirm = "/api/free-inspection/confirm";
+  static const String freeInspectionRequestTime =
+      "/api/free-inspection/request-time";
   static String cancelJobByCustomer(String id) =>
       "/api/jobs/$id/cancel-customer";
 

@@ -461,7 +461,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
         SizedBox(height: 18.h),
         _label('services.where'.tr()),
         SizedBox(height: 8.h),
-        _PlaceCard(place: _place, locating: _locating, onTap: _choosePlace),
+        BookingPlaceCard(place: _place, locating: _locating, onTap: _choosePlace),
         SizedBox(height: 8.h),
         _field(
           controller: _addressDetails,
@@ -520,7 +520,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
                       .map(
                         (car) => Padding(
                           padding: EdgeInsets.only(bottom: 8.h),
-                          child: _VehicleTile(
+                          child: BookingVehicleTile(
                             vehicle: car,
                             selected: selected?.sId == car.sId,
                             onTap:
@@ -649,12 +649,13 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
 }
 
 /// Where the technician will come, with a way to change it.
-class _PlaceCard extends StatelessWidget {
+class BookingPlaceCard extends StatelessWidget {
   final BookingPlace? place;
   final bool locating;
   final VoidCallback onTap;
 
-  const _PlaceCard({
+  const BookingPlaceCard({
+    super.key,
     required this.place,
     required this.locating,
     required this.onTap,
@@ -847,12 +848,13 @@ class _PhotoRow extends StatelessWidget {
   }
 }
 
-class _VehicleTile extends StatelessWidget {
+class BookingVehicleTile extends StatelessWidget {
   final CarResponseModel vehicle;
   final bool selected;
   final VoidCallback onTap;
 
-  const _VehicleTile({
+  const BookingVehicleTile({
+    super.key,
     required this.vehicle,
     required this.selected,
     required this.onTap,

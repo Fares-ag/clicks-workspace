@@ -235,6 +235,7 @@
     "back_to_home": "Back to Home"
   },
   "services": {
+    "free_inspection": "Free Inspection",
     "title": "Services",
     "heading": "Choose a service",
     "description": "Select what you need, then confirm the vehicle so our team can arrange assistance.",
@@ -688,7 +689,31 @@
     "confirmed": "Confirmed",
     "on_hold": "On hold"
   },
+  "inspection": {
+    "card_title": "Your free inspection",
+    "when_and_car": "{when} · {car}",
+    "confirm": "Confirm",
+    "ask_other_time": "Ask for another time",
+    "passed_body": "The time we offered has passed. Tell us when suits you.",
+    "requested_title": "Free inspection: new time requested",
+    "requested_body": "You asked for {when}. We will confirm it shortly.",
+    "requested_body_plain": "We received your preferred time and will confirm it shortly.",
+    "change_time": "Change the time I asked for",
+    "sheet_title": "Your free inspection",
+    "sheet_intro": "A free check of your car, at the place you choose. Confirm the time below, or tell us when suits you better.",
+    "when_label": "Date and time",
+    "passed_hint": "This time has passed. Ask for another time and we will come back to you.",
+    "note_label": "Note from our team",
+    "which_car": "Which car?",
+    "confirm_time": "Confirm this time",
+    "confirmed_toast": "Your free inspection is booked.",
+    "requested_toast": "Thank you. We will confirm your new time shortly.",
+    "failed": "We couldn't send that right now. Please try again or call us."
+  },
   "errors": {
+    "INSPECTION_NOT_PENDING": "This offer is no longer open.",
+    "INSPECTION_NOT_FOUND": "This offer is no longer open.",
+    "INSPECTION_TIME_PASSED": "That time has passed. Please ask for another time.",
     "generic": "Something went wrong. Please try again.",
     "network": "No connection. Check your internet and try again.",
     "server_unavailable": "Our service is busy right now. Please try again in a moment.",
