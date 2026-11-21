@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
+import 'package:clicks_technician/features/status/ui/view/widgets/status_sign_out_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -19,15 +20,16 @@ class RejectedStatusWidget extends StatelessWidget {
         ? cubit.rejectionReason
         : 'Application rejected';
 
+    // As tall as its content, so a reason of several lines is shown whole.
     return Container(
-      height: 370.h,
       width: MediaQuery.sizeOf(context).width,
       margin: EdgeInsets.only(left: 16.w, right: 16.w, top: 70.h),
       padding: EdgeInsets.all(24),
       decoration: BoxDecoration(color: Colors.white),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 7.h,
         children: [
           Text(
             "Your Application",
@@ -98,20 +100,27 @@ class RejectedStatusWidget extends StatelessWidget {
           ),
           Divider(),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text("Reason", style: TextStyles.font16RegularBlack),
+              SizedBox(width: 12.w),
               Expanded(
                 child: Text(
                   reason,
                   style: TextStyles.font16RegularBlack,
                   textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
                 ),
               ),
             ],
           ),
+          Divider(),
+          // The app shows no support number anywhere, so none is given here.
+          Text(
+            "Please contact Sanad RSA support about your application.",
+            style: TextStyles.font14Regular.copyWith(color: Color(0xff494949)),
+          ),
+          StatusSignOutButton(),
         ],
       ),
     );

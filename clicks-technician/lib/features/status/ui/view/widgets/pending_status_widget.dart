@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
+import 'package:clicks_technician/features/status/ui/view/widgets/status_sign_out_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -16,15 +17,17 @@ class PendingStatusWidget extends StatelessWidget {
     final phone = cubit.displayPhone.isNotEmpty ? cubit.displayPhone : '—';
     final email = cubit.displayEmail.isNotEmpty ? cubit.displayEmail : '—';
 
+    // As tall as its content: the card now ends with a line of text and a
+    // button, which a fixed height would cut off on a small phone.
     return Container(
-      height: 300.h,
       width: MediaQuery.sizeOf(context).width,
       margin: EdgeInsets.only(left: 16.w, right: 16.w, top: 70.h),
       padding: EdgeInsets.all(24),
       decoration: BoxDecoration(color: Colors.white),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 9.h,
         children: [
           Text(
             "Your Application",
@@ -83,6 +86,18 @@ class PendingStatusWidget extends StatelessWidget {
             ],
           ),
           Divider(),
+          // What happens next, or why the status could not be checked.
+          Text(
+            cubit.checkProblem ??
+                "We are reviewing your application. This screen updates by itself.",
+            style: TextStyles.font14Regular.copyWith(
+              color:
+                  cubit.checkProblem == null
+                      ? Color(0xff494949)
+                      : Color(0xFFD92D20),
+            ),
+          ),
+          StatusSignOutButton(),
         ],
       ),
     );

@@ -48,13 +48,15 @@ class StatusScreen extends StatelessWidget {
               context.read<StatusCubit>().goHomeIfApproved(context);
             },
             builder: (context, state) {
+              // Pending and Rejected scroll: a long rejection reason, or a
+              // small phone, can make the card taller than the screen.
               switch (context.read<StatusCubit>().currentStatus) {
                 case StatusType.pending:
-                  return PendingStatusWidget();
+                  return SingleChildScrollView(child: PendingStatusWidget());
                 case StatusType.approved:
                   return ApprovedStatusWidget();
                 case StatusType.rejected:
-                  return RejectedStatusWidget();
+                  return SingleChildScrollView(child: RejectedStatusWidget());
               }
             },
           ),
