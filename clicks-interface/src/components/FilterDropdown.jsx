@@ -17,7 +17,8 @@ function FilterDropdown({ open, onClose, onApply, anchorEl }) {
     { value: "Super Admin", label: "Super Admin" },
     { value: "Job Dispatcher", label: "Job Dispatcher" },
     { value: "Coordinator", label: "Coordinator" },
-    { value: "Call Center Agent", label: "Call Center Agent" }
+    { value: "Call Center Agent", label: "Call Center Agent" },
+    { value: "Mobile Support Specialist", label: "Mobile Support Specialist" }
   ];
 
   const handleApply = () => {

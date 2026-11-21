@@ -55,6 +55,7 @@ module.exports = {
   AccountDeletionRequest: require("./AccountDeletionRequest"),
   OutboxEvent: require("./OutboxEvent"),
   AdminAuditLog: require("./AdminAuditLog"),
+  CustomerOnboarding: require("./CustomerOnboarding"),
   IssueAlias: require("./IssueAlias"),
   TechnicianActivityLog: require("./TechnicianActivityLog"),
   PlatformStats: require("./PlatformStats"),

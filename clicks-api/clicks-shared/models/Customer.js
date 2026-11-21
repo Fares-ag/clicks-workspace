@@ -26,6 +26,13 @@ const CustomerSchema = new mongoose.Schema(
     // Bumped on password reset/change, "log out everywhere" and deletion.
     // Every customer JWT carries it as `tv`; a mismatch is a revoked token.
     token_version: { type: Number, default: 0 },
+    // "staff": made by a Mobile Support Specialist for an existing customer
+    // (see utils/staffAccount.js). Until claimed_at is set the owner has not
+    // taken it over: the password is a random value nobody knows and the
+    // app's sign-up is allowed to claim the number.
+    account_origin: { type: String, enum: ["app", "staff"], default: "app" },
+    claimed_at: { type: Date, default: null },
+    created_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     // Self-service deletion. Without these in the schema strict mode dropped
     // them, so the restore / anonymise paths could never run.
     deleted_at: { type: Date, default: null, index: true },

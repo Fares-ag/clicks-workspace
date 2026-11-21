@@ -180,7 +180,7 @@ Work order: assignment, status machine, payment, rating, B2B cut, partner attrib
 
 | Field | Values |
 | --- | --- |
-| Admin.role | `Admin`, `Super Admin`, `Job Dispatcher`, `Coordinator`, `Call Center Agent` |
+| Admin.role | `Admin`, `Super Admin`, `Job Dispatcher`, `Coordinator`, `Call Center Agent`, `Mobile Support Specialist` |
 | Customer.status | `Active`, `Inactive` |
 | expertise / jobType (create) | `Towing`, `Jump start`, `Flat tire`, `Lockout`, `Fuel delivery`, `Battery replacement`, `Accident assistance` |
 | expertise / jobType (legacy) | `Tires`, `Engines`, `Gearbox` (+ job-only: `keyless_car_opening`, `tire_change`) |

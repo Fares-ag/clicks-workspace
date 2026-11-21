@@ -11,6 +11,12 @@ export const OPS_ROLES = [
   "Call Center Agent",
 ];
 
+/** Onboards existing customers into the app and answers support tickets. */
+export const SUPPORT_SPECIALIST_ROLE = "Mobile Support Specialist";
+
+/** The specialist's own workspace: nothing from dispatch, finance or settings. */
+export const SUPPORT_SPECIALIST_PREFIXES = ["/onboarding", "/support-tickets"];
+
 /** Route prefixes restricted to full admins only. */
 export const FULL_ADMIN_ONLY_PREFIXES = [
   "/admin-management",
@@ -58,13 +64,25 @@ export function isOpsRole(role) {
   return OPS_ROLES.includes(role);
 }
 
+export function isSupportSpecialist(role) {
+  return normalizeRole(role) === SUPPORT_SPECIALIST_ROLE;
+}
+
+/** Where a signed-in person lands, and where a refused page sends them. */
+export function homePathForRole(role) {
+  return isSupportSpecialist(role) ? "/onboarding" : "/dashboard";
+}
+
 export function canAccessPath(role, pathname = "") {
   const normalizedRole = normalizeRole(role);
   if (!normalizedRole) return false;
   if (isFullAdmin(normalizedRole)) return true;
-  if (!isOpsRole(normalizedRole)) return false;
 
   const path = pathname.split("?")[0];
+  if (isSupportSpecialist(normalizedRole)) {
+    return SUPPORT_SPECIALIST_PREFIXES.some((prefix) => path.startsWith(prefix));
+  }
+  if (!isOpsRole(normalizedRole)) return false;
 
   if (FULL_ADMIN_ONLY_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return false;
@@ -85,5 +103,7 @@ export function useAdminRole() {
     role,
     isFullAdmin: isFullAdmin(role),
     isOps: isOpsRole(role),
+    isSupportSpecialist: isSupportSpecialist(role),
+    homePath: homePathForRole(role),
   };
 }

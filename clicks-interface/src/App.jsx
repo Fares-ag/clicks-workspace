@@ -70,6 +70,9 @@ const Leads = lazyPage(() => import("./pages/LeadManagement/Leads.jsx"));
 const AddNewLead = lazyPage(() => import("./pages/LeadManagement/AddNewLead.jsx"));
 const LeadDetails = lazyPage(() => import("./pages/LeadManagement/LeadDetails.jsx"));
 const ConvertLead = lazyPage(() => import("./pages/LeadManagement/ConvertLead.jsx"));
+const Onboarding = lazyPage(() => import("./pages/Onboarding/Onboarding.jsx"));
+const AddOnboardingCustomer = lazyPage(() => import("./pages/Onboarding/AddOnboardingCustomer.jsx"));
+const OnboardingDetails = lazyPage(() => import("./pages/Onboarding/OnboardingDetails.jsx"));
 
 const PrivacyPolicyPage = lazyPage(() => import("./pages/PrivacyPolicyPage.jsx"));
 const TermsAndConditionsPage = lazyPage(() => import("./pages/TermsAndConditionsPage.jsx"));
@@ -139,6 +142,9 @@ function App() {
         <Route path="/leads/:id/edit" element={<AddNewLead />} />
         <Route path="/leads/:id/convert" element={<ConvertLead />} />
         <Route path="/leads/:id" element={<LeadDetails />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/onboarding/new" element={<AddOnboardingCustomer />} />
+        <Route path="/onboarding/:id" element={<OnboardingDetails />} />
         <Route path="/sos" element={<SOSInbox />} />
         <Route path="/service-requests" element={<ServiceRequestsInbox />} />
         <Route path="/technician-logs" element={<TechnicianLogs />} />
