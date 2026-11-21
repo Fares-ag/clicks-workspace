@@ -39,8 +39,10 @@ const {
   isUnclaimedStaffAccount,
 } = require("../../../clicks-shared/utils/staffAccount");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const freeInspection = require("../../../clicks-shared/services/freeInspection");
 
-const { ONBOARDING_STATUSES, MANUAL_STATUSES, OPEN_STATUSES, INVITE_CHANNELS } = CustomerOnboarding;
+const { ONBOARDING_STATUSES, MANUAL_STATUSES, OPEN_STATUSES, INVITE_CHANNELS, INSPECTION_STATES } =
+  CustomerOnboarding;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const E164_RE = /^\+[1-9]\d{7,14}$/;
@@ -55,6 +57,14 @@ const STATUS_LABELS = {
   signed_in: "Signed in",
   unreachable: "Unreachable",
   not_interested: "Not interested",
+};
+const INSPECTION_LABELS = {
+  none: "Not offered",
+  proposed: "Waiting for the customer",
+  time_requested: "Asked for another time",
+  confirmed: "Confirmed",
+  completed: "Done",
+  cancelled: "Cancelled",
 };
 const CHANNEL_LABELS = {
   whatsapp: "WhatsApp",
@@ -82,6 +92,9 @@ function handle(fn, failure) {
       await fn(req, res);
     } catch (err) {
       if (err instanceof Refusal) return refuse(res, err);
+      if (err?.code && Number(err.status) >= 400 && Number(err.status) < 500) {
+        return res.status(err.status).json({ message: err.message, code: err.code });
+      }
       if (err?.name === "CastError") {
         return res.status(404).json({ message: "Not found", code: "NOT_FOUND" });
       }
@@ -341,6 +354,8 @@ function rowOf(record, vehicleCounts = new Map()) {
     invited_at: record.invited_at,
     invite_count: record.invite_count || 0,
     signed_in_at: record.signed_in_at,
+    inspection_status: record.inspection_status || "none",
+    inspection_label: INSPECTION_LABELS[record.inspection_status || "none"],
     last_contact_at: record.last_contact_at,
     created_at: record.createdAt,
     created_by: person(record.created_by),
@@ -359,10 +374,15 @@ async function detailOf(recordId) {
   const customer = await Customer.findById(record.customer_id).lean();
   if (!customer) throw new Refusal(404, "NOT_FOUND", "The customer account no longer exists");
 
-  const [vehicles, history] = await Promise.all([
+  const [vehicles, history, inspection] = await Promise.all([
     vehiclesOf(customer._id),
     jobHistory(customer.phone_number, customer._id),
+    freeInspection.staffView(customer._id),
   ]);
+  // staffView may just have caught up with a closed booking.
+  if (inspection && inspection.status !== (record.inspection_status || "none")) {
+    record.inspection_status = inspection.status;
+  }
   const row = rowOf(record, new Map([[String(customer._id), vehicles.length]]));
   return {
     onboarding: {
@@ -393,6 +413,7 @@ async function detailOf(recordId) {
     },
     vehicles,
     history,
+    inspection,
   };
 }
 
@@ -429,7 +450,12 @@ const list = handle(async (req, res) => {
   const status = str(req.query.status, { maxLength: 32 });
   const due = ["1", "true"].includes(String(req.query.due));
   const mine = ["1", "true"].includes(String(req.query.mine));
+  const inspection = str(req.query.inspection, { maxLength: 32 });
   const today = qatarDay();
+  // Bookings close elsewhere (the app, dispatch); catch up before counting.
+  await freeInspection
+    .syncWithBookings()
+    .catch((err) => console.error("onboarding list: inspection sync failed:", err.message));
 
   // "scope" is what the tabs count over; the tab itself narrows it further.
   const scope = {};
@@ -443,9 +469,10 @@ const list = handle(async (req, res) => {
   };
   const filter = { ...scope };
   if (due) Object.assign(filter, dueFilter);
+  else if (INSPECTION_STATES.includes(inspection)) filter.inspection_status = inspection;
   else if (ONBOARDING_STATUSES.includes(status)) filter.status = status;
 
-  const [records, total, byStatus, dueCount] = await Promise.all([
+  const [records, total, byStatus, dueCount, byInspection] = await Promise.all([
     CustomerOnboarding.find(filter)
       .populate("created_by", "firstName lastName")
       .populate("assigned_to", "firstName lastName")
@@ -456,6 +483,10 @@ const list = handle(async (req, res) => {
     CustomerOnboarding.countDocuments(filter),
     CustomerOnboarding.aggregate([{ $match: scope }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
     CustomerOnboarding.countDocuments({ ...scope, ...dueFilter }),
+    CustomerOnboarding.aggregate([
+      { $match: scope },
+      { $group: { _id: { $ifNull: ["$inspection_status", "none"] }, n: { $sum: 1 } } },
+    ]),
   ]);
 
   const customerIds = records.map((r) => r.customer_id);
@@ -474,12 +505,18 @@ const list = handle(async (req, res) => {
     all += row.n;
   }
 
+  const inspectionCounts = Object.fromEntries(INSPECTION_STATES.map((s) => [s, 0]));
+  for (const row of byInspection) {
+    if (row._id in inspectionCounts) inspectionCounts[row._id] = row.n;
+  }
+
   res.json({
     items: records.map((r) => rowOf(r, vehicleCounts)),
     total,
     page,
     limit,
     counts: { all, due: dueCount, ...statusCounts },
+    inspection_counts: inspectionCounts,
   });
 }, "Failed to load the onboarding list");
 
@@ -494,7 +531,7 @@ const summary = handle(async (req, res) => {
   const scope = isFullAdmin(req) ? {} : { created_by: new mongoose.Types.ObjectId(req.user.id) };
   const count = (extra) => CustomerOnboarding.countDocuments({ ...scope, ...extra });
 
-  const [added, addedToday, addedWeek, signedIn, signedInWeek, waiting, due, perStaff] =
+  const [added, addedToday, addedWeek, signedIn, signedInWeek, waiting, due, perStaff, inspections] =
     await Promise.all([
       count({}),
       count({ createdAt: { $gte: today.start } }),
@@ -515,7 +552,15 @@ const summary = handle(async (req, res) => {
         },
         { $sort: { added: -1 } },
       ]),
+      CustomerOnboarding.aggregate([
+        { $match: scope },
+        { $group: { _id: { $ifNull: ["$inspection_status", "none"] }, n: { $sum: 1 } } },
+      ]),
     ]);
+  const inspectionCounts = Object.fromEntries(INSPECTION_STATES.map((s) => [s, 0]));
+  for (const row of inspections) {
+    if (row._id in inspectionCounts) inspectionCounts[row._id] = row.n;
+  }
 
   const staffIds = perStaff.map((s) => s._id).filter(Boolean);
   const staff = staffIds.length
@@ -533,6 +578,7 @@ const summary = handle(async (req, res) => {
     signed_in_rate: added ? Math.round((signedIn / added) * 1000) / 10 : null,
     waiting,
     follow_ups_due: due,
+    inspections: inspectionCounts,
     by_staff: perStaff.map((s) => {
       const admin = names.get(String(s._id));
       return {
@@ -979,7 +1025,70 @@ const removeVehicle = handle(async (req, res) => {
   res.json(await detailOf(record._id));
 }, "Failed to remove the car");
 
+// ---------------------------------------------------------------------------
+// POST /api/onboarding/:id/inspection, /:id/inspection/withdraw
+// ---------------------------------------------------------------------------
+
+/**
+ * Offer the free inspection at a time, or change the time of an offer the
+ * customer has not confirmed yet. `use_requested: true` offers the time the
+ * customer asked for. The customer confirms in the app; only then does a
+ * booking reach dispatch.
+ */
+const offerInspection = handle(async (req, res) => {
+  const body = req.body || {};
+  const record = await CustomerOnboarding.findById(req.params.id);
+  if (!record) throw new Refusal(404, "NOT_FOUND", "This customer is not in the onboarding list");
+  const customer = await Customer.findById(record.customer_id).select("+deleted_at");
+  if (!customer) throw new Refusal(404, "NOT_FOUND", "The customer account no longer exists");
+
+  let scheduledFor = body.scheduled_for;
+  if (body.use_requested === true) {
+    const current = await freeInspection.staffView(customer._id);
+    if (!current || current.status !== "time_requested" || !current.requested_for) {
+      throw new Refusal(409, "INSPECTION_NO_REQUEST", "The customer has not asked for another time");
+    }
+    scheduledFor = current.requested_for;
+  }
+
+  const actor = await actorOf(req);
+  const doc = await freeInspection.propose({
+    customer,
+    onboardingId: record._id,
+    actor,
+    scheduledFor,
+    vehicleId: objectId(body.customer_vehicle_id),
+    note: str(body.note, { maxLength: 300 }),
+  });
+  await recordAudit({
+    req,
+    action: "onboarding.inspection_offer",
+    entityType: "Customer",
+    entityId: customer._id,
+    changes: { scheduled_for: doc.proposed_for, proposal: doc.proposal_count },
+  });
+  res.status(201).json(await detailOf(record._id));
+}, "Failed to offer the free inspection");
+
+const withdrawInspection = handle(async (req, res) => {
+  const record = await CustomerOnboarding.findById(req.params.id);
+  if (!record) throw new Refusal(404, "NOT_FOUND", "This customer is not in the onboarding list");
+  const actor = await actorOf(req);
+  const reason = str(req.body?.reason, { maxLength: 300 }).trim();
+  await freeInspection.withdraw({ customerId: record.customer_id, actor, reason });
+  await recordAudit({
+    req,
+    action: "onboarding.inspection_withdraw",
+    entityType: "Customer",
+    entityId: record.customer_id,
+    changes: { reason },
+  });
+  res.json(await detailOf(record._id));
+}, "Failed to withdraw the offer");
+
 module.exports = {
+  offerInspection,
+  withdrawInspection,
   list,
   summary,
   lookup,

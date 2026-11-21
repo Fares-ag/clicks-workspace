@@ -22,6 +22,14 @@ const MANUAL_STATUSES = ["account_created", "invited", "unreachable", "not_inter
 const OPEN_STATUSES = ["account_created", "invited", "unreachable"];
 const NOTE_KINDS = ["note", "call", "system"];
 const INVITE_CHANNELS = ["whatsapp", "sms", "call", "copy"];
+const INSPECTION_STATES = [
+  "none",
+  "proposed",
+  "time_requested",
+  "confirmed",
+  "completed",
+  "cancelled",
+];
 
 const NoteSchema = new mongoose.Schema(
   {
@@ -59,6 +67,11 @@ const CustomerOnboardingSchema = new mongoose.Schema(
     follow_up_at: { type: Date, default: null },
     last_contact_at: { type: Date, default: null },
     notes: { type: [NoteSchema], default: [] },
+    // Where the customer's free inspection stands (a copy of
+    // FreeInspection.status, kept by services/freeInspection.js) so the list
+    // can filter and count by it. "none" = not offered yet.
+    inspection_status: { type: String, enum: INSPECTION_STATES, default: "none" },
+    inspection_updated_at: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -76,10 +89,12 @@ CustomerOnboardingSchema.index({ assigned_to: 1, status: 1 });
 CustomerOnboardingSchema.index({ created_by: 1, createdAt: -1 });
 CustomerOnboardingSchema.index({ search_phone: 1 });
 CustomerOnboardingSchema.index({ search_name: 1 });
+CustomerOnboardingSchema.index({ inspection_status: 1, inspection_updated_at: -1 });
 
 const CustomerOnboarding = mongoose.model("CustomerOnboarding", CustomerOnboardingSchema);
 CustomerOnboarding.ONBOARDING_STATUSES = ONBOARDING_STATUSES;
 CustomerOnboarding.MANUAL_STATUSES = MANUAL_STATUSES;
 CustomerOnboarding.OPEN_STATUSES = OPEN_STATUSES;
 CustomerOnboarding.INVITE_CHANNELS = INVITE_CHANNELS;
+CustomerOnboarding.INSPECTION_STATES = INSPECTION_STATES;
 module.exports = CustomerOnboarding;

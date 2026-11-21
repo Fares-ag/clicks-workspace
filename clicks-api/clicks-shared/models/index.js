@@ -56,6 +56,7 @@ module.exports = {
   OutboxEvent: require("./OutboxEvent"),
   AdminAuditLog: require("./AdminAuditLog"),
   CustomerOnboarding: require("./CustomerOnboarding"),
+  FreeInspection: require("./FreeInspection"),
   IssueAlias: require("./IssueAlias"),
   TechnicianActivityLog: require("./TechnicianActivityLog"),
   PlatformStats: require("./PlatformStats"),

@@ -19,6 +19,8 @@ router.get("/:id", ctrl.detail);
 router.patch("/:id", ctrl.update);
 router.post("/:id/notes", ctrl.addNote);
 router.post("/:id/invite", ctrl.recordInvite);
+router.post("/:id/inspection", ctrl.offerInspection);
+router.post("/:id/inspection/withdraw", ctrl.withdrawInspection);
 router.post("/:id/vehicles", ctrl.addVehicle);
 router.delete("/:id/vehicles/:vehicleId", ctrl.removeVehicle);
 

@@ -284,6 +284,21 @@ const CUSTOMER_EVENTS = {
       body_ar: d.when_ar ? `موعد خدمتك: ${d.when_ar}.` : "موعد خدمتك يقترب.",
     }),
   },
+  // Staff offered the free inspection at a time (or changed the time). The
+  // customer confirms it, or asks for another time, on the app's Home.
+  inspectionProposed: {
+    type: "inspection_proposed",
+    copy: (d) => ({
+      title: d.changed ? "New time for your free inspection" : "Your free inspection",
+      body: d.when
+        ? `We can come on ${d.when}. Open the app to confirm it or ask for another time.`
+        : "Open the app to confirm the time or ask for another one.",
+      title_ar: d.changed ? "موعد جديد لفحصك المجاني" : "فحصك المجاني",
+      body_ar: d.when_ar
+        ? `الموعد المقترح: ${d.when_ar}. افتح التطبيق لتأكيده أو لطلب موعد آخر.`
+        : "افتح التطبيق لتأكيد الموعد أو لطلب موعد آخر.",
+    }),
+  },
   bookingDeclined: {
     type: "booking_declined",
     copy: (d) => {
