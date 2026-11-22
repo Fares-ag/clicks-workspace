@@ -3,7 +3,7 @@ import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 
 /// Sign out for an applicant who is waiting or was turned down. The status
 /// screen had no way out, so another account could not be used on the phone.
@@ -30,15 +30,13 @@ class _StatusSignOutButtonState extends State<StatusSignOutButton> {
       onPressed: _signOut,
       isLoading: _busy,
       label: "Sign out",
-      width: MediaQuery.sizeOf(context).width,
+      width: double.infinity,
       margin: 0,
-      bgColor: Colors.white,
-      borderColor: Color.fromARGB(255, 215, 215, 215),
-      textColor: Colors.black,
-      fontWeight: FontWeight.w400,
-      fontSize: 14.sp,
+      // Version 2 secondary button: outlined in red on the card.
+      bgColor: SanadColors.card,
+      borderColor: SanadColors.red,
+      textColor: SanadColors.red,
       elevation: 0,
-      height: 45.h,
     );
   }
 }

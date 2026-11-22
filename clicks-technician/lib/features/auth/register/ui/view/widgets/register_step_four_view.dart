@@ -1,15 +1,14 @@
 import 'dart:io';
 
 import 'package:clicks_technician/core/components/app_button.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_technician/features/auth/register/ui/view/widgets/register_choose_file_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
-
-import '../../../../../../core/theme/text_styles.dart';
 
 class RegisterStepFourView extends StatelessWidget {
   const RegisterStepFourView({super.key});
@@ -39,23 +38,20 @@ class RegisterStepFourView extends StatelessWidget {
       }
 
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: 32.h),
           Text(
             "Check your uploaded documents",
-            style: TextStyles.font16RegularBlack.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-              fontSize: 20.sp,
-            ),
+            style: AuthText.heading(size: 20),
           ),
-          SizedBox(height: 80.h),
+          SizedBox(height: 14.h),
 
           Container(
             height: 300.h,
             decoration: BoxDecoration(
-              color: Color(0xffF9FAFB),
-              borderRadius: BorderRadius.circular(7.r),
+              color: SanadColors.card,
+              border: Border.all(color: SanadColors.line),
+              borderRadius: BorderRadius.circular(SanadRadius.card.r),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -65,7 +61,7 @@ class RegisterStepFourView extends StatelessWidget {
                   // Decoded at about the size it is drawn, not full size.
                   backgroundImage: ResizeImage(FileImage(f), width: 360),
                 ),
-                SizedBox(height: 12.h),
+                SizedBox(height: 16.h),
                 Row(
                   children: [
                     SizedBox(width: 24.w),
@@ -110,14 +106,11 @@ class RegisterStepFourView extends StatelessWidget {
                           }
                         },
                         label: "Retake",
-                        bgColor: Colors.white,
+                        bgColor: SanadColors.card,
                         margin: 0,
-                        borderColor: Color.fromARGB(255, 215, 215, 215),
-                        fontWeight: FontWeight.w400,
-                        fontSize: 14.sp,
+                        borderColor: SanadColors.red,
                         elevation: 0,
-                        height: 45.h,
-                        textColor: Colors.black,
+                        textColor: SanadColors.red,
                       ),
                     ),
                     SizedBox(width: 13.w),
@@ -127,13 +120,10 @@ class RegisterStepFourView extends StatelessWidget {
                           context.read<RegisterCubit>().startChooseFile(0);
                         },
                         label: "Confirm",
-                        bgColor: ColorsManager.mainColor,
+                        bgColor: SanadColors.red,
                         textColor: Colors.white,
                         margin: 0,
-                        fontWeight: FontWeight.w400,
-                        fontSize: 14.sp,
                         elevation: 0,
-                        height: 45.h,
                       ),
                     ),
                     SizedBox(width: 24.w),
@@ -146,85 +136,80 @@ class RegisterStepFourView extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          SizedBox(height: 32.h),
-          Text(
-            "Final Step! Upload your documents to complete your registration",
-            style: TextStyles.font16RegularBlack.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-              fontSize: 20.sp,
-            ),
-          ),
-          SizedBox(height: 14.h),
+    // The sign-up screen scrolls the step when it is taller than the space.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Final Step! Upload your documents to complete your registration",
+          style: AuthText.heading(size: 20),
+        ),
+        SizedBox(height: 14.h),
 
-          RegisterChooseFileView(
-            label: "Profile Picture",
-            chosenFile: context.read<RegisterCubit>().profilePicture,
-            chooseFile: (XFile? fileChosen) {
-              if (fileChosen != null) {
-                context.read<RegisterCubit>().startChooseFile(1);
-              }
-              context.read<RegisterCubit>().profilePicture = fileChosen;
-              context.read<RegisterCubit>().validateStepFour();
-            },
-          ),
-          SizedBox(height: 14.h),
-          RegisterChooseFileView(
-            label: "Driver License (Front)",
-            chosenFile: context.read<RegisterCubit>().drivingLicenseFront,
+        RegisterChooseFileView(
+          label: "Profile Picture",
+          chosenFile: context.read<RegisterCubit>().profilePicture,
+          chooseFile: (XFile? fileChosen) {
+            if (fileChosen != null) {
+              context.read<RegisterCubit>().startChooseFile(1);
+            }
+            context.read<RegisterCubit>().profilePicture = fileChosen;
+            context.read<RegisterCubit>().validateStepFour();
+          },
+        ),
+        SizedBox(height: 10.h),
+        RegisterChooseFileView(
+          label: "Driver License (Front)",
+          chosenFile: context.read<RegisterCubit>().drivingLicenseFront,
 
-            chooseFile: (XFile? fileChosen) {
-              if (fileChosen != null) {
-                context.read<RegisterCubit>().startChooseFile(2);
-              }
-              context.read<RegisterCubit>().drivingLicenseFront = fileChosen;
-              context.read<RegisterCubit>().validateStepFour();
-            },
-          ),
-          SizedBox(height: 14.h),
-          RegisterChooseFileView(
-            label: "Driver License (Back)",
-            chosenFile: context.read<RegisterCubit>().drivingLicenseBack,
+          chooseFile: (XFile? fileChosen) {
+            if (fileChosen != null) {
+              context.read<RegisterCubit>().startChooseFile(2);
+            }
+            context.read<RegisterCubit>().drivingLicenseFront = fileChosen;
+            context.read<RegisterCubit>().validateStepFour();
+          },
+        ),
+        SizedBox(height: 10.h),
+        RegisterChooseFileView(
+          label: "Driver License (Back)",
+          chosenFile: context.read<RegisterCubit>().drivingLicenseBack,
 
-            chooseFile: (XFile? fileChosen) {
-              if (fileChosen != null) {
-                context.read<RegisterCubit>().startChooseFile(3);
-              }
-              context.read<RegisterCubit>().drivingLicenseBack = fileChosen;
-              context.read<RegisterCubit>().validateStepFour();
-            },
-          ),
-          SizedBox(height: 14.h),
-          RegisterChooseFileView(
-            label: "Work Permit (Front)",
-            chosenFile: context.read<RegisterCubit>().workPermitFront,
+          chooseFile: (XFile? fileChosen) {
+            if (fileChosen != null) {
+              context.read<RegisterCubit>().startChooseFile(3);
+            }
+            context.read<RegisterCubit>().drivingLicenseBack = fileChosen;
+            context.read<RegisterCubit>().validateStepFour();
+          },
+        ),
+        SizedBox(height: 10.h),
+        RegisterChooseFileView(
+          label: "Work Permit (Front)",
+          chosenFile: context.read<RegisterCubit>().workPermitFront,
 
-            chooseFile: (XFile? fileChosen) {
-              if (fileChosen != null) {
-                context.read<RegisterCubit>().startChooseFile(4);
-              }
-              context.read<RegisterCubit>().workPermitFront = fileChosen;
-              context.read<RegisterCubit>().validateStepFour();
-            },
-          ),
-          SizedBox(height: 14.h),
-          RegisterChooseFileView(
-            label: "Work Permit (Back)",
-            chosenFile: context.read<RegisterCubit>().workPermitBack,
+          chooseFile: (XFile? fileChosen) {
+            if (fileChosen != null) {
+              context.read<RegisterCubit>().startChooseFile(4);
+            }
+            context.read<RegisterCubit>().workPermitFront = fileChosen;
+            context.read<RegisterCubit>().validateStepFour();
+          },
+        ),
+        SizedBox(height: 10.h),
+        RegisterChooseFileView(
+          label: "Work Permit (Back)",
+          chosenFile: context.read<RegisterCubit>().workPermitBack,
 
-            chooseFile: (XFile? fileChosen) {
-              if (fileChosen != null) {
-                context.read<RegisterCubit>().startChooseFile(5);
-              }
-              context.read<RegisterCubit>().workPermitBack = fileChosen;
-              context.read<RegisterCubit>().validateStepFour();
-            },
-          ),
-        ],
-      ),
+          chooseFile: (XFile? fileChosen) {
+            if (fileChosen != null) {
+              context.read<RegisterCubit>().startChooseFile(5);
+            }
+            context.read<RegisterCubit>().workPermitBack = fileChosen;
+            context.read<RegisterCubit>().validateStepFour();
+          },
+        ),
+      ],
     );
   }
 }

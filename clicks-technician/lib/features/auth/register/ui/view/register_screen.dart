@@ -1,8 +1,7 @@
-import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_technician/features/auth/register/ui/view/widgets/register_step_five_view.dart';
 import 'package:clicks_technician/features/auth/register/ui/view/widgets/register_step_four_view.dart';
@@ -12,6 +11,7 @@ import 'package:clicks_technician/features/auth/register/ui/view/widgets/registe
 import 'package:clicks_technician/features/auth/register/ui/view/widgets/register_steps_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 class RegisterScreen extends StatelessWidget {
   const RegisterScreen({super.key});
@@ -31,30 +31,49 @@ class RegisterScreen extends StatelessWidget {
 
   Widget _buildScreen(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Container(
-          padding: EdgeInsets.all(16),
-          width: MediaQuery.sizeOf(context).width,
-          height: MediaQuery.sizeOf(context).height,
-          child: BlocConsumer<RegisterCubit, RegisterState>(
-            listener: (context, state) {
-              if (state is RegisterError) {
-                AppSnackBars.errorSnackBar(state.message);
-              }
-              if (state is RegisterSuccess || context.read<RegisterCubit>().step == 5) {
-                context.offAllNamed(Routes.registerSuccess);
-              }
-            },
-            builder: (context, state) {
-              return Column(
-                children: [
-                  RegisterStepsView(),
-                  Expanded(child: _buildRegisterSteps(context)),
-                  _buildRegisterButtons(context),
-                ],
-              );
-            },
-          ),
+      backgroundColor: Colors.black,
+      body: AuthPhotoBackdrop(
+        child: BlocConsumer<RegisterCubit, RegisterState>(
+          listener: (context, state) {
+            if (state is RegisterError) {
+              AppSnackBars.errorSnackBar(state.message);
+            }
+            if (state is RegisterSuccess || context.read<RegisterCubit>().step == 5) {
+              context.offAllNamed(Routes.registerSuccess);
+            }
+          },
+          builder: (context, state) {
+            // The longer steps carry their own shade over the photo.
+            final step = context.read<RegisterCubit>().step;
+            final shaded = step == 3 || step == 4;
+            return Column(
+              children: [
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 0),
+                    child: RegisterStepsView(),
+                  ),
+                ),
+                Expanded(
+                  child: AuthStepBody(
+                    shaded: shaded,
+                    child: _buildRegisterSteps(context),
+                  ),
+                ),
+                Container(
+                  color: AuthFormShade.bottom(shaded),
+                  padding: EdgeInsets.fromLTRB(
+                    16.w,
+                    16.h,
+                    16.w,
+                    34.h + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: _buildRegisterButtons(context),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -68,8 +87,9 @@ class RegisterScreen extends StatelessWidget {
       case 1:
         if (cubit.showOTPView) {
           final valid = cubit.stepOTPValid;
-          return AppButton(
+          return AuthStepButton(
             label: "Confirm",
+            valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
@@ -78,18 +98,12 @@ class RegisterScreen extends StatelessWidget {
                 AppSnackBars.errorSnackBar("Please Enter Valid OTP");
               }
             },
-            width: double.infinity,
-            borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
-            margin: 0,
-            fontWeight: FontWeight.w400,
-            elevation: 0,
           );
         } else {
           final valid = cubit.stepOneValid;
-          return AppButton(
+          return AuthStepButton(
             label: "Send OTP",
+            valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
@@ -98,20 +112,14 @@ class RegisterScreen extends StatelessWidget {
                 AppSnackBars.errorSnackBar("Please Enter Valid Phone Number");
               }
             },
-            width: double.infinity,
-            borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
-            margin: 0,
-            fontWeight: FontWeight.w400,
-            elevation: 0,
           );
         }
 
       case 2:
         final valid = cubit.stepTwoValid;
-        return AppButton(
+        return AuthStepButton(
           label: "Next",
+          valid: valid,
           onPressed: () {
             if (valid) {
               cubit.nextStep();
@@ -119,18 +127,12 @@ class RegisterScreen extends StatelessWidget {
               AppSnackBars.errorSnackBar("Please Enter Valid Email Address");
             }
           },
-          width: double.infinity,
-          borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
-          margin: 0,
-          fontWeight: FontWeight.w400,
-          elevation: 0,
         );
       case 3:
         final valid = cubit.stepThreeValid;
-        return AppButton(
+        return AuthStepButton(
           label: "Next",
+          valid: valid,
           onPressed: () {
             if (valid) {
               cubit.nextStep();
@@ -140,18 +142,12 @@ class RegisterScreen extends StatelessWidget {
               );
             }
           },
-          width: double.infinity,
-          borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
-          margin: 0,
-          fontWeight: FontWeight.w400,
-          elevation: 0,
         );
       case 4:
         final valid = cubit.stepFourValid;
-        return AppButton(
+        return AuthStepButton(
           label: "Submit",
+          valid: valid,
           isLoading: loading,
           onPressed: () {
             if (valid) {
@@ -160,13 +156,6 @@ class RegisterScreen extends StatelessWidget {
               AppSnackBars.errorSnackBar("Upload All Images Required");
             }
           },
-          width: double.infinity,
-          borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
-          margin: 0,
-          fontWeight: FontWeight.w400,
-          elevation: 0,
         );
 
       default:

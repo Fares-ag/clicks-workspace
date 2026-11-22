@@ -1,12 +1,11 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
-import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/helper/validation_helper.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/login/ui/cubit/login_cubit.dart';
+import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,58 +22,49 @@ class LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        padding: EdgeInsets.all(16),
-        width: MediaQuery.sizeOf(context).width,
-        height: MediaQuery.sizeOf(context).height,
-        decoration: BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage(AssetsManager.loginBgImage),
-            fit: BoxFit.cover,
-          ),
-        ),
-
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Container(
-              alignment: AlignmentDirectional.centerStart,
-              child: Image.asset(
-                AssetsManager.logoHeader,
-                height: 32,
-                color: Colors.white,
-                colorBlendMode: BlendMode.srcIn,
+      backgroundColor: Colors.black,
+      body: AuthPhotoBackdrop(
+        child: SafeArea(
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16.w, 22.h, 16.w, 34.h),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const AuthLogo(),
+                      const Spacer(),
+                      SizedBox(height: 24.h),
+                      _buildLoginSignupWords(context),
+                      SizedBox(height: 18.h),
+                      _buildFormSignIn(),
+                      SizedBox(height: 16.h),
+                      _buildSignInButton(),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            SizedBox(height: 24.h),
-            _buildLoginSignupWords(context),
-            SizedBox(height: 24.h),
-            _buildFormSignIn(),
-            SizedBox(height: 24.h),
-            _buildSignInButton(),
-            SizedBox(height: 55.h),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildLoginSignupWords(BuildContext context) {
+    final tab = AuthText.heading();
     return Row(
-      spacing: 12.w,
+      spacing: 18.w,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Container(
           padding: EdgeInsets.only(bottom: 4.h),
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: Colors.white, width: 2.0)),
           ),
-          child: Text(
-            'Login',
-            style: TextStyles.font24Medium.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          child: Text('Login', style: tab),
         ),
 
         InkWell(
@@ -85,7 +75,7 @@ class LoginScreen extends StatelessWidget {
             padding: EdgeInsets.only(bottom: 4.h),
             child: Text(
               'Signup',
-              style: TextStyles.font24Medium.copyWith(color: Colors.white),
+              style: tab.copyWith(color: Colors.white.withValues(alpha: 0.6)),
             ),
           ),
         ),
@@ -101,10 +91,9 @@ class LoginScreen extends StatelessWidget {
         children: [
           AppTextFormField(
             controller: _phoneController,
-            hintStyle: TextStyles.font16RegularBlack.copyWith(
-              color: Colors.black26,
-              fontWeight: FontWeight.normal,
-            ),
+            hintStyle: AuthText.fieldHint,
+            inputTextStyle: AuthText.field,
+            contentPadding: AuthText.fieldPadding,
             hintText: "11111111",
             type: AppTextFieldType.phone,
             backgroundColor: Colors.white,
@@ -112,10 +101,9 @@ class LoginScreen extends StatelessWidget {
           AppTextFormField(
             controller: _passwordController,
             hintText: "Password",
-            hintStyle: TextStyles.font16RegularBlack.copyWith(
-              color: Colors.black26,
-              fontWeight: FontWeight.normal,
-            ),
+            hintStyle: AuthText.fieldHint,
+            inputTextStyle: AuthText.field,
+            contentPadding: AuthText.fieldPadding,
             type: AppTextFieldType.password,
             backgroundColor: Colors.white,
             isObscureText: true,
@@ -143,7 +131,10 @@ class LoginScreen extends StatelessWidget {
               context.offAllNamed(Routes.home);
               break;
             case 'rejected':
-              context.offAllNamed(Routes.status, arguments: StatusType.rejected);
+              context.offAllNamed(
+                Routes.status,
+                arguments: StatusType.rejected,
+              );
               break;
             default:
               context.offAllNamed(Routes.status, arguments: StatusType.pending);
@@ -166,24 +157,25 @@ class LoginScreen extends StatelessWidget {
               },
               label: "Sign In",
               margin: 0,
-              bgColor: ColorsManager.mainColor,
-              width: 100.w,
-              height: 44.h,
-              radius: 8.r,
+              bgColor: SanadColors.red,
+              width: 132.w,
               textColor: Colors.white,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
             ),
-            InkWell(
-              onTap: () {
-                context.toNamed(Routes.forgetPassword);
-              },
-              child: Text(
-                "Forgot password?",
-                style: TextStyles.font16RegularBlack.copyWith(
-                  color: Colors.white,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.bold,
+            SizedBox(width: 12.w),
+            Flexible(
+              child: InkWell(
+                onTap: () {
+                  context.toNamed(Routes.forgetPassword);
+                },
+                child: Text(
+                  "Forgot password?",
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    color: Colors.white,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),

@@ -3,10 +3,11 @@ import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/features/auth/forget_password/ui/view/widgets/forget_password_step_one_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../../core/components/app_button.dart';
+import '../../../../../core/theme/sanad_tokens.dart';
+import '../../../widgets/auth_photo_page.dart';
 import '../../../../../core/helper/app_snack_bars.dart';
-import '../../../../../core/theme/colors_manager.dart';
 import '../cubit/forget_password_cubit.dart';
 import 'widgets/forget_password_step_two_view.dart';
 import 'widgets/forget_password_steps_view.dart';
@@ -42,12 +43,12 @@ class ForgetPasswordScreen extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text('Cancel',
-                style: TextStyle(color: ColorsManager.greyColor)),
+                style: TextStyle(color: SanadColors.muted)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text('Send new code',
-                style: TextStyle(color: ColorsManager.mainColor)),
+                style: TextStyle(color: SanadColors.red)),
           ),
         ],
       ),
@@ -60,34 +61,44 @@ class ForgetPasswordScreen extends StatelessWidget {
 
   Widget _buildScreen(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Container(
-          padding: EdgeInsets.all(16),
-          width: MediaQuery.sizeOf(context).width,
-          height: MediaQuery.sizeOf(context).height,
-          child: BlocConsumer<ForgetPasswordCubit, ForgetPasswordState>(
-            listener: (context, state) {
-              if (state is ForgetPasswordError) {
-                AppSnackBars.errorSnackBar(state.message);
-              }
-              if (state is ForgetPasswordCodeExpired) {
-                _offerNewCode(context);
-              }
-              if (state is ForgetPasswordSuccess) {
-                AppSnackBars.successSnackBar("Password reset successfully");
-                context.offAllNamed(Routes.login);
-              }
-            },
-            builder: (context, state) {
-              return Column(
-                children: [
-                  ForgetPasswordStepsView(),
-                  Expanded(child: _buildForm(context)),
-                  _buildForgetPasswordButtons(context),
-                ],
-              );
-            },
-          ),
+      backgroundColor: Colors.black,
+      body: AuthPhotoBackdrop(
+        child: BlocConsumer<ForgetPasswordCubit, ForgetPasswordState>(
+          listener: (context, state) {
+            if (state is ForgetPasswordError) {
+              AppSnackBars.errorSnackBar(state.message);
+            }
+            if (state is ForgetPasswordCodeExpired) {
+              _offerNewCode(context);
+            }
+            if (state is ForgetPasswordSuccess) {
+              AppSnackBars.successSnackBar("Password reset successfully");
+              context.offAllNamed(Routes.login);
+            }
+          },
+          builder: (context, state) {
+            return Column(
+              children: [
+                SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16.w, 6.h, 16.w, 0),
+                    child: ForgetPasswordStepsView(),
+                  ),
+                ),
+                Expanded(child: AuthStepBody(child: _buildForm(context))),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16.w,
+                    16.h,
+                    16.w,
+                    34.h + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: _buildForgetPasswordButtons(context),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -101,8 +112,9 @@ class ForgetPasswordScreen extends StatelessWidget {
       case 1:
         if (cubit.showOTPView) {
           final valid = cubit.stepOTPValid;
-          return AppButton(
+          return AuthStepButton(
             label: "Submit",
+            valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
@@ -111,18 +123,12 @@ class ForgetPasswordScreen extends StatelessWidget {
                 AppSnackBars.errorSnackBar("Please Enter Valid OTP");
               }
             },
-            width: double.infinity,
-            borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
-            margin: 0,
-            fontWeight: FontWeight.w400,
-            elevation: 0,
           );
         } else {
           final valid = cubit.stepOneValid;
-          return AppButton(
+          return AuthStepButton(
             label: "Next",
+            valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
@@ -131,22 +137,16 @@ class ForgetPasswordScreen extends StatelessWidget {
                 AppSnackBars.errorSnackBar("Please Enter Valid Phone Number");
               }
             },
-            width: double.infinity,
-            borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-            bgColor: !valid ? null : ColorsManager.mainColor,
-            textColor: !valid ? Colors.black : Colors.white,
-            margin: 0,
-            fontWeight: FontWeight.w400,
-            elevation: 0,
           );
         }
 
       case 2:
       case 3:
         final valid = cubit.stepTwoValid;
-        return AppButton(
-          isLoading: loading,
+        return AuthStepButton(
           label: "Reset Password",
+          valid: valid,
+          isLoading: loading,
           onPressed: () {
             if (valid) {
               cubit.resetPassword();
@@ -156,13 +156,6 @@ class ForgetPasswordScreen extends StatelessWidget {
               );
             }
           },
-          width: double.infinity,
-          borderColor: valid ? null : const Color.fromARGB(255, 215, 215, 215),
-          bgColor: !valid ? null : ColorsManager.mainColor,
-          textColor: !valid ? Colors.black : Colors.white,
-          margin: 0,
-          fontWeight: FontWeight.w400,
-          elevation: 0,
         );
 
       default:

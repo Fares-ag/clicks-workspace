@@ -5,7 +5,7 @@ import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/routing/routes.dart';
@@ -96,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ColorsManager.mainColor,
+      backgroundColor: SanadColors.red,
       body: Center(
         child: Image.asset(
           AssetsManager.logoImage,

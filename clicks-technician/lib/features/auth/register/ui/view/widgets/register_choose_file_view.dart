@@ -1,7 +1,7 @@
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/register/logic/services/document_photo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -38,65 +38,96 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        _showSelectDialog();
-      },
-      child:
-          file == null
-              ? Container(
-                padding: EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Color(0xffE2E8F0)),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      widget.label,
-                      style: TextStyles.font16RegularBlack.copyWith(
-                        color: Colors.grey,
-                      ),
-                    ),
-                    SvgPicture.asset(AssetsManager.uploadSvg),
-                  ],
-                ),
-              )
-              : Container(
-                padding: EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Color(0xffE2E8F0)),
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        file?.name ?? "",
-                        style: TextStyles.font16RegularBlack,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    SizedBox(width: 16.w),
-                    Row(
-                      children: [
-                        Icon(Icons.visibility_outlined),
-                        InkWell(
-                          onTap: () {
-                            file = null;
-                            widget.chooseFile(null);
-                            setState(() {});
-                          },
-                          child: Icon(Icons.delete_outline),
+    final radius = BorderRadius.circular(SanadRadius.field.r);
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: const BorderSide(color: SanadColors.fieldLine),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () {
+          _showSelectDialog();
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+          child:
+              file == null
+                  ? Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.label,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.w500,
+                            color: SanadColors.muted,
+                          ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Container(
+                        width: 34.r,
+                        height: 34.r,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: SanadColors.redWash,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SvgPicture.asset(
+                          AssetsManager.uploadSvg,
+                          width: 18.r,
+                          height: 18.r,
+                          colorFilter: const ColorFilter.mode(
+                            SanadColors.red,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                  : Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          file?.name ?? "",
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14.sp,
+                            fontWeight: FontWeight.w500,
+                            color: SanadColors.ink,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: 12.w),
+                      Icon(
+                        Icons.visibility_outlined,
+                        size: 22.r,
+                        color: SanadColors.muted,
+                      ),
+                      InkWell(
+                        onTap: () {
+                          file = null;
+                          widget.chooseFile(null);
+                          setState(() {});
+                        },
+                        child: Padding(
+                          padding: EdgeInsets.all(6.r),
+                          child: Icon(
+                            Icons.delete_outline,
+                            size: 22.r,
+                            color: SanadColors.red,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+        ),
+      ),
     );
   }
 
@@ -139,11 +170,11 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
           ),
           child: AlertDialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(25),
+              borderRadius: BorderRadius.circular(SanadRadius.dialog),
             ),
-            elevation: 15,
-            backgroundColor: Colors.white,
-            contentPadding: EdgeInsets.all(25),
+            elevation: 0,
+            backgroundColor: SanadColors.ground,
+            contentPadding: EdgeInsets.all(22),
             title: Column(
               children: [
                 InkWell(
@@ -157,18 +188,33 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
                   child: Container(
                     padding: EdgeInsets.all(15),
                     decoration: BoxDecoration(
-                      color: Color(0xffE4E7EC),
+                      color: SanadColors.redWash,
                       shape: BoxShape.circle,
+                      border: Border.all(color: SanadColors.redLine),
                     ),
-                    child: SvgPicture.asset(AssetsManager.uploadSvg),
+                    child: SvgPicture.asset(
+                      AssetsManager.uploadSvg,
+                      colorFilter: const ColorFilter.mode(
+                        SanadColors.red,
+                        BlendMode.srcIn,
+                      ),
+                    ),
                   ),
                 ),
                 SizedBox(height: 15.h),
-                Text('Upload File', style: TextStyles.font12RegularBlack),
+                Text(
+                  'Upload File',
+                  style: TextStyles.font14Medium.copyWith(
+                    color: SanadColors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 SizedBox(height: 7.h),
                 Text(
                   'Take a photo or browse file',
-                  style: TextStyles.font10Regular,
+                  style: TextStyles.font12RegularBlack.copyWith(
+                    color: SanadColors.muted,
+                  ),
                 ),
                 SizedBox(height: 12.h),
                 InkWell(
@@ -182,15 +228,15 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
                     decoration: BoxDecoration(
                       border: Border(
                         bottom: BorderSide(
-                          color: ColorsManager.mainColor,
+                          color: SanadColors.red,
                           width: 1.0,
                         ),
                       ),
                     ),
                     child: Text(
                       'Take Photo',
-                      style: TextStyles.font10Regular.copyWith(
-                        color: ColorsManager.mainColor,
+                      style: TextStyles.font12SemiBoldMainColor.copyWith(
+                        color: SanadColors.red,
                       ),
                     ),
                   ),

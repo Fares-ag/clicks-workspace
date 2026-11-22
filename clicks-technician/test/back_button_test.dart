@@ -87,11 +87,11 @@ void main() {
       cubit.changeStep(2);
       await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.arrow_back_ios));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pump();
       expect(cubit.step, 1);
 
-      await tester.tap(find.byIcon(Icons.arrow_back_ios));
+      await tester.tap(find.byTooltip('Back'));
       await routeChange(tester);
       expect(find.text('Sign Up'), findsNothing);
       expect(find.text(underneath), findsOneWidget);
