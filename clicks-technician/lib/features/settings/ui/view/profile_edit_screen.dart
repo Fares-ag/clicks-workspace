@@ -4,8 +4,8 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/app_text_field.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -79,61 +79,74 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final label = TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: 12.sp,
+      fontWeight: FontWeight.w600,
+      color: SanadColors.muted,
+    );
+    final input = TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: 15.sp,
+      color: SanadColors.ink,
+    );
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Edit Profile',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Edit Profile'),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+          padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
           children: [
             AppTextFormField(
               nameText: 'First name',
+              nameTextStyle: label,
+              inputTextStyle: input,
               hintText: 'First name',
               type: AppTextFieldType.name,
               controller: _firstNameCtrl,
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 4.h),
             AppTextFormField(
               nameText: 'Last name',
+              nameTextStyle: label,
+              inputTextStyle: input,
               hintText: 'Last name',
               type: AppTextFieldType.name,
               controller: _lastNameCtrl,
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 4.h),
             AppTextFormField(
               nameText: 'Email',
+              nameTextStyle: label,
+              inputTextStyle: input,
               hintText: 'Email',
               type: AppTextFieldType.email,
               controller: _emailCtrl,
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 4.h),
             // The phone number is the sign-in name and where reset codes go,
             // so the server does not let this screen change it. It used to
             // be editable here and "Profile updated" was shown regardless.
             AppTextFormField(
               nameText: 'Phone',
+              nameTextStyle: label,
               hintText: 'Phone',
               type: AppTextFieldType.phone,
               controller: _phoneCtrl,
               enabled: false,
               isDefaultValidation: false,
-              backgroundColor: ColorsManager.fieldColor,
-              inputTextStyle: TextStyles.font12RegularBlack.copyWith(
-                color: ColorsManager.greyColor,
-              ),
+              backgroundColor: SanadColors.ground,
+              inputTextStyle: input.copyWith(color: SanadColors.faint),
             ),
             SizedBox(height: 6.h),
             Text(
               'To change your phone number, contact the office.',
-              style: TextStyles.font12RegularGrey,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12.sp,
+                color: SanadColors.muted,
+              ),
             ),
             SizedBox(height: 24.h),
             AppButton(
@@ -142,10 +155,8 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               isLoading: _saving,
               margin: 0,
               width: double.infinity,
-              bgColor: ColorsManager.mainColor,
+              bgColor: SanadColors.red,
               textColor: Colors.white,
-              height: 48.h,
-              radius: 10.r,
             ),
           ],
         ),

@@ -1,7 +1,7 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -73,20 +73,24 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
         keyboardType: type,
         decoration: InputDecoration(
           labelText: label,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+          border: _border(SanadColors.fieldLine),
+          enabledBorder: _border(SanadColors.fieldLine),
+          focusedBorder: _border(SanadColors.red),
         ),
       ),
     );
   }
 
+  OutlineInputBorder _border(Color color) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SanadRadius.field.r),
+        borderSide: BorderSide(color: color),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Add subscription',
-            style: TextStyles.font16RegularBlack
-                .copyWith(fontWeight: FontWeight.bold)),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Add subscription'),
       body: ListView(
         padding: EdgeInsets.all(16.w),
         children: [
@@ -102,10 +106,8 @@ class _AddSubscriptionScreenState extends State<AddSubscriptionScreen> {
             onPressed: _saving ? null : _submit,
             label: 'Sell subscription',
             margin: 0,
-            bgColor: ColorsManager.mainColor,
+            bgColor: SanadColors.red,
             textColor: Colors.white,
-            height: 48.h,
-            radius: 10.r,
           ),
         ],
       ),
