@@ -1,0 +1,19 @@
+name: sanad_alarm_volume
+description: Raises the Android alarm volume for an urgent job alert, from any isolate.
+version: 1.0.0
+publish_to: "none"
+
+environment:
+  sdk: ^3.7.2
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: qa.sanad.alarm_volume
+        pluginClass: SanadAlarmVolumePlugin

@@ -44,6 +44,8 @@ Future<void> _bootstrap() async {
   await DeviceCapability.ensureLoaded();
   DioHelper.init();
   DioHelper.onUnauthorized = () {
+    // Not awaited: the sign-in screen must not wait for the network.
+    JobNotificationService.instance.onSessionEnded();
     final nav = AppContext.navigatorKey.currentState;
     if (nav != null) {
       nav.pushNamedAndRemoveUntil(Routes.login, (_) => false);

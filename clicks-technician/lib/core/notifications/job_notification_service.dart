@@ -87,6 +87,10 @@ class JobNotificationService {
 
   /// The push token reached the server during this run of the app.
   bool _tokenRegistered = false;
+
+  /// Set while the old push address is being dropped. Registering waits for
+  /// it, so a quick sign-in cannot register the address that is about to go.
+  Future<void>? _droppingToken;
   String? _isolatePortName;
   bool _appInForeground = true;
   bool _tokenRefreshWired = false;
@@ -300,6 +304,9 @@ class JobNotificationService {
     if (token == null || token.isEmpty) return;
 
     try {
+      final dropping = _droppingToken;
+      if (dropping != null) await dropping;
+
       if (!kIsWeb && Platform.isIOS) {
         await _ensureIosApnsToken();
       }
@@ -333,6 +340,41 @@ class JobNotificationService {
         ),
       ).delete(EndPoints.fcmToken);
     } catch (_) {}
+    await forgetDeviceToken();
+  }
+
+  /// Drops this phone's push address. The server is told on a normal
+  /// sign-out, but that request cannot succeed when the session has expired
+  /// or there is no connection, and the old address then kept delivering job
+  /// alerts to a signed-out phone. Without the address nothing can arrive;
+  /// the next sign-in gets a new one and registers it.
+  Future<void> forgetDeviceToken() {
+    _tokenRegistered = false;
+    if (!enabled) return Future<void>.value();
+    return _droppingToken ??= _dropDeviceToken();
+  }
+
+  Future<void> _dropDeviceToken() async {
+    try {
+      await FirebaseMessaging.instance
+          .deleteToken()
+          .timeout(const Duration(seconds: 5));
+      _log('device push token dropped');
+    } catch (e) {
+      _log('device push token could not be dropped: $e');
+    } finally {
+      _droppingToken = null;
+    }
+  }
+
+  /// The session ended without the technician signing out (it expired, or the
+  /// account was signed in elsewhere): silence anything ringing and stop this
+  /// phone receiving job alerts.
+  Future<void> onSessionEnded() async {
+    try {
+      await cancelUrgentJobNotification(markHandled: false);
+    } catch (_) {}
+    await forgetDeviceToken();
   }
 
   Future<void> _initLocalNotifications() async {

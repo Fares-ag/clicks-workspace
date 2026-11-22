@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/helper/notification_time.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/home/ui/view/notifications_screen.dart';
@@ -44,6 +45,13 @@ class _NotificationsPopupState extends State<_NotificationsPopup> {
                 .map((e) => Map<String, dynamic>.from(e))
                 .toList()
             : [];
+        // The technician has now seen them: clear the dot on the bell.
+        if (_items.isNotEmpty) {
+          await DioHelper.postData(
+            url: EndPoints.technicianNotificationsMarkRead,
+            data: {},
+          );
+        }
       }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
@@ -116,18 +124,28 @@ class _NotificationsPopupState extends State<_NotificationsPopup> {
                     separatorBuilder: (_, __) => SizedBox(height: 8.h),
                     itemBuilder: (_, i) {
                       final n = _items[i];
+                      final when = notificationWhen(n['createdAt']);
                       return Container(
                         padding: EdgeInsets.all(12.w),
                         decoration: BoxDecoration(
                           color: ColorsManager.scaffoldColor,
                           borderRadius: BorderRadius.circular(10.r),
                         ),
-                        child: Text(
-                          n['title']?.toString() ?? 'Notification',
-                          style: TextStyles.font14RegularGrey.copyWith(
-                            color: Colors.black87,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              n['title']?.toString() ?? 'Notification',
+                              style: TextStyles.font14RegularGrey.copyWith(
+                                color: Colors.black87,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (when.isNotEmpty) ...[
+                              SizedBox(height: 2.h),
+                              Text(when, style: TextStyles.font12RegularGrey),
+                            ],
+                          ],
                         ),
                       );
                     },

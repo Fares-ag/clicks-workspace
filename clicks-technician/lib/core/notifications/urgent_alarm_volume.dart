@@ -1,19 +1,15 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart';
+import 'package:sanad_alarm_volume/sanad_alarm_volume.dart';
 
 /// Boosts Android STREAM_ALARM to max so urgent job alerts stay loud even when
 /// media/notification volume is turned down.
+///
+/// Goes through a plugin so it also works when the alert is raised by a push
+/// while the app is closed. The earlier channel lived on the app's screen and
+/// did nothing there.
 class UrgentAlarmVolume {
   UrgentAlarmVolume._();
 
-  static const _channel = MethodChannel('clicks_technician/urgent_alarm');
-
   static Future<void> boostToMax() async {
-    if (kIsWeb || !Platform.isAndroid) return;
-    try {
-      await _channel.invokeMethod<void>('boostAlarmVolume');
-    } catch (_) {}
+    await SanadAlarmVolume.boostToMax();
   }
 }

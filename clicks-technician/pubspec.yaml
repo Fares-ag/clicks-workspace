@@ -37,6 +37,9 @@ dependencies:
   firebase_messaging: ^15.2.9
   flutter_local_notifications: ^19.4.0
   flutter_ringtone_player: ^4.0.0+4
+  # Local plugin: raises the alarm volume for a job alert from any isolate.
+  sanad_alarm_volume:
+    path: packages/sanad_alarm_volume
   sentry_flutter: ^9.27.0
 
 dev_dependencies:

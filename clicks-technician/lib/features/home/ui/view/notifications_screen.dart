@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/helper/notification_time.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +124,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           final n = _items[i];
                           final title = n['title']?.toString() ?? 'Notification';
                           final body = n['body']?.toString() ?? '';
+                          final when = notificationWhen(n['createdAt']);
                           return Container(
                             padding: EdgeInsets.all(14.w),
                             decoration: BoxDecoration(
@@ -143,6 +145,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 if (body.isNotEmpty) ...[
                                   SizedBox(height: 4.h),
                                   Text(body, style: TextStyles.font12RegularGrey),
+                                ],
+                                if (when.isNotEmpty) ...[
+                                  SizedBox(height: 4.h),
+                                  Text(when, style: TextStyles.font12RegularGrey),
                                 ],
                               ],
                             ),
