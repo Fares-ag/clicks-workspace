@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../helper/phone_input.dart';
 import '../helper/validation_helper.dart';
 import '../theme/colors_manager.dart';
+import '../theme/sanad_tokens.dart';
 import '../theme/text_styles.dart';
 
 /// Enum representing different types of text fields with associated validation rules.
@@ -193,8 +194,8 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
             /// Updated hint style to match the design
             hintStyle:
                 widget.hintStyle ??
-                TextStyles.font16RegularBlack.copyWith(
-                  color: ColorsManager.hintColor,
+                TextStyles.font14Regular.copyWith(
+                  color: SanadColors.faint,
                 ),
             hintText: widget.hintText,
             suffixIcon:
@@ -218,20 +219,20 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
             border:
                 widget.enabledBorder ??
                 OutlineInputBorder(
-                  borderSide: BorderSide(color: ColorsManager.border, width: 1),
-                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: const BorderSide(color: SanadColors.fieldLine, width: 1),
+                  borderRadius: BorderRadius.circular(SanadRadius.field.r),
                 ),
             focusedBorder:
                 widget.focusedBorder ??
                 OutlineInputBorder(
-                  borderSide: BorderSide(color: ColorsManager.border, width: 1),
-                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
+                  borderRadius: BorderRadius.circular(SanadRadius.field.r),
                 ),
             enabledBorder:
                 widget.enabledBorder ??
                 OutlineInputBorder(
-                  borderSide: BorderSide(color: ColorsManager.border, width: 1),
-                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: const BorderSide(color: SanadColors.fieldLine, width: 1),
+                  borderRadius: BorderRadius.circular(SanadRadius.field.r),
                 ),
           ),
 

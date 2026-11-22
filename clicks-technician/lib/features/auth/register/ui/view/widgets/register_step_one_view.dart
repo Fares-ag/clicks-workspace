@@ -69,7 +69,7 @@ class RegisterStepOneView extends StatelessWidget {
       children: [
         SizedBox(height: 32.h),
         Text(
-          "Please enter your phone number we will send you a verification code",
+          "Please enter your phone number. We will send you a verification code.",
           style: TextStyles.font16RegularBlack.copyWith(
             fontWeight: FontWeight.bold,
             color: Colors.black,

@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:clicks_technician/core/config/device_capability.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/core/notifications/job_notification_service.dart';
@@ -149,7 +150,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final showIncoming =
             cubit.activeJob != null && status == 'assigned';
         final photoHome = _index == 0;
-        final idleIcon = photoHome ? Colors.white : ColorsManager.greyColor;
+        final idleIcon = Colors.white.withValues(alpha: 0.82);
         final shownId = cubit.jobId;
         final moreWaiting = cubit.pendingAssignedJobs
             .where((j) => (j['_id'] ?? j['job_id'])?.toString() != shownId)
@@ -198,18 +199,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                     )
                   : Container(
-                      decoration: BoxDecoration(
-                        color: photoHome
-                            ? const Color(0xFF5C1515)
-                            : Colors.white,
-                        border: photoHome
-                            ? Border.all(
-                                color: const Color(0x28EFEFEF),
-                                width: 1.5,
-                              )
-                            : Border(
-                                top: BorderSide(color: ColorsManager.border),
-                              ),
+                      // Version 2: the same dark red bar on every tab.
+                      decoration: const BoxDecoration(
+                        color: SanadColors.redDeep,
+                        border: Border(
+                          top: BorderSide(color: Color(0x28EFEFEF)),
+                        ),
                       ),
                       child: _navRow(context, photoHome, idleIcon, cubit),
                     ),
@@ -332,19 +327,17 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? Colors.white
-        : (photoHome ? Colors.white : idleColor);
+    final color = selected ? Colors.white : idleColor;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(4.r),
+        borderRadius: BorderRadius.circular(6.r),
         child: Container(
-          margin: EdgeInsets.symmetric(horizontal: 2.w),
+          margin: EdgeInsets.symmetric(horizontal: 3.w),
           padding: EdgeInsets.symmetric(vertical: 8.h),
           decoration: BoxDecoration(
-            color: selected ? ColorsManager.mainColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(selected ? 4.r : 100.r),
+            color: selected ? SanadColors.red : Colors.transparent,
+            borderRadius: BorderRadius.circular(6.r),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

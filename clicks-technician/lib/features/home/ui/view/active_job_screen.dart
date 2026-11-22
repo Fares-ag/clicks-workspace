@@ -6,6 +6,7 @@ import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -777,38 +778,10 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
   HomeCubit get cubit => widget.cubit;
 
   Future<void> _submitRequest() async {
-    final reasonCtrl = TextEditingController();
     final reason = await showDialog<String>(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: const Text('Request hold'),
-          content: TextField(
-            controller: reasonCtrl,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Why should this job be put on hold?',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final text = reasonCtrl.text.trim();
-                if (text.isEmpty) return;
-                Navigator.pop(ctx, text);
-              },
-              child: const Text('Submit'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const HoldReasonDialog(),
     );
-    reasonCtrl.dispose();
     if (reason == null || reason.isEmpty || !mounted) return;
 
     setState(() => _submitting = true);
@@ -1211,6 +1184,69 @@ class _Actions extends StatelessWidget {
         cancelCard: cancelCard,
       ),
       onRecheck: cubit.recheckCardPayment,
+    );
+  }
+}
+
+/// Asks why the job should go on hold. It owns its text box, so the box is
+/// thrown away only after the dialog has finished closing: disposing it as
+/// soon as the dialog returned (as before) broke the closing animation.
+class HoldReasonDialog extends StatefulWidget {
+  const HoldReasonDialog({super.key});
+
+  @override
+  State<HoldReasonDialog> createState() => _HoldReasonDialogState();
+}
+
+class _HoldReasonDialogState extends State<HoldReasonDialog> {
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(SanadRadius.field.r),
+      borderSide: const BorderSide(color: SanadColors.fieldLine),
+    );
+    return AlertDialog(
+      title: const Text('Request hold'),
+      content: TextField(
+        controller: _reason,
+        maxLines: 4,
+        style: TextStyle(fontFamily: 'Poppins', fontSize: 14.sp),
+        decoration: InputDecoration(
+          hintText: 'Why should this job be put on hold?',
+          hintStyle: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 14.sp,
+            color: SanadColors.faint,
+          ),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: border.copyWith(
+            borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final text = _reason.text.trim();
+            if (text.isEmpty) return;
+            Navigator.pop(context, text);
+          },
+          child: const Text('Submit'),
+        ),
+      ],
     );
   }
 }

@@ -16,7 +16,7 @@ class ForgetPasswordStepTwoView extends StatelessWidget {
         children: [
           SizedBox(height: 32.h),
           Text(
-            "Rest your password reset",
+            "Reset your password",
             style: TextStyles.font16RegularBlack.copyWith(
               fontWeight: FontWeight.bold,
               color: Colors.black,

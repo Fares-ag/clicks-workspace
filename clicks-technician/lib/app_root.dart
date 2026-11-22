@@ -7,6 +7,7 @@ import 'core/notifications/notification_lifecycle.dart';
 import 'core/routing/router.dart';
 import 'core/routing/routes.dart';
 import 'core/theme/colors_manager.dart';
+import 'core/theme/sanad_theme.dart';
 import 'core/theme/text_styles.dart';
 
 /// Every screen is written in English, so the app runs in English, left to
@@ -39,7 +40,8 @@ class AppRoot extends StatelessWidget {
             },
 
             /// Sets the theme of the application.
-            theme: ThemeData(
+            // Version 2 ("Photo-led") on top of the app's own settings.
+            theme: SanadTheme.apply(ThemeData(
               scaffoldBackgroundColor: Colors.white,
               appBarTheme: AppBarTheme(
                 surfaceTintColor: Colors.white,
@@ -132,7 +134,7 @@ class AppRoot extends StatelessWidget {
               progressIndicatorTheme: ProgressIndicatorThemeData(
                 color: ColorsManager.mainColor,
               ),
-            ),
+            )),
 
             debugShowCheckedModeBanner: false,
 

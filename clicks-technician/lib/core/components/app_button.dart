@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -44,19 +45,22 @@ class AppButton extends StatelessWidget {
       margin: EdgeInsets.all(margin ?? 20),
       decoration: BoxDecoration(
         color: bgColor ?? ColorsManager.whiteColor,
-        borderRadius: BorderRadius.circular(radius ?? 14.r),
+        borderRadius: BorderRadius.circular(radius ?? SanadRadius.button.r),
       ),
       child: MaterialButton(
-        elevation: elevation ?? 2,
+        // Version 2: flat buttons, no shadow.
+        elevation: elevation ?? 0,
+        highlightElevation: 0,
+        disabledElevation: 0,
         // The shimmer alone leaves the tap target live, which lets a double-tap
         // fire the same request twice — disable while loading.
         onPressed: isLoading ? null : onPressed,
 
         minWidth: width,
         color: bgColor ?? ColorsManager.whiteColor,
-        height: height ?? 55.h,
+        height: height ?? SanadSizes.buttonHeight.h,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius ?? 14.r),
+          borderRadius: BorderRadius.circular(radius ?? SanadRadius.button.r),
           side:
               borderColor == null
                   ? BorderSide.none
@@ -72,8 +76,8 @@ class AppButton extends StatelessWidget {
                       label,
                       style: TextStyles.font16RegularBlack.copyWith(
                         color: textColor,
-                        fontSize: fontSize,
-                        fontWeight: fontWeight,
+                        fontSize: fontSize ?? 15.sp,
+                        fontWeight: fontWeight ?? FontWeight.w600,
                       ),
                     ),
                     SvgPicture.asset(icon!),
@@ -83,8 +87,8 @@ class AppButton extends StatelessWidget {
                   label,
                   style: TextStyles.font16RegularBlack.copyWith(
                     color: textColor,
-                    fontSize: fontSize,
-                    fontWeight: fontWeight,
+                    fontSize: fontSize ?? 15.sp,
+                    fontWeight: fontWeight ?? FontWeight.w600,
                   ),
                 ),
       ),
