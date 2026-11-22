@@ -1,6 +1,6 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
+import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -13,19 +13,15 @@ class RegisterStepTwoView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 32.h),
-        Text(
-          "Please Enter Your Email",
-          style: TextStyles.font16RegularBlack.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-            fontSize: 20.sp,
-          ),
-        ),
-        SizedBox(height: 16.h),
+        Text("Please Enter Your Email", style: AuthText.heading()),
+        SizedBox(height: 14.h),
 
         AppTextFormField(
           hintText: "email address",
+          hintStyle: AuthText.fieldHint,
+          inputTextStyle: AuthText.field,
+          contentPadding: AuthText.fieldPadding,
+          backgroundColor: Colors.white,
           type: AppTextFieldType.email,
           isDefaultValidation: false,
           controller: context.read<RegisterCubit>().emailController,
@@ -38,7 +34,7 @@ class RegisterStepTwoView extends StatelessWidget {
         AnimatedCrossFade(
           firstChild: Text(
             "*Please enter valid Email Address",
-            style: TextStyles.font14Regular.copyWith(color: Color(0xFFD92D20)),
+            style: AuthText.error,
           ),
           secondChild: SizedBox(),
           crossFadeState:

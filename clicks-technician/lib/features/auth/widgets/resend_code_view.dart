@@ -64,41 +64,50 @@ class _ResendCodeViewState extends State<ResendCodeView> {
   @override
   Widget build(BuildContext context) {
     final canResend = _left <= 0 && !_sending;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          _left > 0
-              ? "$_left ${_left == 1 ? 'second' : 'seconds'} remaining.."
-              : "",
-          style: TextStyles.font14Regular.copyWith(),
-        ),
-        SizedBox(height: 8.h),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              "Didn't receive a code? ",
-              style: TextStyles.font14Regular.copyWith(
-                color: Color(0xff98A2B3),
-              ),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: canResend ? _resend : null,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.h),
-                child: Text(
-                  _sending ? "Sending.." : "Send Again.",
-                  style: TextStyles.font14Regular.copyWith(
-                    color: canResend ? Color(0xffD92D2D) : Color(0xff98A2B3),
+    // Sign-up and password reset show this on the dark photo: white text,
+    // the link bold and underlined, dimmed until it can be used.
+    final note = TextStyles.font14Regular.copyWith(
+      color: Colors.white.withValues(alpha: 0.88),
+    );
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            _left > 0
+                ? "$_left ${_left == 1 ? 'second' : 'seconds'} remaining.."
+                : "",
+            style: note,
+          ),
+          SizedBox(height: 2.h),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text("Didn't receive a code? ", style: note),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: canResend ? _resend : null,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8.h),
+                  child: Text(
+                    _sending ? "Sending.." : "Send Again.",
+                    style: TextStyles.font14Regular.copyWith(
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                      decorationColor: Colors.white,
+                      color: canResend
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.5),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

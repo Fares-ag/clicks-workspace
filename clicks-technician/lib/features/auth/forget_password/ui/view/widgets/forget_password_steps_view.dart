@@ -1,47 +1,17 @@
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/features/auth/forget_password/ui/cubit/forget_password_cubit.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../../../core/theme/text_styles.dart';
 
 class ForgetPasswordStepsView extends StatelessWidget {
   const ForgetPasswordStepsView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Stack(
-          children: [
-            // Back icon positioned at the left
-            Positioned(
-              left: 16,
-              top: 0,
-              bottom: 0,
-              child: GestureDetector(
-                onTap: () => goBack(context),
-                child: Icon(
-                  Icons.arrow_back_ios,
-                  size: 18,
-                  color: Colors.black,
-                ),
-              ),
-            ),
-            // Text centered across the entire width
-            Center(
-              child: Text(
-                "Forgot Password",
-                style: TextStyles.font16RegularBlack.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
+    return AuthTopBar(title: "Forgot Password", onBack: () => goBack(context));
   }
 
   /// What Back does at each step, for the arrow on screen and the phone's
@@ -77,22 +47,23 @@ class ForgetPasswordStepsView extends StatelessWidget {
           ),
           child: AlertDialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(25),
+              borderRadius: BorderRadius.circular(SanadRadius.dialog),
             ),
-            elevation: 15,
-            backgroundColor: Colors.white,
-            contentPadding: EdgeInsets.all(25),
+            elevation: 0,
+            backgroundColor: SanadColors.ground,
+            contentPadding: EdgeInsets.all(22),
             title: Column(
               children: [
                 Container(
                   padding: EdgeInsets.all(15),
                   decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.1),
+                    color: SanadColors.redWash,
                     shape: BoxShape.circle,
+                    border: Border.all(color: SanadColors.redLine),
                   ),
                   child: Icon(
                     Icons.exit_to_app_rounded,
-                    color: Colors.red,
+                    color: SanadColors.red,
                     size: 35,
                   ),
                 ),
@@ -100,9 +71,10 @@ class ForgetPasswordStepsView extends StatelessWidget {
                 Text(
                   'Close Forget Password',
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 22,
-                    color: Colors.black87,
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 19,
+                    color: SanadColors.ink,
                   ),
                 ),
               ],
@@ -111,8 +83,9 @@ class ForgetPasswordStepsView extends StatelessWidget {
               'Are you sure you want to leave?\nYour progress won\'t be saved.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey[600],
+                fontFamily: 'Poppins',
+                fontSize: 14,
+                color: SanadColors.muted,
                 height: 1.4,
               ),
             ),
@@ -122,10 +95,11 @@ class ForgetPasswordStepsView extends StatelessWidget {
                   Expanded(
                     child: TextButton(
                       style: TextButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 15),
+                        minimumSize: Size.fromHeight(SanadSizes.buttonHeight),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(color: Colors.grey[300]!),
+                          borderRadius:
+                              BorderRadius.circular(SanadRadius.button),
+                          side: BorderSide(color: SanadColors.red),
                         ),
                       ),
                       onPressed: () {
@@ -134,24 +108,26 @@ class ForgetPasswordStepsView extends StatelessWidget {
                       child: Text(
                         'No, Stay',
                         style: TextStyle(
-                          color: Colors.grey[700],
-                          fontSize: 16,
+                          fontFamily: 'Poppins',
+                          color: SanadColors.red,
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ),
-                  SizedBox(width: 15),
+                  SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
+                        backgroundColor: SanadColors.red,
                         foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(vertical: 15),
+                        minimumSize: Size.fromHeight(SanadSizes.buttonHeight),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius:
+                              BorderRadius.circular(SanadRadius.button),
                         ),
-                        elevation: 5,
+                        elevation: 0,
                       ),
                       onPressed: () {
                         Navigator.of(context).pop(true);
@@ -159,8 +135,9 @@ class ForgetPasswordStepsView extends StatelessWidget {
                       child: Text(
                         'Sure, Exit',
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Poppins',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),

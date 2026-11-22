@@ -1,8 +1,9 @@
+import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
 import 'package:clicks_technician/core/permissions/background_location_disclosure.dart';
 import 'package:clicks_technician/core/permissions/technician_permissions.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -44,9 +45,11 @@ class PermissionsSetupSheet extends StatefulWidget {
       isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
-      backgroundColor: Colors.white,
+      backgroundColor: SanadColors.ground,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(SanadRadius.sheet.r),
+        ),
       ),
       builder: (_) => PermissionsSetupSheet(steps: missing),
     );
@@ -165,86 +168,91 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(24.w, 12.h, 24.w, 24.h),
+        padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 14.h),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40.w,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: ColorsManager.border,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-            SizedBox(height: 16.h),
-            Text(
-              'Setup required',
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: ColorsManager.mainColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            const SanadSheetHandle(),
             SizedBox(height: 4.h),
-            Text(
-              'Step ${_index + 1} of $total',
-              style: TextStyles.font12RegularGrey,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Setup required',
+                    style: _text(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: SanadColors.red,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Step ${_index + 1} of $total',
+                  style: _text(size: 12, color: SanadColors.muted),
+                ),
+              ],
             ),
-            SizedBox(height: 20.h),
-            Icon(_iconFor(step), size: 44.sp, color: ColorsManager.mainColor),
-            SizedBox(height: 16.h),
+            SizedBox(height: 14.h),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                width: 60.r,
+                height: 60.r,
+                decoration: BoxDecoration(
+                  color: SanadColors.redWash,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: SanadColors.redLine),
+                ),
+                child: Icon(_iconFor(step), size: 28.r, color: SanadColors.red),
+              ),
+            ),
+            SizedBox(height: 14.h),
             Text(
               step.title,
-              style: TextStyles.font16RegularBlack.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: _text(size: 23, weight: FontWeight.w700, height: 1.2),
             ),
-            SizedBox(height: 10.h),
+            SizedBox(height: 8.h),
             Text(
               step.body,
-              style: TextStyles.font14RegularGrey.copyWith(
-                color: Colors.black87,
-                height: 1.45,
-              ),
+              style: _text(size: 14, color: SanadColors.muted, height: 1.45),
             ),
             if (_busy) ...[
-              SizedBox(height: 20.h),
-              const Center(child: CircularProgressIndicator()),
+              SizedBox(height: 16.h),
+              const Center(
+                child: CircularProgressIndicator(color: SanadColors.red),
+              ),
             ],
-            SizedBox(height: 24.h),
-            FilledButton(
+            SizedBox(height: 18.h),
+            AppButton(
               onPressed: _busy ? null : _onPrimaryPressed,
-              style: FilledButton.styleFrom(
-                backgroundColor: ColorsManager.mainColor,
-                padding: EdgeInsets.symmetric(vertical: 14.h),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-              ),
-              child: Text(
-                step.actionLabel,
-                style: TextStyles.font14RegularGrey.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              label: step.actionLabel,
+              width: double.infinity,
+              margin: 0,
+              bgColor: SanadColors.red,
+              textColor: Colors.white,
             ),
             if (step.opensExternalSettings) ...[
-              SizedBox(height: 8.h),
+              SizedBox(height: 10.h),
               Text(
                 'Return here after changing the setting — we\'ll continue automatically.',
                 textAlign: TextAlign.center,
-                style: TextStyles.font12RegularGrey,
+                style: _text(size: 12, color: SanadColors.muted, height: 1.4),
               ),
             ],
+            SizedBox(height: 4.h),
             TextButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+              style: TextButton.styleFrom(
+                minimumSize: Size.fromHeight(SanadSizes.buttonHeight.h),
+              ),
               child: Text(
                 'Not now',
-                style: TextStyles.font14RegularGrey,
+                style: _text(
+                  size: 15,
+                  weight: FontWeight.w600,
+                  color: _busy ? SanadColors.faint : SanadColors.red,
+                ),
               ),
             ),
           ],
@@ -252,4 +260,18 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
       ),
     );
   }
+
+  TextStyle _text({
+    required double size,
+    FontWeight weight = FontWeight.w400,
+    Color color = SanadColors.ink,
+    double? height,
+  }) =>
+      TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: size.sp,
+        fontWeight: weight,
+        color: color,
+        height: height,
+      );
 }

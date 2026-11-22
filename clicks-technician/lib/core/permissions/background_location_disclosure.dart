@@ -2,7 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -61,7 +61,9 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
       title: Text(
         'Background location access',
         style: TextStyles.font16RegularBlack.copyWith(
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          fontSize: 17.sp,
+          color: SanadColors.ink,
         ),
       ),
       content: Column(
@@ -73,7 +75,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
             'including when the app is closed or not in use, while your status '
             'is Online or you have an active job.',
             style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
+              color: SanadColors.ink,
               height: 1.45,
             ),
           ),
@@ -81,7 +83,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           Text(
             'We use location data to:',
             style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
+              color: SanadColors.ink,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -101,7 +103,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
                     child: Text(
                       line,
                       style: TextStyles.font14RegularGrey.copyWith(
-                        color: Colors.black87,
+                        color: SanadColors.ink,
                         height: 1.4,
                       ),
                     ),
@@ -116,7 +118,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
             'during an active job, with the customer for that job. We do not sell '
             'your location data.',
             style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
+              color: SanadColors.ink,
               height: 1.45,
             ),
           ),
@@ -125,7 +127,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
             'You can stop background collection at any time by going Offline or '
             'revoking location permission in your device Settings.',
             style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
+              color: SanadColors.ink,
               height: 1.45,
             ),
           ),
@@ -145,7 +147,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
               child: Text(
                 'View Privacy Policy',
                 style: TextStyles.font14RegularGrey.copyWith(
-                  color: ColorsManager.mainColor,
+                  color: SanadColors.red,
                   decoration: TextDecoration.underline,
                 ),
               ),
@@ -156,12 +158,17 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
+          style: TextButton.styleFrom(foregroundColor: SanadColors.muted),
           child: const Text('Not now'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
           style: FilledButton.styleFrom(
-            backgroundColor: ColorsManager.mainColor,
+            backgroundColor: SanadColors.red,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.button.r),
+            ),
           ),
           child: const Text('Agree'),
         ),

@@ -1,8 +1,8 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/phone_input.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
+import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/auth/widgets/resend_code_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,35 +20,21 @@ class RegisterStepOneView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(height: 32.h),
-            Text(
-              "Enter OTP",
-              style: TextStyles.font16RegularBlack.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-                fontSize: 20.sp,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              "Your OTP code was sent to:",
-              style: TextStyles.font16RegularBlack.copyWith(
-                color: Color(0xff797979),
-                fontSize: 15.sp,
-              ),
-            ),
-            SizedBox(height: 4.h),
+            Text("Enter OTP", style: AuthText.heading()),
+            SizedBox(height: 6.h),
+            Text("Your OTP code was sent to:", style: AuthText.note),
+            SizedBox(height: 2.h),
             Text(
               context.read<RegisterCubit>().phoneController.text,
-              style: TextStyles.font16RegularBlack.copyWith(
-                color: Color(0xff252525),
-                fontSize: 15.sp,
+              style: AuthText.note.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            SizedBox(height: 24.h),
+            SizedBox(height: 16.h),
 
             CustomOTPField(),
-            SizedBox(height: 8.h),
+            SizedBox(height: 12.h),
 
             ResendCodeView(
               onResend: () async {
@@ -67,19 +53,18 @@ class RegisterStepOneView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: 32.h),
         Text(
           "Please enter your phone number. We will send you a verification code.",
-          style: TextStyles.font16RegularBlack.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-            fontSize: 20.sp,
-          ),
+          style: AuthText.heading(size: 20),
         ),
-        SizedBox(height: 16.h),
+        SizedBox(height: 14.h),
 
         AppTextFormField(
           hintText: "+ 974",
+          hintStyle: AuthText.fieldHint,
+          inputTextStyle: AuthText.field,
+          contentPadding: AuthText.fieldPadding,
+          backgroundColor: Colors.white,
           type: AppTextFieldType.phone,
           isDefaultValidation: false,
           maxChar: 12,
@@ -93,7 +78,7 @@ class RegisterStepOneView extends StatelessWidget {
         AnimatedCrossFade(
           firstChild: Text(
             "*Please enter valid phone number",
-            style: TextStyles.font14Regular.copyWith(color: Color(0xFFD92D20)),
+            style: AuthText.error,
           ),
           secondChild: SizedBox(),
           crossFadeState:
@@ -113,34 +98,25 @@ class CustomOTPField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final defaultPinTheme = PinTheme(
-      width: 50.w,
-      height: 54.h,
-      textStyle: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-        color: Color(0xFF2C3E50),
-      ),
-      decoration: BoxDecoration(
-        // color: Color(0xFFF8F9FA),
-        border: Border.all(color: Color(0xFF494949), width: 1),
-        borderRadius: BorderRadius.circular(8.r),
-      ),
-    );
+    final defaultPinTheme = AuthPinTheme.normal;
 
-    return Pinput(
-      length: 6,
-      inputFormatters: const [CodeInputFormatter()],
-      defaultPinTheme: defaultPinTheme,
-      pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
-      showCursor: true,
-      controller: context.read<RegisterCubit>().otpController,
-      onCompleted: (_) {
-        context.read<RegisterCubit>().validateOTP();
-      },
-      onChanged: (value) {
-        context.read<RegisterCubit>().validateOTP();
-      },
+    return Center(
+      child: Pinput(
+        length: 6,
+        separatorBuilder: (_) => SizedBox(width: 10.w),
+        inputFormatters: const [CodeInputFormatter()],
+        defaultPinTheme: defaultPinTheme,
+        focusedPinTheme: AuthPinTheme.focused,
+        pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
+        showCursor: true,
+        controller: context.read<RegisterCubit>().otpController,
+        onCompleted: (_) {
+          context.read<RegisterCubit>().validateOTP();
+        },
+        onChanged: (value) {
+          context.read<RegisterCubit>().validateOTP();
+        },
+      ),
     );
   }
 }
