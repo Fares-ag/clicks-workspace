@@ -4,12 +4,13 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/invoice_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/activity_job_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
@@ -191,18 +192,11 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
     final job = _job ?? widget.job;
 
     return Scaffold(
-      backgroundColor: ColorsManager.scaffoldColor,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Activity Details',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Activity Details'),
       body: _loading
-          ? Center(
-              child: CircularProgressIndicator(color: ColorsManager.mainColor),
+          ? const Center(
+              child: CircularProgressIndicator(color: SanadColors.red),
             )
           : _error != null && _job == null
               ? Center(
@@ -211,7 +205,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error!, style: TextStyles.font14RegularGrey),
+                        Text(_error!, style: _text(14, SanadColors.muted)),
                         SizedBox(height: 12.h),
                         TextButton(onPressed: _load, child: const Text('Retry')),
                       ],
@@ -222,19 +216,18 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                   children: [
                     Expanded(
                       child: RefreshIndicator(
-                        color: ColorsManager.mainColor,
+                        color: SanadColors.red,
                         onRefresh: _load,
                         child: ListView(
                           padding:
-                              EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 16.h),
+                              EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
                           children: [
                             if (_error != null)
                               Padding(
                                 padding: EdgeInsets.only(bottom: 8.h),
                                 child: Text(
                                   _error!,
-                                  style: TextStyles.font12RegularGrey
-                                      .copyWith(color: ColorsManager.mainColor),
+                                  style: _text(12, SanadColors.red),
                                 ),
                               ),
                             _JobStatusCard(
@@ -255,8 +248,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               title: 'Vehicle Details:',
                               child: Text(
                                 JobDisplay.vehicleLine(job),
-                                style: TextStyles.font14RegularGrey
-                                    .copyWith(color: Colors.black87),
+                                style: _text(14, SanadColors.ink),
                               ),
                             ),
                             SizedBox(height: 12.h),
@@ -268,8 +260,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                                         job['issue'] ??
                                         '—')
                                     .toString(),
-                                style: TextStyles.font14RegularGrey
-                                    .copyWith(color: Colors.black87, height: 1.4),
+                                style: _text(14, SanadColors.ink, height: 1.4),
                               ),
                             ),
                             SizedBox(height: 12.h),
@@ -299,10 +290,8 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                                 label: 'Accept job',
                                 margin: 0,
                                 width: double.infinity,
-                                bgColor: ColorsManager.mainColor,
+                                bgColor: SanadColors.red,
                                 textColor: Colors.white,
-                                height: 48.h,
-                                radius: 10.r,
                               )
                             : _canContinue && widget.cubit != null
                             ? AppButton(
@@ -312,10 +301,8 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                                     : 'Continue job',
                                 margin: 0,
                                 width: double.infinity,
-                                bgColor: ColorsManager.mainColor,
+                                bgColor: SanadColors.red,
                                 textColor: Colors.white,
-                                height: 48.h,
-                                radius: 10.r,
                               )
                             : _showReceipt
                                 ? AppButton(
@@ -338,10 +325,8 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                                     label: 'View Receipt',
                                     margin: 0,
                                     width: double.infinity,
-                                    bgColor: ColorsManager.mainColor,
+                                    bgColor: SanadColors.red,
                                     textColor: Colors.white,
-                                    height: 48.h,
-                                    radius: 10.r,
                                   )
                                 : const SizedBox.shrink(),
                       ),
@@ -367,54 +352,31 @@ class _JobStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeColor = JobDisplay.statusColor(status);
     return _CardShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Job Id: ${JobDisplay.ocId(job)}',
-            style: TextStyles.font16RegularBlack.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 17.sp,
-            ),
+            style: _text(17, SanadColors.ink, weight: FontWeight.w700),
           ),
-          SizedBox(height: 6.h),
+          SizedBox(height: 3.h),
           Text(
             (job['issue'] ?? job['jobType'] ?? 'Service').toString(),
-            style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
-              fontWeight: FontWeight.w500,
-            ),
+            style: _text(14, SanadColors.ink),
           ),
-          SizedBox(height: 12.h),
-          Text(scheduledLabel, style: TextStyles.font12RegularGrey),
+          SizedBox(height: 3.h),
+          Text(scheduledLabel, style: _text(12, SanadColors.muted)),
           if (completedLabel != null) ...[
             SizedBox(height: 6.h),
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD1FADF),
-                borderRadius: BorderRadius.circular(20.r),
-              ),
-              child: Text(
-                completedLabel!,
-                style: TextStyles.font12RegularGrey.copyWith(
-                  color: const Color(0xFF027A48),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
+            SanadPill(completedLabel!, tone: SanadTone.green),
           ],
-          SizedBox(height: 12.h),
+          SizedBox(height: 8.h),
           Align(
             alignment: Alignment.centerRight,
-            child: Text(
+            child: SanadPill(
               JobDisplay.statusLabel(status),
-              style: TextStyles.font14RegularGrey.copyWith(
-                color: badgeColor,
-                fontWeight: FontWeight.w700,
-              ),
+              tone: activityStatusTone(status),
             ),
           ),
         ],
@@ -447,31 +409,29 @@ class _ClientCard extends StatelessWidget {
         children: [
           Text(
             name,
-            style: TextStyles.font14RegularGrey
-                .copyWith(color: Colors.black87, fontWeight: FontWeight.w600),
+            style: _text(14, SanadColors.ink, weight: FontWeight.w700),
           ),
           if (phone.isNotEmpty) ...[
-            SizedBox(height: 8.h),
+            SizedBox(height: 6.h),
             InkWell(
               onTap: () => launchTel(phone),
               child: Row(
                 children: [
-                  Icon(Icons.phone_outlined,
-                      size: 16.sp, color: ColorsManager.mainColor),
+                  Icon(Icons.phone_outlined, size: 16.r, color: SanadColors.red),
                   SizedBox(width: 6.w),
                   Text(
                     phone,
-                    style: TextStyles.font14RegularGrey.copyWith(
-                      color: ColorsManager.mainColor,
-                      fontWeight: FontWeight.w600,
+                    style: _text(14, SanadColors.red, weight: FontWeight.w600)
+                        .copyWith(
                       decoration: TextDecoration.underline,
+                      decorationColor: SanadColors.red,
                     ),
                   ),
                 ],
               ),
             ),
           ],
-          SizedBox(height: 8.h),
+          SizedBox(height: 6.h),
           InkWell(
             onTap: location == '—'
                 ? null
@@ -482,10 +442,10 @@ class _ClientCard extends StatelessWidget {
                     ),
             child: Text(
               location,
-              style: TextStyles.font14RegularGrey.copyWith(
-                color: ColorsManager.mainColor,
+              style: _text(14, SanadColors.red, weight: FontWeight.w600)
+                  .copyWith(
                 decoration: TextDecoration.underline,
-                fontWeight: FontWeight.w500,
+                decorationColor: SanadColors.red,
               ),
             ),
           ),
@@ -515,7 +475,7 @@ class _RepairsCard extends StatelessWidget {
       title: 'Repaired Procedure:',
       child: repairs.isEmpty
           ? Text('No repair procedures added',
-              style: TextStyles.font12RegularGrey)
+              style: _text(14, SanadColors.muted))
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -524,14 +484,14 @@ class _RepairsCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Name',
-                        style: TextStyles.font12RegularGrey
-                            .copyWith(fontWeight: FontWeight.w600),
+                        style: _text(12, SanadColors.muted,
+                            weight: FontWeight.w600),
                       ),
                     ),
                     Text(
                       'Price',
-                      style: TextStyles.font12RegularGrey
-                          .copyWith(fontWeight: FontWeight.w600),
+                      style: _text(12, SanadColors.muted,
+                          weight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -547,16 +507,13 @@ class _RepairsCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             repairName(r),
-                            style: TextStyles.font14RegularGrey
-                                .copyWith(color: Colors.black87),
+                            style: _text(14, SanadColors.ink),
                           ),
                         ),
                         Text(
                           formatMoney(line),
-                          style: TextStyles.font14RegularGrey.copyWith(
-                            color: const Color(0xFF12B76A),
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: _text(14, SanadColors.green,
+                              weight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -574,9 +531,9 @@ class _RepairsCard extends StatelessWidget {
                     margin: EdgeInsets.only(bottom: 10.h),
                     padding: EdgeInsets.all(12.w),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF9FAFB),
-                      borderRadius: BorderRadius.circular(10.r),
-                      border: Border.all(color: ColorsManager.border),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(SanadRadius.field.r),
+                      border: Border.all(color: SanadColors.line),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -586,16 +543,14 @@ class _RepairsCard extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 repairName(r),
-                                style: TextStyles.font14RegularGrey.copyWith(
-                                  color: Colors.black87,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: _text(14, SanadColors.ink,
+                                    weight: FontWeight.w600),
                               ),
                             ),
                             Text(
                               formatMoney(line),
-                              style: TextStyles.font14RegularGrey
-                                  .copyWith(fontWeight: FontWeight.w600),
+                              style: _text(14, SanadColors.muted,
+                                  weight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -603,8 +558,7 @@ class _RepairsCard extends StatelessWidget {
                           SizedBox(height: 8.h),
                           Text(
                             desc,
-                            style: TextStyles.font12RegularGrey
-                                .copyWith(color: Colors.black87, height: 1.35),
+                            style: _text(12, SanadColors.ink, height: 1.35),
                           ),
                         ],
                         if (receiptUrl.isNotEmpty) ...[
@@ -614,21 +568,21 @@ class _RepairsCard extends StatelessWidget {
                             child: Row(
                               children: [
                                 Icon(Icons.attach_file,
-                                    size: 16.sp,
-                                    color: ColorsManager.mainColor),
+                                    size: 16.r, color: SanadColors.red),
                                 SizedBox(width: 4.w),
                                 Expanded(
                                   child: Text(
                                     'View attachment',
-                                    style: TextStyles.font12RegularGrey.copyWith(
-                                      color: ColorsManager.mainColor,
+                                    style: _text(12, SanadColors.red,
+                                            weight: FontWeight.w600)
+                                        .copyWith(
                                       decoration: TextDecoration.underline,
+                                      decorationColor: SanadColors.red,
                                     ),
                                   ),
                                 ),
                                 Icon(Icons.visibility_outlined,
-                                    size: 18.sp,
-                                    color: ColorsManager.greyColor),
+                                    size: 18.r, color: SanadColors.muted),
                               ],
                             ),
                           ),
@@ -637,7 +591,7 @@ class _RepairsCard extends StatelessWidget {
                           SizedBox(height: 8.h),
                           Text(
                             notes,
-                            style: TextStyles.font12RegularGrey,
+                            style: _text(12, SanadColors.muted),
                           ),
                         ],
                       ],
@@ -682,10 +636,7 @@ class _SummaryCard extends StatelessWidget {
           SizedBox(height: 8.h),
           Text(
             'Profit : ${formatMoney(profitVal)}',
-            style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
-              fontWeight: FontWeight.w700,
-            ),
+            style: _text(14, SanadColors.ink, weight: FontWeight.w700),
           ),
         ],
       ),
@@ -696,12 +647,11 @@ class _SummaryCard extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(label, style: TextStyles.font14RegularGrey),
+          child: Text(label, style: _text(14, SanadColors.muted)),
         ),
         Text(
           value,
-          style: TextStyles.font14RegularGrey
-              .copyWith(color: Colors.black87, fontWeight: FontWeight.w500),
+          style: _text(14, SanadColors.ink, weight: FontWeight.w600),
         ),
       ],
     );
@@ -727,18 +677,15 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18.sp, color: ColorsManager.mainColor),
+              Icon(icon, size: 16.r, color: SanadColors.red),
               SizedBox(width: 8.w),
               Text(
                 title,
-                style: TextStyles.font14RegularGrey.copyWith(
-                  color: Colors.black87,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: _text(12, SanadColors.muted, weight: FontWeight.w700),
               ),
             ],
           ),
-          SizedBox(height: 12.h),
+          SizedBox(height: 6.h),
           child,
         ],
       ),
@@ -753,22 +700,20 @@ class _CardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: ColorsManager.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: child,
-    );
+    return SanadCard(padding: EdgeInsets.all(14.w), child: child);
   }
 }
+
+TextStyle _text(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+  double? height,
+}) =>
+    TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+      height: height,
+    );

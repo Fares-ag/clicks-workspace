@@ -1,8 +1,8 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/html_plain.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -113,18 +113,11 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(
-          _title,
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: SanadAppBar(title: _title),
       body: _loading
-          ? Center(
-              child:
-                  CircularProgressIndicator(color: ColorsManager.mainColor),
+          ? const Center(
+              child: CircularProgressIndicator(color: SanadColors.red),
             )
           : _error != null
               ? Center(
@@ -135,13 +128,11 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
                       children: [
                         Text(_error!,
                             textAlign: TextAlign.center,
-                            style: TextStyles.font14RegularGrey),
+                            style: _text(14, SanadColors.muted)),
                         SizedBox(height: 12.h),
                         TextButton(
                           onPressed: _load,
-                          child: Text('Retry',
-                              style:
-                                  TextStyle(color: ColorsManager.mainColor)),
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
@@ -159,15 +150,13 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
                           children: [
                             Text(
                               f['q'] ?? '',
-                              style: TextStyles.font14RegularGrey.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black87,
-                              ),
+                              style: _text(14, SanadColors.ink,
+                                  weight: FontWeight.w700),
                             ),
                             SizedBox(height: 6.h),
                             Text(
                               f['a'] ?? '',
-                              style: TextStyles.font14RegularGrey,
+                              style: _text(14, SanadColors.muted),
                             ),
                           ],
                         );
@@ -177,10 +166,23 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
                       padding: EdgeInsets.all(16.w),
                       child: SelectableText(
                         _body,
-                        style: TextStyles.font14RegularGrey
-                            .copyWith(color: Colors.black87, height: 1.45),
+                        style: _text(14, SanadColors.ink, height: 1.45),
                       ),
                     ),
     );
   }
 }
+
+TextStyle _text(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+  double? height,
+}) =>
+    TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+      height: height,
+    );

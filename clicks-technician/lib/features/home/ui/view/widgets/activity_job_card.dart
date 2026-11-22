@@ -1,10 +1,30 @@
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// Figma activity list card — date, status pill, job id, vehicle, view details.
+/// The light fill a job status word sits on (version 2 status pills).
+SanadTone activityStatusTone(String status) {
+  switch (status) {
+    case 'completed':
+      return SanadTone.green;
+    case 'cancelled':
+      return SanadTone.danger;
+    case 'in_progress':
+    case 'en_route':
+    case 'arrived':
+    case 'on_hold':
+      return SanadTone.amber;
+    case 'assigned':
+    case 'accepted':
+      return SanadTone.blue;
+    default:
+      return SanadTone.neutral;
+  }
+}
+
+/// Activity list card: date, status pill, job id, vehicle, view details.
 class ActivityJobCard extends StatelessWidget {
   const ActivityJobCard({
     super.key,
@@ -19,94 +39,91 @@ class ActivityJobCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = (job['job_status'] ?? job['status'] ?? '').toString();
     final statusLabel = JobDisplay.statusLabel(status);
-    final statusColor = JobDisplay.statusColor(status);
+    final affordance = _affordance(status, job);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: ColorsManager.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return SanadCard(
       padding: EdgeInsets.all(14.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 Icons.calendar_today_outlined,
-                size: 16.sp,
-                color: ColorsManager.greyColor,
+                size: 15.r,
+                color: SanadColors.muted,
               ),
               SizedBox(width: 6.w),
               Expanded(
                 child: Text(
                   JobDisplay.formatWhen(job),
-                  style: TextStyles.font12RegularGrey.copyWith(
-                    color: ColorsManager.greyColor,
-                    fontSize: 13.sp,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    color: SanadColors.muted,
+                    fontSize: 12.sp,
                   ),
                 ),
               ),
-              _StatusPill(label: statusLabel, color: statusColor),
+              SizedBox(width: 8.w),
+              SanadPill(statusLabel, tone: activityStatusTone(status)),
             ],
           ),
-          SizedBox(height: 12.h),
+          SizedBox(height: 8.h),
           Text(
             'Job Id: ${JobDisplay.ocId(job)}',
-            style: TextStyles.font14RegularGrey.copyWith(
-              color: ColorsManager.blackColor,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              color: SanadColors.ink,
               fontWeight: FontWeight.w700,
-              fontSize: 15.sp,
+              fontSize: 14.sp,
             ),
           ),
-          SizedBox(height: 6.h),
+          SizedBox(height: 4.h),
           Text(
             JobDisplay.vehicleLine(job),
-            style: TextStyles.font14RegularGrey.copyWith(
-              color: ColorsManager.blackColor,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              color: SanadColors.muted,
               fontSize: 14.sp,
               height: 1.35,
             ),
           ),
-          if (_affordance(status, job) != null) ...[
-            SizedBox(height: 8.h),
+          if (affordance != null) ...[
+            SizedBox(height: 4.h),
             Text(
-              _affordance(status, job)!,
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: ColorsManager.mainColor,
-                fontWeight: FontWeight.w600,
+              affordance,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                color: SanadColors.red,
+                fontWeight: FontWeight.w700,
+                fontSize: 12.sp,
               ),
             ),
           ],
-          SizedBox(height: 14.h),
+          SizedBox(height: 8.h),
           SizedBox(
             width: double.infinity,
-            height: 44.h,
+            height: SanadSizes.buttonHeightSmall.h,
             child: ElevatedButton(
               onPressed: onViewDetails,
               style: ElevatedButton.styleFrom(
-                backgroundColor: ColorsManager.mainColor,
+                backgroundColor: SanadColors.red,
                 foregroundColor: Colors.white,
                 elevation: 0,
+                minimumSize: Size.zero,
+                padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8.r),
+                  borderRadius:
+                      BorderRadius.circular((SanadRadius.button - 2).r),
                 ),
               ),
               child: Text(
                 'view details',
-                style: TextStyles.font14RegularGrey.copyWith(
+                style: TextStyle(
+                  fontFamily: 'Poppins',
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
-                  fontSize: 14.sp,
+                  fontSize: 13.sp,
                 ),
               ),
             ),
@@ -134,31 +151,5 @@ class ActivityJobCard extends StatelessWidget {
       return 'Needs payment';
     }
     return null;
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(99.r),
-      ),
-      child: Text(
-        label,
-        style: TextStyles.font12RegularGrey.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-          fontSize: 11.sp,
-        ),
-      ),
-    );
   }
 }

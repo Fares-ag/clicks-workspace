@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
 import 'package:flutter/material.dart';
@@ -124,7 +124,7 @@ class _EarningsTabState extends State<EarningsTab> {
     final name = _firstName(cubit.technicianName);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F8),
+      backgroundColor: SanadColors.ground,
       body: Column(
         children: [
           _WelcomeHeader(
@@ -133,7 +133,7 @@ class _EarningsTabState extends State<EarningsTab> {
           ),
           Expanded(
             child: RefreshIndicator(
-              color: ColorsManager.mainColor,
+              color: SanadColors.red,
               onRefresh: () async {
                 await _load();
                 if (mounted) await cubit.fetchHomeMeta();
@@ -142,9 +142,9 @@ class _EarningsTabState extends State<EarningsTab> {
                   ? ListView(
                       children: [
                         SizedBox(height: 120.h),
-                        Center(
+                        const Center(
                           child: CircularProgressIndicator(
-                            color: ColorsManager.mainColor,
+                            color: SanadColors.red,
                           ),
                         ),
                       ],
@@ -158,15 +158,12 @@ class _EarningsTabState extends State<EarningsTab> {
                             Text(
                               _error!,
                               textAlign: TextAlign.center,
-                              style: TextStyles.font14RegularGrey,
+                              style: _text(14, SanadColors.muted),
                             ),
                             SizedBox(height: 12.h),
                             TextButton(
                               onPressed: _load,
-                              child: Text(
-                                'Retry',
-                                style: TextStyle(color: ColorsManager.mainColor),
-                              ),
+                              child: const Text('Retry'),
                             ),
                           ],
                         )
@@ -183,7 +180,7 @@ class _EarningsTabState extends State<EarningsTab> {
                                 Expanded(
                                   child: _MiniStatCard(
                                     icon: Icons.monetization_on_outlined,
-                                    iconColor: const Color(0xFFF79009),
+                                    iconColor: SanadColors.amber,
                                     label: 'Cash Balance',
                                     value: _fmt(_n('cashBalance')),
                                   ),
@@ -192,7 +189,7 @@ class _EarningsTabState extends State<EarningsTab> {
                                 Expanded(
                                   child: _MiniStatCard(
                                     icon: Icons.watch_later_outlined,
-                                    iconColor: ColorsManager.mainColor,
+                                    iconColor: SanadColors.red,
                                     label: 'Weekly Hours',
                                     value: _fmt(_n('weeklyOnlineHours')),
                                   ),
@@ -204,7 +201,7 @@ class _EarningsTabState extends State<EarningsTab> {
                               count: _fmt(_n('completedJobs')),
                               changePct: _n('completedJobsChangePct').toDouble(),
                             ),
-                            SizedBox(height: 16.h),
+                            SizedBox(height: 12.h),
                             _WeeklyEarningChart(
                               bars: _weeklyBars(),
                               weekTotal: _n('weeklyEarningsTotal').toDouble() > 0
@@ -212,7 +209,7 @@ class _EarningsTabState extends State<EarningsTab> {
                                   : _weeklyBars().fold<double>(
                                       0, (s, b) => s + b.amount),
                             ),
-                            SizedBox(height: 16.h),
+                            SizedBox(height: 12.h),
                             _WeeklyPerformanceCard(
                               hours: _n('weeklyOnlineHours').toDouble(),
                               hoursChangePct:
@@ -237,6 +234,8 @@ class _EarningsTabState extends State<EarningsTab> {
   }
 }
 
+/// Dark red heading block with rounded lower corners: the greeting on two
+/// lines and a round bell.
 class _WelcomeHeader extends StatelessWidget {
   const _WelcomeHeader({required this.name, required this.hasUnread});
   final String name;
@@ -246,28 +245,32 @@ class _WelcomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFB42828), Color(0xFF7A1515)],
-        ),
+      decoration: BoxDecoration(
+        color: SanadColors.redDark,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20.r)),
       ),
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 18.h),
+          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  "Welcome $name, Ready for today's jobs?",
-                  style: TextStyles.font16RegularBlack.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15.sp,
-                    height: 1.25,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome $name,',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _text(17, Colors.white, weight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 1.h),
+                    Text(
+                      "Ready for today's jobs?",
+                      style: _text(12, Colors.white.withValues(alpha: 0.85)),
+                    ),
+                  ],
                 ),
               ),
               SizedBox(width: 10.w),
@@ -286,49 +289,55 @@ class _EarningsBell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        await showNotificationsPopup(context);
-        if (context.mounted) {
-          context.read<HomeCubit>().fetchHomeMeta();
-        }
-      },
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: EdgeInsets.all(10.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFE4E7EC)),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              size: 20.sp,
-              color: ColorsManager.blackColor,
-            ),
-            if (hasUnread)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF79009),
-                    shape: BoxShape.circle,
+    final size = SanadSizes.iconButton.r;
+    return Material(
+      color: Colors.white.withValues(alpha: 0.16),
+      shape: CircleBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () async {
+          await showNotificationsPopup(context);
+          if (context.mounted) {
+            context.read<HomeCubit>().fetchHomeMeta();
+          }
+        },
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              Icon(
+                Icons.notifications_none_rounded,
+                size: 20.r,
+                color: Colors.white,
+              ),
+              if (hasUnread)
+                Positioned(
+                  right: 9.r,
+                  top: 9.r,
+                  child: Container(
+                    width: 8.r,
+                    height: 8.r,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF79009),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: SanadColors.redDark),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// The red card: label, the big figure and the Sanad mark.
 class _TotalEarningsCard extends StatelessWidget {
   const _TotalEarningsCard({required this.amount});
   final String amount;
@@ -337,21 +346,14 @@ class _TotalEarningsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20.w, 22.h, 16.w, 22.h),
+      padding: EdgeInsets.fromLTRB(14.w, 16.h, 14.w, 16.h),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16.r),
+        borderRadius: BorderRadius.circular(SanadRadius.card.r),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFC43A3A), Color(0xFF861818)],
+          colors: [SanadColors.red, SanadColors.redDark],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF981F1F).withValues(alpha: 0.28),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -361,28 +363,22 @@ class _TotalEarningsCard extends StatelessWidget {
               children: [
                 Text(
                   'Total Earnings',
-                  style: TextStyles.font14RegularGrey.copyWith(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: _text(12, Colors.white.withValues(alpha: 0.8),
+                      weight: FontWeight.w700),
                 ),
-                SizedBox(height: 8.h),
+                SizedBox(height: 4.h),
                 Text(
                   amount,
-                  style: TextStyles.font28Bold.copyWith(
-                    color: Colors.white,
-                    fontSize: 40.sp,
-                    height: 1.05,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: _text(34, Colors.white, weight: FontWeight.w800)
+                      .copyWith(height: 1.1),
                 ),
               ],
             ),
           ),
           SvgPicture.asset(
             AssetsManager.arrowSvg,
-            width: 72.w,
-            height: 70.h,
+            width: 56.r,
+            height: 56.r,
           ),
         ],
       ),
@@ -405,33 +401,20 @@ class _MiniStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SanadCard(
       padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: const Color(0xFFECECEC)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: iconColor, size: 22.sp),
-          SizedBox(height: 10.h),
-          Text(label, style: TextStyles.font12RegularGrey),
+          Icon(icon, color: iconColor, size: 22.r),
+          SizedBox(height: 8.h),
+          Text(label,
+              style: _text(12, SanadColors.muted, weight: FontWeight.w700)),
           SizedBox(height: 4.h),
           Text(
             value,
-            style: TextStyles.font16RegularBlack.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 22.sp,
-            ),
+            style: _text(24, SanadColors.ink, weight: FontWeight.w800)
+                .copyWith(height: 1.15),
           ),
         ],
       ),
@@ -450,57 +433,30 @@ class _CompletedJobsCard extends StatelessWidget {
     final pctLabel =
         '${positive ? '+' : ''}${changePct.toStringAsFixed(2)}%';
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: const Color(0xFFA6F4C5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return SanadCard(
+      padding: EdgeInsets.all(14.w),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Completed Jobs', style: TextStyles.font12RegularGrey),
+                Text('Completed Jobs',
+                    style:
+                        _text(12, SanadColors.muted, weight: FontWeight.w700)),
                 SizedBox(height: 4.h),
                 Text(
                   count,
-                  style: TextStyles.font16RegularBlack.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 26.sp,
-                  ),
+                  style: _text(24, SanadColors.ink, weight: FontWeight.w800)
+                      .copyWith(height: 1.15),
                 ),
               ],
             ),
           ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-            decoration: BoxDecoration(
-              color: positive
-                  ? const Color(0xFFECFDF3)
-                  : const Color(0xFFFEF3F2),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              '$pctLabel Vs last month',
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: positive
-                    ? const Color(0xFF039855)
-                    : const Color(0xFFD92D20),
-                fontWeight: FontWeight.w600,
-                fontSize: 11.sp,
-              ),
-            ),
+          SizedBox(width: 8.w),
+          SanadPill(
+            '$pctLabel Vs last month',
+            tone: positive ? SanadTone.green : SanadTone.danger,
           ),
         ],
       ),
@@ -522,35 +478,21 @@ class _WeeklyEarningChart extends StatelessWidget {
         ? 200.0
         : (maxAmt <= 200 ? 200.0 : (maxAmt * 1.15).ceilToDouble());
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(14.w, 16.h, 14.w, 14.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: const Color(0xFFECECEC)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return SanadCard(
+      padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 14.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Weekly Earning',
-            style: TextStyles.font16RegularBlack
-                .copyWith(fontWeight: FontWeight.w700),
+            style: _text(15, SanadColors.ink, weight: FontWeight.w700),
           ),
-          SizedBox(height: 4.h),
+          SizedBox(height: 2.h),
           Text(
             'Total earning in this week : ${NumberFormat('#,##0').format(weekTotal.round())} QAR',
-            style: TextStyles.font12RegularGrey,
+            style: _text(12, SanadColors.muted),
           ),
-          SizedBox(height: 18.h),
+          SizedBox(height: 14.h),
           SizedBox(
             height: 172.h,
             child: Row(
@@ -564,16 +506,14 @@ class _WeeklyEarningChart extends StatelessWidget {
                     children: [
                       Text(
                         axisMax.toStringAsFixed(0),
-                        style: TextStyles.font12RegularGrey
-                            .copyWith(fontSize: 10.sp),
+                        style: _text(10, SanadColors.faint),
                       ),
                       // Leave room so the axis "0" sits above day labels.
                       Padding(
                         padding: EdgeInsets.only(bottom: 18.h),
                         child: Text(
                           '0',
-                          style: TextStyles.font12RegularGrey
-                              .copyWith(fontSize: 10.sp),
+                          style: _text(10, SanadColors.faint),
                         ),
                       ),
                     ],
@@ -617,37 +557,26 @@ class _WeeklyEarningChart extends StatelessWidget {
                                         vertical: 2.h,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: ColorsManager.mainColor,
-                                        borderRadius:
-                                            BorderRadius.circular(6.r),
+                                        color: SanadColors.red,
+                                        borderRadius: BorderRadius.circular(
+                                            (SanadRadius.pill - 2).r),
                                       ),
                                       child: Text(
                                         b.amount.toStringAsFixed(0),
-                                        style: TextStyles.font12RegularGrey
-                                            .copyWith(
-                                          color: Colors.white,
-                                          fontSize: 9.sp,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                        style: _text(9, Colors.white,
+                                            weight: FontWeight.w700),
                                       ),
                                     ),
                                   Container(
                                     height: h,
                                     decoration: BoxDecoration(
-                                      gradient: highlight
-                                          ? const LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Color(0xFFD64545),
-                                                Color(0xFF981F1F),
-                                              ],
-                                            )
-                                          : null,
                                       color: highlight
-                                          ? null
-                                          : const Color(0xFFEDEDED),
-                                      borderRadius: BorderRadius.circular(6.r),
+                                          ? SanadColors.red
+                                          : SanadColors.line,
+                                      borderRadius: BorderRadius.vertical(
+                                        top: Radius.circular(8.r),
+                                        bottom: Radius.circular(3.r),
+                                      ),
                                     ),
                                   ),
                                   SizedBox(height: labelGap),
@@ -655,16 +584,15 @@ class _WeeklyEarningChart extends StatelessWidget {
                                     b.label,
                                     maxLines: 1,
                                     overflow: TextOverflow.clip,
-                                    style: TextStyles.font12RegularGrey.copyWith(
-                                      fontSize: 10.sp,
-                                      height: 1.1,
-                                      fontWeight: highlight
+                                    style: _text(
+                                      11,
+                                      highlight
+                                          ? SanadColors.red
+                                          : SanadColors.muted,
+                                      weight: highlight
                                           ? FontWeight.w700
                                           : FontWeight.w400,
-                                      color: highlight
-                                          ? ColorsManager.mainColor
-                                          : ColorsManager.greyColor,
-                                    ),
+                                    ).copyWith(height: 1.1),
                                   ),
                                 ],
                               ),
@@ -711,28 +639,14 @@ class _WeeklyPerformanceCard extends StatelessWidget {
     final progress = (hours / maxHours).clamp(0.0, 1.0);
     final hoursUp = hoursChangePct >= 0;
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(14.w, 16.h, 14.w, 16.h),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: const Color(0xFFECECEC)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return SanadCard(
+      padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 14.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Weekly Performance',
-            style: TextStyles.font16RegularBlack
-                .copyWith(fontWeight: FontWeight.w700),
+            style: _text(15, SanadColors.ink, weight: FontWeight.w700),
           ),
           SizedBox(height: 8.h),
           SizedBox(
@@ -752,10 +666,8 @@ class _WeeklyPerformanceCard extends StatelessWidget {
                         children: [
                           Text(
                             '${hours.toStringAsFixed(0)} Hrs',
-                            style: TextStyles.font28Bold.copyWith(
-                              color: ColorsManager.blackColor,
-                              fontSize: 28.sp,
-                            ),
+                            style: _text(28, SanadColors.ink,
+                                weight: FontWeight.w800),
                           ),
                           SizedBox(width: 6.w),
                           Container(
@@ -766,18 +678,19 @@ class _WeeklyPerformanceCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: hoursUp
-                                  ? const Color(0xFFECFDF3)
-                                  : const Color(0xFFFEF3F2),
-                              borderRadius: BorderRadius.circular(6.r),
+                                  ? SanadColors.greenBg
+                                  : SanadColors.dangerBg,
+                              borderRadius: BorderRadius.circular(
+                                  (SanadRadius.pill - 2).r),
                             ),
                             child: Text(
                               '${hoursUp ? '+' : ''}${hoursChangePct.toStringAsFixed(0)}%',
-                              style: TextStyles.font12RegularGrey.copyWith(
-                                color: hoursUp
-                                    ? const Color(0xFF039855)
-                                    : const Color(0xFFD92D20),
-                                fontWeight: FontWeight.w700,
-                                fontSize: 10.sp,
+                              style: _text(
+                                10,
+                                hoursUp
+                                    ? SanadColors.green
+                                    : SanadColors.danger,
+                                weight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -786,7 +699,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
                       SizedBox(height: 4.h),
                       Text(
                         'Total Hours Online This Week',
-                        style: TextStyles.font12RegularGrey,
+                        style: _text(12, SanadColors.muted),
                       ),
                     ],
                   ),
@@ -795,7 +708,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: 8.h),
-          const Divider(height: 1, color: Color(0xFFEEEEEE)),
+          const Divider(height: 1, color: SanadColors.line),
           SizedBox(height: 12.h),
           Row(
             children: [
@@ -852,15 +765,15 @@ class _PerfMetric extends StatelessWidget {
     final flat = trendPct.abs() < 0.01;
     final isGood = flat ? true : (up ? goodWhenUp : !goodWhenUp);
     final arrowColor = flat
-        ? ColorsManager.greyColor
-        : (isGood ? const Color(0xFF12B76A) : const Color(0xFFF04438));
+        ? SanadColors.muted
+        : (isGood ? SanadColors.online : SanadColors.danger);
 
     return Column(
       children: [
         Text(
           label,
           textAlign: TextAlign.center,
-          style: TextStyles.font12RegularGrey.copyWith(fontSize: 10.sp),
+          style: _text(11, SanadColors.muted, weight: FontWeight.w600),
         ),
         SizedBox(height: 6.h),
         Row(
@@ -868,16 +781,13 @@ class _PerfMetric extends StatelessWidget {
           children: [
             Text(
               value,
-              style: TextStyles.font16RegularBlack.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 18.sp,
-              ),
+              style: _text(18, SanadColors.ink, weight: FontWeight.w800),
             ),
             if (!flat) ...[
               SizedBox(width: 4.w),
               Icon(
                 up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                size: 14.sp,
+                size: 14.r,
                 color: arrowColor,
               ),
             ],
@@ -900,7 +810,7 @@ class _SemiGaugePainter extends CustomPainter {
     const sweep = math.pi;
 
     final bg = Paint()
-      ..color = const Color(0xFFEDEDED)
+      ..color = SanadColors.line
       ..style = PaintingStyle.stroke
       ..strokeWidth = 16
       ..strokeCap = StrokeCap.round;
@@ -913,9 +823,7 @@ class _SemiGaugePainter extends CustomPainter {
     );
 
     final fg = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0xFFC43A3A), Color(0xFF981F1F)],
-      ).createShader(Rect.fromCircle(center: center, radius: radius))
+      ..color = SanadColors.red
       ..style = PaintingStyle.stroke
       ..strokeWidth = 16
       ..strokeCap = StrokeCap.round;
@@ -932,3 +840,15 @@ class _SemiGaugePainter extends CustomPainter {
   bool shouldRepaint(covariant _SemiGaugePainter oldDelegate) =>
       oldDelegate.progress != progress;
 }
+
+TextStyle _text(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+}) =>
+    TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );

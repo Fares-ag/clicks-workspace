@@ -1,8 +1,8 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/app_text_field.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -35,45 +35,51 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final label = TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: 12.sp,
+      fontWeight: FontWeight.w600,
+      color: SanadColors.muted,
+    );
+    final input = TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: 15.sp,
+      color: SanadColors.ink,
+    );
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Contact Us',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Contact Us'),
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+          padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
           children: [
             AppTextFormField(
               nameText: 'Subject',
+              nameTextStyle: label,
+              inputTextStyle: input,
               hintText: 'Subject',
               type: AppTextFieldType.text,
               controller: _subjectCtrl,
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 4.h),
             AppTextFormField(
               nameText: 'Message',
+              nameTextStyle: label,
+              inputTextStyle: input,
               hintText: 'Message',
               type: AppTextFieldType.any,
               maxLines: 5,
               controller: _messageCtrl,
             ),
-            SizedBox(height: 24.h),
+            SizedBox(height: 16.h),
             AppButton(
               onPressed: _submit,
               label: 'Coming soon',
               margin: 0,
               width: double.infinity,
-              bgColor: ColorsManager.mainColor,
+              bgColor: SanadColors.red,
               textColor: Colors.white,
-              height: 48.h,
-              radius: 10.r,
             ),
           ],
         ),

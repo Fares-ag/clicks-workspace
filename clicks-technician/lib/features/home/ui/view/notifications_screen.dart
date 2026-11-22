@@ -1,8 +1,8 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/notification_time.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -56,25 +56,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Notifications',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Notifications'),
       body: RefreshIndicator(
-        color: ColorsManager.mainColor,
+        color: SanadColors.red,
         onRefresh: _load,
         child: _loading
             ? ListView(
                 children: [
                   SizedBox(height: 120.h),
-                  Center(
-                    child: CircularProgressIndicator(
-                        color: ColorsManager.mainColor),
+                  const Center(
+                    child: CircularProgressIndicator(color: SanadColors.red),
                   ),
                 ],
               )
@@ -86,76 +78,150 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       SizedBox(height: 80.h),
                       Text(_error!,
                           textAlign: TextAlign.center,
-                          style: TextStyles.font14RegularGrey),
+                          style: notificationText(14, SanadColors.muted)),
                       TextButton(
                         onPressed: _load,
-                        child: Text('Retry',
-                            style: TextStyle(color: ColorsManager.mainColor)),
+                        child: const Text('Retry'),
                       ),
                     ],
                   )
                 : _items.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          SizedBox(height: 120.h),
-                          Icon(Icons.notifications_none_rounded,
-                              size: 48.sp, color: ColorsManager.greyColor),
-                          SizedBox(height: 12.h),
-                          Text(
-                            'No in-app history yet',
-                            textAlign: TextAlign.center,
-                            style: TextStyles.font14RegularGrey,
-                          ),
-                          SizedBox(height: 6.h),
-                          Text(
-                            'New job assignments are delivered via push notifications.',
-                            textAlign: TextAlign.center,
-                            style: TextStyles.font12RegularGrey,
-                          ),
-                        ],
+                        children: const [NotificationsEmpty(topGap: 120)],
                       )
-                    : ListView.separated(
+                    : ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.all(16.w),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, __) => SizedBox(height: 10.h),
-                        itemBuilder: (_, i) {
-                          final n = _items[i];
-                          final title = n['title']?.toString() ?? 'Notification';
-                          final body = n['body']?.toString() ?? '';
-                          final when = notificationWhen(n['createdAt']);
-                          return Container(
-                            padding: EdgeInsets.all(14.w),
-                            decoration: BoxDecoration(
-                              color: ColorsManager.scaffoldColor,
-                              borderRadius: BorderRadius.circular(10.r),
-                              border: Border.all(color: ColorsManager.border),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: TextStyles.font14RegularGrey.copyWith(
-                                    color: Colors.black87,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                if (body.isNotEmpty) ...[
-                                  SizedBox(height: 4.h),
-                                  Text(body, style: TextStyles.font12RegularGrey),
-                                ],
-                                if (when.isNotEmpty) ...[
-                                  SizedBox(height: 4.h),
-                                  Text(when, style: TextStyles.font12RegularGrey),
-                                ],
-                              ],
-                            ),
-                          );
-                        },
+                        padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
+                        children: [
+                          NotificationsCard(items: _items, showBody: true),
+                        ],
                       ),
       ),
     );
   }
 }
+
+/// The notifications as rows of one light grey card, a hairline between
+/// rows: title, the message (on the full page), and when it came.
+class NotificationsCard extends StatelessWidget {
+  const NotificationsCard({
+    super.key,
+    required this.items,
+    this.showBody = false,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final bool showBody;
+
+  @override
+  Widget build(BuildContext context) {
+    return SanadCard(
+      padding: EdgeInsets.symmetric(horizontal: 14.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++)
+            _NotificationRow(
+              item: items[i],
+              showBody: showBody,
+              last: i == items.length - 1,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotificationRow extends StatelessWidget {
+  const _NotificationRow({
+    required this.item,
+    required this.showBody,
+    required this.last,
+  });
+
+  final Map<String, dynamic> item;
+  final bool showBody;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = item['title']?.toString() ?? 'Notification';
+    final body = item['body']?.toString() ?? '';
+    final when = notificationWhen(item['createdAt']);
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 12.h),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : const Border(bottom: BorderSide(color: SanadColors.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: notificationText(14, SanadColors.ink,
+                weight: FontWeight.w700),
+          ),
+          if (showBody && body.isNotEmpty) ...[
+            SizedBox(height: 2.h),
+            Text(body, style: notificationText(12, SanadColors.muted)),
+          ],
+          if (when.isNotEmpty) ...[
+            SizedBox(height: 2.h),
+            Text(when, style: notificationText(12, SanadColors.faint)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "No in-app history yet" with the bell, shown when the list is empty.
+class NotificationsEmpty extends StatelessWidget {
+  const NotificationsEmpty({super.key, this.topGap = 0});
+
+  final double topGap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: topGap.h),
+      child: Column(
+        children: [
+          Icon(Icons.notifications_none_rounded,
+              size: 44.r, color: SanadColors.faint),
+          SizedBox(height: 10.h),
+          Text(
+            'No in-app history yet',
+            textAlign: TextAlign.center,
+            style: notificationText(14, SanadColors.ink,
+                weight: FontWeight.w600),
+          ),
+          SizedBox(height: 6.h),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16.w),
+            child: Text(
+              'New job assignments are delivered via push notifications.',
+              textAlign: TextAlign.center,
+              style: notificationText(12, SanadColors.muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+TextStyle notificationText(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+}) =>
+    TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );

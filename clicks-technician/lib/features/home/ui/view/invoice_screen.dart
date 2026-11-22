@@ -1,7 +1,7 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -77,18 +77,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ColorsManager.scaffoldColor,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Invoice',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Invoice'),
       body: _loading
-          ? Center(
-              child: CircularProgressIndicator(color: ColorsManager.mainColor),
+          ? const Center(
+              child: CircularProgressIndicator(color: SanadColors.red),
             )
           : _error != null
               ? Center(
@@ -98,45 +91,29 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.receipt_long_outlined,
-                            size: 48.sp, color: ColorsManager.greyColor),
+                            size: 48.r, color: SanadColors.faint),
                         SizedBox(height: 12.h),
                         Text(
                           _error!,
                           textAlign: TextAlign.center,
-                          style: TextStyles.font14RegularGrey,
+                          style: _text(14, SanadColors.muted),
                         ),
                         SizedBox(height: 12.h),
                         TextButton(
                           onPressed: _load,
-                          child: Text(
-                            'Retry',
-                            style: TextStyle(color: ColorsManager.mainColor),
-                          ),
+                          child: const Text('Retry'),
                         ),
                       ],
                     ),
                   ),
                 )
               : SingleChildScrollView(
-                  padding: EdgeInsets.all(16.w),
+                  padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: 420.w),
-                      child: Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(20.w),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8.r),
-                          border: Border.all(color: ColorsManager.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.04),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
+                      child: SanadCard(
+                        padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 6.h),
                         child: _buildInvoiceBody(),
                       ),
                     ),
@@ -160,44 +137,40 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       children: [
         Text(
           'INVOICE',
-          style: TextStyles.font16RegularBlack.copyWith(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.2,
+          style: _text(17, SanadColors.ink, weight: FontWeight.w700)
+              .copyWith(letterSpacing: 1.2),
+        ),
+        SizedBox(height: 2.h),
+        Text('Sanad Technician', style: _text(12, SanadColors.muted)),
+        SizedBox(height: 10.h),
+        const Divider(height: 1, color: SanadColors.line),
+        SanadKeyValue('Job Id', JobDisplay.ocId(fakeJob)),
+        SanadKeyValue(
+          'Amount',
+          _formatAmount(receipt['total_amount']),
+          valueWidget: Text(
+            _formatAmount(receipt['total_amount']),
+            textAlign: TextAlign.right,
+            style: _text(20, SanadColors.red, weight: FontWeight.w800),
           ),
         ),
-        SizedBox(height: 4.h),
-        Text('Sanad Technician', style: TextStyles.font12RegularGrey),
-        Divider(height: 24.h, color: ColorsManager.border),
-        _InvoiceRow(
-          label: 'Job Id',
-          value: JobDisplay.ocId(fakeJob),
-        ),
-        _InvoiceRow(
-          label: 'Amount',
-          value: _formatAmount(receipt['total_amount']),
-          emphasize: true,
-        ),
-        _InvoiceRow(
-          label: 'Payment',
-          value: (receipt['payment_method'] ??
-                  receipt['payment_status'] ??
-                  '—')
+        SanadKeyValue(
+          'Payment',
+          (receipt['payment_method'] ?? receipt['payment_status'] ?? '—')
               .toString(),
         ),
-        _InvoiceRow(
-          label: 'Date',
-          value: _formatDate(receipt['issued_at'] ?? receipt['createdAt']),
+        SanadKeyValue(
+          'Date',
+          _formatDate(receipt['issued_at'] ?? receipt['createdAt']),
+          last: !(items is List && items.isNotEmpty),
         ),
         if (items is List && items.isNotEmpty) ...[
-          SizedBox(height: 16.h),
+          SizedBox(height: 12.h),
           Text(
             'Line items',
-            style: TextStyles.font14RegularGrey.copyWith(
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
+            style: _text(12, SanadColors.muted, weight: FontWeight.w600),
           ),
-          SizedBox(height: 8.h),
+          SizedBox(height: 4.h),
           ...items.whereType<Map>().map((item) {
             final desc = (item['description'] ?? 'Item').toString();
             final qty = item['quantity'] ?? 1;
@@ -206,72 +179,40 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 ? (price * (qty is num ? qty : 1)).toStringAsFixed(2)
                 : '—';
             return Padding(
-              padding: EdgeInsets.only(bottom: 8.h),
+              padding: EdgeInsets.symmetric(vertical: 6.h),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Text(
                       '$desc × $qty',
-                      style: TextStyles.font12RegularGrey
-                          .copyWith(color: Colors.black87),
+                      style: _text(13, SanadColors.ink),
                     ),
                   ),
+                  SizedBox(width: 12.w),
                   Text(
                     '$lineTotal QAR',
-                    style: TextStyles.font12RegularGrey.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black87,
-                    ),
+                    style: _text(13, SanadColors.ink, weight: FontWeight.w600),
                   ),
                 ],
               ),
             );
           }),
+          SizedBox(height: 6.h),
         ],
       ],
     );
   }
 }
 
-class _InvoiceRow extends StatelessWidget {
-  const _InvoiceRow({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasize;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: 10.h),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 88.w,
-            child: Text(label, style: TextStyles.font12RegularGrey),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: emphasize
-                  ? TextStyles.font16RegularBlack.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: ColorsManager.mainColor,
-                    )
-                  : TextStyles.font14RegularGrey.copyWith(
-                      color: Colors.black87,
-                      fontWeight: FontWeight.w500,
-                    ),
-            ),
-          ),
-        ],
-      ),
+TextStyle _text(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+}) =>
+    TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
     );
-  }
-}

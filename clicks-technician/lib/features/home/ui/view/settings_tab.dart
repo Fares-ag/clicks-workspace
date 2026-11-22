@@ -4,8 +4,8 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/settings/ui/view/contact_us_screen.dart';
 import 'package:clicks_technician/features/settings/ui/view/language_screen.dart';
@@ -115,13 +115,11 @@ class _SettingsTabState extends State<SettingsTab> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel',
-                style: TextStyle(color: ColorsManager.greyColor)),
+            child: const Text('Cancel'),
           ),
-          TextButton(
+          _DialogButton(
+            label: 'Logout',
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Logout',
-                style: TextStyle(color: ColorsManager.mainColor)),
           ),
         ],
       ),
@@ -145,13 +143,11 @@ class _SettingsTabState extends State<SettingsTab> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel',
-                style: TextStyle(color: ColorsManager.greyColor)),
+            child: const Text('Cancel'),
           ),
-          TextButton(
+          _DialogButton(
+            label: 'Delete',
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete',
-                style: TextStyle(color: Color(0xFFD92D20))),
           ),
         ],
       ),
@@ -187,218 +183,337 @@ class _SettingsTabState extends State<SettingsTab> {
     final photo = _profile?['profilePicture']?.toString();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SanadColors.ground,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        backgroundColor: SanadColors.ground,
+        titleSpacing: SanadSizes.page.w,
+        toolbarHeight: 64.h,
         title: Text(
           'Settings',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
+          style: _text(23, SanadColors.ink, weight: FontWeight.w700),
         ),
-        automaticallyImplyLeading: false,
-        backgroundColor: Colors.white,
       ),
       body: _loading
-          ? Center(
-              child:
-                  CircularProgressIndicator(color: ColorsManager.mainColor),
+          ? const Center(
+              child: CircularProgressIndicator(color: SanadColors.red),
             )
           : RefreshIndicator(
-              color: ColorsManager.mainColor,
+              color: SanadColors.red,
               onRefresh: _load,
               child: ListView(
-                padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+                padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 24.h),
                 children: [
                   if (_error != null) ...[
-                    Text(_error!, style: TextStyles.font14RegularGrey),
+                    Text(_error!, style: _text(14, SanadColors.muted)),
                     TextButton(
                       onPressed: _load,
-                      child: Text('Retry',
-                          style: TextStyle(color: ColorsManager.mainColor)),
+                      child: const Text('Retry'),
                     ),
                     SizedBox(height: 12.h),
                   ],
-                  InkWell(
+                  SanadCard(
                     onTap: _profile == null ? null : _openProfileEdit,
-                    borderRadius: BorderRadius.circular(16.r),
-                    child: Container(
-                      padding: EdgeInsets.all(14.w),
-                      decoration: BoxDecoration(
-                        color: ColorsManager.scaffoldColor,
-                        borderRadius: BorderRadius.circular(16.r),
-                        border: Border.all(color: ColorsManager.border),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: EdgeInsets.all(3.w),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: ColorsManager.mainColor
-                                    .withValues(alpha: 0.35),
-                                width: 2,
-                              ),
-                            ),
-                            child: CircleAvatar(
-                              radius: 36.r,
-                              backgroundColor: ColorsManager.fieldColor,
-                              backgroundImage: photo != null && photo.isNotEmpty
-                                  ? NetworkImage(photo)
-                                  : null,
-                              child: photo == null || photo.isEmpty
-                                  ? Icon(Icons.person,
-                                      color: ColorsManager.greyColor,
-                                      size: 36.sp)
-                                  : null,
+                    padding: EdgeInsets.all(14.w),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 64.r,
+                          height: 64.r,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(
+                              color: SanadColors.redLine,
+                              width: 2,
                             ),
                           ),
-                          SizedBox(width: 14.w),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                          child: ClipOval(
+                            child: photo != null && photo.isNotEmpty
+                                ? Image.network(
+                                    photo,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const _AvatarIcon(),
+                                  )
+                                : const _AvatarIcon(),
+                          ),
+                        ),
+                        SizedBox(width: 14.w),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name.isEmpty ? 'Technician' : name,
+                                style: _text(15, SanadColors.ink,
+                                    weight: FontWeight.w700),
+                              ),
+                              if (phone.isNotEmpty) ...[
+                                SizedBox(height: 2.h),
+                                Text(phone,
+                                    style: _text(12, SanadColors.muted)),
+                              ],
+                              if (email.isNotEmpty) ...[
+                                SizedBox(height: 2.h),
                                 Text(
-                                  name.isEmpty ? 'Technician' : name,
-                                  style: TextStyles.font16RegularBlack.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 18.sp,
-                                  ),
-                                ),
-                                if (phone.isNotEmpty) ...[
-                                  SizedBox(height: 4.h),
-                                  Text(phone,
-                                      style: TextStyles.font12RegularGrey),
-                                ],
-                                if (email.isNotEmpty) ...[
-                                  SizedBox(height: 2.h),
-                                  Text(
-                                    email,
-                                    style: TextStyles.font12RegularGrey
-                                        .copyWith(fontSize: 11.sp),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                                SizedBox(height: 6.h),
-                                Text(
-                                  'Edit profile',
-                                  style: TextStyles.font12RegularGrey.copyWith(
-                                    color: ColorsManager.mainColor,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  email,
+                                  style: _text(12, SanadColors.muted),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
-                            ),
+                              SizedBox(height: 2.h),
+                              Text(
+                                'Edit profile',
+                                style: _text(12, SanadColors.red,
+                                        weight: FontWeight.w600)
+                                    .copyWith(
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: SanadColors.red,
+                                ),
+                              ),
+                            ],
                           ),
-                          Icon(Icons.chevron_right,
-                              color: ColorsManager.listTileArrowForward),
-                        ],
+                        ),
+                        Icon(Icons.chevron_right,
+                            size: 20.r, color: SanadColors.faint),
+                      ],
+                    ),
+                  ),
+                  _Section(
+                    label: 'Vehicle Information',
+                    rows: [
+                      _SettingsRow(
+                        icon: Icons.directions_car_outlined,
+                        label: 'Viewing Vehicle Details',
+                        onTap: _openVehicleDetails,
                       ),
-                    ),
+                    ],
                   ),
-                  SizedBox(height: 28.h),
-                  Text(
-                    'Vehicle Information',
-                    style: TextStyles.font16RegularBlack
-                        .copyWith(fontWeight: FontWeight.bold),
+                  _Section(
+                    label: 'General',
+                    rows: [
+                      _SettingsRow(
+                        icon: Icons.language,
+                        label: 'Language',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => const LanguageScreen()),
+                        ),
+                      ),
+                    ],
                   ),
-                  _tile(
-                    icon: Icons.directions_car_outlined,
-                    label: 'Viewing Vehicle Details',
-                    onTap: _openVehicleDetails,
+                  _Section(
+                    label: 'Help & Support',
+                    rows: [
+                      _SettingsRow(
+                        icon: Icons.support_agent_outlined,
+                        label: 'Contact Us',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => const ContactUsScreen()),
+                        ),
+                      ),
+                      _SettingsRow(
+                        icon: Icons.help_outline,
+                        label: "FAQ's",
+                        onTap: () => context.toNamed(Routes.faqs),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 20.h),
-                  Text(
-                    'General',
-                    style: TextStyles.font16RegularBlack
-                        .copyWith(fontWeight: FontWeight.bold),
+                  _Section(
+                    label: 'Legal',
+                    rows: [
+                      _SettingsRow(
+                        icon: Icons.privacy_tip_outlined,
+                        label: 'Privacy Policy',
+                        onTap: () => context.toNamed(Routes.privacyPolicy),
+                      ),
+                      _SettingsRow(
+                        icon: Icons.article_outlined,
+                        label: 'Terms & Conditions',
+                        onTap: () => context.toNamed(Routes.termsConditions),
+                      ),
+                    ],
                   ),
-                  _tile(
-                    icon: Icons.language,
-                    label: 'Language',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => const LanguageScreen()),
-                    ),
+                  SizedBox(height: 12.h),
+                  _GroupCard(
+                    rows: [
+                      _SettingsRow(
+                        icon: Icons.delete_outline,
+                        label: 'Delete Account',
+                        onTap: _confirmDeleteAccount,
+                        destructive: true,
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 20.h),
-                  Text(
-                    'Help & Support',
-                    style: TextStyles.font16RegularBlack
-                        .copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  _tile(
-                    icon: Icons.support_agent_outlined,
-                    label: 'Contact Us',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => const ContactUsScreen()),
-                    ),
-                  ),
-                  _tile(
-                    icon: Icons.help_outline,
-                    label: "FAQ's",
-                    onTap: () => context.toNamed(Routes.faqs),
-                  ),
-                  SizedBox(height: 20.h),
-                  Text(
-                    'Legal',
-                    style: TextStyles.font16RegularBlack
-                        .copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  _tile(
-                    icon: Icons.privacy_tip_outlined,
-                    label: 'Privacy Policy',
-                    onTap: () => context.toNamed(Routes.privacyPolicy),
-                  ),
-                  _tile(
-                    icon: Icons.article_outlined,
-                    label: 'Terms & Conditions',
-                    onTap: () => context.toNamed(Routes.termsConditions),
-                  ),
-                  SizedBox(height: 24.h),
-                  _tile(
-                    icon: Icons.delete_outline,
-                    label: 'Delete Account',
-                    onTap: _confirmDeleteAccount,
-                    destructive: true,
-                  ),
-                  SizedBox(height: 24.h),
+                  SizedBox(height: 12.h),
                   AppButton(
                     onPressed: _confirmLogout,
                     label: 'Logout',
                     margin: 0,
                     width: double.infinity,
-                    bgColor: ColorsManager.mainColor,
+                    bgColor: SanadColors.red,
                     textColor: Colors.white,
-                    height: 48.h,
-                    radius: 10.r,
                   ),
                 ],
               ),
             ),
     );
   }
+}
 
-  Widget _tile({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool destructive = false,
-  }) {
-    final color =
-        destructive ? const Color(0xFFD92D20) : ColorsManager.greyColor;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: color),
-      title: Text(
-        label,
-        style: TextStyles.font14RegularGrey.copyWith(
-          color: destructive ? const Color(0xFFD92D20) : Colors.black87,
-        ),
-      ),
-      trailing: Icon(Icons.chevron_right,
-          color: ColorsManager.listTileArrowForward),
-      onTap: onTap,
+class _AvatarIcon extends StatelessWidget {
+  const _AvatarIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Icon(Icons.person_outline_rounded,
+          color: SanadColors.muted, size: 30.r),
     );
   }
 }
+
+/// A small grey section label and its rows in one card.
+class _Section extends StatelessWidget {
+  const _Section({required this.label, required this.rows});
+
+  final String label;
+  final List<_SettingsRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: 14.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SanadLabel(label),
+          SizedBox(height: 6.h),
+          _GroupCard(rows: rows),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rows of one section in a light grey card, a hairline between rows.
+class _GroupCard extends StatelessWidget {
+  const _GroupCard({required this.rows});
+
+  final List<_SettingsRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: SanadColors.card,
+        borderRadius: BorderRadius.circular(SanadRadius.card.r),
+        border: Border.all(color: SanadColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14.w),
+                  child: const Divider(height: 1, color: SanadColors.line),
+                ),
+              rows[i],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = destructive ? SanadColors.danger : SanadColors.ink;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 11.h),
+        child: Row(
+          children: [
+            Container(
+              width: 36.r,
+              height: 36.r,
+              decoration: BoxDecoration(
+                color: destructive ? SanadColors.dangerBg : Colors.white,
+                borderRadius: BorderRadius.circular(SanadRadius.button.r),
+              ),
+              child: Icon(icon, size: 20.r, color: fg),
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Text(
+                label,
+                style: _text(
+                  14,
+                  fg,
+                  weight: destructive ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: 20.r,
+              color: destructive ? SanadColors.danger : SanadColors.faint,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The red, filled confirm button of the Logout and Delete Account dialogs.
+class _DialogButton extends StatelessWidget {
+  const _DialogButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        minimumSize: Size(64, SanadSizes.buttonHeightSmall.h),
+        padding: EdgeInsets.symmetric(horizontal: 16.w),
+      ),
+      child: Text(label),
+    );
+  }
+}
+
+TextStyle _text(
+  double size,
+  Color color, {
+  FontWeight weight = FontWeight.w400,
+}) =>
+    TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );

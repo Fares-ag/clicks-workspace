@@ -1,5 +1,5 @@
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -12,34 +12,39 @@ class LanguageScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Language',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Language'),
       body: ListView(
-        padding: EdgeInsets.symmetric(vertical: 8.h),
+        padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
         children: [
-          ListTile(
-            title: Text(
-              'English',
-              style: TextStyles.font14RegularGrey.copyWith(
-                color: Colors.black87,
-                fontWeight: FontWeight.w600,
-              ),
+          SanadCard(
+            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'English',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w700,
+                      color: SanadColors.ink,
+                    ),
+                  ),
+                ),
+                Icon(Icons.check_circle, size: 22.r, color: SanadColors.red),
+              ],
             ),
-            trailing: Icon(Icons.check_circle, color: ColorsManager.mainColor),
           ),
-          Divider(height: 1.h, indent: 16.w, endIndent: 16.w),
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+            padding: EdgeInsets.fromLTRB(2.w, 12.h, 2.w, 0),
             child: Text(
               'The app is in English only for now.',
-              style: TextStyles.font14RegularGrey,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12.sp,
+                color: SanadColors.muted,
+              ),
             ),
           ),
         ],

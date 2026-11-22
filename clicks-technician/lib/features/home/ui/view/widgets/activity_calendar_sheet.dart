@@ -1,5 +1,5 @@
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
@@ -48,48 +48,43 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
     final monthLabel = DateFormat('MMMM yyyy').format(_month);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
+      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40.w,
-            height: 4.h,
-            decoration: BoxDecoration(
-              color: ColorsManager.border,
-              borderRadius: BorderRadius.circular(99.r),
-            ),
-          ),
-          SizedBox(height: 16.h),
+          const SanadSheetHandle(),
+          SizedBox(height: 8.h),
           Row(
             children: [
-              IconButton(
+              SanadIconButton(
+                icon: Icons.chevron_left,
                 onPressed: () {
                   setState(() {
                     _month = DateTime(_month.year, _month.month - 1);
                   });
                   widget.onMonthChanged(_month);
                 },
-                icon: const Icon(Icons.chevron_left),
               ),
               Expanded(
                 child: Text(
                   monthLabel,
                   textAlign: TextAlign.center,
-                  style: TextStyles.font14RegularGrey.copyWith(
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 15.sp,
                     fontWeight: FontWeight.w700,
-                    color: ColorsManager.blackColor,
+                    color: SanadColors.ink,
                   ),
                 ),
               ),
-              IconButton(
+              SanadIconButton(
+                icon: Icons.chevron_right,
                 onPressed: () {
                   setState(() {
                     _month = DateTime(_month.year, _month.month + 1);
                   });
                   widget.onMonthChanged(_month);
                 },
-                icon: const Icon(Icons.chevron_right),
               ),
               if (widget.selectedDay != null)
                 TextButton(
@@ -110,7 +105,10 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
                       child: Text(
                         d,
                         textAlign: TextAlign.center,
-                        style: TextStyles.font12RegularGrey.copyWith(
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 12.sp,
+                          color: SanadColors.muted,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -136,7 +134,7 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
                   _sameDay(widget.selectedDay!, date);
               final isToday = _sameDay(date, now);
               return InkWell(
-                borderRadius: BorderRadius.circular(8.r),
+                borderRadius: BorderRadius.circular(SanadRadius.button.r),
                 onTap: () {
                   widget.onDaySelected(selected ? null : date);
                   Navigator.pop(context);
@@ -144,23 +142,23 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
                 child: Container(
                   margin: EdgeInsets.all(2.w),
                   decoration: BoxDecoration(
-                    color: selected
-                        ? ColorsManager.mainColor.withValues(alpha: 0.15)
-                        : null,
-                    border: isToday && !selected
-                        ? Border.all(color: ColorsManager.mainColor, width: 1.2)
-                        : null,
-                    borderRadius: BorderRadius.circular(8.r),
+                    color: selected ? SanadColors.redWash : null,
+                    border: selected
+                        ? Border.all(color: SanadColors.redLine)
+                        : isToday
+                            ? Border.all(color: SanadColors.red, width: 1.2)
+                            : null,
+                    borderRadius: BorderRadius.circular(SanadRadius.button.r),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         '$day',
-                        style: TextStyles.font12RegularGrey.copyWith(
-                          color: selected
-                              ? ColorsManager.mainColor
-                              : ColorsManager.blackColor,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 12.sp,
+                          color: selected ? SanadColors.red : SanadColors.ink,
                           fontWeight:
                               selected || isToday ? FontWeight.bold : FontWeight.w500,
                         ),
@@ -172,7 +170,7 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
                         child: has
                             ? Container(
                                 decoration: const BoxDecoration(
-                                  color: ColorsManager.mainColor,
+                                  color: SanadColors.red,
                                   shape: BoxShape.circle,
                                 ),
                               )

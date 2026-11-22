@@ -1,6 +1,5 @@
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/activity_details_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/activity_calendar_sheet.dart';
@@ -150,9 +149,10 @@ class _ActivityTabState extends State<ActivityTab> {
   void _openCalendar(List<Map<String, dynamic>> statusFilteredJobs) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: SanadColors.ground,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(SanadRadius.sheet.r)),
       ),
       builder: (ctx) => ActivityCalendarSheet(
         initialMonth: _month,
@@ -177,7 +177,7 @@ class _ActivityTabState extends State<ActivityTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SanadColors.ground,
       body: SafeArea(
         child: BlocBuilder<HomeCubit, HomeState>(
           buildWhen: (_, __) => widget.visible,
@@ -246,16 +246,18 @@ class _ActivityTabState extends State<ActivityTab> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 8.h),
+                  padding: EdgeInsets.fromLTRB(16.w, 14.h, 16.w, 12.h),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           'Activities',
-                          style: TextStyles.font16RegularBlack.copyWith(
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
                             fontWeight: FontWeight.w700,
-                            fontSize: 24.sp,
-                            color: ColorsManager.blackColor,
+                            fontSize: 23.sp,
+                            height: 1.2,
+                            color: SanadColors.ink,
                           ),
                         ),
                       ),
@@ -267,7 +269,7 @@ class _ActivityTabState extends State<ActivityTab> {
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 8.h),
+                  padding: EdgeInsets.only(bottom: 4.h),
                   child: _ActivityStatusFilterBar(
                     selected: _statusFilter,
                     onChanged: (filter) => setState(() {
@@ -283,9 +285,11 @@ class _ActivityTabState extends State<ActivityTab> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         DateFormat('EEE, d MMM yyyy').format(_filterDay!),
-                        style: TextStyles.font12RegularGrey.copyWith(
-                          color: ColorsManager.greyColor,
-                          fontWeight: FontWeight.w500,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 12.sp,
+                          color: SanadColors.muted,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -298,8 +302,10 @@ class _ActivityTabState extends State<ActivityTab> {
                             child: Text(
                               emptyLabel,
                               textAlign: TextAlign.center,
-                              style: TextStyles.font14RegularGrey.copyWith(
-                                color: ColorsManager.greyColor,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 14.sp,
+                                color: SanadColors.muted,
                               ),
                             ),
                           ),
@@ -315,7 +321,9 @@ class _ActivityTabState extends State<ActivityTab> {
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(vertical: 12.h),
                                   child: cubit.historyLoadingMore
-                                      ? const CircularProgressIndicator()
+                                      ? const CircularProgressIndicator(
+                                          color: SanadColors.red,
+                                        )
                                       : const SizedBox.shrink(),
                                 ),
                               );
@@ -339,7 +347,7 @@ class _ActivityTabState extends State<ActivityTab> {
                 ),
                 if (jobs.isNotEmpty)
                   Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 8.h),
+                    padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 10.h),
                     child: _ActivityPagination(
                       page: page,
                       pageCount: pageCount,
@@ -426,8 +434,10 @@ class _ActivityStatusFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Eleven filters do not fit one row: the row scrolls sideways.
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: SanadSizes.page.w),
       child: Row(
         children: [
           for (final filter in _ActivityStatusFilter.filterOptions) ...[
@@ -436,7 +446,8 @@ class _ActivityStatusFilterBar extends StatelessWidget {
               selected: selected == filter,
               onTap: () => onChanged(filter),
             ),
-            SizedBox(width: 8.w),
+            if (filter != _ActivityStatusFilter.filterOptions.last)
+              SizedBox(width: 6.w),
           ],
         ],
       ),
@@ -457,23 +468,27 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? ColorsManager.mainColor : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(99.r),
-        side: BorderSide(
-          color: selected ? ColorsManager.mainColor : ColorsManager.border,
-        ),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(SanadRadius.round),
+      side: BorderSide(
+        color: selected ? SanadColors.red : SanadColors.line,
       ),
+    );
+    return Material(
+      color: selected ? SanadColors.red : SanadColors.card,
+      shape: shape,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(99.r),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+        customBorder: shape,
+        child: Container(
+          height: 34.h,
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: 14.w),
           child: Text(
             label,
-            style: TextStyles.font12RegularGrey.copyWith(
-              color: selected ? Colors.white : ColorsManager.greyColor,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              color: selected ? Colors.white : SanadColors.ink,
               fontWeight: FontWeight.w600,
               fontSize: 13.sp,
             ),
@@ -484,6 +499,7 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+/// Round 40 px calendar button; a red ring while a day is picked.
 class _CalendarHeaderButton extends StatelessWidget {
   const _CalendarHeaderButton({
     required this.onPressed,
@@ -495,25 +511,25 @@ class _CalendarHeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = SanadSizes.iconButton.r;
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8.r),
+      shape: CircleBorder(
         side: BorderSide(
-          color: active ? ColorsManager.mainColor : ColorsManager.border,
+          color: active ? SanadColors.red : SanadColors.line,
           width: active ? 1.5 : 1,
         ),
       ),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(8.r),
+        customBorder: const CircleBorder(),
         child: SizedBox(
-          width: 44.w,
-          height: 44.w,
+          width: size,
+          height: size,
           child: Icon(
             Icons.calendar_today_outlined,
-            size: 22.sp,
-            color: active ? ColorsManager.mainColor : ColorsManager.blackColor,
+            size: 19.r,
+            color: active ? SanadColors.red : SanadColors.ink,
           ),
         ),
       ),
@@ -541,13 +557,13 @@ class _ActivityPagination extends StatelessWidget {
       children: [
         _PaginationArrow(enabled: onPrevious != null, onTap: onPrevious),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          padding: EdgeInsets.symmetric(horizontal: 14.w),
           child: Text(
             'Page ${page + 1} of $pageCount',
-            style: TextStyles.font14RegularGrey.copyWith(
-              color: ColorsManager.greyColor,
-              fontWeight: FontWeight.w500,
-              fontSize: 14.sp,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              color: SanadColors.muted,
+              fontSize: 13.sp,
             ),
           ),
         ),
@@ -574,22 +590,25 @@ class _PaginationArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(6.r),
-        side: BorderSide(color: ColorsManager.border),
-      ),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(6.r),
-        child: SizedBox(
-          width: 36.w,
-          height: 36.w,
-          child: Icon(
-            forward ? Icons.chevron_right : Icons.chevron_left,
-            size: 22.sp,
-            color: enabled ? ColorsManager.greyColor : ColorsManager.border,
+    final size = SanadSizes.iconButton.r;
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(
+          side: BorderSide(color: SanadColors.line),
+        ),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              forward ? Icons.chevron_right : Icons.chevron_left,
+              size: 22.r,
+              color: SanadColors.ink,
+            ),
           ),
         ),
       ),
