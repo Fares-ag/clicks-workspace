@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
@@ -11,8 +11,15 @@ class TechnicianPermissions {
 
   static const _batteryChannel = MethodChannel('clicks_technician/urgent_alarm');
 
+  /// Tests only: when set, answers [missingSteps] instead of the phone, so
+  /// the setup sheet can be shown on a computer.
+  @visibleForTesting
+  static Future<List<PermissionSetupStep>> Function()? debugMissingSteps;
+
   /// Minimum set to go Online with background Live Map + urgent job alerts.
   static Future<List<PermissionSetupStep>> missingSteps() async {
+    final debugSteps = debugMissingSteps;
+    if (debugSteps != null) return debugSteps();
     if (kIsWeb) return const [];
 
     final steps = <PermissionSetupStep>[];

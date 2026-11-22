@@ -34,6 +34,11 @@ class LiveJobMap extends StatefulWidget {
   /// Logical pixels reserved for the bottom job sheet (camera padding).
   final double bottomPadding;
 
+  /// Tests only: when set, built instead of the Google map, which cannot
+  /// render without a phone.
+  @visibleForTesting
+  static WidgetBuilder? debugPlaceholder;
+
   @override
   State<LiveJobMap> createState() => _LiveJobMapState();
 }
@@ -501,6 +506,8 @@ class _LiveJobMapState extends State<LiveJobMap> {
 
   @override
   Widget build(BuildContext context) {
+    final placeholder = LiveJobMap.debugPlaceholder;
+    if (placeholder != null) return placeholder(context);
     if (!_hasKey) {
       return _FallbackMap(
         location: widget.locationLabel,
