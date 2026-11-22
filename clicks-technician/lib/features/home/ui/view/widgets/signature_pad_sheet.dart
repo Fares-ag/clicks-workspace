@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -59,33 +59,41 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
 
   @override
   Widget build(BuildContext context) {
+    TextStyle text(double size, FontWeight weight, Color color) => TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: size.sp,
+          fontWeight: weight,
+          color: color,
+        );
+    final padRadius = BorderRadius.circular(SanadRadius.card.r);
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.all(16.w),
+        padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const SanadSheetHandle(),
+            SizedBox(height: 4.h),
             Text(
               'Customer signature',
-              style: TextStyles.font16RegularBlack
-                  .copyWith(fontWeight: FontWeight.bold),
+              style: text(17, FontWeight.w700, SanadColors.ink),
             ),
-            SizedBox(height: 8.h),
+            SizedBox(height: 2.h),
             Text(
               'Ask the customer to sign below before completing the job.',
-              style: TextStyles.font12RegularGrey,
+              style: text(14, FontWeight.w400, SanadColors.muted),
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 14.h),
             Container(
-              height: 180.h,
+              height: 190.h,
               decoration: BoxDecoration(
-                border: Border.all(color: ColorsManager.border),
-                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(color: SanadColors.fieldLine),
+                borderRadius: padRadius,
                 color: Colors.white,
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(10.r),
+                borderRadius: padRadius,
                 child: RepaintBoundary(
                   key: _repaintKey,
                   child: GestureDetector(
@@ -104,27 +112,31 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
                 ),
               ),
             ),
-            SizedBox(height: 12.h),
+            SizedBox(height: 14.h),
             Row(
               children: [
                 Expanded(
+                  flex: 2,
                   child: OutlinedButton(
                     onPressed:
                         _saving ? null : () => setState(() => _points.clear()),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size(0, SanadSizes.buttonHeight.h),
+                    ),
                     child: const Text('Clear'),
                   ),
                 ),
-                SizedBox(width: 12.w),
+                SizedBox(width: 10.w),
                 Expanded(
+                  flex: 3,
                   child: AppButton(
                     isLoading: _saving,
                     onPressed: _saving ? null : _save,
                     label: 'Save signature',
                     margin: 0,
-                    height: 44.h,
-                    bgColor: ColorsManager.mainColor,
+                    height: SanadSizes.buttonHeight.h,
+                    bgColor: SanadColors.red,
                     textColor: Colors.white,
-                    radius: 10.r,
                   ),
                 ),
               ],

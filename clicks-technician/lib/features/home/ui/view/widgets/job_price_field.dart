@@ -1,6 +1,5 @@
 import 'package:clicks_technician/core/helper/price_input.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -169,28 +168,27 @@ class _JobPriceFieldState extends State<JobPriceField> {
     final price = widget.savedPrice;
     if (price == null && !widget.canEdit) return const SizedBox.shrink();
 
-    final priceStyle = TextStyles.font16RegularBlack.copyWith(
-      fontSize: 32.sp,
-      fontWeight: FontWeight.w800,
-      color: ColorsManager.mainColor,
-      height: 1.1,
-    );
+    TextStyle text(double size, FontWeight weight, Color color) => TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: size.sp,
+          fontWeight: weight,
+          color: color,
+        );
+    // Big, bold and red: the number the technician collects.
+    final priceStyle = text(32, FontWeight.w800, SanadColors.red)
+        .copyWith(height: 1.1, letterSpacing: -0.3);
+    final boxStyle = text(28, FontWeight.w800, SanadColors.ink)
+        .copyWith(height: 1.15);
     final unsaved = widget.canEdit && !_focus.hasFocus && _hasDraft;
+    final radius = BorderRadius.circular(SanadRadius.field.r);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Price',
-          style: TextStyles.font12RegularGrey.copyWith(
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF667085),
-          ),
-        ),
+        Text('Price', style: text(12, FontWeight.w700, SanadColors.muted)),
         SizedBox(height: 6.h),
         if (widget.canEdit)
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: TextField(
@@ -202,32 +200,35 @@ class _JobPriceFieldState extends State<JobPriceField> {
                   inputFormatters: PriceInput.formatters,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _save(asked: true),
-                  style: priceStyle.copyWith(color: const Color(0xFF101828)),
+                  style: boxStyle,
                   decoration: InputDecoration(
                     prefixText: 'QAR ',
-                    prefixStyle: priceStyle.copyWith(
-                      color: ColorsManager.mainColor,
-                    ),
+                    prefixStyle: boxStyle.copyWith(color: SanadColors.red),
                     isDense: true,
                     contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                        EdgeInsets.symmetric(horizontal: 14.w, vertical: 11.h),
                     filled: true,
-                    fillColor: const Color(0xFFF9FAFB),
+                    fillColor: SanadColors.card,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: const BorderSide(color: Color(0xFFD0D5DD)),
+                      borderRadius: radius,
+                      borderSide: const BorderSide(color: SanadColors.fieldLine),
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
+                      borderRadius: radius,
                       borderSide: BorderSide(
                         color: unsaved
-                            ? const Color(0xFFF79009)
-                            : const Color(0xFFD0D5DD),
+                            ? SanadColors.amber
+                            : SanadColors.fieldLine,
                       ),
                     ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: radius,
+                      borderSide: const BorderSide(color: SanadColors.fieldLine),
+                    ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      borderSide: BorderSide(color: ColorsManager.mainColor),
+                      borderRadius: radius,
+                      borderSide:
+                          const BorderSide(color: SanadColors.red, width: 1.5),
                     ),
                   ),
                 ),
@@ -239,17 +240,14 @@ class _JobPriceFieldState extends State<JobPriceField> {
                     ? SizedBox(
                         width: 18.w,
                         height: 18.w,
-                        child: CircularProgressIndicator(
+                        child: const CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: ColorsManager.mainColor,
+                          color: SanadColors.red,
                         ),
                       )
                     : Text(
                         'Save',
-                        style: TextStyles.font14RegularGrey.copyWith(
-                          color: ColorsManager.mainColor,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: text(15, FontWeight.w700, SanadColors.red),
                       ),
               ),
             ],
@@ -257,16 +255,15 @@ class _JobPriceFieldState extends State<JobPriceField> {
         else if (price != null)
           Text('QAR ${PriceInput.format(price)}', style: priceStyle),
         if (widget.canEdit) ...[
-          SizedBox(height: 4.h),
+          SizedBox(height: 6.h),
           Text(
             unsaved
                 ? 'Not saved yet. Tap Save.'
                 : 'Adjust before collecting payment',
-            style: TextStyles.font12RegularGrey.copyWith(
-              color: unsaved
-                  ? const Color(0xFFB54708)
-                  : const Color(0xFF98A2B3),
-              fontWeight: unsaved ? FontWeight.w600 : null,
+            style: text(
+              12,
+              unsaved ? FontWeight.w600 : FontWeight.w400,
+              unsaved ? SanadColors.amber : SanadColors.faint,
             ),
           ),
         ],

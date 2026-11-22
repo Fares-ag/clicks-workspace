@@ -5,8 +5,8 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
 import 'package:clicks_technician/features/welcome/logic/services/welcome_service.dart';
@@ -160,25 +160,40 @@ class _AddJobScreenState extends State<AddJobScreen> {
     }
   }
 
-  static const _fieldBorder = Color(0x44FFFFFF);
-  static const _fieldFill = Color(0x22FFFFFF);
-
-  InputDecoration _inputDeco(String label) => InputDecoration(
-        labelText: label,
-        labelStyle: TextStyles.font14RegularGrey.copyWith(color: Colors.white70),
-        floatingLabelStyle: const TextStyle(color: Colors.white),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.r),
-          borderSide: const BorderSide(color: _fieldBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10.r),
-          borderSide: const BorderSide(color: Colors.white),
-        ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
-        filled: true,
-        fillColor: _fieldFill,
+  static TextStyle _text(double size, Color color,
+          {FontWeight weight = FontWeight.w400}) =>
+      TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: size.sp,
+        fontWeight: weight,
+        color: color,
       );
+
+  /// White field, grey hairline, red when focused; the label sits inside
+  /// like the make and model fields above it.
+  InputDecoration _inputDeco(String label) {
+    final radius = BorderRadius.circular(SanadRadius.field.r);
+    return InputDecoration(
+      labelText: label,
+      labelStyle: _text(14, SanadColors.muted),
+      floatingLabelStyle: _text(14, SanadColors.red, weight: FontWeight.w600),
+      contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: SanadColors.fieldLine),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
+      ),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: SanadColors.fieldLine),
+      ),
+      filled: true,
+      fillColor: SanadColors.ground,
+    );
+  }
 
   Widget _field(String label, TextEditingController c,
       {TextInputType? type, int maxLines = 1}) {
@@ -188,8 +203,7 @@ class _AddJobScreenState extends State<AddJobScreen> {
         controller: c,
         keyboardType: type,
         maxLines: maxLines,
-        style: const TextStyle(color: Colors.white),
-        cursorColor: Colors.white,
+        style: _text(15, SanadColors.ink),
         decoration: _inputDeco(label),
       ),
     );
@@ -204,11 +218,10 @@ class _AddJobScreenState extends State<AddJobScreen> {
           TextField(
             controller: _location,
             maxLines: 2,
-            style: const TextStyle(color: Colors.white),
-            cursorColor: Colors.white,
+            style: _text(15, SanadColors.ink),
             decoration: _inputDeco('Location *').copyWith(
               hintText: 'Address, lat/lng, or Google Maps / Waze link',
-              hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+              hintStyle: _text(13, SanadColors.faint),
               suffixIcon: IconButton(
                 tooltip: 'Use current location',
                 onPressed:
@@ -219,10 +232,10 @@ class _AddJobScreenState extends State<AddJobScreen> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: SanadColors.red,
                         ),
                       )
-                    : const Icon(Icons.my_location, color: Colors.white),
+                    : const Icon(Icons.my_location, color: SanadColors.red),
               ),
             ),
           ),
@@ -235,21 +248,22 @@ class _AddJobScreenState extends State<AddJobScreen> {
                     height: 18.w,
                     child: const CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: SanadColors.red,
                     ),
                   )
-                : Icon(Icons.my_location, size: 18.sp, color: Colors.white),
+                : Icon(Icons.my_location, size: 18.sp, color: SanadColors.red),
             label: Text(
               _fetchingLocation ? 'Getting location…' : 'Use current location',
-              style: TextStyles.font14RegularGrey.copyWith(color: Colors.white),
+              style: _text(14, SanadColors.ink, weight: FontWeight.w600),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: _fieldBorder),
-              backgroundColor: _fieldFill,
-              padding: EdgeInsets.symmetric(vertical: 12.h, horizontal: 12.w),
+              foregroundColor: SanadColors.ink,
+              side: const BorderSide(color: SanadColors.fieldLine),
+              backgroundColor: SanadColors.ground,
+              minimumSize: Size(0, SanadSizes.buttonHeight.h),
+              padding: EdgeInsets.symmetric(horizontal: 12.w),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10.r),
+                borderRadius: BorderRadius.circular(SanadRadius.button.r),
               ),
             ),
           ),
@@ -261,34 +275,21 @@ class _AddJobScreenState extends State<AddJobScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF320A0A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF320A0A),
-        foregroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(
-          'Add job',
-          style: TextStyles.font16RegularBlack.copyWith(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Add job'),
       body: ListView(
-        padding: EdgeInsets.all(16.w),
+        padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
         children: [
           _field('Customer name *', _name),
           _field('Phone (8 digits) *', _phone, type: TextInputType.phone),
           VehicleMakeModelFields(
             key: _vehicleKey,
             onCatalogReady: (ok) => setState(() => _useCatalog = ok),
-            lightOnDark: true,
           ),
           if (!_useCatalog)
             VehicleMakeModelTextFields(
               makeController: _make,
               modelController: _model,
-              lightOnDark: true,
             ),
           _field('Year', _year, type: TextInputType.number),
           _field('Plate', _plate),
@@ -298,8 +299,13 @@ class _AddJobScreenState extends State<AddJobScreen> {
           _field('Price *', _price, type: TextInputType.number),
           DropdownButtonFormField<String>(
             value: _jobType,
-            dropdownColor: const Color(0xFF5C1515),
-            style: const TextStyle(color: Colors.white),
+            dropdownColor: SanadColors.ground,
+            borderRadius: BorderRadius.circular(SanadRadius.field.r),
+            icon: const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: SanadColors.muted,
+            ),
+            style: _text(15, SanadColors.ink),
             decoration: _inputDeco('Job type'),
             items: kJobTypes
                 .map(
@@ -312,18 +318,28 @@ class _AddJobScreenState extends State<AddJobScreen> {
             onChanged: (v) =>
                 setState(() => _jobType = v ?? kJobTypes.first.value),
           ),
-          SizedBox(height: 20.h),
-          AppButton(
+        ],
+      ),
+      // "Create job" stays in reach at the foot of the page.
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: SanadColors.ground,
+          border: Border(top: BorderSide(color: SanadColors.line)),
+        ),
+        padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 12.h),
+        child: SafeArea(
+          top: false,
+          child: AppButton(
             isLoading: _saving,
             onPressed: _saving ? null : _submit,
             label: 'Create job',
+            width: double.infinity,
             margin: 0,
-            bgColor: ColorsManager.mainColor,
+            bgColor: SanadColors.red,
             textColor: Colors.white,
-            height: 48.h,
-            radius: 10.r,
+            height: SanadSizes.buttonHeight.h,
           ),
-        ],
+        ),
       ),
     );
   }

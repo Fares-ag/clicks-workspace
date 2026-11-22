@@ -1,5 +1,5 @@
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -10,6 +10,13 @@ const List<(String, String)> technicianPaymentMethods = [
   ('wallet', 'Wallet'),
   ('fawran', 'Fawran'),
 ];
+
+TextStyle _text(double size, FontWeight weight, Color color) => TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );
 
 /// Opens the Collect Payment sheet. Nothing is recorded until the technician
 /// confirms the amount and the method.
@@ -23,9 +30,10 @@ Future<void> showCollectPaymentSheet(
     context: context,
     // The list is taller than the default half-height sheet on most phones.
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: SanadColors.ground,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(SanadRadius.sheet.r)),
     ),
     builder: (ctx) => ConstrainedBox(
       constraints: BoxConstraints(
@@ -77,15 +85,16 @@ class CollectPaymentSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(16.w),
+        padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SanadSheetHandle(),
+            SizedBox(height: 4.h),
             Text(
               'Collect your Payment',
-              style: TextStyles.font16RegularBlack
-                  .copyWith(fontWeight: FontWeight.bold),
+              style: _text(17, FontWeight.w700, SanadColors.ink),
             ),
             FutureBuilder<double?>(
               future: total,
@@ -111,30 +120,22 @@ class CollectPaymentSheet extends StatelessWidget {
                       SizedBox(height: 12.h),
                       Text(
                         'Amount',
-                        style: TextStyles.font12RegularGrey.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF667085),
-                        ),
+                        style: _text(12, FontWeight.w700, SanadColors.muted),
                       ),
-                      SizedBox(height: 4.h),
+                      SizedBox(height: 2.h),
                       Text(
                         '${amount.toStringAsFixed(2)} QAR',
-                        style: TextStyles.font16RegularBlack.copyWith(
-                          fontSize: 28.sp,
-                          fontWeight: FontWeight.w800,
-                          color: ColorsManager.mainColor,
-                        ),
+                        style: _text(32, FontWeight.w800, SanadColors.red)
+                            .copyWith(height: 1.15, letterSpacing: -0.3),
                       ),
                     ],
-                    SizedBox(height: 12.h),
+                    SizedBox(height: 8.h),
                     for (final method in technicianPaymentMethods)
-                      ListTile(
-                        leading: Icon(
-                          method.$1 == 'cash'
-                              ? Icons.payments_outlined
-                              : Icons.credit_card,
-                        ),
-                        title: Text(method.$2),
+                      _PayRow(
+                        icon: method.$1 == 'cash'
+                            ? Icons.payments_outlined
+                            : Icons.credit_card,
+                        title: method.$2,
                         onTap: () => _choose(
                           context,
                           amount: amount,
@@ -143,19 +144,20 @@ class CollectPaymentSheet extends StatelessWidget {
                           cancelCard: false,
                         ),
                       ),
-                    ListTile(
-                      leading: const Icon(Icons.sync),
-                      title: const Text('Re-check card payment'),
-                      subtitle: const Text('Customer paid by card in the app'),
+                    _PayRow(
+                      icon: Icons.sync,
+                      title: 'Re-check card payment',
+                      subtitle: 'Customer paid by card in the app',
                       onTap: () {
                         Navigator.pop(context);
                         onRecheck();
                       },
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.credit_card_off_outlined),
-                      title: const Text('Cancel card payment, take cash'),
-                      subtitle: const Text('Checks SkipCash first'),
+                    _PayRow(
+                      icon: Icons.credit_card_off_outlined,
+                      title: 'Cancel card payment, take cash',
+                      subtitle: 'Checks SkipCash first',
+                      last: true,
                       onTap: () => _choose(
                         context,
                         amount: amount,
@@ -167,6 +169,60 @@ class CollectPaymentSheet extends StatelessWidget {
                   ],
                 );
               },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One way to pay: an icon, a name and an optional line under it, with a
+/// hairline between rows.
+class _PayRow extends StatelessWidget {
+  const _PayRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.last = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: BoxConstraints(minHeight: 52.h),
+        padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 12.h),
+        decoration: BoxDecoration(
+          border: last
+              ? null
+              : const Border(bottom: BorderSide(color: SanadColors.line)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 22.r, color: SanadColors.ink),
+            SizedBox(width: 14.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: _text(16, FontWeight.w400, SanadColors.ink)),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: _text(12, FontWeight.w400, SanadColors.muted),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
@@ -187,12 +243,14 @@ Future<bool> confirmPaymentDialog(
     context: context,
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16.r),
+        borderRadius: BorderRadius.circular(SanadRadius.dialog.r),
       ),
+      titlePadding: EdgeInsets.fromLTRB(22.w, 22.h, 22.w, 0),
+      contentPadding: EdgeInsets.fromLTRB(22.w, 10.h, 22.w, 4.h),
+      actionsPadding: EdgeInsets.fromLTRB(22.w, 12.h, 22.w, 22.h),
       title: Text(
         'Confirm payment',
-        style: TextStyles.font16RegularBlack
-            .copyWith(fontWeight: FontWeight.bold),
+        style: _text(17, FontWeight.w700, SanadColors.ink),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -202,35 +260,28 @@ Future<bool> confirmPaymentDialog(
             if (amount != null)
               Text(
                 'QAR ${amount.toStringAsFixed(2)}',
-                style: TextStyles.font16RegularBlack.copyWith(
-                  fontSize: 28.sp,
-                  fontWeight: FontWeight.w800,
-                  color: ColorsManager.mainColor,
-                ),
+                style: _text(32, FontWeight.w800, SanadColors.red)
+                    .copyWith(height: 1.15, letterSpacing: -0.3),
               ),
-            SizedBox(height: 4.h),
+            SizedBox(height: 2.h),
             Text(
               'by $methodLabel',
-              style: TextStyles.font16RegularBlack
-                  .copyWith(fontWeight: FontWeight.w600),
+              style: _text(14, FontWeight.w700, SanadColors.ink),
             ),
             if (isZero) ...[
               SizedBox(height: 12.h),
               Container(
                 width: double.infinity,
-                padding: EdgeInsets.all(10.w),
+                padding: EdgeInsets.all(12.w),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3F2),
-                  borderRadius: BorderRadius.circular(8.r),
-                  border: Border.all(color: const Color(0xFFFDA29B)),
+                  color: SanadColors.dangerBg,
+                  borderRadius: BorderRadius.circular(SanadRadius.button.r),
+                  border: Border.all(color: SanadColors.redLine),
                 ),
                 child: Text(
                   'The price is QAR 0. If the customer is paying, go back '
                   'and set the price first.',
-                  style: TextStyles.font12RegularGrey.copyWith(
-                    color: const Color(0xFFB42318),
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: _text(13, FontWeight.w500, SanadColors.danger),
                 ),
               ),
             ],
@@ -238,14 +289,15 @@ Future<bool> confirmPaymentDialog(
               SizedBox(height: 12.h),
               Text(
                 "The customer's card payment is cancelled first.",
-                style: TextStyles.font12RegularGrey,
+                style: _text(13, FontWeight.w600, SanadColors.ink),
               ),
             ],
             SizedBox(height: 12.h),
             Text(
               'After you confirm, the price and the payment method cannot '
               'be changed.',
-              style: TextStyles.font12RegularGrey,
+              style: _text(14, FontWeight.w400, SanadColors.muted)
+                  .copyWith(height: 1.4),
             ),
           ],
         ),
@@ -253,14 +305,18 @@ Future<bool> confirmPaymentDialog(
       actions: [
         TextButton(
           style: TextButton.styleFrom(
-            foregroundColor: ColorsManager.mainColor,
+            foregroundColor: SanadColors.red,
+            minimumSize: Size(64.w, SanadSizes.buttonHeight.h),
+            padding: EdgeInsets.symmetric(horizontal: 16.w),
           ),
           onPressed: () => Navigator.pop(ctx, false),
           child: const Text('Back'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: ColorsManager.mainColor,
+            backgroundColor: SanadColors.red,
+            minimumSize: Size(64.w, SanadSizes.buttonHeight.h),
+            padding: EdgeInsets.symmetric(horizontal: 18.w),
           ),
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(isZero ? 'Confirm QAR 0' : 'Confirm'),

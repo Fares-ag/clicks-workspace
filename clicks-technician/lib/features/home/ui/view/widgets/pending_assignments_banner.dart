@@ -1,7 +1,7 @@
 import 'package:clicks_technician/core/config/job_fulfill_status.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
 import 'package:flutter/material.dart';
@@ -28,18 +28,19 @@ class PendingAssignmentsBanner extends StatelessWidget {
     final label =
         count == 1 ? '1 job waiting for accept' : '$count jobs waiting for accept';
 
+    final radius = BorderRadius.circular(SanadRadius.button.r);
     return Material(
-      color: const Color(0xFF7A1A1A),
-      borderRadius: BorderRadius.circular(12.r),
+      color: SanadColors.redDark,
+      borderRadius: radius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12.r),
+        borderRadius: radius,
         onTap: () => showPendingAssignmentsSheet(context, cubit),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
           child: Row(
             children: [
               Icon(
-                Icons.notifications_active_rounded,
+                Icons.notifications_none_rounded,
                 color: Colors.white,
                 size: 20.sp,
               ),
@@ -49,20 +50,10 @@ class PendingAssignmentsBanner extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyles.font14RegularGrey.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.sp,
-                  ),
+                  style: _text(14, FontWeight.w700, Colors.white),
                 ),
               ),
-              Text(
-                'View',
-                style: TextStyles.font12RegularGrey.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text('View', style: _text(14, FontWeight.w700, Colors.white)),
               Icon(Icons.chevron_right, color: Colors.white, size: 20.sp),
             ],
           ),
@@ -72,6 +63,13 @@ class PendingAssignmentsBanner extends StatelessWidget {
   }
 }
 
+TextStyle _text(double size, FontWeight weight, Color color) => TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );
+
 /// Bottom sheet listing assigned jobs from the queue, each with Accept.
 Future<void> showPendingAssignmentsSheet(
   BuildContext context,
@@ -80,9 +78,10 @@ Future<void> showPendingAssignmentsSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: SanadColors.ground,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(SanadRadius.sheet.r)),
     ),
     builder: (_) => _PendingAssignmentsSheet(cubit: cubit),
   );
@@ -140,38 +139,26 @@ class _PendingAssignmentsSheet extends StatelessWidget {
         return SafeArea(
           top: false,
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
+            padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 40.w,
-                    height: 4.h,
-                    decoration: BoxDecoration(
-                      color: ColorsManager.border,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                SizedBox(height: 12.h),
+                const SanadSheetHandle(),
+                SizedBox(height: 4.h),
                 Text(
                   jobs.isEmpty
                       ? 'No jobs waiting for accept'
                       : 'Jobs waiting for accept',
-                  style: TextStyles.font16RegularBlack.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16.sp,
-                  ),
+                  style: _text(17, FontWeight.w700, SanadColors.ink),
                 ),
-                SizedBox(height: 8.h),
+                SizedBox(height: 12.h),
                 if (jobs.isEmpty)
                   Padding(
                     padding: EdgeInsets.symmetric(vertical: 12.h),
                     child: Text(
                       'Every assignment has been accepted.',
-                      style: TextStyles.font14RegularGrey,
+                      style: _text(14, FontWeight.w400, SanadColors.muted),
                     ),
                   )
                 else
@@ -222,13 +209,8 @@ class _PendingJobRow extends StatelessWidget {
     final issue = (job['issue'] ?? '').toString();
     final price = double.tryParse((job['price'] ?? '').toString());
 
-    return Container(
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: ColorsManager.border),
-      ),
+    return SanadCard(
+      padding: EdgeInsets.all(14.w),
       child: Row(
         children: [
           Expanded(
@@ -242,19 +224,13 @@ class _PendingJobRow extends StatelessWidget {
                         customer,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyles.font14RegularGrey.copyWith(
-                          color: ColorsManager.blackColor,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: _text(14, FontWeight.w700, SanadColors.ink),
                       ),
                     ),
                     if (price != null)
                       Text(
                         'QAR ${price.toStringAsFixed(0)}',
-                        style: TextStyles.font12RegularGrey.copyWith(
-                          color: ColorsManager.blackColor,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: _text(14, FontWeight.w700, SanadColors.ink),
                       ),
                   ],
                 ),
@@ -264,7 +240,7 @@ class _PendingJobRow extends StatelessWidget {
                     issue,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyles.font12RegularGrey,
+                    style: _text(12, FontWeight.w400, SanadColors.muted),
                   ),
                 ],
                 if (location.isNotEmpty) ...[
@@ -273,9 +249,7 @@ class _PendingJobRow extends StatelessWidget {
                     location,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyles.font12RegularGrey.copyWith(
-                      color: ColorsManager.greyColor,
-                    ),
+                    style: _text(12, FontWeight.w400, SanadColors.muted),
                   ),
                 ],
               ],
@@ -283,23 +257,22 @@ class _PendingJobRow extends StatelessWidget {
           ),
           SizedBox(width: 10.w),
           SizedBox(
-            height: 36.h,
+            height: SanadSizes.buttonHeightSmall.r,
             child: ElevatedButton(
               onPressed: busy ? null : onAccept,
               style: ElevatedButton.styleFrom(
-                backgroundColor: ColorsManager.mainColor,
+                backgroundColor: SanadColors.red,
                 foregroundColor: Colors.white,
                 elevation: 0,
+                minimumSize: Size(0, SanadSizes.buttonHeightSmall.r),
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8.r),
                 ),
               ),
               child: Text(
                 'Accept',
-                style: TextStyles.font14RegularGrey.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: _text(14, FontWeight.w600, Colors.white),
               ),
             ),
           ),

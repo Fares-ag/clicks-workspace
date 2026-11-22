@@ -7,8 +7,7 @@ import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/complete_job_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
@@ -211,69 +210,21 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
               Row(
                 children: [
                   if (Navigator.canPop(context))
-                    InkWell(
-                      onTap: () => Navigator.of(context).pop(),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Container(
-                        padding: EdgeInsets.all(10.w),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                            ),
-                          ],
-                        ),
-                        child: Icon(Icons.arrow_back_rounded, size: 20.sp),
-                      ),
+                    _MapIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
                   if (Navigator.canPop(context)) SizedBox(width: 8.w),
-                  Container(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 8,
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      JobDisplay.statusLabel(status),
-                      style: TextStyles.font12RegularGrey.copyWith(
-                        color: ColorsManager.mainColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
+                  _StatusChip(label: JobDisplay.statusLabel(status)),
                   const Spacer(),
-                  InkWell(
-                    onTap: () async {
+                  _MapIconButton(
+                    icon: Icons.notifications_none_rounded,
+                    onPressed: () async {
                       await showNotificationsPopup(context);
                       if (context.mounted) {
                         context.read<HomeCubit>().fetchHomeMeta();
                       }
                     },
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: EdgeInsets.all(10.w),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 8,
-                          ),
-                        ],
-                      ),
-                      child: Icon(Icons.notifications_none_rounded, size: 20.sp),
-                    ),
                   ),
                 ],
               ),
@@ -296,55 +247,43 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             builder: (context, scrollController) {
               return Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(22.r)),
+                  color: SanadColors.ground,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(SanadRadius.sheet.r),
+                  ),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.16),
                       blurRadius: 24,
-                      offset: const Offset(0, -4),
+                      offset: const Offset(0, -6),
                     ),
                   ],
                 ),
                 child: ListView(
                   controller: scrollController,
-                  padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 20.h),
+                  padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 26.h),
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40.w,
-                        height: 4.h,
-                        margin: EdgeInsets.only(bottom: 12.h),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD0D5DD),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                    Text(
-                      title,
-                      style: TextStyles.font16RegularBlack.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20.sp,
-                      ),
-                    ),
+                    const SanadSheetHandle(),
                     SizedBox(height: 4.h),
                     Text(
+                      title,
+                      style: _sheetText(23, FontWeight.w700, SanadColors.ink)
+                          .copyWith(height: 1.2, letterSpacing: -0.2),
+                    ),
+                    SizedBox(height: 3.h),
+                    Text(
                       cubit.customerName,
-                      style: TextStyles.font14RegularGrey.copyWith(
-                        color: const Color(0xFF344054),
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: _sheetText(14, FontWeight.w700, SanadColors.ink),
                     ),
                     if (cubit.customerPhone.isNotEmpty) ...[
                       SizedBox(height: 2.h),
                       Text(
                         cubit.customerPhone,
-                        style: TextStyles.font12RegularGrey,
+                        style:
+                            _sheetText(12, FontWeight.w400, SanadColors.muted),
                       ),
                     ],
-                    SizedBox(height: 16.h),
+                    SizedBox(height: 14.h),
                     JobPriceField(
                       // One box per job: a draft never carries to another job.
                       key: ValueKey('price-${cubit.jobId}'),
@@ -358,31 +297,27 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     ),
                     SizedBox(height: 14.h),
                     _Actions(cubit: cubit, priceDraft: _priceDraft),
-                    SizedBox(height: 10.h),
+                    SizedBox(height: 12.h),
                     _HoldRequestPanel(cubit: cubit),
                     if (compactEnRoute) ...[
-                      SizedBox(height: 10.h),
+                      SizedBox(height: 12.h),
                       Text(
                         'Swipe up for job details',
                         textAlign: TextAlign.center,
-                        style: TextStyles.font12RegularGrey.copyWith(
-                          color: const Color(0xFF98A2B3),
-                        ),
+                        style:
+                            _sheetText(12, FontWeight.w400, SanadColors.muted),
                       ),
                     ],
-                    SizedBox(height: 16.h),
+                    SizedBox(height: 20.h),
                     Text(
                       'Job details',
-                      style: TextStyles.font12RegularGrey.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF667085),
-                      ),
+                      style: _sheetText(12, FontWeight.w700, SanadColors.muted),
                     ),
-                    SizedBox(height: 8.h),
+                    SizedBox(height: 10.h),
                     _ClientBlock(cubit: cubit),
-                    SizedBox(height: 10.h),
+                    SizedBox(height: SanadSizes.gap.h),
                     _VehicleBlock(cubit: cubit),
-                    SizedBox(height: 10.h),
+                    SizedBox(height: SanadSizes.gap.h),
                     _LocationBlock(cubit: cubit),
                   ],
                 ),
@@ -394,6 +329,84 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     );
   }
 }
+
+TextStyle _sheetText(double size, FontWeight weight, Color color) => TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );
+
+/// Soft shadow under the white chip and buttons that sit on the map.
+List<BoxShadow> get _mapShadow => [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.14),
+        blurRadius: 8,
+        offset: const Offset(0, 2),
+      ),
+    ];
+
+/// A round white 40 px button over the map: back and the bell.
+class _MapIconButton extends StatelessWidget {
+  const _MapIconButton({required this.icon, required this.onPressed});
+
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = SanadSizes.iconButton.r;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: _mapShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: Icon(icon, size: 20.r, color: SanadColors.ink),
+        ),
+      ),
+    );
+  }
+}
+
+/// The job's status on a round white chip over the map.
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: SanadSizes.iconButton.r,
+      alignment: Alignment.center,
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(SanadRadius.round),
+        boxShadow: _mapShadow,
+      ),
+      child: Text(
+        label,
+        style: _sheetText(13, FontWeight.w700, SanadColors.red),
+      ),
+    );
+  }
+}
+
+/// Shape of the small edit sheets opened from the job details.
+ShapeBorder get _editSheetShape => RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(SanadRadius.sheet.r)),
+    );
 
 class _ClientBlock extends StatelessWidget {
   const _ClientBlock({required this.cubit});
@@ -408,8 +421,7 @@ class _ClientBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(cubit.customerName,
-              style: TextStyles.font14RegularGrey
-                  .copyWith(color: Colors.black87, fontWeight: FontWeight.w600)),
+              style: _sheetText(16, FontWeight.w700, SanadColors.ink)),
           if (cubit.customerPhone.isNotEmpty) ...[
             SizedBox(height: 4.h),
             InkWell(
@@ -422,13 +434,14 @@ class _ClientBlock extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(Icons.phone_outlined,
-                      size: 16.sp, color: ColorsManager.mainColor),
+                      size: 16.sp, color: SanadColors.red),
                   SizedBox(width: 6.w),
                   Text(
                     cubit.customerPhone,
-                    style: TextStyles.font14RegularGrey.copyWith(
-                      color: ColorsManager.mainColor,
+                    style: _sheetText(14, FontWeight.w600, SanadColors.red)
+                        .copyWith(
                       decoration: TextDecoration.underline,
+                      decorationColor: SanadColors.red,
                     ),
                   ),
                 ],
@@ -446,40 +459,34 @@ class _ClientBlock extends StatelessWidget {
     final nameCtrl = TextEditingController(text: cubit.customerName);
     final phoneCtrl = TextEditingController(text: cubit.customerPhone);
     final issueCtrl = TextEditingController(text: cubit.jobIssue);
+    final body = _sheetText(14, FontWeight.w400, SanadColors.ink);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
-      ),
+      backgroundColor: SanadColors.ground,
+      shape: _editSheetShape,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-              20.w, 20.h, 20.w, MediaQuery.of(ctx).viewInsets.bottom + 20.h),
+              16.w, 0, 16.w, MediaQuery.of(ctx).viewInsets.bottom + 20.h),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const SanadSheetHandle(),
+              SizedBox(height: 4.h),
               Text('Client details',
-                  style: TextStyles.font16RegularBlack
-                      .copyWith(fontWeight: FontWeight.bold)),
+                  style: _sheetText(17, FontWeight.w700, SanadColors.ink)),
               SizedBox(height: 16.h),
               if (!canEdit) ...[
-                Text('Name: ${cubit.customerName}',
-                    style: TextStyles.font14RegularGrey
-                        .copyWith(color: Colors.black87)),
+                Text('Name: ${cubit.customerName}', style: body),
                 SizedBox(height: 8.h),
-                Text('Phone: ${cubit.customerPhone}',
-                    style: TextStyles.font14RegularGrey
-                        .copyWith(color: Colors.black87)),
+                Text('Phone: ${cubit.customerPhone}', style: body),
                 SizedBox(height: 8.h),
-                Text('Issue: ${cubit.jobIssue}',
-                    style: TextStyles.font14RegularGrey
-                        .copyWith(color: Colors.black87)),
+                Text('Issue: ${cubit.jobIssue}', style: body),
                 SizedBox(height: 12.h),
                 Text('Editable after you arrive',
-                    style: TextStyles.font12RegularGrey),
+                    style: _sheetText(12, FontWeight.w400, SanadColors.muted)),
               ] else ...[
                 TextField(
                   controller: nameCtrl,
@@ -526,10 +533,10 @@ class _ClientBlock extends StatelessWidget {
                   },
                   label: 'Save',
                   margin: 0,
-                  bgColor: ColorsManager.mainColor,
+                  width: double.infinity,
+                  bgColor: SanadColors.red,
                   textColor: Colors.white,
-                  height: 44.h,
-                  radius: 10.r,
+                  height: SanadSizes.buttonHeight.h,
                 ),
               ],
             ],
@@ -552,8 +559,7 @@ class _VehicleBlock extends StatelessWidget {
       onEdit: () => _showVehicleSheet(context, job),
       child: Text(
         JobDisplay.vehicleLine(job),
-        style: TextStyles.font14RegularGrey
-            .copyWith(color: Colors.black87, fontWeight: FontWeight.w500),
+        style: _sheetText(14, FontWeight.w700, SanadColors.ink),
       ),
     );
   }
@@ -564,10 +570,8 @@ class _VehicleBlock extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
-      ),
+      backgroundColor: SanadColors.ground,
+      shape: _editSheetShape,
       builder: (ctx) => _VehicleEditSheet(
         cubit: cubit,
         job: job,
@@ -664,28 +668,30 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          20.w,
-          20.h,
-          20.w,
+          16.w,
+          0,
+          16.w,
           MediaQuery.of(context).viewInsets.bottom + 20.h,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const SanadSheetHandle(),
+            SizedBox(height: 4.h),
             Text(
               'Vehicle details',
-              style: TextStyles.font16RegularBlack
-                  .copyWith(fontWeight: FontWeight.bold),
+              style: _sheetText(17, FontWeight.w700, SanadColors.ink),
             ),
             SizedBox(height: 16.h),
             if (!widget.canEdit) ...[
               Text(
                 JobDisplay.vehicleLine(job),
-                style: TextStyles.font14RegularGrey.copyWith(color: Colors.black87),
+                style: _sheetText(14, FontWeight.w400, SanadColors.ink),
               ),
               SizedBox(height: 12.h),
-              Text('Editable after you arrive', style: TextStyles.font12RegularGrey),
+              Text('Editable after you arrive',
+                  style: _sheetText(12, FontWeight.w400, SanadColors.muted)),
             ] else ...[
               VehicleMakeModelFields(
                 key: _vehicleKey,
@@ -718,10 +724,10 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
                 onPressed: _save,
                 label: 'Save',
                 margin: 0,
-                bgColor: ColorsManager.mainColor,
+                width: double.infinity,
+                bgColor: SanadColors.red,
                 textColor: Colors.white,
-                height: 44.h,
-                radius: 10.r,
+                height: SanadSizes.buttonHeight.h,
               ),
             ],
           ],
@@ -749,15 +755,19 @@ class _LocationBlock extends StatelessWidget {
           );
           if (!ok) AppSnackBars.errorSnackBar('Could not open maps');
         },
+        style: TextButton.styleFrom(
+          minimumSize: Size.zero,
+          padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 2.h),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         icon: Icon(Icons.navigation_outlined,
-            size: 16.sp, color: ColorsManager.mainColor),
+            size: 16.sp, color: SanadColors.red),
         label: Text('Navigate',
-            style: TextStyles.font12RegularGrey
-                .copyWith(color: ColorsManager.mainColor)),
+            style: _sheetText(14, FontWeight.w700, SanadColors.red)),
       ),
       child: Text(
         cubit.jobLocation,
-        style: TextStyles.font14RegularGrey.copyWith(color: Colors.black87),
+        style: _sheetText(14, FontWeight.w700, SanadColors.ink),
       ),
     );
   }
@@ -815,21 +825,13 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
   Widget build(BuildContext context) {
     if (cubit.jobStatus == 'on_hold') {
       final reason = cubit.activeJob?['hold_reason']?.toString() ?? '';
-      return Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(12.w),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF7ED),
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(color: const Color(0xFFFDB022)),
-        ),
+      return _Notice(
+        tone: SanadTone.amber,
         child: Text(
           reason.isEmpty
               ? 'This job is on hold. Contact dispatch to resume.'
               : 'On hold: $reason',
-          style: TextStyles.font12RegularGrey.copyWith(
-            color: const Color(0xFFB54708),
-          ),
+          style: _sheetText(13, FontWeight.w400, SanadColors.amber),
         ),
       );
     }
@@ -837,27 +839,21 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
     final holdStatus = cubit.holdRequestStatus;
     if (holdStatus == 'pending') {
       final reason = cubit.holdRequest?['reason']?.toString() ?? '';
-      return Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(12.w),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEFF8FF),
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(color: const Color(0xFF84CAFF)),
-        ),
+      return _Notice(
+        tone: SanadTone.blue,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               'Hold requested — waiting for dispatch approval',
-              style: TextStyles.font12RegularGrey.copyWith(
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF175CD3),
-              ),
+              style: _sheetText(13, FontWeight.w700, SanadColors.blue),
             ),
             if (reason.isNotEmpty) ...[
               SizedBox(height: 6.h),
-              Text(reason, style: TextStyles.font12RegularGrey),
+              Text(
+                reason,
+                style: _sheetText(13, FontWeight.w400, SanadColors.ink),
+              ),
             ],
             SizedBox(height: 8.h),
             TextButton(
@@ -874,37 +870,18 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(12.w),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF3F2),
-              borderRadius: BorderRadius.circular(10.r),
-              border: Border.all(color: const Color(0xFFFDA29B)),
-            ),
+          _Notice(
+            tone: SanadTone.danger,
             child: Text(
               note.isEmpty
                   ? 'Dispatch declined your hold request.'
                   : 'Hold request declined: $note',
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: const Color(0xFFB42318),
-              ),
+              style: _sheetText(13, FontWeight.w400, SanadColors.danger),
             ),
           ),
           if (cubit.canRequestHold) ...[
-            SizedBox(height: 8.h),
-            AppButton(
-              isLoading: _submitting,
-              onPressed: _submitting ? null : _submitRequest,
-              label: 'Request hold again',
-              margin: 0,
-              width: double.infinity,
-              bgColor: Colors.white,
-              textColor: ColorsManager.mainColor,
-              borderColor: ColorsManager.mainColor,
-              height: 44.h,
-              radius: 10.r,
-            ),
+            SizedBox(height: 12.h),
+            _outlinedRed(label: 'Request hold again'),
           ],
         ],
       );
@@ -912,17 +889,43 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
 
     if (!cubit.canRequestHold) return const SizedBox.shrink();
 
+    return _outlinedRed(label: 'Request hold');
+  }
+
+  Widget _outlinedRed({required String label}) {
     return AppButton(
       isLoading: _submitting,
       onPressed: _submitting ? null : _submitRequest,
-      label: 'Request hold',
+      label: label,
       margin: 0,
       width: double.infinity,
       bgColor: Colors.white,
-      textColor: ColorsManager.mainColor,
-      borderColor: ColorsManager.mainColor,
-      height: 44.h,
-      radius: 10.r,
+      textColor: SanadColors.red,
+      borderColor: SanadColors.red,
+      height: SanadSizes.buttonHeight.h,
+    );
+  }
+}
+
+/// A short message on a light tinted box: on hold, hold requested, declined.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.tone, required this.child});
+
+  final SanadTone tone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = SanadPill.colors(tone);
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12.w),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(SanadRadius.button.r),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
+      ),
+      child: child,
     );
   }
 }
@@ -942,14 +945,8 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        color: ColorsManager.scaffoldColor,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: ColorsManager.border),
-      ),
+    return SanadCard(
+      padding: EdgeInsets.fromLTRB(16.w, 14.h, 14.w, 16.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -958,8 +955,7 @@ class _InfoCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyles.font12RegularGrey
-                      .copyWith(fontWeight: FontWeight.w600),
+                  style: _sheetText(12, FontWeight.w600, SanadColors.muted),
                 ),
               ),
               if (trailing != null) trailing!,
@@ -967,14 +963,14 @@ class _InfoCard extends StatelessWidget {
                 IconButton(
                   onPressed: onEdit,
                   icon: Icon(Icons.edit_outlined,
-                      size: 18.sp, color: ColorsManager.mainColor),
+                      size: 18.sp, color: SanadColors.muted),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
             ],
           ),
-          SizedBox(height: 6.h),
+          SizedBox(height: 8.h),
           child,
         ],
       ),
@@ -1001,10 +997,9 @@ class _Actions extends StatelessWidget {
           label: 'Accept Job',
           margin: 0,
           width: double.infinity,
-          bgColor: ColorsManager.mainColor,
+          bgColor: SanadColors.red,
           textColor: Colors.white,
-          height: 48.h,
-          radius: 10.r,
+          height: SanadSizes.buttonHeight.h,
         );
       case 'accepted':
         return AppButton(
@@ -1013,10 +1008,9 @@ class _Actions extends StatelessWidget {
           label: 'Start En Route',
           margin: 0,
           width: double.infinity,
-          bgColor: ColorsManager.mainColor,
+          bgColor: SanadColors.red,
           textColor: Colors.white,
-          height: 48.h,
-          radius: 10.r,
+          height: SanadSizes.buttonHeight.h,
         );
       case 'en_route':
         return AppButton(
@@ -1025,10 +1019,9 @@ class _Actions extends StatelessWidget {
           label: "I've Arrived",
           margin: 0,
           width: double.infinity,
-          bgColor: ColorsManager.mainColor,
+          bgColor: SanadColors.red,
           textColor: Colors.white,
-          height: 48.h,
-          radius: 10.r,
+          height: SanadSizes.buttonHeight.h,
         );
       case 'arrived':
         final near = cubit.canStartJob;
@@ -1047,8 +1040,10 @@ class _Actions extends StatelessWidget {
             Text(
               distLabel,
               textAlign: TextAlign.center,
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: near ? const Color(0xFF12B76A) : ColorsManager.greyColor,
+              style: _sheetText(
+                12,
+                FontWeight.w500,
+                near ? SanadColors.green : SanadColors.muted,
               ),
             ),
             SizedBox(height: 8.h),
@@ -1068,10 +1063,9 @@ class _Actions extends StatelessWidget {
               label: 'Start Job',
               margin: 0,
               width: double.infinity,
-              bgColor: ColorsManager.mainColor,
+              bgColor: SanadColors.red,
               textColor: Colors.white,
-              height: 48.h,
-              radius: 10.r,
+              height: SanadSizes.buttonHeight.h,
             ),
           ],
         );
@@ -1091,10 +1085,9 @@ class _Actions extends StatelessWidget {
             label: 'Collect Payment',
             margin: 0,
             width: double.infinity,
-            bgColor: ColorsManager.mainColor,
+            bgColor: SanadColors.red,
             textColor: Colors.white,
-            height: 48.h,
-            radius: 10.r,
+            height: SanadSizes.buttonHeight.h,
           );
         }
         return AppButton(
@@ -1105,10 +1098,9 @@ class _Actions extends StatelessWidget {
           label: 'Complete Job',
           margin: 0,
           width: double.infinity,
-          bgColor: ColorsManager.mainColor,
+          bgColor: SanadColors.red,
           textColor: Colors.white,
-          height: 48.h,
-          radius: 10.r,
+          height: SanadSizes.buttonHeight.h,
         );
       case 'completed':
         if (cubit.activeJob?['payment_status'] != 'paid') {
@@ -1121,7 +1113,7 @@ class _Actions extends StatelessWidget {
               Text(
                 'The office closed this job. Record the payment to finish it.',
                 textAlign: TextAlign.center,
-                style: TextStyles.font12RegularGrey,
+                style: _sheetText(12, FontWeight.w400, SanadColors.muted),
               ),
               SizedBox(height: 8.h),
               AppButton(
@@ -1131,23 +1123,22 @@ class _Actions extends StatelessWidget {
                 label: 'Collect Payment',
                 margin: 0,
                 width: double.infinity,
-                bgColor: ColorsManager.mainColor,
+                bgColor: SanadColors.red,
                 textColor: Colors.white,
-                height: 48.h,
-                radius: 10.r,
+                height: SanadSizes.buttonHeight.h,
               ),
             ],
           );
         }
         return Text(
           'Job completed',
-          style: TextStyles.font14RegularGrey,
+          style: _sheetText(14, FontWeight.w400, SanadColors.muted),
           textAlign: TextAlign.center,
         );
       case 'on_hold':
         return Text(
           'On hold — contact dispatch to resume',
-          style: TextStyles.font14RegularGrey,
+          style: _sheetText(14, FontWeight.w400, SanadColors.muted),
           textAlign: TextAlign.center,
         );
       default:

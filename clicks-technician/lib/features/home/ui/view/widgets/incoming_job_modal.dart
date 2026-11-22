@@ -1,7 +1,7 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Figma Incoming Job overlay — shown globally over any tab.
+/// Incoming Job overlay, shown globally over any tab.
 class IncomingJobModal extends StatelessWidget {
   const IncomingJobModal({
     super.key,
@@ -32,24 +32,33 @@ class IncomingJobModal extends StatelessWidget {
     return digits;
   }
 
+  static TextStyle _text(double size, FontWeight weight, Color color) =>
+      TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: size.sp,
+        fontWeight: weight,
+        color: color,
+      );
+
   @override
   Widget build(BuildContext context) {
     final price = cubit.jobPrice;
     final job = cubit.activeJob ?? <String, dynamic>{};
     final phone = _localPhone(cubit.customerPhone);
+    const iconColor = ColorFilter.mode(SanadColors.ink, BlendMode.srcIn);
 
     return Material(
-      color: Colors.black.withValues(alpha: 0.55),
+      color: SanadColors.scrim,
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Container(
-              margin: EdgeInsets.symmetric(horizontal: 20.w),
-              padding: EdgeInsets.all(20.w),
+              margin: EdgeInsets.symmetric(horizontal: 28.w),
+              padding: EdgeInsets.all(22.w),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20.r),
+                color: SanadColors.ground,
+                borderRadius: BorderRadius.circular(SanadRadius.dialog.r),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -57,29 +66,28 @@ class IncomingJobModal extends StatelessWidget {
                 children: [
                   Text(
                     'Incoming Job',
-                    style: TextStyles.font16RegularBlack.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20.sp,
-                    ),
+                    style: _text(17, FontWeight.w700, SanadColors.ink),
                   ),
-                  SizedBox(height: 4.h),
+                  SizedBox(height: 2.h),
                   Text(
                     'Customer Details',
-                    style: TextStyles.font14RegularGrey
-                        .copyWith(color: Colors.black87),
+                    style: _text(14, FontWeight.w400, SanadColors.muted),
                   ),
-                  SizedBox(height: 14.h),
-                  Divider(height: 1.h, color: ColorsManager.border),
+                  SizedBox(height: 12.h),
+                  const Divider(height: 1, color: SanadColors.line),
                   SizedBox(height: 14.h),
                   Row(
                     children: [
-                      SvgPicture.asset(AssetsManager.userSvg, width: 16.w),
-                      SizedBox(width: 8.w),
+                      SvgPicture.asset(
+                        AssetsManager.userSvg,
+                        width: 16.w,
+                        colorFilter: iconColor,
+                      ),
+                      SizedBox(width: 10.w),
                       Expanded(
                         child: Text(
                           cubit.customerName,
-                          style: TextStyles.font14RegularGrey
-                              .copyWith(color: Colors.black87),
+                          style: _text(14, FontWeight.w700, SanadColors.ink),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -89,47 +97,38 @@ class IncomingJobModal extends StatelessWidget {
                     SizedBox(height: 8.h),
                     Row(
                       children: [
-                        SvgPicture.asset(AssetsManager.phoneSvg, width: 16.w),
-                        SizedBox(width: 8.w),
+                        SvgPicture.asset(
+                          AssetsManager.phoneSvg,
+                          width: 16.w,
+                          colorFilter: iconColor,
+                        ),
+                        SizedBox(width: 10.w),
                         Text(
                           phone,
-                          style: TextStyles.font14RegularGrey
-                              .copyWith(color: Colors.black87),
+                          style: _text(14, FontWeight.w400, SanadColors.ink),
                         ),
                       ],
                     ),
                   ],
-                  SizedBox(height: 12.h),
-                  _kv('Location', cubit.jobLocation),
-                  SizedBox(height: 8.h),
-                  _kv('Issue', cubit.jobIssue),
-                  SizedBox(height: 8.h),
-                  _kv('Vehicle', JobDisplay.vehicleLine(job)),
-                  if (price != null) ...[
-                    SizedBox(height: 12.h),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Price', style: TextStyles.font14RegularGrey),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 10.w, vertical: 4.h),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF12B76A),
-                            borderRadius: BorderRadius.circular(8.r),
-                          ),
-                          child: Text(
-                            'QAR ${price.toStringAsFixed(0)}',
-                            style: TextStyles.font12RegularBlack.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                  SizedBox(height: 10.h),
+                  SanadKeyValue('Location', cubit.jobLocation),
+                  SanadKeyValue('Issue', cubit.jobIssue),
+                  SanadKeyValue(
+                    'Vehicle',
+                    JobDisplay.vehicleLine(job),
+                    last: price == null,
+                  ),
+                  if (price != null)
+                    SanadKeyValue(
+                      'Price',
+                      '',
+                      last: true,
+                      valueWidget: SanadPill(
+                        'QAR ${price.toStringAsFixed(0)}',
+                        tone: SanadTone.green,
+                      ),
                     ),
-                  ],
-                  SizedBox(height: 20.h),
+                  SizedBox(height: 16.h),
                   AppButton(
                     isLoading: cubit.isLoadingAction,
                     onPressed: cubit.isLoadingAction
@@ -144,10 +143,9 @@ class IncomingJobModal extends StatelessWidget {
                     label: 'notif.job_assigned.accept'.tr(),
                     margin: 0,
                     width: double.infinity,
-                    bgColor: ColorsManager.mainColor,
+                    bgColor: SanadColors.red,
                     textColor: Colors.white,
-                    height: 48.h,
-                    radius: 10.r,
+                    height: SanadSizes.buttonHeight.h,
                   ),
                 ],
               ),
@@ -155,27 +153,6 @@ class IncomingJobModal extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _kv(String k, String v) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 72.w,
-          child: Text(k, style: TextStyles.font12RegularGrey),
-        ),
-        Expanded(
-          child: Text(
-            v,
-            style: TextStyles.font14RegularGrey.copyWith(
-              color: Colors.black87,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

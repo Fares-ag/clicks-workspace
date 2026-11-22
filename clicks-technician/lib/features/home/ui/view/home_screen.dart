@@ -3,8 +3,7 @@ import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/permissions/background_location_disclosure.dart';
 import 'package:clicks_technician/core/permissions/permissions_setup_sheet.dart';
 import 'package:clicks_technician/core/permissions/technician_permissions.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/add_job_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/continue_job_card.dart';
@@ -37,10 +36,10 @@ class HomeScreen extends StatelessWidget {
       builder: (context, state) {
         if (state is HomeInitial || state is HomeLoading) {
           return Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: SanadColors.ground,
             body: Center(
               child:
-                  CircularProgressIndicator(color: ColorsManager.mainColor),
+                  CircularProgressIndicator(color: SanadColors.red),
             ),
           );
         }
@@ -177,64 +176,24 @@ class _IdleHeroHome extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0xFF981F1F), Color(0xFF320A0A)],
+                        colors: [SanadColors.red, Color(0xFF320A0A)],
                       ),
                     ),
                   ),
                 ),
-              Container(color: Colors.black.withValues(alpha: 0.2)),
-              Positioned(
-                left: 16.w,
-                bottom: 120.h,
-                child: cubit.canShowAddJob
-                    ? Material(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => AddJobScreen(cubit: cubit),
-                              ),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(999),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 14.w,
-                              vertical: 10.h,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.add, color: Colors.white, size: 20.sp),
-                                SizedBox(width: 6.w),
-                                Text(
-                                  'Add job',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14.sp,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              Positioned(
-                right: 16.w,
-                bottom: 120.h,
-                child: Material(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    tooltip: 'Change home image',
-                    icon: const Icon(Icons.photo_camera_outlined,
-                        color: Colors.white),
-                    onPressed: () => _onChangeHomeImage(context),
+              // Light at the top for the balance, deep red at the bottom so
+              // the slider and its lines read on any photo.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0, 0.35, 1],
+                    colors: [
+                      Color(0x40000000),
+                      Color(0x0D000000),
+                      Color(0xD1320A0A),
+                    ],
                   ),
                 ),
               ),
@@ -246,48 +205,19 @@ class _IdleHeroHome extends StatelessWidget {
                           horizontal: 16.w, vertical: 8.h),
                       child: Row(
                         children: [
-                          Flexible(
-                            child: Container(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: 12.w, vertical: 10.h),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                    color: const Color(0xFFE4E7EC)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: cubit.isOnline
-                                          ? const Color(0xFF12B76A)
-                                          : Colors.grey,
-                                    ),
-                                  ),
-                                  SizedBox(width: 10.w),
-                                  Flexible(
-                                    child: Text(
-                                      _balanceLabel(),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style:
-                                          TextStyles.font16RegularBlack.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: 16.sp,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          // Takes all the room the bell leaves, so the whole
+                          // amount shows. Beside a Spacer it got half the row
+                          // and was cut to "QAR 2,950.…".
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: _BalancePill(
+                                label: _balanceLabel(),
+                                online: cubit.isOnline,
                               ),
                             ),
                           ),
-                          const Spacer(),
+                          SizedBox(width: 12.w),
                           _NotificationBell(
                             hasUnread: cubit.unreadNotifications > 0,
                           ),
@@ -326,10 +256,39 @@ class _IdleHeroHome extends StatelessWidget {
                         child: PendingAssignmentsBanner(cubit: cubit),
                       ),
                     const Spacer(),
+                    // Add job and the camera sit in the column above the job
+                    // card and the slider. Pinned over the photo, they were
+                    // covered when an extra line pushed the slider up.
                     Padding(
-                      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 70.h),
-                      child: ContinueJobCard(cubit: cubit),
+                      padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 14.h),
+                      child: Row(
+                        children: [
+                          if (cubit.canShowAddJob)
+                            _AddJobPill(
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => AddJobScreen(cubit: cubit),
+                                  ),
+                                );
+                              },
+                            ),
+                          const Spacer(),
+                          _PhotoIconButton(
+                            icon: Icons.photo_camera_outlined,
+                            tooltip: 'Change home image',
+                            color: Colors.black.withValues(alpha: 0.45),
+                            iconColor: Colors.white,
+                            onPressed: () => _onChangeHomeImage(context),
+                          ),
+                        ],
+                      ),
                     ),
+                    if (cubit.jobsInProgress.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 12.h),
+                        child: ContinueJobCard(cubit: cubit),
+                      ),
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 28.w),
                       child: SlideStatusToggle(
@@ -342,17 +301,15 @@ class _IdleHeroHome extends StatelessWidget {
                     if (cubit.offlineToggleBlockedReason != null) ...[
                       SizedBox(height: 8.h),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 28.w),
+                        padding: EdgeInsets.symmetric(horizontal: 16.w),
                         child: Text(
                           cubit.offlineToggleBlockedReason!,
                           textAlign: TextAlign.center,
-                          style: TextStyles.font12RegularGrey.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
+                          style: _onPhotoSmall(),
                         ),
                       ),
                     ],
-                    SizedBox(height: 10.h),
+                    SizedBox(height: 8.h),
                     Text(
                       cubit.socketConnected
                           ? (cubit.jobsInProgress.isNotEmpty
@@ -361,8 +318,11 @@ class _IdleHeroHome extends StatelessWidget {
                                   ? 'Online — waiting for jobs'
                                   : 'Offline')
                           : 'Reconnecting…',
-                      style: TextStyles.font12RegularGrey
-                          .copyWith(color: Colors.white),
+                      style: _onPhotoSmall(
+                        weight: cubit.jobsInProgress.isNotEmpty
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
                     SizedBox(height: 16.h),
                   ],
@@ -376,51 +336,183 @@ class _IdleHeroHome extends StatelessWidget {
   }
 }
 
+/// White 12 px text on the photo: the lines under the slider.
+TextStyle _onPhotoSmall({FontWeight weight = FontWeight.w500}) => TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: 12.sp,
+      fontWeight: weight,
+      color: Colors.white,
+      height: 1.35,
+    );
+
+/// The technician's balance, top left over the photo.
+class _BalancePill extends StatelessWidget {
+  const _BalancePill({required this.label, required this.online});
+
+  final String label;
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44.r,
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(SanadRadius.round),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: online ? SanadColors.online : SanadColors.faint,
+            ),
+          ),
+          SizedBox(width: 10.w),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 16.sp,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "+ Add job", bottom left over the photo.
+class _AddJobPill extends StatelessWidget {
+  const _AddJobPill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(SanadRadius.round);
+    return Material(
+      color: Colors.black.withValues(alpha: 0.45),
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Container(
+          height: SanadSizes.buttonHeightSmall.r,
+          padding: EdgeInsets.symmetric(horizontal: 14.w),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add, color: Colors.white, size: 18.r),
+              SizedBox(width: 6.w),
+              Text(
+                'Add job',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13.sp,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round 40 px button on the photo: the camera (dark, see-through) and the
+/// bell (white).
+class _PhotoIconButton extends StatelessWidget {
+  const _PhotoIconButton({
+    required this.icon,
+    required this.color,
+    required this.iconColor,
+    required this.onPressed,
+    this.tooltip,
+    this.badge = false,
+  });
+
+  final IconData icon;
+  final Color color;
+  final Color iconColor;
+  final String? tooltip;
+  final VoidCallback onPressed;
+
+  /// A small red dot at the top right (unread notifications).
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = SanadSizes.iconButton.r;
+    Widget button = Material(
+      color: color,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onPressed,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(icon, color: iconColor, size: 20.r),
+        ),
+      ),
+    );
+    if (badge) {
+      button = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          button,
+          Positioned(
+            top: 2.r,
+            right: 2.r,
+            child: Container(
+              width: 9.r,
+              height: 9.r,
+              decoration: BoxDecoration(
+                color: SanadColors.red,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
+  }
+}
+
 class _NotificationBell extends StatelessWidget {
   const _NotificationBell({required this.hasUnread});
   final bool hasUnread;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
+    return _PhotoIconButton(
+      icon: Icons.notifications_none_rounded,
+      color: Colors.white,
+      iconColor: SanadColors.ink,
+      badge: hasUnread,
+      onPressed: () async {
         await showNotificationsPopup(context);
         if (context.mounted) {
           context.read<HomeCubit>().fetchHomeMeta();
         }
       },
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        padding: EdgeInsets.all(12.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFE4E7EC)),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              size: 20.sp,
-              color: ColorsManager.blackColor,
-            ),
-            if (hasUnread)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF79009),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -430,23 +522,25 @@ Widget _sessionBanner(HomeCubit cubit) {
     margin: EdgeInsets.only(bottom: 12.h),
     padding: EdgeInsets.all(12.w),
     decoration: BoxDecoration(
-      color: const Color(0xFFFEF3F2),
-      borderRadius: BorderRadius.circular(8.r),
-      border: Border.all(color: const Color(0xFFFECDCA)),
+      color: SanadColors.dangerBg,
+      borderRadius: BorderRadius.circular(SanadRadius.button.r),
+      border: Border.all(color: SanadColors.redLine),
     ),
     child: Row(
       children: [
         Expanded(
           child: Text(
             "Couldn’t load session. Pull to refresh or retry.",
-            style: TextStyles.font12RegularGrey
-                .copyWith(color: const Color(0xFFD92D20)),
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12.sp,
+              color: SanadColors.danger,
+            ),
           ),
         ),
         TextButton(
           onPressed: cubit.fetchSession,
-          child: Text('Retry',
-              style: TextStyle(color: ColorsManager.mainColor)),
+          child: Text('Retry', style: TextStyle(color: SanadColors.red)),
         ),
       ],
     ),
@@ -461,28 +555,34 @@ class _LocationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(SanadRadius.button.r);
     return Material(
-      color: const Color(0xFFFFFAEB),
-      borderRadius: BorderRadius.circular(8.r),
+      color: SanadColors.amberBg,
+      borderRadius: radius,
       child: InkWell(
         onTap: onFix,
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: radius,
         child: Container(
           padding: EdgeInsets.all(12.w),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8.r),
-            border: Border.all(color: const Color(0xFFFEC84B)),
+            borderRadius: radius,
+            border: Border.all(
+              color: SanadColors.amber.withValues(alpha: 0.3),
+            ),
           ),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   text,
-                  style: TextStyles.font12RegularGrey
-                      .copyWith(color: const Color(0xFFB54708)),
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12.sp,
+                    color: SanadColors.amber,
+                  ),
                 ),
               ),
-              Icon(Icons.chevron_right, color: const Color(0xFFB54708), size: 20.sp),
+              Icon(Icons.chevron_right, color: SanadColors.amber, size: 20.sp),
             ],
           ),
         ),
