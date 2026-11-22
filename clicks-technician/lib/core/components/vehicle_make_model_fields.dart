@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -229,14 +230,23 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
               borderRadius: BorderRadius.circular(10.r),
               borderSide: BorderSide(color: borderColor),
             )
-          : OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+          : OutlineInputBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.field.r),
+              borderSide: const BorderSide(color: SanadColors.fieldLine),
+            ),
       focusedBorder: borderColor != null
           ? OutlineInputBorder(
               borderRadius: BorderRadius.circular(10.r),
               borderSide: const BorderSide(color: Colors.white),
             )
-          : OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+          : OutlineInputBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.field.r),
+              borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
+            ),
+      border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.field.r),
+              borderSide: const BorderSide(color: SanadColors.fieldLine),
+            ),
     );
   }
 
@@ -445,7 +455,8 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                         borderSide: const BorderSide(color: Color(0x44FFFFFF)),
                       )
                     : OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
+                        borderRadius: BorderRadius.circular(SanadRadius.field.r),
+                        borderSide: const BorderSide(color: SanadColors.fieldLine),
                       ),
                 focusedBorder: widget.lightOnDark
                     ? OutlineInputBorder(
@@ -453,10 +464,12 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                         borderSide: const BorderSide(color: Colors.white),
                       )
                     : OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
+                        borderRadius: BorderRadius.circular(SanadRadius.field.r),
+                        borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
                       ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10.r),
+                  borderRadius: BorderRadius.circular(SanadRadius.field.r),
+                  borderSide: const BorderSide(color: SanadColors.fieldLine),
                 ),
               ),
               onChanged: (_) => _notifyChanged(),
@@ -496,14 +509,23 @@ class VehicleMakeModelTextFields extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10.r),
                   borderSide: const BorderSide(color: Color(0x44FFFFFF)),
                 )
-              : OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+              : OutlineInputBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.field.r),
+              borderSide: const BorderSide(color: SanadColors.fieldLine),
+            ),
           focusedBorder: lightOnDark
               ? OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10.r),
                   borderSide: const BorderSide(color: Colors.white),
                 )
-              : OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10.r)),
+              : OutlineInputBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.field.r),
+              borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
+            ),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(SanadRadius.field.r),
+              borderSide: const BorderSide(color: SanadColors.fieldLine),
+            ),
         );
 
     final fieldStyle =

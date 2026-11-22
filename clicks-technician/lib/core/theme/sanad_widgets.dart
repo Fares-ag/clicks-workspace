@@ -121,8 +121,6 @@ class SanadIconButton extends StatelessWidget {
             ? BorderSide.none
             : const BorderSide(color: SanadColors.line),
       ),
-      elevation: onPhoto ? 2 : 0,
-      shadowColor: Colors.black26,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onPressed,
@@ -133,6 +131,23 @@ class SanadIconButton extends StatelessWidget {
         ),
       ),
     );
+    if (onPhoto) {
+      // A soft shadow lifts it off a photo or map; Material elevation drew a
+      // hard dark ring instead.
+      button = DecoratedBox(
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x24000000),
+              offset: Offset(0, 2),
+              blurRadius: 8,
+            ),
+          ],
+        ),
+        child: button,
+      );
+    }
     if (badge) {
       button = Stack(
         clipBehavior: Clip.none,

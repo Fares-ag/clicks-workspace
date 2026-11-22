@@ -166,7 +166,6 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
           focusNode: widget.focusNode,
           autovalidateMode: AutovalidateMode.onUserInteraction,
           onTap: widget.onTap,
-          obscuringCharacter: "*",
           readOnly: widget.onTap != null || !widget.enabled,
           controller: widget.controller,
           maxLines: widget.maxLines,
@@ -210,7 +209,7 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                       },
                       icon: Icon(
                         passVisible ? Icons.visibility_off : Icons.visibility,
-                        color: Colors.grey,
+                        color: SanadColors.muted,
                       ),
                     )
                     : widget.suffixIcon,
@@ -237,7 +236,11 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
           ),
 
           obscureText: widget.type == AppTextFieldType.password && !passVisible,
-          style: widget.inputTextStyle ?? TextStyles.font12RegularBlack,
+          style: widget.inputTextStyle ??
+              TextStyles.font14Regular.copyWith(
+                fontSize: 15.sp,
+                color: SanadColors.ink,
+              ),
 
           /// Added validator to check if the field is empty
           /// must add [ validator: (_){} ] when using this widget to apply the validation
