@@ -4,8 +4,8 @@ import 'package:clicks_technician/core/constants/job_status_labels.dart';
 import 'package:clicks_technician/core/helper/action_errors.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
+import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/signature_pad_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
@@ -113,9 +113,10 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: SanadColors.ground,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(SanadRadius.sheet.r)),
       ),
       builder: (_) => SignaturePadSheet(cubit: widget.cubit),
     );
@@ -128,45 +129,48 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.r),
+          borderRadius: BorderRadius.circular(SanadRadius.dialog.r),
         ),
-        contentPadding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 8.h),
+        contentPadding: EdgeInsets.fromLTRB(22.w, 26.h, 22.w, 8.h),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.check_circle_rounded,
-              color: Colors.green,
-              size: 64.sp,
+            Container(
+              width: 64.r,
+              height: 64.r,
+              decoration: const BoxDecoration(
+                color: SanadColors.online,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.check_rounded, color: Colors.white, size: 34.r),
             ),
             SizedBox(height: 16.h),
             Text(
               'Job completed successfully',
-              style: TextStyles.font24Medium,
+              style: _text(17, FontWeight.w700, SanadColors.ink),
               textAlign: TextAlign.center,
             ),
             if (issue.isNotEmpty) ...[
-              SizedBox(height: 8.h),
+              SizedBox(height: 4.h),
               Text(
                 issue,
-                style: TextStyles.font14RegularGrey,
+                style: _text(14, FontWeight.w400, SanadColors.muted),
                 textAlign: TextAlign.center,
               ),
             ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
-        actionsPadding: EdgeInsets.fromLTRB(24.w, 0, 24.w, 20.h),
+        actionsPadding: EdgeInsets.fromLTRB(22.w, 8.h, 22.w, 22.h),
         actions: [
           SizedBox(
             width: double.infinity,
             child: AppButton(
               label: 'Done',
               onPressed: () => Navigator.of(ctx).pop(),
-              bgColor: ColorsManager.mainColor,
+              bgColor: SanadColors.red,
               textColor: Colors.white,
-              height: 44.h,
-              radius: 10.r,
+              height: SanadSizes.buttonHeight.h,
               margin: 0,
             ),
           ),
@@ -251,49 +255,39 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        title: Text(
-          'Complete Job',
-          style: TextStyles.font16RegularBlack
-              .copyWith(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: SanadColors.ground,
+      appBar: const SanadAppBar(title: 'Complete Job'),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
         children: [
           WaitingJobStrip(cubit: widget.cubit),
-          SizedBox(height: 8.h),
+          SizedBox(height: 4.h),
           Text(
             widget.cubit.jobIssue,
-            style: TextStyles.font14RegularGrey.copyWith(color: Colors.black87),
+            style: _text(23, FontWeight.w700, SanadColors.ink)
+                .copyWith(height: 1.2, letterSpacing: -0.2),
           ),
+          SizedBox(height: 12.h),
           if (_readinessMessage != null) ...[
             Container(
               width: double.infinity,
               padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF3F2),
-                borderRadius: BorderRadius.circular(10.r),
-                border: Border.all(color: const Color(0xFFFECDCA)),
+                color: SanadColors.dangerBg,
+                borderRadius: BorderRadius.circular(SanadRadius.card.r),
+                border: Border.all(color: SanadColors.redLine),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Before you can complete',
-                    style: TextStyles.font12RegularGrey.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFFB42318),
-                    ),
+                    style: _text(13, FontWeight.w700, SanadColors.danger),
                   ),
-                  SizedBox(height: 6.h),
+                  SizedBox(height: 2.h),
                   Text(
                     _readinessMessage!,
-                    style: TextStyles.font12RegularGrey.copyWith(
-                      color: const Color(0xFF7A271A),
-                    ),
+                    style: _text(13, FontWeight.w400, SanadColors.danger),
                   ),
                 ],
               ),
@@ -303,20 +297,13 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
           if (_jobStatus.isNotEmpty && !_isInProgress) ...[
             Text(
               'Current status: ${JobStatusLabels.labelFor(_jobStatus)}',
-              style: TextStyles.font12RegularGrey.copyWith(
-                color: const Color(0xFFB54708),
-                fontWeight: FontWeight.w600,
-              ),
+              style: _text(12, FontWeight.w600, SanadColors.amber),
             ),
             SizedBox(height: 12.h),
           ],
-          SizedBox(height: 16.h),
-          Text(
-            'Job ID',
-            style: TextStyles.font16RegularBlack
-                .copyWith(fontWeight: FontWeight.w600),
-          ),
-          SizedBox(height: 8.h),
+          SizedBox(height: 4.h),
+          const SanadLabel('Job ID'),
+          SizedBox(height: 6.h),
           TextField(
             controller: _jobRefCtrl,
             maxLength: 64,
@@ -329,88 +316,52 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
                 setState(() => _jobRefError = null);
               }
             },
-            decoration: InputDecoration(
-              hintText: 'Enter the Job ID',
+            style: _text(15, FontWeight.w400, SanadColors.ink),
+            decoration: _fieldDeco('Enter the Job ID').copyWith(
               errorText: _jobRefError,
               counterText: '',
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 12.h),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10.r),
-                borderSide: BorderSide(color: ColorsManager.border),
-              ),
             ),
           ),
-          SizedBox(height: 16.h),
-          Text(
-            'Notes',
-            style: TextStyles.font16RegularBlack
-                .copyWith(fontWeight: FontWeight.w600),
-          ),
-          SizedBox(height: 8.h),
+          SizedBox(height: 14.h),
+          const SanadLabel('Notes'),
+          SizedBox(height: 6.h),
           TextField(
             controller: _notesCtrl,
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText: 'Add notes…',
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: EdgeInsets.fromLTRB(12.w, 12.h, 12.w, 12.h),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10.r),
-                borderSide: BorderSide(color: ColorsManager.border),
-              ),
-            ),
+            minLines: 5,
+            maxLines: 5,
+            style: _text(15, FontWeight.w400, SanadColors.ink),
+            decoration: _fieldDeco('Add notes…'),
           ),
           SizedBox(height: 20.h),
           if (widget.cubit.signatureClearedBanner)
             Container(
               width: double.infinity,
-              padding: EdgeInsets.all(10.w),
-              margin: EdgeInsets.only(bottom: 10.h),
+              padding: EdgeInsets.all(12.w),
+              margin: EdgeInsets.only(bottom: 12.h),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFAEB),
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: Text(
-                'Job details changed — customer must sign again.',
-                style: TextStyles.font12RegularGrey
-                    .copyWith(color: const Color(0xFFB54708)),
-              ),
-            ),
-          if (!_hasValidSignature()) ...[
-            OutlinedButton(
-              onPressed: _submitting ? null : _collectSignature,
-              style: OutlinedButton.styleFrom(
-                minimumSize: Size(double.infinity, 48.h),
-                side: BorderSide(color: ColorsManager.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.r),
+                color: SanadColors.amberBg,
+                borderRadius: BorderRadius.circular(SanadRadius.button.r),
+                border: Border.all(
+                  color: SanadColors.amber.withValues(alpha: 0.3),
                 ),
               ),
               child: Text(
-                'Collect customer signature',
-                style: TextStyles.font14RegularGrey
-                    .copyWith(color: Colors.black87),
+                'Job details changed — customer must sign again.',
+                style: _text(13, FontWeight.w400, SanadColors.amber),
               ),
             ),
-            SizedBox(height: 10.h),
+          if (!_hasValidSignature()) ...[
+            _GreyButton(
+              label: 'Collect customer signature',
+              onPressed: _submitting ? null : _collectSignature,
+            ),
+            SizedBox(height: SanadSizes.gap.h),
           ],
-          OutlinedButton(
+          _GreyButton(
+            label: 'Save Progress',
             onPressed: _submitting ? null : _saveDraft,
-            style: OutlinedButton.styleFrom(
-              minimumSize: Size(double.infinity, 48.h),
-              side: BorderSide(color: ColorsManager.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10.r),
-              ),
-            ),
-            child: Text('Save Progress',
-                style: TextStyles.font14RegularGrey
-                    .copyWith(color: Colors.black87)),
           ),
-          SizedBox(height: 10.h),
+          SizedBox(height: SanadSizes.gap.h),
           // Greyed out while it cannot be used: at full colour it looked
           // ready and did nothing when tapped.
           Opacity(
@@ -428,14 +379,68 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
               label: 'Complete Job',
               margin: 0,
               width: double.infinity,
-              bgColor: ColorsManager.mainColor,
+              bgColor: SanadColors.red,
               textColor: Colors.white,
-              height: 48.h,
-              radius: 10.r,
+              height: SanadSizes.buttonHeight.h,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+TextStyle _text(double size, FontWeight weight, Color color) => TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: size.sp,
+      fontWeight: weight,
+      color: color,
+    );
+
+/// White field with a grey hairline, red when focused.
+InputDecoration _fieldDeco(String hint) {
+  final radius = BorderRadius.circular(SanadRadius.field.r);
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: _text(15, FontWeight.w400, SanadColors.faint),
+    filled: true,
+    fillColor: SanadColors.ground,
+    contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+    border: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: const BorderSide(color: SanadColors.fieldLine),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: const BorderSide(color: SanadColors.fieldLine),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: const BorderSide(color: SanadColors.red, width: 1.2),
+    ),
+  );
+}
+
+/// White button with a grey outline: the steps before completing.
+class _GreyButton extends StatelessWidget {
+  const _GreyButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: Size(double.infinity, SanadSizes.buttonHeight.h),
+        foregroundColor: SanadColors.ink,
+        side: const BorderSide(color: SanadColors.fieldLine),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SanadRadius.button.r),
+        ),
+      ),
+      child: Text(label, style: _text(15, FontWeight.w600, SanadColors.ink)),
     );
   }
 }

@@ -1,5 +1,4 @@
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
@@ -33,12 +32,12 @@ class ContinueJobCard extends StatelessWidget {
     final name = (job['clientName'] ?? '').toString().trim();
     final more = jobs.length - 1;
 
+    final radius = BorderRadius.circular(SanadRadius.card.r);
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14.r),
-      elevation: 8,
+      borderRadius: radius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14.r),
+        borderRadius: radius,
         onTap: id.isEmpty ? null : () => _open(context, id),
         child: Padding(
           padding: EdgeInsets.fromLTRB(14.w, 12.h, 12.w, 12.h),
@@ -51,10 +50,7 @@ class ContinueJobCard extends StatelessWidget {
                   children: [
                     Text(
                       'Job in progress',
-                      style: TextStyles.font12RegularGrey.copyWith(
-                        color: ColorsManager.mainColor,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: _style(12, FontWeight.w700, SanadColors.red),
                     ),
                     SizedBox(height: 2.h),
                     Text(
@@ -63,10 +59,7 @@ class ContinueJobCard extends StatelessWidget {
                           : '$name · ${JobDisplay.statusLabel(status)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyles.font14RegularGrey.copyWith(
-                        color: Colors.black87,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: _style(14, FontWeight.w700, SanadColors.ink),
                     ),
                     if (more > 0) ...[
                       SizedBox(height: 2.h),
@@ -74,7 +67,7 @@ class ContinueJobCard extends StatelessWidget {
                         more == 1
                             ? '1 more job under Activity'
                             : '$more more jobs under Activity',
-                        style: TextStyles.font12RegularGrey,
+                        style: _style(12, FontWeight.w400, SanadColors.muted),
                       ),
                     ],
                   ],
@@ -82,17 +75,16 @@ class ContinueJobCard extends StatelessWidget {
               ),
               SizedBox(width: 10.w),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 9.h),
+                height: SanadSizes.buttonHeightSmall.r,
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(horizontal: 14.w),
                 decoration: BoxDecoration(
-                  color: ColorsManager.mainColor,
-                  borderRadius: BorderRadius.circular(10.r),
+                  color: SanadColors.red,
+                  borderRadius: BorderRadius.circular(SanadRadius.button.r),
                 ),
                 child: Text(
                   'Continue',
-                  style: TextStyles.font14RegularGrey.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: _style(14, FontWeight.w600, Colors.white),
                 ),
               ),
             ],
@@ -101,4 +93,12 @@ class ContinueJobCard extends StatelessWidget {
       ),
     );
   }
+
+  static TextStyle _style(double size, FontWeight weight, Color color) =>
+      TextStyle(
+        fontFamily: 'Poppins',
+        fontSize: size.sp,
+        fontWeight: weight,
+        color: color,
+      );
 }

@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:clicks_technician/core/config/device_capability.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
-import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/core/notifications/job_notification_service.dart';
 import 'package:clicks_technician/core/permissions/permissions_setup_sheet.dart';
@@ -59,17 +58,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16.r),
+            borderRadius: BorderRadius.circular(SanadRadius.dialog.r),
           ),
+          contentPadding: EdgeInsets.fromLTRB(22.w, 22.h, 22.w, 4.h),
+          actionsPadding: EdgeInsets.fromLTRB(22.w, 0, 14.w, 10.h),
           content: Text(
             lines.join('\n\n'),
-            style: TextStyles.font16RegularBlack
-                .copyWith(fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+              color: SanadColors.ink,
+              height: 1.4,
+            ),
           ),
           actions: [
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: ColorsManager.mainColor,
+                foregroundColor: SanadColors.red,
               ),
               onPressed: () => Navigator.pop(ctx),
               child: const Text('OK'),

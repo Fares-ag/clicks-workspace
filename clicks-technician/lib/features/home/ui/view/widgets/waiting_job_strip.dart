@@ -1,4 +1,4 @@
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/pending_assignments_banner.dart';
 import 'package:flutter/material.dart';
@@ -24,19 +24,27 @@ class WaitingJobStrip extends StatelessWidget {
             .where((j) => (j['_id'] ?? j['job_id'])?.toString() != onScreen)
             .length;
         if (count == 0) return const SizedBox.shrink();
+        final radius = BorderRadius.circular(SanadRadius.button.r);
+        final text = TextStyle(
+          fontFamily: 'Poppins',
+          fontSize: 14.sp,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        );
         return Material(
-          color: const Color(0xFF7A1A1A),
-          borderRadius: BorderRadius.circular(12.r),
-          elevation: 6,
+          color: SanadColors.redDark,
+          borderRadius: radius,
+          elevation: 3,
+          shadowColor: Colors.black.withValues(alpha: 0.4),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12.r),
+            borderRadius: radius,
             onTap: () => showPendingAssignmentsSheet(context, cubit),
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
               child: Row(
                 children: [
                   Icon(
-                    Icons.notifications_active_rounded,
+                    Icons.notifications_none_rounded,
                     color: Colors.white,
                     size: 20.sp,
                   ),
@@ -48,19 +56,10 @@ class WaitingJobStrip extends StatelessWidget {
                           : '$count new jobs waiting for you',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyles.font14RegularGrey.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: text,
                     ),
                   ),
-                  Text(
-                    'View',
-                    style: TextStyles.font12RegularGrey.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text('View', style: text),
                   Icon(Icons.chevron_right, color: Colors.white, size: 20.sp),
                 ],
               ),

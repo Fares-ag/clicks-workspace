@@ -1,8 +1,7 @@
-import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 
-/// Figma “Switch To Offline / Online” slider — whole-track drag.
+/// The “Switch To Offline / Online” slider: drag the red knob across.
 class SlideStatusToggle extends StatefulWidget {
   const SlideStatusToggle({
     super.key,
@@ -42,9 +41,11 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
     final label = widget.isOnline ? widget.onlineLabel : widget.offlineLabel;
     return LayoutBuilder(
       builder: (context, constraints) {
+        // The track fills the width it is given. It used to shrink to its
+        // label, so the knob could be dragged past the end of the white pill.
         final trackW = constraints.maxWidth;
-        final knob = 40.0;
-        final pad = 8.0;
+        const knob = 46.0;
+        const pad = 6.0;
         final maxDrag = (trackW - knob - pad * 2).clamp(0.0, double.infinity);
         final progress = maxDrag <= 0 ? 0.0 : (_drag / maxDrag).clamp(0.0, 1.0);
 
@@ -65,31 +66,29 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
             onHorizontalDragUpdate: onUpdate,
             onHorizontalDragEnd: onEnd,
             child: Container(
-              height: 56,
+              width: trackW.isFinite ? trackW : null,
+              height: knob + pad * 2,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(64),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                borderRadius: BorderRadius.circular(SanadRadius.round),
+                border: Border.all(color: SanadColors.line),
               ),
               child: Stack(
-                alignment: Alignment.center,
+                alignment: Alignment.centerLeft,
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: knob + 12),
+                    padding: const EdgeInsets.only(
+                      left: pad + knob + 12,
+                      right: 44,
+                    ),
                     child: Text(
                       label,
-                      textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyles.font16RegularBlack.copyWith(
-                        color: const Color(0xFF252525),
-                        fontWeight: FontWeight.w500,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        color: SanadColors.ink,
+                        fontWeight: FontWeight.w600,
                         fontSize: 16,
                       ),
                     ),
@@ -102,7 +101,7 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
                         height: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: ColorsManager.mainColor,
+                          color: SanadColors.red,
                         ),
                       ),
                     ),
@@ -111,16 +110,9 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
                     child: Container(
                       width: knob,
                       height: knob,
-                      decoration: BoxDecoration(
-                        color: ColorsManager.mainColor,
+                      decoration: const BoxDecoration(
+                        color: SanadColors.red,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF010114).withValues(alpha: 0.35),
-                            blurRadius: 15,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
                       ),
                       child: const Icon(
                         Icons.chevron_right_rounded,
