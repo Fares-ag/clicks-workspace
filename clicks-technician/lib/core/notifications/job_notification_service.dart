@@ -48,6 +48,63 @@ const String _kPushIsolatePort = 'clicks_job_alert_push';
 bool _isQaOnlyJobId(String jobId) =>
     jobId.startsWith('qa-live-') || jobId.startsWith('qa-bg-');
 
+/// What to do when a job needs to ring.
+class JobAlertPlan {
+  const JobAlertPlan({
+    required this.post,
+    required this.clearFirst,
+    required this.ringtone,
+  });
+
+  /// Put the alert in the notification list.
+  final bool post;
+
+  /// Take down the alert already there before posting this one.
+  final bool clearFirst;
+
+  /// Play the looping ringtone from the app.
+  final bool ringtone;
+}
+
+/// One job, one alert and one sound.
+///
+/// On Android the alert repeats its own sound until it is removed
+/// ([alertRepeatsSound]), and the phone keeps that going when the app is
+/// closed. The ringtone used to start on top of it, so two alarms played at
+/// once. Now the ringtone only plays when no alert is up.
+///
+/// An alert already up for another job is taken down first. Changing it in
+/// place sounded again but did not wake a locked screen; a newly posted alert
+/// does.
+JobAlertPlan planJobAlert({
+  required bool appOnScreen,
+  required bool alertOnDisplay,
+  required bool sameJob,
+  required bool alertRepeatsSound,
+}) {
+  if (appOnScreen) {
+    // The app shows the waiting job itself and posts nothing.
+    return JobAlertPlan(
+      post: false,
+      clearFirst: false,
+      ringtone: !(alertOnDisplay && alertRepeatsSound),
+    );
+  }
+  if (alertOnDisplay && sameJob) {
+    // Already up for this job. Posting it again would restart its sound.
+    return JobAlertPlan(
+      post: false,
+      clearFirst: false,
+      ringtone: !alertRepeatsSound,
+    );
+  }
+  return JobAlertPlan(
+    post: true,
+    clearFirst: alertOnDisplay,
+    ringtone: !alertRepeatsSound,
+  );
+}
+
 void _log(String msg) {
   if (kDebugMode) {
     // ignore: avoid_print
@@ -109,11 +166,64 @@ class JobNotificationService {
     final cameToFront = value && !_appInForeground;
     _appInForeground = value;
     if (cameToFront && _localReady) {
-      // The app shows the waiting job itself. Left in place, the alert stays
-      // pinned over the top of every screen until the job is accepted. The
-      // ringtone carries on.
       // ignore: discarded_futures
-      _local.cancel(kJobAssignedNotifId).catchError((_) {});
+      _takeOverFromAlert();
+    }
+  }
+
+  /// The app has come to the front and shows the waiting job itself. Left in
+  /// place, the alert stays pinned over the top of every screen until the job
+  /// is accepted. Its sound goes with it, so the ringtone takes over.
+  Future<void> _takeOverFromAlert() async {
+    final wasRinging = await _ownAlertOnDisplay();
+    try {
+      await _local.cancel(kJobAssignedNotifId);
+    } catch (_) {}
+    await _clearPushCopies();
+    if (!wasRinging || !_alertRepeatsSound || !_appInForeground) return;
+    var id = _activeAlarmJobId;
+    if (id == null || id.isEmpty) {
+      // The alert was posted by a push, in another isolate.
+      await _ensureHandledAlarmJobIdsLoaded();
+      id = CacheHelper.get(kPendingJobIdKey)?.toString();
+    }
+    if (id == null || id.isEmpty) return;
+    await startInsistentAlarm(jobId: id);
+  }
+
+  static bool get _alertRepeatsSound => !kIsWeb && Platform.isAndroid;
+
+  /// This app's own job alert is in the notification list.
+  Future<bool> _ownAlertOnDisplay() async {
+    if (kIsWeb) return false;
+    try {
+      final active = await _local.getActiveNotifications();
+      return active.any((n) => n.id == kJobAssignedNotifId && n.tag == null);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A job push also carries a plain notification, which Android posts by
+  /// itself when the app is not on screen. Next to this app's own alert the
+  /// same job showed twice and its sound played over the alarm. Only called
+  /// once the app's alert is up or the app is on screen, so a phone where the
+  /// app's alert cannot be posted still keeps the plain one.
+  ///
+  /// [settle] looks again shortly after: the plain one can land a moment
+  /// after the alert.
+  Future<void> _clearPushCopies({bool settle = false}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    for (final wait in settle ? const [0, 1200, 2500] : const [0]) {
+      if (wait > 0) await Future<void>.delayed(Duration(milliseconds: wait));
+      try {
+        final active = await _local.getActiveNotifications();
+        for (final n in active) {
+          if (n.channelId != kJobUrgentChannelId) continue;
+          if (n.id == kJobAssignedNotifId && n.tag == null) continue;
+          await _local.cancel(n.id ?? 0, tag: n.tag);
+        }
+      } catch (_) {}
     }
   }
 
@@ -579,6 +689,8 @@ class JobNotificationService {
       data,
       fromBackground: true,
       forceShow: true,
+      // Nothing else keeps a push isolate busy, so wait here.
+      waitForPushCopy: true,
     );
   }
 
@@ -597,6 +709,7 @@ class JobNotificationService {
     Map<String, dynamic> data, {
     required bool fromBackground,
     required bool forceShow,
+    bool waitForPushCopy = false,
   }) async {
     final type = data['type']?.toString() ?? '';
     if (type.isNotEmpty && type != 'job_assigned') return;
@@ -612,6 +725,9 @@ class JobNotificationService {
     try {
       await CacheHelper.init();
     } catch (_) {}
+    // The check above re-read what is saved, so this is the job the alert
+    // was last posted for, whichever isolate posted it.
+    final previousJobId = CacheHelper.get(kPendingJobIdKey)?.toString() ?? '';
     await CacheHelper.save(kPendingJobIdKey, jobId);
 
     final locale = PlatformDispatcher.instance.locale;
@@ -681,7 +797,22 @@ class JobNotificationService {
       await UrgentAlarmVolume.boostToMax();
     } catch (_) {}
 
-    if (forceShow) {
+    final alertOnDisplay = await _ownAlertOnDisplay();
+    final plan = planJobAlert(
+      appOnScreen: !forceShow,
+      alertOnDisplay: alertOnDisplay,
+      sameJob: alertOnDisplay && previousJobId == jobId,
+      alertRepeatsSound: _alertRepeatsSound,
+    );
+    var ringtone = plan.ringtone;
+    var alertUp = alertOnDisplay;
+    if (plan.clearFirst) {
+      try {
+        await _local.cancel(kJobAssignedNotifId);
+      } catch (_) {}
+      alertUp = false;
+    }
+    if (plan.post) {
       try {
         await _local.show(
           kJobAssignedNotifId,
@@ -690,13 +821,29 @@ class JobNotificationService {
           details,
           payload: payload,
         );
+        alertUp = true;
       } catch (e) {
+        // No alert, so nothing is making a sound: ring from the app.
+        ringtone = true;
         _log('urgent notification could not be shown: $e');
       }
     }
-    // Extra looping ringtone while the app/isolate is alive.
-    await startInsistentAlarm(jobId: jobId);
-    _log('showed insistent urgent notif job=$jobId bg=$fromBackground force=$forceShow');
+    if (ringtone) {
+      await startInsistentAlarm(jobId: jobId);
+    } else {
+      // The alert is the sound. Silence a ringtone started earlier, here or
+      // in another isolate.
+      _activeAlarmJobId = jobId;
+      await stopInsistentAlarm();
+    }
+    if (alertUp || !forceShow) {
+      final cleared = _clearPushCopies(settle: true);
+      if (waitForPushCopy) await cleared;
+    }
+    _log(
+      'job alert job=$jobId bg=$fromBackground force=$forceShow '
+      'post=${plan.post} clearFirst=${plan.clearFirst} ringtone=$ringtone',
+    );
   }
 
   /// Silences the alert. [markHandled] also records the job as dealt with, so
@@ -722,6 +869,7 @@ class JobNotificationService {
     try {
       await _local.cancel(kJobAssignedNotifId);
     } catch (_) {}
+    await _clearPushCopies();
   }
 
   Future<void> _handleLaunchNotificationAction() async {

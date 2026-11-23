@@ -235,6 +235,9 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     // Back to Home. Closing only this screen left the job screen underneath,
     // empty, as if the completion had failed.
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    // Home is in view again: show what this job added to the balance.
+    // ignore: discarded_futures
+    widget.cubit.fetchHomeMeta(force: true);
   }
 
   @override
@@ -258,7 +261,13 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
       backgroundColor: SanadColors.ground,
       appBar: const SanadAppBar(title: 'Complete Job'),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+        // Complete Job is the last row: keep it above the gesture bar.
+        padding: EdgeInsets.fromLTRB(
+          16.w,
+          8.h,
+          16.w,
+          24.h + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           WaitingJobStrip(cubit: widget.cubit),
           SizedBox(height: 4.h),

@@ -155,6 +155,9 @@ class HomeCubit extends Cubit<HomeState> {
   int _sessionRequestToken = 0;
   DateTime? _lastHomeMetaAt;
 
+  /// Counts balance refreshes, so only the newest one's answers are used.
+  int _homeMetaToken = 0;
+
   void _emitLoaded() {
     if (isClosed) return;
     _revision++;
@@ -283,16 +286,20 @@ class HomeCubit extends Cubit<HomeState> {
       }
     }
 
-    final results = await Future.wait([
-      safeGet(EndPoints.dashboard),
-      safeGet(EndPoints.profile),
-      safeGet(EndPoints.technicianNotificationsUnread),
-    ]);
+    // Two refreshes can overlap (a job is completed while an earlier one is
+    // still out). The older answer, counted before the job was finished,
+    // must not land on top of the newer one.
+    final token = ++_homeMetaToken;
+    bool current() => token == _homeMetaToken && !isClosed;
+    var gotBalance = false;
 
-    final dash = results[0];
-    if (dash != null && dash.statusCode == 200) {
-      final perf = dash.data['performance'];
-      if (perf is Map) {
+    // Each answer is shown as it arrives. The balance used to wait for the
+    // profile and the unread count as well.
+    await Future.wait([
+      safeGet(EndPoints.dashboard).then((dash) {
+        if (!current() || dash == null || dash.statusCode != 200) return;
+        final perf = dash.data['performance'];
+        if (perf is! Map) return;
         final v = perf['totalEarnings'] ?? perf['cashBalance'];
         if (v is num) {
           balanceQar = v.toDouble();
@@ -301,26 +308,30 @@ class HomeCubit extends Cubit<HomeState> {
         }
         final hero = perf['homeHeroUrl']?.toString();
         if (hero != null && hero.isNotEmpty) homeHeroUrl = hero;
-      }
-    }
-
-    final profile = results[1];
-    if (profile != null && profile.statusCode == 200) {
-      final t = profile.data['technician'] ?? profile.data;
-      if (t is Map) {
+        gotBalance = true;
+        _emitLoaded();
+      }),
+      safeGet(EndPoints.profile).then((profile) {
+        if (!current() || profile == null || profile.statusCode != 200) return;
+        final t = profile.data['technician'] ?? profile.data;
+        if (t is! Map) return;
         final hero = t['homeHeroUrl']?.toString();
-        if (hero != null && hero.isNotEmpty) homeHeroUrl = hero;
-      }
-    }
+        if (hero != null && hero.isNotEmpty) {
+          homeHeroUrl = hero;
+          _emitLoaded();
+        }
+      }),
+      safeGet(EndPoints.technicianNotificationsUnread).then((unread) {
+        if (!current() || unread == null || unread.statusCode != 200) return;
+        final c = unread.data['count'];
+        unreadNotifications = c is num ? c.toInt() : int.tryParse('$c') ?? 0;
+        _emitLoaded();
+      }),
+    ]);
 
-    final unread = results[2];
-    if (unread != null && unread.statusCode == 200) {
-      final c = unread.data['count'];
-      unreadNotifications = c is num ? c.toInt() : int.tryParse('$c') ?? 0;
-    }
-
-    _lastHomeMetaAt = DateTime.now();
-    _emitLoaded();
+    // Only a balance that arrived counts as fresh. A failed request used to
+    // count too, and held back the next try for 45 seconds.
+    if (current() && gotBalance) _lastHomeMetaAt = DateTime.now();
   }
 
   void _connectSocket() {
@@ -414,6 +425,8 @@ class HomeCubit extends Cubit<HomeState> {
         activeJob = null;
         _focusedJobId = null;
         fetchHistory();
+        // A finished job that has now been paid counts toward the balance.
+        fetchHomeMeta(force: true);
       } else if (activeJob != null) {
         activeJob!['payment_status'] = 'paid';
         if (data is Map && data['payment_method'] != null) {
@@ -2315,6 +2328,9 @@ class HomeCubit extends Cubit<HomeState> {
     }
     // ignore: discarded_futures
     _hydrateFromPendingNotification();
+    // The office may have confirmed a payment while the app was away.
+    // ignore: discarded_futures
+    fetchHomeMeta();
   }
 
   /// Last chance to ping dispatch before the OS may freeze Dart.

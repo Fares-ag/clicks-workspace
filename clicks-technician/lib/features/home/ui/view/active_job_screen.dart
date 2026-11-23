@@ -40,6 +40,15 @@ class _SheetSizes {
   final double initial;
   final double min;
   final double max;
+
+  /// The same heights raised by [fraction] of the screen. The sheet runs to
+  /// the bottom edge, under the phone's gesture bar, so each height is
+  /// measured from above that bar.
+  _SheetSizes liftedBy(double fraction) => _SheetSizes(
+        initial: (initial + fraction).clamp(0.0, max),
+        min: (min + fraction).clamp(0.0, max),
+        max: max,
+      );
 }
 
 _SheetSizes _sheetSizesFor(String status) {
@@ -107,29 +116,46 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     _pinnedJobId = cubit.jobId;
     _lastStatus = cubit.jobStatus;
     if (cubit.jobStatus == 'en_route') {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _collapseIfEnRoute());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _resizeForStatus());
     }
   }
 
   @override
   void didUpdateWidget(ActiveJobScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _collapseIfEnRoute();
+    _resizeForStatus();
   }
 
-  void _collapseIfEnRoute() {
+  /// Each stage has a sheet height that keeps its main button in view, but a
+  /// sheet only takes its starting height once. It used to move for "en
+  /// route" alone, so after "I've Arrived" it stayed at the en-route height
+  /// with Start Job half under the bottom of the screen.
+  void _resizeForStatus() {
     final status = cubit.jobStatus;
-    if (status == 'en_route' && _lastStatus != 'en_route') {
+    if (status != _lastStatus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_sheetController.isAttached) return;
+        final target = _sizesFor(context, status).initial;
+        // En route folds the sheet down for the map. Any other stage only
+        // grows it: a sheet the technician pulled up stays where it is.
+        if (status != 'en_route' && _sheetController.size >= target) return;
         _sheetController.animateTo(
-          _sheetSizesFor(status).initial,
+          target,
           duration: const Duration(milliseconds: 320),
           curve: Curves.easeOutCubic,
         );
       });
     }
     _lastStatus = status;
+  }
+
+  /// The stage's sheet heights, clear of the phone's bottom bar.
+  static _SheetSizes _sizesFor(BuildContext context, String status) {
+    final media = MediaQuery.of(context);
+    final height = media.size.height;
+    return _sheetSizesFor(status).liftedBy(
+      height > 0 ? media.viewPadding.bottom / height : 0,
+    );
   }
 
   @override
@@ -149,7 +175,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
       listener: (context, state) {
         if (state is HomeLoaded) {
           _closeIfJobGone();
-          _collapseIfEnRoute();
+          _resizeForStatus();
         }
       },
       builder: (context, _) {
@@ -178,7 +204,9 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
       _ => 'Active Job',
     };
     final media = MediaQuery.of(context);
-    final sizes = _sheetSizesFor(status);
+    final sizes = _sizesFor(context, status);
+    // The en-route middle stop, lifted the same way.
+    final enRouteMid = (sizes.initial + 0.06).clamp(sizes.initial, sizes.max);
     final bottomPad = (media.size.height * sizes.initial).clamp(140.0, 280.0);
     final compactEnRoute = status == 'en_route';
 
@@ -242,7 +270,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             maxChildSize: sizes.max,
             snap: true,
             snapSizes: compactEnRoute
-                ? [sizes.min, 0.42, sizes.max]
+                ? [sizes.min, enRouteMid, sizes.max]
                 : [sizes.min, sizes.initial, sizes.max],
             builder: (context, scrollController) {
               return Container(
@@ -261,7 +289,13 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                 ),
                 child: ListView(
                   controller: scrollController,
-                  padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 26.h),
+                  // The last row scrolls clear of the gesture bar.
+                  padding: EdgeInsets.fromLTRB(
+                    16.w,
+                    0,
+                    16.w,
+                    26.h + media.viewPadding.bottom,
+                  ),
                   children: [
                     const SanadSheetHandle(),
                     SizedBox(height: 4.h),

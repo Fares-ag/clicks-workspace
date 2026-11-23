@@ -105,7 +105,13 @@ class _NotificationsPopupState extends State<_NotificationsPopup> {
               else
                 Flexible(
                   child: SingleChildScrollView(
-                    child: NotificationsCard(items: _items.take(5).toList()),
+                    // The message says which job: "New job" alone told the
+                    // technician nothing.
+                    child: NotificationsCard(
+                      items: _items.take(5).toList(),
+                      showBody: true,
+                      bodyMaxLines: 2,
+                    ),
                   ),
                 ),
               SizedBox(height: 4.h),

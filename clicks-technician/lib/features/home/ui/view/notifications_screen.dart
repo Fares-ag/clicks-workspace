@@ -103,16 +103,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 }
 
 /// The notifications as rows of one light grey card, a hairline between
-/// rows: title, the message (on the full page), and when it came.
+/// rows: title, the message and when it came. [bodyMaxLines] keeps the
+/// message short where space is tight (the bell's popup).
 class NotificationsCard extends StatelessWidget {
   const NotificationsCard({
     super.key,
     required this.items,
     this.showBody = false,
+    this.bodyMaxLines,
   });
 
   final List<Map<String, dynamic>> items;
   final bool showBody;
+  final int? bodyMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +128,7 @@ class NotificationsCard extends StatelessWidget {
             _NotificationRow(
               item: items[i],
               showBody: showBody,
+              bodyMaxLines: bodyMaxLines,
               last: i == items.length - 1,
             ),
         ],
@@ -138,11 +142,13 @@ class _NotificationRow extends StatelessWidget {
     required this.item,
     required this.showBody,
     required this.last,
+    this.bodyMaxLines,
   });
 
   final Map<String, dynamic> item;
   final bool showBody;
   final bool last;
+  final int? bodyMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +172,12 @@ class _NotificationRow extends StatelessWidget {
           ),
           if (showBody && body.isNotEmpty) ...[
             SizedBox(height: 2.h),
-            Text(body, style: notificationText(12, SanadColors.muted)),
+            Text(
+              body,
+              maxLines: bodyMaxLines,
+              overflow: bodyMaxLines == null ? null : TextOverflow.ellipsis,
+              style: notificationText(12, SanadColors.muted),
+            ),
           ],
           if (when.isNotEmpty) ...[
             SizedBox(height: 2.h),

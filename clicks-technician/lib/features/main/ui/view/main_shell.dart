@@ -261,7 +261,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               selected: _index == 0,
               photoHome: photoHome,
               idleColor: idleIcon,
-              onTap: () => setState(() => _index = 0),
+              onTap: () {
+                if (_index == 0) return;
+                setState(() => _index = 0);
+                // Back on Home: the balance may have changed meanwhile.
+                cubit.fetchHomeMeta(force: true);
+              },
             ),
             _NavItem(
               icon: Icons.history_rounded,
