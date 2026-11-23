@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clicks_user/features/home/cancel_feedback.dart';
 import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/constants/job_status_labels.dart';
@@ -53,10 +55,21 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
     context.read<SosCubit>().refreshSessionExtras().then((_) {
       if (mounted) setState(() {});
     });
+    _sessionPoll = Timer.periodic(SessionSync.waitPollEvery, (_) {
+      if (!mounted) return;
+      SessionSync.instance.pollWhileWaiting('in_call:poll');
+    });
   }
+
+  /// Re-checks the session while this screen waits: the job dispatch creates
+  /// may hold for the inspection fee, and the socket event that says so can
+  /// be missed. Without this the customer sat here while the time to pay
+  /// ran out.
+  Timer? _sessionPoll;
 
   @override
   void dispose() {
+    _sessionPoll?.cancel();
     ActiveSessionScreen.leave(Routes.inCall, _sosId, this);
     super.dispose();
   }

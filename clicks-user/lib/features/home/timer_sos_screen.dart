@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clicks_user/core/helper/app_language.dart';
 import 'dart:math' as math;
 import 'package:clicks_user/core/components/app_button.dart';
@@ -56,8 +58,14 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
   /// abandon a live SOS in the UI.
   late final EventScope _scope = EventScope(sosId: _sosId);
 
+  /// Re-checks the session while this screen waits: dispatch may have taken
+  /// the call, or created a job whose inspection fee is now due, and the
+  /// socket event that says so can be missed.
+  Timer? _sessionPoll;
+
   @override
   void dispose() {
+    _sessionPoll?.cancel();
     ActiveSessionScreen.leave(Routes.timerSos, _sosId, this);
     super.dispose();
   }
@@ -81,6 +89,10 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
     if (expiresAt != null && expiresAt.isBefore(DateTime.now())) {
       _showCallCard = true;
     }
+    _sessionPoll = Timer.periodic(SessionSync.waitPollEvery, (_) {
+      if (!mounted) return;
+      SessionSync.instance.pollWhileWaiting('sos_timer:poll');
+    });
   }
 
   @override

@@ -54,6 +54,22 @@ class CustomerSocketService {
   /// (scenarios 58, 65).
   final StreamController<void> _reconnects = StreamController<void>.broadcast();
   Stream<void> get reconnects => _reconnects.stream;
+
+  /// Fires with the event name when the server says the session moved in a
+  /// way no screen listens for: the SOS inspection fee fell due, was paid or
+  /// ran out of time. The countdown and "in call" screens know nothing about
+  /// the job dispatch just created, so listeners re-fetch the session and let
+  /// it choose the screen.
+  final StreamController<String> _sessionMoves =
+      StreamController<String>.broadcast();
+  Stream<String> get sessionMoves => _sessionMoves.stream;
+
+  /// The events that feed [sessionMoves].
+  static const List<String> sessionMoveEvents = [
+    'inspectionFeeDue',
+    'inspectionFeePaid',
+    'inspectionFeeExpired',
+  ];
   bool _connectedOnce = false;
   final OncePerConnection _registerOnce = OncePerConnection();
   final OncePerConnection _reconnectSignalOnce = OncePerConnection();
@@ -295,6 +311,13 @@ class CustomerSocketService {
       _log('▶️ Job Resumed: $data');
       onJobResumed?.call(data);
     });
+
+    for (final event in sessionMoveEvents) {
+      _socket!.on(event, (data) {
+        _log('💳 $event: $data');
+        _sessionMoves.add(event);
+      });
+    }
 
     _socket!.on('sosStillConnecting', (data) {
       _log('📞 SOS still connecting: $data');

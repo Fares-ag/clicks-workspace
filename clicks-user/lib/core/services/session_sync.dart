@@ -141,6 +141,7 @@ class SessionSync with WidgetsBindingObserver {
   Stream<Map<String, dynamic>> get updates => _updates.stream;
 
   StreamSubscription<void>? _reconnectSub;
+  StreamSubscription<String>? _sessionMoveSub;
   bool _attached = false;
   bool _running = false;
   DateTime _lastRun = DateTime.fromMillisecondsSinceEpoch(0);
@@ -172,7 +173,33 @@ class SessionSync with WidgetsBindingObserver {
       WidgetsBinding.instance.addObserver(this);
     }
     _reconnectSub ??= socket.reconnects.listen((_) => resync(reason: 'reconnect'));
+    // The inspection fee fell due (or was paid, or ran out): the screen on
+    // top may be the SOS countdown, which has no idea a job now exists.
+    _sessionMoveSub ??= socket.sessionMoves.listen(
+      (event) => resync(reason: event, force: true),
+    );
   }
+
+  /// How often a screen that only waits on the server re-checks the session.
+  static const Duration waitPollEvery = Duration(seconds: 15);
+
+  /// Where a waiting screen's own poll may move the customer: only forward,
+  /// to the next live screen. A poll never sends them Home — an answer with
+  /// no SOS in it (a request still being saved, a brief server fault) must
+  /// not take someone off their emergency screen.
+  @visibleForTesting
+  static bool pollMayOpen(SessionTarget target) => const {
+        Routes.inCall,
+        Routes.findingTechnician,
+        Routes.technicianTracking,
+        Routes.jobInProgress,
+      }.contains(target.route);
+
+  /// The periodic re-check for the SOS countdown and "in call" screens. A
+  /// missed socket event (the fee falling due, a technician assigned) left
+  /// them showing "Help is on its way" until the app was reopened.
+  Future<void> pollWhileWaiting(String reason) =>
+      resync(reason: reason, forwardOnly: true);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -184,7 +211,13 @@ class SessionSync with WidgetsBindingObserver {
   /// Screens that only care whether a navigation is due (and session-free
   /// screens such as checkout) are never yanked: a resync navigates only
   /// from a registered session screen or Home.
-  Future<void> resync({String reason = 'manual', bool force = false}) async {
+  ///
+  /// [forwardOnly] is for a waiting screen's poll: see [pollMayOpen].
+  Future<void> resync({
+    String reason = 'manual',
+    bool force = false,
+    bool forwardOnly = false,
+  }) async {
     if (CacheHelper.getAuthToken() == null) return;
     final now = DateTime.now();
     if (_running || (!force && now.difference(_lastRun) < _minGap)) return;
@@ -215,6 +248,7 @@ class SessionSync with WidgetsBindingObserver {
               target.route == ActiveSessionScreen.route);
       // From Home, only a CHANGE pulls the customer in: one who closed the
       // tracking screen on purpose is not bounced back on every resume.
+      if (forwardOnly && !pollMayOpen(target)) return;
       final previous = _lastTargetKey;
       _lastTargetKey = target.key;
       final fromHomeUnchanged =
