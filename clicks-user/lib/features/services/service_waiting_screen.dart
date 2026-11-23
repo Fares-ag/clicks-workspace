@@ -17,6 +17,7 @@ import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/technician_tracking_screen.dart';
 import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_request_api.dart';
@@ -291,6 +292,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
           technicianAvatarUrl: tech['photo'] ?? '',
           vehicleName: SessionResume.vehicleName(job),
           vehicleCode: '',
+          freeOfCharge: jobIsFreeInspection(job),
           onCallDispatch: SosSupportContact.call,
           onCallTechnician: () async {
             final phone = tech['phone'] ?? '';
@@ -507,7 +509,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                       SizedBox(height: 6.h),
                       Text(
                         isScheduled
-                            ? 'services.booking_pending'.tr()
+                            ? 'services.booking_technician_to_come'.tr()
                             : 'services.arranging_now'.tr(),
                         style: TextStyles.font12RegularBlack.copyWith(
                           color: ColorsManager.greyColor,

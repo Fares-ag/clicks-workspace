@@ -354,10 +354,16 @@ class BookingChip extends StatelessWidget {
 
 /// A sheet with the day and time choices, for moving a booking. Returns the
 /// chosen time, or null when dismissed.
+///
+/// [title] and [confirmLabel] are for a caller that does something else with
+/// the time: asking our team for another free-inspection time is a request,
+/// and its button must not say "Change time".
 Future<DateTime?> showBookingTimeSheet(
   BuildContext context, {
   DateTime? initial,
   Set<DateTime>? fullSlots,
+  String? title,
+  String? confirmLabel,
 }) {
   return showModalBottomSheet<DateTime>(
     context: context,
@@ -367,14 +373,26 @@ Future<DateTime?> showBookingTimeSheet(
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
     ),
-    builder: (_) => _BookingTimeSheet(initial: initial, fullSlots: fullSlots),
+    builder: (_) => _BookingTimeSheet(
+      initial: initial,
+      fullSlots: fullSlots,
+      title: title,
+      confirmLabel: confirmLabel,
+    ),
   );
 }
 
 class _BookingTimeSheet extends StatefulWidget {
-  const _BookingTimeSheet({this.initial, this.fullSlots});
+  const _BookingTimeSheet({
+    this.initial,
+    this.fullSlots,
+    this.title,
+    this.confirmLabel,
+  });
   final DateTime? initial;
   final Set<DateTime>? fullSlots;
+  final String? title;
+  final String? confirmLabel;
 
   @override
   State<_BookingTimeSheet> createState() => _BookingTimeSheetState();
@@ -406,7 +424,7 @@ class _BookingTimeSheetState extends State<_BookingTimeSheet> {
             children: [
               Expanded(
                 child: Text(
-                  'services.change_time_title'.tr(),
+                  widget.title ?? 'services.change_time_title'.tr(),
                   style: TextStyles.font16RegularBlack.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 18.sp,
@@ -442,7 +460,7 @@ class _BookingTimeSheetState extends State<_BookingTimeSheet> {
               ),
               onPressed: unchanged ? null : () => Navigator.pop(context, _when),
               child: Text(
-                'services.change_time_confirm'.tr(),
+                widget.confirmLabel ?? 'services.change_time_confirm'.tr(),
                 style: TextStyles.font14Medium.copyWith(color: Colors.white),
               ),
             ),

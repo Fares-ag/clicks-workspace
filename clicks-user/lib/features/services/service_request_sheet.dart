@@ -11,11 +11,12 @@ import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
+import 'package:clicks_user/features/services/booking_locator.dart';
+import 'package:clicks_user/features/services/booking_refusal_note.dart';
 import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_location_sheet.dart';
 import 'package:clicks_user/features/services/service_request_api.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
-import 'package:clicks_user/features/welcome/logic/services/welcome_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -94,6 +95,12 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
   BookingPlace? _place;
   bool _locating = false;
 
+  /// Why the last try did not go through, shown above the buttons until
+  /// the customer changes something or tries again.
+  String? _refusal;
+
+  void _refuse(String message) => setState(() => _refusal = message);
+
   final _addressDetails = TextEditingController();
   final _note = TextEditingController();
 
@@ -139,19 +146,12 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
   Future<void> _locate() async {
     setState(() => _locating = true);
     final sos = context.read<SosCubit>();
-    double? lat;
-    double? lng;
-    try {
-      final position = await WelcomeService.determinePosition().timeout(
-        const Duration(seconds: 12),
-      );
-      sos.lastKnownPosition = position;
-      lat = position.latitude;
-      lng = position.longitude;
-    } catch (_) {
-      lat = sos.lastKnownPosition?.latitude;
-      lng = sos.lastKnownPosition?.longitude;
-    }
+    // Waits for the customer to answer "Allow location?", then for the
+    // phone's first fix, and tries again before giving up.
+    final position = await findPhonePosition();
+    if (position != null) sos.lastKnownPosition = position;
+    final lat = (position ?? sos.lastKnownPosition)?.latitude;
+    final lng = (position ?? sos.lastKnownPosition)?.longitude;
     if (!mounted) return;
     if (lat == null || lng == null) {
       setState(() => _locating = false);
@@ -163,20 +163,23 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
       return;
     }
     setState(() {
-      _place = BookingPlace(latitude: lat!, longitude: lng!);
+      _place = BookingPlace(latitude: lat, longitude: lng);
       _locating = false;
     });
     final address = await placeLabel(lat, lng);
     if (!mounted || address.isEmpty || _place?.pinned == true) return;
     setState(() {
-      _place = BookingPlace(latitude: lat!, longitude: lng!, address: address);
+      _place = BookingPlace(latitude: lat, longitude: lng, address: address);
     });
   }
 
   Future<void> _choosePlace() async {
     final chosen = await showServiceLocationSheet(context, initial: _place);
     if (chosen == null || !mounted) return;
-    setState(() => _place = chosen);
+    setState(() {
+      _place = chosen;
+      _refusal = null;
+    });
   }
 
   Future<void> _addPhoto() async {
@@ -223,7 +226,7 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
       if (picked == null || !mounted) return;
       setState(() => _photos.add(picked.path));
     } catch (_) {
-      AppSnackBars.errorSnackBar('services.photo_failed'.tr());
+      if (mounted) _refuse('services.photo_failed'.tr());
     }
   }
 
@@ -240,18 +243,18 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
   Future<void> _submit({required bool skipVehicle}) async {
     if (_submitting) return;
     if (_timing == 'scheduled' && _scheduledFor == null) {
-      AppSnackBars.errorSnackBar('services.pick_schedule'.tr());
+      _refuse('services.pick_schedule'.tr());
       return;
     }
     if (_timing == 'scheduled' &&
         _scheduledFor != null &&
         _scheduledFor!.isBefore(DateTime.now())) {
-      AppSnackBars.errorSnackBar('services.schedule_in_future'.tr());
+      _refuse('services.schedule_in_future'.tr());
       return;
     }
     final place = _place;
     if (place == null) {
-      AppSnackBars.errorSnackBar('services.location_required'.tr());
+      _refuse('services.location_required'.tr());
       return;
     }
 
@@ -260,13 +263,16 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
     if (!skipVehicle) {
       selectedCar = context.read<MyCarsCubit>().selectedCar;
       if (selectedCar == null) {
-        AppSnackBars.errorSnackBar('home.select_vehicle'.tr());
+        _refuse('home.select_vehicle'.tr());
         return;
       }
       vehicleId = selectedCar.sId;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _refusal = null;
+    });
     try {
       final address = _addressLine;
       final result = await ServiceRequestApi.create(
@@ -332,8 +338,11 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
-      setState(() => _submitting = false);
+      // In the sheet, where the customer is looking, and until they act.
+      setState(() {
+        _refusal = bookingThrownMessage(e);
+        _submitting = false;
+      });
     }
   }
 
@@ -359,7 +368,13 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
               color: Colors.white,
               border: Border(top: BorderSide(color: ColorsManager.cardBorder)),
             ),
-            child: _actions(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_refusal != null) BookingRefusalNote(_refusal!),
+                _actions(),
+              ],
+            ),
           ),
         ],
       ),
@@ -455,7 +470,10 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
           BookingTimePicker(
             value: _scheduledFor,
             fullSlots: widget.fullSlots,
-            onChanged: (when) => setState(() => _scheduledFor = when),
+            onChanged: (when) => setState(() {
+              _scheduledFor = when;
+              _refusal = null;
+            }),
           ),
         ],
         SizedBox(height: 18.h),

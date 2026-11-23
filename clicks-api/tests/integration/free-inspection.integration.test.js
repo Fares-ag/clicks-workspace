@@ -459,6 +459,33 @@ describe("the customer confirms", () => {
 });
 
 describe("the customer asks for another time", () => {
+  test("offering the time they asked for keeps the car and the note of the offer", async () => {
+    const c = await onboard();
+    await offer(c.id, {
+      scheduled_for: slot(2).toISOString(),
+      customer_vehicle_id: c.vehicleId,
+      note: "Bring the car keys.",
+    });
+    const preferred = slot(3, 17);
+    await app("post", "/request-time", c.auth).send({ preferred_for: preferred.toISOString() });
+
+    // Only "use the time they asked for": no car, no note in the request.
+    expect((await offer(c.id, { use_requested: true })).status).toBe(201);
+    const card = (await app("get", "/", c.auth)).body.free_inspection;
+    expect(card).toMatchObject({ status: "proposed", note: "Bring the car keys." });
+    expect(card.vehicle).toMatchObject({ id: c.vehicleId, make: "Toyota", model: "Land Cruiser" });
+    expect(new Date(card.proposed_for).getTime()).toBe(preferred.getTime());
+
+    // Naming no car on purpose ("the customer chooses") still clears it.
+    await app("post", "/request-time", c.auth).send({ preferred_for: slot(4, 10).toISOString() });
+    expect(
+      (await offer(c.id, { use_requested: true, customer_vehicle_id: "", note: "" })).status
+    ).toBe(201);
+    const cleared = (await app("get", "/", c.auth)).body.free_inspection;
+    expect(cleared.vehicle).toBeNull();
+    expect(cleared.note).toBe("");
+  });
+
   test("the preferred time reaches the specialist, who offers it back", async () => {
     const c = await onboard();
     await offer(c.id, { scheduled_for: slot(2).toISOString() });

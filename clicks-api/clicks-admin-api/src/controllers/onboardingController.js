@@ -1044,12 +1044,19 @@ const offerInspection = handle(async (req, res) => {
   if (!customer) throw new Refusal(404, "NOT_FOUND", "The customer account no longer exists");
 
   let scheduledFor = body.scheduled_for;
+  let vehicleId = objectId(body.customer_vehicle_id);
+  let note = str(body.note, { maxLength: 300 });
   if (body.use_requested === true) {
     const current = await freeInspection.staffView(customer._id);
     if (!current || current.status !== "time_requested" || !current.requested_for) {
       throw new Refusal(409, "INSPECTION_NO_REQUEST", "The customer has not asked for another time");
     }
     scheduledFor = current.requested_for;
+    // Offering the time they asked for changes the time only. The car and
+    // the note stay as offered unless this request names others; without
+    // this the customer's card lost the car on the second offer.
+    if (body.customer_vehicle_id === undefined) vehicleId = objectId(current.vehicle?.id);
+    if (body.note === undefined) note = current.staff_note || "";
   }
 
   const actor = await actorOf(req);
@@ -1058,8 +1065,8 @@ const offerInspection = handle(async (req, res) => {
     onboardingId: record._id,
     actor,
     scheduledFor,
-    vehicleId: objectId(body.customer_vehicle_id),
-    note: str(body.note, { maxLength: 300 }),
+    vehicleId,
+    note,
   });
   await recordAudit({
     req,

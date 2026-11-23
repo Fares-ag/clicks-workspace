@@ -55,6 +55,10 @@ class JobProgressArgs {
   final String? paymentStatus;
   final String? paymentMethod;
 
+  /// True for the free inspection (nothing to pay). Null when the caller
+  /// does not have the job to tell; the screen then asks the server.
+  final bool? freeOfCharge;
+
   const JobProgressArgs({
     required this.userName,
     required this.bannerTitle,
@@ -75,6 +79,7 @@ class JobProgressArgs {
     this.price,
     this.paymentStatus,
     this.paymentMethod,
+    this.freeOfCharge,
   });
 
   /// Technician-entered Job ID, falling back to the tail of the mongo id for
@@ -109,6 +114,11 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
   /// price the total is absent or zero, and the server refuses a payment.
   bool get _hasAmount => (_total ?? 0) > 0;
 
+  /// The free inspection: there is no price to wait for and nothing to pay.
+  /// A zero total used to read as "Price not set yet ... you can pay once it
+  /// shows here".
+  late bool _free = args.freeOfCharge ?? false;
+
   JobProgressArgs get args => widget.args;
 
   late final EventScope _scope = EventScope(jobId: args.jobId);
@@ -135,13 +145,19 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
     // opened. The amount was read once and went stale: the customer saw no
     // price, or the old one, while being asked for the new one.
     final total = jobPayableTotal(job) ?? _total;
-    if (!mounted || (paid == _paid && cash == _cashChosen && total == _total)) {
+    final free = jobIsFreeInspection(job);
+    if (!mounted ||
+        (paid == _paid &&
+            cash == _cashChosen &&
+            total == _total &&
+            free == _free)) {
       return;
     }
     setState(() {
       _paid = paid;
       _cashChosen = cash;
       _total = total;
+      _free = free;
     });
   }
 
@@ -178,6 +194,11 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
         }
       } catch (_) {
         // No SettingsCubit above this screen (tests): the header copes.
+      }
+      // Opened from a live event, which carries no price: ask the server
+      // now whether this is the free inspection, not at the first poll.
+      if (args.freeOfCharge == null) {
+        SessionSync.instance.resync(reason: 'in_progress:open', force: true);
       }
     });
     _resyncTimer = Timer.periodic(_resyncEvery, (_) {
@@ -339,7 +360,26 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       vehicleCode: args.vehicleCode,
                     ),
 
-                    if (!_paid && !_hasAmount) ...[
+                    if (!_paid && !_hasAmount && _free) ...[
+                      const SizedBox(height: 18),
+                      Text(
+                        'home.free_inspection_title'.tr(),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'home.free_inspection_body'.tr(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ] else if (!_paid && !_hasAmount) ...[
                       const SizedBox(height: 18),
                       Text(
                         'home.price_pending_title'.tr(),

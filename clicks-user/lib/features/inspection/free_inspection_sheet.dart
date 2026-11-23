@@ -8,11 +8,12 @@ import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/inspection/free_inspection_api.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
+import 'package:clicks_user/features/services/booking_locator.dart';
+import 'package:clicks_user/features/services/booking_refusal_note.dart';
 import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_location_sheet.dart';
 import 'package:clicks_user/features/services/service_request_sheet.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
-import 'package:clicks_user/features/welcome/logic/services/welcome_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,18 +21,34 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 /// The customer picks the time that suits them and it is sent to the team.
 /// Returns true when it was sent.
+///
+/// [onRefused] takes the reason it could not be sent, for a caller that
+/// shows it in its own sheet; without it the reason is the usual banner.
 Future<bool> askForAnotherInspectionTime(
   BuildContext context, {
   DateTime? initial,
+  void Function(String message)? onRefused,
 }) async {
-  final picked = await showBookingTimeSheet(context, initial: initial);
+  // This sends a request to our team; nothing changes until they answer,
+  // so the sheet's button says "Ask for this time", not "Change time".
+  final picked = await showBookingTimeSheet(
+    context,
+    initial: initial,
+    title: 'inspection.ask_time_title'.tr(),
+    confirmLabel: 'inspection.ask_time_send'.tr(),
+  );
   if (picked == null) return false;
   try {
     await FreeInspectionApi.requestAnotherTime(picked);
     AppSnackBars.successSnackBar('inspection.requested_toast'.tr());
     return true;
   } catch (e) {
-    AppSnackBars.errorSnackBar(bookingThrownMessage(e));
+    final message = bookingThrownMessage(e);
+    if (onRefused != null) {
+      onRefused(message);
+    } else {
+      AppSnackBars.errorSnackBar(message, duration: const Duration(seconds: 6));
+    }
     return false;
   }
 }
@@ -77,6 +94,10 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
   bool _locating = false;
   bool _submitting = false;
 
+  /// Why the last try did not go through, shown above the buttons until
+  /// the customer changes something or tries again.
+  String? _refusal;
+
   /// The car the customer chose here; until then, the one the team chose.
   String? _vehicleId;
 
@@ -103,19 +124,12 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
   Future<void> _locate() async {
     setState(() => _locating = true);
     final sos = context.read<SosCubit>();
-    double? lat;
-    double? lng;
-    try {
-      final position = await WelcomeService.determinePosition().timeout(
-        const Duration(seconds: 12),
-      );
-      sos.lastKnownPosition = position;
-      lat = position.latitude;
-      lng = position.longitude;
-    } catch (_) {
-      lat = sos.lastKnownPosition?.latitude;
-      lng = sos.lastKnownPosition?.longitude;
-    }
+    // Waits for the customer to answer "Allow location?", then for the
+    // phone's first fix, and tries again before giving up.
+    final position = await findPhonePosition();
+    if (position != null) sos.lastKnownPosition = position;
+    final lat = (position ?? sos.lastKnownPosition)?.latitude;
+    final lng = (position ?? sos.lastKnownPosition)?.longitude;
     if (!mounted) return;
     // The customer may have placed a pin while the phone was still looking.
     if (lat == null || lng == null || _place?.pinned == true) {
@@ -123,20 +137,23 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
       return;
     }
     setState(() {
-      _place = BookingPlace(latitude: lat!, longitude: lng!);
+      _place = BookingPlace(latitude: lat, longitude: lng);
       _locating = false;
     });
     final address = await placeLabel(lat, lng);
     if (!mounted || address.isEmpty || _place?.pinned == true) return;
     setState(() {
-      _place = BookingPlace(latitude: lat!, longitude: lng!, address: address);
+      _place = BookingPlace(latitude: lat, longitude: lng, address: address);
     });
   }
 
   Future<void> _choosePlace() async {
     final chosen = await showServiceLocationSheet(context, initial: _place);
     if (chosen == null || !mounted) return;
-    setState(() => _place = chosen);
+    setState(() {
+      _place = chosen;
+      _refusal = null;
+    });
   }
 
   /// What staff read as the address: what the customer typed, then what the
@@ -162,17 +179,20 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
     if (_submitting) return;
     final place = _place;
     if (place == null) {
-      AppSnackBars.errorSnackBar('services.location_required'.tr());
+      setState(() => _refusal = 'services.location_required'.tr());
       return;
     }
     final cars = context.read<MyCarsCubit>().cars;
     final vehicleId = _carToSend();
     if (vehicleId == null && cars.length > 1) {
-      AppSnackBars.errorSnackBar('home.select_vehicle'.tr());
+      setState(() => _refusal = 'home.select_vehicle'.tr());
       return;
     }
 
-    setState(() => _submitting = true);
+    setState(() {
+      _submitting = true;
+      _refusal = null;
+    });
     try {
       final booking = await FreeInspectionApi.confirm(
         latitude: place.latitude,
@@ -191,16 +211,23 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
       );
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
-      setState(() => _submitting = false);
+      // In the sheet, where the customer is looking, and until they act.
+      setState(() {
+        _refusal = bookingThrownMessage(e);
+        _submitting = false;
+      });
     }
   }
 
   Future<void> _askForAnotherTime() async {
     if (_submitting) return;
+    setState(() => _refusal = null);
     final sent = await askForAnotherInspectionTime(
       context,
       initial: _offer.requestedFor,
+      onRefused: (message) {
+        if (mounted) setState(() => _refusal = message);
+      },
     );
     if (sent && mounted) Navigator.pop(context, true);
   }
@@ -227,7 +254,13 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
               color: Colors.white,
               border: Border(top: BorderSide(color: ColorsManager.cardBorder)),
             ),
-            child: _actions(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_refusal != null) BookingRefusalNote(_refusal!),
+                _actions(),
+              ],
+            ),
           ),
         ],
       ),
@@ -344,7 +377,10 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
                       child: BookingVehicleTile(
                         vehicle: car,
                         selected: chosen == car.sId,
-                        onTap: () => setState(() => _vehicleId = car.sId),
+                        onTap: () => setState(() {
+                          _vehicleId = car.sId;
+                          _refusal = null;
+                        }),
                       ),
                     ),
                 ],

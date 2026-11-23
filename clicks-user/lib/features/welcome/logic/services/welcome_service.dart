@@ -1,7 +1,10 @@
 import 'package:geolocator/geolocator.dart';
 
 class WelcomeService {
-  static Future<Position> determinePosition() async {
+  /// Makes sure the phone's location is on and this app may read it, asking
+  /// the customer when it has not been asked yet. Completes with an error
+  /// when location is off or was refused.
+  static Future<void> ensureLocationAllowed() async {
     bool serviceEnabled;
     LocationPermission permission;
 
@@ -33,6 +36,10 @@ class WelcomeService {
         'Location permissions are permanently denied, we cannot request permissions.',
       );
     }
+  }
+
+  static Future<Position> determinePosition() async {
+    await ensureLocationAllowed();
 
     // When we reach here, permissions are granted and we can
     // continue accessing the position of the device.
