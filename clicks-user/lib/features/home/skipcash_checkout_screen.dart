@@ -410,7 +410,11 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
             color: ColorsManager.mainColor,
             backgroundColor: ColorsManager.progressBackgroundColor,
           ),
+        // Keyed: the pieces around it come and go with the keyboard, and
+        // without a key Flutter rebuilt the page view when they did, which
+        // dropped the card field's focus and closed the keyboard again.
         Expanded(
+          key: const ValueKey('checkout_webview'),
           child: WebViewWidget(controller: _controller!),
         ),
         if (!typing)
