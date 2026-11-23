@@ -388,11 +388,18 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
     );
   }
 
+  /// True while the keyboard is up. The summary card and the footer then
+  /// step aside: with them on screen the card form was left a thin strip
+  /// between them and the keyboard.
+  static bool keyboardOpen(BuildContext context) =>
+      MediaQuery.viewInsetsOf(context).bottom > 0;
+
   Widget _mobileBody() {
+    final typing = keyboardOpen(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_hasSummary)
+        if (_hasSummary && !typing)
           Padding(
             padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
             child: _summaryCard(),
@@ -406,31 +413,32 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
         Expanded(
           child: WebViewWidget(controller: _controller!),
         ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _secureNote(),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    key: const Key('checkout_open_browser'),
-                    onPressed: _openInBrowser,
-                    style: TextButton.styleFrom(
-                      foregroundColor: ColorsManager.mainColor,
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size(0, 44.h),
+        if (!typing)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 4.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _secureNote(),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: const Key('checkout_open_browser'),
+                      onPressed: _openInBrowser,
+                      style: TextButton.styleFrom(
+                        foregroundColor: ColorsManager.mainColor,
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size(0, 44.h),
+                      ),
+                      child: Text('home.checkout_open_browser'.tr()),
                     ),
-                    child: Text('home.checkout_open_browser'.tr()),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }
