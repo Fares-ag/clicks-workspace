@@ -391,6 +391,7 @@ async function buildCustomerSession({ customerId } = {}) {
     supportPhone,
     ratingPromptJob,
     highDemand,
+    freeInspection,
   ] = await Promise.all([
     findActiveSos(customerId).then((doc) =>
       doc ? doc.populate(VEHICLE_POPULATE) : null
@@ -409,6 +410,10 @@ async function buildCustomerSession({ customerId } = {}) {
     getSupportPhone().catch(() => null),
     findRatingPromptJob(customerId).catch(() => null),
     isHighDemand().catch(() => false),
+    // The free inspection staff offered, while it waits for the customer.
+    require("../services/freeInspection")
+      .customerView(customerId)
+      .catch(() => null),
   ]);
 
   const activeId = activeServiceRequest ? String(activeServiceRequest._id) : null;
@@ -447,6 +452,8 @@ async function buildCustomerSession({ customerId } = {}) {
     cancel_policy: liveJob ? customerCancelPolicy(liveJob) : null,
     // Paid, unrated, not yet asked: the app asks once on resume (S76).
     rating_prompt_job: ratingPromptJob || null,
+    // Home shows a card: confirm the time, or ask for another one.
+    free_inspection: freeInspection || null,
   };
 }
 

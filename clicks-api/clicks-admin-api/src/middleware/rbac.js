@@ -3,10 +3,14 @@
  * Super Admin / Admin: full access (admin CRUD, partners, businesses, config, finance, deletes)
  * Job Dispatcher / Coordinator / Call Center Agent: ops workflow only
  * (jobs, SOS, service requests, leads, techs, vehicles, live map, clients, support tickets)
+ * Mobile Support Specialist: customer onboarding and support tickets only.
+ * Not an ops role on purpose: no jobs, SOS, technicians, live map or money.
  */
 
 const Admin = require("../models/Admin");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+
+const SUPPORT_SPECIALIST = "Mobile Support Specialist";
 
 const FULL_ACCESS = new Set(["Super Admin", "Admin"]);
 const OPS_ACCESS = new Set([
@@ -16,6 +20,8 @@ const OPS_ACCESS = new Set([
   "Coordinator",
   "Call Center Agent",
 ]);
+const ONBOARDING_ACCESS = new Set([...FULL_ACCESS, SUPPORT_SPECIALIST]);
+const SUPPORT_TICKET_ACCESS = new Set([...OPS_ACCESS, SUPPORT_SPECIALIST]);
 
 function requireRoles(allowedRoles = []) {
   const allowed = new Set(allowedRoles);
@@ -54,11 +60,18 @@ function requireRoles(allowedRoles = []) {
 
 const requireFullAdmin = requireRoles([...FULL_ACCESS]);
 const requireOps = requireRoles([...OPS_ACCESS]);
+const requireOnboarding = requireRoles([...ONBOARDING_ACCESS]);
+const requireSupportTickets = requireRoles([...SUPPORT_TICKET_ACCESS]);
 
 module.exports = {
+  SUPPORT_SPECIALIST,
   FULL_ACCESS,
   OPS_ACCESS,
+  ONBOARDING_ACCESS,
+  SUPPORT_TICKET_ACCESS,
   requireRoles,
   requireFullAdmin,
   requireOps,
+  requireOnboarding,
+  requireSupportTickets,
 };

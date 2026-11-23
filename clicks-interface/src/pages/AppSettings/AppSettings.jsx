@@ -9,6 +9,8 @@ import {
   areaMapUrl,
   areasPayload,
   areasToForm,
+  bookingPayload,
+  bookingToForm,
   filterCountries,
   MAX_ONCALL_NUMBERS,
   newAreaRow,
@@ -17,6 +19,7 @@ import {
   sosOffEverywhere,
   supportNumbersPayload,
   validateAreas,
+  validateBooking,
   validatePhonePolicy,
   validateSupportNumbers,
 } from "./settingsForm.js";
@@ -406,6 +409,117 @@ function ServiceAreasCard({ setting, presets }) {
   );
 }
 
+/** Which services customers can book, when, and how bookings are chased. */
+function ServiceBookingCard({ setting }) {
+  const [form, setForm] = useState(() => bookingToForm(setting?.value));
+  const { save, saving, message } = useSave();
+
+  useEffect(() => {
+    setForm(bookingToForm(setting?.value));
+  }, [setting]);
+
+  const errors = validateBooking(form);
+  const patchService = (type, change) =>
+    setForm((f) => ({
+      ...f,
+      services: f.services.map((s) => (s.type === type ? { ...s, ...change } : s)),
+    }));
+  const number = (key, label, hint) => (
+    <div className="pay-field">
+      <span className="pay-field-label">{label}</span>
+      <input
+        type="number"
+        min="0"
+        inputMode="numeric"
+        value={form[key]}
+        onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+      />
+      <span className="pay-sub">{hint}</span>
+    </div>
+  );
+
+  return (
+    <section className="as-card">
+      <div className="as-card-head">
+        <div>
+          <h2 className="as-card-title">Service bookings</h2>
+          <p className="pay-page-intro">
+            Which services customers can book in the app, whether each can be asked for right now,
+            and how bookings are followed up.
+          </p>
+        </div>
+        {setting && <SourceBadge source={setting.source} />}
+      </div>
+
+      <div className="as-services" role="table" aria-label="Services customers can book">
+        <div className="as-service as-service--head" role="row">
+          <span role="columnheader">Service</span>
+          <span role="columnheader">Offered in the app</span>
+          <span role="columnheader">Can be asked for now</span>
+        </div>
+        {form.services.map((s) => (
+          <div className="as-service" role="row" key={s.type}>
+            <span role="cell" className={s.enabled ? "" : "as-service-off"}>{s.type}</span>
+            <label className="as-switch" role="cell">
+              <input
+                type="checkbox"
+                checked={s.enabled}
+                onChange={(e) => patchService(s.type, { enabled: e.target.checked })}
+              />
+              <span>{s.enabled ? "On" : "Off"}</span>
+            </label>
+            <label className="as-switch" role="cell">
+              <input
+                type="checkbox"
+                checked={s.allow_now}
+                disabled={!s.enabled}
+                onChange={(e) => patchService(s.type, { allow_now: e.target.checked })}
+              />
+              <span>{s.allow_now ? "Now or a booked time" : "Booked time only"}</span>
+            </label>
+          </div>
+        ))}
+      </div>
+
+      <div className="as-bounds">
+        {number(
+          "slot_capacity",
+          "Bookings per time",
+          "How many bookings one half-hour time takes. 0 means no limit."
+        )}
+        {number(
+          "unanswered_minutes",
+          "Alert staff after (minutes)",
+          "A booking still without a job after this long is raised again. 0 means never."
+        )}
+        {number(
+          "reminder_minutes",
+          "Remind the customer (minutes before)",
+          "A notification before a booked time. 0 means no reminder."
+        )}
+      </div>
+
+      <p className="pay-hint">
+        A service switched off disappears from the app and cannot be booked. Bookings already made
+        are not affected.
+      </p>
+      {errors.map((e) => (
+        <p key={e} className="pay-error">{e}</p>
+      ))}
+      {message && <div className={`pay-banner pay-banner--${message.tone}`}>{message.text}</div>}
+      <div className="as-actions">
+        <PrimaryButton
+          width="200px"
+          disabled={saving || errors.length > 0}
+          onClick={() => save({ service_booking: bookingPayload(form) }, "Service bookings saved")}
+        >
+          {saving ? "Saving…" : "Save service bookings"}
+        </PrimaryButton>
+      </div>
+    </section>
+  );
+}
+
 /** Full-admin: settings the customer app reads without a deploy. */
 function AppSettings() {
   const { data, isLoading, error } = useGetOpsSettingsQuery();
@@ -429,6 +543,7 @@ function AppSettings() {
           <SupportNumbersCard support={settings.support_phone} oncall={settings.oncall_phones} />
           <PhoneCountriesCard setting={settings.phone_countries} countries={meta?.dial_codes || []} />
           <ServiceAreasCard setting={settings.service_areas} presets={meta?.service_area_presets || []} />
+          <ServiceBookingCard setting={settings.service_booking} />
         </>
       )}
     </div>

@@ -57,6 +57,62 @@ class PublicConfig {
   /// next time. Off until the server says it is on.
   static bool savedCards = false;
 
+  /// Services that are booked for a chosen time only, until the server says
+  /// otherwise (Admin > App Settings). Same defaults as the server.
+  static const Set<String> _scheduleOnlyByDefault = {
+    'Full Service',
+    'Car Tinting',
+  };
+
+  /// What the server allows per service: `enabled` and `allow_now`.
+  static Map<String, ({bool enabled, bool allowNow})> _serviceRules = const {};
+
+  /// How many bookings one time slot takes; 0 = no limit, so the app does
+  /// not ask which times are full.
+  static int slotCapacity = 0;
+
+  /// Whether a customer may attach photos to a booking. Off until the
+  /// server says so: it needs file storage that production does not have yet.
+  static bool bookingPhotos = false;
+
+  /// False when an admin switched the service off.
+  static bool serviceEnabled(String serviceType) =>
+      _serviceRules[serviceType]?.enabled ?? true;
+
+  /// False when the service is only offered for a chosen date and time.
+  static bool serviceAllowsNow(String serviceType) =>
+      _serviceRules[serviceType]?.allowNow ??
+      !_scheduleOnlyByDefault.contains(serviceType);
+
+  /// Reads the `service_booking` part of the public config.
+  static void applyServiceBooking(Object? raw) {
+    if (raw is! Map) return;
+    final rules = <String, ({bool enabled, bool allowNow})>{};
+    final services = raw['services'];
+    if (services is List) {
+      for (final row in services) {
+        if (row is! Map) continue;
+        final type = row['type']?.toString() ?? '';
+        if (type.isEmpty) continue;
+        rules[type] = (
+          enabled: row['enabled'] != false,
+          allowNow: row['allow_now'] != false,
+        );
+      }
+    }
+    if (rules.isNotEmpty) _serviceRules = rules;
+    final capacity = raw['slot_capacity'];
+    slotCapacity = capacity is num ? capacity.toInt() : 0;
+    bookingPhotos = raw['photos'] == true;
+  }
+
+  /// Back to "nothing heard from the server" (tests).
+  static void resetServiceBookingForTests() {
+    _serviceRules = const {};
+    slotCapacity = 0;
+    bookingPhotos = false;
+  }
+
   static const String _dialCodeCacheKey = 'last_phone_dial_code';
 
   /// Countries whose phone numbers customers may use, as allowed by the
@@ -167,6 +223,7 @@ class PublicConfig {
             .toList();
         if (parsed.isNotEmpty) phoneCountries = parsed;
       }
+      applyServiceBooking(data['service_booking']);
       final flags = data['flags'];
       if (flags is Map && flags['public_sos'] is bool) {
         publicSos = flags['public_sos'] as bool;

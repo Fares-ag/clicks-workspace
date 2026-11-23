@@ -126,6 +126,7 @@ export const apiSlice = createApi({
     "MembershipPlan",
     "CustomerMembership",
     "NavBadges",
+    "Onboarding",
     "Notifications",
     "OpsSettings",
     "OutboxEvent",

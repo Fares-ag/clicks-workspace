@@ -65,7 +65,34 @@ function confidenceFor(method, hit) {
   return 0.5;
 }
 
+/**
+ * Answers already worked out, by raw make + model + year.
+ *
+ * One match scores the text against the whole vehicle catalogue and costs
+ * about 3 ms. The same few hundred spellings come round again and again: the
+ * Data Analysis screens asked for one answer per model per row, hundreds of
+ * thousands of times, on the server's only thread, and the admin API stopped
+ * answering anyone for minutes whenever the Vehicles tab was opened. The
+ * answer depends on nothing but the text and the static catalogue, so it is
+ * safe to keep.
+ */
+const VEHICLE_MEMO_MAX = 5000;
+const vehicleMemo = new Map();
+
 function normalizeJobVehicle({ make, model, year } = {}) {
+  const key = `${make == null ? "" : make}\u0001${model == null ? "" : model}\u0001${
+    year == null ? "" : year
+  }`;
+  const known = vehicleMemo.get(key);
+  // A copy each time: callers are free to add to what they are given.
+  if (known) return { ...known };
+  const result = computeJobVehicle({ make, model, year });
+  if (vehicleMemo.size >= VEHICLE_MEMO_MAX) vehicleMemo.clear();
+  vehicleMemo.set(key, result);
+  return { ...result };
+}
+
+function computeJobVehicle({ make, model, year } = {}) {
   const rawMake = String(make || "").trim();
   const rawModel = String(model || "").trim();
   const combined = `${rawMake} ${rawModel}`.trim();

@@ -12,7 +12,8 @@ const AdminSchema = new mongoose.Schema(
         "Super Admin",
         "Job Dispatcher",
         "Coordinator",
-        "Call Center Agent"
+        "Call Center Agent",
+        "Mobile Support Specialist"
       ]
     },
     email: { type: String, required: true, unique: true },

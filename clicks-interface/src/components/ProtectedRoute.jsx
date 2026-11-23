@@ -1,7 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { Navigate, useLocation } from "react-router-dom";
-import { canAccessPath } from "../utils/adminRoles";
+import { canAccessPath, homePathForRole } from "../utils/adminRoles";
 import { getEffectiveRole } from "../utils/authRole";
 
 function ProtectedRoute({ children }) {
@@ -15,7 +15,10 @@ function ProtectedRoute({ children }) {
   }
 
   if (!canAccessPath(role, location.pathname)) {
-    return <Navigate to="/dashboard" replace state={{ from: location }} />;
+    const home = homePathForRole(role);
+    // A role with no pages at all must not bounce between two refusals.
+    if (!canAccessPath(role, home)) return <Navigate to="/login" replace />;
+    return <Navigate to={home} replace state={{ from: location }} />;
   }
 
   return children;

@@ -134,6 +134,9 @@ async function writeInboxRow(customerId, event, spec, copy, payload, dedupeKey) 
       ...(payload.ticket_id ? { ticket_id: payload.ticket_id, kind: "support_ticket" } : {}),
       ...(payload.ticket_number ? { ticket_number: payload.ticket_number } : {}),
       ...(payload.refund_id ? { refund_id: payload.refund_id } : {}),
+      ...(payload.inspection_id
+        ? { inspection_id: String(payload.inspection_id), kind: "free_inspection" }
+        : {}),
       ...(payload.status ? { status: String(payload.status) } : {}),
       ...(copy.title_ar ? { title_ar: copy.title_ar, body_ar: copy.body_ar || "" } : {}),
     },

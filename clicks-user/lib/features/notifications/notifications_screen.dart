@@ -147,7 +147,9 @@ class _NotificationsBody extends StatelessWidget {
                         final data = notif.data ?? const {};
                         if ((data['job_id'] ?? '').toString().isNotEmpty ||
                             (data['sos_id'] ?? '').toString().isNotEmpty ||
-                            data['kind'] == 'support_ticket') {
+                            data['kind'] == 'support_ticket' ||
+                            // Opens Home, where the offer is waiting.
+                            data['kind'] == 'free_inspection') {
                           CustomerNotificationRouter.handleTap({
                             ...data,
                             'event': data['event'] ?? notif.type,

@@ -140,6 +140,11 @@ class SessionSync with WidgetsBindingObserver {
   /// Every fresh session payload fetched by a resync.
   Stream<Map<String, dynamic>> get updates => _updates.stream;
 
+  /// Hands a session to every listener, as a resync would (screenshots and
+  /// tests, where there is no server to fetch one from).
+  @visibleForTesting
+  void pushForTest(Map<String, dynamic> session) => _updates.add(session);
+
   StreamSubscription<void>? _reconnectSub;
   StreamSubscription<String>? _sessionMoveSub;
   bool _attached = false;

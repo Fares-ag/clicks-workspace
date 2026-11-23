@@ -307,6 +307,48 @@ const CUSTOMER_EVENTS = {
       body_ar: "تم تحديث حالة طلبك.",
     }),
   },
+  bookingReminder: {
+    type: "booking_reminder",
+    copy: (d) => ({
+      title: "Booking reminder",
+      body: d.when
+        ? `Your ${d.service_type || "service"} is booked for ${d.when}.`
+        : `Your ${d.service_type || "service"} booking is coming up.`,
+      title_ar: "تذكير بالحجز",
+      body_ar: d.when_ar ? `موعد خدمتك: ${d.when_ar}.` : "موعد خدمتك يقترب.",
+    }),
+  },
+  // Staff offered the free inspection at a time (or changed the time). The
+  // customer confirms it, or asks for another time, on the app's Home.
+  inspectionProposed: {
+    type: "inspection_proposed",
+    copy: (d) => ({
+      title: d.changed ? "New time for your free inspection" : "Your free inspection",
+      body: d.when
+        ? `We can come on ${d.when}. Open the app to confirm it or ask for another time.`
+        : "Open the app to confirm the time or ask for another one.",
+      title_ar: d.changed ? "موعد جديد لفحصك المجاني" : "فحصك المجاني",
+      body_ar: d.when_ar
+        ? `الموعد المقترح: ${d.when_ar}. افتح التطبيق لتأكيده أو لطلب موعد آخر.`
+        : "افتح التطبيق لتأكيد الموعد أو لطلب موعد آخر.",
+    }),
+  },
+  bookingDeclined: {
+    type: "booking_declined",
+    copy: (d) => {
+      const reason = clip(d.reason, 160);
+      return {
+        title: "Booking not accepted",
+        body: reason
+          ? `We couldn't take your ${d.service_type || "service"} booking: ${reason}`
+          : `We couldn't take your ${d.service_type || "service"} booking. You can book another time or contact us.`,
+        title_ar: "تعذّر قبول الحجز",
+        body_ar: reason
+          ? `لم نتمكن من قبول حجزك: ${reason}`
+          : "لم نتمكن من قبول حجزك. يمكنك الحجز في وقت آخر أو التواصل معنا.",
+      };
+    },
+  },
 };
 
 /** Realtime-only: socket room, no inbox row, no push. */

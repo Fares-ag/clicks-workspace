@@ -33,6 +33,13 @@ const {
 const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const {
+  isUnclaimedStaffAccount,
+  publicEmail,
+} = require("../../../clicks-shared/utils/staffAccount");
+const {
+  markOnboardingSignedIn,
+} = require("../../../clicks-shared/services/customerOnboardingClaim");
+const {
   signCustomerToken,
   verifyForRefresh,
   needsRefresh,
@@ -91,7 +98,8 @@ function publicCustomer(customer) {
     phone_number: customer.phone_number,
     first_name: customer.first_name,
     last_name: customer.last_name,
-    email: customer.email,
+    // "" while a staff-made account still has no real email (staffAccount.js).
+    email: publicEmail(customer.email),
   };
 }
 
@@ -185,6 +193,31 @@ const register = async (req, res) => {
         message: "Account restored",
         code: "ACCOUNT_RESTORED",
         restored: true,
+      });
+    }
+    // Staff made this account for an existing customer and nobody has signed
+    // in to it yet. The code proved the phone is theirs, so signing up takes
+    // the account over: their name, email and password replace what staff
+    // typed, and the cars (and anything else) staff prepared stay on it.
+    if (isUnclaimedStaffAccount(existing)) {
+      const emailOwner = await findEmailOwner(email, existing._id);
+      if (emailOwner) {
+        return fail(res, 409, "EMAIL_ALREADY_REGISTERED", "This email is already registered");
+      }
+      existing.phone_number = phone_number;
+      existing.first_name = first_name;
+      existing.last_name = last_name;
+      existing.email = email;
+      existing.password = await bcrypt.hash(password, 10);
+      existing.claimed_at = new Date();
+      existing.token_version = tokenVersionOf(existing) + 1;
+      await existing.save();
+      await clearOtps();
+      await markOnboardingSignedIn(existing, { via: "sign-up" });
+      return res.status(201).json({
+        message: "Registration successful",
+        restored: false,
+        claimed: true,
       });
     }
     if (existing) {
@@ -314,7 +347,7 @@ const getProfile = async (req, res) => {
       phone_number: customer.phone_number,
       first_name: customer.first_name,
       last_name: customer.last_name,
-      email: customer.email,
+      email: publicEmail(customer.email),
       status: customer.status
     });
   } catch (err) {
@@ -682,10 +715,15 @@ const resetPassword = async (req, res) => {
       return fail(res, result.status, "OTP_INVALID", result.error);
     }
 
+    // A staff-made account that its owner first reaches through "Forgot
+    // password": the code proved the phone, so this is them taking it over.
+    const takingOver = isUnclaimedStaffAccount(customer);
+    if (takingOver) customer.claimed_at = new Date();
     customer.password = await bcrypt.hash(new_password, 10);
     // Scenario 13: a reset after a stolen phone must lock the thief out.
     customer.token_version = tokenVersionOf(customer) + 1;
     await customer.save();
+    if (takingOver) await markOnboardingSignedIn(customer, { via: "password-reset" });
 
     await OTPVerification.deleteMany({
       phone: { $in: phoneLookupValues(target) },
@@ -716,8 +754,10 @@ const sendRegisterOTP = async (req, res) => {
     // before the send is reserved: nothing is sent, so nothing counts toward
     // the number's hourly codes, and "Forgot password" still works right
     // after. Probing stays capped per IP by otpLimiter on the route.
-    // A DELETED account does get a code: that is the restore path.
-    if (existing && !existing.deleted_at) {
+    // A DELETED account does get a code: that is the restore path. So does
+    // an account staff made that its owner has not signed in to yet: signing
+    // up is how they take it over (see register).
+    if (existing && !existing.deleted_at && !isUnclaimedStaffAccount(existing)) {
       return fail(
         res,
         409,

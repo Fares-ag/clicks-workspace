@@ -1,6 +1,7 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { getEffectiveRole } from "../utils/authRole";
+import { isOpsRole } from "../utils/adminRoles";
 import AdminNotificationBell from "./AdminNotificationBell.jsx";
 import "./AdminTopBar.css";
 
@@ -33,7 +34,7 @@ const AdminTopBar = ({ onToggleSidebar }) => {
         </button>
       </div>
       <div className="topbar-right">
-        <AdminNotificationBell />
+        {isOpsRole(role) && <AdminNotificationBell />}
         <img
           className={`admin-avatar${user?.profilePicture || user?.profileImage ? "" : " admin-avatar--placeholder"}`}
           src={user?.profilePicture || user?.profileImage || "/icons/user.svg"}

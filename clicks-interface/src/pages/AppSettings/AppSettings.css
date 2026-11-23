@@ -153,3 +153,54 @@
     flex-direction: column;
   }
 }
+
+/* Service bookings: one row per service, two switches each. */
+.as-services {
+  margin: 12px 0 16px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.as-service {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) minmax(120px, 1fr) minmax(170px, 1.2fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-top: 1px solid #eaecf0;
+  font-size: 14px;
+}
+
+.as-service--head {
+  border-top: 0;
+  background: #f9fafb;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475467;
+}
+
+.as-service .as-switch {
+  padding-bottom: 0;
+}
+
+.as-service-off {
+  color: #98a2b3;
+  text-decoration: line-through;
+}
+
+@media (max-width: 640px) {
+  .as-service {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .as-service--head {
+    display: none;
+  }
+}
+
+/* Room between the three number fields and the note under them. */
+.as-bounds + .pay-hint {
+  margin-top: 16px;
+}

@@ -60,6 +60,11 @@ const navItems = [
     badge: "leads",
   },
   {
+    label: "Customer Onboarding",
+    icon: "/icons/users.svg",
+    to: "/onboarding",
+  },
+  {
     label: "Business Management",
     icon: "/icons/li-heart-handshake.svg",
     to: "/businesses",
@@ -148,7 +153,7 @@ function AdminSidebar({ isOpen = true, onNavigate }) {
   const navigate = useNavigate();
   const refreshToken = useSelector((state) => state.auth.refreshToken);
   const [logoutMutation] = useLogoutMutation();
-  const { role } = useAdminRole();
+  const { role, isOps, homePath } = useAdminRole();
   const visibleNavItems = useMemo(() => {
     if (!role) return [];
     return filterNavItemsForRole(navItems, role);
@@ -158,7 +163,9 @@ function AdminSidebar({ isOpen = true, onNavigate }) {
   const { data: navBadges } = useGetNavBadgesQuery(undefined, {
     // Socket events already invalidate NavBadges; this is a visibility-aware
     // safety net for counts that change without a socket event.
-    pollingInterval: pageVisible ? 45000 : 0,
+    pollingInterval: pageVisible && isOps ? 45000 : 0,
+    // SOS, booking and lead counts are dispatch data; other roles are refused.
+    skip: !isOps,
   });
   const sosCount = navBadges?.sos ?? 0;
   const serviceCount = navBadges?.serviceRequests ?? 0;
@@ -192,7 +199,7 @@ function AdminSidebar({ isOpen = true, onNavigate }) {
   return (
     <aside className={`admin-sidebar${isOpen ? "" : " sidebar-collapsed"}`}>
       <div className="sidebar-logo">
-        <NavLink to="/dashboard" onClick={onNavigate}>
+        <NavLink to={homePath} onClick={onNavigate}>
           <img src="/logo/SanadLogo.png" alt="Sanad RSA by Clicks" className="logo-img" />
         </NavLink>
       </div>

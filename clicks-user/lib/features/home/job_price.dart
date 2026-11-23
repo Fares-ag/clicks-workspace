@@ -23,5 +23,19 @@ num? jobPayableTotal(Map job) {
   return num.tryParse(raw?.toString() ?? '');
 }
 
+/// True for the free inspection: a job of type Inspection that our team
+/// priced at exactly zero, with nothing else to pay.
+///
+/// A job whose price is simply not set yet has no `price` at all, and stays
+/// "Price not set yet". Only an Inspection counts: a zero typed on another
+/// kind of job is not a promise that the work is free.
+bool jobIsFreeInspection(Map job) {
+  if (job['jobType']?.toString() != 'Inspection') return false;
+  final raw = job['price'];
+  final price = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
+  if (price != 0) return false;
+  return jobPayableTotal(job) == 0;
+}
+
 /// "150.00" — QAR amounts always carry two decimals.
 String formatQarAmount(num value) => value.toStringAsFixed(2);

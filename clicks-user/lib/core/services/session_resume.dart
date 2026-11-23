@@ -270,6 +270,7 @@ class SessionResume {
             vehicleName: vehicleName(job),
             vehicleCode: '',
             price: _priceOf(job),
+            freeOfCharge: jobIsFreeInspection(job),
             paymentStatus: job['payment_status']?.toString(),
             paymentMethod: job['payment_method']?.toString(),
             onCallDispatch: () async {

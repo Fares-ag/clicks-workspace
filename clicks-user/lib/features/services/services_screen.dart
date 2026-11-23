@@ -1,4 +1,5 @@
 import 'package:clicks_user/core/components/clicks_app_header.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -26,6 +27,16 @@ class ServicesScreen extends StatefulWidget {
 class _ServicesScreenState extends State<ServicesScreen> {
   /// The group being shown; null shows every service.
   _ServiceGroup? _group;
+
+  @override
+  void initState() {
+    super.initState();
+    // Which services are on can change in the admin at any time: ask again
+    // when the tab is first shown, and redraw if the answer arrives.
+    PublicConfig.load().then((ok) {
+      if (ok && mounted) setState(() {});
+    });
+  }
 
   static const List<_ServiceOption> _services = [
     _ServiceOption(
@@ -102,8 +113,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = _services
-        .where((service) => _group == null || service.group == _group)
+    // Services an admin switched off are not offered.
+    final offered = _services
+        .where((service) => PublicConfig.serviceEnabled(service.serviceType))
+        .toList();
+    final groups = offered.map((service) => service.group).toSet();
+    final group = groups.contains(_group) ? _group : null;
+    final shown = offered
+        .where((service) => group == null || service.group == group)
         .toList();
 
     return Scaffold(
@@ -141,16 +158,25 @@ class _ServicesScreenState extends State<ServicesScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _chip('services.filter_all'.tr(), null),
-                        _chip(
-                          'services.group_maintenance'.tr(),
-                          _ServiceGroup.maintenance,
-                        ),
-                        _chip('services.group_wash'.tr(), _ServiceGroup.wash),
-                        _chip(
-                          'services.filter_other'.tr(),
-                          _ServiceGroup.other,
-                        ),
+                        _chip('services.filter_all'.tr(), null, group),
+                        if (groups.contains(_ServiceGroup.maintenance))
+                          _chip(
+                            'services.group_maintenance'.tr(),
+                            _ServiceGroup.maintenance,
+                            group,
+                          ),
+                        if (groups.contains(_ServiceGroup.wash))
+                          _chip(
+                            'services.group_wash'.tr(),
+                            _ServiceGroup.wash,
+                            group,
+                          ),
+                        if (groups.contains(_ServiceGroup.other))
+                          _chip(
+                            'services.filter_other'.tr(),
+                            _ServiceGroup.other,
+                            group,
+                          ),
                       ],
                     ),
                   ),
@@ -182,8 +208,8 @@ class _ServicesScreenState extends State<ServicesScreen> {
     );
   }
 
-  Widget _chip(String label, _ServiceGroup? group) {
-    final selected = _group == group;
+  Widget _chip(String label, _ServiceGroup? group, _ServiceGroup? current) {
+    final selected = current == group;
     return Padding(
       padding: EdgeInsetsDirectional.only(end: 8.w),
       child: Semantics(

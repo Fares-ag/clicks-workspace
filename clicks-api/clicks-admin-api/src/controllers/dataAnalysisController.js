@@ -7,6 +7,7 @@ const {
   getSources,
   getTime,
   getTrends,
+  getDashboard,
   getLocations,
   getCrosstabs,
   getJobs,
@@ -49,6 +50,7 @@ const services = handle((req) => getServices(req.query));
 const sources = handle((req) => getSources(req.query));
 const time = handle((req) => getTime(req.query));
 const trends = handle((req) => getTrends(req.query));
+const dashboard = handle((req) => getDashboard(req.query));
 const locations = handle((req) => getLocations(req.query));
 const crosstabs = handle((req) => getCrosstabs(req.query));
 const jobs = handle((req) => getJobs(req.query));
@@ -123,6 +125,7 @@ module.exports = {
   sources,
   time,
   trends,
+  dashboard,
   locations,
   crosstabs,
   jobs,

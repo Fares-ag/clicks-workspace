@@ -17,7 +17,9 @@ import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/technician_tracking_screen.dart';
+import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_request_api.dart';
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/services/session_resume.dart';
@@ -36,6 +38,9 @@ class ServiceWaitingArgs {
   final String? vehicleName;
   final String? vehiclePlate;
 
+  /// Where the customer asked us to come, as text.
+  final String? address;
+
   const ServiceWaitingArgs({
     required this.requestId,
     required this.serviceType,
@@ -44,6 +49,7 @@ class ServiceWaitingArgs {
     this.scheduledFor,
     this.vehicleName,
     this.vehiclePlate,
+    this.address,
   });
 
   factory ServiceWaitingArgs.fromBooking(Map<String, dynamic> data) {
@@ -56,8 +62,27 @@ class ServiceWaitingArgs {
           DateTime.tryParse(data['scheduled_for']?.toString() ?? '')?.toLocal(),
       vehicleName: vehicleNameFromBooking(data),
       vehiclePlate: vehiclePlateFromBooking(data),
+      address: addressFromBooking(data),
     );
   }
+}
+
+/// The address typed or found for a booking. The booking calls answer with
+/// `address`; the session carries the stored record, where it is
+/// `location_label` (reading only `location.address` showed "Saved at
+/// booking" when the booking was reopened).
+String? addressFromBooking(Map<String, dynamic> data) {
+  final location = data['location'];
+  final candidates = [
+    data['address'],
+    data['location_label'],
+    if (location is Map) location['address'],
+  ];
+  for (final raw in candidates) {
+    final text = raw?.toString().trim() ?? '';
+    if (text.isNotEmpty) return text;
+  }
+  return null;
 }
 
 String? vehicleNameFromBooking(Map<String, dynamic> data) {
@@ -107,6 +132,32 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
   Timer? _pollTimer;
   bool _busy = false;
   bool _navigating = false;
+
+  /// The booked time; changes when the customer moves the booking.
+  late String _timing = widget.args.timing;
+  late DateTime? _scheduledFor = widget.args.scheduledFor;
+
+  /// Lets the customer move the booking to another time. The server refuses
+  /// once a technician is arranged, with a message that says so.
+  Future<void> _changeTime() async {
+    final when = await showBookingTimeSheet(context, initial: _scheduledFor);
+    if (when == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ServiceRequestApi.reschedule(widget.args.requestId, when);
+      if (!mounted) return;
+      setState(() {
+        _timing = 'scheduled';
+        _scheduledFor = when;
+        _busy = false;
+      });
+      AppSnackBars.successSnackBar('services.time_changed'.tr());
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackBars.errorSnackBar(bookingThrownMessage(e));
+      setState(() => _busy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -241,6 +292,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
           technicianAvatarUrl: tech['photo'] ?? '',
           vehicleName: SessionResume.vehicleName(job),
           vehicleCode: '',
+          freeOfCharge: jobIsFreeInspection(job),
           onCallDispatch: SosSupportContact.call,
           onCallTechnician: () async {
             final phone = tech['phone'] ?? '';
@@ -391,7 +443,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
   }
 
   String _whenLabel(BuildContext context) {
-    final when = widget.args.scheduledFor;
+    final when = _scheduledFor;
     if (when == null) return 'services.as_soon_as_possible'.tr();
     // Arabic puts the day before the month and takes no comma.
     return formatWeekdayDateTime(when.toLocal());
@@ -408,7 +460,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isScheduled = widget.args.timing == 'scheduled';
+    final isScheduled = _timing == 'scheduled';
     final label = serviceTypeLabel(
       widget.args.serviceType,
       fallbackLabel: widget.args.serviceLabel,
@@ -457,7 +509,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                       SizedBox(height: 6.h),
                       Text(
                         isScheduled
-                            ? 'services.booking_pending'.tr()
+                            ? 'services.booking_technician_to_come'.tr()
                             : 'services.arranging_now'.tr(),
                         style: TextStyles.font12RegularBlack.copyWith(
                           color: ColorsManager.greyColor,
@@ -499,7 +551,8 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                                 ),
                               (
                                 label: 'services.detail_location'.tr(),
-                                value: 'services.location_saved'.tr(),
+                                value: widget.args.address ??
+                                    'services.location_saved'.tr(),
                               ),
                               if (_shortRequestId.isNotEmpty)
                                 (
@@ -556,6 +609,29 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                           'services.go_to_home'.tr(),
                           style: TextStyles.font14Medium.copyWith(
                             color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 8.h),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50.h,
+                      child: OutlinedButton(
+                        onPressed: _busy ? null : _changeTime,
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: ColorsManager.border),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10.r),
+                          ),
+                        ),
+                        child: Text(
+                          (isScheduled
+                                  ? 'services.change_time'
+                                  : 'services.book_a_time_instead')
+                              .tr(),
+                          style: TextStyles.font14Medium.copyWith(
+                            color: ColorsManager.blackColor,
                           ),
                         ),
                       ),

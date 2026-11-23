@@ -8,6 +8,7 @@ import '../api/dio_helper.dart';
 import '../config/app_config.dart';
 import '../helper/cache_helper.dart';
 import '../monitoring/sentry_config.dart';
+import '../services/session_sync.dart';
 import 'once_per_connection.dart';
 
 void _log(String msg) {
@@ -318,6 +319,13 @@ class CustomerSocketService {
         _sessionMoves.add(event);
       });
     }
+
+    // Our team offered a free inspection (or a new time for it): Home
+    // shows the card as soon as its session is reloaded.
+    _socket!.on('inspectionProposed', (data) {
+      _log('🗓️ Free inspection offered: $data');
+      SessionSync.instance.resync(reason: 'inspection', force: true);
+    });
 
     _socket!.on('sosStillConnecting', (data) {
       _log('📞 SOS still connecting: $data');
