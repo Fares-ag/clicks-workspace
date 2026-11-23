@@ -12,4 +12,9 @@ class UrgentAlarmVolume {
   static Future<void> boostToMax() async {
     await SanadAlarmVolume.boostToMax();
   }
+
+  /// The looping job alarm, one for the whole app. See [SanadAlarmVolume].
+  static Future<bool> startAlarm() => SanadAlarmVolume.startAlarm();
+
+  static Future<void> stopAlarm() => SanadAlarmVolume.stopAlarm();
 }

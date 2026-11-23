@@ -25,4 +25,34 @@ class SanadAlarmVolume {
       return false;
     }
   }
+
+  /// Starts the looping job alarm, one for the whole app: a second start
+  /// while it is playing does nothing, whichever part of the app asks.
+  /// True when the alarm is playing afterwards. False on other platforms or
+  /// when the phone could not play it; the caller then rings another way.
+  static Future<bool> startAlarm() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('startAlarm') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Stops the job alarm, whichever part of the app started it.
+  static Future<void> stopAlarm() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('stopAlarm');
+    } catch (_) {}
+  }
+
+  static Future<bool> isAlarmPlaying() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isAlarmPlaying') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

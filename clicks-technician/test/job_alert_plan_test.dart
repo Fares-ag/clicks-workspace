@@ -1,82 +1,71 @@
 import 'package:clicks_technician/core/notifications/job_notification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// On an Android phone the alert repeats its own sound until it is removed.
-JobAlertPlan android({
+// One job, one alert, one sound. The sound is always the app's alarm; the
+// alert in the notification list is quiet while that alarm rings.
+//
+// Phone test, 23 Nov: with the alert as the only sound, a job that arrived
+// with the app swiped away and the phone locked rang for a few seconds and
+// then went silent, because Android cuts an alert's sound once the lock
+// screen lights up. The alarm must not depend on the alert.
+JobAlertPlan plan({
   required bool appOnScreen,
   bool alertOnDisplay = false,
   bool sameJob = false,
+  bool alarmRinging = true,
 }) =>
     planJobAlert(
       appOnScreen: appOnScreen,
       alertOnDisplay: alertOnDisplay,
       sameJob: sameJob,
-      alertRepeatsSound: true,
+      alarmRinging: alarmRinging,
     );
 
 void main() {
-  group('one job, one alert, one sound (Android)', () {
-    test('app closed or behind: the alert is posted and is the only sound', () {
-      final plan = android(appOnScreen: false);
-      expect(plan.post, isTrue);
-      expect(plan.clearFirst, isFalse);
-      expect(plan.ringtone, isFalse);
+  group('one job, one alert, one sound', () {
+    test('app closed or behind: the alert is posted, quiet, while the alarm rings',
+        () {
+      final p = plan(appOnScreen: false);
+      expect(p.post, isTrue);
+      expect(p.clearFirst, isFalse);
+      expect(p.quiet, isTrue);
+    });
+
+    test('the alarm could not start: the alert makes the sound itself', () {
+      final p = plan(appOnScreen: false, alarmRinging: false);
+      expect(p.post, isTrue);
+      expect(p.quiet, isFalse);
     });
 
     test('the same job again (live event and push): nothing is posted twice',
         () {
-      final plan = android(
-        appOnScreen: false,
-        alertOnDisplay: true,
-        sameJob: true,
-      );
-      expect(plan.post, isFalse);
-      expect(plan.clearFirst, isFalse);
-      expect(plan.ringtone, isFalse);
+      final p = plan(appOnScreen: false, alertOnDisplay: true, sameJob: true);
+      expect(p.post, isFalse);
+      expect(p.clearFirst, isFalse);
     });
 
-    test('app on screen: no alert, the app rings', () {
-      final plan = android(appOnScreen: true);
-      expect(plan.post, isFalse);
-      expect(plan.ringtone, isTrue);
+    test('app on screen: nothing is posted', () {
+      final p = plan(appOnScreen: true);
+      expect(p.post, isFalse);
+      expect(p.clearFirst, isFalse);
     });
 
-    test('app opened by the alert, which is still up: the app stays quiet', () {
-      final plan = android(
-        appOnScreen: true,
-        alertOnDisplay: true,
-        sameJob: true,
-      );
-      expect(plan.post, isFalse);
-      expect(plan.clearFirst, isFalse);
-      expect(plan.ringtone, isFalse);
+    test('app opened by the alert, which is still up: the alert comes down',
+        () {
+      // The app shows the waiting job itself and the alarm carries on.
+      final p = plan(appOnScreen: true, alertOnDisplay: true, sameJob: true);
+      expect(p.post, isFalse);
+      expect(p.clearFirst, isTrue);
     });
   });
 
   group('a second job while the first is still unanswered', () {
     test('the old alert is taken down and a new one posted, to wake the screen',
         () {
-      final plan = android(
-        appOnScreen: false,
-        alertOnDisplay: true,
-        sameJob: false,
-      );
-      expect(plan.clearFirst, isTrue);
-      expect(plan.post, isTrue);
-      expect(plan.ringtone, isFalse);
+      final p = plan(appOnScreen: false, alertOnDisplay: true, sameJob: false);
+      expect(p.clearFirst, isTrue);
+      expect(p.post, isTrue);
+      expect(p.quiet, isTrue);
     });
-  });
-
-  test('iPhone: the alert sounds once, so the app keeps ringing as before', () {
-    for (final appOnScreen in [true, false]) {
-      final plan = planJobAlert(
-        appOnScreen: appOnScreen,
-        alertOnDisplay: false,
-        sameJob: false,
-        alertRepeatsSound: false,
-      );
-      expect(plan.ringtone, isTrue);
-      expect(plan.post, !appOnScreen);
-    }
   });
 }
