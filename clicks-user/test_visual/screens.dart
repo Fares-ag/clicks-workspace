@@ -426,6 +426,18 @@ final List<ShotScreen> screens = [
     pushed: true,
     after: (tester) => _seedPackages(tester, MembershipPlansScreen),
   ),
+  // The second card after one swipe (the swipe runs the other way in Arabic).
+  ShotScreen(
+    'packages_swiped',
+    (_) => const MembershipPlansScreen(),
+    pushed: true,
+    after: (tester) async {
+      await _seedPackages(tester, MembershipPlansScreen);
+      await tester.drag(find.byType(PageView), Offset(_ar ? 300 : -300, 0));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+    },
+  ),
   ShotScreen(
     'packages_maintenance',
     (_) => const MembershipPlansScreen(),

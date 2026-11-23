@@ -606,6 +606,8 @@
     "year": "Yearly",
     "choose_plan": "Choose a package",
     "continue": "Continue",
+    "continue_with": "Continue with {plan}",
+    "swipe_position": "{current} of {total} · swipe for more",
     "recommended": "Recommended",
     "renew": "Renew",
     "renew_plan": "Renew package",

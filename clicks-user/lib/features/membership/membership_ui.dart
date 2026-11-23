@@ -60,6 +60,42 @@ String packageKindLabel(String category) {
   }
 }
 
+/// The Services screen's photo of each service, by the name the server uses.
+const Map<String, String> _servicePhotos = {
+  'Battery Change': 'assets/images/service_battery.jpg',
+  'Oil Change': 'assets/images/service_oil.jpg',
+  'Tyre Change': 'assets/images/service_tyre.jpg',
+  'Full Service': 'assets/images/service_full_service.jpg',
+  'Car Wash - Interior': 'assets/images/service_wash_interior.jpg',
+  'Car Wash - Exterior': 'assets/images/service_wash_exterior.jpg',
+  'Car Wash - Full': 'assets/images/service_wash_full.jpg',
+  'Car Wash - Full Polish': 'assets/images/service_wash_polish.jpg',
+  'Car Tinting': 'assets/images/service_tinting.jpg',
+  'Breakdown Vehicle': 'assets/images/service_breakdown.jpg',
+};
+
+/// The photo on a package's card. The server keeps no picture of a package,
+/// so the card borrows the photo of the first service the package includes,
+/// and failing that one for its kind.
+String packagePhoto(MembershipPlan plan, MembershipPlanInterval? sku) {
+  for (final row in sku?.included ?? const <MembershipIncluded>[]) {
+    for (final type in row.serviceTypes) {
+      final photo = _servicePhotos[type];
+      if (photo != null) return photo;
+    }
+  }
+  return plan.category.trim().toLowerCase() == 'wash'
+      ? 'assets/images/service_wash_full.jpg'
+      : 'assets/images/service_full_service.jpg';
+}
+
+/// Every photo a package card can show (for the test that they all exist).
+List<String> get packagePhotos => {
+      ..._servicePhotos.values,
+      'assets/images/service_wash_full.jpg',
+      'assets/images/service_full_service.jpg',
+    }.toList();
+
 bool _isWash(MembershipIncluded row) =>
     row.bucket.toLowerCase().contains('wash') ||
     (row.serviceTypes.isNotEmpty &&

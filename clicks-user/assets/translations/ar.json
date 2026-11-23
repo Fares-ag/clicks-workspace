@@ -611,6 +611,8 @@
     "year": "سنوي",
     "choose_plan": "اختر باقة",
     "continue": "متابعة",
+    "continue_with": "متابعة مع {plan}",
+    "swipe_position": "{current} من {total} · اسحب لرؤية المزيد",
     "recommended": "موصى بها",
     "renew": "تجديد",
     "renew_plan": "تجديد الباقة",
