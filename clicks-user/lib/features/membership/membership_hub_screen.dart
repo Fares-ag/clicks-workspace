@@ -213,10 +213,10 @@ class _ActiveCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The kind of package, not the plan's internal code ("WASH-WEEKLY");
+          // its name is the heading just below.
           MembershipBadge(
-            label: membership.planCode.toUpperCase().isEmpty
-                ? membership.planName.toUpperCase()
-                : membership.planCode.toUpperCase(),
+            label: packageKindLabel(membership.category).toUpperCase(),
           ),
           SizedBox(height: 12.h),
           Text(
@@ -225,7 +225,11 @@ class _ActiveCard extends StatelessWidget {
           ),
           SizedBox(height: 4.h),
           Text(
-            priceLine(membership.priceQar, membership.interval),
+            priceLine(
+              membership.priceQar,
+              membership.interval,
+              months: membership.durationMonths,
+            ),
             style: TextStyles.font14RegularGrey.copyWith(
               color: const Color(0xFF667085),
             ),

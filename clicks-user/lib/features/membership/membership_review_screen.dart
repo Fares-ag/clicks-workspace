@@ -108,7 +108,11 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
               ),
               summarySubtitle: choice.checkoutNote,
               summaryAmount: sku != null
-                  ? priceLine(sku.priceQar, widget.args.interval)
+                  ? priceLine(
+                      sku.priceQar,
+                      widget.args.interval,
+                      months: sku.durationMonths,
+                    )
                   : null,
             ),
           ),
@@ -180,8 +184,13 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
                     if (plan != null && sku != null)
                       _SummaryCard(
                         planName: plan.localizedName(arabic),
-                        price: priceLine(sku.priceQar, widget.args.interval),
+                        price: priceLine(
+                          sku.priceQar,
+                          widget.args.interval,
+                          months: sku.durationMonths,
+                        ),
                         interval: widget.args.interval,
+                        months: sku.durationMonths,
                         vehicleId: _vehicleId,
                         onVehicle: (id) => setState(() => _vehicleId = id),
                       ),
@@ -228,11 +237,15 @@ class _SummaryCard extends StatelessWidget {
     required this.interval,
     required this.vehicleId,
     required this.onVehicle,
+    this.months,
   });
 
   final String planName;
   final String price;
   final String interval;
+
+  /// The package's real length in months, for "Valid for".
+  final int? months;
   final String? vehicleId;
   final ValueChanged<String?> onVehicle;
 
@@ -317,9 +330,7 @@ class _SummaryCard extends StatelessWidget {
           SizedBox(height: 8.h),
           _MetaLine(
             label: 'membership.review_renews_label'.tr(),
-            value: interval == 'year'
-                ? 'membership.review_renews_year'.tr()
-                : 'membership.review_renews_month'.tr(),
+            value: packageLengthLabel(interval, months: months),
           ),
           SizedBox(height: 8.h),
         ],

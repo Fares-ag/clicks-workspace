@@ -9,10 +9,55 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 bool isRecommendedPlan(MembershipPlan plan) =>
     plan.code.toLowerCase() == 'plus';
 
-String priceLine(num price, String interval) {
-  return interval == 'year'
-      ? 'membership.price_year'.tr(namedArgs: {'price': '$price'})
-      : 'membership.price_month'.tr(namedArgs: {'price': '$price'});
+/// How many months a package runs. The server sends the real length with
+/// every price; without it (an older server) the interval decides.
+int packageMonths(String interval, int? months) =>
+    (months != null && months > 0) ? months : (interval == 'year' ? 12 : 1);
+
+/// The key for a count of months: Arabic words two, three to ten and eleven
+/// or more differently.
+String _monthsKey(String base, int months) {
+  if (months == 2) return '${base}_two';
+  if (months <= 10) return '${base}_few';
+  return '${base}_many';
+}
+
+/// "QAR 150 / month", "QAR 1200 / year", and for any other length
+/// "QAR 150 for 3 months". A three-month package used to read "/ month".
+String priceLine(num price, String interval, {int? months}) {
+  final length = packageMonths(interval, months);
+  if (length == 12) {
+    return 'membership.price_year'.tr(namedArgs: {'price': '$price'});
+  }
+  if (length == 1) {
+    return 'membership.price_month'.tr(namedArgs: {'price': '$price'});
+  }
+  return _monthsKey('membership.price_months', length).tr(
+    namedArgs: {'price': '$price', 'months': '$length'},
+  );
+}
+
+/// "1 month", "3 months", "12 months": how long the package is valid.
+String packageLengthLabel(String interval, {int? months}) {
+  final length = packageMonths(interval, months);
+  if (length == 12) return 'membership.review_renews_year'.tr();
+  if (length == 1) return 'membership.review_renews_month'.tr();
+  return _monthsKey('membership.review_renews_months', length).tr(
+    namedArgs: {'months': '$length'},
+  );
+}
+
+/// The kind of package, as the customer calls it: "Car wash", "Maintenance".
+/// The tag on an active package showed the plan's internal code instead.
+String packageKindLabel(String category) {
+  switch (category.trim().toLowerCase()) {
+    case 'wash':
+      return 'membership.kind_wash'.tr();
+    case 'maintenance':
+      return 'membership.kind_maintenance'.tr();
+    default:
+      return 'membership.kind_general'.tr();
+  }
 }
 
 bool _isWash(MembershipIncluded row) =>

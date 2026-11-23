@@ -340,6 +340,10 @@ class CustomerMembership {
   final String id;
   final String status;
   final String interval;
+
+  /// How many months the package runs, when the server says (3 for a
+  /// three-month package sold under the "month" interval).
+  final int? durationMonths;
   final String planCode;
   final String planName;
   final String category;
@@ -374,6 +378,7 @@ class CustomerMembership {
     required this.eligibleServiceTypes,
     required this.usage,
     this.category = 'general',
+    this.durationMonths,
     this.allowances = const [],
     this.startDate,
     this.endDate,
@@ -393,6 +398,7 @@ class CustomerMembership {
       id: (json['id'] ?? json['_id'])?.toString() ?? '',
       status: json['status']?.toString() ?? '',
       interval: json['interval']?.toString() ?? 'month',
+      durationMonths: int.tryParse('${json['durationMonths']}'),
       planCode: json['planCode']?.toString() ?? '',
       planName: json['planName']?.toString() ?? '',
       category: json['category']?.toString() ?? 'general',

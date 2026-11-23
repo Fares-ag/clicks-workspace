@@ -205,7 +205,11 @@ class _PlanCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      priceLine(sku.priceQar, interval),
+                      priceLine(
+                        sku.priceQar,
+                        interval,
+                        months: sku.durationMonths,
+                      ),
                       style: TextStyles.font14RegularGrey.copyWith(
                         color: highlighted
                             ? ColorsManager.mainColor

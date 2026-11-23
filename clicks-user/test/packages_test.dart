@@ -1,7 +1,11 @@
 // Packages: what the app reads from the server, and what it tells the
 // customer their packages do.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
+import 'package:clicks_user/features/membership/membership_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 CustomerMembership _package({
@@ -186,5 +190,83 @@ void main() {
       ],
     );
     expect(state.activeList.map((s) => s.planName), ['Weekly Wash', 'Care']);
+  });
+
+  // Phone test 22 Nov: a QAR 150 three-month package read "QAR 150 / month",
+  // and the tag on an active package showed its internal code.
+  group('a package says how long it really runs', () {
+    test('the length the server sends wins over the interval', () {
+      expect(packageMonths('month', 3), 3);
+      expect(packageMonths('month', 1), 1);
+      expect(packageMonths('year', 12), 12);
+      // An older server sends no length: the interval decides, as before.
+      expect(packageMonths('month', null), 1);
+      expect(packageMonths('year', null), 12);
+      expect(packageMonths('month', 0), 1);
+    });
+
+    // Without loaded translations .tr() returns the key, which shows which
+    // sentence is used.
+    test('one month and one year keep their lines; other lengths get their own', () {
+      expect(priceLine(100, 'month', months: 1), 'membership.price_month');
+      expect(priceLine(100, 'month'), 'membership.price_month');
+      expect(priceLine(900, 'year', months: 12), 'membership.price_year');
+      expect(priceLine(150, 'month', months: 3), 'membership.price_months_few');
+      expect(priceLine(110, 'month', months: 2), 'membership.price_months_two');
+      expect(priceLine(700, 'month', months: 11), 'membership.price_months_many');
+      expect(packageLengthLabel('month', months: 3), 'membership.review_renews_months_few');
+      expect(packageLengthLabel('month', months: 1), 'membership.review_renews_month');
+      expect(packageLengthLabel('year'), 'membership.review_renews_year');
+    });
+
+    test('a package the customer holds carries its length', () {
+      final held = CustomerMembership.fromJson(const {
+        'id': 'sub-1',
+        'status': 'active',
+        'interval': 'month',
+        'durationMonths': 3,
+        'planCode': 'WASH-WEEKLY',
+        'planName': 'Weekly Wash',
+        'category': 'wash',
+        'priceQar': 150,
+      });
+      expect(held.durationMonths, 3);
+      expect(
+        priceLine(held.priceQar, held.interval, months: held.durationMonths),
+        'membership.price_months_few',
+      );
+      // From a server that does not send it: null, so the interval decides.
+      expect(
+        CustomerMembership.fromJson(const {'interval': 'month'}).durationMonths,
+        isNull,
+      );
+    });
+
+    test('the tag names the kind of package, never the plan code', () {
+      expect(packageKindLabel('wash'), 'membership.kind_wash');
+      expect(packageKindLabel('maintenance'), 'membership.kind_maintenance');
+      expect(packageKindLabel('general'), 'membership.kind_general');
+      expect(packageKindLabel(''), 'membership.kind_general');
+    });
+
+    test('English and Arabic both have every new sentence, with its numbers', () {
+      for (final code in ['en', 'ar']) {
+        final all = jsonDecode(
+          File('assets/translations/$code.json').readAsStringSync(),
+        ) as Map<String, dynamic>;
+        final m = all['membership'] as Map<String, dynamic>;
+        for (final count in ['two', 'few', 'many']) {
+          expect(m['price_months_$count'], contains('{price}'), reason: '$code $count');
+          expect(m['review_renews_months_$count'], isNotEmpty, reason: '$code $count');
+        }
+        for (final count in ['few', 'many']) {
+          expect(m['price_months_$count'], contains('{months}'), reason: '$code $count');
+          expect(m['review_renews_months_$count'], contains('{months}'), reason: '$code $count');
+        }
+        for (final kind in ['wash', 'maintenance', 'general']) {
+          expect(m['kind_$kind'], isNotEmpty, reason: '$code $kind');
+        }
+      }
+    });
   });
 }
