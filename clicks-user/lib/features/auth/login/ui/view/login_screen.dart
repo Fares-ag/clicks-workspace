@@ -55,6 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
   final _dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
 
   late _Step _step =
@@ -65,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _phone.dispose();
     _password.dispose();
     _code.dispose();
+    _codeFocus.dispose();
     _dialCode.dispose();
     super.dispose();
   }
@@ -85,8 +87,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _onState(BuildContext context, LoginState state) {
     if (state is LoginError) {
-      // A refused code is cleared, ready for the next try.
-      if (_step == _Step.code) _code.clear();
+      // A refused code is cleared and the keyboard comes back, ready for
+      // the next try (the boxes close it when the sixth digit is typed).
+      if (_step == _Step.code) {
+        _code.clear();
+        _codeFocus.requestFocus();
+      }
       AppSnackBars.errorSnackBar(state.message);
     } else if (state is LoginCodeSent) {
       _code.clear();
@@ -258,7 +264,11 @@ class _LoginScreenState extends State<LoginScreen> {
         key: const ValueKey('login-code-boxes'),
         length: 6,
         controller: _code,
+        focusNode: _codeFocus,
         defaultPinTheme: theme,
+        // Keep the boxes, the countdown and the button clear of the
+        // keyboard: with the default the boxes sat half under it.
+        scrollPadding: EdgeInsets.only(top: 40.h, bottom: 190.h),
         showCursor: true,
         autofocus: true,
         // The keyboard offers the code from the text message.
