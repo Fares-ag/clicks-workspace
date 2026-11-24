@@ -208,6 +208,7 @@ class SettingsScreen extends StatelessWidget {
                                     .disconnect();
                                 context.read<SosCubit>().reset();
                                 context.read<SettingsCubit>().clearProfile();
+                                context.read<MembershipCubit>().reset();
                               } catch (_) {}
                             }
                             await CacheHelper.clear();

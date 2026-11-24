@@ -10,6 +10,7 @@ import 'package:clicks_user/features/activity/activity_screen.dart';
 import 'package:clicks_user/features/activity/cubit/activity_cubit.dart';
 import 'package:clicks_user/features/activity/models/activity_repos.dart';
 import 'package:clicks_user/features/home/home_screen.dart';
+import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/services/services_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/settings_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -59,6 +60,10 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             context,
             showLoading: false,
           );
+      // Packages belong to the signed-in account: load them each time the
+      // customer arrives here (app start, sign-in, another account), so the
+      // Services and Settings tabs show this customer's packages.
+      context.read<MembershipCubit>().load();
       SessionSync.instance.promptRatingFromHome();
       // The settings call at launch can fail on a weak signal; try again
       // once the customer is in, so flags and the support number are current.

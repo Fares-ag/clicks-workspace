@@ -28,7 +28,9 @@ class AppRoot extends StatelessWidget {
             providers: [
               BlocProvider(create: (context) => SettingsCubit()),
               BlocProvider(create: (context) => MyCarsCubit()),
-              BlocProvider(create: (context) => MembershipCubit()..load()),
+              // Loaded by the main screen once a customer is in (see
+              // MainScreen.initState); nothing to load while signed out.
+              BlocProvider(create: (context) => MembershipCubit()),
               BlocProvider(
                 create: (context) => SosCubit(CustomerSocketService()),
               ),

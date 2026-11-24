@@ -10,6 +10,7 @@ import '../../../../../core/theme/colors_manager.dart';
 import '../../../../../core/theme/text_styles.dart';
 import '../../../../../core/sos_services/sos_cubit.dart';
 import '../../../../../features/auth/login/ui/cubit/login_cubit.dart';
+import '../../../../../features/membership/membership_cubit.dart';
 import '../../../../../features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -126,6 +127,7 @@ class LoginScreen extends StatelessWidget {
           try {
             context.read<SettingsCubit>().clearProfile();
             context.read<SosCubit>().reset();
+            context.read<MembershipCubit>().reset();
           } catch (_) {}
 
           // Through splash, not Home: a customer who was signed out

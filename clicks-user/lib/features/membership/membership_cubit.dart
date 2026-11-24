@@ -73,10 +73,24 @@ class MembershipState {
 class MembershipCubit extends Cubit<MembershipState> {
   MembershipCubit() : super(const MembershipState());
 
+  // Raised by every load and reset. A load that was already on its way when
+  // the account changed must not put the previous customer's packages back.
+  int _generation = 0;
+
+  /// Forget the signed-in customer's packages. Called when an account signs
+  /// out or another signs in on this phone, so the next customer never sees
+  /// "My packages" or an "included" label that belongs to someone else.
+  void reset() {
+    _generation++;
+    emit(const MembershipState());
+  }
+
   Future<void> load() async {
+    final generation = ++_generation;
     emit(state.copyWith(loading: true, error: null));
     try {
       final flags = await MembershipApi.launchFlags();
+      if (generation != _generation) return;
       final enabled = flags.customerMembership || kDebugMode;
       if (!enabled) {
         emit(const MembershipState(enabled: false));
@@ -96,6 +110,7 @@ class MembershipCubit extends Cubit<MembershipState> {
           mine = await MembershipApi.mine();
         } catch (_) {}
       }
+      if (generation != _generation) return;
       final preview = plans.isEmpty;
       if (preview) {
         plans = defaultMembershipPlans;
@@ -110,6 +125,7 @@ class MembershipCubit extends Cubit<MembershipState> {
         skipcashEnabled: flags.membershipCard,
       ));
     } catch (err) {
+      if (generation != _generation) return;
       emit(MembershipState(
         enabled: true,
         interval: state.interval,
