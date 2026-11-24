@@ -1,6 +1,7 @@
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/routing/app_page_route.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
@@ -136,7 +137,9 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
       }
     } catch (err) {
       if (mounted) {
-        final msg = err.toString().replaceFirst('Exception: ', '');
+        // A dropped or slow connection gets the app's own wording, never
+        // the raw exception text.
+        final msg = bookingThrownMessage(err);
         if (msg.toUpperCase().contains('SKIPCASH')) {
           AppSnackBars.errorSnackBar('membership.skipcash_disabled'.tr());
         } else {

@@ -1,5 +1,6 @@
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
+import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
@@ -357,9 +358,9 @@ class _PackageCard extends StatelessWidget {
                                   ? 'membership.covers_emergency'.tr()
                                   : 'membership.not_covered'.tr(
                                     namedArgs: {
-                                      'types': plan.excludedServiceTypes.join(
-                                        ', ',
-                                      ),
+                                      'types': plan.excludedServiceTypes
+                                          .map(serviceTypeLabel)
+                                          .join(arabic ? '، ' : ', '),
                                     },
                                   ),
                               style: TextStyles.font14RegularGrey.copyWith(

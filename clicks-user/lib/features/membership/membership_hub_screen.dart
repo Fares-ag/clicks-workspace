@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
@@ -68,7 +69,7 @@ class _MembershipHubScreenState extends State<MembershipHubScreen> {
     } catch (err) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(content: Text(bookingThrownMessage(err))),
       );
     }
   }

@@ -356,7 +356,10 @@
     "tire_change": "Tire Change",
     "car_wash_full_polish": "Car Wash - Full Polish",
     "car_tinting": "Car Tinting",
-    "breakdown_vehicle": "Breakdown Vehicle"
+    "breakdown_vehicle": "Breakdown Vehicle",
+    "sos": "SOS",
+    "towing": "Towing",
+    "jump_start": "Jump Start"
   },
   "tracking": {
     "en_route": "Technician is on the way!",
