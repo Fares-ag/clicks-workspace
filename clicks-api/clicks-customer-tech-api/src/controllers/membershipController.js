@@ -377,19 +377,28 @@ async function checkout(req, res) {
     });
 
     const customer = await Customer.findById(customerId);
-    const created = await createCheckoutPayment(
-      {
-        amount,
-        customer,
-        job: { _id: sub._id, clientName: `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() },
-        transactionId: buildTransactionId(sub._id),
-        custom1: sub._id.toString(),
-        custom2: "membership",
-        subject: `Clicks ${plan.name_en} membership`,
-        description: `${plan.code} ${interval}`,
-      },
-      { card, fetchImpl }
-    );
+    let created;
+    try {
+      created = await createCheckoutPayment(
+        {
+          amount,
+          customer,
+          job: { _id: sub._id, clientName: `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() },
+          transactionId: buildTransactionId(sub._id),
+          custom1: sub._id.toString(),
+          custom2: "membership",
+          subject: `Clicks ${plan.name_en} membership`,
+          description: `${plan.code} ${interval}`,
+        },
+        { card, fetchImpl }
+      );
+    } catch (startErr) {
+      // No payment was started (SkipCash refused, or did not answer in time):
+      // the package row made a moment ago has nothing to wait for. Left
+      // behind, every failed try added another "awaiting payment" package.
+      await CustomerSubscription.deleteOne({ _id: sub._id, status: "pending_payment" }).catch(() => {});
+      throw startErr;
+    }
 
     if (!created.payUrl) {
       return res.status(502).json({

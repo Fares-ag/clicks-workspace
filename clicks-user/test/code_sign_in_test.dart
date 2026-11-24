@@ -157,6 +157,17 @@ void main() {
       expect(states.last, isA<LoginUsePassword>());
     });
 
+    test('an account that signs in with its password only: the password form',
+        () async {
+      _serve().answers[_send] = (403, {
+        'error': 'Sign in with your password.',
+        'code': 'USE_PASSWORD',
+      });
+      final cubit = LoginCubit();
+      final states = await _statesOf(cubit, () => cubit.sendCode('55512345'));
+      expect(states.last, isA<LoginUsePassword>());
+    });
+
     test('a server that does not know codes yet: the password form is shown',
         () async {
       _serve().answers[_send] = (404, '<pre>Cannot POST /api/customers/login/otp/send</pre>');

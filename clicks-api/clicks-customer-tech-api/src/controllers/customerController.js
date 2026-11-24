@@ -18,7 +18,7 @@ const {
 } = require("../../../clicks-shared/utils/phone");
 const { getPhonePolicy } = require("../../../clicks-shared/services/opsSettings");
 const { reserveOtpSend } = require("../../../clicks-shared/utils/otpSendGuard");
-const { getLaunchFlags } = require("../utils/featureFlags");
+const { getLaunchFlags, passwordOnlyPhones } = require("../utils/featureFlags");
 const {
   normalizeName,
   validateNames,
@@ -104,12 +104,47 @@ function publicCustomer(customer) {
   };
 }
 
-// The sender name is already "Sanad RSA"; the text said "Clicks".
-async function sendOtpSms(phone, purposeLabel, otp) {
-  await sendSMS(
-    phone,
-    `Your Sanad ${purposeLabel} code is: ${otp}. Valid for 10 minutes.`
-  );
+const ARABIC_CODE_LABEL = {
+  registration: "رمز التسجيل في سند",
+  "password reset": "رمز إعادة تعيين كلمة المرور في سند",
+  "sign-in": "رمز الدخول إلى سند",
+};
+
+/**
+ * The language to write a code's text message in: what the app says it is
+ * showing (Accept-Language, sent by app 1.3.0 and later), else the language
+ * saved on the account, else English. SMS_ARABIC=false keeps every message
+ * in English (if Arabic texts ever arrive unreadable).
+ */
+function otpLanguage(req, customer) {
+  const off = ["0", "false", "no", "off"].includes(String(process.env.SMS_ARABIC || "").toLowerCase());
+  if (off) return "en";
+  const header = String(req?.headers?.["accept-language"] || "").trim().toLowerCase();
+  if (header.startsWith("ar")) return "ar";
+  if (header.startsWith("en")) return "en";
+  return customer?.app_language === "ar" ? "ar" : "en";
+}
+
+function otpMessage(purposeLabel, otp, lang) {
+  // The sender name is already "Sanad RSA"; the text said "Clicks".
+  const english = `Your Sanad ${purposeLabel} code is: ${otp}. Valid for 10 minutes.`;
+  const label = ARABIC_CODE_LABEL[purposeLabel];
+  if (lang !== "ar" || !label) return english;
+  // The code itself stays in 0-9: it is what the customer types and what the
+  // phone's keyboard offers from the message.
+  return `${label}: ${otp}. صالح لمدة ١٠ دقائق.`;
+}
+
+async function sendOtpSms(phone, purposeLabel, otp, lang = "en") {
+  const text = otpMessage(purposeLabel, otp, lang);
+  try {
+    await sendSMS(phone, text);
+  } catch (err) {
+    if (lang !== "ar") throw err;
+    // The provider refused the Arabic text: the customer still needs a code.
+    console.error("Arabic code message refused, sending in English:", err.message);
+    await sendSMS(phone, otpMessage(purposeLabel, otp, "en"));
+  }
 }
 
 function smsFailed(res, err, source) {
@@ -335,6 +370,11 @@ const sendLoginOTP = async (req, res) => {
       return fail(res, 404, "ACCOUNT_NOT_FOUND", "There is no account for this number yet.");
     }
     const target = normalizePhoneE164(customer.phone_number);
+    // The store reviewers' account (see passwordOnlyPhones): no text is
+    // sent; the app is told to show the password form.
+    if (passwordOnlyPhones().includes(target)) {
+      return fail(res, 403, "USE_PASSWORD", "Sign in with your password.");
+    }
     const reservation = await reserveOtpSend(target, { purpose: "login", ip: req.ip });
     if (!reservation.ok) {
       return fail(res, reservation.status, reservation.code, reservation.error);
@@ -351,7 +391,7 @@ const sendLoginOTP = async (req, res) => {
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
     try {
-      await sendOtpSms(target, "sign-in", otp);
+      await sendOtpSms(target, "sign-in", otp, otpLanguage(req, customer));
     } catch (smsErr) {
       return smsFailed(res, smsErr, "sendLoginOTP");
     }
@@ -764,7 +804,7 @@ const forgotPassword = async (req, res) => {
           purpose: "password_reset",
         });
         try {
-          await sendOtpSms(target, "password reset", otp);
+          await sendOtpSms(target, "password reset", otp, otpLanguage(req, customer));
         } catch (smsErr) {
           return smsFailed(res, smsErr, "forgotPassword");
         }
@@ -913,7 +953,7 @@ const sendRegisterOTP = async (req, res) => {
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
     try {
-      await sendOtpSms(phone_number, "registration", otp);
+      await sendOtpSms(phone_number, "registration", otp, otpLanguage(req, existing));
     } catch (smsErr) {
       return smsFailed(res, smsErr, "sendRegisterOTP");
     }

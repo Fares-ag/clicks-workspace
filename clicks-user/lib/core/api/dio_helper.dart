@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../config/public_config.dart';
+import '../helper/app_language.dart';
 import '../helper/cache_helper.dart';
 import '../services/fcm_notification_service.dart';
 import 'auth_session.dart';
@@ -40,6 +41,14 @@ class DioHelper {
 
     dio.interceptors.add(
       InterceptorsWrapper(
+        // Every request says which language the app is showing, so what the
+        // server sends back to the customer's phone (the text message with a
+        // code) is written in it. Read per request: the language can change
+        // while the app is open.
+        onRequest: (options, handler) {
+          options.headers['Accept-Language'] = appIsArabic ? 'ar' : 'en';
+          handler.next(options);
+        },
         onResponse: (response, handler) async {
           final status = response.statusCode;
           final options = response.requestOptions;

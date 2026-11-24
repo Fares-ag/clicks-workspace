@@ -808,6 +808,7 @@
     "location_permission": "We couldn't get your location. Allow location access and try again.",
     "location_gps": "We couldn't get your location. Turn on GPS and try again.",
     "card_payment_start_failed": "We couldn't start the card payment. Please try again.",
+    "SKIPCASH_TIMEOUT": "The payment page is taking too long to open. Please try again.",
     "otp_send_failed": "We couldn't send the code. Please try again.",
     "otp_six_digits": "Enter the 6-digit code.",
     "otp_verify_failed": "We couldn't verify the code. Please try again.",

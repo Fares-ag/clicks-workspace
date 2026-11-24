@@ -150,7 +150,9 @@ class LoginCubit extends Cubit<LoginState> {
   /// (a plain "not found" with none of our error codes): use the password.
   static bool _codesUnavailable(Response response) {
     final code = _codeOf(response);
-    if (code == 'CODE_SIGN_IN_OFF') return true;
+    // Switched off for everyone, or this account signs in with its password
+    // only (the store reviewers' account).
+    if (code == 'CODE_SIGN_IN_OFF' || code == 'USE_PASSWORD') return true;
     return response.statusCode == 404 && code == null;
   }
 

@@ -31,6 +31,23 @@ function getLaunchFlags() {
   };
 }
 
+/**
+ * Accounts that always sign in with their password, never with a code:
+ * CUSTOMER_PASSWORD_ONLY_PHONES, full numbers separated by commas.
+ *
+ * For the account given to Apple's and Google's reviewers. They cannot
+ * receive a text message, and that account's number is the company's own
+ * support line, so a code would only reach whoever holds that phone. Asked
+ * for a code, the server answers "use the password" and the app shows the
+ * password form by itself.
+ */
+function passwordOnlyPhones() {
+  return String(process.env.CUSTOMER_PASSWORD_ONLY_PHONES || "")
+    .split(",")
+    .map((p) => p.replace(/[^+0-9]/g, ""))
+    .filter(Boolean);
+}
+
 function requirePublicSos(req, res, next) {
   const { publicSos } = getLaunchFlags();
   if (!publicSos) {
@@ -65,6 +82,7 @@ function requireCustomerMembership(req, res, next) {
 }
 
 module.exports = {
+  passwordOnlyPhones,
   getLaunchFlags,
   requirePublicSos,
   requirePublicSignup,

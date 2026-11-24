@@ -108,6 +108,59 @@ function assertSkipcashResult(json, fallback) {
   throw new SkipcashError(String(message), { details: json });
 }
 
+function waitFor(env, name, fallback) {
+  const n = Number.parseInt((env || process.env)[name], 10);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * One request to SkipCash with a time limit that covers the answer's body.
+ *
+ * There was no limit. On 24 Nov 2026 the sandbox took over 30 seconds to
+ * create a payment: the app gave up at 30, the server kept waiting, stored
+ * the link when it finally came, and every retry was then handed that same
+ * link, which SkipCash's page refused ("Payment link is no longer valid")
+ * while its status call still said payable. The customer could not pay.
+ *
+ * With a limit shorter than the app's own, the app gets a plain "try again",
+ * nothing is stored for a payment that took too long, and the retry starts a
+ * fresh one. A lookup that times out is "SkipCash unreachable", which every
+ * caller already handles.
+ *
+ *   SKIPCASH_CREATE_TIMEOUT_MS  default 20000
+ *   SKIPCASH_LOOKUP_TIMEOUT_MS  default 10000
+ *
+ * Refunds are not limited here: a refund that was cut off and then repeated
+ * is worse than one that waits.
+ */
+async function callSkipcash(doFetch, url, options, ms) {
+  const controller = new AbortController();
+  let timer;
+  const tooLong = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(
+        new SkipcashError("The payment service did not answer in time. Please try again.", {
+          status: 504,
+          code: "SKIPCASH_TIMEOUT",
+        })
+      );
+    }, ms);
+  });
+  const work = (async () => {
+    const answer = await doFetch(url, { ...options, signal: controller.signal });
+    return { response: answer, json: await readJson(answer) };
+  })();
+  // When the limit wins, the abandoned request must not become an unhandled
+  // rejection.
+  work.catch(() => {});
+  try {
+    return await Promise.race([work, tooLong]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function createPayment(input, { fetchImpl, env } = {}) {
   const cfg = requireConfig(env);
   const amount = formatAmount(input.amount);
@@ -130,16 +183,19 @@ async function createPayment(input, { fetchImpl, env } = {}) {
     tokenId: input.tokenId,
   });
   const doFetch = fetchImpl || fetch;
-  const response = await doFetch(`${cfg.baseUrl}/api/v1/payments`, {
-    method: "POST",
-    headers: {
-      Authorization: signPaymentPayload(payload, cfg.keySecret),
-      "Content-Type": "application/json",
-      Accept: "application/json",
+  const { response, json } = await callSkipcash(
+    doFetch,
+    `${cfg.baseUrl}/api/v1/payments`, {
+      method: "POST",
+      headers: {
+        Authorization: signPaymentPayload(payload, cfg.keySecret),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-  });
-  const json = await readJson(response);
+    waitFor(env, "SKIPCASH_CREATE_TIMEOUT_MS", 20000)
+  );
   if (!response.ok) {
     throw new SkipcashError(
       json.errorMessage || json.error || `SkipCash create failed (${response.status})`,
@@ -159,14 +215,17 @@ async function getPayment(paymentId, { fetchImpl, env } = {}) {
     });
   }
   const doFetch = fetchImpl || fetch;
-  const response = await doFetch(`${cfg.baseUrl}/api/v1/payments/${encodeURIComponent(id)}`, {
-    method: "GET",
-    headers: {
-      Authorization: cfg.clientId,
-      Accept: "application/json",
+  const { response, json } = await callSkipcash(
+    doFetch,
+    `${cfg.baseUrl}/api/v1/payments/${encodeURIComponent(id)}`, {
+      method: "GET",
+      headers: {
+        Authorization: cfg.clientId,
+        Accept: "application/json",
+      },
     },
-  });
-  const json = await readJson(response);
+    waitFor(env, "SKIPCASH_LOOKUP_TIMEOUT_MS", 10000)
+  );
   if (!response.ok) {
     throw new SkipcashError(
       json.errorMessage || json.error || `SkipCash lookup failed (${response.status})`,
@@ -188,11 +247,14 @@ async function getCardDetails(tokenId, { fetchImpl, env } = {}) {
   const id = String(tokenId || "").trim();
   if (!id) return null;
   const doFetch = fetchImpl || fetch;
-  const response = await doFetch(`${cfg.baseUrl}/token/cardDetails/${encodeURIComponent(id)}`, {
-    method: "GET",
-    headers: { Authorization: cfg.clientId, Accept: "application/json" },
-  });
-  const json = await readJson(response);
+  const { response, json } = await callSkipcash(
+    doFetch,
+    `${cfg.baseUrl}/token/cardDetails/${encodeURIComponent(id)}`, {
+      method: "GET",
+      headers: { Authorization: cfg.clientId, Accept: "application/json" },
+    },
+    waitFor(env, "SKIPCASH_LOOKUP_TIMEOUT_MS", 10000)
+  );
   if (!response.ok) {
     throw new SkipcashError(
       json.errorMessage || json.error || `SkipCash card lookup failed (${response.status})`,

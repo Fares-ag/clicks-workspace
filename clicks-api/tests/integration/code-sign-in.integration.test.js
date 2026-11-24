@@ -199,6 +199,42 @@ describe("Sign in with a code", () => {
   });
 });
 
+describe("An account that signs in with its password only (store reviewers)", () => {
+  afterEach(() => {
+    delete process.env.CUSTOMER_PASSWORD_ONLY_PHONES;
+  });
+
+  test("asked for a code: no text is sent, the app is told to use the password, which works", async () => {
+    const review = "+97455512020";
+    const other = "+97455512021";
+    await seedCustomer({ phone_number: review });
+    await seedCustomer({ phone_number: other, email: "other-review@test.local" });
+    process.env.CUSTOMER_PASSWORD_ONLY_PHONES = " +974 5551 2020 , +97455599999";
+
+    const res = await send("55512020");
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("USE_PASSWORD");
+    expect(sendSMS).not.toHaveBeenCalled();
+    expect(await OtpSendLog.countDocuments({})).toBe(0);
+
+    const login = await request(techApp)
+      .post("/api/customers/login")
+      .send({ phone_number: review, password: "password123" });
+    expect(login.status).toBe(200);
+    expect(login.body.token).toBeTruthy();
+
+    // Everyone else still gets their code.
+    expect((await send(other)).status).toBe(200);
+    expect(sendSMS).toHaveBeenCalledTimes(1);
+  });
+
+  test("nothing is set: every account gets a code", async () => {
+    const phone = "+97455512022";
+    await seedCustomer({ phone_number: phone });
+    expect((await send(phone)).status).toBe(200);
+  });
+});
+
 describe("Switching code sign-in off", () => {
   test("CUSTOMER_CODE_SIGN_IN=false: no code is sent, the app is told, the password still works", async () => {
     process.env.CUSTOMER_CODE_SIGN_IN = "false";
