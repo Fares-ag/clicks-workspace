@@ -4,7 +4,7 @@ import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// Shared header: Sanad RSA by Clicks lockup on the first row, optional page title below.
+/// Shared header: Sanad RSA logo on the first row, optional page title below.
 class ClicksAppHeader extends StatelessWidget implements PreferredSizeWidget {
   final String? title;
   final List<Widget>? actions;
@@ -47,7 +47,7 @@ class ClicksAppHeader extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: false,
       titleSpacing: showLeading ? 0 : 16.w,
       iconTheme: const IconThemeData(color: ColorsManager.mainColor),
-      title: const ClicksLogo(height: 28),
+      title: const ClicksLogo(height: 18),
       actions: actions == null
           ? null
           : [

@@ -4,7 +4,7 @@ import '../../../../../core/helper/extensions.dart';
 import '../../../../../core/routing/routes.dart';
 import '../../../../../core/theme/colors_manager.dart';
 import '../../../../../core/theme/text_styles.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -24,7 +24,7 @@ class WelcomeScreen extends StatelessWidget {
             Container(
               margin: EdgeInsetsDirectional.only(top: 65.h, start: 13.w),
               alignment: AlignmentDirectional.centerStart,
-              child: const ClicksLogo(height: 32, color: Colors.white),
+              child: const ClicksLogo(height: 20, color: Colors.white),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:clicks_user/core/helper/cache_helper.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
@@ -172,7 +172,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     // The logo sits exactly where, and at the size, Android's own start
-    // screen draws it (res/drawable/launch_background.xml, 134 dp, the middle
+    // screen draws it (res/drawable/launch_background.xml, 91 dp, the middle
     // of the whole screen), so the app appears to open in one piece. What
     // comes later (the spinner, the retry) is placed under it and never
     // moves it.
@@ -184,7 +184,7 @@ class _SplashScreenState extends State<SplashScreen> {
               children: [
                 Center(
                   child: Semantics(
-                    label: 'Sanad RSA by Clicks',
+                    label: 'Sanad RSA',
                     image: true,
                     child: Image.asset(
                       AssetsManager.logoImage,
@@ -207,7 +207,7 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 
-  static const double _logoHeight = 134;
+  static const double _logoHeight = 91;
 
   Widget _belowLogo() {
     return Column(
