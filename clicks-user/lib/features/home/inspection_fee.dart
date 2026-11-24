@@ -4,7 +4,7 @@
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/routing/app_page_route.dart';
 import 'package:clicks_user/features/payment_cards/saved_cards.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';

@@ -3,7 +3,7 @@ import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'dart:math' as math;
 
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';

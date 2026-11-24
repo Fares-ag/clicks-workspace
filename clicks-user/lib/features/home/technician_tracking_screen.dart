@@ -28,7 +28,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:clicks_user/core/config/app_config.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 import 'finding_technician_screen.dart';
 import 'job_in_progress_screen.dart';
@@ -1367,7 +1367,9 @@ class _TechnicianCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    '${(rating > 0 ? rating : 5.0).toStringAsFixed(1)}/5',
+                    localDigits(
+                      '${(rating > 0 ? rating : 5.0).toStringAsFixed(1)}/5',
+                    ),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,

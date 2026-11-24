@@ -5,7 +5,7 @@ import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 

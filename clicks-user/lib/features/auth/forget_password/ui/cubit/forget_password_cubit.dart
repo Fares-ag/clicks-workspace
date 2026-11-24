@@ -3,7 +3,7 @@ import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/input_formatters.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 

@@ -1,5 +1,5 @@
 import 'package:clicks_user/core/helper/app_language.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 const _englishMonths = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -21,7 +21,7 @@ String shortMonthName(int month) {
 /// "2:30 PM" / "٢:٣٠ م" in the app's language.
 String formatClock(DateTime time) {
   try {
-    return DateFormat.jm().format(time);
+    return localDigits(DateFormat.jm().format(time));
   } catch (_) {
     final h = time.hour % 12 == 0 ? 12 : time.hour % 12;
     final m = time.minute.toString().padLeft(2, '0');
@@ -33,7 +33,7 @@ String formatClock(DateTime time) {
 /// comma; printing the English order with Arabic words read as a translation
 /// rather than as Arabic.
 String formatDayLabel(DateTime time) => appIsArabic
-    ? '${time.day} ${shortMonthName(time.month)} ${time.year}'
+    ? localDigits('${time.day} ${shortMonthName(time.month)} ${time.year}')
     : '${shortMonthName(time.month)} ${time.day}, ${time.year}';
 
 /// "Nov 13, 2026 - 2:30 PM" / "13 نوفمبر 2026 - 2:30 م".
@@ -50,13 +50,13 @@ String formatWeekdayDateTime(DateTime time) {
         [time.weekday - 1];
   }
   return appIsArabic
-      ? '$weekday ${time.day} ${shortMonthName(time.month)} · ${formatClock(time)}'
+      ? '$weekday ${localDigits('${time.day}')} ${shortMonthName(time.month)} · ${formatClock(time)}'
       : '$weekday, ${shortMonthName(time.month)} ${time.day} · ${formatClock(time)}';
 }
 
 /// "Nov 15, 2:30 PM" / "15 نوفمبر، 2:30 م".
 String formatShortDateTime(DateTime time) => appIsArabic
-    ? '${time.day} ${shortMonthName(time.month)}، ${formatClock(time)}'
+    ? '${localDigits('${time.day}')} ${shortMonthName(time.month)}، ${formatClock(time)}'
     : '${shortMonthName(time.month)} ${time.day}, ${formatClock(time)}';
 
 /// "45 min", "2 h", "1 h 30 min", "1 d 2 h" — translated, never "hrs"/"min"

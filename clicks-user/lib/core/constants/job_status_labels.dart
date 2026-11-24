@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 /// KEEP IN SYNC — web canonical map in clicks-interface, clicks-business-web,
 /// clicks-finance-web (clicks-interface/src/utils/jobStatusLabels.js).

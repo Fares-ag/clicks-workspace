@@ -19,10 +19,10 @@ String localizedNotificationText(
   String pick(String key) => (data?[key]?.toString() ?? '').trim();
   if (appIsArabic) {
     final arabic = pick('${field}_ar');
-    if (arabic.isNotEmpty) return arabic;
+    if (arabic.isNotEmpty) return localDigits(arabic);
   }
   final text = pick(field);
-  return text.isNotEmpty ? text : fallback;
+  return text.isNotEmpty ? localDigits(text) : fallback;
 }
 
 /// True when a piece of content is written in Arabic: more Arabic letters
@@ -51,5 +51,56 @@ bool contentIsArabic(String content) {
 String ltrText(String text) {
   if (text.isEmpty) return text;
   // U+2066 LEFT-TO-RIGHT ISOLATE … U+2069 POP DIRECTIONAL ISOLATE
-  return '${String.fromCharCode(0x2066)}$text${String.fromCharCode(0x2069)}';
+  // The value is for display, so its digits follow the app's language too.
+  return '${String.fromCharCode(0x2066)}${localDigits(text)}${String.fromCharCode(0x2069)}';
 }
+
+const _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+final _digitRun = RegExp(r'[0-9]');
+final _latinLetter = RegExp(r'[A-Za-z]');
+final _wordWithDigit = RegExp(r'\S*[0-9]\S*');
+
+/// [text] with its digits written in the app's language: ٠١٢٣٤٥٦٧٨٩ when
+/// the app is in Arabic, unchanged otherwise. Owner's rule (2026-11-24):
+/// Arabic text uses Arabic digits, inside the app too.
+///
+/// Left as they are, because they are codes and not numbers: a word that
+/// also holds Latin letters or starts with "#" (a job reference "#288a27",
+/// a plan code, an email, a web address).
+///
+/// For display only. Never pass the result to the server, a phone dialler
+/// or a parser.
+String localDigits(String text, {bool? arabic}) {
+  if (!(arabic ?? appIsArabic) || !_digitRun.hasMatch(text)) return text;
+  String convert(String digits) => digits.replaceAllMapped(
+        _digitRun,
+        (d) => _arabicDigits[d[0]!.codeUnitAt(0) - 0x30],
+      );
+
+  // A number written in groups, or with a leading "+" (a phone number, a
+  // card number): the groups must stay in the order they are read out.
+  // Arabic digits count as right-to-left for the spaces between them, so
+  // "+974 5512 3456" came out as "+٣٤٥٦ ٥٥١٢ ٩٧٤". The whole number is kept
+  // left to right (isolate marks) with a left-to-right mark after each space.
+  final grouped = text.replaceAllMapped(_groupedNumber, (match) {
+    final groups = match[0]!.split(' ').map(convert).join(' $_lrm');
+    return '$_lri$groups$_pdi';
+  });
+
+  return grouped.replaceAllMapped(_wordWithDigit, (match) {
+    final word = match[0]!;
+    final bare = word.replaceAll(_lri, '').replaceAll(_pdi, '');
+    if (bare.startsWith('#') || _latinLetter.hasMatch(bare)) return word;
+    return convert(word);
+  });
+}
+
+final String _lri = String.fromCharCode(0x2066); // left-to-right isolate
+final String _pdi = String.fromCharCode(0x2069); // end of isolate
+final String _lrm = String.fromCharCode(0x200E); // left-to-right mark
+
+/// "+97455550001", "+974 5512 3456", "4111 1111 1111 1111": digits in
+/// groups, standing on their own (not part of a word).
+final _groupedNumber = RegExp(
+  r'(?<![^\s\u2066(])(?:\+[0-9]+(?: [0-9]+)*|[0-9]+(?: [0-9]+)+)(?![^\s\u2069)،,.؛:])',
+);

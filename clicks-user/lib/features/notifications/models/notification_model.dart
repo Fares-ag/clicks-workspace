@@ -1,6 +1,6 @@
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/app_language.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 class NotificationModel {
   final String id;

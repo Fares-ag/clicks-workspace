@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+
 /// The amount the customer will actually be charged for a job.
 ///
 /// The server sends `pricing.total` (base + repairs − membership cover) on the
@@ -38,4 +40,5 @@ bool jobIsFreeInspection(Map job) {
 }
 
 /// "150.00" — QAR amounts always carry two decimals.
-String formatQarAmount(num value) => value.toStringAsFixed(2);
+/// For display: digits follow the app's language.
+String formatQarAmount(num value) => localDigits(value.toStringAsFixed(2));

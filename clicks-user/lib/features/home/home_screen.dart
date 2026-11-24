@@ -13,7 +13,7 @@ import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -60,7 +60,7 @@ class HomeScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const ClicksLogo(height: 28),
+                          const ClicksLogo(height: 18),
                           const Spacer(),
                           HeaderIconButton(
                             icon: Icons.notifications_outlined,

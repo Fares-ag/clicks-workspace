@@ -24,6 +24,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
@@ -334,6 +335,27 @@ void main() {
         if (screen.after != null) {
           await screen.after!(tester);
           await settle(tester, rounds: 4);
+        }
+        // Arabic text uses Arabic digits: list every piece of drawn text
+        // that still shows 0-9 (typed fields are not RichText, so what the
+        // customer types is not counted).
+        if (code == 'ar') {
+          final western = <String>{};
+          for (final element in find.byType(RichText).evaluate()) {
+            final text = (element.widget as RichText).text.toPlainText();
+            if (localDigits(text, arabic: true) != text) {
+              final shown = text.replaceAll(RegExp(r'\s+'), ' ');
+              // SHOT_WHERE=1 adds the chain of widgets that drew it.
+              final where = Platform.environment['SHOT_WHERE'] == '1'
+                  ? '  <= ${element.debugGetCreatorChain(14)}'
+                  : '';
+              western.add('$shown$where');
+            }
+          }
+          if (western.isNotEmpty) {
+            // ignore: avoid_print
+            print('DIGITS ${screen.name}: ${western.join('  ||  ')}');
+          }
         }
         await shoot(tester, '${code}_${screen.name}');
       } catch (e) {

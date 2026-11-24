@@ -3,7 +3,7 @@ import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/services/service_request_api.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -164,9 +164,9 @@ class _BookingTimePickerState extends State<BookingTimePicker> {
 
   String _format(String pattern, DateTime t) {
     try {
-      return DateFormat(pattern, context.locale.toString()).format(t);
+      return localDigits(DateFormat(pattern, context.locale.toString()).format(t));
     } catch (_) {
-      return DateFormat(pattern).format(t);
+      return localDigits(DateFormat(pattern).format(t));
     }
   }
 

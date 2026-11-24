@@ -1,5 +1,5 @@
 import 'package:clicks_user/core/components/ltr.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import '../../../../../../core/components/otp_resend_row.dart';
 import '../../../../../../core/components/phone_number_field.dart';
 import '../../../../../../core/helper/input_formatters.dart';

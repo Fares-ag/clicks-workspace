@@ -8,7 +8,7 @@ import 'package:clicks_user/features/membership/membership_api.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:clicks_user/features/membership/membership_ui.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -240,7 +240,7 @@ class _ActiveCard extends StatelessWidget {
           if (vehicleBits.isNotEmpty) ...[
             SizedBox(height: 8.h),
             Text(
-              vehicleBits.join(' · '),
+              localDigits(vehicleBits.join(' · ')),
               style: TextStyles.font14RegularGrey.copyWith(
                 color: const Color(0xFF344054),
               ),
@@ -304,7 +304,7 @@ class _ActiveCard extends StatelessWidget {
   String _fmt(String? iso) {
     if (iso == null || iso.isEmpty) return '';
     try {
-      return DateFormat.yMMMd().format(DateTime.parse(iso).toLocal());
+      return localDigits(DateFormat.yMMMd().format(DateTime.parse(iso).toLocal()));
     } catch (_) {
       return iso;
     }

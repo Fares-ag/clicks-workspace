@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import '../../../../../../core/components/app_text_field.dart';
 import '../../../../../../core/components/auth/auth_screen_styles.dart';
 import '../../../../../../core/helper/password_validator.dart';

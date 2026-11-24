@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import '../../../../../core/components/app_button.dart';
 import '../../../../../core/helper/extensions.dart';
 import '../../../../../core/routing/routes.dart';

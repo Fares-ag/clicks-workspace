@@ -13,7 +13,7 @@ import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/payment_hold_screen.dart';
 import 'package:clicks_user/features/home/technician_tracking_screen.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';

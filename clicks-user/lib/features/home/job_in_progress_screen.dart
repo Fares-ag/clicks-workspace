@@ -13,7 +13,7 @@ import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/event_scope.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -881,7 +881,7 @@ class _VehicleRow extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                vehicleName,
+                localDigits(vehicleName),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -890,7 +890,7 @@ class _VehicleRow extends StatelessWidget {
               ),
             ),
             Text(
-              vehicleCode,
+              localDigits(vehicleCode),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,

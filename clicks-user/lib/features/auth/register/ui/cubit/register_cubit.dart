@@ -1,7 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import '../../../../../../core/helper/booking_errors.dart';
 import '../../../../../../core/helper/input_formatters.dart';
 import '../../../../../../core/helper/password_validator.dart';

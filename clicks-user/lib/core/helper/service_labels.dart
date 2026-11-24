@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 /// The translation key for a service type. The type arrives either as a
 /// code ("battery_change") or as the English name the booking was made with

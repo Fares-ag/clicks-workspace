@@ -1,6 +1,6 @@
 // lib/features/settings/ui/view/contact_us_success_screen.dart
 
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/components/success_screen.dart';

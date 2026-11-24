@@ -9,7 +9,7 @@ import 'package:clicks_user/core/helper/assets_manager.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -751,7 +751,7 @@ class ActivityDetailsPage extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              _vehicleDisplay,
+              localDigits(_vehicleDisplay),
               style: TextStyle(
                 fontFamily: 'HelveticaNeue',
                 fontSize: 14.sp,
@@ -763,7 +763,7 @@ class ActivityDetailsPage extends StatelessWidget {
           ),
           if (job.vehiclePlateNumber != null && job.vehiclePlateNumber!.isNotEmpty)
             Text(
-              job.vehiclePlateNumber!,
+              localDigits(job.vehiclePlateNumber!),
               style: TextStyle(
                 fontFamily: 'HelveticaNeue',
                 fontSize: 14.sp,
@@ -859,7 +859,7 @@ class _ReceiptRow extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              value,
+              localDigits(value),
               textAlign: TextAlign.end,
               style: TextStyles.font14Medium.copyWith(
                 fontWeight: FontWeight.w600,

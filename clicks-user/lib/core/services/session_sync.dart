@@ -7,7 +7,7 @@ import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:clicks_user/features/home/rating_bottom_sheet.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
 

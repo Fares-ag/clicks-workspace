@@ -23,7 +23,7 @@ import 'package:clicks_user/features/home/inspection_fee.dart';
 import 'package:clicks_user/features/home/job_cancel_api.dart';
 import 'package:clicks_user/features/home/skipcash_pay.dart';
 import 'package:clicks_user/features/home/timer_sos_screen.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/foundation.dart' show Factory, kIsWeb, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

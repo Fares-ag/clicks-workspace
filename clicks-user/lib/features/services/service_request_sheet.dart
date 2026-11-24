@@ -18,7 +18,7 @@ import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_location_sheet.dart';
 import 'package:clicks_user/features/services/service_request_api.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -730,7 +730,7 @@ class BookingPlaceCard extends StatelessWidget {
                   ),
                   if (subtitle != null)
                     Text(
-                      subtitle,
+                      localDigits(subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyles.font12RegularGrey,

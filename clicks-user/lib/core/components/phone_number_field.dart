@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:clicks_user/core/components/app_text_field.dart';
 import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/phone_number.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 /// Phone field with a country-code picker in front.

@@ -279,10 +279,11 @@ void main() {
 
     test('Arabic: day first, Arabic month, Arabic comma', () {
       Intl.defaultLocale = 'ar';
-      expect(formatDayLabel(when), '15 نوفمبر 2026');
-      expect(formatDateTimeLabel(when), startsWith('15 نوفمبر 2026 - '));
-      expect(formatWeekdayDateTime(when), startsWith('الأحد 15 نوفمبر · '));
-      expect(formatShortDateTime(when), startsWith('15 نوفمبر، '));
+      // Arabic digits since 2026-11-24 (owner's rule for Arabic text).
+      expect(formatDayLabel(when), '١٥ نوفمبر ٢٠٢٦');
+      expect(formatDateTimeLabel(when), startsWith('١٥ نوفمبر ٢٠٢٦ - '));
+      expect(formatWeekdayDateTime(when), startsWith('الأحد ١٥ نوفمبر · '));
+      expect(formatShortDateTime(when), startsWith('١٥ نوفمبر، '));
       for (final text in [
         formatDayLabel(when),
         formatDateTimeLabel(when),

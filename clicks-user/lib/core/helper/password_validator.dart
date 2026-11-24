@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 class PasswordValidator {
   static bool hasMinLength(String password) => password.length >= 8;

@@ -13,7 +13,7 @@ import 'package:clicks_user/features/membership/membership_ui.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/payment_cards/saved_cards.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';

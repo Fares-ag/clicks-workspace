@@ -15,7 +15,7 @@ import 'package:clicks_user/features/activity/widgets/contact_support_sheet.dart
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/skipcash_api.dart';
 import 'package:clicks_user/features/home/skipcash_pay.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 

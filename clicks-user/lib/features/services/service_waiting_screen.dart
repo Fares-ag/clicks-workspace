@@ -23,7 +23,7 @@ import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_request_api.dart';
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/services/session_resume.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -706,7 +706,7 @@ class _BookingDetailRow extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              value,
+              localDigits(value),
               textAlign: TextAlign.end,
               style: TextStyles.font14Medium.copyWith(
                 fontWeight: FontWeight.w600,

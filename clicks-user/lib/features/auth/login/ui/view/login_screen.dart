@@ -12,7 +12,7 @@ import '../../../../../core/sos_services/sos_cubit.dart';
 import '../../../../../features/auth/login/ui/cubit/login_cubit.dart';
 import '../../../../../features/membership/membership_cubit.dart';
 import '../../../../../features/settings/ui/cubit/settings_cubit.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -48,7 +48,7 @@ class LoginScreen extends StatelessWidget {
               children: [
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: ClicksLogo(height: 32, color: Colors.white),
+                  child: ClicksLogo(height: 20, color: Colors.white),
                 ),
                 SizedBox(height: 24.h),
                 const AuthLoginSignupTabs(loginActive: true),

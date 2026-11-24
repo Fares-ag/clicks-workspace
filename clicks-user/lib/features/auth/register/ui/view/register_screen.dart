@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import '../../../../../core/components/app_button.dart';
 import '../../../../../core/components/auth/auth_login_signup_tabs.dart';
 import '../../../../../core/components/auth/auth_screen_styles.dart';
@@ -77,7 +77,7 @@ class RegisterScreen extends StatelessWidget {
                     if (showMarketingChrome) ...[
                       Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: ClicksLogo(height: 32, color: Colors.white),
+                        child: ClicksLogo(height: 20, color: Colors.white),
                       ),
                       SizedBox(height: 24.h),
                       const AuthLoginSignupTabs(loginActive: false),

@@ -1,5 +1,5 @@
 import 'package:clicks_user/core/helper/booking_errors.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/components/clicks_app_header.dart';

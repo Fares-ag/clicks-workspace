@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import '../../../../../../core/helper/extensions.dart';
 import '../../../../../../features/auth/forget_password/ui/cubit/forget_password_cubit.dart';
 import 'package:flutter/material.dart';

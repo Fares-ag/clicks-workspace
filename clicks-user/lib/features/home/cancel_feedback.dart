@@ -3,7 +3,7 @@ import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 /// A cancel the server refused, with the reason it gave.
 ///

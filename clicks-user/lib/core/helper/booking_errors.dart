@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 
 /// Server error code → translated message (scenario 20).
 ///

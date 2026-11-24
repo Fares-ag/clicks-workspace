@@ -2,7 +2,7 @@ import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:clicks_user/features/my_cars/models/make_response_model.dart';
 import 'package:clicks_user/features/my_cars/models/model_response_model.dart';
