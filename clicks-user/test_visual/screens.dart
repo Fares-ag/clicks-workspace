@@ -503,16 +503,43 @@ final List<ShotScreen> screens = [
   ),
 
   ShotScreen('welcome', (_) => WelcomeScreen()),
+  // Sign in opens on the number: a code by text message is the first way in.
   ShotScreen(
     'login',
-    (_) => BlocProvider(create: (_) => LoginCubit(), child: LoginScreen()),
+    (_) => BlocProvider(create: (_) => LoginCubit(), child: const LoginScreen()),
   ),
-  // Sign in tapped with nothing typed: both fields show their error line.
+  // "Send code" tapped with nothing typed: the number shows its error line.
   ShotScreen(
     'login_errors',
-    (_) => BlocProvider(create: (_) => LoginCubit(), child: LoginScreen()),
+    (_) => BlocProvider(create: (_) => LoginCubit(), child: const LoginScreen()),
     after: (tester) async {
       await tester.tap(find.byType(AppButton).first);
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // The six boxes, after the code was sent.
+  ShotScreen(
+    'login_code',
+    (_) => BlocProvider<LoginCubit>(
+      create: (_) => _CodeSentLoginCubit(),
+      child: const LoginScreen(),
+    ),
+    after: (tester) async {
+      final cubit = BlocProvider.of<LoginCubit>(
+        tester.element(find.byType(LoginScreen)),
+      ) as _CodeSentLoginCubit;
+      cubit.showBoxes();
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // The fallback: number and password.
+  ShotScreen(
+    'login_password',
+    (_) => BlocProvider(create: (_) => LoginCubit(), child: const LoginScreen()),
+    after: (tester) async {
+      tester
+          .widget<InkWell>(find.byKey(const ValueKey('login-use-password')))
+          .onTap!();
       await tester.pump(const Duration(milliseconds: 300));
     },
   ),
@@ -1103,3 +1130,12 @@ final List<ShotScreen> screens = [
   ShotScreen('faqs', (_) => FaqScreen()),
   ShotScreen('my_requests', (_) => const MyRequestsScreen()),
 ];
+
+/// A sign-in cubit that can be put straight onto the code boxes.
+class _CodeSentLoginCubit extends LoginCubit {
+  void showBoxes() {
+    codePhone = '+97455123456';
+    sentCode.sent(codePhone!);
+    emit(LoginCodeSent(codePhone!, 1));
+  }
+}

@@ -18,6 +18,7 @@ const {
 } = require("../../../clicks-shared/utils/phone");
 const { getPhonePolicy } = require("../../../clicks-shared/services/opsSettings");
 const { reserveOtpSend } = require("../../../clicks-shared/utils/otpSendGuard");
+const { getLaunchFlags } = require("../utils/featureFlags");
 const {
   normalizeName,
   validateNames,
@@ -103,10 +104,11 @@ function publicCustomer(customer) {
   };
 }
 
+// The sender name is already "Sanad RSA"; the text said "Clicks".
 async function sendOtpSms(phone, purposeLabel, otp) {
   await sendSMS(
     phone,
-    `Your Clicks ${purposeLabel} code is: ${otp}. Valid for 10 minutes.`
+    `Your Sanad ${purposeLabel} code is: ${otp}. Valid for 10 minutes.`
   );
 }
 
@@ -287,6 +289,133 @@ const login = async (req, res) => {
     res.json({ token: signCustomerToken(customer), customer: publicCustomer(customer) });
   } catch (err) {
     console.error("login failed:", err.message);
+    captureHandledError(err, req);
+    fail(res, 500, "LOGIN_FAILED", "Login failed");
+  }
+};
+
+/**
+ * Sign in with a code sent by text message instead of the password.
+ *
+ * POST /api/customers/login/otp/send    { phone_number }
+ * POST /api/customers/login/otp/verify  { phone_number, otp } -> same answer as /login
+ *
+ * Owner's decision, 24 Nov 2026: the code is the first way to sign in, the
+ * password stays as the fallback (store reviewers, a text that does not
+ * arrive, app versions that only know the password).
+ *
+ * It is as strong as "Forgot password" already was: whoever can read the
+ * phone's messages can reach the account either way. The same guards apply:
+ * the country list and the per-number caps (reserveOtpSend), five wrong tries
+ * per code, ten minutes, and the code is sent to the number ON THE ACCOUNT.
+ *
+ * An unknown number is told so plainly, as sign-up already tells a known one
+ * (owner's decision, 19 Nov 2026): a customer waiting for a text that will
+ * never come is worse than what the answer gives away, and sign-up gives the
+ * same fact away. Checked before the send is reserved, so nothing counts
+ * toward the number's hourly codes. A deleted account is "not found" here:
+ * signing up again is how it is restored. An inactive account still gets
+ * the code and is refused after it, exactly like a correct password.
+ */
+function codeSignInEnabled() {
+  return getLaunchFlags().codeSignIn;
+}
+
+const sendLoginOTP = async (req, res) => {
+  try {
+    if (!codeSignInEnabled()) {
+      return fail(res, 403, "CODE_SIGN_IN_OFF", "Sign in with your password.");
+    }
+    const phone_number = str(req.body.phone_number, { maxLength: 24 });
+    if (!phone_number) {
+      return fail(res, 400, "PHONE_REQUIRED", "Phone number is required");
+    }
+    const customer = await findCustomerByPhone(Customer, phone_number, {}, "+deleted_at");
+    if (!customer || customer.deleted_at) {
+      return fail(res, 404, "ACCOUNT_NOT_FOUND", "There is no account for this number yet.");
+    }
+    const target = normalizePhoneE164(customer.phone_number);
+    const reservation = await reserveOtpSend(target, { purpose: "login", ip: req.ip });
+    if (!reservation.ok) {
+      return fail(res, reservation.status, reservation.code, reservation.error);
+    }
+    const otp = generateOtp();
+    await OTPVerification.deleteMany({
+      phone: { $in: phoneLookupValues(target) },
+      purpose: "login",
+    });
+    await OTPVerification.create({
+      phone: target,
+      otp,
+      purpose: "login",
+      expiresAt: new Date(Date.now() + OTP_TTL_MS),
+    });
+    try {
+      await sendOtpSms(target, "sign-in", otp);
+    } catch (smsErr) {
+      return smsFailed(res, smsErr, "sendLoginOTP");
+    }
+    res.json({ message: "Code sent", phone_number: maskPhone(target) });
+  } catch (err) {
+    console.error("sendLoginOTP failed:", err.message);
+    captureHandledError(err, req);
+    fail(res, 500, "OTP_SEND_FAILED", "Failed to send the code");
+  }
+};
+
+const verifyLoginOTP = async (req, res) => {
+  try {
+    if (!codeSignInEnabled()) {
+      return fail(res, 403, "CODE_SIGN_IN_OFF", "Sign in with your password.");
+    }
+    const customer = await findCustomerByPhone(
+      Customer,
+      str(req.body.phone_number, { maxLength: 24 }),
+      {},
+      "+deleted_at +status +token_version"
+    );
+    // The same answer as a wrong code: this step must not say more than the
+    // send step already did.
+    if (!customer || customer.deleted_at) {
+      return fail(res, 400, "OTP_INVALID", "Invalid or expired code");
+    }
+    const target = normalizePhoneE164(customer.phone_number);
+    const result = await findAndVerifyOtp(OTPVerification, {
+      phones: phoneLookupValues(target),
+      otp: req.body.otp,
+      purpose: "login",
+    });
+    if (!result.ok) {
+      return fail(
+        res,
+        result.status,
+        result.status === 429 ? "OTP_TOO_MANY_ATTEMPTS" : "OTP_INVALID",
+        result.error
+      );
+    }
+    // One use: the code is gone whatever happens next.
+    await OTPVerification.deleteMany({
+      phone: { $in: phoneLookupValues(target) },
+      purpose: "login",
+    });
+    if (customer.status !== "Active") {
+      return fail(res, 403, "ACCOUNT_INACTIVE", "Account is not active");
+    }
+    if (!process.env.JWT_SECRET) {
+      return fail(res, 503, "AUTH_NOT_CONFIGURED", "Auth not configured");
+    }
+    // An account staff made, reached by its owner for the first time: the
+    // code proved the phone, so this is them taking it over. It keeps the
+    // name and cars staff entered; the password nobody knows stays until
+    // they set one with "Forgot password".
+    if (isUnclaimedStaffAccount(customer)) {
+      customer.claimed_at = new Date();
+      await customer.save();
+      await markOnboardingSignedIn(customer, { via: "code-sign-in" });
+    }
+    res.json({ token: signCustomerToken(customer), customer: publicCustomer(customer) });
+  } catch (err) {
+    console.error("verifyLoginOTP failed:", err.message);
     captureHandledError(err, req);
     fail(res, 500, "LOGIN_FAILED", "Login failed");
   }
@@ -882,6 +1011,8 @@ module.exports = {
   resetPassword,
   sendRegisterOTP,
   verifyRegisterOTP,
+  sendLoginOTP,
+  verifyLoginOTP,
   saveFcmToken,
   logout,
   logoutAll,

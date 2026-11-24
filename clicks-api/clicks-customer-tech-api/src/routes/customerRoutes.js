@@ -9,6 +9,9 @@ const { captureHandledError } = require("../../../clicks-shared/middleware/sentr
 
 router.post("/register", authLimiter, requirePublicSignup, customerController.register);
 router.post("/login", authLimiter, customerController.login);
+// Sign in with a code by text message (the password above stays as fallback).
+router.post("/login/otp/send", otpLimiter, customerController.sendLoginOTP);
+router.post("/login/otp/verify", otpLimiter, customerController.verifyLoginOTP);
 router.post("/token/refresh", refreshLimiter, customerController.refreshToken);
 router.post("/forgot-password", authLimiter, customerController.forgotPassword);
 router.post("/verify-reset-otp", otpLimiter, customerController.verifyResetOTP);

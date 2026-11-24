@@ -22,7 +22,9 @@ async function markOnboardingSignedIn(customer, { via = "sign-up" } = {}) {
       text:
         via === "password-reset"
           ? "Customer set a password with Forgot password and can now sign in."
-          : "Customer signed up in the app and took over this account.",
+          : via === "code-sign-in"
+            ? "Customer signed in with a code by text message and took over this account."
+            : "Customer signed up in the app and took over this account.",
       at: now,
     });
     await record.save();

@@ -142,6 +142,12 @@
     "password_reset_success": "Password reset successfully",
     "seconds_remaining": "{seconds} seconds remaining",
     "code_sent_again": "We sent you a new code.",
+    "send_code": "Send code",
+    "use_password": "Use password instead",
+    "use_code": "Sign in with a code instead",
+    "change_number": "Change number",
+    "code_hint": "We'll text you a code to sign in.",
+    "code_unavailable": "Codes are not available right now. Sign in with your password.",
     "password_rules": "*Minimum 8 characters.\n*At least one uppercase letter.\n*At least one lowercase letter.\n*At least one number.\n*At least one special character (!@#$%^&*)."
   },
   "home": {
@@ -838,6 +844,8 @@
     "OTP_INVALID": "Invalid or expired code.",
     "OTP_TOO_MANY_ATTEMPTS": "Too many incorrect attempts. Request a new code.",
     "OTP_SEND_LIMIT": "Too many codes requested for this number. Please try again later.",
+    "ACCOUNT_NOT_FOUND": "There's no account for this number yet. Tap Signup to create one.",
+    "CODE_SIGN_IN_OFF": "Codes are not available right now. Sign in with your password.",
     "PHONE_COUNTRY_NOT_SUPPORTED": "Phone numbers from this country are not supported yet.",
     "SMS_SEND_FAILED": "We couldn't send the code right now. Please try again or call us.",
     "RATE_LIMITED": "Too many attempts. Please wait a few minutes and try again.",

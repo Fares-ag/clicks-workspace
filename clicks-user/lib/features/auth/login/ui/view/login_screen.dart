@@ -3,8 +3,11 @@ import '../../../../../core/components/app_text_field.dart';
 import '../../../../../core/components/auth/auth_login_signup_tabs.dart';
 import '../../../../../core/components/auth/auth_screen_styles.dart';
 import '../../../../../core/components/clicks_logo.dart';
+import '../../../../../core/components/ltr.dart';
+import '../../../../../core/components/otp_resend_row.dart';
 import '../../../../../core/helper/app_snack_bars.dart';
 import '../../../../../core/helper/extensions.dart';
+import '../../../../../core/helper/input_formatters.dart';
 import '../../../../../core/routing/routes.dart';
 import '../../../../../core/theme/colors_manager.dart';
 import '../../../../../core/theme/text_styles.dart';
@@ -16,17 +19,98 @@ import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:pinput/pinput.dart';
 
 import '../../../../../core/components/phone_number_field.dart';
 import '../../../../../core/config/public_config.dart';
 
-class LoginScreen extends StatelessWidget {
-  LoginScreen({super.key});
-  final GlobalKey<FormState> _globalKey = GlobalKey<FormState>();
+/// What the sign-in screen is showing.
+enum _Step {
+  /// The phone number, and "Send code".
+  number,
 
-  final phoneController = TextEditingController();
-  final passController = TextEditingController();
-  final dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
+  /// The six boxes for the code that was sent.
+  code,
+
+  /// Phone number and password (the fallback).
+  password,
+}
+
+/// Sign in.
+///
+/// A code by text message is the first way in (owner's decision,
+/// 24 Nov 2026): the number, then the code. The password stays one tap away
+/// ("Use password instead") for a text that does not arrive and for store
+/// reviewers, and it is what the screen opens on when the server has codes
+/// switched off.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _phone = TextEditingController();
+  final _password = TextEditingController();
+  final _code = TextEditingController();
+  final _dialCode = ValueNotifier<String>(PublicConfig.defaultDialCode);
+
+  late _Step _step =
+      PublicConfig.codeSignIn ? _Step.number : _Step.password;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    _password.dispose();
+    _code.dispose();
+    _dialCode.dispose();
+    super.dispose();
+  }
+
+  void _show(_Step step) {
+    if (_step == step) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _step = step);
+  }
+
+  Future<bool> _sendCode({bool force = false}) {
+    return context.read<LoginCubit>().sendCode(
+          _phone.text,
+          dialCode: _dialCode.value,
+          force: force,
+        );
+  }
+
+  void _onState(BuildContext context, LoginState state) {
+    if (state is LoginError) {
+      // A refused code is cleared, ready for the next try.
+      if (_step == _Step.code) _code.clear();
+      AppSnackBars.errorSnackBar(state.message);
+    } else if (state is LoginCodeSent) {
+      _code.clear();
+      _show(_Step.code);
+    } else if (state is LoginUsePassword) {
+      AppSnackBars.errorSnackBar('auth.code_unavailable'.tr());
+      _show(_Step.password);
+    } else if (state is LoginSuccess) {
+      AppSnackBars.successSnackBar('auth.login_success'.tr());
+
+      // Start this account clean. A sign-out forced by an expired or
+      // blocked session only cleared the token, so the next account to
+      // log in on the phone saw the previous one's name, phone and email.
+      try {
+        context.read<SettingsCubit>().clearProfile();
+        context.read<SosCubit>().reset();
+        context.read<MembershipCubit>().reset();
+      } catch (_) {}
+
+      // Through splash, not Home: a customer who was signed out
+      // mid-job is resumed onto that job (scenario 12).
+      context.offAllNamed(Routes.splash);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,140 +124,286 @@ class LoginScreen extends StatelessWidget {
         child: DecoratedBox(
           decoration: authScrim(textAtTop: false),
           child: SingleChildScrollView(
-          padding: EdgeInsets.all(16),
-          child: SizedBox(
-            height: MediaQuery.sizeOf(context).height - 32,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ClicksLogo(height: 20, color: Colors.white),
-                ),
-                SizedBox(height: 24.h),
-                const AuthLoginSignupTabs(loginActive: true),
-                SizedBox(height: 24.h),
-                _buildFormSignIn(),
-                SizedBox(height: 24.h),
-                _buildSignInButton(),
-                SizedBox(height: 55.h),
-              ],
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height - 32,
+              child: BlocConsumer<LoginCubit, LoginState>(
+                listener: _onState,
+                builder: (context, state) {
+                  final loading = state is LoginLoading;
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const ClicksLogo(height: 20, color: Colors.white),
+                      SizedBox(height: 24.h),
+                      ...switch (_step) {
+                        _Step.number => _numberStep(loading),
+                        _Step.code => _codeStep(loading),
+                        _Step.password => _passwordStep(loading),
+                      },
+                      SizedBox(height: 55.h),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFormSignIn() {
+  // ─── The number, then "Send code" ───
+
+  List<Widget> _numberStep(bool loading) {
+    return [
+      const AuthLoginSignupTabs(loginActive: true),
+      SizedBox(height: 24.h),
+      Form(key: _formKey, child: _phoneField()),
+      SizedBox(height: 10.h),
+      Text('auth.code_hint'.tr(), style: authHeroSubtitleStyle()),
+      SizedBox(height: 24.h),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _primaryButton(
+            key: const ValueKey('login-send-code'),
+            label: 'auth.send_code'.tr(),
+            loading: loading,
+            onPressed: () {
+              if (_formKey.currentState?.validate() ?? false) _sendCode();
+            },
+          ),
+          _link(
+            key: const ValueKey('login-use-password'),
+            label: 'auth.use_password'.tr(),
+            onTap: () => _show(_Step.password),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  // ─── The six boxes ───
+
+  List<Widget> _codeStep(bool loading) {
+    final cubit = context.read<LoginCubit>();
+    return [
+      Text('auth.enter_otp'.tr(), style: authHeroTitleStyle()),
+      SizedBox(height: 8.h),
+      Text('auth.otp_sent_to'.tr(), style: authHeroSubtitleStyle()),
+      SizedBox(height: 4.h),
+      // The full number with its country code, always left to right.
+      Ltr(
+        child: Text(
+          localDigits(cubit.codePhone ?? ''),
+          style: authHeroBodyStyle(),
+        ),
+      ),
+      SizedBox(height: 24.h),
+      _codeBoxes(),
+      SizedBox(height: 8.h),
+      OtpResendRow(
+        // A new row (and a new countdown) for every code that is sent.
+        key: ValueKey('login-resend-${cubit.sentCode.sentAt}'),
+        onDark: true,
+        // Coming back to these boxes continues the wait, not restarts it.
+        startAt: cubit.sentCode.secondsLeftOf(60),
+        onResend: () => _sendCode(force: true),
+      ),
+      SizedBox(height: 24.h),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _primaryButton(
+            key: const ValueKey('login-verify-code'),
+            label: 'auth.sign_in'.tr(),
+            loading: loading,
+            onPressed: () => cubit.verifyCode(_code.text),
+          ),
+          _link(
+            key: const ValueKey('login-change-number'),
+            label: 'auth.change_number'.tr(),
+            onTap: () => _show(_Step.number),
+          ),
+        ],
+      ),
+      SizedBox(height: 18.h),
+      _link(
+        key: const ValueKey('login-use-password'),
+        label: 'auth.use_password'.tr(),
+        onTap: () => _show(_Step.password),
+      ),
+    ];
+  }
+
+  Widget _codeBoxes() {
+    final theme = PinTheme(
+      width: 50.w,
+      height: 54.h,
+      textStyle: const TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.white, width: 1),
+        borderRadius: BorderRadius.circular(8.r),
+      ),
+    );
+    // A code is read left to right in every language.
+    return Ltr(
+      child: Pinput(
+        key: const ValueKey('login-code-boxes'),
+        length: 6,
+        controller: _code,
+        defaultPinTheme: theme,
+        showCursor: true,
+        autofocus: true,
+        // The keyboard offers the code from the text message.
+        autofillHints: const [AutofillHints.oneTimeCode],
+        // Arabic-keyboard digits become 0-9, which is what the server checks.
+        inputFormatters: const [AsciiDigitsFormatter()],
+        // The sixth digit signs in: no extra tap.
+        onCompleted: (pin) => context.read<LoginCubit>().verifyCode(pin),
+      ),
+    );
+  }
+
+  // ─── Phone number and password (the fallback) ───
+
+  List<Widget> _passwordStep(bool loading) {
     final hint = TextStyles.font16RegularBlack.copyWith(
       color: Colors.black26,
       fontWeight: FontWeight.normal,
     );
     final fieldBorder = authFieldBorder();
-
-    return Form(
-      key: _globalKey,
-      child: Column(
-        spacing: 14.h,
-        children: [
-          PhoneNumberField(
-            controller: phoneController,
-            dialCode: dialCode,
-            hintStyle: TextStyles.font16RegularBlack.copyWith(
-              color: Colors.black26,
-              fontWeight: FontWeight.normal,
+    return [
+      const AuthLoginSignupTabs(loginActive: true),
+      SizedBox(height: 24.h),
+      Form(
+        key: _formKey,
+        child: Column(
+          spacing: 14.h,
+          children: [
+            _phoneField(),
+            AppTextFormField(
+              controller: _password,
+              hintText: 'auth.password'.tr(),
+              hintStyle: hint,
+              errorStyle: authFieldErrorStyle(),
+              type: AppTextFieldType.password,
+              backgroundColor: Colors.white,
+              enabledBorder: fieldBorder,
+              focusedBorder: fieldBorder,
+              isObscureText: true,
+              isDefaultValidation: false,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'auth.please_enter_password'.tr();
+                }
+                return null;
+              },
             ),
-            backgroundColor: Colors.white,
-            enabledBorder: fieldBorder,
-            focusedBorder: fieldBorder,
-            errorStyle: authFieldErrorStyle(),
-          ),
-          AppTextFormField(
-            controller: passController,
-            hintText: 'auth.password'.tr(),
-            hintStyle: hint,
-            errorStyle: authFieldErrorStyle(),
-            type: AppTextFieldType.password,
-            backgroundColor: Colors.white,
-            enabledBorder: fieldBorder,
-            focusedBorder: fieldBorder,
-            isObscureText: true,
-            isDefaultValidation: false,
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'auth.please_enter_password'.tr();
+          ],
+        ),
+      ),
+      SizedBox(height: 24.h),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _primaryButton(
+            key: const ValueKey('login-sign-in'),
+            label: 'auth.sign_in'.tr(),
+            loading: loading,
+            onPressed: () {
+              if (_formKey.currentState?.validate() ?? false) {
+                context.read<LoginCubit>().login(
+                      _phone.text,
+                      _password.text,
+                      dialCode: _dialCode.value,
+                    );
               }
-              return null;
             },
+          ),
+          _link(
+            label: 'auth.forgot_password'.tr(),
+            onTap: () => context.toNamed(Routes.forgetPassword),
           ),
         ],
       ),
+      if (PublicConfig.codeSignIn) ...[
+        SizedBox(height: 18.h),
+        _link(
+          key: const ValueKey('login-use-code'),
+          label: 'auth.use_code'.tr(),
+          onTap: () => _show(_Step.number),
+        ),
+      ],
+    ];
+  }
+
+  // ─── Shared pieces ───
+
+  Widget _phoneField() {
+    final fieldBorder = authFieldBorder();
+    return PhoneNumberField(
+      controller: _phone,
+      dialCode: _dialCode,
+      hintStyle: TextStyles.font16RegularBlack.copyWith(
+        color: Colors.black26,
+        fontWeight: FontWeight.normal,
+      ),
+      backgroundColor: Colors.white,
+      enabledBorder: fieldBorder,
+      focusedBorder: fieldBorder,
+      errorStyle: authFieldErrorStyle(),
     );
   }
 
-  Widget _buildSignInButton() {
-    return BlocConsumer<LoginCubit, LoginState>(
-      listener: (context, state) {
-        if (state is LoginError) {
-          AppSnackBars.errorSnackBar(state.message);
-        } else if (state is LoginSuccess) {
-          AppSnackBars.successSnackBar('auth.login_success'.tr());
+  Widget _primaryButton({
+    required String label,
+    required bool loading,
+    required VoidCallback onPressed,
+    Key? key,
+  }) {
+    return AppButton(
+      key: key,
+      isLoading: loading,
+      onPressed: onPressed,
+      label: label,
+      margin: 0,
+      bgColor: ColorsManager.mainColor,
+      width: 110.w,
+      height: 44.h,
+      radius: 12.r,
+      textColor: Colors.white,
+      fontSize: 14.sp,
+      fontWeight: FontWeight.bold,
+    );
+  }
 
-          // Start this account clean. A sign-out forced by an expired or
-          // blocked session only cleared the token, so the next account to
-          // log in on the phone saw the previous one's name, phone and email.
-          try {
-            context.read<SettingsCubit>().clearProfile();
-            context.read<SosCubit>().reset();
-            context.read<MembershipCubit>().reset();
-          } catch (_) {}
-
-          // Through splash, not Home: a customer who was signed out
-          // mid-job is resumed onto that job (scenario 12).
-          context.offAllNamed(Routes.splash);
-        }
-      },
-      builder: (context, state) {
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            AppButton(
-              isLoading: state is LoginLoading,
-              onPressed: () {
-                if (_globalKey.currentState?.validate() ?? false) {
-                  context.read<LoginCubit>().login(
-                    phoneController.text,
-                    passController.text,
-                    dialCode: dialCode.value,
-                  );
-                }
-              },
-              label: 'auth.sign_in'.tr(),
-              margin: 0,
-              bgColor: ColorsManager.mainColor,
-              width: 100.w,
-              height: 44.h,
-              radius: 12.r,
-              textColor: Colors.white,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.bold,
-            ),
-            InkWell(
-              onTap: () => context.toNamed(Routes.forgetPassword),
-              child: Text(
-                'auth.forgot_password'.tr(),
-                style: TextStyles.font16RegularBlack.copyWith(
-                  color: Colors.white,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+  Widget _link({
+    required String label,
+    required VoidCallback onTap,
+    Key? key,
+  }) {
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      child: Padding(
+        // A comfortable target for a thumb.
+        padding: EdgeInsets.symmetric(vertical: 8.h),
+        child: Text(
+          label,
+          style: TextStyles.font16RegularBlack.copyWith(
+            color: Colors.white,
+            fontSize: 14.sp,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
     );
   }
 }

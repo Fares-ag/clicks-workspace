@@ -24,6 +24,10 @@ function getLaunchFlags() {
     membershipCard: gateway.enabled && customerMembership,
     // Customers can keep a card on SkipCash's page and pay with it next time.
     savedCards: gateway.savedCards,
+    // Sign in with a code by text message. On unless switched off
+    // (CUSTOMER_CODE_SIGN_IN=false), e.g. while the text provider is down:
+    // the app then asks for the password first again.
+    codeSignIn: flag("CUSTOMER_CODE_SIGN_IN", true),
   };
 }
 

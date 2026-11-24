@@ -57,6 +57,11 @@ class PublicConfig {
   /// next time. Off until the server says it is on.
   static bool savedCards = false;
 
+  /// Whether sign-in starts with a code by text message. On unless the
+  /// server says it is off (the text provider is down, say): the sign-in
+  /// screen then opens on the password.
+  static bool codeSignIn = true;
+
   /// Services that are booked for a chosen time only, until the server says
   /// otherwise (Admin > App Settings). Same defaults as the server.
   static const Set<String> _scheduleOnlyByDefault = {
@@ -232,6 +237,7 @@ class PublicConfig {
         cardPayments = flags['skipcash'] as bool;
       }
       savedCards = flags is Map && flags['saved_cards'] == true;
+      codeSignIn = !(flags is Map && flags['code_sign_in'] == false);
       loaded = true;
       return true;
     } catch (_) {

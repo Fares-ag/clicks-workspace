@@ -5,6 +5,9 @@ class EndPoints {
 
   //! Auth End Points
   static const String login = "/api/customers/login";
+  // Sign in with a code by text message.
+  static const String loginCodeSend = "/api/customers/login/otp/send";
+  static const String loginCodeVerify = "/api/customers/login/otp/verify";
   static const String register = "/api/customers/register";
   static const String getProfile = "/api/customers/profile";
   static const String getMakes = "/api/vehicles/makes";
