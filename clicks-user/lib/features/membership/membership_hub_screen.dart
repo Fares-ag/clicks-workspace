@@ -220,7 +220,9 @@ class _ActiveCard extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Text(
-            membership.planName,
+            membership.localizedName(
+              Localizations.localeOf(context).languageCode == 'ar',
+            ),
             style: TextStyles.font20Bold.copyWith(fontSize: 24.sp),
           ),
           SizedBox(height: 4.h),

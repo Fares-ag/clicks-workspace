@@ -43,6 +43,8 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
     },
     planCode: { type: String, default: "", trim: true },
     planName: { type: String, default: "", trim: true },
+    /** The plan's Arabic name when it was bought ("" = show planName). */
+    planNameAr: { type: String, default: "", trim: true },
     /** The plan's category when it was bought (see SubscriptionPlan.category). */
     category: { type: String, default: "general", trim: true, lowercase: true },
     interval: { type: String, enum: ["month", "year"], required: true },

@@ -259,15 +259,15 @@ class _ServiceCard extends StatelessWidget {
     required this.onTap,
   });
 
-  String? get _coverLabel => switch (cover.kind) {
+  String? _coverLabel(bool arabic) => switch (cover.kind) {
         MembershipCoverKind.none => null,
         MembershipCoverKind.included => 'membership.pill_included'.tr(
-            namedArgs: {'plan': cover.planName},
+            namedArgs: {'plan': cover.localizedPlanName(arabic)},
           ),
         MembershipCoverKind.discounted => 'membership.pill_discount'.tr(
             namedArgs: {
               'percent': '${cover.discountPercent}',
-              'plan': cover.planName,
+              'plan': cover.localizedPlanName(arabic),
             },
           ),
       };
@@ -276,7 +276,11 @@ class _ServiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = service.titleKey.tr();
     final description = service.descriptionKey.tr();
-    final coverLabel = _coverLabel;
+    // Localizations, not context.locale: this card is also built in tests
+    // that have no EasyLocalization above it.
+    final coverLabel = _coverLabel(
+      Localizations.localeOf(context).languageCode == 'ar',
+    );
 
     return Semantics(
       button: true,

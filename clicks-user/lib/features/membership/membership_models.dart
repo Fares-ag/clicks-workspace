@@ -346,6 +346,9 @@ class CustomerMembership {
   final int? durationMonths;
   final String planCode;
   final String planName;
+
+  /// The package's Arabic name ("" when the server did not send one).
+  final String planNameAr;
   final String category;
   final num priceQar;
   final num discountPercent;
@@ -377,6 +380,7 @@ class CustomerMembership {
     required this.included,
     required this.eligibleServiceTypes,
     required this.usage,
+    this.planNameAr = '',
     this.category = 'general',
     this.durationMonths,
     this.allowances = const [],
@@ -401,6 +405,7 @@ class CustomerMembership {
       durationMonths: int.tryParse('${json['durationMonths']}'),
       planCode: json['planCode']?.toString() ?? '',
       planName: json['planName']?.toString() ?? '',
+      planNameAr: json['planNameAr']?.toString() ?? '',
       category: json['category']?.toString() ?? 'general',
       allowances: allowances is List
           ? allowances
@@ -441,6 +446,10 @@ class CustomerMembership {
 
   bool get isActive => status == 'active';
   bool get isExpired => status == 'expired';
+
+  /// The package's name in the app's language.
+  String localizedName(bool arabic) =>
+      arabic && planNameAr.trim().isNotEmpty ? planNameAr : planName;
 }
 
 enum MembershipCoverKind { none, included, discounted }
@@ -448,13 +457,19 @@ enum MembershipCoverKind { none, included, discounted }
 class MembershipCover {
   final MembershipCoverKind kind;
   final String planName;
+  final String planNameAr;
   final num discountPercent;
 
   const MembershipCover({
     required this.kind,
     this.planName = '',
+    this.planNameAr = '',
     this.discountPercent = 0,
   });
+
+  /// The covering package's name in the app's language.
+  String localizedPlanName(bool arabic) =>
+      arabic && planNameAr.trim().isNotEmpty ? planNameAr : planName;
 
   static const none = MembershipCover(kind: MembershipCoverKind.none);
 }
@@ -485,6 +500,7 @@ MembershipCover coverForService({
       return MembershipCover(
         kind: MembershipCoverKind.included,
         planName: sub.planName,
+        planNameAr: sub.planNameAr,
       );
     }
     if (sub.discountPercent > 0 &&
@@ -493,6 +509,7 @@ MembershipCover coverForService({
       discounted = MembershipCover(
         kind: MembershipCoverKind.discounted,
         planName: sub.planName,
+        planNameAr: sub.planNameAr,
         discountPercent: sub.discountPercent,
       );
     }

@@ -100,7 +100,11 @@ class SettingsScreen extends StatelessWidget {
                               subtitle: switch (membership.activeList.length) {
                                 0 => 'membership.status_none'.tr(),
                                 1 => 'membership.status_active'.tr(namedArgs: {
-                                    'plan': membership.active!.planName,
+                                    'plan': membership.active!.localizedName(
+                                      Localizations.localeOf(context)
+                                              .languageCode ==
+                                          'ar',
+                                    ),
                                   }),
                                 final count => 'membership.status_count'
                                     .tr(namedArgs: {'count': '$count'}),

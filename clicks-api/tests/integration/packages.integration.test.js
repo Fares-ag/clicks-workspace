@@ -215,6 +215,23 @@ describe("A range of packages", () => {
     expect(String(washCover.subscription._id)).not.toBe(String(oilCover.subscription._id));
   });
 
+  test("a held package carries its Arabic name for the app", async () => {
+    const customer = await seedCustomer();
+    const vehicle = await seedCustomerVehicle(customer);
+    const wash = await createPlan(WASH);
+    expect((await grant(vehicle, wash)).status).toBe(201);
+
+    const mine = await request(techApp)
+      .get("/api/membership/me")
+      .set(bearer(customerToken(customer._id)));
+    expect(mine.status).toBe(200);
+    expect(mine.body.subscriptions).toHaveLength(1);
+    expect(mine.body.subscriptions[0]).toMatchObject({
+      planName: WASH.name_en,
+      planNameAr: WASH.name_ar,
+    });
+  });
+
   test("another car needs its own package", async () => {
     const { customer, vehicle } = await memberOf(WASH);
     const second = await seedCustomerVehicle(customer);
