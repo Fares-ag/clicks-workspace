@@ -64,6 +64,7 @@ async function buildPublicConfig() {
       customer_membership: flags.customerMembership,
       skipcash: flags.skipcash,
       membership_card: flags.membershipCard,
+      membership_auto_renew: flags.membershipAutoRenew,
       saved_cards: flags.savedCards,
       code_sign_in: flags.codeSignIn,
     },

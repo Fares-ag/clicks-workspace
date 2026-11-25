@@ -156,6 +156,15 @@ function serializeSubscription(sub) {
     endDate: o.endDate,
     source: o.source,
     cancel_at_period_end: Boolean(o.cancel_at_period_end),
+    // True while the card will be charged again when this period ends: the
+    // package was opened as a recurring plan and nobody has stopped it. The
+    // app shows "Renews" for these and "Valid until" for the rest (bought
+    // before renewal existed, or given by staff).
+    auto_renew:
+      status === "active" &&
+      !o.cancel_at_period_end &&
+      Boolean(String(o.skipcash?.recurring_subscription_id || "").trim()) &&
+      !o.skipcash?.recurring_cancelled_at,
     cancel_requested_at: o.cancel_requested_at || null,
     cancelled_at: o.cancelled_at || null,
     skipcash: o.skipcash || {},

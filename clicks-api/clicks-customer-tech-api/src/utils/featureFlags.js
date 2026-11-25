@@ -22,6 +22,10 @@ function getLaunchFlags() {
     skipcash: gateway.jobPayments,
     // Card payment for PACKAGES: the gateway is on and packages are sold.
     membershipCard: gateway.enabled && customerMembership,
+    // A package bought by card renews by itself: SkipCash charges the card
+    // again each period until the customer cancels. The app says so before
+    // the customer pays. Off with SKIPCASH_MEMBERSHIP_RECURRING=false.
+    membershipAutoRenew: gateway.membershipRecurring && customerMembership,
     // Customers can keep a card on SkipCash's page and pay with it next time.
     savedCards: gateway.savedCards,
     // Sign in with a code by text message. On unless switched off
