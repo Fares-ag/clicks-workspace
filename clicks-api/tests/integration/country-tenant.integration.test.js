@@ -183,6 +183,25 @@ describe("Phase 1: the Qatar row", () => {
     expect(again.flags).toMatchObject({ publicSos: true, jobCardPay: true });
   });
 
+  test("two servers starting together make one Qatar row, with or without the unique index", async () => {
+    // Production does not build indexes at start-up: take the index away.
+    await Country.collection.dropIndexes();
+    const flags = registry.countryFlagsFromLaunchFlags({ publicSos: true });
+    await Promise.all([
+      registry.seedQatarCountry(),
+      registry.seedQatarCountry({ flags }),
+      registry.seedQatarCountry(),
+      registry.seedQatarCountry({ flags }),
+    ]);
+    const rows = await Country.find({ code: "QA" }).lean();
+    expect(rows).toHaveLength(1);
+    expect(String(rows[0]._id)).toBe(String(registry.countryId("QA")));
+    // The same code always gives the same id; another code, another id.
+    expect(String(registry.countryId("qa"))).toBe(String(registry.countryId("QA")));
+    expect(String(registry.countryId("EG"))).not.toBe(String(registry.countryId("QA")));
+    await Country.syncIndexes();
+  });
+
   test("Qatar answers even before its row exists", async () => {
     expect(await Country.countDocuments({})).toBe(0);
     const qatar = await registry.getCountry("QA");

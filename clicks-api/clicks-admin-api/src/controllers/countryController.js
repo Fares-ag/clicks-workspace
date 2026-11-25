@@ -12,6 +12,7 @@ const {
   clearCountryCache,
   normalizeCode,
   cardGatewayAllowed,
+  countryId,
   FLAG_KEYS,
 } = require("../../../clicks-shared/services/countryRegistry");
 const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
@@ -179,6 +180,8 @@ async function create(req, res) {
 
     const flags = Object.fromEntries(FLAG_KEYS.map((k) => [k, read.fields.flags?.[k] === true]));
     const country = await Country.create({
+      // One row per code, even where the unique index has not been built.
+      _id: countryId(code),
       ...read.fields,
       code,
       // A new market is made closed. Opening it is a separate, deliberate step.

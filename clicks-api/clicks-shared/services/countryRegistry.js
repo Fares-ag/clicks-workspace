@@ -10,6 +10,7 @@
  * countryCodeOf(doc) reads them as "QA", and countryMatch("QA") finds them.
  * scripts/backfill-country-qa.js writes the field onto them.
  */
+const mongoose = require("mongoose");
 const Country = require("../models/Country");
 
 /** The market every row belonged to before markets existed. */
@@ -56,6 +57,35 @@ let listCache = null; // { at, docs }
 
 function normalizeCode(code) {
   return String(code == null ? "" : code).trim().toUpperCase();
+}
+
+/**
+ * The _id of a market's row, worked out from its code ("QA" always gives the
+ * same id). A market can then exist only once whatever happens: production
+ * does not build indexes at start-up, so the unique index on `code` may not
+ * be there on the day two servers start together and both try to make Qatar.
+ * The second insert collides on _id, which is always unique.
+ */
+function countryId(code) {
+  const hex = Buffer.from(normalizeCode(code), "ascii").toString("hex");
+  return new mongoose.Types.ObjectId(hex.padEnd(24, "0").slice(0, 24));
+}
+
+/** Makes the row unless it exists. True when this call made it. */
+async function insertOnce(code, fields) {
+  const key = normalizeCode(code);
+  try {
+    const res = await Country.updateOne(
+      { code: key },
+      { $setOnInsert: { ...fields, _id: countryId(key) } },
+      { upsert: true, setDefaultsOnInsert: false, timestamps: true }
+    );
+    return res.upsertedCount === 1;
+  } catch (err) {
+    // Another server made it in the same moment.
+    if (err?.code === 11000) return false;
+    throw err;
+  }
 }
 
 function clearCountryCache() {
@@ -282,11 +312,7 @@ async function seedQatarCountry({ flags } = {}) {
   delete insert.flags;
   if (flags) insert.flags = pickFlags(flags);
 
-  await Country.updateOne(
-    { code: DEFAULT_COUNTRY_CODE },
-    { $setOnInsert: insert },
-    { upsert: true, setDefaultsOnInsert: false, timestamps: true }
-  );
+  await insertOnce(DEFAULT_COUNTRY_CODE, insert);
   if (flags) {
     // The admin API may have made the row first, without the switches.
     await Country.updateOne(
@@ -385,12 +411,7 @@ async function seedStagingMarkets({ env = process.env } = {}) {
   const made = [];
   for (const market of stagingMarkets()) {
     const { code, ...insert } = market;
-    const res = await Country.updateOne(
-      { code },
-      { $setOnInsert: insert },
-      { upsert: true, setDefaultsOnInsert: false, timestamps: true }
-    );
-    made.push({ code, created: res.upsertedCount === 1 });
+    made.push({ code, created: await insertOnce(code, insert) });
   }
   clearCountryCache();
   return made;
@@ -422,4 +443,5 @@ module.exports = {
   stagingMarkets,
   clearCountryCache,
   normalizeCode,
+  countryId,
 };
