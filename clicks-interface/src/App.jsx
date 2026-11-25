@@ -56,6 +56,7 @@ const FinanceUsers = lazyPage(() => import("./pages/FinanceUsers/FinanceUsers.js
 const Refunds = lazyPage(() => import("./pages/Payments/Refunds.jsx"));
 const MembershipPlans = lazyPage(() => import("./pages/Memberships/MembershipPlans.jsx"));
 const CustomerMemberships = lazyPage(() => import("./pages/Memberships/CustomerMemberships.jsx"));
+const AppSettings = lazyPage(() => import("./pages/AppSettings/AppSettings.jsx"));
 const PaymentLedger = lazyPage(() => import("./pages/Payments/PaymentLedger.jsx"));
 const FailedEvents = lazyPage(() => import("./pages/Payments/FailedEvents.jsx"));
 const Partners = lazyPage(() => import("./pages/PartnerManagement/Partners.jsx"));
@@ -69,6 +70,9 @@ const Leads = lazyPage(() => import("./pages/LeadManagement/Leads.jsx"));
 const AddNewLead = lazyPage(() => import("./pages/LeadManagement/AddNewLead.jsx"));
 const LeadDetails = lazyPage(() => import("./pages/LeadManagement/LeadDetails.jsx"));
 const ConvertLead = lazyPage(() => import("./pages/LeadManagement/ConvertLead.jsx"));
+const Onboarding = lazyPage(() => import("./pages/Onboarding/Onboarding.jsx"));
+const AddOnboardingCustomer = lazyPage(() => import("./pages/Onboarding/AddOnboardingCustomer.jsx"));
+const OnboardingDetails = lazyPage(() => import("./pages/Onboarding/OnboardingDetails.jsx"));
 
 const PrivacyPolicyPage = lazyPage(() => import("./pages/PrivacyPolicyPage.jsx"));
 const TermsAndConditionsPage = lazyPage(() => import("./pages/TermsAndConditionsPage.jsx"));
@@ -125,6 +129,7 @@ function App() {
         <Route path="/membership-plans" element={<MembershipPlans />} />
         <Route path="/customer-memberships" element={<CustomerMemberships />} />
         <Route path="/refunds" element={<Refunds />} />
+        <Route path="/app-settings" element={<AppSettings />} />
         <Route path="/payment-ledger" element={<PaymentLedger />} />
         <Route path="/failed-events" element={<FailedEvents />} />
         <Route path="/partners" element={<Partners />} />
@@ -137,6 +142,9 @@ function App() {
         <Route path="/leads/:id/edit" element={<AddNewLead />} />
         <Route path="/leads/:id/convert" element={<ConvertLead />} />
         <Route path="/leads/:id" element={<LeadDetails />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/onboarding/new" element={<AddOnboardingCustomer />} />
+        <Route path="/onboarding/:id" element={<OnboardingDetails />} />
         <Route path="/sos" element={<SOSInbox />} />
         <Route path="/service-requests" element={<ServiceRequestsInbox />} />
         <Route path="/technician-logs" element={<TechnicianLogs />} />
@@ -148,6 +156,10 @@ function App() {
       <Route path="/terms-and-conditions" element={<TermsAndConditionsPage />} />
       <Route path="/support" element={<SupportPage />} />
       <Route path="/account-deletion" element={<AccountDeletionPage />} />
+      <Route
+        path="/account-deletion/customer"
+        element={<AccountDeletionPage app="customer" />}
+      />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );

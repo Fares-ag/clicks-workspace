@@ -9,6 +9,7 @@ const {
 } = require("../services/notificationRecordService");
 const { sendAdminDispatchPush } = require("../services/fcmService");
 const { notifyCustomerSafe } = require("../../../clicks-shared/services/notifyCustomer");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** Customer-facing view of a ticket (no admin ids). */
 function serializeTicket(doc) {
@@ -122,6 +123,7 @@ const createContactUsRequest = async (req, res) => {
     });
   } catch (err) {
     console.error("createContactUsRequest failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to submit contact request",
       code: "CONTACT_US_CREATE_FAILED",
@@ -140,6 +142,7 @@ const getContactUsRequests = async (req, res) => {
     res.json({ requests: requests.map(serializeTicket) });
   } catch (err) {
     console.error("getContactUsRequests failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to fetch contact requests",
       code: "CONTACT_US_FETCH_FAILED",
@@ -156,6 +159,7 @@ const getContactUsRequestById = async (req, res) => {
     res.json({ request: serializeTicket(ticket) });
   } catch (err) {
     console.error("getContactUsRequestById failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch request", code: "CONTACT_US_FETCH_FAILED" });
   }
 };
@@ -180,6 +184,7 @@ const notifyTicketUpdate = async (req, res) => {
     res.json({ message: "Customer notified" });
   } catch (err) {
     console.error("notifyTicketUpdate failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to notify customer" });
   }
 };

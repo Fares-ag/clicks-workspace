@@ -1,6 +1,7 @@
 const { Vendor } = require("../../../clicks-shared/models");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // Projection shared by every vendor response so the finance portal always sees
 // the same keys back from list / create / update.
@@ -91,6 +92,7 @@ async function listVendors(req, res) {
 
     res.json({ vendors: vendors.map(serializeVendor) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vendors", error: err.message });
   }
 }
@@ -105,6 +107,7 @@ async function createVendor(req, res) {
     const created = await Vendor.create(parsed.fields);
     res.status(201).json({ vendor: serializeVendor(created) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create vendor", error: err.message });
   }
 }
@@ -134,6 +137,7 @@ async function updateVendor(req, res) {
 
     res.json({ vendor: serializeVendor(vendor) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update vendor", error: err.message });
   }
 }
@@ -159,6 +163,7 @@ async function deleteVendor(req, res) {
 
     res.json({ message: "Vendor deactivated" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete vendor", error: err.message });
   }
 }

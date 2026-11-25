@@ -16,6 +16,14 @@ const CreditNoteSchema = new mongoose.Schema(
 const ReceiptSchema = new mongoose.Schema({
   // job_id is optional — settlements have no associated job
   job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job" },
+  /**
+   * "inspection_fee": the receipt for an SOS inspection fee, paid by card
+   * before the job has a bill. It is keyed by fee_job_id and never job_id, so
+   * the job's own receipt (one per job) is issued later as always and every
+   * "this job's receipt" lookup keeps finding only that one.
+   */
+  kind: { type: String, default: undefined },
+  fee_job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: undefined },
   // customer_id is optional — admin-created jobs may have no linked customer account
   customer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Customer" },
   // Optional: a card payment can land on a job before a technician is attached.
@@ -72,6 +80,15 @@ ReceiptSchema.index(
     unique: true,
     partialFilterExpression: { job_id: { $type: "objectId" } },
     name: "unique_job_receipt",
+  }
+);
+// One inspection fee receipt per job.
+ReceiptSchema.index(
+  { fee_job_id: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { fee_job_id: { $type: "objectId" } },
+    name: "unique_fee_receipt",
   }
 );
 ReceiptSchema.index(

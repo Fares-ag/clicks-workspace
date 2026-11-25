@@ -34,22 +34,20 @@ router.patch(
   notificationController.markRead
 );
 
-router.get("/technician", authenticate(["technician"]), (_req, res) => {
-  res.json({ notifications: [] });
-});
+router.get(
+  "/technician",
+  authenticate(["technician"]),
+  notificationController.listTechnician
+);
 router.get(
   "/technician/unread-count",
   authenticate(["technician"]),
-  (_req, res) => {
-    res.json({ count: 0 });
-  }
+  notificationController.technicianUnreadCount
 );
 router.post(
   "/technician/mark-all-read",
   authenticate(["technician"]),
-  (_req, res) => {
-    res.json({ message: "ok" });
-  }
+  notificationController.technicianMarkAllRead
 );
 
 module.exports = router;

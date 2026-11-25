@@ -60,6 +60,7 @@ const {
 const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { reassignJob: reassignJobRecord } = require("../../../clicks-shared/services/jobReassign");
 const { pick, str } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   computeJobChanges,
   omitChangeKeys,
@@ -241,6 +242,7 @@ async function getJobListStats(req, res) {
 
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job stats", error: err.message });
   }
 }
@@ -279,7 +281,7 @@ async function getJobs(req, res) {
       const findStarted = Date.now();
       const listQuery = Job.find(query)
         .select(
-          "job_reference clientName clientMobileNumber job_status hold_reason dateTime location source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
+          "job_reference clientName clientMobileNumber job_status inspection_fee hold_reason dateTime location source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
         )
         .sort(listSort || (hasFilter ? { createdAt: -1 } : { _id: -1 }))
         .skip(skip)
@@ -343,6 +345,7 @@ async function getJobs(req, res) {
     );
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch jobs", error: err.message });
   }
 }
@@ -385,6 +388,7 @@ async function createJob(req, res) {
   } catch (err) {
     console.error("Error creating job:", err);
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to create job",
       error: err.message,
@@ -485,6 +489,7 @@ async function getJobById(req, res) {
 
     res.json({ job: jobObj, repairs, financials, archived });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job", error: err.message });
   }
 }
@@ -771,6 +776,7 @@ async function updateJob(req, res) {
     if (err.name === "ValidationError" || err.name === "CastError") {
       return res.status(400).json({ message: "Invalid job update", error: err.message });
     }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update job", error: err.message });
   }
 }
@@ -867,6 +873,7 @@ async function cancelJobByAdmin(req, res) {
   } catch (err) {
     const status = err.status || 500;
     if (status >= 500) console.error("Admin cancel failed:", err);
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to cancel job",
       error: err.message,
@@ -915,9 +922,78 @@ async function reassignJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to reassign job",
       error: err.message,
+    });
+  }
+}
+
+// GET /api/jobs/inspection-fee/setting
+/** Whether the SOS inspection fee is on, for the dispatch form. */
+function getInspectionFeeSetting(_req, res) {
+  const { feeSetting } = require("../../../clicks-shared/services/inspectionFee");
+  const setting = feeSetting();
+  res.json({
+    enabled: setting.enabled,
+    amount: setting.amount,
+    pay_minutes: setting.payMinutes,
+  });
+}
+
+// POST /api/jobs/:id/inspection-fee/waive
+/**
+ * Dispatch confirms a job that is waiting for the SOS inspection fee without
+ * the card payment (a real emergency, the customer has no card). A reason is
+ * required. By default the fee goes on the bill and is collected on site.
+ */
+async function waiveInspectionFee(req, res) {
+  try {
+    const { waiveFee } = require("../../../clicks-shared/services/inspectionFee");
+    const collectOnSite = req.body?.collect_on_site !== false;
+    const result = await waiveFee({
+      jobId: req.params.id,
+      adminId: req.user?.id || req.user?._id,
+      reason: req.body?.reason,
+      collectOnSite,
+    });
+    if (result.assigned) {
+      try {
+        await postToTechApi("/api/sos/notify-technician", { job_id: String(result.job._id) });
+      } catch (e) {
+        console.error("Failed to notify technician:", e.message);
+      }
+    }
+    await recordAudit({
+      req,
+      action: "job.inspection_fee.waive",
+      entityType: "job",
+      entityId: result.job._id,
+      changes: {
+        reason: serializeAuditValue(String(req.body?.reason || "").trim()),
+        collect_on_site: serializeAuditValue(collectOnSite),
+        assigned: serializeAuditValue(result.assigned),
+      },
+    });
+    const job = await Job.findById(result.job._id)
+      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("source", "mainSourceName");
+    res.json({
+      message: result.assigned
+        ? "Job confirmed and technician assigned"
+        : "Job confirmed. Assign a technician.",
+      job,
+      assigned: result.assigned,
+      reason: result.reason,
+    });
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
+    res.status(status).json({
+      message: err.message || "Failed to confirm the job",
+      error: err.message,
+      ...(err.code ? { code: err.code } : {}),
     });
   }
 }
@@ -987,6 +1063,7 @@ async function deleteJob(req, res) {
 
     res.json({ message: "Job deleted", archived: true });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete job", error: err.message });
   }
 }
@@ -1000,6 +1077,7 @@ async function getJobRepairs(req, res) {
       .sort({ created_at: 1 });
     res.json({ repairs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to get repairs", error: err.message });
   }
 }
@@ -1069,6 +1147,7 @@ async function importJobs(req, res) {
     });
   } catch (err) {
     console.error("Job import failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to import jobs", error: err.message });
   }
 }
@@ -1124,6 +1203,7 @@ async function holdJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to put job on hold",
       error: err.message,
@@ -1167,6 +1247,7 @@ async function resumeJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to resume job",
       error: err.message,
@@ -1212,6 +1293,7 @@ async function approveHoldRequestJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to approve hold request",
       error: err.message,
@@ -1250,6 +1332,7 @@ async function rejectHoldRequestJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to reject hold request",
       error: err.message,
@@ -1346,6 +1429,7 @@ async function completeJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to complete job",
       error: err.message,
@@ -1392,6 +1476,7 @@ async function sendAdminJobToGarage(req, res) {
     res.json({ message: "Job sent to garage", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to send job to garage",
       error: err.message,
@@ -1429,6 +1514,7 @@ async function markAdminGarageReady(req, res) {
     res.json({ message: "Garage marked ready", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to mark garage ready",
       error: err.message,
@@ -1444,6 +1530,8 @@ module.exports = {
   updateJob,
   cancelJobByAdmin,
   reassignJob,
+  waiveInspectionFee,
+  getInspectionFeeSetting,
   deleteJob,
   getJobRepairs,
   importJobs,

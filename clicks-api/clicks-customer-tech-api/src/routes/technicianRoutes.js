@@ -50,13 +50,15 @@ router.post(
 router.post(
   "/register",
   authLimiter,
-  upload.fields([
-    { name: "profilePicture" },
-    { name: "licenseFront" },
-    { name: "licenseBack" },
-    { name: "permitFront" },
-    { name: "permitBack" }
-  ]),
+  upload.withClearErrors(
+    upload.fields([
+      { name: "profilePicture" },
+      { name: "licenseFront" },
+      { name: "licenseBack" },
+      { name: "permitFront" },
+      { name: "permitBack" }
+    ])
+  ),
   technicianController.registerTechnician
 );
 router.post("/otp/send", otpLimiter, technicianController.sendOTP);

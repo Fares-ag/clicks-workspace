@@ -44,6 +44,8 @@ export function notificationTypeLabel(type) {
       return "Tech job";
     case "job.hold_request":
       return "Hold";
+    case "job.inspection_fee":
+      return "Payment";
     default:
       return "Update";
   }

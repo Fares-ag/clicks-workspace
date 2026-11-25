@@ -13,6 +13,7 @@ const {
   normalizePlate,
 } = require("clicks-shared/utils/dataCleaning");
 const { parseFilters, buildJobMatch, sourceNameMap, cacheKey } = require("./dataAnalysisFilters");
+const { computeDashboard } = require("./dataAnalysisDashboard");
 
 const TTL_MS = 90000;
 let cacheEpoch = 0;
@@ -338,15 +339,23 @@ async function getVehicles(query) {
         },
       };
     });
+    // Group the make+model+issue rows by vehicle ONCE. This used to re-match
+    // every row for every model (models x rows catalogue lookups), which held
+    // the server's only thread for minutes.
+    const issueRowsByVehicle = new Map();
+    for (const row of issueRows) {
+      const hit = normalizeJobVehicle({ make: row._id?.make, model: row._id?.model });
+      const key =
+        filters.view === "raw"
+          ? `${row._id?.make || "Unmapped"}|${row._id?.model || ""}`
+          : `${hit.canonicalMake || "Unmapped"}|${hit.canonicalModel || ""}`;
+      const list = issueRowsByVehicle.get(key);
+      if (list) list.push(row);
+      else issueRowsByVehicle.set(key, [row]);
+    }
     for (const item of models.items) {
       const issues = mergeCanonical(
-        issueRows.filter((row) => {
-          const hit = normalizeJobVehicle({ make: row._id?.make, model: row._id?.model });
-          return (
-            (hit.canonicalMake || "Unmapped") === item.make &&
-            (hit.canonicalModel || "") === item.model
-          );
-        }),
+        issueRowsByVehicle.get(`${item.make}|${item.model}`) || [],
         (row) => {
           const hit = normalizeJobIssue(row._id?.issue || "", "", aliases.issue);
           return {
@@ -452,12 +461,20 @@ async function getServices(query) {
         },
       };
     });
+    const nestedByType = new Map();
+    for (const row of nestedRows) {
+      const type = normalizeJobType(row._id?.jobType || "");
+      const keys = new Set([type.canonicalJobType || "Unmapped", row._id?.jobType]);
+      for (const key of keys) {
+        if (key == null) continue;
+        const list = nestedByType.get(key);
+        if (list) list.push(row);
+        else nestedByType.set(key, [row]);
+      }
+    }
     for (const item of services.items) {
       item.issues = mergeCanonical(
-        nestedRows.filter((row) => {
-          const type = normalizeJobType(row._id?.jobType || "");
-          return (type.canonicalJobType || "Unmapped") === item.jobType || row._id?.jobType === item.jobType;
-        }),
+        nestedByType.get(item.jobType) || [],
         (row) => {
           const hit = normalizeJobIssue(row._id?.issue || "", row._id?.jobType, aliases.issue);
           return {
@@ -539,6 +556,8 @@ async function getTime(query) {
         },
       },
     ]);
+    // weekday (Sun..Sat) x hour, for the busiest-times grid.
+    const matrix = Array.from({ length: 7 }, () => Array(24).fill(0));
     const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0, revenue: 0 }));
     const weekdays = Array.from({ length: 7 }, (_, i) => ({
       weekday: i + 1,
@@ -557,8 +576,11 @@ async function getTime(query) {
         weekdays[weekday - 1].count += row.count;
         weekdays[weekday - 1].revenue += row.revenue;
       }
+      if (matrix[weekday - 1] && Number.isFinite(hour) && hour >= 0 && hour < 24) {
+        matrix[weekday - 1][hour] += row.count;
+      }
     }
-    return { hours, weekdays };
+    return { hours, weekdays, matrix };
   });
 }
 
@@ -625,6 +647,23 @@ function axisKey(axis, job, aliases, sources) {
   return { key: "unknown", label: "Unknown" };
 }
 
+/** The raw values an axis answer depends on: equal signatures give equal answers. */
+function axisSignature(axis, job) {
+  if (axis === "issue") return `${job.issue || ""}\u0001${job.jobType || ""}`;
+  if (axis === "make" || axis === "model") return `${job.vehicleMake || ""}\u0001${job.vehicleModel || ""}`;
+  if (axis === "jobType") return job.jobType || "";
+  if (axis === "source") return job.source ? String(job.source) : "";
+  if (axis === "area") {
+    const coords = job.locationCoordinates && job.locationCoordinates.coordinates;
+    return `${job.location || ""}\u0001${Array.isArray(coords) ? coords.join(",") : ""}`;
+  }
+  if (axis === "hour") {
+    const dt = job.completed_at || job.dateTime;
+    return dt ? String(new Date(new Date(dt).getTime() + 3 * 60 * 60 * 1000).getUTCHours()) : "-1";
+  }
+  return "";
+}
+
 async function getCrosstabs(query) {
   const filters = parseFilters(query);
   const rowsAxis = CROSSTAB_AXES.has(filters.rows) ? filters.rows : "issue";
@@ -639,9 +678,20 @@ async function getCrosstabs(query) {
     const cells = new Map();
     const rowLabels = new Map();
     const colLabels = new Map();
+    const rowMemo = new Map();
+    const colMemo = new Map();
+    const keyed = (memo, axis, job) => {
+      const id = axisSignature(axis, job);
+      let hit = memo.get(id);
+      if (!hit) {
+        hit = axisKey(axis, job, aliases, sources);
+        memo.set(id, hit);
+      }
+      return hit;
+    };
     for (const job of jobs) {
-      const row = axisKey(rowsAxis, job, aliases, sources);
-      const col = axisKey(colsAxis, job, aliases, sources);
+      const row = keyed(rowMemo, rowsAxis, job);
+      const col = keyed(colMemo, colsAxis, job);
       rowLabels.set(row.key, row.label);
       colLabels.set(col.key, col.label);
       const key = `${row.key}||${col.key}`;
@@ -710,6 +760,28 @@ async function getJobs(query) {
   };
 }
 
+/** Everything the Overview shows, in one request. See dataAnalysisDashboard.js. */
+async function getDashboard(query) {
+  const filters = parseFilters(query);
+  return cached("dashboard", filters, async () => {
+    const { aliases, sources } = await context();
+    return computeDashboard(query, {
+      aliases,
+      sources,
+      resolveMatch: async (f) => resolveCanonicalMatch(await buildJobMatch(f), f, aliases),
+    });
+  });
+}
+
+/**
+ * Jobs and revenue over time. The route existed and the controller called
+ * this, but the function was never written, so the request always failed.
+ */
+async function getTrends(query) {
+  const data = await getDashboard(query);
+  return { grain: data.trend.grain, items: data.trend.items };
+}
+
 async function getCatalogs() {
   return {
     issues: listJobIssues(),
@@ -728,6 +800,8 @@ module.exports = {
   getServices,
   getSources,
   getTime,
+  getTrends,
+  getDashboard,
   getLocations,
   getCrosstabs,
   getJobs,

@@ -137,4 +137,24 @@ test("config enables when all three keys are present", () => {
   });
   assert.equal(cfg.enabled, true);
   assert.equal(cfg.baseUrl, PRODUCTION_BASE_URL);
+  assert.equal(cfg.membershipRecurring, true);
+  assert.equal(cfg.savedCards, false);
+});
+
+test("membership recurring can be switched off on its own", () => {
+  const cfg = getSkipcashConfig({
+    SKIPCASH_KEY_ID: "key-id",
+    SKIPCASH_KEY_SECRET: "secret",
+    SKIPCASH_CLIENT_ID: "client",
+    SKIPCASH_MEMBERSHIP_RECURRING: "false",
+  });
+  assert.equal(cfg.enabled, true);
+  assert.equal(cfg.membershipRecurring, false);
+});
+
+test("recurringSubscriptionIdOf ignores the all-zero SkipCash placeholder", () => {
+  const { recurringSubscriptionIdOf, ymdQatar } = require("./skipcash");
+  assert.equal(recurringSubscriptionIdOf({ RecurringSubscriptionId: "00000000-0000-0000-0000-000000000000" }), "");
+  assert.equal(recurringSubscriptionIdOf({ recurringSubscriptionId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" }), "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+  assert.match(ymdQatar(new Date("2026-11-25T21:00:00Z")), /^\d{4}-\d{2}-\d{2}$/);
 });

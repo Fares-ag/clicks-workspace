@@ -3,6 +3,7 @@ const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit")
 const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
 const { uploadBufferToAzure } = require("../utils/azureStorage");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/vehicles
 async function getVehicles(req, res) {
@@ -44,6 +45,7 @@ async function getVehicles(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicles", error: err.message });
   }
 }
@@ -92,6 +94,7 @@ async function createVehicle(req, res) {
     });
     res.status(201).json({ vehicle });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create vehicle", error: err.message });
   }
 }
@@ -106,6 +109,7 @@ async function getVehicleById(req, res) {
     if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
     res.json({ vehicle });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle", error: err.message });
   }
 }
@@ -131,6 +135,7 @@ async function updateVehicle(req, res) {
     if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
     res.json({ vehicle });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update vehicle", error: err.message });
   }
 }
@@ -142,6 +147,7 @@ async function deleteVehicle(req, res) {
     if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
     res.json({ message: "Vehicle deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete vehicle", error: err.message });
   }
 }
@@ -168,6 +174,7 @@ async function uploadDocuments(req, res) {
 
     res.json({ documentUrls: urls });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Upload failed", error: err.message });
   }
 }
@@ -183,6 +190,7 @@ async function toggleActiveStatus(req, res) {
     
     res.json({ vehicle });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to toggle vehicle status", error: err.message });
   }
 }
@@ -207,6 +215,7 @@ async function unassignTechnician(req, res) {
       vehicle 
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to unassign technician", error: err.message });
   }
 }

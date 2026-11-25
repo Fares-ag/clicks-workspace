@@ -1,6 +1,7 @@
 const Admin = require("../models/Admin");
 const { uploadBufferToAzure } = require("../utils/azureStorage");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // POST /api/admins/:id/upload-profile
 async function uploadProfilePicture(req, res) {
@@ -21,6 +22,7 @@ async function uploadProfilePicture(req, res) {
 
     res.json({ profilePicture: url });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Upload failed", error: err.message });
   }
 }
@@ -59,6 +61,7 @@ async function getAdmins(req, res) {
     const total = await Admin.countDocuments(query);
     res.json({ admins, total });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch admins", error: err.message });
   }
 }
@@ -133,6 +136,7 @@ async function createAdmin(req, res) {
     res.status(201).json({ admin: adminResponse });
   } catch (err) {
     console.error('Create admin error:', err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create admin", error: err.message });
   }
 }
@@ -144,6 +148,7 @@ async function getAdminById(req, res) {
     if (!admin) return res.status(404).json({ message: "Admin not found" });
     res.json({ admin });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch admin", error: err.message });
   }
 }
@@ -159,6 +164,7 @@ async function updateAdmin(req, res) {
     if (!admin) return res.status(404).json({ message: "Admin not found" });
     res.json({ admin });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update admin", error: err.message });
   }
 }
@@ -170,6 +176,7 @@ async function deleteAdmin(req, res) {
     if (!admin) return res.status(404).json({ message: "Admin not found" });
     res.json({ message: "Admin deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete admin", error: err.message });
   }
 }
@@ -195,6 +202,7 @@ async function toggleAdminStatus(req, res) {
       admin 
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to toggle admin status", error: err.message });
   }
 }

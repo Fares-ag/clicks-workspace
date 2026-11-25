@@ -5,6 +5,10 @@
  *
  * `inbox: false` events are realtime-only (high-frequency or self-initiated):
  * they go to the customer's socket room and nowhere else.
+ *
+ * `push` (false, or a function of the payload) switches off the phone push
+ * for an event that tells the customer something they just did or just
+ * heard. The inbox row and the live screen update are still sent.
  */
 
 function money(value) {
@@ -46,6 +50,8 @@ const CUSTOMER_EVENTS = {
   },
   technicianAccepted: {
     type: "technician_accepted",
+    // Arrives seconds after "Technician assigned" and says the same thing.
+    push: false,
     copy: (d) => {
       const name = technicianName(d);
       return {
@@ -149,6 +155,8 @@ const CUSTOMER_EVENTS = {
   },
   jobCancelled: {
     type: "job_cancelled",
+    // The customer who cancelled is looking at the app; others must be told.
+    push: (d) => String(d.cancelled_by || "") !== "customer",
     copy: (d) => {
       const by = String(d.cancelled_by || "");
       let body = "Your service request was cancelled.";
@@ -162,6 +170,40 @@ const CUSTOMER_EVENTS = {
         body_ar: "تم إلغاء طلب الخدمة.",
       };
     },
+  },
+  inspectionFeeDue: {
+    type: "inspection_fee_due",
+    copy: (d) => {
+      const amount = money(d.amount);
+      return {
+        title: "Pay to confirm your request",
+        body: amount != null
+          ? `Pay the QAR ${amount} inspection fee in the app and we will send your technician.`
+          : "Pay the inspection fee in the app and we will send your technician.",
+        title_ar: "ادفع لتأكيد طلبك",
+        body_ar: amount != null
+          ? `ادفع رسوم الفحص ${amount} ر.ق في التطبيق وسنرسل الفني إليك.`
+          : "ادفع رسوم الفحص في التطبيق وسنرسل الفني إليك.",
+      };
+    },
+  },
+  inspectionFeePaid: {
+    type: "inspection_fee_paid",
+    copy: () => ({
+      title: "Payment received",
+      body: "Your request is confirmed. We are assigning your technician.",
+      title_ar: "تم استلام الدفع",
+      body_ar: "تم تأكيد طلبك. نقوم الآن بتعيين الفني.",
+    }),
+  },
+  inspectionFeeExpired: {
+    type: "inspection_fee_expired",
+    copy: () => ({
+      title: "We have not received your payment",
+      body: "Your request is still open. You can pay now in the app, or our team will call you.",
+      title_ar: "لم نستلم الدفع",
+      body_ar: "طلبك ما زال قائماً. يمكنك الدفع الآن في التطبيق أو سيتصل بك فريقنا.",
+    }),
   },
   paymentConfirmed: {
     type: "payment_received",
@@ -236,6 +278,8 @@ const CUSTOMER_EVENTS = {
   },
   supportTicketReceived: {
     type: "support_ticket_received",
+    // They sent it a moment ago and the app already showed the ticket number.
+    push: false,
     copy: (d) => ({
       title: "We received your request",
       body: d.ticket_number
@@ -262,6 +306,48 @@ const CUSTOMER_EVENTS = {
       title_ar: "تم تحديث طلبك",
       body_ar: "تم تحديث حالة طلبك.",
     }),
+  },
+  bookingReminder: {
+    type: "booking_reminder",
+    copy: (d) => ({
+      title: "Booking reminder",
+      body: d.when
+        ? `Your ${d.service_type || "service"} is booked for ${d.when}.`
+        : `Your ${d.service_type || "service"} booking is coming up.`,
+      title_ar: "تذكير بالحجز",
+      body_ar: d.when_ar ? `موعد خدمتك: ${d.when_ar}.` : "موعد خدمتك يقترب.",
+    }),
+  },
+  // Staff offered the free inspection at a time (or changed the time). The
+  // customer confirms it, or asks for another time, on the app's Home.
+  inspectionProposed: {
+    type: "inspection_proposed",
+    copy: (d) => ({
+      title: d.changed ? "New time for your free inspection" : "Your free inspection",
+      body: d.when
+        ? `We can come on ${d.when}. Open the app to confirm it or ask for another time.`
+        : "Open the app to confirm the time or ask for another one.",
+      title_ar: d.changed ? "موعد جديد لفحصك المجاني" : "فحصك المجاني",
+      body_ar: d.when_ar
+        ? `الموعد المقترح: ${d.when_ar}. افتح التطبيق لتأكيده أو لطلب موعد آخر.`
+        : "افتح التطبيق لتأكيد الموعد أو لطلب موعد آخر.",
+    }),
+  },
+  bookingDeclined: {
+    type: "booking_declined",
+    copy: (d) => {
+      const reason = clip(d.reason, 160);
+      return {
+        title: "Booking not accepted",
+        body: reason
+          ? `We couldn't take your ${d.service_type || "service"} booking: ${reason}`
+          : `We couldn't take your ${d.service_type || "service"} booking. You can book another time or contact us.`,
+        title_ar: "تعذّر قبول الحجز",
+        body_ar: reason
+          ? `لم نتمكن من قبول حجزك: ${reason}`
+          : "لم نتمكن من قبول حجزك. يمكنك الحجز في وقت آخر أو التواصل معنا.",
+      };
+    },
   },
 };
 
@@ -290,6 +376,20 @@ function customerCopyForEvent(event, data = {}) {
   return spec.copy(data || {});
 }
 
+/** Whether this event also goes to the phone as a push (default: yes). */
+function customerEventPushes(event, data = {}) {
+  const spec = customerEventSpec(event);
+  if (!spec) return false;
+  if (typeof spec.push === "function") {
+    try {
+      return spec.push(data || {}) !== false;
+    } catch (_) {
+      return true;
+    }
+  }
+  return spec.push !== false;
+}
+
 function customerTypeForEvent(event) {
   return customerEventSpec(event)?.type || String(event || "update");
 }
@@ -300,5 +400,6 @@ module.exports = {
   REALTIME_ONLY_EVENTS,
   customerEventSpec,
   customerCopyForEvent,
+  customerEventPushes,
   customerTypeForEvent,
 };

@@ -1,4 +1,5 @@
 const AdminAuditLog = require("../../../clicks-shared/models/AdminAuditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 async function listAuditLog(req, res) {
   try {
@@ -50,6 +51,7 @@ async function listAuditLog(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch audit log",
       error: err.message,

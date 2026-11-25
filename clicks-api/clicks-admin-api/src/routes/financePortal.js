@@ -7,6 +7,8 @@ const financePortalController = require("../controllers/financePortalController"
 const financeVendorController = require("../controllers/financeVendorController");
 const financePurchaseController = require("../controllers/financePurchaseController");
 const financeSettlementController = require("../controllers/financeSettlementController");
+const financeCashboxController = require("../controllers/financeCashboxController");
+const financeReportController = require("../controllers/financeReportController");
 
 router.post("/auth/login", authLimiter, financePortalController.login);
 
@@ -29,11 +31,29 @@ router.delete("/purchases/:id", authenticateFinance, financePurchaseController.v
 
 router.get("/technicians", authenticateFinance, financePortalController.listTechnicians);
 
+// Cash box: cash collected from technicians, deposits to the bank, cash in hand.
+router.get("/cashbox", authenticateFinance, financeCashboxController.getCashbox);
+router.post("/cashbox/movements", authenticateFinance, financeCashboxController.createMovement);
+router.delete("/cashbox/movements/:id", authenticateFinance, financeCashboxController.voidMovement);
+
+router.get("/reports/monthly", authenticateFinance, financeReportController.monthlyReport);
+// The receipt for a job's inspection fee (card payment apart from the bill).
+router.get(
+  "/jobs/:id/inspection-fee/receipt",
+  authenticateFinance,
+  require("../controllers/receiptController").downloadFeeReceiptByJob
+);
+
 // Technician cash settlements. "/settlements/next" is declared before
 // "/settlements/:id" so the param route cannot swallow it.
 router.get("/settlements", authenticateFinance, financeSettlementController.listSettlements);
 router.post("/settlements", authenticateFinance, financeSettlementController.createSettlement);
 router.get("/settlements/next", authenticateFinance, financeSettlementController.getNextSettlementDefaults);
+router.get(
+  "/settlements/technician-summary",
+  authenticateFinance,
+  financeSettlementController.getTechnicianCashSummary
+);
 router.get("/settlements/:id", authenticateFinance, financeSettlementController.getSettlement);
 router.patch("/settlements/:id", authenticateFinance, financeSettlementController.updateSettlement);
 router.delete("/settlements/:id", authenticateFinance, financeSettlementController.deleteSettlement);
@@ -55,7 +75,15 @@ router.post(
 router.get("/jobs", authenticateFinance, financePortalController.listJobs);
 // Declared before "/jobs/:id" — otherwise the param route swallows "export.csv".
 router.get("/jobs/export.csv", authenticateFinance, financePortalController.exportJobsCsv);
+router.get("/jobs/summary", authenticateFinance, financePortalController.jobsSummary);
+router.get("/jobs/:id/neighbours", authenticateFinance, financePortalController.jobNeighbours);
 router.get("/jobs/:id/history", authenticateFinance, financePortalController.getJobHistory);
+router.post("/jobs/:id/issues", authenticateFinance, financePortalController.flagJobIssue);
+router.post(
+  "/jobs/:id/issues/:issueId/clear",
+  authenticateFinance,
+  financePortalController.clearJobIssue
+);
 router.get("/jobs/:id", authenticateFinance, financePortalController.getJob);
 router.patch("/jobs/:id/finance", authenticateFinance, financePortalController.updateFinance);
 router.post("/jobs/:id/audit", authenticateFinance, financePortalController.auditJob);

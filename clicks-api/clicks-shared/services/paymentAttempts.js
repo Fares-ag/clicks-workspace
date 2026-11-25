@@ -67,11 +67,13 @@ async function recordCreatedAttempt({
   kind,
   jobId = null,
   subscriptionId = null,
+  feeJobId = null,
   customerId = null,
   result,
   amount,
   createdBy,
   source = "create",
+  savedCardId = null,
 }) {
   const providerId = String(result?.id || result?.payment_id || "").trim();
   if (!providerId) throw new Error("SkipCash result has no payment id");
@@ -81,6 +83,7 @@ async function recordCreatedAttempt({
     kind,
     job_id: jobId,
     subscription_id: subscriptionId,
+    fee_job_id: feeJobId,
     customer_id: customerId,
     provider_payment_id: providerId,
     transaction_id: String(result?.transactionId || result?.transaction_id || ""),
@@ -89,6 +92,7 @@ async function recordCreatedAttempt({
     status: status === "paid" ? "pending" : status, // paid is applied via recordProviderResult
     provider_status_id: statusId == null ? null : Number(statusId),
     pay_url: String(result?.payUrl || result?.pay_url || ""),
+    saved_card_id: savedCardId || null,
     events: [eventFrom(source, { statusId, amount, transactionId: result?.transactionId })],
     created_by: createdBy || {},
   };
@@ -101,6 +105,7 @@ async function recordCreatedAttempt({
       existing &&
       existing.kind === kind &&
       String(existing.job_id || "") === String(jobId || "") &&
+      String(existing.fee_job_id || "") === String(feeJobId || "") &&
       String(existing.subscription_id || "") === String(subscriptionId || "");
     if (!sameTarget) {
       // Never attach one provider payment to two different things.
@@ -122,6 +127,7 @@ async function ensureAttempt({
   providerPaymentId,
   jobId = null,
   subscriptionId = null,
+  feeJobId = null,
   customerId = null,
   amount,
   transactionId,
@@ -135,6 +141,7 @@ async function ensureAttempt({
       kind,
       job_id: jobId,
       subscription_id: subscriptionId,
+      fee_job_id: feeJobId,
       customer_id: customerId,
       provider_payment_id: id,
       transaction_id: transactionId ? String(transactionId) : "",
@@ -185,6 +192,11 @@ async function recordProviderResult(
       { new: true }
     );
     transitioned = Boolean(updated);
+    if (transitioned && target === "paid") {
+      // Once per payment: keep the card if the customer asked SkipCash to
+      // save it. Does nothing unless saved cards are switched on.
+      await require("./savedCards").captureFromPaidAttempt(updated);
+    }
   }
   if (!updated) {
     updated = await PaymentAttempt.findOneAndUpdate(

@@ -6,6 +6,8 @@ function normalizePhoneE164(raw, defaultCountryCode = "974") {
   const digits = cleaned.replace(/\D/g, "");
   if (/^\d{8}$/.test(digits)) return `+${defaultCountryCode}${digits}`;
   if (cleaned.startsWith("+")) return cleaned;
+  // International prefix typed as 00 ("0044 7700..." -> "+44 7700...").
+  if (/^00\d+$/.test(cleaned)) return `+${cleaned.slice(2)}`;
   if (/^\d+$/.test(cleaned)) return `+${cleaned}`;
   return cleaned;
 }
@@ -80,28 +82,36 @@ async function findCustomerByPhone(Customer, raw, extra = {}, select) {
   return run({ $or: or });
 }
 
-/**
- * OTP sends are restricted to these prefixes (env OTP_ALLOWED_PREFIXES,
- * comma-separated, default "+974"). Blocks SMS pumping to premium
- * international ranges at launch (scenario 11).
- */
+const {
+  parseOtpAllowedPrefixes,
+  isOtpAllowedE164,
+} = require("./otpAllowlist");
+
+/** @see parseOtpAllowedPrefixes */
 function otpAllowedPrefixes() {
-  const raw = process.env.OTP_ALLOWED_PREFIXES;
-  const list = String(raw == null || raw === "" ? "+974" : raw)
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => (s.startsWith("+") ? s : `+${s}`));
-  return list.length ? list : ["+974"];
+  return parseOtpAllowedPrefixes(process.env.OTP_ALLOWED_PREFIXES);
 }
 
 function isOtpAllowedPhone(raw) {
+  return isOtpAllowedE164(normalizePhoneE164(raw), process.env.OTP_ALLOWED_PREFIXES);
+}
+
+/**
+ * Is this number allowed by the customer phone policy (admin setting
+ * "phone_countries", see services/opsSettings.js)?
+ *   { mode: "all" }               any well-formed international number
+ *   { mode: "list", codes: [..] } only numbers starting with one of the codes
+ */
+function phoneAllowedByPolicy(raw, policy) {
   const e164 = normalizePhoneE164(raw);
-  if (!/^\+\d{8,15}$/.test(e164)) return false;
-  return otpAllowedPrefixes().some((p) => p === "+" || e164.startsWith(p));
+  if (!/^\+[1-9]\d{7,14}$/.test(e164)) return false;
+  if (policy?.mode === "all") return true;
+  const codes = Array.isArray(policy?.codes) ? policy.codes : [];
+  return codes.some((code) => e164.startsWith(code));
 }
 
 module.exports = {
+  phoneAllowedByPolicy,
   normalizePhoneE164,
   digitsOnly,
   isDefaultCountryNumber,

@@ -11,6 +11,7 @@ const {
   closeSosAsNotAJob,
 } = require("../../../clicks-shared/services/sosOutcomes");
 const { upcomingBookingsForCustomer } = require("../../../clicks-shared/utils/customerBookingGuard");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   getOncallPhones,
   getSupportPhone,
@@ -148,6 +149,8 @@ function mapSos(doc) {
       source: o.location_source || null,
     },
     upcoming_bookings: o.upcoming_bookings || [],
+    service_type: o.service_type || null,
+    skip_vehicle: !o.customer_vehicle_id,
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
   };
@@ -303,6 +306,7 @@ const getSOSRequests = async (req, res) => {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to list SOS requests", details: err.message });
   }
 };
@@ -316,6 +320,7 @@ const getSOSById = async (req, res) => {
     }
     res.json({ request: await attachUpcoming(mapSos(sos)) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch SOS", details: err.message });
   }
 };
@@ -375,6 +380,7 @@ const claimSOS = async (req, res) => {
       request: mapSos(populated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to claim SOS", details: err.message });
   }
 };
@@ -407,6 +413,7 @@ const claimNextSOS = async (req, res) => {
       request: mapSos(populated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to claim next SOS", details: err.message });
   }
 };
@@ -476,6 +483,7 @@ const takeoverSOS = async (req, res) => {
       request: mapSos(populated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to take over SOS", details: err.message });
   }
 };
@@ -516,6 +524,7 @@ const scheduleSOS = async (req, res) => {
       service_request_id: serviceRequest._id.toString(),
     });
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Failed to schedule SOS",
       code: err.code,
@@ -555,6 +564,7 @@ const closeSOS = async (req, res) => {
       request: mapSos(sos),
     });
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Failed to close SOS",
       code: err.code,

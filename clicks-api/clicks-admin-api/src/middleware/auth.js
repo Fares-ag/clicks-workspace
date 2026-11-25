@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers["authorization"];
@@ -36,6 +37,7 @@ function authenticateToken(req, res, next) {
       next();
     } catch (verifyErr) {
       console.error("authenticateToken admin check failed:", verifyErr.message);
+      captureHandledError(verifyErr, req);
       return res.status(503).json({ message: "Auth temporarily unavailable" });
     }
   });

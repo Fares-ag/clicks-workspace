@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Notification = require("clicks-shared/models/Notification");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function adminObjectId(adminId) {
   return new mongoose.Types.ObjectId(adminId);
@@ -56,6 +57,7 @@ exports.listNotifications = async (req, res) => {
     });
   } catch (err) {
     console.error("listNotifications error:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load notifications" });
   }
 };
@@ -70,6 +72,7 @@ exports.getUnreadCount = async (req, res) => {
     res.json({ count });
   } catch (err) {
     console.error("getUnreadCount error:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load unread count" });
   }
 };
@@ -99,6 +102,7 @@ exports.markRead = async (req, res) => {
     res.json({ message: "ok" });
   } catch (err) {
     console.error("markRead error:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to mark notifications read" });
   }
 };

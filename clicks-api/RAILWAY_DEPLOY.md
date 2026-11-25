@@ -35,9 +35,13 @@ cd clicks-api
 node scripts/check-railway-deploy.js
 node scripts/check-shared-deps.js
 railway link -p melodious-achievement
+.\ops\set-release-label.ps1 -Service clicks-admin-api
 railway up --service clicks-admin-api -c
+.\ops\set-release-label.ps1 -Service clicks-tech-api
 railway up --service clicks-tech-api -c
 ```
+
+`set-release-label.ps1` saves the commit being deployed as `GIT_SHA` on the service (with `-dirty-<time>` when the working tree has uncommitted changes), so Sentry labels errors with the right release. Skip it and the label stays at the last value, which is how production kept reporting a week-old release.
 
 Use `-c` (CI mode) to stream build logs and confirm Docker builds succeed before exiting.
 

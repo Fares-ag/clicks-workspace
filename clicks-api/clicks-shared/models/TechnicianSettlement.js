@@ -69,6 +69,9 @@ const TechnicianSettlementSchema = new mongoose.Schema(
     totals: { type: mongoose.Schema.Types.Mixed, default: {} },
     // Cash the accountant actually received; set when the settlement is closed.
     collected_amount: { type: Number, default: null },
+    // What closing took off the technician's cash balance in the admin panel
+    // (never more than the balance held). Reopening puts exactly this back.
+    balance_debit: { type: Number, default: 0 },
     // Bumped on every write. Clients send it back so a save or close never
     // silently overwrites edits made by someone else in the meantime.
     revision: { type: Number, default: 0 },

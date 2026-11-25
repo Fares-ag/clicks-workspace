@@ -4,6 +4,7 @@ const PartnerWithdrawal = require("../models/PartnerWithdrawal");
 const { hashPassword, comparePassword, generateAccessToken } = require("../utils/authUtils");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   ensureGoogleSourceWithSubSource,
   refreshPeriodStatus,
@@ -104,6 +105,7 @@ async function listPartners(req, res) {
       limit: Number(limit),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list partners", error: err.message });
   }
 }
@@ -119,6 +121,7 @@ async function getPartner(req, res) {
     if (partner.status !== before || needsCap) await partner.save();
     res.json({ partner: partner.toPublicJSON() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch partner", error: err.message });
   }
 }
@@ -184,6 +187,7 @@ async function createPartner(req, res) {
 
     res.status(201).json({ partner: publicPartner(partner) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create partner", error: err.message });
   }
 }
@@ -333,6 +337,7 @@ async function updatePartner(req, res) {
     await partner.save();
     res.json({ partner: publicPartner(partner) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update partner", error: err.message });
   }
 }
@@ -392,6 +397,7 @@ async function startNextPeriod(req, res) {
 
     res.json({ partner: publicPartner(partner) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to start next period", error: err.message });
   }
 }
@@ -411,6 +417,7 @@ async function listEarnings(req, res) {
 
     res.json({ earnings, partner: publicPartner(partner) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list earnings", error: err.message });
   }
 }
@@ -449,6 +456,7 @@ async function partnerLogin(req, res) {
 
     res.json({ token, partner: partner.toPublicJSON() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Login failed", error: err.message });
   }
 }
@@ -469,6 +477,7 @@ async function partnerMe(req, res) {
     if (partner.status !== before) await partner.save();
     res.json({ partner: partner.toPublicJSON() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load profile", error: err.message });
   }
 }
@@ -539,6 +548,7 @@ async function partnerDashboard(req, res) {
       openWithdrawal: openWithdrawal || null,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load dashboard", error: err.message });
   }
 }
@@ -568,6 +578,7 @@ async function partnerUpdateProfile(req, res) {
     await partner.save();
     res.json({ partner: partner.toPublicJSON() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update profile", error: err.message });
   }
 }
@@ -604,6 +615,7 @@ async function partnerChangePassword(req, res) {
     await partner.save();
     res.json({ message: "Password updated" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to change password", error: err.message });
   }
 }
@@ -619,6 +631,7 @@ async function partnerSaveFcmToken(req, res) {
     });
     res.json({ message: "FCM token saved" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to save FCM token", error: err.message });
   }
 }
@@ -628,6 +641,7 @@ async function partnerClearFcmToken(req, res) {
     await Partner.findByIdAndUpdate(req.user.id, { fcm_token: null });
     res.json({ message: "FCM token cleared" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to clear FCM token", error: err.message });
   }
 }
@@ -643,6 +657,7 @@ async function partnerEarnings(req, res) {
       });
     res.json({ earnings });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load earnings", error: err.message });
   }
 }
@@ -654,6 +669,7 @@ async function partnerListWithdrawals(req, res) {
       .limit(50);
     res.json({ withdrawals });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load withdrawals", error: err.message });
   }
 }
@@ -720,6 +736,7 @@ async function partnerCreateWithdrawal(req, res) {
       withdrawal,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create withdrawal", error: err.message });
   }
 }
@@ -734,6 +751,7 @@ async function listPartnerWithdrawals(req, res) {
       .populate("reviewedBy", "firstName lastName email");
     res.json({ withdrawals });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list withdrawals", error: err.message });
   }
 }
@@ -835,6 +853,7 @@ async function updatePartnerWithdrawal(req, res) {
     );
     res.json({ withdrawal: populated });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update withdrawal", error: err.message });
   }
 }

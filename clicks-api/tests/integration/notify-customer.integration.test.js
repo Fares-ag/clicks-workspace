@@ -409,6 +409,8 @@ describe("admin API transitions reach the customer through the outbox (scenario 
     ).toBe(1);
     const types = (await OutboxEvent.find({}).lean()).map((e) => e.type).sort();
     expect(types).toEqual([OUTBOX_TYPES.CUSTOMER_NOTIFY, OUTBOX_TYPES.TECH_API_NOTIFY].sort());
+    // Someone else cancelled: the customer's phone must ring.
+    expect(sendCustomerPush.mock.calls.map(([, p]) => p.event)).toEqual(["jobCancelled"]);
   });
 
   test("garage send and garage ready push to the customer (scenario 52)", async () => {
@@ -495,8 +497,106 @@ describe("outbox retry", () => {
   });
 });
 
+describe("pushes that would only repeat what the customer knows", () => {
+  test("the customer cancels their own job: inbox + live update, no push", async () => {
+    const customer = await seedCustomer();
+    const technician = await seedTechnician({ currentStatus: "On Job" });
+    const job = await seedCustomerJob({ customer, technician, jobStatus: "assigned" });
+    const socket = await customerSocket(customer);
+    const cancelled = waitForEvent(socket, "jobCancelled");
+
+    await request(techApp)
+      .post(`/api/jobs/${job._id}/cancel-customer`)
+      .set(bearer(customerToken(customer._id)))
+      .send({ reason: "Changed my mind" })
+      .expect(200);
+    const payload = await cancelled;
+    await new Promise((r) => setTimeout(r, 200));
+
+    expect(payload.cancelled_by).toBe("customer");
+    expect(
+      await Notification.countDocuments({ customer_id: customer._id, type: "job_cancelled" })
+    ).toBe(1);
+    expect(sendCustomerPush.mock.calls.filter(([, p]) => p.event === "jobCancelled")).toHaveLength(0);
+  });
+
+  test("technician accepts right after being assigned: inbox + live update, no second push", async () => {
+    const customer = await seedCustomer();
+    const technician = await seedTechnician();
+    const job = await seedCustomerJob({ customer, technician, jobStatus: "assigned" });
+    const socket = await customerSocket(customer);
+    const accepted = waitForEvent(socket, "technicianAccepted");
+
+    await request(techApp)
+      .post(`/api/technicians/jobs/${job._id}/accept`)
+      .set(bearer(technicianToken(technician._id)))
+      .send({})
+      .expect(200);
+    const payload = await accepted;
+    await new Promise((r) => setTimeout(r, 200));
+
+    expect(payload.notification_id).toBeTruthy();
+    expect(
+      await Notification.countDocuments({ customer_id: customer._id, type: "technician_accepted" })
+    ).toBe(1);
+    expect(sendCustomerPush).not.toHaveBeenCalled();
+  });
+
+  test("the rule is per event: every other event still pushes; an explicit push:false still wins", async () => {
+    const { CUSTOMER_EVENT_NAMES, customerEventPushes } = require("../../clicks-shared/constants/customerEvents");
+    const silent = CUSTOMER_EVENT_NAMES.filter((name) => !customerEventPushes(name, {}));
+    expect(silent.sort()).toEqual(["supportTicketReceived", "technicianAccepted"]);
+    expect(customerEventPushes("jobCancelled", { cancelled_by: "customer" })).toBe(false);
+    for (const by of ["admin", "technician", "system", undefined]) {
+      expect(customerEventPushes("jobCancelled", { cancelled_by: by })).toBe(true);
+    }
+
+    const customer = await seedCustomer();
+    await notifier.notifyCustomer(customer._id, "technicianArrived", {
+      job_id: "507f1f77bcf86cd799439098",
+      arrived_at: new Date(),
+    }, { push: false });
+    expect(sendCustomerPush).not.toHaveBeenCalled();
+  });
+});
+
+describe("push token registration", () => {
+  const TOKEN_A = "a".repeat(140);
+
+  test("the app's language is stored with the token; an older build that sends none changes nothing", async () => {
+    const { Customer } = require("../../clicks-shared/models");
+    const customer = await seedCustomer();
+    const post = (body) =>
+      request(techApp).post("/api/customers/fcm-token").set(bearer(customerToken(customer._id))).send(body);
+
+    await post({ fcm_token: TOKEN_A, language: "ar" }).expect(200);
+    let doc = await Customer.findById(customer._id).lean();
+    expect(doc.fcm_token).toBe(TOKEN_A);
+    expect(doc.app_language).toBe("ar");
+
+    await post({ fcm_token: TOKEN_A }).expect(200);
+    await post({ fcm_token: TOKEN_A, language: "klingon" }).expect(200);
+    doc = await Customer.findById(customer._id).lean();
+    expect(doc.app_language).toBe("ar");
+
+    await post({ fcm_token: TOKEN_A, language: "en" }).expect(200);
+    expect((await Customer.findById(customer._id).lean()).app_language).toBe("en");
+    await post({}).expect(400);
+  });
+
+  test("a phone belongs to one account: signing in as someone else moves the token", async () => {
+    const { Customer } = require("../../clicks-shared/models");
+    const first = await seedCustomer();
+    const second = await seedCustomer();
+    await request(techApp).post("/api/customers/fcm-token").set(bearer(customerToken(first._id))).send({ fcm_token: TOKEN_A }).expect(200);
+    await request(techApp).post("/api/customers/fcm-token").set(bearer(customerToken(second._id))).send({ fcm_token: TOKEN_A }).expect(200);
+    expect((await Customer.findById(first._id).lean()).fcm_token).toBeUndefined();
+    expect((await Customer.findById(second._id).lean()).fcm_token).toBe(TOKEN_A);
+  });
+});
+
 describe("support ticket acks go through the notifier", () => {
-  test("Contact Us submit: inbox row + push with the ticket number", async () => {
+  test("Contact Us submit: inbox row with the ticket number, no push (they just sent it)", async () => {
     const customer = await seedCustomer();
     const res = await request(techApp)
       .post("/api/contact-us")
@@ -506,9 +606,8 @@ describe("support ticket acks go through the notifier", () => {
     const row = await Notification.findOne({ customer_id: customer._id }).lean();
     expect(row.type).toBe("support_ticket_received");
     expect(row.data.ticket_number).toBe(res.body.ticket_number);
-    const [, push] = sendCustomerPush.mock.calls[0];
-    expect(push.event).toBe("supportTicketReceived");
-    expect(push.body).toContain(res.body.ticket_number);
+    expect(row.body).toContain(res.body.ticket_number);
+    expect(sendCustomerPush).not.toHaveBeenCalled();
   });
 });
 

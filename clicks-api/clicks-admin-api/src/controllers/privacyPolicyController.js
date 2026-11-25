@@ -1,4 +1,5 @@
 const { PrivacyPolicy } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/privacy-policy
 async function getPrivacyPolicies(req, res) {
@@ -6,6 +7,7 @@ async function getPrivacyPolicies(req, res) {
     const policies = await PrivacyPolicy.find().sort({ createdAt: -1 });
     res.json({ policies });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch privacy policies failed", details: err.message });
   }
 }
@@ -19,6 +21,7 @@ async function getActivePrivacyPolicy(req, res) {
     }
     res.json({ policy });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active privacy policy failed", details: err.message });
   }
 }
@@ -47,6 +50,7 @@ async function createPrivacyPolicy(req, res) {
     await policy.save();
     res.status(201).json({ message: "Privacy policy created successfully", policy });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Create privacy policy failed", details: err.message });
   }
 }
@@ -73,6 +77,7 @@ async function updatePrivacyPolicy(req, res) {
     
     res.json({ message: "Privacy policy updated successfully", policy });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update privacy policy failed", details: err.message });
   }
 }
@@ -88,6 +93,7 @@ async function deletePrivacyPolicy(req, res) {
     
     res.json({ message: "Privacy policy deleted successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Delete privacy policy failed", details: err.message });
   }
 }

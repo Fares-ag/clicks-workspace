@@ -1,5 +1,6 @@
 const { Technician } = require("../../../clicks-shared/models");
 const { objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const APPROVAL_TTL_MS = 15000;
 const approvalCache = new Map();
@@ -74,6 +75,7 @@ const requireApprovedTechnician = async (req, res, next) => {
     }
     approvalCacheSet(cacheId, { ok: true });
   } catch (err) {
+    captureHandledError(err, req);
     return res.status(500).json({ error: "Authorization check failed" });
   }
   // Outside the try: a synchronous throw further down the chain must not be

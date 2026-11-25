@@ -113,6 +113,20 @@ export const jobApi = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ["Job"]
     }),
+    // SOS inspection fee: is it on (for the dispatch form), and the
+    // dispatcher's "confirm without payment".
+    getInspectionFeeSetting: builder.query({
+      query: () => ({ url: "/jobs/inspection-fee/setting", method: "GET" }),
+      keepUnusedDataFor: 300,
+    }),
+    waiveInspectionFee: builder.mutation({
+      query: ({ id, reason, collect_on_site }) => ({
+        url: `/jobs/${id}/inspection-fee/waive`,
+        method: "POST",
+        body: { reason, collect_on_site },
+      }),
+      invalidatesTags: ["Job"],
+    }),
     reassignJob: builder.mutation({
       query: ({ id, technician_id, reason, reason_note }) => ({
         url: `/jobs/${id}/reassign`,
@@ -213,6 +227,15 @@ export const jobApi = apiSlice.injectEndpoints({
         method: "GET"
       })
     }),
+    // The receipt for a job's inspection fee (paid by card, apart from the bill).
+    downloadInspectionFeeReceipt: builder.query({
+      query: (jobId) => ({
+        url: `/receipts/job/${jobId}/inspection-fee/download`,
+        method: "GET",
+        cache: "no-cache",
+        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+      }),
+    }),
     downloadJobReceipt: builder.query({
       query: (jobId) => ({
         url: `/receipts/job/${jobId}/download`,
@@ -303,6 +326,8 @@ export const {
   useCreateJobMutation,
   useUpdateJobMutation,
   useReassignJobMutation,
+  useGetInspectionFeeSettingQuery,
+  useWaiveInspectionFeeMutation,
   useHoldJobMutation,
   useResumeJobMutation,
   useCompleteJobMutation,
@@ -316,6 +341,7 @@ export const {
   useGetJobReceiptQuery,
   useLazyGetJobReceiptQuery,
   useLazyDownloadJobReceiptQuery,
+  useLazyDownloadInspectionFeeReceiptQuery,
   useImportJobsMutation,
   useGetJobHeatmapQuery,
   useLazyGetJobHeatmapQuery,

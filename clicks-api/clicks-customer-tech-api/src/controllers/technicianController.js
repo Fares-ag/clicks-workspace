@@ -1,7 +1,13 @@
 const bcrypt = require("bcryptjs");
 const { SETTLED_PAYMENT_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
 const jwt = require("jsonwebtoken");
-const { Technician, Job } = require("../../../clicks-shared/models");
+const { Technician, Job, RepairProcedure } = require("../../../clicks-shared/models");
+const {
+  DAY_MS,
+  startOfQatarWeekSunday,
+  startOfQatarMonth,
+  addDays,
+} = require("../../../clicks-shared/utils/qatarCalendar");
 const { OTPVerification, TechnicianEarnings } = require("../../../clicks-shared/models");
 const multer = require("multer");
 const fileUploadService = require("../services/fileUploadService");
@@ -50,6 +56,7 @@ const normalizePhone = (raw) => {
  */
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   findAndVerifyOtp,
   generateOtp,
@@ -220,6 +227,7 @@ const login = async (req, res) => {
       statusCode: 500,
       metadata: { reason: "server_error", error: err.message },
     });
+    captureHandledError(err, req);
     res.status(500).json({ error: "Login failed", details: err.message });
   }
 };
@@ -232,45 +240,103 @@ const pctChange = (current, previous) => {
   return Number((((cur - prev) / prev) * 100).toFixed(2));
 };
 
-/** Sunday 00:00 UTC of the week containing `date`. */
-const startOfWeekSundayUtc = (date = new Date()) => {
-  const d = new Date(date);
-  const day = d.getUTCDay(); // 0 = Sun
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day));
+/**
+ * What counts as a technician's earnings: completed jobs that were paid (in
+ * full, or partly refunded), at the job price plus its repair lines, less
+ * anything refunded. Unpaid and fully refunded jobs count for nothing. The
+ * day a job counts on is the day it was paid (else the day it was completed).
+ */
+const EARNING_PAYMENT_STATUSES = ["paid", "partially_refunded"];
+
+/** Aggregation stages giving one `{ at, amount }` row per earning job. */
+const earningJobStages = (technicianId, extraMatch = {}) => [
+  {
+    $match: {
+      // Aggregations are not cast by Mongoose: the id must be a real ObjectId.
+      assignedTechnician: new Job.base.Types.ObjectId(String(technicianId)),
+      job_status: "completed",
+      payment_status: { $in: EARNING_PAYMENT_STATUSES },
+      ...extraMatch,
+    },
+  },
+  {
+    $lookup: {
+      from: RepairProcedure.collection.name,
+      localField: "_id",
+      foreignField: "job_id",
+      as: "repair_lines",
+    },
+  },
+  {
+    $project: {
+      at: { $ifNull: ["$paid_at", "$completed_at"] },
+      amount: {
+        $max: [
+          0,
+          {
+            $subtract: [
+              {
+                $add: [
+                  { $ifNull: ["$price", 0] },
+                  {
+                    $sum: {
+                      $map: {
+                        input: "$repair_lines",
+                        as: "line",
+                        in: {
+                          $multiply: [
+                            { $ifNull: ["$$line.price", 0] },
+                            { $ifNull: ["$$line.quantity", 1] },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+              { $ifNull: ["$refunded_amount", 0] },
+            ],
+          },
+        ],
+      },
+    },
+  },
+];
+
+/** Sum of every earning job the technician has ever done. */
+const sumAllEarnings = async (technicianId) => {
+  const rows = await Job.aggregate([
+    ...earningJobStages(technicianId),
+    { $group: { _id: null, total: { $sum: "$amount" }, jobs: { $sum: 1 } } },
+  ]);
+  return { total: Number(rows[0]?.total) || 0, jobs: Number(rows[0]?.jobs) || 0 };
 };
 
-/** Build Sun–Sat daily earnings from paid/completed jobs this week. */
-const buildDailyEarningsThisWeek = async (technicianId) => {
-  const weekStart = startOfWeekSundayUtc();
-  const weekEnd = new Date(weekStart);
-  weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
+/** Sun–Sat daily earnings for the week containing `now`, days turning over at midnight in Qatar. */
+const buildDailyEarningsThisWeek = async (technicianId, now = new Date()) => {
+  const weekStart = startOfQatarWeekSunday(now);
+  const weekEnd = addDays(weekStart, 7);
 
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart);
-    d.setUTCDate(d.getUTCDate() + i);
-    return { date: d.toISOString(), amount: 0, dayIndex: i };
-  });
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    date: addDays(weekStart, i).toISOString(),
+    amount: 0,
+    dayIndex: i,
+  }));
 
-  const jobs = await Job.find({
-    assignedTechnician: technicianId,
-    job_status: "completed",
-    $or: [
-      { paid_at: { $gte: weekStart, $lt: weekEnd } },
-      { completed_at: { $gte: weekStart, $lt: weekEnd } },
-    ],
-  })
-    .select("price paid_at completed_at payment_status")
-    .lean();
+  const inWeek = { $gte: weekStart, $lt: weekEnd };
+  const rows = await Job.aggregate(
+    earningJobStages(technicianId, {
+      $or: [{ paid_at: inWeek }, { completed_at: inWeek }],
+    })
+  );
 
-  const msDay = 86400000;
-  for (const job of jobs) {
-    const t = job.paid_at || job.completed_at;
-    if (!t) continue;
-    const ts = new Date(t).getTime();
+  for (const row of rows) {
+    if (!row.at) continue;
+    const ts = new Date(row.at).getTime();
     if (ts < weekStart.getTime() || ts >= weekEnd.getTime()) continue;
-    const idx = Math.floor((ts - weekStart.getTime()) / msDay);
+    const idx = Math.floor((ts - weekStart.getTime()) / DAY_MS);
     if (idx >= 0 && idx < 7) {
-      days[idx].amount += Number(job.price) || 0;
+      days[idx].amount += Number(row.amount) || 0;
     }
   }
   return days;
@@ -296,11 +362,11 @@ const getDashboard = async (req, res) => {
       .lean();
 
     const now = new Date();
-    const thisWeekStart = startOfWeekSundayUtc(now);
-    const prevWeekStart = new Date(thisWeekStart);
-    prevWeekStart.setUTCDate(prevWeekStart.getUTCDate() - 7);
-    const thisMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const lastMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    // Weeks and months turn over at midnight in Qatar, not at 03:00.
+    const thisWeekStart = startOfQatarWeekSunday(now);
+    const prevWeekStart = addDays(thisWeekStart, -7);
+    const thisMonthStart = startOfQatarMonth(now);
+    const lastMonthStart = startOfQatarMonth(now, -1);
 
     const techFilter = { assignedTechnician: id };
 
@@ -316,8 +382,7 @@ const getDashboard = async (req, res) => {
       prevWeekRejected,
       completedThisMonth,
       completedLastMonth,
-      earningsAgg,
-      weekEarningsAgg,
+      allEarnings,
       earningsData,
       cancelledAll,
     ] = await Promise.all([
@@ -376,29 +441,16 @@ const getDashboard = async (req, res) => {
         job_status: "completed",
         completed_at: { $gte: lastMonthStart, $lt: thisMonthStart },
       }),
-      Job.aggregate([
-        { $match: { ...techFilter, job_status: "completed" } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ["$price", 0] } } } },
-      ]),
-      Job.aggregate([
-        {
-          $match: {
-            ...techFilter,
-            job_status: "completed",
-            completed_at: { $gte: thisWeekStart },
-          },
-        },
-        { $group: { _id: null, total: { $sum: { $ifNull: ["$price", 0] } } } },
-      ]),
-      buildDailyEarningsThisWeek(id),
+      sumAllEarnings(id),
+      buildDailyEarningsThisWeek(id, now),
       Job.countDocuments({ ...techFilter, job_status: "cancelled" }),
     ]);
 
     const finalCancelled = Math.max(cancelledJobs, cancelledAll - rejectedJobs);
     const finalRejected = rejectedJobs;
 
-    const totalEarnings =
-      Number(earningsAgg[0]?.total) || Number(earnings?.total_earned) || 0;
+    // One rule for every earnings figure on this screen (see earningJobStages).
+    const totalEarnings = allEarnings.total;
 
     const onlineHours = await getWeeklyOnlineHoursSummary(id, technician);
 
@@ -417,9 +469,10 @@ const getDashboard = async (req, res) => {
       completedJobsTrendPct: pctChange(weekCompleted, prevWeekCompleted),
       rejectedJobsTrendPct: pctChange(weekRejected, prevWeekRejected),
       cancelledJobsTrendPct: pctChange(weekCancelled, prevWeekCancelled),
-      weeklyEarningsTotal:
-        Number(weekEarningsAgg[0]?.total) ||
-        earningsData.reduce((s, d) => s + (Number(d.amount) || 0), 0),
+      weeklyEarningsTotal: earningsData.reduce(
+        (s, d) => s + (Number(d.amount) || 0),
+        0
+      ),
       earningsData,
       homeHeroUrl: technician.homeHeroUrl || "",
     };
@@ -432,6 +485,7 @@ const getDashboard = async (req, res) => {
     }
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Dashboard fetch failed", details: err.message });
   }
 };
@@ -450,6 +504,7 @@ const updateAppLifecycle = async (req, res) => {
     }
     return res.json({ ok: true, skipped: result.skipped === true });
   } catch (err) {
+    captureHandledError(err, req);
     return res
       .status(500)
       .json({ error: "Lifecycle update failed", details: err.message });
@@ -528,6 +583,7 @@ const updateLocation = async (req, res) => {
 
     res.json({ ok: true, lastLocationAt: result.lastLocationAt });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Location update failed", details: err.message });
   }
 };
@@ -605,6 +661,7 @@ const toggleStatus = async (req, res) => {
     });
     res.json({ message: "Status updated", currentStatus: technician.currentStatus });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Status update failed", details: err.message });
   }
 };
@@ -650,6 +707,7 @@ const getJobs = async (req, res) => {
       has_more: jobs.length === limit,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch jobs failed", details: err.message });
   }
 };
@@ -741,6 +799,7 @@ const acceptJob = async (req, res) => {
       accepted_at,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Accept job failed", details: err.message });
   }
 };
@@ -838,6 +897,7 @@ const rejectJob = async (req, res) => {
       job_status: job.job_status,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Reject job failed", details: err.message });
   }
 };
@@ -921,6 +981,7 @@ const sendOTP = async (req, res) => {
     res.json({ message: "OTP sent", phone });
   } catch (err) {
     console.error("sendOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP send failed" });
   }
 };
@@ -966,6 +1027,7 @@ const verifyOTP = async (req, res) => {
     res.json({ message: "OTP verified", phone });
   } catch (err) {
     console.error("verifyOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP verification failed" });
   }
 };
@@ -1083,6 +1145,7 @@ const registerTechnician = async (req, res) => {
     });
     res.json({ message: "Technician registration successful", technicianId: technician._id });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Registration failed", details: err.message });
   }
 };
@@ -1109,6 +1172,7 @@ const getApplicationStatus = async (req, res) => {
       rejectionReason: technician.rejectionReason || "",
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch application status failed", details: err.message });
   }
 };
@@ -1168,6 +1232,7 @@ const forgotPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("technician forgotPassword failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to send OTP" });
   }
 };
@@ -1210,6 +1275,7 @@ const verifyResetOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("technician verifyResetOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP verification failed" });
   }
 };
@@ -1272,6 +1338,7 @@ const resetPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("technician resetPassword failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Password reset failed" });
   }
 };
@@ -1297,6 +1364,7 @@ const getProfile = async (req, res) => {
       profilePicture: technicianWithSAS.profilePicture
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch profile", details: err.message });
   }
 };
@@ -1358,6 +1426,7 @@ const updateProfile = async (req, res) => {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to update profile", details: err.message });
   }
 };
@@ -1380,6 +1449,7 @@ const saveFcmToken = async (req, res) => {
     });
     res.json({ message: "FCM token saved" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Save FCM token failed", details: err.message });
   }
 };
@@ -1399,6 +1469,7 @@ const clearFcmToken = async (req, res) => {
     });
     res.json({ message: "FCM token cleared" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Clear FCM token failed", details: err.message });
   }
 };
@@ -1439,6 +1510,7 @@ const deleteAccount = async (req, res) => {
     });
     res.json({ message: "Account deactivated" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Account deletion failed", details: err.message });
   }
 };
@@ -1479,6 +1551,7 @@ const getVehicle = async (req, res) => {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch vehicle", details: err.message });
   }
 };
@@ -1682,6 +1755,7 @@ const createTechnicianJob = async (req, res) => {
     res.status(201).json({ message: "Job created and assigned to you", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to create job",
       details: err.message,
@@ -1718,6 +1792,7 @@ const uploadHomeHero = async (req, res) => {
       technician: withSas,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to upload home hero", details: err.message });
   }
 };
@@ -1770,6 +1845,7 @@ const createTechnicianSubscription = async (req, res) => {
     obj.status = subscription.resolveStatus();
     res.status(201).json({ message: "Subscription created", subscription: obj });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to create subscription", details: err.message });
   }
 };

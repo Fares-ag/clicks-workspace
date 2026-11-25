@@ -9,14 +9,30 @@ const {
   validatePhoneList,
   normalizePhone,
   clearOpsSettingsCache,
+  validatePhoneCountries,
+  validateServiceAreas,
+  envPhonePolicy,
+  defaultServiceAreas,
+  validateServiceBooking,
+  defaultServiceBooking,
 } = require("../../../clicks-shared/services/opsSettings");
+const { DIAL_CODES, SERVICE_AREA_PRESETS } = require("../../../clicks-shared/utils/countries");
 const { recordAudit } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function envDefaults() {
   return {
     oncall_phones: validatePhoneList(process.env.ONCALL_PHONE || "").phones,
     support_phone: normalizePhone(process.env.SUPPORT_PHONE || ""),
+    phone_countries: envPhonePolicy(),
+    service_areas: defaultServiceAreas(),
+    service_booking: defaultServiceBooking(),
   };
+}
+
+/** GET /api/ops-settings/meta: what the settings screen can choose from. */
+function getOpsSettingsMeta(_req, res) {
+  res.json({ dial_codes: DIAL_CODES, service_area_presets: SERVICE_AREA_PRESETS });
 }
 
 async function getOpsSettings(_req, res) {
@@ -24,13 +40,16 @@ async function getOpsSettings(_req, res) {
     const effective = await getEffectiveOpsSettings();
     res.json({ settings: effective, env_defaults: envDefaults() });
   } catch (err) {
+    captureHandledError(err, _req);
     res.status(500).json({ message: "Failed to load ops settings", error: err.message });
   }
 }
 
 /**
  * PUT /api/ops-settings
- * body: { oncall_phones?: string[] | "csv" | null, support_phone?: string | null }
+ * body: { oncall_phones?: string[] | "csv" | null, support_phone?: string | null,
+ *         phone_countries?: { mode: "all" } | { mode: "list", codes: string[] } | null,
+ *         service_areas?: Array<{ id, name, country, bounds, sos, services }> | null }
  * null / "" / [] clears the admin value (falls back to env).
  */
 async function updateOpsSettings(req, res) {
@@ -69,9 +88,34 @@ async function updateOpsSettings(req, res) {
       writes.push({ key: "support_phone", value: phone });
     }
 
+    if (Object.prototype.hasOwnProperty.call(body, "phone_countries")) {
+      const checked = validatePhoneCountries(body.phone_countries);
+      if (!checked.ok) {
+        return res.status(400).json({ message: checked.error, code: "INVALID_PHONE_COUNTRIES" });
+      }
+      writes.push({ key: "phone_countries", value: checked.value });
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, "service_areas")) {
+      const checked = validateServiceAreas(body.service_areas);
+      if (!checked.ok) {
+        return res.status(400).json({ message: checked.error, code: "INVALID_SERVICE_AREAS" });
+      }
+      writes.push({ key: "service_areas", value: checked.value });
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, "service_booking")) {
+      const checked = validateServiceBooking(body.service_booking);
+      if (!checked.ok) {
+        return res.status(400).json({ message: checked.error, code: "INVALID_SERVICE_BOOKING" });
+      }
+      writes.push({ key: "service_booking", value: checked.value });
+    }
+
     if (!writes.length) {
       return res.status(400).json({
-        message: "Nothing to update (oncall_phones, support_phone)",
+        message:
+          "Nothing to update (oncall_phones, support_phone, phone_countries, service_areas, service_booking)",
         code: "NO_CHANGES",
       });
     }
@@ -108,8 +152,9 @@ async function updateOpsSettings(req, res) {
     const effective = await getEffectiveOpsSettings();
     res.json({ message: "Ops settings updated", settings: effective, env_defaults: envDefaults() });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update ops settings", error: err.message });
   }
 }
 
-module.exports = { getOpsSettings, updateOpsSettings };
+module.exports = { getOpsSettings, getOpsSettingsMeta, updateOpsSettings };

@@ -16,6 +16,7 @@ const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { ONGOING_JOB_STATUSES } = require("clicks-shared/constants/jobStatuses");
 const Lead = require("clicks-shared/models/Lead");
 const ServiceRequest = require("clicks-shared/models/ServiceRequest");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const ONGOING = ONGOING_JOB_STATUSES;
 
 const OPEN_LEAD_STATUSES =
@@ -106,6 +107,7 @@ async function getNavBadges(req, res) {
     );
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch nav badges", error: err.message });
   }
 }
@@ -120,6 +122,7 @@ async function getDashboardSummary(req, res) {
     );
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch dashboard summary",
       error: err.message,
@@ -366,6 +369,7 @@ async function getEarningsData(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings data", error: err.message });
   }
 }
@@ -403,6 +407,7 @@ async function getJobCompletionData(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job completion data", error: err.message });
   }
 }
@@ -462,6 +467,7 @@ async function getTechnicianPerformance(req, res) {
     );
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician performance data", error: err.message });
   }
 }
@@ -519,6 +525,7 @@ async function getEarningsByDate(req, res) {
       currency: "QAR",
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings by date", error: err.message });
   }
 }

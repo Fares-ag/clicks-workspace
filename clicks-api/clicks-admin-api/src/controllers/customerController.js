@@ -6,6 +6,15 @@ const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, normaliseEmail } = require("../../../clicks-shared/utils/coerce");
 const { recordAudit } = require("../utils/auditLog");
 const { postToTechApi } = require("../utils/techApiNotify");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const { publicEmail } = require("../../../clicks-shared/utils/staffAccount");
+
+// A staff-made account without an email carries a placeholder; show it as empty.
+function withPublicEmail(customer) {
+  if (!customer) return customer;
+  const plain = typeof customer.toObject === "function" ? customer.toObject() : customer;
+  return { ...plain, email: publicEmail(plain.email) };
+}
 
 // GET /api/customers
 async function getCustomers(req, res) {
@@ -46,8 +55,9 @@ async function getCustomers(req, res) {
       ttlMs: 15000,
       key: `customers:${term}`,
     });
-    res.json({ customers, total });
+    res.json({ customers: customers.map(withPublicEmail), total });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch customers", error: err.message });
   }
 }
@@ -57,8 +67,9 @@ async function getCustomerById(req, res) {
   try {
     const customer = await Customer.findById(req.params.id).select("-password");
     if (!customer) return res.status(404).json({ message: "Customer not found" });
-    res.json({ customer });
+    res.json({ customer: withPublicEmail(customer) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch customer", error: err.message });
   }
 }
@@ -113,13 +124,14 @@ async function updateCustomer(req, res) {
       });
       if (update.status === "Inactive") await disconnectCustomerSockets(customer._id);
     }
-    res.json({ customer });
+    res.json({ customer: withPublicEmail(customer) });
   } catch (err) {
     if (err?.code === 11000) {
       return res
         .status(409)
         .json({ message: "Email or phone already registered", code: "DUPLICATE_CUSTOMER" });
     }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update customer", error: err.message });
   }
 }
@@ -132,6 +144,7 @@ async function deleteCustomer(req, res) {
     await disconnectCustomerSockets(customer._id);
     res.json({ message: "Customer deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete customer", error: err.message });
   }
 }

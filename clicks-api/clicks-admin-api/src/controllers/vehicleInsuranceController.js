@@ -1,4 +1,5 @@
 const VehicleInsurance = require("../models/VehicleInsurance");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/vehicle-insurance
 async function getVehicleInsurances(req, res) {
@@ -25,6 +26,7 @@ async function getVehicleInsurances(req, res) {
     const total = await VehicleInsurance.countDocuments(query);
     res.json({ insurances, total });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle insurances", error: err.message });
   }
 }
@@ -78,6 +80,7 @@ async function createVehicleInsurance(req, res) {
     
     res.status(201).json({ insurance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create vehicle insurance", error: err.message });
   }
 }
@@ -95,6 +98,7 @@ async function getVehicleInsuranceById(req, res) {
     
     res.json({ insurance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle insurance", error: err.message });
   }
 }
@@ -118,6 +122,7 @@ async function updateVehicleInsurance(req, res) {
     
     res.json({ insurance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update vehicle insurance", error: err.message });
   }
 }
@@ -133,6 +138,7 @@ async function deleteVehicleInsurance(req, res) {
     
     res.json({ message: "Vehicle insurance deleted successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete vehicle insurance", error: err.message });
   }
 }

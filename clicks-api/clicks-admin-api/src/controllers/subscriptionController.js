@@ -1,4 +1,5 @@
 const Subscription = require("../../../clicks-shared/models/Subscription");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function withResolvedStatus(doc) {
   const obj = doc.toObject ? doc.toObject() : { ...doc };
@@ -47,6 +48,7 @@ async function listSubscriptions(req, res) {
 
     res.json({ subscriptions, total, page: Number(page), limit: Number(limit) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list subscriptions", error: err.message });
   }
 }
@@ -57,6 +59,7 @@ async function getSubscription(req, res) {
     if (!sub) return res.status(404).json({ message: "Subscription not found" });
     res.json({ subscription: withResolvedStatus(sub) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch subscription", error: err.message });
   }
 }
@@ -100,6 +103,7 @@ async function createSubscription(req, res) {
       subscription: withResolvedStatus(subscription),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create subscription", error: err.message });
   }
 }
@@ -136,6 +140,7 @@ async function updateSubscription(req, res) {
     await sub.save();
     res.json({ message: "Subscription updated", subscription: withResolvedStatus(sub) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update subscription", error: err.message });
   }
 }
@@ -150,6 +155,7 @@ async function cancelSubscription(req, res) {
     if (!sub) return res.status(404).json({ message: "Subscription not found" });
     res.json({ message: "Subscription cancelled", subscription: withResolvedStatus(sub) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to cancel subscription", error: err.message });
   }
 }
@@ -175,6 +181,7 @@ async function lookupByPlate(req, res) {
       expiresAt: best.endDate,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Lookup failed", error: err.message });
   }
 }

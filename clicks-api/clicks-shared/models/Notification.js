@@ -44,6 +44,8 @@ NotificationSchema.index({ audience: 1, createdAt: -1 });
 NotificationSchema.index({ audience: 1, read_by: 1, createdAt: -1 });
 NotificationSchema.index({ audience: 1, customer_id: 1, createdAt: -1 });
 NotificationSchema.index({ audience: 1, customer_id: 1, read: 1 });
+// The technician app's Notifications list: one technician's rows, newest first.
+NotificationSchema.index({ audience: 1, technician_id: 1, createdAt: -1 });
 NotificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
 NotificationSchema.index(
   { dedupe_key: 1 },

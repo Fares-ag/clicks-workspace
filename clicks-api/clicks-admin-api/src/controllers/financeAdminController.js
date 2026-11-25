@@ -1,5 +1,6 @@
 const FinanceUser = require("../models/FinanceUser");
 const { hashPassword } = require("../utils/authUtils");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 async function listFinanceUsers(req, res) {
   try {
@@ -9,6 +10,7 @@ async function listFinanceUsers(req, res) {
       .lean();
     res.json({ users });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list finance users", error: err.message });
   }
 }
@@ -48,6 +50,7 @@ async function createFinanceUser(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create finance user", error: err.message });
   }
 }
@@ -78,6 +81,7 @@ async function updateFinanceUser(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update finance user", error: err.message });
   }
 }
@@ -99,6 +103,7 @@ async function resetFinanceUserPassword(req, res) {
 
     res.json({ message: "Password reset successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to reset password", error: err.message });
   }
 }

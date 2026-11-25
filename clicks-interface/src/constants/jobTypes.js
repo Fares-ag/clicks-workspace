@@ -17,6 +17,7 @@ export const JOB_TYPES = [
   "Fuel Bump",
   "Body Work",
   "Car Wash",
+  "Inspection",
 ];
 
 export const JOB_TYPE_LABELS = {
@@ -36,6 +37,7 @@ export const JOB_TYPE_LABELS = {
   "Fuel Bump": "Fuel Bump",
   "Body Work": "Body Work",
   "Car Wash": "Car Wash",
+  Inspection: "Inspection",
 };
 
 export const PREVIOUS_JOB_TYPES = [
@@ -90,6 +92,7 @@ export const JOB_TYPE_EXPERTISE_ALIASES = {
   "Fuel Bump": ["Fuel Bump"],
   "Body Work": ["Body Work"],
   "Car Wash": ["Car Wash"],
+  Inspection: ["Inspection"],
   "Jump start": ["Jump Start", "Jump start"],
   "Flat tire": ["Flat Tire", "Flat tire", "Tires"],
   Lockout: ["Lock Out", "Lockout", "keyless_car_opening"],

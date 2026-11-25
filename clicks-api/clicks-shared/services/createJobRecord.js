@@ -83,6 +83,21 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     finalStatus = assignedTechnician ? "assigned" : "pending";
   }
 
+  // SOS inspection fee: the job may have to wait for the customer's payment.
+  // Held, it is created "pending" with no technician; the one dispatch chose
+  // is kept on the fee and assigned when it is paid.
+  const inspectionFee = require("./inspectionFee");
+  const feeDecision = await inspectionFee.decideForNewJob({
+    sosRequestId: sos_request_id,
+    customerId: customer_id,
+    vehicleId: customer_vehicle_id,
+    technicianId: assignedTechnician,
+    waiveReason: body.inspection_fee_waive_reason,
+    adminId,
+  });
+  const heldForFee = Boolean(feeDecision?.hold);
+  if (heldForFee) finalStatus = "pending";
+
   const jobData = {
     customer_id: customer_id || null,
     customer_vehicle_id: customer_vehicle_id || null,
@@ -98,12 +113,13 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     location: String(location).trim(),
     dateTime,
     jobType,
-    assignedTechnician: assignedTechnician || null,
+    assignedTechnician: heldForFee ? null : assignedTechnician || null,
     source,
     subSource: subSource || "",
     job_status: finalStatus,
     payment_status: "unpaid",
-    assigned_at: assignedTechnician ? new Date() : null,
+    assigned_at: assignedTechnician && !heldForFee ? new Date() : null,
+    ...(feeDecision ? { inspection_fee: feeDecision.fee } : {}),
     sos_request_id: sos_request_id || null,
     service_request_id: service_request_id || null,
     lead_id: lead_id || null,
@@ -167,6 +183,14 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     ? (await createJobLinkedToSos({ sosId: sos_request_id, adminId, jobData })).job
     : await Job.create(jobData);
   await require("./membershipEntitlement").reserveMembershipQuota(job); // WS-E: hold the included visit atomically (never throws)
+  if (heldForFee) {
+    await inspectionFee.announceDue(job);
+  } else if (feeDecision?.onSite && job.assignedTechnician) {
+    // Confirmed without the card payment: the fee goes on the bill.
+    await inspectionFee.addOnSiteLine(job, job.assignedTechnician).catch((err) => {
+      console.error("[createJobRecord] inspection fee line failed:", err.message);
+    });
+  }
 
   const populatedJob = await Job.findById(job._id)
     .populate("assignedTechnician", "firstName lastName phone profilePicture currentLocation")
@@ -184,7 +208,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     }
   }
 
-  if (assignedTechnician && typeof notifyTechnicianFn === "function") {
+  if (assignedTechnician && !heldForFee && typeof notifyTechnicianFn === "function") {
     try {
       await notifyTechnicianFn(job._id.toString());
     } catch (e) {

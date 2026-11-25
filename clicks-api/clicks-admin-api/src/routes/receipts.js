@@ -7,6 +7,11 @@ const receiptController = require("../controllers/receiptController");
 const ops = [authenticateToken, requireOps];
 
 router.get("/job/:jobId/download", ...ops, receiptController.downloadReceiptByJob);
+router.get(
+  "/job/:jobId/inspection-fee/download",
+  ...ops,
+  receiptController.downloadFeeReceiptByJob
+);
 router.get("/job/:jobId", ...ops, receiptController.getReceiptByJob);
 router.get("/:id/download", ...ops, receiptController.downloadReceipt);
 

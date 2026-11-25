@@ -76,6 +76,27 @@ router.post(
   authenticate(["customer"]),
   require("../controllers/skipcashController").createSession
 );
+// SOS inspection fee: the customer pays it to confirm a held job.
+router.post(
+  "/:id/inspection-fee/session",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").createSession
+);
+router.get(
+  "/:id/inspection-fee/status",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").getStatus
+);
+router.get(
+  "/:id/inspection-fee/receipt",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").getReceipt
+);
+router.get(
+  "/:id/inspection-fee/receipt/download",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").downloadReceipt
+);
 // Customer polling and the technician's "re-check card payment" button.
 router.get(
   "/:id/skipcash/status",

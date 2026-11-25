@@ -17,6 +17,7 @@ node "$root\scripts\check-shared-deps.js"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "Deploying clicks-tech-api to Railway production..."
+& "$PSScriptRoot\set-release-label.ps1" -Service clicks-tech-api
 railway up --service clicks-tech-api -c
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Host "Deploy complete. Watch: railway logs --service clicks-tech-api"

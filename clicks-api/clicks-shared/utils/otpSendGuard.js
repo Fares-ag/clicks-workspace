@@ -3,7 +3,8 @@
  *
  *   OTP_SENDS_PER_HOUR  default 3
  *   OTP_SENDS_PER_DAY   default 10
- *   OTP_ALLOWED_PREFIXES default "+974"
+ *   Allowed countries: admin setting "phone_countries" (Admin > App
+ *   Settings), else env OTP_ALLOWED_PREFIXES, else "+974"
  *
  * The IP limiter alone does not stop SMS bombing of one number (an attacker
  * rotates IPs) and, behind carrier NAT, punishes everyone sharing an IP. The
@@ -14,7 +15,8 @@
  * cannot both see "2 sent" and both go through.
  */
 const OtpSendLog = require("../models/OtpSendLog");
-const { normalizePhoneE164, isOtpAllowedPhone } = require("./phone");
+const { normalizePhoneE164, phoneAllowedByPolicy } = require("./phone");
+const { getPhonePolicy } = require("../services/opsSettings");
 
 function intEnv(name, fallback) {
   const n = Number.parseInt(process.env[name], 10);
@@ -29,12 +31,12 @@ const DAY_MS = 24 * HOUR_MS;
  */
 async function reserveOtpSend(rawPhone, { purpose = "", ip = "" } = {}) {
   const phone = normalizePhoneE164(rawPhone);
-  if (!isOtpAllowedPhone(phone)) {
+  if (!phoneAllowedByPolicy(phone, await getPhonePolicy())) {
     return {
       ok: false,
       status: 400,
       code: "PHONE_COUNTRY_NOT_SUPPORTED",
-      error: "Verification codes can only be sent to Qatar (+974) numbers",
+      error: "Phone numbers from this country are not supported yet",
     };
   }
 

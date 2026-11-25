@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useCreateJobMutation } from "../store/jobApi";
+import { useCreateJobMutation, useGetInspectionFeeSettingQuery } from "../store/jobApi";
+import { dispatchFeeNote } from "../utils/inspectionFee.js";
+import "./InspectionFee.css";
 import { useGetTechniciansQuery } from "../store/technicianApi";
 import { useGetSourcesQuery } from "../store/sourceApi";
 import CustomSelect from "./CustomSelect.jsx";
@@ -31,6 +33,13 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
   });
 
   const [createJob, { isLoading }] = useCreateJobMutation();
+  // SOS jobs wait for the customer's inspection fee unless dispatch says not to.
+  const { data: feeSetting } = useGetInspectionFeeSettingQuery(undefined, {
+    skip: !open || !sosData,
+  });
+  const feeNote = sosData ? dispatchFeeNote(feeSetting) : null;
+  const [skipFee, setSkipFee] = useState(false);
+  const [skipFeeReason, setSkipFeeReason] = useState("");
   const { data: techniciansData } = useGetTechniciansQuery({ limit: 100 }, { skip: !open });
   const { data: sourcesData } = useGetSourcesQuery(undefined, { skip: !open });
   
@@ -99,6 +108,10 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
       alert("Enter a valid local phone number (without the country code)");
       return;
     }
+    if (feeNote && skipFee && !skipFeeReason.trim()) {
+      alert("Say why this job is confirmed without the inspection fee.");
+      return;
+    }
     try {
       const jobData = {
         customer_id: formData.customer_id,
@@ -121,6 +134,9 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
       // Only include sos_request_id if it exists
       if (formData.sos_id) {
         jobData.sos_request_id = formData.sos_id;
+      }
+      if (feeNote && skipFee) {
+        jobData.inspection_fee_waive_reason = skipFeeReason.trim();
       }
       
       await createJob(jobData).unwrap();
@@ -148,6 +164,8 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
       source: "",
       sos_id: ""
     });
+    setSkipFee(false);
+    setSkipFeeReason("");
     onClose();
   };
 
@@ -308,8 +326,31 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
               </div>
             </div>
           </div>
+          {feeNote && (
+            <div className="fee-dispatch">
+              <div>{feeNote}</div>
+              <label className="fee-dispatch-check">
+                <input
+                  type="checkbox"
+                  checked={skipFee}
+                  onChange={(e) => setSkipFee(e.target.checked)}
+                />
+                Confirm without the payment (the fee goes on the bill)
+              </label>
+              {skipFee && (
+                <input
+                  type="text"
+                  className="fee-dispatch-reason"
+                  maxLength={500}
+                  placeholder="Reason, e.g. customer has no card"
+                  value={skipFeeReason}
+                  onChange={(e) => setSkipFeeReason(e.target.value)}
+                />
+              )}
+            </div>
+          )}
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 24 }}>
-            <button className="add-job-modal-submit" type="submit">
+            <button className="add-job-modal-submit" type="submit" disabled={isLoading}>
               Add Job
             </button>
           </div>

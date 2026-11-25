@@ -268,11 +268,26 @@ async function cancelJob({
     }
   }
 
-  // Give back a member's included visit held by this job.
-  await require("./membershipEntitlement")
-    .releaseMembershipQuota(job)
+  // A package visit held by this job is given back, unless the customer
+  // cancelled late: under two hours before the appointment (or after it), or
+  // with the late-cancel fee due. Then the visit counts as used. When Sanad or
+  // the technician cancels, the customer always gets it back.
+  const entitlement = require("./membershipEntitlement");
+  const lateByCustomer =
+    actor === "customer" && (Boolean(feeDue) || entitlement.isLateCancel(job, now));
+  await (lateByCustomer
+    ? entitlement.forfeitMembershipVisit(job)
+    : entitlement.releaseMembershipQuota(job)
+  ).catch((err) => {
+    console.error("[cancelJob] membership quota release failed:", err.message);
+  });
+
+  // A paid inspection fee goes back when Sanad cancels before arriving, or
+  // the customer cancels before the technician sets off (a refund case).
+  await require("./inspectionFee")
+    .refundOnCancel(job, { actor, statusBefore: before.job_status })
     .catch((err) => {
-      console.error("[cancelJob] membership quota release failed:", err.message);
+      console.error("[cancelJob] inspection fee refund failed:", err.message);
     });
 
   if (job.sos_request_id) {

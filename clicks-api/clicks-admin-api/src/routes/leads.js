@@ -6,6 +6,7 @@ const leadController = require("../controllers/leadController");
 const router = express.Router();
 
 router.get("/", authenticateToken, requireOps, leadController.getLeads);
+router.get("/stats", authenticateToken, requireOps, leadController.getLeadListStats);
 router.post("/", authenticateToken, requireOps, leadController.createLead);
 router.get(
   "/by-service-request/:serviceRequestId",

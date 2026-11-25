@@ -118,6 +118,7 @@ function createTechApp(opts = {}) {
   app.use("/api/vehicles", vehicleRoutes);
   app.use("/api/sos", sosRoutes);
   app.use("/api/service-requests", require("./routes/serviceRequestRoutes"));
+  app.use("/api/free-inspection", require("./routes/freeInspectionRoutes"));
   app.use("/api/jobs", jobRoutes);
   app.use("/api/support", supportRoutes);
   app.use("/api/contact-us", contactUsRoutes);
@@ -125,6 +126,7 @@ function createTechApp(opts = {}) {
   app.use("/api/analytics", require("./routes/analyticsRoutes"));
   app.use("/api/receipts", require("./routes/receiptRoutes"));
   app.use("/api/membership", require("./routes/membershipRoutes"));
+  app.use("/api/payment-cards", require("./routes/paymentCardRoutes"));
   // /api/repairs removed: unauthenticated-by-job CRUD on billable line items.
   // Repairs are managed through POST /api/jobs/:id/repairs, which enforces assertJobAccess.
   app.use("/api/notifications", require("./routes/notificationRoutes"));
@@ -151,6 +153,10 @@ function createTechApp(opts = {}) {
 
 function wireSosNotifyHandlers(app, sosHandlers) {
   app.set("notifyAssignedTechnician", sosHandlers.notifyAssignedTechnician);
+  // A paid inspection fee confirms a held job: this is how its technician is told.
+  require("../../clicks-shared/services/inspectionFee").setAssignmentNotifier(
+    sosHandlers.notifyAssignedTechnician
+  );
   app.set("notifyJobReassigned", sosHandlers.notifyJobReassigned);
   app.set("notifyCustomerTechnicianAssigned", sosHandlers.notifyCustomerTechnicianAssigned);
   app.set("notifyCustomerTechnicianAccepted", sosHandlers.notifyCustomerTechnicianAccepted);
@@ -159,6 +165,7 @@ function wireSosNotifyHandlers(app, sosHandlers) {
   app.set("notifyAdminTechnicianLocation", sosHandlers.notifyAdminTechnicianLocation);
   app.set("notifySosClaimed", sosHandlers.notifySosClaimed);
   app.set("notifySosOutcome", sosHandlers.notifySosOutcome);
+  app.set("cancelSosByCustomer", sosHandlers.cancelSosByCustomer);
   app.set("notifyTechnicianJobEvent", sosHandlers.notifyTechnicianJobEvent);
   app.set("notifyAdminBusinessJob", sosHandlers.notifyAdminBusinessJob);
   app.set("notifyAdminBusinessLead", sosHandlers.notifyAdminBusinessLead);

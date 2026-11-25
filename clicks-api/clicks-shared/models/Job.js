@@ -153,9 +153,10 @@ const JobSchema = new mongoose.Schema(
     rejection_reasons: [{ type: String }],
     rejection_description: { type: String, maxlength: 500 },
     // membership: fully covered by a plan; waived: nothing collected by decision.
+    // pay_later: completed, customer will pay after the visit.
     payment_method: {
       type: String,
-      enum: ["card", "wallet", "cash", "fawran", "membership", "waived"],
+      enum: ["card", "wallet", "cash", "fawran", "membership", "waived", "pay_later"],
     },
     /** Amount actually collected when the job was marked paid. */
     paid_amount: { type: Number, default: null },
@@ -209,6 +210,39 @@ const JobSchema = new mongoose.Schema(
       reserved_at: { type: Date, default: null },
       reserved_key: { type: String, default: "" },
       released_at: { type: Date, default: null },
+      /** When the covered visit takes place, and its Qatar day number. */
+      visit_at: { type: Date, default: null },
+      visit_day: { type: Number, default: null },
+      /** Set when the customer cancelled too late and the visit counted as used. */
+      forfeited_at: { type: Date, default: null },
+    },
+    /**
+     * The SOS inspection fee (services/inspectionFee.js). "due": the job is
+     * held (pending, no technician) until the customer pays. "none": this job
+     * never had one.
+     */
+    inspection_fee: {
+      status: {
+        type: String,
+        enum: ["none", "due", "paid", "waived", "expired", "refunded"],
+        default: "none",
+      },
+      amount: { type: Number, default: 0, min: 0 },
+      /** The technician dispatch chose; assigned when the fee is settled. */
+      technician_id: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
+      requested_at: { type: Date, default: null },
+      due_until: { type: Date, default: null },
+      paid_at: { type: Date, default: null },
+      attempt_id: { type: mongoose.Schema.Types.ObjectId, ref: "PaymentAttempt", default: null },
+      expired_at: { type: Date, default: null },
+      waived_at: { type: Date, default: null },
+      waived_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+      waived_reason: { type: String, default: "" },
+      /** Not paid by card: the fee is a line on the bill instead. */
+      collect_on_site: { type: Boolean, default: false },
+      on_site_line_at: { type: Date, default: null },
+      refund_id: { type: mongoose.Schema.Types.ObjectId, ref: "Refund", default: null },
+      refunded_at: { type: Date, default: null },
     },
     rating: { type: Number, min: 1, max: 5 },
     rating_description: { type: String, maxlength: 500, default: "" },
@@ -277,6 +311,10 @@ const JobSchema = new mongoose.Schema(
           ref: "Vendor",
           default: null,
         },
+        // Invoice / receipt number for a cost with no vendor record.
+        receipt_ref: { type: String, default: "" },
+        // A discount already taken off `amount`, kept so it can be shown.
+        discount: { type: Number, default: 0 },
       },
     ],
     finance_notes: { type: String, default: "", maxlength: 2000 },
@@ -291,6 +329,34 @@ const JobSchema = new mongoose.Schema(
     finance_reaudit_count: { type: Number, default: 0 },
     finance_last_reaudit_reason: { type: String, default: "", maxlength: 1000 },
     finance_last_reaudited_at: { type: Date, default: null },
+    finance_last_reaudited_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FinanceUser",
+      default: null,
+    },
+    // Open issues raised by finance (missing paper invoice, etc.). Cleared when resolved.
+    finance_open_issues: [
+      {
+        type: {
+          type: String,
+          enum: [
+            "missing_manual_invoice",
+            "receipt_price_mismatch",
+            "missing_vendor_paper",
+            "settlement_cash_mismatch",
+            "other",
+          ],
+          required: true,
+        },
+        note: { type: String, default: "", maxlength: 500 },
+        raised_at: { type: Date, default: Date.now },
+        raised_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "FinanceUser",
+          required: true,
+        },
+      },
+    ],
     // Normalized search digests — set by pre-save hook and write paths (admin jobs prefix search)
     search_phone: { type: String, default: "", index: true },
     search_name: { type: String, default: "", index: true },

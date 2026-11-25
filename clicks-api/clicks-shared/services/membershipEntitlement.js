@@ -19,8 +19,73 @@ function isEmergencyServiceType(serviceType) {
   return lower.includes("sos") || lower === "towing" || lower === "jump start";
 }
 
-function usageKey(includedRow) {
-  return String(includedRow.bucket || includedRow.serviceTypes?.[0] || "").trim();
+const QATAR_UTC_OFFSET_MS = 3 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Days since the epoch in Qatar time (UTC+3, no DST): the same number all day. */
+function qatarDayNumber(date) {
+  return Math.floor((new Date(date).getTime() + QATAR_UTC_OFFSET_MS) / DAY_MS);
+}
+
+/** Midnight (Qatar time) at the start of the given Qatar day number. */
+function qatarDayStart(dayNumber) {
+  return new Date(dayNumber * DAY_MS - QATAR_UTC_OFFSET_MS);
+}
+
+/** What a row is counted under when it has no window: its bucket, or its first service. */
+function baseUsageKey(includedRow) {
+  return String(includedRow?.bucket || includedRow?.serviceTypes?.[0] || "").trim();
+}
+
+/**
+ * An allowance can be for the whole package ("period", the default and the
+ * only kind before packages), per week or per month. Weeks and months are the
+ * PACKAGE's, not the calendar's: they start on the day the package started
+ * (Qatar time), so "3 washes a week" bought on a Wednesday resets every
+ * Wednesday at midnight.
+ *
+ * @returns {number|null} 0-based index of the week/month `at` falls in, or
+ *   null for a whole-package allowance.
+ */
+function windowIndex(sub, includedRow, at) {
+  const per = includedRow?.per;
+  if ((per !== "week" && per !== "month") || !sub?.startDate) return null;
+  const startDay = qatarDayNumber(sub.startDate);
+  const day = qatarDayNumber(at || new Date());
+  if (day <= startDay) return 0;
+  if (per === "week") return Math.floor((day - startDay) / 7);
+  const start = qatarDayStart(startDay);
+  const when = qatarDayStart(day);
+  let n = 0;
+  while (n < 600 && addMonths(start, n + 1) <= when) n += 1;
+  return n;
+}
+
+/** First and last moment (exclusive) of package week/month `index`. */
+function windowBounds(sub, includedRow, index) {
+  const per = includedRow?.per;
+  if (index == null || !sub?.startDate) return null;
+  const start = qatarDayStart(qatarDayNumber(sub.startDate));
+  if (per === "week") {
+    return {
+      from: new Date(start.getTime() + index * 7 * DAY_MS),
+      to: new Date(start.getTime() + (index + 1) * 7 * DAY_MS),
+    };
+  }
+  return { from: addMonths(start, index), to: addMonths(start, index + 1) };
+}
+
+/**
+ * The counter a visit on `at` is counted under. A whole-package allowance
+ * keeps the key it always had ("wash"); a weekly or monthly one gets one
+ * counter per package week or month ("wash#w3", "steam#m0"), so unused visits
+ * lapse by themselves when the next week or month begins.
+ */
+function usageKey(includedRow, sub, at) {
+  const base = baseUsageKey(includedRow);
+  const index = windowIndex(sub, includedRow, at);
+  if (index == null) return base;
+  return `${base}#${includedRow.per === "week" ? "w" : "m"}${index}`;
 }
 
 function findIncludedRow(sub, serviceType) {
@@ -44,27 +109,55 @@ function usageIndex(sub, key) {
   return usage.findIndex((u) => usageMatches(u, key));
 }
 
-function usedFor(sub, includedRow) {
-  const key = usageKey(includedRow);
+function usedFor(sub, includedRow, at) {
+  const key = usageKey(includedRow, sub, at);
   const usage = Array.isArray(sub?.usage) ? sub.usage : [];
   const hit = usage.find((u) => usageMatches(u, key));
   return Number(hit?.used || 0);
 }
 
-function reservedFor(sub, includedRow) {
-  const key = usageKey(includedRow);
+function reservedFor(sub, includedRow, at) {
+  const key = usageKey(includedRow, sub, at);
   const usage = Array.isArray(sub?.usage) ? sub.usage : [];
   const hit = usage.find((u) => usageMatches(u, key));
   return Number(hit?.reserved || 0);
 }
 
 /** Quota still free: neither used by completed jobs nor held by open ones. */
-function remainingQuota(sub, includedRow) {
+function remainingQuota(sub, includedRow, at) {
   if (!includedRow) return 0;
   return Math.max(
     0,
-    Number(includedRow.quota || 0) - usedFor(sub, includedRow) - reservedFor(sub, includedRow)
+    Number(includedRow.quota || 0) -
+      usedFor(sub, includedRow, at) -
+      reservedFor(sub, includedRow, at)
   );
+}
+
+/**
+ * What is left of each allowance right now, for the app and the admin:
+ * one row per included line with the count for the current week/month (or the
+ * whole package) and when it resets.
+ */
+function allowanceSummary(sub, now = new Date()) {
+  const rows = Array.isArray(sub?.included) ? sub.included : [];
+  return rows.map((row) => {
+    const per = row.per === "week" || row.per === "month" ? row.per : "period";
+    const index = windowIndex(sub, row, now);
+    const bounds = windowBounds(sub, row, index);
+    const end = sub?.endDate ? new Date(sub.endDate) : null;
+    const resetsAt = bounds && (!end || bounds.to < end) ? bounds.to : null;
+    return {
+      key: baseUsageKey(row),
+      serviceTypes: row.serviceTypes || [],
+      quota: Number(row.quota || 0),
+      per,
+      used: usedFor(sub, row, now),
+      reserved: reservedFor(sub, row, now),
+      remaining: remainingQuota(sub, row, now),
+      resets_at: resetsAt,
+    };
+  });
 }
 
 function isDiscountEligible(sub, serviceType) {
@@ -105,20 +198,48 @@ async function expireStale(sub, now = new Date()) {
   return sub;
 }
 
-async function getActiveForVehicle(customerId, vehicleId) {
-  if (!customerId || !vehicleId) return null;
+/**
+ * Every live package on this car. A car can hold one per category (a wash
+ * package and a maintenance package, say), so this is a list.
+ */
+async function getActiveListForVehicle(customerId, vehicleId) {
+  if (!customerId || !vehicleId) return [];
   if (
     !mongoose.isValidObjectId(customerId) ||
     !mongoose.isValidObjectId(vehicleId)
   ) {
-    return null;
+    return [];
   }
-  const sub = await CustomerSubscription.findOne({
+  const subs = await CustomerSubscription.find({
     customer_id: customerId,
     customer_vehicle_id: vehicleId,
     status: "active",
-  });
-  return expireStale(sub);
+  }).sort({ startDate: 1, _id: 1 });
+  const live = [];
+  for (const sub of subs) {
+    await expireStale(sub);
+    if (sub.status === "active") live.push(sub);
+  }
+  return live;
+}
+
+/** The first live package on this car (kept for callers that want one). */
+async function getActiveForVehicle(customerId, vehicleId) {
+  const [first] = await getActiveListForVehicle(customerId, vehicleId);
+  return first || null;
+}
+
+/** Category of a plan or membership; older rows have none and count as "general". */
+function categoryOf(doc) {
+  return String(doc?.category || "general").trim().toLowerCase() || "general";
+}
+
+/** Mongo filter for "this category", matching older rows that have no field. */
+function categoryFilter(category) {
+  const cat = categoryOf({ category });
+  return cat === "general"
+    ? { $or: [{ category: "general" }, { category: { $exists: false } }, { category: null }, { category: "" }] }
+    : { category: cat };
 }
 
 /**
@@ -136,34 +257,43 @@ async function subscriptionCoversEmergency(sub) {
   return plan?.coversEmergency === true;
 }
 
-async function resolveCover({ customerId, vehicleId, serviceType }) {
+/**
+ * What the car's packages do for one visit.
+ *
+ * @param {Date} [at] when the visit takes place (the appointment for a
+ *   booking; now otherwise). A weekly or monthly allowance is counted in the
+ *   week or month of the VISIT, not of the booking, and a visit after a
+ *   package has ended is not covered by it.
+ */
+async function resolveCover({ customerId, vehicleId, serviceType, at }) {
   const none = { cover: "none", discountPercent: 0, subscription: null };
-  const sub = await getActiveForVehicle(customerId, vehicleId);
-  if (!sub) return none;
-  if (isEmergencyServiceType(serviceType) && !(await subscriptionCoversEmergency(sub))) {
-    return none;
-  }
+  const when = at ? new Date(at) : new Date();
+  const subs = await getActiveListForVehicle(customerId, vehicleId);
+  const emergency = isEmergencyServiceType(serviceType);
+  let discounted = null;
+  for (const sub of subs) {
+    if (sub.endDate && when >= new Date(sub.endDate)) continue;
+    if (emergency && !(await subscriptionCoversEmergency(sub))) continue;
 
-  const includedRow = findIncludedRow(sub, serviceType);
-  if (includedRow && remainingQuota(sub, includedRow) > 0) {
-    return {
-      cover: "included",
-      discountPercent: 0,
-      subscription: sub,
-      includedRow,
-    };
+    const includedRow = findIncludedRow(sub, serviceType);
+    if (includedRow && remainingQuota(sub, includedRow, when) > 0) {
+      return {
+        cover: "included",
+        discountPercent: 0,
+        subscription: sub,
+        includedRow,
+      };
+    }
+    const percent = Number(sub.discountPercent || 0);
+    if (
+      percent > 0 &&
+      isDiscountEligible(sub, serviceType) &&
+      (!discounted || percent > discounted.discountPercent)
+    ) {
+      discounted = { cover: "discounted", discountPercent: percent, subscription: sub };
+    }
   }
-  if (
-    Number(sub.discountPercent || 0) > 0 &&
-    isDiscountEligible(sub, serviceType)
-  ) {
-    return {
-      cover: "discounted",
-      discountPercent: Number(sub.discountPercent),
-      subscription: sub,
-    };
-  }
-  return none;
+  return discounted || none;
 }
 
 function roundMoney(value) {
@@ -250,6 +380,31 @@ async function jobServiceTypes(job, session = null) {
   return list;
 }
 
+/**
+ * The service types to match and the moment the visit takes place: the
+ * appointment for a scheduled booking, else the job's own date, else now.
+ */
+async function jobVisitInfo(job, session = null) {
+  const types = [];
+  let at = null;
+  if (job?.service_request_id) {
+    try {
+      const ServiceRequest = require("../models/ServiceRequest");
+      const sr = await ServiceRequest.findById(job.service_request_id)
+        .select("service_type timing scheduled_for")
+        .session(session)
+        .lean();
+      if (sr?.service_type) types.push(String(sr.service_type).trim());
+      if (sr?.timing === "scheduled" && sr.scheduled_for) at = new Date(sr.scheduled_for);
+    } catch (err) {
+      console.error("membership visit lookup failed:", err.message);
+    }
+  }
+  for (const t of jobServiceCandidates(job)) if (!types.includes(t)) types.push(t);
+  if (!at || Number.isNaN(at.getTime())) at = new Date();
+  return { types, at };
+}
+
 function includedRowFor(sub, serviceTypes) {
   for (const serviceType of serviceTypes) {
     const row = findIncludedRow(sub, serviceType);
@@ -258,8 +413,8 @@ function includedRowFor(sub, serviceTypes) {
   return null;
 }
 
-async function ensureUsageRow(subId, includedRow, session) {
-  const key = usageKey(includedRow);
+async function ensureUsageRow(subId, includedRow, session, key = baseUsageKey(includedRow)) {
+  const windowed = key !== baseUsageKey(includedRow);
   await CustomerSubscription.updateOne(
     {
       _id: subId,
@@ -270,8 +425,8 @@ async function ensureUsageRow(subId, includedRow, session) {
     {
       $push: {
         usage: {
-          bucket: includedRow.bucket || "",
-          serviceType: includedRow.bucket ? "" : key,
+          bucket: windowed ? key : includedRow.bucket || "",
+          serviceType: windowed || includedRow.bucket ? "" : key,
           used: 0,
           reserved: 0,
         },
@@ -306,10 +461,11 @@ function usageCountersAre(idx, used, reserved) {
 }
 
 /** Job keeps no free visit: fall back to the member discount, or no cover. */
-async function downgradeJobCover(job, sub, session, serviceTypes) {
+async function downgradeJobCover(job, sub, session, serviceTypes, { discountAllowed = true } = {}) {
   const Job = require("../models/Job");
   const candidates = serviceTypes || jobServiceCandidates(job);
   const discount =
+    discountAllowed &&
     sub &&
     sub.resolveStatus?.() === "active" &&
     Number(sub.discountPercent || 0) > 0 &&
@@ -325,6 +481,9 @@ async function downgradeJobCover(job, sub, session, serviceTypes) {
     reserved_at: null,
     reserved_key: "",
     released_at: null,
+    visit_at: null,
+    visit_day: null,
+    forfeited_at: null,
   };
   if (job._id) {
     await Job.updateOne({ _id: job._id }, { $set: { membership } }, sessionOpts(session));
@@ -353,18 +512,36 @@ async function reserveMembershipQuota(job, { session = null } = {}) {
     if (mem.reserved_at) return { reserved: true, reason: "already_reserved" };
 
     const Job = require("../models/Job");
-    const types = await jobServiceTypes(job, session);
+    const { types, at } = await jobVisitInfo(job, session);
+    const visitDay = qatarDayNumber(at);
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const sub = await CustomerSubscription.findById(mem.subscription_id).session(session);
       if (!sub || sub.resolveStatus() !== "active") {
         return downgradeJobCover(job, sub, session, types);
       }
+      // A visit after the package has ended is an ordinary, paid visit.
+      if (sub.endDate && at >= new Date(sub.endDate)) {
+        return downgradeJobCover(job, sub, session, types, { discountAllowed: false });
+      }
       const includedRow = includedRowFor(sub, types);
       if (!includedRow) return downgradeJobCover(job, sub, session, types);
-      const key = usageKey(includedRow);
+      // One covered visit per service, per car, per day: three bookings for
+      // the same afternoon do not use three allowances.
+      const sameDay = await Job.exists({
+        _id: { $ne: job._id },
+        "membership.subscription_id": sub._id,
+        "membership.cover": "included",
+        "membership.visit_day": visitDay,
+        "membership.reserved_key": keyPattern(baseUsageKey(includedRow)),
+        "membership.reserved_at": { $ne: null },
+        "membership.released_at": null,
+      }).session(session);
+      if (sameDay) return downgradeJobCover(job, sub, session, types);
+
+      const key = usageKey(includedRow, sub, at);
       const idx = usageIndex(sub, key);
       if (idx < 0) {
-        await ensureUsageRow(sub._id, includedRow, session);
+        await ensureUsageRow(sub._id, includedRow, session, key);
         continue;
       }
       const row = sub.usage[idx];
@@ -379,15 +556,24 @@ async function reserveMembershipQuota(job, { session = null } = {}) {
         sessionOpts(session)
       );
       if (res.modifiedCount === 1) {
-        const at = new Date();
+        const reservedAt = new Date();
         await Job.updateOne(
           { _id: job._id },
-          { $set: { "membership.reserved_at": at, "membership.reserved_key": key } },
+          {
+            $set: {
+              "membership.reserved_at": reservedAt,
+              "membership.reserved_key": key,
+              "membership.visit_at": at,
+              "membership.visit_day": visitDay,
+            },
+          },
           sessionOpts(session)
         );
         if (job.membership) {
-          job.membership.reserved_at = at;
+          job.membership.reserved_at = reservedAt;
           job.membership.reserved_key = key;
+          job.membership.visit_at = at;
+          job.membership.visit_day = visitDay;
         }
         return { reserved: true, key };
       }
@@ -398,6 +584,65 @@ async function reserveMembershipQuota(job, { session = null } = {}) {
     console.error("reserveMembershipQuota failed:", err.message);
     return { reserved: false, reason: "error", error: err.message };
   }
+}
+
+/** Matches a counter key for `base`, whole-package ("wash") or windowed ("wash#w3"). */
+function keyPattern(base) {
+  const escaped = String(base).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped}(#[wm]\\d+)?$`);
+}
+
+/**
+ * A customer who cancels a covered visit too late has used it: less than
+ * this long before the appointment, or once the appointment has passed.
+ */
+const LATE_CANCEL_MS = 2 * 60 * 60 * 1000;
+
+function isLateCancel(job, now = new Date()) {
+  const visitAt = job?.membership?.visit_at ? new Date(job.membership.visit_at) : null;
+  if (!visitAt || Number.isNaN(visitAt.getTime())) return false;
+  return visitAt.getTime() - now.getTime() < LATE_CANCEL_MS;
+}
+
+/**
+ * The held visit counts as used although the job was not done: the customer
+ * cancelled late. Same bookkeeping as completing (reserved -1, used +1),
+ * marked `forfeited_at` on the job. Idempotent; a job whose visit was already
+ * returned or used is left alone.
+ */
+async function forfeitMembershipVisit(job, { session = null } = {}) {
+  const Job = require("../models/Job");
+  if (!job?._id) return false;
+  const now = new Date();
+  const claimed = await Job.findOneAndUpdate(
+    {
+      _id: job._id,
+      "membership.reserved_at": { $ne: null },
+      "membership.consumedAt": null,
+      "membership.released_at": null,
+    },
+    { $set: { "membership.consumedAt": now, "membership.forfeited_at": now } },
+    sessionOpts(session, { new: true })
+  );
+  if (!claimed) return false;
+  if (job.membership) {
+    job.membership.consumedAt = now;
+    job.membership.forfeited_at = now;
+  }
+  const key = claimed.membership?.reserved_key;
+  const subId = claimed.membership?.subscription_id;
+  if (!key || !subId) return true;
+  await CustomerSubscription.updateOne(
+    {
+      _id: subId,
+      usage: {
+        $elemMatch: { $or: [{ bucket: key }, { serviceType: key }], reserved: { $gt: 0 } },
+      },
+    },
+    { $inc: { "usage.$.used": 1, "usage.$.reserved": -1 } },
+    sessionOpts(session)
+  );
+  return true;
 }
 
 /**
@@ -477,10 +722,11 @@ async function consumeOnComplete(job, { session = null } = {}) {
 
   const sub = await CustomerSubscription.findById(subId).session(session);
   if (!sub || (!held?.reserved_at && sub.resolveStatus() !== "active")) return false;
-  const includedRow = includedRowFor(sub, await jobServiceTypes(job, session));
+  const visit = await jobVisitInfo(job, session);
+  const includedRow = includedRowFor(sub, visit.types);
   if (!includedRow) return false;
-  const key = usageKey(includedRow);
-  await ensureUsageRow(sub._id, includedRow, session);
+  const key = usageKey(includedRow, sub, visit.at);
+  await ensureUsageRow(sub._id, includedRow, session, key);
   await CustomerSubscription.updateOne(
     { _id: sub._id, usage: { $elemMatch: { $or: [{ bucket: key }, { serviceType: key }] } } },
     { $inc: { "usage.$.used": 1 } },
@@ -531,6 +777,7 @@ async function activateSubscription(sub, skipcashSnap, now = new Date()) {
     customer_vehicle_id: sub.customer_vehicle_id,
     status: "active",
     _id: { $ne: sub._id },
+    ...categoryFilter(sub.category),
   });
   if (otherActive) {
     otherActive = await expireStale(otherActive, now);
@@ -549,7 +796,9 @@ async function activateSubscription(sub, skipcashSnap, now = new Date()) {
     return markDuplicate(wasLive ? "subscription already used" : `cancelled: ${sub.cancel_reason}`);
   }
   if (otherActive) {
-    return markDuplicate(`vehicle already has membership ${otherActive._id}`);
+    return markDuplicate(
+      `vehicle already has a ${categoryOf(sub)} package (${otherActive._id})`
+    );
   }
 
   sub.status = "active";
@@ -565,7 +814,7 @@ async function activateSubscription(sub, skipcashSnap, now = new Date()) {
     await sub.save();
   } catch (err) {
     if (err.code !== 11000) throw err;
-    // Lost the race on the one-active-per-vehicle index to another payment.
+    // Lost the race on the one-live-package-per-category index to another payment.
     await CustomerSubscription.updateOne(
       { _id: sub._id },
       {
@@ -583,6 +832,36 @@ async function activateSubscription(sub, skipcashSnap, now = new Date()) {
     return { subscription: fresh, outcome: "paid_duplicate" };
   }
   return { subscription: sub, outcome: "activated" };
+}
+
+/**
+ * A later SkipCash instalment for a live (or just-expired) package: push the
+ * end date by another period and reset visit counters. Same document — the
+ * one-live-package index stays satisfied. startDate is left alone so weekly
+ * / monthly windows stay anchored to the original signup day.
+ */
+async function renewSubscription(sub, skipcashSnap, now = new Date()) {
+  if (!sub) return { subscription: null, outcome: "missing" };
+  const from =
+    sub.endDate && new Date(sub.endDate).getTime() > now.getTime()
+      ? new Date(sub.endDate)
+      : now;
+  if (skipcashSnap) {
+    const prev = sub.skipcash?.toObject?.() || sub.skipcash || {};
+    sub.skipcash = {
+      ...prev,
+      ...skipcashSnap,
+      recurring_subscription_id:
+        skipcashSnap.recurring_subscription_id || prev.recurring_subscription_id || "",
+    };
+  }
+  sub.status = "active";
+  sub.endDate = periodEnd(from, sub.durationMonths);
+  sub.paid_at = now;
+  sub.usage = [];
+  pushHistory(sub, "renewed", { data: { endDate: sub.endDate } });
+  await sub.save();
+  return { subscription: sub, outcome: "renewed" };
 }
 
 function stampJobMembership(jobFields, cover) {
@@ -620,14 +899,26 @@ module.exports = {
   adjustPricing,
   consumeOnComplete,
   activateSubscription,
+  renewSubscription,
   serializeCover,
   stampJobMembership,
   stampRequestMembership,
   getActiveForVehicle,
+  getActiveListForVehicle,
+  categoryOf,
+  categoryFilter,
   periodEnd,
   findIncludedRow,
   remainingQuota,
+  allowanceSummary,
   usageKey,
+  baseUsageKey,
+  windowIndex,
+  windowBounds,
   usageIndex,
   usageCountersAre,
+  forfeitMembershipVisit,
+  isLateCancel,
+  LATE_CANCEL_MS,
+  qatarDayNumber,
 };

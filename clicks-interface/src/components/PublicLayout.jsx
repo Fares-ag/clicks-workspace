@@ -8,7 +8,7 @@ function PublicLayout({ children }) {
       <header className="public-header">
         <div className="public-header-inner">
           <Link to="/" className="public-logo-link">
-            <img src="/logo/SanadLogo.png" alt="Sanad" className="public-logo" />
+            <img src="/logo/sanad-rsa.png" alt="Sanad RSA" className="public-logo" />
           </Link>
           <nav className="public-nav">
             <Link to="/privacy-policy" className="public-nav-link">Privacy Policy</Link>
@@ -23,7 +23,7 @@ function PublicLayout({ children }) {
       </main>
       <footer className="public-footer">
         <div className="public-footer-inner">
-          <span>&copy; {new Date().getFullYear()} Clicks. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} Sanad RSA. All rights reserved.</span>
           <div className="public-footer-links">
             <Link to="/privacy-policy">Privacy Policy</Link>
             <Link to="/terms-and-conditions">Terms & Conditions</Link>

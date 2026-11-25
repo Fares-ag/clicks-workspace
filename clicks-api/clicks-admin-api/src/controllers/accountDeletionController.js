@@ -1,4 +1,5 @@
 const { AccountDeletionRequest } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 async function createPublicRequest(req, res) {
   try {
@@ -23,6 +24,7 @@ async function createPublicRequest(req, res) {
       id: request._id,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to submit account deletion request",
       details: err.message,

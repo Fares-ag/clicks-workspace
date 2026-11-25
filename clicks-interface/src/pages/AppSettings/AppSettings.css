@@ -1,0 +1,206 @@
+/* App Settings. Builds on the pay-* classes in Payments.css. */
+
+.as-card {
+  background: #fff;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+  max-width: 980px;
+}
+
+.as-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.as-card-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.as-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 12px;
+}
+
+.as-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.as-chip {
+  border: 1px solid #b2ddff;
+  background: #eff8ff;
+  color: #175cd3;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.as-country-list {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 16px;
+}
+
+.as-country {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.as-area {
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.as-area-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.as-area-name {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.as-area-country {
+  flex: 0 0 110px;
+  margin: 0;
+}
+
+.as-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.as-bounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.as-area-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.as-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+
+.as-add select {
+  min-height: 36px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #fff;
+}
+
+.as-actions {
+  margin-top: 14px;
+}
+
+/* Stacked fields in a card (support and on-call numbers). */
+.as-fields {
+  display: grid;
+  gap: 14px;
+  margin: 12px 0;
+  max-width: 560px;
+}
+
+@media (max-width: 640px) {
+  .as-card {
+    padding: 14px;
+  }
+  .as-card-head {
+    flex-direction: column;
+  }
+}
+
+/* Service bookings: one row per service, two switches each. */
+.as-services {
+  margin: 12px 0 16px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.as-service {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) minmax(120px, 1fr) minmax(170px, 1.2fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-top: 1px solid #eaecf0;
+  font-size: 14px;
+}
+
+.as-service--head {
+  border-top: 0;
+  background: #f9fafb;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475467;
+}
+
+.as-service .as-switch {
+  padding-bottom: 0;
+}
+
+.as-service-off {
+  color: #98a2b3;
+  text-decoration: line-through;
+}
+
+@media (max-width: 640px) {
+  .as-service {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .as-service--head {
+    display: none;
+  }
+}
+
+/* Room between the three number fields and the note under them. */
+.as-bounds + .pay-hint {
+  margin-top: 16px;
+}

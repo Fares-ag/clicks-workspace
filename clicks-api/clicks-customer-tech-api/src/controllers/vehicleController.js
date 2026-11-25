@@ -1,6 +1,7 @@
 const { CustomerVehicle, VehicleMake, VehicleModel, VehicleType } = require("../../../clicks-shared/models");
 const { assertVehicleOwner } = require("../utils/ownership");
 const { pick, str, num, objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const addVehicle = async (req, res) => {
   try {
@@ -54,6 +55,7 @@ const addVehicle = async (req, res) => {
     await vehicle.save();
     res.status(201).json({ message: "Vehicle added successfully", vehicle });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Add vehicle failed", code: "VEHICLE_REQUEST_FAILED" });
   }
 };
@@ -68,6 +70,7 @@ const getVehicles = async (req, res) => {
       .populate('vehicle_type', 'typeName');
     res.json({ vehicles });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch vehicles failed", code: "VEHICLE_REQUEST_FAILED" });
   }
 };
@@ -79,6 +82,7 @@ const getVehicleMakes = async (req, res) => {
     });
     res.json({ makes });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch vehicle makes failed", code: "VEHICLE_REQUEST_FAILED" });
   }
 };
@@ -91,6 +95,7 @@ const getVehicleModels = async (req, res) => {
     });
     res.json({ models });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch vehicle models failed", code: "VEHICLE_REQUEST_FAILED" });
   }
 };
@@ -100,6 +105,7 @@ const getVehicleTypes = async (req, res) => {
     const types = await VehicleType.find({ isActive: true }).sort({ typeName: 1 });
     res.json({ types });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch vehicle types failed", code: "VEHICLE_REQUEST_FAILED" });
   }
 };
@@ -170,6 +176,7 @@ const updateVehicle = async (req, res) => {
       return res.status(400).json({ error: "Invalid vehicle details", code: "VEHICLE_INVALID" });
     }
     console.error("updateVehicle failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update vehicle failed", code: "VEHICLE_UPDATE_FAILED" });
   }
 };
@@ -187,6 +194,7 @@ const deleteVehicle = async (req, res) => {
     await vehicle.deleteOne();
     res.json({ message: "Vehicle deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Delete vehicle failed", code: "VEHICLE_REQUEST_FAILED" });
   }
 };

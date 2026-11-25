@@ -1,4 +1,7 @@
 const bcrypt = require("bcryptjs");
+const {
+  settlementBalanceLinkEnabled,
+} = require("../../../clicks-shared/services/technicianCashBalance");
 const Technician = require("../models/Technician");
 const Job = require("../models/Job");
 const TechnicianEarnings = require("../models/TechnicianEarnings");
@@ -19,6 +22,7 @@ const { uploadBufferToAzure } = require("../utils/azureStorage");
 const { addSASToTechnician, addSASToTechnicians } = require("../utils/sasHelper");
 const { recordAudit } = require("../utils/auditLog");
 const { OFFLINE_BLOCKING_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function looksHashed(password) {
   return typeof password === "string" && /^\$2[aby]?\$/.test(password);
@@ -161,59 +165,115 @@ async function getLiveMapTechnicians(req, res) {
   } catch (err) {
     // Do not hand driver internals to the browser.
     console.error("live-map fetch failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch live map technicians",
     });
   }
 }
 
+const ASSIGNMENT_ROSTER_FIELDS =
+  "firstName lastName currentStatus applicationStatus isActive expertise assignedVehicle";
+/** Coalesces a burst of form loads into one read. Short enough to be invisible. */
+const ASSIGNMENT_ROSTER_MEMO_MS = 2000;
+let assignmentRosterMemo = { at: 0, technicians: null, pending: null };
+
+/** Drop the burst memo after an admin edit, so the edit shows on the next read. */
+function clearAssignmentRosterMemo() {
+  assignmentRosterMemo = { at: 0, technicians: null, pending: null };
+}
+
+/**
+ * Who can be given a job right now, straight from MongoDB.
+ *
+ * This list fills the "Assigned Technician" field, which only offers Online
+ * and On Job technicians. It used to come from the in-process roster (kept ten
+ * minutes) behind a 30 s payload cache. Status is written by the tech API, a
+ * different process, every time an app reconnects or drops, so a technician
+ * who was Online again was missing from the field for up to ten minutes, and
+ * one who had gone Offline was still offered. Measured on production: about
+ * nine minutes each way. Same fault, same cure, as the Live Map above.
+ *
+ * Only the vehicle labels (plate, make, model) are still cached: they do not
+ * move, and reading them costs three more round trips.
+ */
+async function loadAssignmentRoster() {
+  const active = (
+    await Technician.find({ isActive: { $ne: false } })
+      .select(ASSIGNMENT_ROSTER_FIELDS)
+      .lean()
+  ).sort((a, b) => {
+    const nameA = `${a.firstName || ""} ${a.lastName || ""}`.trim();
+    const nameB = `${b.firstName || ""} ${b.lastName || ""}`.trim();
+    return nameA.localeCompare(nameB);
+  });
+  const vehicleIds = [
+    ...new Set(
+      active
+        .map((t) => t.assignedVehicle)
+        .filter(Boolean)
+        .map((id) => String(id))
+    ),
+  ].sort();
+  const vehicles = vehicleIds.length
+    ? await getCachedPayload(
+        `clicks:admin:payload:assignment-vehicles:${vehicleIds.join(",")}`,
+        30000,
+        () =>
+          Vehicle.find({ _id: { $in: vehicleIds } })
+            .select("plateNumber make model year")
+            .populate("make", "makeName name")
+            .populate("model", "modelName name")
+            .lean()
+      )
+    : [];
+  const vehicleById = new Map(vehicles.map((v) => [String(v._id), v]));
+  return active.map((t) => ({
+    _id: t._id,
+    firstName: t.firstName,
+    lastName: t.lastName,
+    currentStatus: t.currentStatus,
+    applicationStatus: t.applicationStatus,
+    expertise: t.expertise || [],
+    assignedVehicle: t.assignedVehicle
+      ? vehicleById.get(String(t.assignedVehicle)) || null
+      : null,
+  }));
+}
+
+async function getFreshAssignmentRoster() {
+  if (
+    assignmentRosterMemo.technicians &&
+    Date.now() - assignmentRosterMemo.at < ASSIGNMENT_ROSTER_MEMO_MS
+  ) {
+    return assignmentRosterMemo.technicians;
+  }
+  if (assignmentRosterMemo.pending) return assignmentRosterMemo.pending;
+  const pending = loadAssignmentRoster()
+    .then((technicians) => {
+      // An admin edit that landed while this read was in flight wins.
+      if (assignmentRosterMemo.pending === pending) {
+        assignmentRosterMemo = { at: Date.now(), technicians, pending: null };
+      }
+      return technicians;
+    })
+    .catch((err) => {
+      // Never serve the previous list in place of a failed read.
+      if (assignmentRosterMemo.pending === pending) clearAssignmentRosterMemo();
+      throw err;
+    });
+  assignmentRosterMemo.pending = pending;
+  return pending;
+}
+
 // GET /api/technicians/assignment-roster — slim list for job/vehicle assignment UIs
 async function getAssignmentRoster(req, res) {
   try {
-    const technicians = await getCachedPayload(
-      "clicks:admin:payload:assignment-roster",
-      30000,
-      async () => {
-        const roster = await getSlimTechnicianRoster();
-        const active = roster
-          .filter((t) => t.isActive !== false)
-          .sort((a, b) => {
-            const nameA = `${a.firstName || ""} ${a.lastName || ""}`.trim();
-            const nameB = `${b.firstName || ""} ${b.lastName || ""}`.trim();
-            return nameA.localeCompare(nameB);
-          });
-        const vehicleIds = [
-          ...new Set(
-            active
-              .map((t) => t.assignedVehicle)
-              .filter(Boolean)
-              .map((id) => String(id))
-          ),
-        ];
-        const vehicles = vehicleIds.length
-          ? await Vehicle.find({ _id: { $in: vehicleIds } })
-              .select("plateNumber make model year")
-              .populate("make", "makeName name")
-              .populate("model", "modelName name")
-              .lean()
-          : [];
-        const vehicleById = new Map(vehicles.map((v) => [String(v._id), v]));
-        return active.map((t) => ({
-          _id: t._id,
-          firstName: t.firstName,
-          lastName: t.lastName,
-          currentStatus: t.currentStatus,
-          applicationStatus: t.applicationStatus,
-          expertise: t.expertise || [],
-          assignedVehicle: t.assignedVehicle
-            ? vehicleById.get(String(t.assignedVehicle)) || null
-            : null,
-        }));
-      }
-    );
+    const technicians = await getFreshAssignmentRoster();
 
     res.json({ technicians });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch assignment roster", error: err.message });
   }
 }
@@ -260,20 +320,42 @@ async function getTechnicians(req, res) {
             .map((id) => String(id))
         ),
       ];
-      const vehicles = vehicleIds.length
-        ? await Vehicle.find({ _id: { $in: vehicleIds } })
-            .select("plateNumber make model")
-            .populate("make", "makeName")
-            .populate("model", "modelName")
-            .lean()
-        : [];
+      // Status moves every time a technician's app reconnects or drops, and
+      // the tech API writes it without telling this process. The roster copy
+      // can be ten minutes old, so read these three fields now. Runs beside
+      // the vehicle read, so the list is no slower.
+      const [vehicles, livePresence] = await Promise.all([
+        vehicleIds.length
+          ? Vehicle.find({ _id: { $in: vehicleIds } })
+              .select("plateNumber make model")
+              .populate("make", "makeName")
+              .populate("model", "modelName")
+              .lean()
+          : [],
+        slice.length
+          ? Technician.find({ _id: { $in: slice.map((t) => t._id) } })
+              .select("currentStatus applicationStatus isActive")
+              .lean()
+          : [],
+      ]);
       const vehicleById = new Map(vehicles.map((v) => [String(v._id), v]));
-      const technicians = slice.map((t) => ({
-        ...t,
-        assignedVehicle: t.assignedVehicle
-          ? vehicleById.get(String(t.assignedVehicle)) || t.assignedVehicle
-          : null,
-      }));
+      const presenceById = new Map(livePresence.map((p) => [String(p._id), p]));
+      const technicians = slice.map((t) => {
+        const live = presenceById.get(String(t._id));
+        return {
+          ...t,
+          ...(live
+            ? {
+                currentStatus: live.currentStatus,
+                applicationStatus: live.applicationStatus,
+                isActive: live.isActive,
+              }
+            : {}),
+          assignedVehicle: t.assignedVehicle
+            ? vehicleById.get(String(t.assignedVehicle)) || t.assignedVehicle
+            : null,
+        };
+      });
       return res.json({
         technicians: addSASToTechnicians(technicians),
         total: roster.length,
@@ -310,6 +392,7 @@ async function getTechnicians(req, res) {
 
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technicians", error: err.message });
   }
 }
@@ -365,8 +448,10 @@ async function createTechnician(req, res) {
       isActive: true
     });
     invalidateTechnicianRoster();
+    clearAssignmentRosterMemo();
     res.status(201).json({ technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create technician", error: err.message });
   }
 }
@@ -384,6 +469,7 @@ async function getTechnicianById(req, res) {
     
     res.json({ technician: technicianWithSAS });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician", error: err.message });
   }
 }
@@ -464,8 +550,10 @@ async function updateTechnician(req, res) {
     // edit did not show in the table for up to ten minutes.
     invalidateTechnicianRoster();
     clearLiveMapMemo();
+    clearAssignmentRosterMemo();
     res.json({ technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update technician", error: err.message });
   }
 }
@@ -477,8 +565,10 @@ async function deleteTechnician(req, res) {
     if (!technician) return res.status(404).json({ message: "Technician not found" });
     invalidateTechnicianRoster();
     clearLiveMapMemo();
+    clearAssignmentRosterMemo();
     res.json({ message: "Technician deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete technician", error: err.message });
   }
 }
@@ -514,6 +604,7 @@ async function uploadDocuments(req, res) {
 
     res.json({ documentUrls: urls, technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Upload failed", error: err.message });
   }
 }
@@ -525,6 +616,7 @@ async function getPerformance(req, res) {
     if (!technician) return res.status(404).json({ message: "Technician not found" });
     res.json({ performance: technician.performance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch performance", error: err.message });
   }
 }
@@ -573,6 +665,7 @@ async function toggleActiveStatus(req, res) {
     await technician.save();
     invalidateTechnicianRoster();
     clearLiveMapMemo();
+    clearAssignmentRosterMemo();
     await refreshTechnicianRoster();
 
     // This switch decides whether someone can work. It used to leave no trace.
@@ -590,6 +683,7 @@ async function toggleActiveStatus(req, res) {
 
     res.json({ technician });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to toggle active status", error: err.message });
   }
 }
@@ -639,6 +733,7 @@ async function getTechnicianStats(req, res) {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician stats", error: err.message });
   }
 }
@@ -682,6 +777,7 @@ async function getRecentJobs(req, res) {
     
     res.json({ jobs: formattedJobs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch recent jobs", error: err.message });
   }
 }
@@ -708,6 +804,7 @@ async function getSettlements(req, res) {
     
     res.json({ settlements });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch settlements", error: err.message });
   }
 }
@@ -715,6 +812,17 @@ async function getSettlements(req, res) {
 // POST /api/technicians/:id/settle-balance - Create settlement
 async function settleBalance(req, res) {
   try {
+    // Cash is settled in the finance portal, which takes the amount received
+    // off this balance when a settlement is closed. Settling here as well
+    // would take the same cash off twice.
+    if (settlementBalanceLinkEnabled()) {
+      return res.status(409).json({
+        message:
+          "Technician cash is now settled in the finance portal (Settlements). Closing a settlement there updates this balance.",
+        code: "SETTLE_IN_FINANCE_PORTAL",
+      });
+    }
+
     const { id } = req.params;
     const { notes } = req.body;
 
@@ -769,6 +877,7 @@ async function settleBalance(req, res) {
       newBalance: updated.cash_balance
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to settle balance", error: err.message });
   }
 }
@@ -797,6 +906,7 @@ async function assignVehicle(req, res) {
         { assignedVehicle: null },
         { new: true, runValidators: false }
       );
+      clearAssignmentRosterMemo();
       const updatedTech = await Technician.findById(id).populate('assignedVehicle');
       return res.json({ technician: updatedTech });
     }
@@ -846,10 +956,12 @@ async function assignVehicle(req, res) {
     
     // Update the vehicle to assign this technician
     await Vehicle.findByIdAndUpdate(vehicleId, { assignedTechnician: id });
+    clearAssignmentRosterMemo();
     
     const updatedTech = await Technician.findById(id).populate('assignedVehicle');
     res.json({ technician: updatedTech });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to assign vehicle", error: err.message });
   }
 }

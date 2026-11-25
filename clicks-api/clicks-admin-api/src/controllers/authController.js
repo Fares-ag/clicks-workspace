@@ -6,6 +6,7 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { str, normaliseEmail } = require("../../../clicks-shared/utils/coerce");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const RESET_MAX_ATTEMPTS = Number(process.env.RESET_MAX_ATTEMPTS || 5);
 
@@ -76,6 +77,7 @@ async function login(req, res) {
     });
   } catch (err) {
     console.error("login failed:", err.message);
+    captureHandledError(err, req);
     return res.status(503).json({ message: "Auth temporarily unavailable" });
   }
 }
@@ -128,6 +130,7 @@ async function forgotPassword(req, res) {
     });
   } catch (error) {
     console.error("Forgot password error:", error);
+    captureHandledError(error, req);
     res.status(500).json({ 
       message: "Failed to send password reset email", 
       error: error.message 
@@ -230,6 +233,7 @@ async function resetPassword(req, res) {
     });
   } catch (error) {
     console.error("Reset password error:", error);
+    captureHandledError(error, req);
     res.status(500).json({ 
       message: "Failed to reset password", 
       error: error.message 
@@ -288,6 +292,7 @@ async function refreshToken(req, res) {
     return res.json({ accessToken });
   } catch (err) {
     console.error("refreshToken failed:", err.message);
+    captureHandledError(err, req);
     return res.status(503).json({ message: "Auth temporarily unavailable" });
   }
 }
@@ -318,6 +323,7 @@ async function me(req, res) {
     });
   } catch (err) {
     console.error("me failed:", err.message);
+    captureHandledError(err, req);
     return res.status(503).json({ message: "Auth temporarily unavailable" });
   }
 }
@@ -333,6 +339,7 @@ async function saveFcmToken(req, res) {
     });
     res.json({ message: "FCM token saved" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to save FCM token", error: err.message });
   }
 }
@@ -342,6 +349,7 @@ async function clearFcmToken(req, res) {
     await Admin.findByIdAndUpdate(req.user.id, { fcm_token: null });
     res.json({ message: "FCM token cleared" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to clear FCM token", error: err.message });
   }
 }

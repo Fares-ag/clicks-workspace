@@ -16,9 +16,14 @@ const { findInterval, addMonths } = require("../../../clicks-shared/services/mem
 const {
   pushHistory,
   usageCountersAre,
+  allowanceSummary,
+  categoryOf,
+  categoryFilter,
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { requestRefund } = require("../../../clicks-shared/services/refunds");
+const { cancelProviderRecurring } = require("../../../clicks-shared/services/membershipPayment");
 const { recordAudit, serializeAuditValue } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const MAX_EXTEND_DAYS = 3660;
 
@@ -41,10 +46,13 @@ function serialize(sub) {
     priceQar: o.priceQar,
     planCode: o.planCode,
     planName: o.planName,
+    planNameAr: o.planNameAr || "",
+    category: categoryOf(o),
     plan_id: o.plan_id?.toString?.() || o.plan_id || null,
     discountPercent: o.discountPercent,
     included: o.included || [],
     usage: o.usage || [],
+    allowances: status === "active" ? allowanceSummary(o) : [],
     startDate: o.startDate,
     endDate: o.endDate,
     source: o.source,
@@ -157,6 +165,7 @@ async function listSubscriptions(req, res) {
       limit: limitNum,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to list customer memberships",
       error: err.message,
@@ -173,6 +182,7 @@ async function getSubscription(req, res) {
     const refunds = await Refund.find({ subscription_id: sub._id }).sort({ createdAt: -1 }).lean();
     res.json({ subscription: serialize(sub), refunds });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch membership",
       error: err.message,
@@ -206,10 +216,11 @@ async function grantSubscription(req, res) {
     const live = await CustomerSubscription.findOne({
       customer_vehicle_id: vehicle._id,
       status: "active",
+      ...categoryFilter(plan.category),
     });
     if (live && live.resolveStatus() === "active") {
       return res.status(409).json({
-        message: "This vehicle already has an active membership. Extend it instead.",
+        message: "This vehicle already has a package of this kind. Extend it instead.",
         code: "MEMBERSHIP_ALREADY_ACTIVE",
         subscription_id: live._id.toString(),
       });
@@ -227,6 +238,8 @@ async function grantSubscription(req, res) {
         plan_id: plan._id,
         planCode: plan.code,
         planName: plan.name_en,
+        planNameAr: plan.name_ar || "",
+        category: categoryOf(plan),
         interval,
         durationMonths: duration,
         priceQar: 0,
@@ -265,6 +278,7 @@ async function grantSubscription(req, res) {
     res.status(201);
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to grant membership", error: err.message });
   }
 }
@@ -336,6 +350,7 @@ async function extendSubscription(req, res) {
     });
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to extend membership", error: err.message });
   }
 }
@@ -370,6 +385,7 @@ async function cancelSubscription(req, res) {
       note: why,
     });
     await sub.save();
+    await cancelProviderRecurring(sub);
     await recordAudit({
       req,
       action: mode === "immediate" ? "membership.cancel_immediate" : "membership.cancel_period_end",
@@ -383,6 +399,7 @@ async function cancelSubscription(req, res) {
     });
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to cancel membership", error: err.message });
   }
 }
@@ -417,6 +434,7 @@ async function refundSubscription(req, res) {
     return respondWith(res, sub, { refund });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({ message: err.message, code: err.code, error: err.message });
   }
 }
@@ -434,8 +452,11 @@ async function adjustUsage(req, res) {
     const why = String(reason || "").trim();
     if (!key) return badRequest(res, "bucket is required");
     if (!why) return badRequest(res, "A reason is required", "REASON_REQUIRED");
+    // A weekly or monthly allowance has one counter per week or month
+    // ("wash#w3"): the name before the "#" is the allowance.
+    const allowance = key.replace(/#[wm]\d+$/, "");
     const known = (sub.included || []).some(
-      (row) => String(row.bucket || row.serviceTypes?.[0] || "").trim() === key
+      (row) => String(row.bucket || row.serviceTypes?.[0] || "").trim() === allowance
     );
     if (!known) return badRequest(res, "This membership has no such bucket", "UNKNOWN_BUCKET");
 
@@ -496,6 +517,7 @@ async function adjustUsage(req, res) {
     });
     return respondWith(res, sub);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to adjust usage", error: err.message });
   }
 }

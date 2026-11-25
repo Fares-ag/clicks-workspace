@@ -23,7 +23,9 @@ const VendorPurchaseSchema = new mongoose.Schema(
     sku: { type: String, default: "", trim: true, maxlength: 80 },
     quantity: { type: Number, required: true, min: 0 },
     unit_cost: { type: Number, required: true, min: 0 },
-    // Stored total (qty × unit_cost) for stable audit snapshots.
+    // A discount the vendor gave on this line, as an amount.
+    discount: { type: Number, default: 0, min: 0 },
+    // Stored total (qty × unit_cost − discount) for stable audit snapshots.
     total_cost: { type: Number, required: true, min: 0 },
     receipt_ref: { type: String, default: "", trim: true, maxlength: 120 },
     purchased_at: { type: Date, default: Date.now },

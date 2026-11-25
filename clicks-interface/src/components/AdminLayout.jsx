@@ -14,6 +14,7 @@ import { apiSlice } from "../store/apiSlice";
 import { useDispatch } from "react-redux";
 import { AdminSocketContext } from "../context/AdminSocketContext.jsx";
 import { prefetchCriticalAdminData } from "../utils/prefetchAdmin";
+import { useAdminRole } from "../utils/adminRoles";
 import { prefetchAdminRouteChunksWhenIdle } from "../utils/prefetchAdminRoutes";
 import {
   playNotificationSound,
@@ -65,6 +66,10 @@ function AdminLayout() {
   const dispatch = useDispatch();
   const { user, token } = useSelector((state) => state.auth);
   const userId = user?._id || user?.id;
+  // SOS alerts, bookings and job events belong to dispatch. A role outside it
+  // (Mobile Support Specialist) gets no socket and no dispatch prefetch: the
+  // server refuses both, and a refused socket would redial for ever.
+  const { isOps } = useAdminRole();
 
   const activeNotification = notificationQueue[0] ?? null;
   const queueCount = notificationQueue.length;
@@ -78,10 +83,11 @@ function AdminLayout() {
   };
 
   useEffect(() => {
+    if (!isOps) return;
     prefetchCriticalAdminData(dispatch);
     prefetchAdminRouteChunksWhenIdle();
     unlockNotificationSound();
-  }, [dispatch]);
+  }, [dispatch, isOps]);
 
   useEffect(() => {
     let wasMobile = window.innerWidth <= 900;
@@ -107,7 +113,7 @@ function AdminLayout() {
   }, [isMobile, sidebarOpen]);
 
   useEffect(() => {
-    if (!userId || !token) {
+    if (!userId || !token || !isOps) {
       return;
     }
 
@@ -315,7 +321,7 @@ function AdminLayout() {
     // every navigation, which would tear down and re-dial this socket on each
     // route change and drop any SOS / service-request event in that window.
     // It is not used inside this effect.
-  }, [userId, token, dispatch]);
+  }, [userId, token, dispatch, isOps]);
 
   const handleToggleSidebar = () => {
     setSidebarOpen((open) => !open);

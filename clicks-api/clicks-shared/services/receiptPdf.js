@@ -3,20 +3,24 @@ const path = require("path");
 const { computeJobPricing } = require("../utils/jobPricing");
 
 const BRAND = {
-  company: "Sanadcom",
-  legalName: "Sanadcom for Roadside Assistance Services",
+  company: "Sanad RSA",
+  legalName: "Sanad RSA",
   product: "Roadside Assistance",
-  legal: "Sanad RSA",
+  legal: "QTree LLC (QFC No. 03245)",
   country: "State of Qatar",
   city: "Doha",
-  support: "7091 9191",
+  support: "7009 0118",
 };
 
+// The logo sits between the top bar (y 832) and the address line (text
+// baseline 756, reaching up to about 763). The two-line "Sanad RSA" mark
+// (624 x 436) drawn 72 x 50 from y 772 is centred in that gap.
 const LOGO = {
-  widthPx: 1400,
-  heightPx: 375,
-  drawWidth: 210,
-  drawHeight: 56,
+  widthPx: 624,
+  heightPx: 436,
+  drawWidth: 72,
+  drawHeight: 50,
+  y: 772,
   bytes: fs.readFileSync(path.join(__dirname, "..", "assets", "sanad-logo.jpg")),
 };
 
@@ -31,6 +35,7 @@ const METHOD_LABELS = {
   fawran: "Fawran",
   membership: "Membership",
   waived: "Waived",
+  pay_later: "Pay Later",
 };
 const NAVY = { r: 0.035, g: 0.2, b: 0.271 };
 const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
@@ -133,12 +138,18 @@ function jobRef(job = {}, receipt = {}) {
   return "";
 }
 
+/** The receipt for an SOS inspection fee, not for a job's bill. */
+function isFeeReceipt(receipt = {}) {
+  return receipt != null && receipt.kind === "inspection_fee";
+}
+
 function receiptFilename(job = {}, receipt = {}) {
   const ref = String(job.job_reference || job._id || receipt._id || "receipt")
     .replace(/[^a-zA-Z0-9._-]/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
-  return `sanadcom-receipt-${ref || "receipt"}.pdf`;
+  const name = isFeeReceipt(receipt) ? "inspection-fee-receipt" : "receipt";
+  return `sanadcom-${name}-${ref || "receipt"}.pdf`;
 }
 
 function accountFromJob(job = {}) {
@@ -301,6 +312,22 @@ function moneyWords(value) {
 }
 
 function buildLineItems({ receipt = {}, job = {}, repairs } = {}) {
+  if (isFeeReceipt(receipt)) {
+    // Only what the receipt itself says: the job's price, parts, distance and
+    // package belong to the job's own receipt.
+    const total = roundMoney(receipt.total_amount);
+    const lines = (Array.isArray(receipt.items) ? receipt.items : []).map((row) => ({
+      description: row.description || "Inspection fee",
+      quantity: Number(row.quantity) || 1,
+      price: Number(row.price) || 0,
+    }));
+    return {
+      items: lines.length ? lines : [{ description: "Inspection fee", quantity: 1, price: total }],
+      total,
+      pricing: { total },
+      membership: membershipFromJob({}),
+    };
+  }
   const repairList = resolveRepairs(receipt, repairs);
   const snap = hasSnapshot(receipt) ? receipt.snapshot : null;
   const pricedJob = snap
@@ -487,12 +514,12 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   rect(0, 832, 595, 10);
 
   add("q");
-  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 770 cm`);
+  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} ${LOGO.y} cm`);
   add("/Im1 Do");
   add("Q");
 
   navy();
-  textRight("F2", 14, LAYOUT.right, 806, "SERVICE RECEIPT");
+  textRight("F2", 14, LAYOUT.right, 806, isFeeReceipt(receipt) ? "INSPECTION FEE RECEIPT" : "SERVICE RECEIPT");
   fill(0.35, 0.4, 0.44);
   textRight("F1", 9, LAYOUT.right, 788, receiptNumber(receipt, job));
   const issued = receipt.issued_at || job.completed_at || job.paid_at || job.dateTime;
@@ -598,6 +625,11 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   if (skipRef && methodLabel(job, receipt) === "SkipCash") {
     fill(0.32, 0.36, 0.4);
     textAt("F1", 8, 40, y, `SkipCash reference  ${clip(skipRef, 42)}`);
+    y -= 16;
+  }
+  if (isFeeReceipt(receipt)) {
+    fill(0.32, 0.36, 0.4);
+    textAt("F1", 8, 40, y, "The inspection fee is separate from the bill for the work, which has its own receipt.");
     y -= 16;
   }
   (Array.isArray(receipt.credit_notes) ? receipt.credit_notes : []).forEach((note) => {
@@ -747,7 +779,7 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   navy();
   rect(0, 832, 595, 10);
   add("q");
-  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} 770 cm`);
+  add(`${LOGO.drawWidth} 0 0 ${LOGO.drawHeight} ${LAYOUT.left} ${LOGO.y} cm`);
   add("/Im1 Do");
   add("Q");
   navy();
@@ -824,6 +856,7 @@ module.exports = {
   buildReceiptPdf,
   buildCreditNotePdf,
   buildLineItems,
+  isFeeReceipt,
   customerIdentity,
   receiptNumber,
   receiptFilename,

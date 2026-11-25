@@ -36,12 +36,20 @@ describe("membership package form", () => {
       code: "plus",
       name_en: "Plus",
       name_ar: "بلس",
+      // A plan saved before kinds existed comes back as "general", with no
+      // description, and its quantities counted over the whole package.
+      category: "general",
+      description_en: "",
+      description_ar: "",
       discountPercent: 15,
       eligibleServiceTypes: ["Oil Change"],
       coversEmergency: false,
       active: true,
       sortOrder: 2,
-      intervals: PLUS.intervals,
+      intervals: PLUS.intervals.map((row) => ({
+        ...row,
+        included: row.included.map((inc) => ({ ...inc, per: "period" })),
+      })),
     });
     assert.deepEqual(validatePlanForm(planToForm(PLUS)), []);
   });
@@ -106,5 +114,43 @@ describe("membership package form", () => {
   it("summarises prices for the list", () => {
     assert.equal(priceSummary(PLUS), "Monthly QAR 39.00 · Yearly QAR 299.00");
     assert.equal(priceSummary({ intervals: [] }), "No billing option");
+  });
+
+  it("keeps the kind, the descriptions and what each quantity is per", () => {
+    const wash = {
+      ...PLUS,
+      code: "wash-weekly",
+      category: "wash",
+      description_en: "Three washes every week.",
+      description_ar: "ثلاث غسلات كل أسبوع.",
+      intervals: [
+        {
+          interval: "month",
+          durationMonths: 1,
+          priceQar: 120,
+          included: [{ serviceTypes: ["Car Wash - Full"], quota: 3, bucket: "wash", per: "week" }],
+        },
+      ],
+    };
+    const payload = formToPayload(planToForm(wash, {}));
+    assert.equal(payload.category, "wash");
+    assert.equal(payload.description_en, "Three washes every week.");
+    assert.equal(payload.intervals[0].included[0].per, "week");
+    assert.equal(includedSummary(wash.intervals[0]), "3× Car Wash - Full a week");
+  });
+
+  it("a plan from before kinds existed is general and counted over the whole package", () => {
+    const payload = formToPayload(planToForm(PLUS, {}));
+    assert.equal(payload.category, "general");
+    assert.equal(payload.intervals[0].included[0].per, "period");
+  });
+
+  it("refuses a slip of the finger: 100 a week", () => {
+    const form = planToForm(PLUS, {});
+    form.intervals.month.included[0].per = "week";
+    form.intervals.month.included[0].quota = "100";
+    assert.ok(validatePlanForm(form).some((e) => /at most 21 visits a week/.test(e)));
+    form.intervals.month.included[0].quota = "3";
+    assert.deepEqual(validatePlanForm(form), []);
   });
 });

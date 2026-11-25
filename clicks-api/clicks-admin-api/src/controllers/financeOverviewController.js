@@ -5,6 +5,7 @@ const Job = require("../models/Job");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str } = require("../../../clicks-shared/utils/coerce");
 const { computeFinancePreview } = require("../../../clicks-shared/utils/financeJobPreview");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const COMPLETED_MATCH = { job_status: "completed" };
 
@@ -336,6 +337,7 @@ async function getSummary(req, res) {
     const payload = await buildSummaryPayload(shared.query);
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load finance overview", error: err.message });
   }
 }
@@ -360,6 +362,7 @@ async function listJobs(req, res) {
 
     res.json({ jobs, total, page, limit });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch finance jobs", error: err.message });
   }
 }

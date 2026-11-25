@@ -1,6 +1,7 @@
 const Technician = require("../models/Technician");
 const TechnicianEarnings = require("../models/TechnicianEarnings");
 const Job = require("../models/Job");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/performance - Get all technicians' performance
 async function getAllPerformance(req, res) {
@@ -100,6 +101,7 @@ async function getAllPerformance(req, res) {
     res.json({ performance: performanceData, total });
   } catch (err) {
     console.error("Error fetching performance:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch performance data", error: err.message });
   }
 }
@@ -207,6 +209,7 @@ async function exportPerformanceCSV(req, res) {
     res.send(csvContent);
   } catch (err) {
     console.error("Error exporting CSV:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to export CSV", error: err.message });
   }
 }

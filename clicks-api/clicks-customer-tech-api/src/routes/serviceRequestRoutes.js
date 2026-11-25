@@ -25,10 +25,34 @@ router.get(
   authenticate(["customer"]),
   serviceRequestController.getActiveServiceRequest
 );
+router.get(
+  "/slots",
+  authenticate(["customer"]),
+  serviceRequestController.getSlotAvailability
+);
 router.post(
   "/:id/cancel",
   authenticate(["customer"]),
   serviceRequestController.cancelServiceRequest
+);
+router.post(
+  "/:id/reschedule",
+  authenticate(["customer"]),
+  serviceRequestController.rescheduleServiceRequest
+);
+router.post(
+  "/:id/photos",
+  authenticate(["customer"]),
+  (req, res, next) => {
+    require("../middleware/upload").single("photo")(req, res, (err) => {
+      if (!err) return next();
+      return res.status(400).json({
+        error: err.message || "Invalid upload",
+        code: "PHOTO_INVALID",
+      });
+    });
+  },
+  serviceRequestController.addServiceRequestPhoto
 );
 
 module.exports = router;

@@ -21,6 +21,15 @@ const CUSTOMER_PHONE = process.env.CUSTOMER_PHONE || "+97433333333";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@clicks.local";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Admin123!";
 
+/**
+ * The cancel-customer probe changes a job, so it runs only against a local
+ * stack (or with QA_ALLOW_CANCEL_PROBE=1), and only on a job the QA customer
+ * owns.
+ */
+const IS_LOCAL_STACK =
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(TECH_URL) ||
+  process.env.QA_ALLOW_CANCEL_PROBE === "1";
+
 const DOHA_LAT = 25.2854;
 const DOHA_LNG = 51.531;
 
@@ -177,9 +186,20 @@ async function main() {
   try {
     const adminToken = await loginAdmin();
     step("admin login (for cancel-customer fixture)", true);
-    const jobs = await json("GET", `${ADMIN_URL}/api/jobs?limit=5`, { token: adminToken });
-    const first = (jobs.data?.jobs || [])[0];
-    if (first?._id) {
+    // Only ever probe a job that belongs to the QA customer. This used to take
+    // the newest job in the system, whoever owned it, and send a cancel at it
+    // with the QA customer's token: on a live stack that is a real customer's
+    // job, protected only by the API answering 403.
+    const customerId = String(profile.data?._id || profile.data?.id || profile.data?.customer?._id || "");
+    const ownerId = (j) => String(j.customer_id?._id || j.customer_id || "");
+    let first = null;
+    if (IS_LOCAL_STACK && customerId) {
+      const jobs = await json("GET", `${ADMIN_URL}/api/jobs?limit=20`, { token: adminToken });
+      first = (jobs.data?.jobs || []).find((j) => ownerId(j) === customerId) || null;
+    }
+    if (!IS_LOCAL_STACK) {
+      warn("cancel-customer probe", "skipped: not a local stack (QA_ALLOW_CANCEL_PROBE=1 forces it)");
+    } else if (first?._id) {
       const cancel = await json("POST", `${TECH_URL}/api/jobs/${first._id}/cancel-customer`, {
         token,
         body: { reason: "changed_mind" },
@@ -194,7 +214,7 @@ async function main() {
         step("cancel-customer", false, `${cancel.status} ${cancel.data?.code || ""}`);
       }
     } else {
-      warn("cancel-customer", "no admin jobs to probe");
+      warn("cancel-customer", "no job owned by the QA customer to probe");
     }
   } catch (err) {
     warn("admin login / cancel-customer", err.message);

@@ -18,10 +18,21 @@ const CustomerSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 8, select: false },
     status: { type: String, enum: ["Active", "Inactive"], default: "Active" },
     fcm_token: { type: String },
+    // Language the customer app is set to, sent with the push token. Decides
+    // the language of the text the phone shows for a push while the app is
+    // closed (the app cannot translate that one itself).
+    app_language: { type: String, enum: ["en", "ar"] },
     profile_picture: { type: String },
     // Bumped on password reset/change, "log out everywhere" and deletion.
     // Every customer JWT carries it as `tv`; a mismatch is a revoked token.
     token_version: { type: Number, default: 0 },
+    // "staff": made by a Mobile Support Specialist for an existing customer
+    // (see utils/staffAccount.js). Until claimed_at is set the owner has not
+    // taken it over: the password is a random value nobody knows and the
+    // app's sign-up is allowed to claim the number.
+    account_origin: { type: String, enum: ["app", "staff"], default: "app" },
+    claimed_at: { type: Date, default: null },
+    created_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     // Self-service deletion. Without these in the schema strict mode dropped
     // them, so the restore / anonymise paths could never run.
     deleted_at: { type: Date, default: null, index: true },

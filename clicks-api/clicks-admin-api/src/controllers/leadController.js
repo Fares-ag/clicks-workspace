@@ -11,6 +11,29 @@ const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
 const { computeChanges, recordAudit } = require("../utils/auditLog");
 const { applyCanonicalJobFields } = require("../../../clicks-shared/utils/dataCleaning");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const {
+  buildAdminLeadListFilters,
+  buildAdminLeadStatsBaseFilters,
+  leadKpiClause,
+  TODAY_EVENT_KPIS,
+} = require("../../../clicks-shared/utils/adminLeadListFilters");
+
+function mergeLeadQueries(base, extra) {
+  if (!extra || Object.keys(extra).length === 0) return { ...base };
+  if (!base || Object.keys(base).length === 0) return { ...extra };
+  return { $and: [base, extra] };
+}
+
+function applyLeadSearch(query, search) {
+  if (!search) return query;
+  const searchFilter = buildPrefixSearchFilter(search, {
+    phoneField: "search_phone",
+    nameField: "search_name",
+  });
+  if (!searchFilter) return query;
+  return mergeLeadQueries(query, searchFilter);
+}
 
 function applyCanonicalLeadFields(doc) {
   const cleaned = {
@@ -67,6 +90,7 @@ function mapLead(doc) {
     job_id: o.job_id?.toString?.() || o.job_id || null,
     status: o.status,
     lost_reason: o.lost_reason || "",
+    lost_at: o.lost_at || null,
     converted_at: o.converted_at || null,
     converted_by:
       o.converted_by?.toString?.() || o.converted_by || null,
@@ -96,39 +120,22 @@ async function getLeads(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page || "1", 10));
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || "20", 10)));
-    const status = req.query.status;
     const search = (req.query.search || "").trim();
-    const openOnly = req.query.open === "1" || req.query.open === "true";
-    const businessPortal =
-      req.query.businessPortal === "1" ||
-      req.query.businessPortal === "true";
+    const {
+      query: filterQuery,
+      sort,
+      filterKeyParts,
+      hasListFilters,
+    } = buildAdminLeadListFilters(req.query);
+    const filter = applyLeadSearch(filterQuery, search);
 
-    const filter = {};
-    if (status) {
-      filter.status = status;
-    } else if (openOnly) {
-      filter.status = { $in: OPEN_LEAD_STATUSES };
-    }
-    if (businessPortal) {
-      filter.business_id = { $exists: true, $ne: null };
-    }
-    if (search) {
-      const searchFilter = buildPrefixSearchFilter(search, {
-        phoneField: "search_phone",
-        nameField: "search_name",
-      });
-      if (searchFilter) {
-        Object.assign(filter, searchFilter);
-      }
-    }
-
-    const hasFilter = Boolean(search || status || openOnly || businessPortal);
-    const cacheKey = `clicks:admin:payload:leads:${page}:${limit}:${status || ""}|${search}|${openOnly ? "1" : ""}|${businessPortal ? "1" : ""}`;
+    const hasFilter = Boolean(search || hasListFilters);
+    const cacheKey = `clicks:admin:payload:leads:${page}:${limit}:${search}|${filterKeyParts.join(",")}`;
     const payload = await getCachedPayload(cacheKey, 20000, async () => {
       const [docs, total, openCount] = await Promise.all([
         Lead.find(filter)
           .populate("source", "mainSourceName")
-          .sort({ createdAt: -1 })
+          .sort(sort || { createdAt: -1 })
           .skip((page - 1) * limit)
           .limit(limit)
           .lean(),
@@ -148,8 +155,80 @@ async function getLeads(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch leads",
+      error: err.message,
+    });
+  }
+}
+
+async function getLeadListStats(req, res) {
+  try {
+    const search = (req.query.search || "").trim();
+    const built = buildAdminLeadStatsBaseFilters(req.query);
+    const query = applyLeadSearch(built.query, search);
+    const { query: baseNoDates } = buildAdminLeadStatsBaseFilters({
+      ...req.query,
+      dateFrom: "",
+      dateTo: "",
+      timeFrom: "",
+      timeTo: "",
+    });
+    const queryNoDates = applyLeadSearch(baseNoDates, search);
+    const kpiCtx = { rangeStart: built.rangeStart, rangeEnd: built.rangeEnd };
+    const cacheKey = `clicks:admin:payload:lead-stats:${search}|${built.filterKeyParts.join(",")}`;
+
+    const payload = await getCachedPayload(cacheKey, 15000, async () => {
+      const countKpi = (kpi) => {
+        const extra = leadKpiClause(kpi, kpiCtx);
+        const base = TODAY_EVENT_KPIS.has(kpi) ? queryNoDates : query;
+        return Lead.countDocuments(mergeLeadQueries(base, extra));
+      };
+
+      const [
+        createdToday,
+        convertedToday,
+        lostToday,
+        open,
+        neu,
+        contacted,
+        qualified,
+        converted,
+        lost,
+      ] = await Promise.all([
+        countKpi("createdToday"),
+        countKpi("convertedToday"),
+        countKpi("lostToday"),
+        countKpi("open"),
+        countKpi("new"),
+        countKpi("contacted"),
+        countKpi("qualified"),
+        countKpi("converted"),
+        countKpi("lost"),
+      ]);
+
+      return {
+        scopedByFilters: built.hasListFilters || Boolean(search),
+        scopedByDate: built.hasDateFilter,
+        leads: {
+          createdToday,
+          convertedToday,
+          lostToday,
+          open,
+          new: neu,
+          contacted,
+          qualified,
+          converted,
+          lost,
+        },
+      };
+    });
+    res.json(payload);
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({
+      message: "Failed to fetch lead stats",
       error: err.message,
     });
   }
@@ -228,6 +307,7 @@ async function createLead(req, res) {
         message: "A lead already exists for this service request",
       });
     }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create lead", error: err.message });
   }
 }
@@ -243,6 +323,7 @@ async function getLeadById(req, res) {
     }
     res.json({ lead: mapLead(lead) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch lead", error: err.message });
   }
 }
@@ -257,6 +338,7 @@ async function getLeadByServiceRequest(req, res) {
     }
     res.json({ lead: mapLead(lead) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch lead", error: err.message });
   }
 }
@@ -346,6 +428,7 @@ async function updateLead(req, res) {
     );
     res.json({ lead: mapLead(populated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update lead", error: err.message });
   }
 }
@@ -469,6 +552,7 @@ async function convertLead(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to convert lead",
       error: err.message,
@@ -496,6 +580,7 @@ async function markLeadLost(req, res) {
 
     lead.status = "lost";
     lead.lost_reason = String(lost_reason).trim();
+    lead.lost_at = new Date();
     await lead.save();
 
     await recordAudit({
@@ -516,12 +601,14 @@ async function markLeadLost(req, res) {
     );
     res.json({ lead: mapLead(populated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to mark lead lost", error: err.message });
   }
 }
 
 module.exports = {
   getLeads,
+  getLeadListStats,
   createLead,
   getLeadById,
   getLeadByServiceRequest,
