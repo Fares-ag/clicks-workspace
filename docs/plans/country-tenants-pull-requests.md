@@ -259,6 +259,36 @@ No production DNS, Vercel domain or environment variable was added.
 
 ---
 
+## The apps (separate branches, on top of each app's own release line)
+
+Customer app: `feat/customer-markets`, on top of `release/customer-next`.
+
+- Reads `market` and `markets` from the public config; asks with the pin
+  when it has one, else with the country this phone was last in.
+- With one country open nothing changes and nothing new is shown.
+- With more than one: the first launch asks which country (offering the one
+  the phone is already known to be in, without raising the location
+  question); a booking whose pin is in another open country asks once
+  whether to switch; an SOS never waits, the app follows the pin afterwards;
+  Settings has a Country row.
+- Amounts and "Qatar time" are rewritten for the country in the app's
+  `tr()`. In Qatar every sentence is as written.
+- Activity and the packages list ask for the country the app is in. Sign-up
+  sends the country and offers its calling code first.
+
+Not done in the customer app: the splash does not send the GPS pin (only the
+remembered country, and the last known position at first launch); the map
+does not move to a country's centre on a manual switch; the free-inspection
+sheet does not ask about switching. Not run on a phone, and the new screens
+have not been drawn with the visual harness.
+
+Technician app: `feat/technician-markets`, on top of
+`feat/technician-design-v2`. No picker. The sign-in answer carries the
+technician's market; the app uses its currency beside amounts and its centre
+for the map. Not run on a phone.
+
+---
+
 ## Later (not built, on purpose)
 
 - A real payment provider for Egypt and the UAE. SkipCash stays Qatar's.
