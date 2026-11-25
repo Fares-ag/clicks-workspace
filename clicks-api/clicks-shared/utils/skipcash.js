@@ -27,6 +27,8 @@ const PAYMENT_SIGN_KEYS = [
  * before launch. See refundPayment() in services/skipcashClient.
  */
 const REFUND_SIGN_KEYS = ["Id", "KeyId"];
+/** POST /api/v1/payments/subscription/cancel — same signed fields as a refund. */
+const CANCEL_SUBSCRIPTION_SIGN_KEYS = REFUND_SIGN_KEYS;
 
 /** Fields SkipCash includes in the webhook Authorization HMAC, in order. */
 const WEBHOOK_SIGN_KEYS = [
@@ -151,6 +153,28 @@ function buildTransactionId(jobId) {
   return `${id}${rand}`.slice(0, 40);
 }
 
+/** YYYY-MM-DD in Qatar (UTC+3, no DST) for SkipCash recurring start/end dates. */
+function ymdQatar(date = new Date()) {
+  const q = new Date(date.getTime() + 3 * 60 * 60 * 1000);
+  return q.toISOString().slice(0, 10);
+}
+
+/**
+ * SkipCash recurring subscription id from a create/lookup/webhook body.
+ * The all-zero GUID is what they send on a one-shot payment — treat as none.
+ */
+function recurringSubscriptionIdOf(obj) {
+  if (!obj || typeof obj !== "object") return "";
+  const raw =
+    obj.recurringSubscriptionId ??
+    obj.RecurringSubscriptionId ??
+    obj.recurring_subscription_id ??
+    "";
+  const id = String(raw).trim();
+  if (!id || /^0{8}-0{4}-0{4}-0{4}-0{12}$/i.test(id)) return "";
+  return id;
+}
+
 function skipcashBaseUrl(env = process.env.SKIPCASH_ENV, override) {
   if (override && String(override).trim()) return String(override).replace(/\/+$/, "");
   const mode = String(env || "sandbox").toLowerCase();
@@ -175,10 +199,16 @@ function getSkipcashConfig(env = process.env) {
   // Saved cards (SkipCash tokens) are opt-in: SKIPCASH_SAVED_CARDS=true.
   const saved = String(env.SKIPCASH_SAVED_CARDS || "").trim().toLowerCase();
   const savedCards = enabled && ["true", "1", "on", "yes"].includes(saved);
+  // Package auto-renew (SkipCash isRecurring). On whenever the gateway is on
+  // unless SKIPCASH_MEMBERSHIP_RECURRING=false.
+  const recurring = String(env.SKIPCASH_MEMBERSHIP_RECURRING || "").trim().toLowerCase();
+  const membershipRecurring =
+    enabled && !["false", "0", "off", "no"].includes(recurring);
   return {
     enabled,
     jobPayments,
     savedCards,
+    membershipRecurring,
     keyId,
     keySecret,
     clientId,
@@ -193,6 +223,7 @@ module.exports = {
   PAYMENT_SIGN_KEYS,
   WEBHOOK_SIGN_KEYS,
   REFUND_SIGN_KEYS,
+  CANCEL_SUBSCRIPTION_SIGN_KEYS,
   SKIPCASH_STATUS,
   SANDBOX_BASE_URL,
   PRODUCTION_BASE_URL,
@@ -208,7 +239,10 @@ module.exports = {
   signPaymentPayload,
   signWebhookPayload,
   signRefundPayload,
+  signCancelSubscriptionPayload: signRefundPayload,
   verifyWebhookSignature,
+  ymdQatar,
+  recurringSubscriptionIdOf,
   buildTransactionId,
   skipcashBaseUrl,
   getSkipcashConfig,

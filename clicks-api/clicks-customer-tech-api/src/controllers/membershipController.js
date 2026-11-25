@@ -8,6 +8,7 @@ const {
 const {
   findInterval,
   PACKAGE_CATEGORIES,
+  addMonths,
 } = require("../../../clicks-shared/services/membershipPlans");
 const { getLaunchFlags } = require("../utils/featureFlags");
 const {
@@ -17,6 +18,7 @@ const {
   isPaidStatus,
   isReusableStatus,
   buildTransactionId,
+  ymdQatar,
 } = require("../../../clicks-shared/utils/skipcash");
 const { getPayment } = require("../services/skipcashClient");
 const {
@@ -28,6 +30,7 @@ const {
 const {
   settleMembershipAttempt,
   skipcashSnapshot,
+  cancelProviderRecurring,
 } = require("../../../clicks-shared/services/membershipPayment");
 const {
   recordCreatedAttempt,
@@ -319,6 +322,7 @@ async function checkout(req, res) {
           transactionId: remote.transactionId,
           visaId: remote.visaId,
           payUrl: remote.payUrl,
+          recurringSubscriptionId: remote.recurringSubscriptionId || remote.RecurringSubscriptionId,
         });
         if (settled.state === "paid" && settled.subscription?.status === "active") {
           return res.json({
@@ -389,6 +393,16 @@ async function checkout(req, res) {
           custom2: "membership",
           subject: `Clicks ${plan.name_en} membership`,
           description: `${plan.code} ${interval}`,
+          recurring: cfg.membershipRecurring
+            ? {
+                planName: `Clicks ${plan.name_en}`,
+                frequency: 1,
+                interval,
+                startDate: ymdQatar(),
+                endDate: ymdQatar(addMonths(new Date(), 120)),
+                allowedFailedAttempts: 3,
+              }
+            : null,
         },
         { card, fetchImpl }
       );
@@ -425,6 +439,7 @@ async function checkout(req, res) {
         source: "create",
         statusId: created.statusId,
         amount: created.amount || amount,
+        recurringSubscriptionId: created.recurringSubscriptionId || created.RecurringSubscriptionId,
       });
       const fresh = settled.subscription || sub;
       return res.json({
@@ -528,6 +543,7 @@ async function getStatus(req, res) {
           transactionId: remote.transactionId,
           visaId: remote.visaId,
           payUrl: remote.payUrl,
+          recurringSubscriptionId: remote.recurringSubscriptionId || remote.RecurringSubscriptionId,
         });
       } catch (lookupErr) {
         console.error("membership status lookup failed:", lookupErr.message);
@@ -613,10 +629,12 @@ async function cancelMine(req, res) {
       data: { ends_at: sub.endDate },
     });
     await sub.save();
+    await cancelProviderRecurring(sub, { fetchImpl: fetchImplFor(req) });
+    const fresh = await CustomerSubscription.findById(sub._id);
     return res.json({
       message: "Membership will end at the close of the current period",
-      ends_at: sub.endDate,
-      subscription: serializeSubscription(sub),
+      ends_at: (fresh || sub).endDate,
+      subscription: serializeSubscription(fresh || sub),
     });
   } catch (err) {
     captureHandledError(err, req);

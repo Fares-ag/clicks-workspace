@@ -21,6 +21,7 @@ const {
   categoryFilter,
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { requestRefund } = require("../../../clicks-shared/services/refunds");
+const { cancelProviderRecurring } = require("../../../clicks-shared/services/membershipPayment");
 const { recordAudit, serializeAuditValue } = require("../utils/auditLog");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
@@ -384,6 +385,7 @@ async function cancelSubscription(req, res) {
       note: why,
     });
     await sub.save();
+    await cancelProviderRecurring(sub);
     await recordAudit({
       req,
       action: mode === "immediate" ? "membership.cancel_immediate" : "membership.cancel_period_end",

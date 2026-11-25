@@ -672,6 +672,14 @@ const deleteAccount = async (req, res) => {
 
     // Open item 2: deleting the account deactivates the membership. No
     // automatic refund — finance can refund through the admin refund flow.
+    const liveSubs = await CustomerSubscription.find({
+      customer_id: id,
+      status: { $in: ["active", "pending_payment"] },
+    });
+    const { cancelProviderRecurring } = require("../../../clicks-shared/services/membershipPayment");
+    for (const sub of liveSubs) {
+      await cancelProviderRecurring(sub).catch(() => {});
+    }
     const cancelled = await CustomerSubscription.updateMany(
       { customer_id: id, status: { $in: ["active", "pending_payment"] } },
       {

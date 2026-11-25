@@ -44,6 +44,7 @@ async function reconcilePendingAttempts({
         transactionId: remote.transactionId,
         visaId: remote.visaId,
         payUrl: remote.payUrl,
+        recurringSubscriptionId: remote.recurringSubscriptionId || remote.RecurringSubscriptionId,
       };
       const result =
         attempt.kind === "membership"

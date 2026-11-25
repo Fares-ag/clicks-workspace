@@ -240,12 +240,30 @@ const getCustomerJobs = async (req, res) => {
     }
 
     let total = null;
+    // Bookings still waiting for a technician are not jobs yet, so they were
+    // missing from Activity. Send them with the first page only; later pages
+    // are more jobs, and the app keeps the bookings it already has.
+    let pending_bookings = [];
     if (page === 1) {
       total = await Job.countDocuments(filter);
+      const { mapServiceRequest } = require("./serviceRequestController");
+      const waiting = await ServiceRequest.find({
+        customer_id,
+        status: "pending",
+        $or: [{ job_id: null }, { job_id: { $exists: false } }],
+      })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .populate({
+          path: "customer_vehicle_id",
+          populate: [{ path: "vehicle_make" }, { path: "vehicle_model" }],
+        });
+      pending_bookings = waiting.map((doc) => mapServiceRequest(doc)).filter(Boolean);
     }
 
     res.json({
       jobs,
+      pending_bookings,
       total,
       page,
       has_more: jobs.length === limit,

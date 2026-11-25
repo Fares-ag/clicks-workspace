@@ -834,6 +834,36 @@ async function activateSubscription(sub, skipcashSnap, now = new Date()) {
   return { subscription: sub, outcome: "activated" };
 }
 
+/**
+ * A later SkipCash instalment for a live (or just-expired) package: push the
+ * end date by another period and reset visit counters. Same document — the
+ * one-live-package index stays satisfied. startDate is left alone so weekly
+ * / monthly windows stay anchored to the original signup day.
+ */
+async function renewSubscription(sub, skipcashSnap, now = new Date()) {
+  if (!sub) return { subscription: null, outcome: "missing" };
+  const from =
+    sub.endDate && new Date(sub.endDate).getTime() > now.getTime()
+      ? new Date(sub.endDate)
+      : now;
+  if (skipcashSnap) {
+    const prev = sub.skipcash?.toObject?.() || sub.skipcash || {};
+    sub.skipcash = {
+      ...prev,
+      ...skipcashSnap,
+      recurring_subscription_id:
+        skipcashSnap.recurring_subscription_id || prev.recurring_subscription_id || "",
+    };
+  }
+  sub.status = "active";
+  sub.endDate = periodEnd(from, sub.durationMonths);
+  sub.paid_at = now;
+  sub.usage = [];
+  pushHistory(sub, "renewed", { data: { endDate: sub.endDate } });
+  await sub.save();
+  return { subscription: sub, outcome: "renewed" };
+}
+
 function stampJobMembership(jobFields, cover) {
   const snap = serializeCover(cover);
   jobFields.membership = {
@@ -869,6 +899,7 @@ module.exports = {
   adjustPricing,
   consumeOnComplete,
   activateSubscription,
+  renewSubscription,
   serializeCover,
   stampJobMembership,
   stampRequestMembership,

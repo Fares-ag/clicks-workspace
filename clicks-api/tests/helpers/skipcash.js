@@ -20,6 +20,7 @@ function configureSkipcashEnv() {
   process.env.SKIPCASH_CLIENT_ID = CLIENT_ID;
   process.env.SKIPCASH_ENV = "sandbox";
   process.env.SKIPCASH_RETURN_URL = "https://clicks.qa/app/skipcash-return";
+  process.env.SKIPCASH_WEBHOOK_URL = "https://clicks-tech-api-production.up.railway.app/api/webhooks/skipcash";
   delete process.env.SKIPCASH_WEBHOOK_SECRET;
   delete process.env.SKIPCASH_ENABLED;
 }
@@ -48,10 +49,12 @@ function fakeSkipcash() {
   const payments = new Map();
   // Saved-card tokens SkipCash knows: token id -> card details.
   const tokens = new Map();
-  const calls = { create: 0, get: 0, refund: 0, cardDetails: 0 };
+  const calls = { create: 0, get: 0, refund: 0, cardDetails: 0, cancelSubscription: 0 };
   const refunds = [];
+  const cancelledSubscriptions = [];
   let failRefund = null;
   let failGet = false;
+  let lastCreateBody = null;
 
   async function fetchImpl(url, opts = {}) {
     const method = String(opts.method || "GET").toUpperCase();
@@ -65,9 +68,16 @@ function fakeSkipcash() {
       if (p) p.refunded = (p.refunded || 0) + Number(body.Amount);
       return ok({ id: `refund-${refunds.length}`, statusId: 7 });
     }
+    if (method === "POST" && path === "/api/v1/payments/subscription/cancel") {
+      calls.cancelSubscription += 1;
+      const body = JSON.parse(opts.body || "{}");
+      cancelledSubscriptions.push(body.Id);
+      return ok({ isCancelled: true, message: "Subscription cancel" });
+    }
     if (method === "POST" && path === "/api/v1/payments") {
       calls.create += 1;
       const body = JSON.parse(opts.body || "{}");
+      lastCreateBody = body;
       if (body.TokenId && !tokens.has(String(body.TokenId))) {
         // As the sandbox answers a token it does not know (20 Nov 2026).
         return jsonResponse(
@@ -100,6 +110,8 @@ function fakeSkipcash() {
         cardNumber: null,
         // The saved card this payment was opened for, if any.
         paidWithToken: body.TokenId ? String(body.TokenId) : "",
+        recurringSubscriptionId: body.IsRecurring ? `rec-${id}` : "",
+        isRecurring: Boolean(body.IsRecurring),
       };
       payments.set(id, payment);
       return ok({ ...payment });
@@ -144,6 +156,10 @@ function fakeSkipcash() {
       tokens.delete(tokenId);
     },
     refunds,
+    cancelledSubscriptions,
+    lastCreateBody() {
+      return lastCreateBody;
+    },
     setStatus(id, statusId) {
       const p = payments.get(id);
       if (!p) throw new Error(`fake SkipCash has no payment ${id}`);

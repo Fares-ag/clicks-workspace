@@ -2,7 +2,7 @@ const request = require("supertest");
 const { connectTestDb, disconnectTestDb, clearCollections } = require("../helpers/db");
 const { seedCustomer, seedCustomerJob } = require("../helpers/seed");
 const { customerToken, bearer } = require("../helpers/tokens");
-const { RepairProcedure } = require("../../clicks-shared/models");
+const { RepairProcedure, ServiceRequest } = require("../../clicks-shared/models");
 
 let techApp;
 
@@ -69,5 +69,34 @@ describe("Customer job history shows what was charged", () => {
     expect(resB.body.jobs).toHaveLength(1);
     expect(String(resB.body.jobs[0]._id)).toBe(String(jobB._id));
     expect(resB.body.jobs[0].pricing.total).toBe(100);
+  });
+
+  test("a pending booking with no technician is listed, and one already turned into a job is not", async () => {
+    const customer = await seedCustomer();
+    const waiting = await ServiceRequest.create({
+      customer_id: customer._id,
+      service_type: "Battery Change",
+      timing: "immediate",
+      status: "pending",
+      location: { type: "Point", coordinates: [51.53, 25.28] },
+      location_label: "West Bay",
+    });
+    const job = await seedCustomerJob({ customer, jobStatus: "pending" });
+    await ServiceRequest.create({
+      customer_id: customer._id,
+      service_type: "Oil Change",
+      timing: "immediate",
+      status: "assigned",
+      job_id: job._id,
+      location: { type: "Point", coordinates: [51.53, 25.28] },
+    });
+
+    const res = await history(customer);
+    expect(res.status).toBe(200);
+    expect(res.body.pending_bookings).toHaveLength(1);
+    expect(res.body.pending_bookings[0].id).toBe(String(waiting._id));
+    expect(res.body.pending_bookings[0].service_type).toBe("Battery Change");
+    expect(res.body.pending_bookings[0].location.address).toBe("West Bay");
+    expect(res.body.jobs.some((j) => String(j._id) === String(job._id))).toBe(true);
   });
 });

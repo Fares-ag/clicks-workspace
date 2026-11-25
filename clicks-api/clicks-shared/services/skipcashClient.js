@@ -5,6 +5,8 @@ const {
   signPaymentPayload,
   signRefundPayload,
   getSkipcashConfig,
+  ymdQatar,
+  recurringSubscriptionIdOf,
 } = require("../utils/skipcash");
 const { normalizePhoneE164 } = require("../utils/phone");
 
@@ -61,6 +63,7 @@ function buildCreatePayload({
   subject,
   description,
   tokenId,
+  recurring,
 }) {
   const shopper = shopperFromCustomer(customer, job);
   const reference = String(job?.job_reference || "").trim() || String(job?._id || "");
@@ -83,6 +86,17 @@ function buildCreatePayload({
   if (tokenId) payload.TokenId = String(tokenId);
   if (cfg.returnUrl) payload.ReturnUrl = cfg.returnUrl;
   if (cfg.webhookUrl) payload.WebhookUrl = cfg.webhookUrl;
+  // Recurring fields are body-only (not HMAC-signed), same as TokenId.
+  if (recurring && recurring.interval) {
+    const start = recurring.startDate || ymdQatar();
+    payload.IsRecurring = true;
+    payload.PlanName = String(recurring.planName || "Clicks package").slice(0, 80);
+    payload.Frequency = String(recurring.frequency || 1);
+    payload.Interval = recurring.interval === "year" ? "year" : "month";
+    payload.StartDate = start;
+    payload.EndDate = recurring.endDate || ymdQatar(new Date(Date.now() + 10 * 365.25 * 24 * 3600 * 1000));
+    payload.AllowedFailedAttempts = String(recurring.allowedFailedAttempts || 3);
+  }
   return payload;
 }
 
@@ -181,6 +195,7 @@ async function createPayment(input, { fetchImpl, env } = {}) {
     subject: input.subject,
     description: input.description,
     tokenId: input.tokenId,
+    recurring: input.recurring,
   });
   const doFetch = fetchImpl || fetch;
   const { response, json } = await callSkipcash(
@@ -330,6 +345,48 @@ async function refundPayment(paymentId, { amount } = {}, { fetchImpl, env } = {}
   };
 }
 
+/**
+ * Stop a SkipCash recurring plan so later months are not charged.
+ * POST /api/v1/payments/subscription/cancel  body { Id, KeyId } signed like a refund.
+ */
+async function cancelRecurringSubscription(subscriptionId, { fetchImpl, env } = {}) {
+  const cfg = requireConfig(env);
+  const id = String(subscriptionId || "").trim();
+  if (!id) {
+    throw new SkipcashError("Missing SkipCash recurring subscription id", {
+      status: 400,
+      code: "SKIPCASH_MISSING_SUBSCRIPTION",
+    });
+  }
+  const payload = { Id: id, KeyId: cfg.keyId };
+  const doFetch = fetchImpl || fetch;
+  const { response, json } = await callSkipcash(
+    doFetch,
+    `${cfg.baseUrl}/api/v1/payments/subscription/cancel`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: signRefundPayload(payload, cfg.keySecret),
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    },
+    waitFor(env, "SKIPCASH_LOOKUP_TIMEOUT_MS", 10000)
+  );
+  if (!response.ok) {
+    throw new SkipcashError(
+      json.errorMessage || json.error || `SkipCash cancel subscription failed (${response.status})`,
+      { details: json, code: "SKIPCASH_CANCEL_SUBSCRIPTION_FAILED" }
+    );
+  }
+  const result = assertSkipcashResult(json, "SkipCash cancel subscription failed");
+  return {
+    cancelled: result.isCancelled === true || result.IsCancelled === true || true,
+    raw: json,
+  };
+}
+
 module.exports = {
   SkipcashError,
   requireConfig,
@@ -339,4 +396,6 @@ module.exports = {
   getPayment,
   getCardDetails,
   refundPayment,
+  cancelRecurringSubscription,
+  recurringSubscriptionIdOf,
 };

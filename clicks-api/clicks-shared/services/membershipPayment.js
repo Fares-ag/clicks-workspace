@@ -1,6 +1,14 @@
 const CustomerSubscription = require("../models/CustomerSubscription");
-const { activateSubscription } = require("./membershipEntitlement");
-const { isPaidStatus, isRefundedStatus, isRefundFailedStatus, isPendingRefundStatus, amountsMatch, formatAmount } = require("../utils/skipcash");
+const { activateSubscription, renewSubscription } = require("./membershipEntitlement");
+const {
+  isPaidStatus,
+  isRefundedStatus,
+  isRefundFailedStatus,
+  isPendingRefundStatus,
+  amountsMatch,
+  formatAmount,
+  recurringSubscriptionIdOf,
+} = require("../utils/skipcash");
 const {
   recordProviderResult,
   claimOutcome,
@@ -10,7 +18,9 @@ const {
   round2,
 } = require("./paymentAttempts");
 
-function skipcashSnapshot(result, amount) {
+function skipcashSnapshot(result, amount, existing) {
+  const prev = existing && typeof existing === "object" ? existing : {};
+  const recurringId = recurringSubscriptionIdOf(result) || prev.recurring_subscription_id || "";
   return {
     payment_id: result.payment_id || result.id || result.PaymentId || "",
     pay_url: result.pay_url || result.payUrl || "",
@@ -21,6 +31,8 @@ function skipcashSnapshot(result, amount) {
     created_at: result.created_at || result.created
       ? new Date(result.created_at || result.created)
       : new Date(),
+    recurring_subscription_id: recurringId,
+    recurring_cancelled_at: prev.recurring_cancelled_at || null,
   };
 }
 
@@ -33,7 +45,7 @@ function skipcashSnapshot(result, amount) {
  */
 async function settleMembershipAttempt(
   attempt,
-  { source = "webhook", statusId, amount, transactionId, visaId, payUrl } = {}
+  { source = "webhook", statusId, amount, transactionId, visaId, payUrl, recurringSubscriptionId } = {}
 ) {
   const { attempt: att } = await recordProviderResult(attempt, {
     source,
@@ -86,10 +98,32 @@ async function settleMembershipAttempt(
       status_id: 2,
       visa_id: visaId || att.visa_id,
       amount: formatAmount(captured) || String(captured),
+      RecurringSubscriptionId: recurringSubscriptionId,
     },
-    captured
+    captured,
+    sub.skipcash
   );
-  if (sub.resolveStatus() === "active") {
+  const resolved = sub.resolveStatus();
+  const recurringId =
+    snap.recurring_subscription_id || sub.skipcash?.recurring_subscription_id || "";
+  const differentPayment =
+    String(sub.skipcash?.payment_id || "") !== att.provider_payment_id;
+  const wasActivated = Boolean(sub.startDate) || resolved === "active" || resolved === "expired";
+  const isRecurringInstalment = Boolean(recurringId) && wasActivated && differentPayment;
+
+  if (isRecurringInstalment) {
+    if (sub.cancel_at_period_end || resolved === "cancelled") {
+      const asDuplicate = await activateDuplicateRefund(att, sub, captured);
+      return { state: "paid", outcome: asDuplicate, attempt: att, subscription: sub };
+    }
+    const renewed = await renewSubscription(sub, snap);
+    await claimOutcome(att._id, "applied", {
+      expected_amount: Number(sub.priceQar) || 0,
+    });
+    return { state: "paid", outcome: "renewed", attempt: att, subscription: renewed.subscription };
+  }
+
+  if (resolved === "active") {
     // Already live. The same capture reported twice (webhook + poll) is a
     // no-op; any other capture is a second payment for one membership.
     if (String(sub.skipcash?.payment_id || "") === att.provider_payment_id || att.outcome) {
@@ -207,6 +241,7 @@ async function applyMembershipPayment(sub, { skipcash, amount, source = "poll" }
     transactionId: snap?.transaction_id,
     visaId: snap?.visa_id,
     payUrl: snap?.pay_url,
+    recurringSubscriptionId: snap?.recurring_subscription_id,
   });
   const updated = result.subscription || sub;
   return {
@@ -221,6 +256,13 @@ async function findMembershipByWebhook(body) {
   if (body?.Custom1 && String(body.Custom1).match(/^[a-f0-9]{24}$/i)) {
     const byId = await CustomerSubscription.findById(body.Custom1);
     if (byId) return byId;
+  }
+  const recurringId = recurringSubscriptionIdOf(body);
+  if (recurringId) {
+    const byRecurring = await CustomerSubscription.findOne({
+      "skipcash.recurring_subscription_id": recurringId,
+    });
+    if (byRecurring) return byRecurring;
   }
   if (body?.PaymentId) {
     const byPay = await CustomerSubscription.findOne({
@@ -237,9 +279,37 @@ async function findMembershipByWebhook(body) {
   return null;
 }
 
+/**
+ * Tell SkipCash to stop charging this package. Local cancel still happens
+ * even if SkipCash is down — ops is alerted so a stray instalment can be refunded.
+ */
+async function cancelProviderRecurring(sub, { fetchImpl } = {}) {
+  if (!sub) return { skipped: true };
+  const id = String(sub.skipcash?.recurring_subscription_id || "").trim();
+  if (!id || sub.skipcash?.recurring_cancelled_at) return { skipped: true };
+  try {
+    const { cancelRecurringSubscription } = require("./skipcashClient");
+    await cancelRecurringSubscription(id, { fetchImpl });
+    sub.skipcash = {
+      ...(sub.skipcash?.toObject?.() || sub.skipcash || {}),
+      recurring_cancelled_at: new Date(),
+    };
+    await sub.save();
+    return { cancelled: true };
+  } catch (err) {
+    alertOps("SkipCash recurring cancel failed — later months may still be charged", {
+      subscription_id: String(sub._id),
+      recurring_subscription_id: id,
+      error: err.message,
+    });
+    return { cancelled: false, error: err.message };
+  }
+}
+
 module.exports = {
   skipcashSnapshot,
   settleMembershipAttempt,
   applyMembershipPayment,
   findMembershipByWebhook,
+  cancelProviderRecurring,
 };

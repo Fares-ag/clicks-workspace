@@ -427,6 +427,7 @@ async function handleMembershipWebhook(body, res) {
     amount: body.Amount,
     transactionId: body.TransactionId,
     visaId: body.VisaId,
+    recurringSubscriptionId: body.RecurringSubscriptionId,
   });
   return res.json({
     ok: true,

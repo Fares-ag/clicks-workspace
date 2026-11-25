@@ -72,6 +72,9 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
       visa_id: { type: String, default: "" },
       amount: { type: String, default: "" },
       created_at: { type: Date, default: null },
+      /** SkipCash recurring plan id; later instalments arrive with this. */
+      recurring_subscription_id: { type: String, default: "" },
+      recurring_cancelled_at: { type: Date, default: null },
     },
     source: { type: String, enum: ["app", "admin"], default: "app" },
     /** Snapshot of the plan flag; null means "follow the plan". */
@@ -108,6 +111,10 @@ CustomerSubscriptionSchema.index(
 );
 CustomerSubscriptionSchema.index(
   { "skipcash.payment_id": 1 },
+  { sparse: true }
+);
+CustomerSubscriptionSchema.index(
+  { "skipcash.recurring_subscription_id": 1 },
   { sparse: true }
 );
 CustomerSubscriptionSchema.index({ customer_id: 1, status: 1 });
