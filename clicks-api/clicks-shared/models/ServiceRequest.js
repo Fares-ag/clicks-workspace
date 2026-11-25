@@ -118,4 +118,7 @@ ServiceRequestSchema.pre("validate", function (next) {
   next();
 });
 
+// Inside a market, every query on this model only sees that market's rows.
+ServiceRequestSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("ServiceRequest", ServiceRequestSchema);

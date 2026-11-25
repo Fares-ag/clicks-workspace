@@ -136,4 +136,7 @@ TechnicianSchema.pre("save", function (next) {
   next();
 });
 
+// Inside a market, every query on this model only sees that market's rows.
+TechnicianSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("Technician", TechnicianSchema);

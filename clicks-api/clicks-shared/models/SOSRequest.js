@@ -146,5 +146,8 @@ SOSRequestSchema.pre("save", function (next) {
   next();
 });
 
+// Inside a market, every query on this model only sees that market's rows.
+SOSRequestSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("SOSRequest", SOSRequestSchema);
 module.exports.broadcastMs = broadcastMs;

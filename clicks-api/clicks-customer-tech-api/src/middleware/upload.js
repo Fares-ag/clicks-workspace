@@ -86,4 +86,22 @@ upload.withClearErrors = (middleware) => (req, res, next) =>
     return next(err);
   });
 
-module.exports = upload;
+/**
+ * multer waits on the request's own stream, and whatever runs after it can
+ * come back outside the request's market. Every middleware it hands out is
+ * wrapped so the handlers that follow are inside the market again.
+ */
+function scopeKeeping(instance) {
+  const { keepCountryScope } = require("../../../clicks-shared/utils/countryContext");
+  const wrapped = {};
+  for (const method of ["single", "array", "fields", "any", "none"]) {
+    wrapped[method] = (...args) => keepCountryScope(instance[method](...args));
+  }
+  // Helpers hung on the instance (withClearErrors and the like) stay available.
+  for (const key of Object.keys(instance)) {
+    if (!(key in wrapped)) wrapped[key] = instance[key];
+  }
+  return wrapped;
+}
+
+module.exports = scopeKeeping(upload);

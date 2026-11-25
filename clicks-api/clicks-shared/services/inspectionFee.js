@@ -70,14 +70,15 @@ function feeSetting(env = process.env) {
   };
 }
 
-async function carHasEmergencyCover(customerId, vehicleId) {
+async function carHasEmergencyCover(customerId, vehicleId, countryCode) {
   if (!customerId || !vehicleId) return false;
   try {
     const {
       getActiveListForVehicle,
       subscriptionCoversEmergency,
     } = require("./membershipEntitlement");
-    for (const sub of await getActiveListForVehicle(customerId, vehicleId)) {
+    // Only a package of the job's own market counts.
+    for (const sub of await getActiveListForVehicle(customerId, vehicleId, { countryCode })) {
       if (await subscriptionCoversEmergency(sub)) return true;
     }
   } catch (err) {
@@ -99,10 +100,14 @@ async function decideForNewJob({
   technicianId,
   waiveReason,
   adminId,
+  country,
   now = new Date(),
 } = {}) {
   const setting = feeSetting();
   if (!setting.enabled || !sosRequestId || !customerId) return null;
+  // The fee is paid by card before the technician sets off, so it only
+  // exists where the job's market takes cards. A cash-only market has none.
+  if (country && country.paymentAdapter !== "skipcash") return null;
 
   const why = String(waiveReason || "").trim();
   if (why) {
@@ -120,7 +125,7 @@ async function decideForNewJob({
       },
     };
   }
-  if (await carHasEmergencyCover(customerId, vehicleId)) {
+  if (await carHasEmergencyCover(customerId, vehicleId, country?.code)) {
     return {
       hold: false,
       onSite: false,

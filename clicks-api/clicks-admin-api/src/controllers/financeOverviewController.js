@@ -120,25 +120,24 @@ function sumPendingPreviews(rows) {
  * badge counts. Failed reads are cached as well, for a shorter window, so a join
  * that is timing out cannot be re-triggered by every request that arrives.
  */
-let summaryCache = null;
+// One copy per market: { cache: {value, expiresAt} | null, inFlight: Promise | null }.
+const summaryState = require("../../../clicks-shared/utils/countryContext").perMarketState(() => ({ cache: null, inFlight: null }));
 
 function readSummaryCache() {
-  if (summaryCache && summaryCache.expiresAt > Date.now()) return summaryCache.value;
+  const { cache } = summaryState.value;
+  if (cache && cache.expiresAt > Date.now()) return cache.value;
   return null;
 }
 
 function writeSummaryCache(value, ttlMs) {
   const ttl = Number.isFinite(ttlMs) ? ttlMs : SUMMARY_TTL_MS;
-  summaryCache = { value, expiresAt: Date.now() + ttl };
+  summaryState.value.cache = { value, expiresAt: Date.now() + ttl };
 }
 
 /** One shared computation while the cache is cold, so a burst of admin polls
  *  cannot each launch its own copy of the pending join. */
-let summaryInFlight = null;
-
 function clearSummaryCache() {
-  summaryCache = null;
-  summaryInFlight = null;
+  summaryState.clearAll();
 }
 
 /**
@@ -320,17 +319,17 @@ async function getSummary(req, res) {
       const cached = readSummaryCache();
       if (cached) return res.json(cached);
 
-      if (!summaryInFlight) {
+      if (!summaryState.value.inFlight) {
         const run = buildCachedSummaryPayload();
         run.catch(() => {});
         const release = () => {
-          if (summaryInFlight === run) summaryInFlight = null;
+          if (summaryState.value.inFlight === run) summaryState.value.inFlight = null;
         };
         run.then(release, release);
-        summaryInFlight = run;
+        summaryState.value.inFlight = run;
       }
 
-      const payload = await summaryInFlight;
+      const payload = await summaryState.value.inFlight;
       return res.json(payload);
     }
 

@@ -120,5 +120,8 @@ PartnerSchema.methods.toPublicJSON = function toPublicJSON() {
   };
 };
 
+// Inside a market, every query on this model only sees that market's rows.
+PartnerSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("Partner", PartnerSchema);
 module.exports.ELIGIBLE_JOB_TYPES = ELIGIBLE_JOB_TYPES;

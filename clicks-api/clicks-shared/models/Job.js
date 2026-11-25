@@ -447,4 +447,7 @@ JobSchema.index({ "garage.phase": 1, job_status: 1 });
 // job_reference is indexed at the path level (index: true) — no schema-level
 // declaration here, otherwise mongoose builds two identical job_reference_1.
 
+// Inside a market, every query on this model only sees that market's rows.
+JobSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("Job", JobSchema);

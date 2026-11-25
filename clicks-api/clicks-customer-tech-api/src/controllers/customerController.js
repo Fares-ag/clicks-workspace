@@ -158,6 +158,26 @@ function smsFailed(res, err, source) {
   );
 }
 
+/**
+ * The market a new customer signs up in: where their pin is, else the market
+ * the app says it is showing, else the default one. Only open markets count.
+ * It records where they joined and nothing more; what they can book is
+ * decided by the pin each time.
+ */
+async function signUpMarket(req) {
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const { activeCountryAtPoint } = require("../../../clicks-shared/utils/serviceAreas");
+  const body = req.body || {};
+  const atPin = await activeCountryAtPoint(body.latitude, body.longitude);
+  if (atPin) return atPin;
+  const asked = registry.normalizeCode(body.country_code);
+  if (asked) {
+    const open = (await registry.listActiveCountries()).find((c) => c.code === asked);
+    if (open) return open;
+  }
+  return registry.requireCountry(req);
+}
+
 const register = async (req, res) => {
   try {
     const phone_number = normalizePhoneE164(str(req.body.phone_number, { maxLength: 24 }));
@@ -267,7 +287,7 @@ const register = async (req, res) => {
 
     const customer = new Customer({
       // Home market: where they signed up. Never a lock (see models/Customer).
-      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
+      countryCode: (await signUpMarket(req)).code,
       phone_number,
       first_name,
       last_name,

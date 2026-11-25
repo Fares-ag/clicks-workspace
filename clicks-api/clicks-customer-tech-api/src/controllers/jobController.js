@@ -195,7 +195,11 @@ const getCustomerJobs = async (req, res) => {
   try {
     const customer_id = req.user.id;
     const { status } = req.query;
-    const filter = { customer_id };
+    // Activity shows one market: the one the app is in (?country=), else the
+    // last one the customer used. A job under way in another market is still
+    // reached through the active-job endpoints, which do not filter.
+    const market = await require("../utils/customerMarket").customerListFilter(req);
+    const filter = { customer_id, ...market };
     if (status) filter.job_status = status;
 
     const { page, limit, skip } = paginateQuery(req.query.page, req.query.limit);
@@ -249,6 +253,7 @@ const getCustomerJobs = async (req, res) => {
       const { mapServiceRequest } = require("./serviceRequestController");
       const waiting = await ServiceRequest.find({
         customer_id,
+        ...market,
         status: "pending",
         $or: [{ job_id: null }, { job_id: { $exists: false } }],
       })

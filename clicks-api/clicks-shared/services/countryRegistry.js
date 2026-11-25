@@ -151,6 +151,21 @@ function countryMatch(code) {
   return key === DEFAULT_COUNTRY_CODE ? qaOrLegacyFilter() : { countryCode: key };
 }
 
+/**
+ * `filter` narrowed to a market's customers. A customer is one account in
+ * every market, so "a market's customers" means the people who signed up
+ * there or whose latest SOS or booking was there. Uses $and, so it can be
+ * added to a filter that already has an $or.
+ */
+function customersOfMarket(filter, code) {
+  const key = normalizeCode(code) || DEFAULT_COUNTRY_CODE;
+  const base = filter || {};
+  return {
+    ...base,
+    $and: [...(base.$and || []), { $or: [countryMatch(key), { lastMarketCode: key }] }],
+  };
+}
+
 /** `filter` narrowed to the market of this request. */
 function withCountry(filter, req) {
   return { ...(filter || {}), ...countryMatch(requireCountry(req).code) };
@@ -290,6 +305,7 @@ module.exports = {
   qaOrLegacyFilter,
   countryMatch,
   withCountry,
+  customersOfMarket,
   jobCountryFields,
   countryFlagsFromLaunchFlags,
   marketFlags,

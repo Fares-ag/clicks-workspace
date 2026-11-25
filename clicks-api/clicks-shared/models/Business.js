@@ -31,4 +31,7 @@ const BusinessSchema = new mongoose.Schema(
 BusinessSchema.index({ name: 1 });
 BusinessSchema.index({ isActive: 1 });
 
+// Inside a market, every query on this model only sees that market's rows.
+BusinessSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("Business", BusinessSchema);

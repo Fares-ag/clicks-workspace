@@ -142,7 +142,7 @@ async function getLeads(req, res) {
         hasFilter
           ? cachedCount(Lead, filter, { ttlMs: 15000, key: `leads:${JSON.stringify(filter)}` })
           : page === 1
-            ? Lead.estimatedDocumentCount()
+            ? cachedCount(Lead, filter, { ttlMs: 15000, key: "leads_unfiltered" })
             : cachedCount(Lead, filter, { ttlMs: 15000, key: "leads_unfiltered" }),
         cachedCount(Lead, { status: { $in: OPEN_LEAD_STATUSES } }, { ttlMs: 30000, key: "leads_open" }),
       ]);

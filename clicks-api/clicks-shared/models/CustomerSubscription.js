@@ -142,6 +142,9 @@ CustomerSubscriptionSchema.methods.resolveStatus = function resolveStatus(
   return this.status;
 };
 
+// Inside a market, every query on this model only sees that market's rows.
+CustomerSubscriptionSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model(
   "CustomerSubscription",
   CustomerSubscriptionSchema

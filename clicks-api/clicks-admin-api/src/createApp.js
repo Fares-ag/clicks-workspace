@@ -155,6 +155,8 @@ function createAdminApp() {
   app.use("/api/customer-subscriptions", require("./routes/customerSubscriptions"));
   app.use("/api/customer-vehicles", require("./routes/customerVehicles"));
   app.use("/api/payments", require("./routes/payments"));
+  app.use("/api/countries", require("./routes/countries"));
+  app.use("/api/super", require("./routes/super"));
 
   app.use(sentryErrorMiddleware());
   app.use(errorHandler);

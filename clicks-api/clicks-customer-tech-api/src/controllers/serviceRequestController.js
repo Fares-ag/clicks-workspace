@@ -206,6 +206,7 @@ async function createServiceRequest(req, res) {
     // The market of a booking is where its pin is, whatever the app says.
     const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
     req.country = (await countryFromPoint(latitude, longitude, "services")).country;
+    require("../utils/customerMarket").rememberCustomerMarket(req.user.id, req.country.code);
 
     const skipVehicle =
       skipVehicleRaw === true ||
@@ -304,6 +305,8 @@ async function createServiceRequest(req, res) {
       vehicleId: vehicle?._id,
       serviceType,
       at: scheduledFor || undefined,
+      // A package only ever pays in its own market.
+      countryCode: req.country.code,
     });
     const requestFields = {
       countryCode: req.country.code,

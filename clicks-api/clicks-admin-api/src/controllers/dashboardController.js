@@ -168,7 +168,7 @@ async function buildDashboardSummary() {
       clientsTotal,
       insuredTotal,
     ] = await Promise.all([
-      Job.estimatedDocumentCount(),
+      cachedCount(Job, {}, { ttlMs: 30000, key: "jobs_total" }),
       cachedCount(Job, { job_status: { $in: COMPLETED } }, { ttlMs: 30000, key: "jobs_completed" }),
       cachedCount(Job, { job_status: { $in: ONGOING } }, { ttlMs: 30000, key: "jobs_ongoing" }),
       cachedCount(Job, { job_status: "on_hold" }, { ttlMs: 30000, key: "jobs_on_hold" }),

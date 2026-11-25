@@ -1,0 +1,263 @@
+/**
+ * Markets (countries). Head office only for anything that changes one.
+ *
+ *   GET   /api/countries         Super Admin: every market. Anyone else: their own.
+ *   POST  /api/countries         Super Admin. A new market is always made closed.
+ *   PATCH /api/countries/:code   Super Admin. The code never changes.
+ */
+const Country = require("../../../clicks-shared/models/Country");
+const {
+  getCountry,
+  listCountries,
+  clearCountryCache,
+  normalizeCode,
+  cardGatewayAllowed,
+  FLAG_KEYS,
+} = require("../../../clicks-shared/services/countryRegistry");
+const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
+const { isValidTimezone } = require("../../../clicks-shared/utils/businessClock");
+const { recordAudit } = require("../utils/auditLog");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+
+const SUPER_ADMIN = "Super Admin";
+
+function isSuperAdmin(req) {
+  return req.user?.role === SUPER_ADMIN;
+}
+
+function serialize(country) {
+  return {
+    code: country.code,
+    active: country.active === true,
+    brandName: country.brandName,
+    legalName: country.legalName,
+    names: { en: country.names?.en || "", ar: country.names?.ar || "" },
+    timezone: country.timezone,
+    callingCode: country.callingCode,
+    nationalLength: {
+      min: country.nationalLength?.min,
+      max: country.nationalLength?.max,
+    },
+    currency: country.currency,
+    mapCenter: { lat: country.mapCenter?.lat, lng: country.mapCenter?.lng },
+    supportPhone: country.supportPhone || "",
+    paymentAdapter: country.paymentAdapter,
+    flagsFromServer: country.flagsFromServer === true,
+    flags: Object.fromEntries(FLAG_KEYS.map((k) => [k, country.flags?.[k] === true])),
+    createdAt: country.createdAt || null,
+    updatedAt: country.updatedAt || null,
+  };
+}
+
+function bad(res, message, code = "INVALID_COUNTRY") {
+  return res.status(400).json({ message, code });
+}
+
+/**
+ * Reads the editable fields out of a request body. Returns { fields } or
+ * { error }. Only what is present is returned, so PATCH changes only that.
+ */
+function readFields(body, { code }) {
+  const out = {};
+  const text = (key, max = 80) => {
+    if (body[key] === undefined) return null;
+    const value = String(body[key] ?? "").trim();
+    if (!value || value.length > max) return `${key} must be 1 to ${max} characters`;
+    out[key] = value;
+    return null;
+  };
+  for (const key of ["brandName", "legalName"]) {
+    const problem = text(key);
+    if (problem) return { error: problem };
+  }
+  if (body.names !== undefined) {
+    out.names = {
+      en: String(body.names?.en ?? "").trim().slice(0, 80),
+      ar: String(body.names?.ar ?? "").trim().slice(0, 80),
+    };
+  }
+  if (body.timezone !== undefined) {
+    const zone = String(body.timezone || "").trim();
+    if (!isValidTimezone(zone)) return { error: "timezone must be an IANA name such as Africa/Cairo" };
+    out.timezone = zone;
+  }
+  if (body.callingCode !== undefined) {
+    const calling = String(body.callingCode || "").trim();
+    if (!/^\+[1-9]\d{0,3}$/.test(calling)) return { error: "callingCode must look like +20" };
+    out.callingCode = calling;
+  }
+  if (body.nationalLength !== undefined) {
+    const min = Number(body.nationalLength?.min);
+    const max = Number(body.nationalLength?.max);
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 4 || max > 15 || min > max) {
+      return { error: "nationalLength must be { min, max } between 4 and 15" };
+    }
+    out.nationalLength = { min, max };
+  }
+  if (body.currency !== undefined) {
+    const currency = String(body.currency || "").trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) return { error: "currency must be a 3-letter code such as EGP" };
+    out.currency = currency;
+  }
+  if (body.mapCenter !== undefined) {
+    const lat = Number(body.mapCenter?.lat);
+    const lng = Number(body.mapCenter?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return { error: "mapCenter must be { lat, lng }" };
+    }
+    out.mapCenter = { lat, lng };
+  }
+  if (body.supportPhone !== undefined) {
+    const phone = String(body.supportPhone || "").replace(/[\s()-]/g, "").trim();
+    if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
+      return { error: "supportPhone must be a full number such as +201012345678" };
+    }
+    out.supportPhone = phone;
+  }
+  if (body.paymentAdapter !== undefined) {
+    const adapter = String(body.paymentAdapter || "").trim();
+    if (!Country.PAYMENT_ADAPTERS.includes(adapter)) {
+      return { error: `paymentAdapter must be one of: ${Country.PAYMENT_ADAPTERS.join(", ")}` };
+    }
+    // The card gateway is Qatar's until other markets get one of their own.
+    if (adapter !== "cash_only" && !cardGatewayAllowed(code)) {
+      return { error: "Card payment is not available for this market yet", code: "PAYMENT_ADAPTER_NOT_ALLOWED" };
+    }
+    out.paymentAdapter = adapter;
+  }
+  if (body.flags !== undefined) {
+    if (!body.flags || typeof body.flags !== "object" || Array.isArray(body.flags)) {
+      return { error: "flags must be an object" };
+    }
+    const unknown = Object.keys(body.flags).filter((k) => !FLAG_KEYS.includes(k));
+    if (unknown.length) return { error: `Unknown flags: ${unknown.join(", ")}` };
+    out.flags = {};
+    for (const key of Object.keys(body.flags)) out.flags[key] = body.flags[key] === true;
+  }
+  return { fields: out };
+}
+
+// GET /api/countries
+async function listAll(req, res) {
+  try {
+    if (!isSuperAdmin(req)) {
+      // Everyone else sees the market they work in, and only that.
+      const own = await getCountry(req.country?.code);
+      return res.json({ countries: own ? [serialize(own)] : [] });
+    }
+    clearCountryCache();
+    const countries = await runUnscoped(() => listCountries());
+    res.json({ countries: countries.map(serialize) });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to load countries" });
+  }
+}
+
+// POST /api/countries
+async function create(req, res) {
+  try {
+    const body = req.body || {};
+    const code = normalizeCode(body.code);
+    if (!/^[A-Z]{2}$/.test(code)) return bad(res, "code must be a 2-letter country code such as EG");
+    const required = [
+      "brandName",
+      "legalName",
+      "timezone",
+      "callingCode",
+      "nationalLength",
+      "currency",
+      "mapCenter",
+    ];
+    const missing = required.filter((k) => body[k] === undefined || body[k] === null || body[k] === "");
+    if (missing.length) return bad(res, `Missing: ${missing.join(", ")}`);
+    const read = readFields(body, { code });
+    if (read.error) return bad(res, read.error, read.code);
+    if (await Country.exists({ code })) {
+      return res.status(409).json({ message: "This country already exists", code: "COUNTRY_EXISTS" });
+    }
+
+    const flags = Object.fromEntries(FLAG_KEYS.map((k) => [k, read.fields.flags?.[k] === true]));
+    const country = await Country.create({
+      ...read.fields,
+      code,
+      // A new market is made closed. Opening it is a separate, deliberate step.
+      active: false,
+      paymentAdapter: read.fields.paymentAdapter || "cash_only",
+      flagsFromServer: false,
+      flags,
+    });
+    clearCountryCache();
+    await recordAudit({
+      req,
+      action: "country.create",
+      entityType: "Country",
+      entityId: country._id,
+      changes: { code: { from: null, to: code } },
+    });
+    res.status(201).json({ country: serialize(country.toObject()) });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: "This country already exists", code: "COUNTRY_EXISTS" });
+    }
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to create the country" });
+  }
+}
+
+// PATCH /api/countries/:code
+async function update(req, res) {
+  try {
+    const code = normalizeCode(req.params.code);
+    const body = req.body || {};
+    if (body.code !== undefined && normalizeCode(body.code) !== code) {
+      return bad(res, "A country's code cannot be changed", "COUNTRY_CODE_IMMUTABLE");
+    }
+    const country = await Country.findOne({ code });
+    if (!country) return res.status(404).json({ message: "Country not found", code: "COUNTRY_NOT_FOUND" });
+
+    const read = readFields(body, { code });
+    if (read.error) return bad(res, read.error, read.code);
+    const fields = read.fields;
+    if (body.active !== undefined) {
+      if (typeof body.active !== "boolean") return bad(res, "active must be true or false");
+      fields.active = body.active;
+    }
+    if (!Object.keys(fields).length) return bad(res, "Nothing to change");
+
+    const changes = {};
+    for (const [key, value] of Object.entries(fields)) {
+      if (key === "flags") {
+        for (const [flag, on] of Object.entries(value)) {
+          const before = country.flags?.[flag] === true;
+          if (before !== on) changes[`flags.${flag}`] = { from: before, to: on };
+          country.set(`flags.${flag}`, on);
+        }
+        continue;
+      }
+      const before = country.get(key);
+      const beforePlain = before && typeof before.toObject === "function" ? before.toObject() : before;
+      if (JSON.stringify(beforePlain) !== JSON.stringify(value)) {
+        changes[key] = { from: beforePlain ?? null, to: value };
+      }
+      country.set(key, value);
+    }
+    await country.save();
+    clearCountryCache();
+    if (Object.keys(changes).length) {
+      await recordAudit({
+        req,
+        action: changes.active ? (fields.active ? "country.open" : "country.pause") : "country.update",
+        entityType: "Country",
+        entityId: country._id,
+        changes,
+      });
+    }
+    res.json({ country: serialize(country.toObject()) });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to update the country" });
+  }
+}
+
+module.exports = { listAll, create, update, serialize, isSuperAdmin, SUPER_ADMIN };

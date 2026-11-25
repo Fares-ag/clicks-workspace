@@ -105,13 +105,13 @@ const login = async (req, res) => {
           { phone: String(phone).trim() },
         ],
       }).select(
-        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive"
+        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive countryCode"
       );
     } else if (email) {
       // Coerced: {"email":{"$ne":null}} would otherwise match an arbitrary
       // technician and let an attacker enumerate accounts.
       technician = await Technician.findOne({ email: str(email, { maxLength: 254 }) }).select(
-        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive"
+        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive countryCode"
       );
     } else {
       // No identifier typed at all — still a login attempt worth recording.
@@ -188,7 +188,12 @@ const login = async (req, res) => {
     // the status screen sends it straight to Home the moment the 15s poll flips
     // to Approved, with no re-login.
     const token = jwt.sign(
-      { id: technician._id, role: "technician" },
+      {
+        id: technician._id,
+        role: "technician",
+        // The market this technician was hired into.
+        countryCode: require("../../../clicks-shared/services/countryRegistry").countryCodeOf(technician),
+      },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );

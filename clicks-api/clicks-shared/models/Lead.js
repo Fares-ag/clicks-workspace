@@ -118,6 +118,9 @@ LeadSchema.index(
 );
 LeadSchema.index({ job_id: 1 }, { sparse: true });
 
+// Inside a market, every query on this model only sees that market's rows.
+LeadSchema.plugin(require("./plugins/countryScope"));
+
 const Lead = mongoose.model("Lead", LeadSchema);
 Lead.OPEN_LEAD_STATUSES = OPEN_LEAD_STATUSES;
 Lead.CONVERTIBLE_LEAD_STATUSES = CONVERTIBLE_LEAD_STATUSES;

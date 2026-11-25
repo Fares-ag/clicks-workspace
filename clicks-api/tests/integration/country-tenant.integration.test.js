@@ -439,3 +439,629 @@ describe("Phase 1: backfill script", () => {
     ]);
   });
 });
+
+// ===========================================================================
+// Phase 2: isolation. A request has one market, and queries cannot leak.
+// ===========================================================================
+
+const {
+  Admin,
+  Technician,
+  AdminAuditLog,
+  OpsSetting,
+  CustomerSubscription,
+  CustomerVehicle,
+} = require("../../clicks-shared/models");
+const { technicianToken } = require("../helpers/tokens");
+const { seedTechnician, seedCustomerVehicle } = require("../helpers/seed");
+const { expectNoEvent } = require("../helpers/socket");
+const {
+  runInCountryScope,
+  runUnscoped,
+  keepCountryScope,
+  currentCountryCode,
+} = require("../../clicks-shared/utils/countryContext");
+const { resolveCover } = require("../../clicks-shared/services/membershipEntitlement");
+const { clearPayloadCache } = require("../../clicks-shared/utils/payloadCache");
+const { clearCountCache } = require("../../clicks-shared/utils/cachedCount");
+const { invalidateTechnicianRoster } = require("../../clicks-shared/utils/adminLookups");
+
+const GM_ID = "507f1f77bcf86cd799439022";
+const DISPATCHER_ID = "507f1f77bcf86cd799439033";
+const ALEXANDRIA = { lat: 31.2, lng: 29.92 };
+const QATAR_AREA = {
+  id: "qa",
+  name: "Qatar",
+  country: "QA",
+  bounds: { minLat: 24.4, maxLat: 26.4, minLng: 50.6, maxLng: 51.75 },
+  sos: true,
+  services: true,
+};
+const NEW_CAIRO_AREA = {
+  id: "eg-new-cairo",
+  name: "New Cairo",
+  country: "EG",
+  bounds: { minLat: 29.9, maxLat: 30.15, minLng: 31.2, maxLng: 31.7 },
+  sos: true,
+  services: true,
+};
+
+/** Qatar and Egypt both exist; Egypt has its New Cairo box. */
+async function twoMarkets({ egyptOpen = true } = {}) {
+  await registry.seedQatarCountry();
+  await Country.create({
+    ...EGYPT_ROW,
+    active: egyptOpen,
+    flags: { publicSos: true, publicSignup: true },
+  });
+  await OpsSetting.create({ key: "service_areas", value: [QATAR_AREA, NEW_CAIRO_AREA] });
+  clearOpsSettingsCache();
+  resetServiceAreasSnapshotForTests();
+  registry.clearCountryCache();
+  clearPayloadCache();
+  clearCountCache();
+  // The technician roster is remembered per market for ten minutes.
+  invalidateTechnicianRoster();
+}
+
+async function seedStaff({ _id, role, countryCode }) {
+  return Admin.create({
+    _id,
+    firstName: role.split(" ")[0],
+    lastName: countryCode,
+    role,
+    countryCode,
+    email: `${role.replace(/\s+/g, "-").toLowerCase()}-${countryCode}-${Date.now()}@test.local`,
+    phone: "+97466600001",
+    password: "x".repeat(20),
+    isActive: true,
+  });
+}
+
+/** A job written straight into Mongo, as the plan's leak test asks. */
+async function rawJob({ customer, source, countryCode, currency, legalName, lat, lng, extra = {} }) {
+  return Job.create({
+    countryCode,
+    currency,
+    legalName,
+    customer_id: customer._id,
+    clientName: `Client ${countryCode}`,
+    clientMobileNumber: customer.phone_number,
+    issue: "Flat tire",
+    location: `${lat},${lng}`,
+    locationCoordinates: { type: "Point", coordinates: [lng, lat] },
+    dateTime: new Date(),
+    jobType: "Flat tire",
+    price: 100,
+    source: source._id,
+    job_status: "pending",
+    payment_status: "unpaid",
+    ...extra,
+  });
+}
+
+async function oneCustomerTwoJobs() {
+  const customer = await seedCustomer();
+  const source = await seedSource();
+  const qaJob = await rawJob({
+    customer,
+    source,
+    countryCode: "QA",
+    currency: "QAR",
+    legalName: "Sanad RSA",
+    ...DOHA,
+  });
+  const egJob = await rawJob({
+    customer,
+    source,
+    countryCode: "EG",
+    currency: "EGP",
+    legalName: "Sanad Egypt",
+    ...NEW_CAIRO,
+  });
+  return { customer, source, qaJob, egJob };
+}
+
+const ids = (rows) => rows.map((r) => String(r._id)).sort();
+const listJobs = (headers) => request(adminApp).get("/api/jobs").set(headers);
+const dispatcher = () => bearer(adminToken("Job Dispatcher", DISPATCHER_ID));
+const countryGm = () => bearer(adminToken("Country GM", GM_ID));
+
+describe("Phase 2: a market's rows stay in the market", () => {
+  test("a job in Egypt is invisible to Qatar's staff, and head office must ask for it", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    const { qaJob, egJob } = await oneCustomerTwoJobs();
+
+    // Qatar's dispatcher: the list, the count and the job itself.
+    const qaList = await listJobs(dispatcher());
+    expect(qaList.status).toBe(200);
+    expect(ids(qaList.body.jobs)).toEqual([String(qaJob._id)]);
+    expect(qaList.body.total).toBe(1);
+    const foreign = await request(adminApp).get(`/api/jobs/${egJob._id}`).set(dispatcher());
+    expect(foreign.status).toBe(403);
+    expect(foreign.body.code).toBe("COUNTRY_FORBIDDEN");
+
+    // Head office without the header is in Qatar, like everyone else.
+    const hq = await listJobs(superAdmin());
+    expect(ids(hq.body.jobs)).toEqual([String(qaJob._id)]);
+    expect((await request(adminApp).get(`/api/jobs/${egJob._id}`).set(superAdmin())).status).toBe(403);
+
+    // Head office asking for Egypt sees Egypt, and only Egypt.
+    clearPayloadCache();
+    const inEgypt = await listJobs({ ...superAdmin(), "X-Country": "EG" });
+    expect(ids(inEgypt.body.jobs)).toEqual([String(egJob._id)]);
+    const read = await request(adminApp)
+      .get(`/api/jobs/${egJob._id}`)
+      .set({ ...superAdmin(), "X-Country": "EG" });
+    expect(read.status).toBe(200);
+    expect(read.body.job.currency).toBe("EGP");
+    expect(
+      (await request(adminApp).get(`/api/jobs/${qaJob._id}`).set({ ...superAdmin(), "X-Country": "EG" }))
+        .status
+    ).toBe(403);
+
+    // Looking at another market is written down, once, not once per request.
+    await new Promise((r) => setTimeout(r, 50));
+    const audit = await AdminAuditLog.find({ action: "admin_country_switch" }).lean();
+    expect(audit).toHaveLength(1);
+    expect(audit[0].changes).toEqual({ country: { from: "QA", to: "EG" } });
+
+    // A market that does not exist is refused, not silently read as Qatar.
+    const nowhere = await listJobs({ ...superAdmin(), "X-Country": "ZZ" });
+    expect(nowhere.status).toBe(400);
+    expect(nowhere.body.code).toBe("COUNTRY_NOT_FOUND");
+
+    // The header means nothing from anyone else.
+    const sneaky = await listJobs({ ...dispatcher(), "X-Country": "EG" });
+    expect(ids(sneaky.body.jobs)).toEqual([String(qaJob._id)]);
+  });
+
+  test("a Country GM works in one market and cannot leave it", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    const { qaJob, egJob } = await oneCustomerTwoJobs();
+    const qaTech = await seedTechnician({ countryCode: "QA", email: "qa-tech@test.local" });
+    const egTech = await seedTechnician({
+      countryCode: "EG",
+      email: "eg-tech@test.local",
+      phone: "+201012345678",
+    });
+
+    const list = await listJobs(countryGm());
+    expect(ids(list.body.jobs)).toEqual([String(egJob._id)]);
+    const qa = await request(adminApp).get(`/api/jobs/${qaJob._id}`).set(countryGm());
+    expect(qa.status).toBe(403);
+    expect(qa.body.code).toBe("COUNTRY_FORBIDDEN");
+    // Writing is refused the same way.
+    const edit = await request(adminApp)
+      .put(`/api/jobs/${qaJob._id}`)
+      .set(countryGm())
+      .send({ price: 1 });
+    expect(edit.status).toBe(403);
+    expect((await Job.findById(qaJob._id).lean()).price).toBe(100);
+    // The header does not move them.
+    const sneaky = await listJobs({ ...countryGm(), "X-Country": "QA" });
+    expect(ids(sneaky.body.jobs)).toEqual([String(egJob._id)]);
+
+    // Technicians: their own market's only, in the list and by id.
+    const techs = await request(adminApp).get("/api/technicians").set(countryGm());
+    expect(techs.status).toBe(200);
+    expect(ids(techs.body.technicians)).toEqual([String(egTech._id)]);
+    expect(
+      (await request(adminApp).get(`/api/technicians/${qaTech._id}`).set(countryGm())).status
+    ).toBe(403);
+
+    // Head office things are closed to them.
+    expect((await request(adminApp).get("/api/super/comparison").set(countryGm())).status).toBe(403);
+    expect(
+      (await request(adminApp).patch("/api/countries/EG").set(countryGm()).send({ active: false })).status
+    ).toBe(403);
+    expect(
+      (await request(adminApp).post("/api/countries").set(countryGm()).send({ code: "AE" })).status
+    ).toBe(403);
+    // They see their own market when they ask which one they are in.
+    const own = await request(adminApp).get("/api/countries").set(countryGm());
+    expect(own.body.countries.map((c) => c.code)).toEqual(["EG"]);
+    // Settings every market shares are not theirs to change.
+    const settings = await request(adminApp)
+      .put("/api/ops-settings")
+      .set(countryGm())
+      .send({ support_phone: "+201000000000" });
+    expect(settings.status).toBe(403);
+    expect(settings.body.code).toBe("GROUP_SETTINGS_FORBIDDEN");
+  });
+
+  test("a new job made by a Country GM is in their market, in its currency", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    const source = await seedSource();
+    // A typed coordinate is checked against the last known service areas,
+    // which a server refreshes in the background; a test has to load them.
+    await countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "services");
+    const res = await request(adminApp)
+      .post("/api/jobs")
+      .set(countryGm())
+      .send({
+        clientName: "Mona",
+        clientMobileNumber: "+201012345678",
+        issue: "Flat tyre",
+        location: `${NEW_CAIRO.lat}, ${NEW_CAIRO.lng}`,
+        dateTime: new Date().toISOString(),
+        jobType: "Flat tire",
+        source: String(source._id),
+      });
+    expect(res.status).toBe(201);
+    const job = await Job.findOne({ clientName: "Mona" }).lean();
+    expect(job).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad Egypt" });
+  });
+
+  test("one customer, two markets: Activity shows the one the app is in", async () => {
+    await twoMarkets();
+    const { customer, qaJob, egJob } = await oneCustomerTwoJobs();
+    const history = (query = "", headers = {}) =>
+      request(techApp)
+        .get(`/api/jobs/customer/history${query}`)
+        .set({ ...bearer(customerToken(customer._id)), ...headers });
+
+    // Their last market is Qatar (where they signed up).
+    expect(ids((await history()).body.jobs)).toEqual([String(qaJob._id)]);
+    // A header never changes a customer's market.
+    expect(ids((await history("", { "X-Country": "EG" })).body.jobs)).toEqual([String(qaJob._id)]);
+    // The app saying it is in Egypt does.
+    expect(ids((await history("?country=EG")).body.jobs)).toEqual([String(egJob._id)]);
+    // A market that is not open, or does not exist, is not taken from the app.
+    expect(ids((await history("?country=ZZ")).body.jobs)).toEqual([String(qaJob._id)]);
+    // Both jobs are theirs to open, whichever market the app is showing.
+    for (const job of [qaJob, egJob]) {
+      const one = await request(techApp)
+        .get(`/api/jobs/${job._id}`)
+        .set(bearer(customerToken(customer._id)));
+      expect(one.status).toBe(200);
+    }
+  });
+
+  test("a technician only ever reaches their own market's jobs", async () => {
+    await twoMarkets();
+    const { qaJob, egJob } = await oneCustomerTwoJobs();
+    const egTech = await seedTechnician({ countryCode: "EG", email: "eg-tech2@test.local" });
+    // Even if a job of another market were handed to them by mistake.
+    await Job.updateMany({}, { $set: { assignedTechnician: egTech._id, job_status: "assigned" } });
+
+    const login = await request(techApp)
+      .post("/api/technicians/login")
+      .send({ email: "eg-tech2@test.local", password: "password123" });
+    expect(login.status).toBe(200);
+    const token = login.body.token;
+    const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64").toString("utf8"));
+    expect(claims.countryCode).toBe("EG");
+
+    const mine = await request(techApp).get(`/api/jobs/${egJob._id}`).set(bearer(token));
+    expect(mine.status).toBe(200);
+    const theirs = await request(techApp)
+      .get(`/api/jobs/${qaJob._id}`)
+      .set({ ...bearer(token), "X-Country": "QA" });
+    expect(theirs.status).toBe(404);
+    // A token from before markets existed has no market on it: Qatar's.
+    const old = await request(techApp)
+      .get(`/api/jobs/${egJob._id}`)
+      .set(bearer(technicianToken(egTech._id)));
+    expect([401, 404]).toContain(old.status);
+  });
+
+  test("a pin in a market that is not open is refused as such", async () => {
+    await twoMarkets({ egyptOpen: false });
+    const customer = await seedCustomer();
+    const closed = await book(customer, NEW_CAIRO);
+    expect(closed.status).toBe(403);
+    expect(closed.body.code).toBe("COUNTRY_INACTIVE");
+    const sos = await createSos(customer, NEW_CAIRO);
+    expect(sos.ok).toBe(false);
+    expect(sos.payload.code).toBe("COUNTRY_INACTIVE");
+    // Outside every box is still simply outside.
+    expect((await book(customer, ALEXANDRIA)).body.code).toBe("OUTSIDE_COVERAGE");
+    // Qatar is untouched.
+    expect((await book(customer, DOHA)).status).toBe(201);
+    expect(await ServiceRequest.countDocuments({})).toBe(1);
+  });
+
+  test("a booking takes its market from the pin, and remembers it on the customer", async () => {
+    await twoMarkets();
+    const customer = await seedCustomer();
+    const inCairo = await request(techApp)
+      .post("/api/service-requests")
+      // Whatever the app claims, the pin decides.
+      .set({ ...bearer(customerToken(customer._id)), "X-Country": "QA" })
+      .send({
+        service_type: "Battery Change",
+        timing: "immediate",
+        latitude: NEW_CAIRO.lat,
+        longitude: NEW_CAIRO.lng,
+        skip_vehicle: true,
+        country_code: "QA",
+      });
+    expect(inCairo.status).toBe(201);
+    const sr = await ServiceRequest.findOne({ customer_id: customer._id }).lean();
+    expect(sr.countryCode).toBe("EG");
+    await new Promise((r) => setTimeout(r, 50));
+    const after = await Customer.findById(customer._id).lean();
+    expect(after.lastMarketCode).toBe("EG");
+    // Still one account, still its home market.
+    expect(after.countryCode).toBe("QA");
+    expect(await Customer.countDocuments({})).toBe(1);
+  });
+
+  test("a Qatar package never pays for a job in Egypt", async () => {
+    await twoMarkets();
+    const customer = await seedCustomer();
+    const vehicle = await seedCustomerVehicle(customer);
+    const start = new Date(Date.now() - 86400000);
+    await CustomerSubscription.create({
+      countryCode: "QA",
+      currency: "QAR",
+      customer_id: customer._id,
+      customer_vehicle_id: vehicle._id,
+      plan_id: new mongoose.Types.ObjectId(),
+      planCode: "wash",
+      planName: "Wash",
+      category: "wash",
+      interval: "month",
+      durationMonths: 1,
+      priceQar: 100,
+      discountPercent: 20,
+      included: [{ serviceType: "Car Wash - Full", quantity: 4 }],
+      eligibleServiceTypes: ["Car Wash - Full"],
+      status: "active",
+      startDate: start,
+      endDate: new Date(Date.now() + 20 * 86400000),
+    });
+    const ask = (countryCode) =>
+      resolveCover({
+        customerId: customer._id,
+        vehicleId: vehicle._id,
+        serviceType: "Car Wash - Full",
+        countryCode,
+      });
+    expect((await ask("QA")).cover).not.toBe("none");
+    expect(await ask("EG")).toMatchObject({ cover: "none", subscription: null });
+  });
+});
+
+describe("Phase 2: countries and the comparison (JSON only)", () => {
+  test("head office lists, creates closed, and edits; the code and the card rule hold", async () => {
+    await registry.seedQatarCountry();
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    const hq = () => request(adminApp);
+
+    const created = await hq()
+      .post("/api/countries")
+      .set(superAdmin())
+      .send({ ...EGYPT_ROW, active: true, paymentAdapter: "cash_only" });
+    expect(created.status).toBe(201);
+    // Asked for open, made closed.
+    expect(created.body.country).toMatchObject({ code: "EG", active: false, currency: "EGP" });
+    expect((await hq().post("/api/countries").set(superAdmin()).send(EGYPT_ROW)).status).toBe(409);
+
+    const all = await hq().get("/api/countries").set(superAdmin());
+    expect(all.body.countries.map((c) => c.code)).toEqual(["EG", "QA"]);
+    // Anyone else sees the market they work in.
+    const mine = await hq().get("/api/countries").set(dispatcher());
+    expect(mine.body.countries.map((c) => c.code)).toEqual(["QA"]);
+    expect((await hq().post("/api/countries").set(dispatcher()).send(EGYPT_ROW)).status).toBe(403);
+
+    // Card payment is Qatar's only.
+    const cards = await hq()
+      .patch("/api/countries/EG")
+      .set(superAdmin())
+      .send({ paymentAdapter: "skipcash" });
+    expect(cards.status).toBe(400);
+    expect(cards.body.code).toBe("PAYMENT_ADAPTER_NOT_ALLOWED");
+    expect(
+      (await hq().patch("/api/countries/QA").set(superAdmin()).send({ paymentAdapter: "skipcash" })).status
+    ).toBe(200);
+    // The code never changes; a bad clock is refused.
+    const recode = await hq().patch("/api/countries/EG").set(superAdmin()).send({ code: "AE" });
+    expect(recode.body.code).toBe("COUNTRY_CODE_IMMUTABLE");
+    expect(
+      (await hq().patch("/api/countries/EG").set(superAdmin()).send({ timezone: "Cairo" })).status
+    ).toBe(400);
+
+    // Opening the market is a deliberate edit, and takes effect at once.
+    const opened = await hq()
+      .patch("/api/countries/EG")
+      .set(superAdmin())
+      .send({ active: true, flags: { publicSos: true } });
+    expect(opened.body.country).toMatchObject({ active: true });
+    expect(opened.body.country.flags.publicSos).toBe(true);
+    expect((await registry.listActiveCountries()).map((c) => c.code).sort()).toEqual(["EG", "QA"]);
+    expect(await AdminAuditLog.countDocuments({ action: "country.open" })).toBe(1);
+  });
+
+  test("the comparison has one row per market, money in its own currency, and no totals", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    const { customer, source } = await oneCustomerTwoJobs();
+    const paid = (countryCode, currency, price) =>
+      rawJob({
+        customer,
+        source,
+        countryCode,
+        currency,
+        legalName: "x",
+        ...DOHA,
+        extra: { job_status: "completed", completed_at: new Date(), paid_at: new Date(), price },
+      });
+    await paid("QA", "QAR", 300);
+    await paid("EG", "EGP", 2000);
+    await seedTechnician({ countryCode: "EG", email: "eg-on@test.local", currentStatus: "Online" });
+
+    const refused = await request(adminApp).get("/api/super/comparison").set(dispatcher());
+    expect(refused.status).toBe(403);
+
+    const res = await request(adminApp).get("/api/super/comparison").set(superAdmin());
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body)).toEqual(["countries"]);
+    const row = (code) => res.body.countries.find((c) => c.code === code);
+    expect(res.body.countries.map((c) => c.code)).toEqual(["EG", "QA"]);
+    expect(row("QA")).toMatchObject({ brandName: "Sanad RSA", currency: "QAR", status: "live" });
+    expect(row("QA").revenue).toEqual({ value: 300, unit: "money", currency: "QAR" });
+    expect(row("EG").revenue).toEqual({ value: 2000, unit: "money", currency: "EGP" });
+    expect(row("QA").jobs).toEqual({ value: 2, unit: "count", currency: null });
+    expect(row("EG").jobs.value).toBe(2);
+    expect(row("EG").techs_online.value).toBe(1);
+    expect(row("QA").techs_online.value).toBe(0);
+    // Egypt sells no packages: not a zero, an absence.
+    expect(row("EG").membership_attach.value).toBeNull();
+    expect(JSON.stringify(res.body)).not.toMatch(/total/i);
+  });
+
+  test("head office hands out the Country GM role, with a country; nobody else can", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: DISPATCHER_ID, role: "Admin", countryCode: "QA" });
+    const body = (extra) => ({
+      firstName: "Gamal",
+      lastName: "Manager",
+      email: `gm-${Math.random().toString(36).slice(2)}@test.local`,
+      phone: "+201012345678",
+      password: "password-123",
+      ...extra,
+    });
+    const asAdmin = bearer(adminToken("Admin", DISPATCHER_ID));
+    const byAdmin = await request(adminApp)
+      .post("/api/admins")
+      .set(asAdmin)
+      .send(body({ role: "Country GM", countryCode: "EG" }));
+    expect(byAdmin.status).toBe(403);
+    expect(byAdmin.body.code).toBe("ROLE_NOT_ALLOWED");
+
+    const noCountry = await request(adminApp)
+      .post("/api/admins")
+      .set(superAdmin())
+      .send(body({ role: "Country GM" }));
+    expect(noCountry.status).toBe(400);
+    expect(noCountry.body.code).toBe("COUNTRY_REQUIRED");
+
+    const made = await request(adminApp)
+      .post("/api/admins")
+      .set(superAdmin())
+      .send(body({ role: "Country GM", countryCode: "EG" }));
+    expect(made.status).toBe(201);
+    const gm = await Admin.findOne({ role: "Country GM" }).lean();
+    expect(gm.countryCode).toBe("EG");
+
+    // Ordinary staff join the market of whoever adds them, and cannot be put elsewhere.
+    const local = await request(adminApp)
+      .post("/api/admins")
+      .set(asAdmin)
+      .send(body({ role: "Job Dispatcher" }));
+    expect(local.status).toBe(201);
+    expect((await Admin.findOne({ role: "Job Dispatcher" }).lean()).countryCode).toBe("QA");
+    const elsewhere = await request(adminApp)
+      .post("/api/admins")
+      .set(asAdmin)
+      .send(body({ role: "Job Dispatcher", countryCode: "EG" }));
+    expect(elsewhere.status).toBe(403);
+    // Nor can they promote themselves out of their market.
+    const promote = await request(adminApp)
+      .put(`/api/admins/${DISPATCHER_ID}`)
+      .set(asAdmin)
+      .send({ role: "Super Admin" });
+    expect(promote.status).toBe(403);
+    // Qatar's staff list shows Qatar's staff.
+    const staff = await request(adminApp).get("/api/admins?limit=50").set(asAdmin);
+    expect(staff.body.admins.every((a) => a.countryCode !== "EG")).toBe(true);
+  });
+});
+
+describe("Phase 2: live events reach the right market's staff", () => {
+  const adminSocket = async (role, id) => {
+    const socket = await connectSocket({ baseUrl, namespace: "/admin", token: adminToken(role, id) });
+    openSockets.push(socket);
+    socket.emit("register");
+    return socket;
+  };
+
+  test("an SOS in Egypt is announced to Egypt's staff only", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    const qatar = await adminSocket("Job Dispatcher", DISPATCHER_ID);
+    const egypt = await adminSocket("Country GM", GM_ID);
+    await new Promise((r) => setTimeout(r, 100));
+
+    const customer = await seedCustomer();
+    const heardInEgypt = waitForEvent(egypt, "newSOSRequest", 8000);
+    const quietInQatar = expectNoEvent(qatar, "newSOSRequest", 1500);
+    const sos = await createSos(customer, NEW_CAIRO);
+    expect(sos.ok).toBe(true);
+    const event = await heardInEgypt;
+    expect(String(event.sos_id || event._id || event.id)).toBeTruthy();
+    await quietInQatar;
+    expect((await SOSRequest.findOne({}).lean()).countryCode).toBe("EG");
+
+    // And the other way round.
+    const other = await seedCustomer({ phone_number: "+97450099999", email: "other@test.local" });
+    const heardInQatar = waitForEvent(qatar, "newSOSRequest", 8000);
+    const quietInEgypt = expectNoEvent(egypt, "newSOSRequest", 1500);
+    expect((await createSos(other, DOHA)).ok).toBe(true);
+    await heardInQatar;
+    await quietInEgypt;
+  });
+
+  test("with one market, everyone hears it, exactly as before", async () => {
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    const qatar = await adminSocket("Job Dispatcher", DISPATCHER_ID);
+    await new Promise((r) => setTimeout(r, 100));
+    const customer = await seedCustomer();
+    const heard = waitForEvent(qatar, "newSOSRequest", 8000);
+    expect((await createSos(customer, DOHA)).ok).toBe(true);
+    await heard;
+  });
+});
+
+describe("Phase 2: the scope itself", () => {
+  test("inside a market every read and update is that market's; outside, everything", async () => {
+    await twoMarkets();
+    const { qaJob, egJob } = await oneCustomerTwoJobs();
+    const egypt = await registry.getCountry("EG");
+
+    expect(await Job.countDocuments({})).toBe(2);
+    await runInCountryScope(egypt, async () => {
+      expect(currentCountryCode()).toBe("EG");
+      expect(ids(await Job.find({}).lean())).toEqual([String(egJob._id)]);
+      expect(await Job.countDocuments({})).toBe(1);
+      expect(await Job.findById(qaJob._id)).toBeNull();
+      expect((await Job.aggregate([{ $group: { _id: null, n: { $sum: 1 } } }]))[0].n).toBe(1);
+      expect(await Job.distinct("countryCode")).toEqual(["EG"]);
+      // An update aimed at everything touches this market only.
+      await Job.updateMany({}, { $set: { issue: "changed" } });
+      // Head-office work steps outside on purpose.
+      expect(await runUnscoped(() => Job.countDocuments({}))).toBe(2);
+    });
+    expect((await Job.findById(qaJob._id).lean()).issue).toBe("Flat tire");
+    expect((await Job.findById(egJob._id).lean()).issue).toBe("changed");
+
+    // Rows from before markets existed are Qatar's inside Qatar.
+    await Job.collection.updateOne({ _id: qaJob._id }, { $unset: { countryCode: "" } });
+    await runInCountryScope("QA", async () => {
+      expect(ids(await Job.find({}).lean())).toEqual([String(qaJob._id)]);
+    });
+  });
+
+  test("a file upload does not drop the request out of its market", async () => {
+    const egypt = { code: "EG", timezone: "Africa/Cairo" };
+    // A middleware that finishes later, outside the request's own chain, the
+    // way a file upload does.
+    let finish;
+    const upload = (_req, _res, next) => {
+      finish = next;
+    };
+    const req = { country: egypt, countryScoped: true };
+    const seen = new Promise((resolve) => {
+      keepCountryScope(upload)(req, {}, () => resolve(currentCountryCode()));
+    });
+    expect(currentCountryCode()).toBeNull();
+    finish();
+    expect(await seen).toBe("EG");
+  });
+});

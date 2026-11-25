@@ -37,7 +37,9 @@ async function authenticateFinance(req, res, next) {
 
     req.user = payload;
     req.financeUser = financeUser;
-    next();
+    // The finance portal keeps one market's books: the default market's, until
+    // finance exists per market. req.country was set when the request arrived.
+    require("../../../clicks-shared/utils/countryContext").continueInCountryScope(req, next);
   } catch (err) {
     console.error("authenticateFinance error:", err);
     captureHandledError(err, req);

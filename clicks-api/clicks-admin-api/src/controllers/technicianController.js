@@ -82,11 +82,12 @@ const LIVE_MAP_FIELDS =
   "firstName lastName phone profilePicture currentStatus isActive assignedVehicle currentLocation lastLocationAt lastHeartbeatAt";
 /** Coalesces a burst of admin tabs into one read. Short enough to be invisible. */
 const LIVE_MAP_MEMO_MS = 2000;
-let liveMapMemo = { at: 0, technicians: null, pending: null };
+// One copy per market.
+const liveMapState = require("../../../clicks-shared/utils/countryContext").perMarketState(() => ({ at: 0, technicians: null, pending: null }));
 
 /** Drop the burst memo: after an admin edit, and between tests. */
 function clearLiveMapMemo() {
-  liveMapMemo = { at: 0, technicians: null, pending: null };
+  liveMapState.clearAll();
 }
 
 /**
@@ -138,21 +139,21 @@ async function loadLiveMapTechnicians() {
 }
 
 async function getFreshLiveMapTechnicians() {
-  if (liveMapMemo.technicians && Date.now() - liveMapMemo.at < LIVE_MAP_MEMO_MS) {
-    return liveMapMemo.technicians;
+  if (liveMapState.value.technicians && Date.now() - liveMapState.value.at < LIVE_MAP_MEMO_MS) {
+    return liveMapState.value.technicians;
   }
-  if (liveMapMemo.pending) return liveMapMemo.pending;
+  if (liveMapState.value.pending) return liveMapState.value.pending;
   const pending = loadLiveMapTechnicians()
     .then((technicians) => {
-      liveMapMemo = { at: Date.now(), technicians, pending: null };
+      liveMapState.value = { at: Date.now(), technicians, pending: null };
       return technicians;
     })
     .catch((err) => {
       // Never serve the previous snapshot in place of a failed read.
-      liveMapMemo = { at: 0, technicians: null, pending: null };
+      liveMapState.value = { at: 0, technicians: null, pending: null };
       throw err;
     });
-  liveMapMemo.pending = pending;
+  liveMapState.value.pending = pending;
   return pending;
 }
 
@@ -176,11 +177,12 @@ const ASSIGNMENT_ROSTER_FIELDS =
   "firstName lastName currentStatus applicationStatus isActive expertise assignedVehicle";
 /** Coalesces a burst of form loads into one read. Short enough to be invisible. */
 const ASSIGNMENT_ROSTER_MEMO_MS = 2000;
-let assignmentRosterMemo = { at: 0, technicians: null, pending: null };
+// One copy per market.
+const assignmentRosterState = require("../../../clicks-shared/utils/countryContext").perMarketState(() => ({ at: 0, technicians: null, pending: null }));
 
 /** Drop the burst memo after an admin edit, so the edit shows on the next read. */
 function clearAssignmentRosterMemo() {
-  assignmentRosterMemo = { at: 0, technicians: null, pending: null };
+  assignmentRosterState.clearAll();
 }
 
 /**
@@ -243,26 +245,26 @@ async function loadAssignmentRoster() {
 
 async function getFreshAssignmentRoster() {
   if (
-    assignmentRosterMemo.technicians &&
-    Date.now() - assignmentRosterMemo.at < ASSIGNMENT_ROSTER_MEMO_MS
+    assignmentRosterState.value.technicians &&
+    Date.now() - assignmentRosterState.value.at < ASSIGNMENT_ROSTER_MEMO_MS
   ) {
-    return assignmentRosterMemo.technicians;
+    return assignmentRosterState.value.technicians;
   }
-  if (assignmentRosterMemo.pending) return assignmentRosterMemo.pending;
+  if (assignmentRosterState.value.pending) return assignmentRosterState.value.pending;
   const pending = loadAssignmentRoster()
     .then((technicians) => {
       // An admin edit that landed while this read was in flight wins.
-      if (assignmentRosterMemo.pending === pending) {
-        assignmentRosterMemo = { at: Date.now(), technicians, pending: null };
+      if (assignmentRosterState.value.pending === pending) {
+        assignmentRosterState.value = { at: Date.now(), technicians, pending: null };
       }
       return technicians;
     })
     .catch((err) => {
       // Never serve the previous list in place of a failed read.
-      if (assignmentRosterMemo.pending === pending) clearAssignmentRosterMemo();
+      if (assignmentRosterState.value.pending === pending) clearAssignmentRosterMemo();
       throw err;
     });
-  assignmentRosterMemo.pending = pending;
+  assignmentRosterState.value.pending = pending;
   return pending;
 }
 

@@ -1,5 +1,8 @@
 const express = require("express");
 const router = express.Router();
+const { guardCountry } = require("../middleware/countryGuard");
+// A row of another market named in the address is refused (403).
+router.param("id", guardCountry(require("../../../clicks-shared/models/ServiceRequest")));
 const authenticateToken = require("../middleware/auth");
 const { requireOps } = require("../middleware/rbac");
 const serviceRequestController = require("../controllers/serviceRequestController");

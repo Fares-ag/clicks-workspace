@@ -8,6 +8,10 @@ const { recordAudit } = require("../utils/auditLog");
 const { postToTechApi } = require("../utils/techApiNotify");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { publicEmail } = require("../../../clicks-shared/utils/staffAccount");
+const {
+  customersOfMarket,
+  requireCountry,
+} = require("../../../clicks-shared/services/countryRegistry");
 
 // A staff-made account without an email carries a placeholder; show it as empty.
 function withPublicEmail(customer) {
@@ -44,6 +48,9 @@ async function getCustomers(req, res) {
       }
     }
     
+    // This market's customers: signed up here, or last used the service here.
+    query = customersOfMarket(query, requireCountry(req).code);
+
     const customers = await Customer.find(query)
       .select("-password")
       .skip((page - 1) * limitNum)
@@ -53,7 +60,7 @@ async function getCustomers(req, res) {
     
     const total = await cachedCount(Customer, query, {
       ttlMs: 15000,
-      key: `customers:${term}`,
+      key: `customers:${req.country.code}:${term}`,
     });
     res.json({ customers: customers.map(withPublicEmail), total });
   } catch (err) {

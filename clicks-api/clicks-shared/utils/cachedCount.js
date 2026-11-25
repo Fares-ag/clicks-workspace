@@ -31,7 +31,9 @@ function serializeQuery(query) {
 // never replaces it, so a caller-supplied key that fails to distinguish two
 // different filters cannot return the wrong count.
 function stableKey(model, query, explicitKey) {
-  const serialized = serializeQuery(query);
+  // The market is part of the key: the model layer narrows the count to the
+  // market in force, so two markets must never share an entry.
+  const serialized = require("./countryContext").cacheKeyScope() + serializeQuery(query);
   if (explicitKey) return `${model.modelName}:${explicitKey}:${serialized}`;
   return `${model.modelName}:${serialized}`;
 }

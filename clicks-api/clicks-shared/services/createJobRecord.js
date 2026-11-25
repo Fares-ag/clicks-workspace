@@ -118,8 +118,15 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
   // SOS inspection fee: the job may have to wait for the customer's payment.
   // Held, it is created "pending" with no technician; the one dispatch chose
   // is kept on the fee and assigned when it is paid.
+  // The job's market: decided once, here, and copied onto the job below.
+  const jobCountry = await countryForNewJob(
+    { sos_request_id, service_request_id, lead_id },
+    country
+  );
+
   const inspectionFee = require("./inspectionFee");
   const feeDecision = await inspectionFee.decideForNewJob({
+    country: jobCountry,
     sosRequestId: sos_request_id,
     customerId: customer_id,
     vehicleId: customer_vehicle_id,
@@ -163,9 +170,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
     created_by_business_user: body.created_by_business_user || null,
     // Market, currency and legal name are copied onto the job here and never
     // change afterwards: an old job and its receipt keep what they said.
-    ...jobCountryFields(
-      await countryForNewJob({ sos_request_id, service_request_id, lead_id }, country)
-    ),
+    ...jobCountryFields(jobCountry),
   };
   if (parsedPrice != null) {
     jobData.price = parsedPrice;

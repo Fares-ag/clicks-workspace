@@ -202,7 +202,7 @@ async function expireStale(sub, now = new Date()) {
  * Every live package on this car. A car can hold one per category (a wash
  * package and a maintenance package, say), so this is a list.
  */
-async function getActiveListForVehicle(customerId, vehicleId) {
+async function getActiveListForVehicle(customerId, vehicleId, { countryCode } = {}) {
   if (!customerId || !vehicleId) return [];
   if (
     !mongoose.isValidObjectId(customerId) ||
@@ -215,9 +215,14 @@ async function getActiveListForVehicle(customerId, vehicleId) {
     customer_vehicle_id: vehicleId,
     status: "active",
   }).sort({ startDate: 1, _id: 1 });
+  const { countryCodeOf, normalizeCode } = require("./countryRegistry");
+  const market = normalizeCode(countryCode);
   const live = [];
   for (const sub of subs) {
     await expireStale(sub);
+    // A package belongs to one market and only ever pays there: a Qatar
+    // package does not cover a job in Egypt, whoever holds it.
+    if (market && countryCodeOf(sub) !== market) continue;
     if (sub.status === "active") live.push(sub);
   }
   return live;
@@ -265,10 +270,12 @@ async function subscriptionCoversEmergency(sub) {
  *   week or month of the VISIT, not of the booking, and a visit after a
  *   package has ended is not covered by it.
  */
-async function resolveCover({ customerId, vehicleId, serviceType, at }) {
+async function resolveCover({ customerId, vehicleId, serviceType, at, countryCode }) {
   const none = { cover: "none", discountPercent: 0, subscription: null };
   const when = at ? new Date(at) : new Date();
-  const subs = await getActiveListForVehicle(customerId, vehicleId);
+  // countryCode: the market of the job or booking being covered. Only
+  // packages of that market are looked at.
+  const subs = await getActiveListForVehicle(customerId, vehicleId, { countryCode });
   const emergency = isEmergencyServiceType(serviceType);
   let discounted = null;
   for (const sub of subs) {

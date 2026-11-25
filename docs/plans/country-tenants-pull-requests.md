@@ -1,0 +1,193 @@
+# Country tenants: pull request notes
+
+One section per pull request in `country-tenants-implementation.md`. Each is a
+local branch stacked on the one before it. Nothing here is pushed, deployed or
+run against production.
+
+Base of the stack: `54c1005`, a snapshot of the main folder's uncommitted
+`clicks-api`, `clicks-interface` and `docs/plans` taken on 25 Nov 2026, so the
+branches sit on the code that is live. That commit is not part of this work
+and must not be pushed as it stands (it carries every uncommitted change in
+those folders).
+
+---
+
+## PR 1: Qatar becomes a market row (`feat/country-tenants-p1`)
+
+What it does
+
+- `Country` model and `clicks-shared/services/countryRegistry.js`. Both
+  servers make the Qatar row on first boot (`$setOnInsert`), then leave it.
+- `countryCode` on customers, technicians, admins, jobs, SOS requests,
+  bookings, leads, packages, plans, businesses, partners, payment attempts
+  and receipts. A job also copies `currency` and `legalName` when it is made.
+- A customer's SOS or booking takes its market from the pin
+  (`countryFromPoint` in `clicks-shared/utils/serviceAreas.js`).
+- `businessClock.js`: day, week and month boundaries in any IANA zone. The
+  Qatar helpers are wrappers and give the same instants as before (checked
+  against the old arithmetic across four years).
+- `normalizePhoneForCountry`.
+- `GET /api/config/public` gains `market` and `markets` (open markets only),
+  and accepts `?lat=&lng=&country=`.
+- The receipt prints the legal name copied onto the job.
+- `scripts/backfill-country-qa.js`, report only unless `--apply`. Not run.
+
+Decisions that are not in the plan as written
+
+- **`flagsFromServer` on the Country row.** Qatar's switches (SOS, sign-up,
+  packages, card payment, saved cards, auto-renew) stay the server's
+  environment switches, read live. The plan says to copy them onto the row at
+  seed time; a copy alone would freeze them, and a switch that was off on the
+  day of the seed (auto-renew is off today) could never be turned on from
+  Railway again. The row still records what they were. Other markets use
+  their stored flags, and never get card switches while their adapter is
+  `cash_only`.
+- **An area whose country has no market row is served by Qatar.** App
+  Settings lets an admin switch on the Saudi or Bahrain preset today; those
+  bookings keep working and are stamped QA. Once a market row exists for that
+  code, the area belongs to that market.
+- **`qaOrLegacyFilter()` is `{ countryCode: { $in: ["QA", null] } }`.** In
+  MongoDB that matches "QA", null and "field absent", the same rows as the
+  `$or` in the plan, but it can be merged into a filter that already has an
+  `$or` without overwriting it.
+- **Indexes.** Production runs with `autoIndex` off
+  (`clicks-shared/mongoose.js`), so the new `countryCode` indexes are not
+  built at boot. They need the usual sync-indexes step.
+
+Not changed
+
+- Coverage error text still says "outside Clicks coverage" (the apps show
+  their own wording).
+- `qatarBusinessHours`, package month arithmetic and receipt date formatting
+  still use Qatar's fixed offset. They work on single rows; moving them to
+  the row's own market belongs with opening a second market.
+
+Tests: `tests/integration/country-tenant.integration.test.js` (Phase 1
+section), `clicks-shared/utils/businessClock.test.js`. Whole suite green.
+
+---
+
+## PR 2: isolation (`feat/country-tenants-p2`)
+
+What it does
+
+- Sign-in decides the market. Admins: their own, read from the database on
+  every request; a Super Admin may send `X-Country`, which is audited
+  (`admin_country_switch`). Technicians: the market on their token. Business
+  portal: the business's market. Finance portal: the default market's books.
+  Customers: no market from the token or any header; the pin decides for an
+  SOS or a booking, and lists take `?country=` (open markets only), else the
+  last market the customer used.
+- Inside a market every query on a market-owned collection is narrowed to
+  it. Role `Country GM`. `GET/POST/PATCH /api/countries`,
+  `GET /api/super/comparison` (Super Admin only, no totals, money in each
+  market's own currency).
+- A package only covers a job in its own market. The SOS inspection fee only
+  exists where the job's market takes cards.
+- Admin dashboards turn over at midnight in the market's own time zone.
+
+How the isolation is built (a deliberate difference from the plan)
+
+The plan says to add `withCountry(filter, req)` to each list. There are about
+700 queries on these collections across the two servers, many of them inside
+shared services, aggregations and caches that never see `req`. A filter
+missed in one of them would be a silent leak. So the rule is enforced once,
+underneath them:
+
+- `clicks-shared/utils/countryContext.js` carries the request's market
+  through every `await` (AsyncLocalStorage).
+- `clicks-shared/models/plugins/countryScope.js` narrows every find, count,
+  distinct, update, delete and aggregation on the eleven market-owned models
+  to that market.
+- `withCountry` and `customersOfMarket` exist and are used where a model is
+  not auto-narrowed.
+
+What is narrowed by hand instead, and why
+
+- **Customers.** One account in every market, so the model is not narrowed.
+  The admin customer list shows people who signed up in the market or last
+  used it. Search and by-id reads see every customer (staff must be able to
+  find a visitor by phone).
+- **Admins.** Not auto-narrowed, so a Super Admin stays readable to their own
+  session while looking at another market. The staff list and the by-id
+  routes are narrowed in the controller and by the route guard.
+- **Rows named in the address.** `router.param("id", guardCountry(Model))`
+  on the main admin routers answers 403 `COUNTRY_FORBIDDEN` for another
+  market's row. Without the guard such a request answers 404, which is still
+  no leak.
+- **File uploads.** multer can return outside the request's context, so the
+  upload middlewares are wrapped (`keepCountryScope`).
+- **Caches.** `cachedCount`, `getCachedPayload`, the technician roster, the
+  live-map and assignment memos, the finance summary and the materialised
+  dashboard stats each keep one copy per market. Qatar keeps its old keys.
+
+Sockets and Redis (plan section 2.3)
+
+Room names known to clients are unchanged; a client never names a room. The
+server puts each admin socket in `market:<CODE>` (and `live-map:<CODE>` when
+it joins the live map). While only one market exists, events go to the whole
+admin namespace exactly as today. With two or more, each event goes to the
+market of the row it names. If that lookup fails the event is dropped rather
+than sent to everyone. Cache keys of a non-default market are prefixed
+`country:<CODE>:`.
+
+Tightened on purpose
+
+- Only a Super Admin can give the `Super Admin` or `Country GM` role, or put
+  staff in another market. Before this an `Admin` could promote anyone,
+  including themselves, which would have let a Country GM leave their market.
+- App Settings (service areas, phone countries, support and on-call numbers,
+  booking rules) are shared by every market. They can be changed by a Super
+  Admin, and by the default market's admins as before, not by another
+  market's staff.
+
+Known gaps (not in the plan's list of collections, so not narrowed)
+
+Refunds, admin notifications, support tickets, contact messages, technician
+earnings and settlements, technician activity log, fleet vehicles and
+insurance, customer vehicles, onboarding records, free-inspection offers,
+account-deletion requests, the admin audit log, finance users, vendors and
+purchases. A Country GM can read these across markets through their admin
+screens. They need `countryCode` and the same plugin before a second market
+goes live. Content (FAQs, policies, vehicle catalogues, sources) is global.
+
+Indexes (plan section 2.4): see PR 3.
+
+---
+
+## PR 3: per-market unique indexes, script only (`feat/country-tenants-p3`)
+
+`scripts/migrate-country-unique-indexes.js`. Report only unless `--apply`;
+a person runs `--apply`, on a backup first.
+
+| Today | Target | Note |
+|---|---|---|
+| `customers.phone_number` unique | unchanged | One account everywhere. Never split by country. |
+| `vehicles.plateNumber` unique | `(countryCode, plateNumber)` | The model has no `countryCode` yet, so the script refuses for it until it does. |
+| `vehicleinsurances.plateNumber` unique | `(countryCode, plateNumber)` | Same. |
+| `subscriptionplans.code` unique | `(countryCode, code)` | Works after the backfill. |
+| `jobs.job_reference` | nothing | It is a plain index today, not unique. |
+| `jobs.legacy_id` unique (partial) | unchanged | The old Qatar system's ids; an import guard. |
+
+It refuses to change anything while any target collection has a row without
+`countryCode`. With `--apply` the new index is built before the old one is
+dropped. The models still declare the old rule; whoever applies it must
+replace `unique: true` on those fields in the same release.
+
+---
+
+## Later (not built, on purpose)
+
+- A real payment provider for Egypt and the UAE. SkipCash stays Qatar's.
+- SMS sender registration per country.
+- VAT and e-invoicing.
+- A vehicle catalogue per country.
+- A Ramadan and holiday calendar.
+- Turning Egypt or Abu Dhabi on in production.
+- Production DNS for `super.clicks.qa`.
+- Store listings and WhatsApp numbers.
+- Any revenue total across countries, or currency conversion.
+- Technicians working in two countries.
+- A package that pays in another country.
+- Call-centre routing and Academy assignment.
+- A live map of every technician in every country.

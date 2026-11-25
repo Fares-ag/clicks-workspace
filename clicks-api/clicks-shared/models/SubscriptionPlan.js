@@ -59,4 +59,7 @@ const SubscriptionPlanSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Inside a market, every query on this model only sees that market's rows.
+SubscriptionPlanSchema.plugin(require("./plugins/countryScope"));
+
 module.exports = mongoose.model("SubscriptionPlan", SubscriptionPlanSchema);

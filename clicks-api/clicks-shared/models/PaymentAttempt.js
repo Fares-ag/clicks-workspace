@@ -108,6 +108,9 @@ PaymentAttemptSchema.index({ fee_job_id: 1, createdAt: -1 }, { sparse: true });
 PaymentAttemptSchema.index({ subscription_id: 1, createdAt: -1 });
 PaymentAttemptSchema.index({ status: 1, createdAt: 1 });
 
+// Inside a market, every query on this model only sees that market's rows.
+PaymentAttemptSchema.plugin(require("./plugins/countryScope"));
+
 const PaymentAttempt = mongoose.model("PaymentAttempt", PaymentAttemptSchema);
 
 module.exports = PaymentAttempt;

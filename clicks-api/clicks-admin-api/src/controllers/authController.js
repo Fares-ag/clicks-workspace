@@ -1,6 +1,7 @@
 const Admin = require("../models/Admin");
 const PasswordReset = require("../models/PasswordReset");
 const { hashPassword, comparePassword, generateAccessToken, generateRefreshToken } = require("../utils/authUtils");
+const { countryCodeOf } = require("../../../clicks-shared/services/countryRegistry");
 const { sendPasswordResetEmail, sendPasswordResetConfirmationEmail } = require("../utils/emailService");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
@@ -58,6 +59,9 @@ async function login(req, res) {
       role: admin.role,
       email: admin.email,
       authTokenVersion,
+      // The market this admin works in. Read again from the database on every
+      // request; the claim is for clients that want to show it.
+      countryCode: countryCodeOf(admin),
     };
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
@@ -268,7 +272,7 @@ async function refreshToken(req, res) {
     // token, so a demoted or deactivated admin kept minting valid access
     // tokens carrying their former role for the full 7-day refresh window.
     const admin = await Admin.findById(decoded.id).select(
-      "_id role isActive email authTokenVersion"
+      "_id role isActive email authTokenVersion countryCode"
     );
     if (!admin) {
       return res.status(401).json({ message: "Account no longer exists" });
@@ -288,6 +292,7 @@ async function refreshToken(req, res) {
       role: admin.role,
       email: admin.email,
       authTokenVersion: currentVer,
+      countryCode: countryCodeOf(admin),
     });
     return res.json({ accessToken });
   } catch (err) {

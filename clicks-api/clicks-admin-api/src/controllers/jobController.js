@@ -291,7 +291,7 @@ async function getJobs(req, res) {
       const countPromise = hasFilter
         ? cachedCount(Job, query, { ttlMs: 15000, key: countKey })
         : page === 1
-          ? Job.estimatedDocumentCount()
+          ? cachedCount(Job, query, { ttlMs: 15000, key: "admin_jobs_unfiltered" })
           : cachedCount(Job, query, { ttlMs: 15000, key: "admin_jobs_unfiltered" });
 
       const [jobs, total, techRoster, sourceRoster] = await Promise.all([

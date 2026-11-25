@@ -17,6 +17,8 @@ const AdminSchema = new mongoose.Schema(
       enum: [
         "Admin",
         "Super Admin",
+        // Runs one market: an Admin whose work stays inside their country.
+        "Country GM",
         "Job Dispatcher",
         "Coordinator",
         "Call Center Agent",
