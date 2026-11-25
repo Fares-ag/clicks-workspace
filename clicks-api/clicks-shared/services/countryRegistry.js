@@ -227,6 +227,19 @@ function cardGatewayAllowed(code) {
   return normalizeCode(code) === DEFAULT_COUNTRY_CODE;
 }
 
+/**
+ * Refuses a card payment in a market that has no card gateway. Called where a
+ * checkout is about to be opened, so a cash-only market's customer is never
+ * sent to another market's payment page.
+ */
+function assertCardGateway(country) {
+  if (country && country.paymentAdapter === "skipcash" && cardGatewayAllowed(country.code)) return;
+  const err = new Error("Card payment is not available here. Please pay in cash.");
+  err.status = 400;
+  err.code = "CARD_NOT_AVAILABLE";
+  throw err;
+}
+
 // ---------------------------------------------------------------------------
 // Public shape
 // ---------------------------------------------------------------------------
@@ -291,6 +304,98 @@ function pickFlags(flags) {
   return out;
 }
 
+/** A rectangle as the GeoJSON polygon a drawn zone is stored as. */
+function boxZone(id, name, { minLat, maxLat, minLng, maxLng }, at) {
+  const shape = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [minLng, minLat],
+        [maxLng, minLat],
+        [maxLng, maxLat],
+        [minLng, maxLat],
+        [minLng, minLat],
+      ],
+    ],
+  };
+  return { id, name, draft: shape, published: shape, publishedAt: at, publishedBy: null };
+}
+
+/**
+ * Egypt and Abu Dhabi for a developer's machine or a staging server.
+ *
+ * Both are made CLOSED (active: false), cash only, with no packages and no
+ * card switches, and with one city-sized zone each: New Cairo, and Abu Dhabi
+ * city (which must not reach Dubai). Nothing here is a whole country.
+ */
+function stagingMarkets(now = new Date()) {
+  const flags = pickFlags({ publicSos: true, publicSignup: true });
+  return [
+    {
+      code: "EG",
+      active: false,
+      brandName: "Sanad Egypt",
+      legalName: "Sanad Egypt",
+      names: { en: "Egypt", ar: "مصر" },
+      timezone: "Africa/Cairo",
+      callingCode: "+20",
+      nationalLength: { min: 10, max: 10 },
+      currency: "EGP",
+      mapCenter: { lat: 30.03, lng: 31.47 },
+      supportPhone: "",
+      paymentAdapter: "cash_only",
+      flagsFromServer: false,
+      flags,
+      zones: [
+        boxZone("eg-new-cairo", "New Cairo", { minLat: 29.9, maxLat: 30.15, minLng: 31.2, maxLng: 31.7 }, now),
+      ],
+    },
+    {
+      code: "AE",
+      active: false,
+      brandName: "Sanad Abu Dhabi",
+      legalName: "Sanad Abu Dhabi",
+      names: { en: "United Arab Emirates", ar: "الإمارات" },
+      timezone: "Asia/Dubai",
+      callingCode: "+971",
+      nationalLength: { min: 9, max: 9 },
+      currency: "AED",
+      mapCenter: { lat: 24.45, lng: 54.38 },
+      supportPhone: "",
+      paymentAdapter: "cash_only",
+      flagsFromServer: false,
+      flags,
+      zones: [
+        boxZone("ae-abu-dhabi", "Abu Dhabi", { minLat: 24.2, maxLat: 24.6, minLng: 54.2, maxLng: 54.7 }, now),
+      ],
+    },
+  ];
+}
+
+/**
+ * Makes the staging markets if they do not exist ($setOnInsert, like the
+ * Qatar seed: a row that is already there is left exactly as it is). Refuses
+ * to run on production: a market is opened there by head office, on purpose,
+ * never by a seed.
+ */
+async function seedStagingMarkets({ env = process.env } = {}) {
+  if (env.NODE_ENV === "production") {
+    throw new Error("seedStagingMarkets refuses to run with NODE_ENV=production");
+  }
+  const made = [];
+  for (const market of stagingMarkets()) {
+    const { code, ...insert } = market;
+    const res = await Country.updateOne(
+      { code },
+      { $setOnInsert: insert },
+      { upsert: true, setDefaultsOnInsert: false, timestamps: true }
+    );
+    made.push({ code, created: res.upsertedCount === 1 });
+  }
+  clearCountryCache();
+  return made;
+}
+
 module.exports = {
   DEFAULT_COUNTRY_CODE,
   QATAR_COUNTRY,
@@ -310,8 +415,11 @@ module.exports = {
   countryFlagsFromLaunchFlags,
   marketFlags,
   cardGatewayAllowed,
+  assertCardGateway,
   marketPayload,
   seedQatarCountry,
+  seedStagingMarkets,
+  stagingMarkets,
   clearCountryCache,
   normalizeCode,
 };

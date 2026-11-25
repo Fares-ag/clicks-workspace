@@ -165,6 +165,9 @@ const createSession = async (req, res) => {
 
     const job = await loadPayableJob(req);
     if (isJobPaid(job)) return res.json(paidResponse(job));
+    // The job's own market decides how it is paid. A cash-only market's job
+    // is never sent to the card gateway, whoever the customer is.
+    require("../../../clicks-shared/services/countryRegistry").assertCardGateway(await require("../../../clicks-shared/services/countryRegistry").countryOf(job));
     if (!PAYABLE_STATUSES.includes(job.job_status)) {
       return res.status(400).json({
         error: `Cannot pay for a job in status ${job.job_status}`,

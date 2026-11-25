@@ -1104,3 +1104,322 @@ describe("Phase 2: per-market unique indexes (report only)", () => {
     await SubscriptionPlan.syncIndexes();
   });
 });
+
+// ===========================================================================
+// Phase 3: staging markets. One customer, a cash job in New Cairo and a job
+// in Doha. Production is untouched: nothing here opens a market by seed.
+// ===========================================================================
+
+const { Receipt, PaymentAttempt } = require("../../clicks-shared/models");
+const { shapeContains, shapeProblem, rectangleShape } = require("../../clicks-shared/utils/geoShapes");
+const { buildReceiptPdf } = require("../../clicks-shared/services/receiptPdf");
+
+const ABU_DHABI = { lat: 24.45, lng: 54.38 };
+const DUBAI = { lat: 25.2, lng: 55.27 };
+
+/** The staging seed, with the markets named opened afterwards (tests only). */
+async function stagingMarketsOpen(...codes) {
+  await registry.seedQatarCountry();
+  await registry.seedStagingMarkets();
+  if (codes.length) await Country.updateMany({ code: { $in: codes } }, { $set: { active: true } });
+  registry.clearCountryCache();
+  clearOpsSettingsCache();
+  resetServiceAreasSnapshotForTests();
+  clearPayloadCache();
+  clearCountCache();
+  invalidateTechnicianRoster();
+}
+
+describe("Phase 3: staging markets", () => {
+  test("the seed makes Egypt and Abu Dhabi closed, cash only, one city each, and only once", async () => {
+    const first = await registry.seedStagingMarkets();
+    expect(first).toEqual([
+      { code: "EG", created: true },
+      { code: "AE", created: true },
+    ]);
+    const egypt = await Country.findOne({ code: "EG" }).lean();
+    expect(egypt).toMatchObject({
+      active: false,
+      brandName: "Sanad Egypt",
+      legalName: "Sanad Egypt",
+      timezone: "Africa/Cairo",
+      callingCode: "+20",
+      nationalLength: { min: 10, max: 10 },
+      currency: "EGP",
+      paymentAdapter: "cash_only",
+      flagsFromServer: false,
+    });
+    expect(egypt.flags).toMatchObject({
+      customerMembership: false,
+      jobCardPay: false,
+      membershipCard: false,
+      membershipAutoRenew: false,
+      savedCards: false,
+    });
+    expect(egypt.zones.map((z) => z.id)).toEqual(["eg-new-cairo"]);
+    const abuDhabi = await Country.findOne({ code: "AE" }).lean();
+    expect(abuDhabi).toMatchObject({
+      active: false,
+      brandName: "Sanad Abu Dhabi",
+      timezone: "Asia/Dubai",
+      currency: "AED",
+      paymentAdapter: "cash_only",
+    });
+
+    // A second run changes nothing, even after an edit.
+    await Country.updateOne({ code: "EG" }, { $set: { supportPhone: "+201000000000" } });
+    expect(await registry.seedStagingMarkets()).toEqual([
+      { code: "EG", created: false },
+      { code: "AE", created: false },
+    ]);
+    expect((await Country.findOne({ code: "EG" }).lean()).supportPhone).toBe("+201000000000");
+
+    // It will not run on production.
+    await expect(registry.seedStagingMarkets({ env: { NODE_ENV: "production" } })).rejects.toThrow(
+      /production/
+    );
+    // And closed markets are still invisible: the app is told about Qatar only.
+    registry.clearCountryCache();
+    const cfg = await publicConfig(`?lat=${NEW_CAIRO.lat}&lng=${NEW_CAIRO.lng}`);
+    expect(cfg.markets.map((m) => m.code)).toEqual(["QA"]);
+    expect(cfg.service_areas.map((a) => a.id)).toEqual(["qa"]);
+  });
+
+  test("zones are cities, not countries: New Cairo is not Alexandria, Abu Dhabi is not Dubai", async () => {
+    await stagingMarketsOpen("EG", "AE");
+    expect((await countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "services")).country.code).toBe("EG");
+    expect((await countryFromPoint(ABU_DHABI.lat, ABU_DHABI.lng, "sos")).country.code).toBe("AE");
+    expect((await countryFromPoint(DOHA.lat, DOHA.lng, "sos")).country.code).toBe("QA");
+    await expect(countryFromPoint(ALEXANDRIA.lat, ALEXANDRIA.lng, "services")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+    await expect(countryFromPoint(DUBAI.lat, DUBAI.lng, "sos")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+    // Each market's own coverage holds only its own city.
+    await expect(assertInServiceArea(NEW_CAIRO.lat, NEW_CAIRO.lng, "services", "QA")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+    await expect(assertInServiceArea(DOHA.lat, DOHA.lng, "services", "EG")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+
+    // The app in Cairo is told it is in Sanad Egypt, with Egypt's money, phone
+    // format and no card payment or packages.
+    const cairo = await publicConfig(`?lat=${NEW_CAIRO.lat}&lng=${NEW_CAIRO.lng}`);
+    expect(cairo.market).toMatchObject({
+      code: "EG",
+      brand_name: "Sanad Egypt",
+      currency: "EGP",
+      calling_code: "+20",
+      national_length: { min: 10, max: 10 },
+      payment_adapter: "cash_only",
+    });
+    expect(cairo.flags).toMatchObject({
+      public_sos: true,
+      public_signup: true,
+      customer_membership: false,
+      skipcash: false,
+      membership_card: false,
+      saved_cards: false,
+    });
+    expect(cairo.markets.map((m) => m.code).sort()).toEqual(["AE", "EG", "QA"]);
+    expect(cairo.coverage.country).toBe("EG");
+    const zone = cairo.service_areas.find((a) => a.id === "eg-new-cairo");
+    expect(zone.polygon.type).toBe("Polygon");
+    expect(zone.bounds).toEqual({ minLat: 29.9, maxLat: 30.15, minLng: 31.2, maxLng: 31.7 });
+    // The same app in Doha, or with no pin, is still in Qatar, exactly as before.
+    const doha = await publicConfig(`?lat=${DOHA.lat}&lng=${DOHA.lng}`);
+    expect(doha.market.code).toBe("QA");
+    expect(doha.flags.customer_membership).toBe(true);
+    expect((await publicConfig()).market.code).toBe("QA");
+    // No pin, but the app remembers Egypt.
+    expect((await publicConfig("?country=EG")).market.code).toBe("EG");
+  });
+
+  test("a drawn shape: inside, outside, holes, and what is not a shape", () => {
+    const box = rectangleShape({ minLat: 0, maxLat: 10, minLng: 0, maxLng: 10 });
+    expect(shapeProblem(box)).toBeNull();
+    expect(shapeContains(box, 5, 5)).toBe(true);
+    expect(shapeContains(box, 11, 5)).toBe(false);
+    expect(shapeContains(box, 0, 5)).toBe(true); // on the edge
+    const ring = (a, b) => [
+      [a, a],
+      [b, a],
+      [b, b],
+      [a, b],
+      [a, a],
+    ];
+    const withHole = { type: "Polygon", coordinates: [ring(0, 10), ring(4, 6)] };
+    expect(shapeContains(withHole, 5, 5)).toBe(false);
+    expect(shapeContains(withHole, 2, 2)).toBe(true);
+    const two = { type: "MultiPolygon", coordinates: [[ring(0, 1)], [ring(5, 6)]] };
+    expect(shapeContains(two, 5.5, 5.5)).toBe(true);
+    expect(shapeContains(two, 3, 3)).toBe(false);
+    expect(shapeProblem({ type: "Point", coordinates: [1, 1] })).toMatch(/Polygon/);
+    expect(shapeProblem({ type: "Polygon", coordinates: [[[0, 0], [1, 1], [0, 0]]] })).toMatch(/four/);
+    expect(shapeProblem({ type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 1]]] })).toMatch(
+      /ends? where it starts/
+    );
+  });
+
+  test("the staging proof: one customer, a cash job in New Cairo and a job in Doha", async () => {
+    // 1. Egypt is opened in the test only.
+    await stagingMarketsOpen("EG");
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    const source = await seedSource();
+    // 2. One customer, with a Qatar number.
+    const customer = await seedCustomer({ phone_number: "+97450012345" });
+    const asCustomer = bearer(customerToken(customer._id));
+
+    // 3. A booking with a New Cairo pin, then its job, made by Egypt's dispatch.
+    const cairoBooking = await book(customer, NEW_CAIRO);
+    expect(cairoBooking.status).toBe(201);
+    const cairoRequest = await ServiceRequest.findOne({ countryCode: "EG" }).lean();
+    expect(String(cairoRequest.customer_id)).toBe(String(customer._id));
+    const jobBody = (requestId, pin) => ({
+      customer_id: String(customer._id),
+      clientName: "Test Customer",
+      clientMobileNumber: customer.phone_number,
+      issue: "Battery change",
+      location: `${pin.lat}, ${pin.lng}`,
+      dateTime: new Date().toISOString(),
+      jobType: "Flat tire",
+      source: String(source._id),
+      service_request_id: String(requestId),
+      price: 900,
+    });
+    const cairoCreate = await request(adminApp)
+      .post("/api/jobs")
+      .set(countryGm())
+      .send(jobBody(cairoRequest._id, NEW_CAIRO));
+    expect(cairoCreate.status).toBe(201);
+    const cairoJob = await Job.findOne({ service_request_id: cairoRequest._id });
+    expect(cairoJob).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad Egypt" });
+
+    // The Egypt job cannot be paid by card: no SkipCash session is ever opened.
+    const card = await request(techApp)
+      .post(`/api/jobs/${cairoJob._id}/skipcash/session`)
+      .set(asCustomer)
+      .send({});
+    expect(card.status).not.toBe(200);
+    expect(await PaymentAttempt.countDocuments({})).toBe(0);
+    expect((await Job.findById(cairoJob._id).lean()).skipcash?.payment_id || "").toBe("");
+
+    // 7 (done before step 4, see there). An Egypt technician does the job and takes cash.
+    const tech = await seedTechnician({ countryCode: "EG", email: "cairo-tech@test.local" });
+    const login = await request(techApp)
+      .post("/api/technicians/login")
+      .send({ email: "cairo-tech@test.local", password: "password123" });
+    const asTech = bearer(login.body.token);
+    await Job.updateOne(
+      { _id: cairoJob._id },
+      {
+        $set: {
+          assignedTechnician: tech._id,
+          job_status: "in_progress",
+          started_at: new Date(),
+          customerSignatureUrl: "https://test.local/signature.png",
+          customerSignedAt: new Date(),
+        },
+      }
+    );
+    const paid = await request(techApp)
+      .post(`/api/jobs/${cairoJob._id}/payment`)
+      .set(asTech)
+      .send({ payment_method: "cash" });
+    expect(paid.status).toBe(200);
+    const done = await request(techApp)
+      .post(`/api/jobs/${cairoJob._id}/complete`)
+      .set(asTech)
+      .send({ job_reference: "EG-0001" });
+    expect(done.status).toBe(200);
+    const finished = await Job.findById(cairoJob._id).lean();
+    expect(finished).toMatchObject({
+      job_status: "completed",
+      payment_status: "paid",
+      payment_method: "cash",
+      countryCode: "EG",
+      currency: "EGP",
+    });
+
+    // The receipt is Sanad Egypt's, in pounds, and says nothing about Qatar.
+    const receipt = await Receipt.findOne({ job_id: cairoJob._id }).lean();
+    expect(receipt).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad Egypt" });
+    const pdf = (await buildReceiptPdf({ receipt, job: finished, repairs: [] })).toString("latin1");
+    expect(pdf).toMatch(/Sanad Egypt/);
+    expect(pdf).toMatch(/Amount \\?\(EGP\\?\)/);
+    expect(pdf).not.toMatch(/QTree LLC/);
+    expect(pdf).not.toMatch(/State of Qatar/);
+    expect(pdf).not.toMatch(/\(QAR\\?\)/);
+
+    // 4. The same customer books with a Doha pin: a Qatar job, in riyals.
+    // (Made once the Cairo job is finished: one person has one job under way
+    // at a time, whichever market it is in. That rule is not new.)
+    const dohaBooking = await request(techApp)
+      .post("/api/service-requests")
+      .set(asCustomer)
+      .send({
+        service_type: "Oil Change",
+        timing: "immediate",
+        latitude: DOHA.lat,
+        longitude: DOHA.lng,
+        skip_vehicle: true,
+      });
+    expect(dohaBooking.status).toBe(201);
+    const dohaRequest = await ServiceRequest.findOne({ countryCode: "QA" }).lean();
+    const dohaCreate = await request(adminApp)
+      .post("/api/jobs")
+      .set(dispatcher())
+      .send(jobBody(dohaRequest._id, DOHA));
+    expect(dohaCreate.status).toBe(201);
+    const dohaJob = await Job.findOne({ service_request_id: dohaRequest._id });
+    expect(dohaJob).toMatchObject({ countryCode: "QA", currency: "QAR", legalName: "Sanad RSA" });
+    expect(await Customer.countDocuments({})).toBe(1);
+
+    // Egypt's dispatch cannot make a job out of Qatar's booking.
+    const crossed = await request(adminApp)
+      .post("/api/jobs")
+      .set(countryGm())
+      .send({ ...jobBody(dohaRequest._id, DOHA), service_request_id: String(dohaRequest._id) });
+    expect(await Job.countDocuments({ service_request_id: dohaRequest._id })).toBe(1);
+    expect(crossed.status === 201 ? "made a second job" : "refused").toBe("refused");
+
+    // 5. Qatar's job list holds the Doha job only; Egypt's, the Cairo job only.
+    clearPayloadCache();
+    expect(ids((await listJobs(dispatcher())).body.jobs)).toEqual([String(dohaJob._id)]);
+    expect(ids((await listJobs(countryGm())).body.jobs)).toEqual([String(cairoJob._id)]);
+
+    // 6. Alexandria is outside the New Cairo zone.
+    const alexandria = await book(customer, ALEXANDRIA);
+    expect(alexandria.status).toBe(400);
+    expect(alexandria.body.code).toBe("OUTSIDE_COVERAGE");
+
+    // The customer's Activity follows the market the app is in.
+    const history = async (q) =>
+      ids((await request(techApp).get(`/api/jobs/customer/history${q}`).set(asCustomer)).body.jobs);
+    expect(await history("?country=EG")).toEqual([String(cairoJob._id)]);
+    expect(await history("?country=QA")).toEqual([String(dohaJob._id)]);
+  });
+
+  test("Egypt sells no packages and takes no card, whatever the customer holds in Qatar", async () => {
+    await stagingMarketsOpen("EG");
+    const customer = await seedCustomer();
+    const asCustomer = bearer(customerToken(customer._id));
+    await SubscriptionPlan.create({
+      countryCode: "QA",
+      code: "qa-wash",
+      name_en: "Qatar wash",
+      category: "wash",
+      intervals: [{ interval: "month", priceQar: 100, durationMonths: 1, included: [] }],
+      active: true,
+    });
+    const plans = (q) => request(techApp).get(`/api/membership/plans${q}`).set(asCustomer);
+    const inQatar = await plans("?country=QA");
+    expect(inQatar.body.enabled).toBe(true);
+    expect(inQatar.body.plans.map((p) => p.code)).toEqual(["qa-wash"]);
+    const inEgypt = await plans("?country=EG");
+    expect(inEgypt.body).toMatchObject({ plans: [], enabled: false });
+  });
+});

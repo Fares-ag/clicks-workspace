@@ -19,13 +19,23 @@
  */
 const mongoose = require("mongoose");
 const { SERVICE_AREA_PRESETS } = require("./countries");
+const { shapeContains, shapeArea, shapeBounds } = require("./geoShapes");
 
 const KINDS = ["sos", "services"];
 
 function contains(area, lat, lng) {
+  // A drawn zone is its shape; a service area from App Settings is a rectangle.
+  if (area?.shape) return shapeContains(area.shape, lat, lng);
   const b = area?.bounds;
   if (!b) return false;
   return lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng;
+}
+
+/** How big an area is, only to tell a smaller one from a larger one. */
+function sizeOf(area) {
+  if (area?.shape) return shapeArea(area.shape);
+  const b = area?.bounds;
+  return b ? Math.abs((b.maxLat - b.minLat) * (b.maxLng - b.minLng)) : Infinity;
 }
 
 /**
@@ -84,6 +94,63 @@ async function loadMarkets() {
   return new Map(countries.map((c) => [c.code, c]));
 }
 
+/**
+ * Where requests can be made, for every market.
+ *
+ * A market whose head office has PUBLISHED at least one zone is covered by
+ * those zones and nothing else (a draft never counts). A market with no
+ * published zone keeps the service-area rectangles from App Settings, which
+ * is how Qatar works today.
+ *
+ * @returns {Promise<{ areas: object[], markets: Map<string, object> }>}
+ *   each area: { id, name, country, sos, services, bounds, shape? }
+ */
+async function coverage() {
+  const { getServiceAreas } = require("../services/opsSettings");
+  const [rectangles, markets] = await Promise.all([getServiceAreas(), loadMarkets()]);
+  const zoned = new Set();
+  const areas = [];
+  for (const country of markets.values()) {
+    const published = (country.zones || []).filter((z) => z && z.published);
+    if (!published.length) continue;
+    zoned.add(country.code);
+    for (const zone of published) {
+      areas.push({
+        id: zone.id,
+        name: zone.name,
+        country: country.code,
+        bounds: shapeBounds(zone.published),
+        shape: zone.published,
+        // A zone takes whatever its market takes; the market's own switches
+        // (publicSos and the rest) decide that.
+        sos: true,
+        services: true,
+      });
+    }
+  }
+  for (const area of rectangles) {
+    if (!zoned.has(marketCodeOfArea(area, markets))) areas.push(area);
+  }
+  rememberAreas(areas);
+  return { areas, markets };
+}
+
+/**
+ * The areas an app may be told about: those of open markets, as plain data.
+ * A drawn zone is sent with its outline (`polygon`) and the rectangle around
+ * it (`bounds`), which is what older app builds read.
+ */
+async function publicCoverage() {
+  const { areas, markets } = await coverage();
+  return areas
+    .filter((a) => markets.get(marketCodeOfArea(a, markets))?.active === true)
+    .map((a) => {
+      if (!a.shape) return a;
+      const { shape, ...rest } = a;
+      return { ...rest, polygon: shape };
+    });
+}
+
 /** The areas of one market. */
 function areasOfMarket(areas, countryCode, markets) {
   const code = String(countryCode || "").trim().toUpperCase();
@@ -105,12 +172,8 @@ function countryInactiveError(country) {
  *   know the market of the request pass it; without it every area counts.
  */
 async function assertInServiceArea(lat, lng, kind = "sos", countryCode) {
-  const { getServiceAreas } = require("../services/opsSettings");
-  const areas = await getServiceAreas();
-  rememberAreas(areas);
-  const scoped = countryCode
-    ? areasOfMarket(areas, countryCode, await loadMarkets())
-    : areas;
+  const { areas, markets } = await coverage();
+  const scoped = countryCode ? areasOfMarket(areas, countryCode, markets) : areas;
   const result = checkServiceArea(scoped, lat, lng, kind);
   if (!result.ok) throw serviceAreaError(result, kind);
   return result.area;
@@ -128,10 +191,7 @@ async function assertInServiceArea(lat, lng, kind = "sos", countryCode) {
  * @returns {Promise<{ country: object, area: object }>}
  */
 async function countryFromPoint(lat, lng, kind = "sos") {
-  const { getServiceAreas } = require("../services/opsSettings");
-  const areas = await getServiceAreas();
-  rememberAreas(areas);
-  const markets = await loadMarkets();
+  const { areas, markets } = await coverage();
 
   const everywhere = checkServiceArea(areas, lat, lng, kind);
   if (!everywhere.ok && everywhere.code === "OUTSIDE_COVERAGE") {
@@ -139,10 +199,27 @@ async function countryFromPoint(lat, lng, kind = "sos") {
   }
   const latitude = Number(lat);
   const longitude = Number(lng);
-  const inside = areas.filter((a) => contains(a, latitude, longitude));
+  // Smallest first: where shapes overlap, the tighter one is the one meant.
+  const inside = areas
+    .filter((a) => contains(a, latitude, longitude))
+    .sort((a, b) => sizeOf(a) - sizeOf(b));
   const open = inside.filter((a) => markets.get(marketCodeOfArea(a, markets))?.active === true);
   if (!open.length) {
     throw countryInactiveError(markets.get(marketCodeOfArea(inside[0], markets)));
+  }
+  // One pin in two open markets is a drawing mistake: say so, and go on with
+  // the smaller shape rather than refuse the customer.
+  const claimed = new Set(open.map((a) => marketCodeOfArea(a, markets)));
+  if (claimed.size > 1) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        msg: "coverage_overlap",
+        message: "A pin is inside the zones of more than one market",
+        markets: [...claimed],
+        areas: open.map((a) => a.id),
+      })
+    );
   }
   const result = checkServiceArea(open, lat, lng, kind);
   if (!result.ok) throw serviceAreaError(result, kind);
@@ -159,10 +236,9 @@ async function activeCountryAtPoint(lat, lng) {
   const latitude = Number(lat);
   const longitude = Number(lng);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  const { getServiceAreas } = require("../services/opsSettings");
-  const areas = await getServiceAreas();
-  const markets = await loadMarkets();
-  for (const area of areas) {
+  const { areas, markets } = await coverage();
+  const inside = [...areas].sort((a, b) => sizeOf(a) - sizeOf(b));
+  for (const area of inside) {
     if (!contains(area, latitude, longitude)) continue;
     const country = markets.get(marketCodeOfArea(area, markets));
     if (country?.active === true) return country;
@@ -221,6 +297,8 @@ module.exports = {
   assertInServiceArea,
   countryFromPoint,
   activeCountryAtPoint,
+  coverage,
+  publicCoverage,
   areasOfMarket,
   marketCodeOfArea,
   serviceAreasSnapshot,

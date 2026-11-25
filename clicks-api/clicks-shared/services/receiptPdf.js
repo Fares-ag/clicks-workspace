@@ -22,6 +22,30 @@ function legalNameOf(receipt, job) {
   return String(receipt?.legalName || job?.legalName || "").trim() || BRAND.legalName;
 }
 
+/** The currency copied onto the receipt or its job; Qatari riyals when none. */
+function currencyOf(receipt, job) {
+  return String(receipt?.currency || job?.currency || "").trim().toUpperCase() || "QAR";
+}
+
+/**
+ * The line under the logo. The address and the registered company are
+ * Qatar's, so they are printed only on receipts issued under Qatar's name;
+ * another market's receipt carries its own name and no borrowed address.
+ */
+function issuerLine(receipt, job) {
+  const name = legalNameOf(receipt, job);
+  return name === BRAND.legalName
+    ? `${name}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`
+    : name;
+}
+
+function issuedByLine(receipt, job) {
+  const name = legalNameOf(receipt, job);
+  return name === BRAND.legalName
+    ? `Issued by ${BRAND.legal}, trading as ${name}, ${BRAND.city}, ${BRAND.country}.`
+    : `Issued by ${name}.`;
+}
+
 // The logo sits between the top bar (y 832) and the address line (text
 // baseline 756, reaching up to about 763). The two-line "Sanad RSA" mark
 // (624 x 436) drawn 72 x 50 from y 772 is centred in that gap.
@@ -536,7 +560,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   textRight("F1", 9, LAYOUT.right, 774, formatQatarWhen(issued));
 
   fill(0.35, 0.4, 0.44);
-  textAt("F1", 8, LAYOUT.left, 756, `${legalNameOf(receipt, job)}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`);
+  textAt("F1", 8, LAYOUT.left, 756, issuerLine(receipt, job));
   navy();
   rect(LAYOUT.left, 748, LAYOUT.width, 1.2);
 
@@ -583,8 +607,8 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   fill(1, 1, 1);
   textAt("F2", 9, LAYOUT.desc, headerTextY, "Description");
   textRight("F2", 9, LAYOUT.qtyRight, headerTextY, "Qty");
-  textRight("F2", 9, LAYOUT.unitRight, headerTextY, "Unit (QAR)");
-  textRight("F2", 9, LAYOUT.amtRight, headerTextY, "Amount (QAR)");
+  textRight("F2", 9, LAYOUT.unitRight, headerTextY, `Unit (${currencyOf(receipt, job)})`);
+  textRight("F2", 9, LAYOUT.amtRight, headerTextY, `Amount (${currencyOf(receipt, job)})`);
   y -= 20;
 
   items.forEach((item, index) => {
@@ -613,7 +637,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   const totalTextY = barBaseline(y - 6, totalH, 10);
   fill(1, 1, 1);
   textAt("F2", 10, LAYOUT.desc, totalTextY, "TOTAL");
-  textRight("F2", 9, LAYOUT.unitRight, totalTextY, "QAR");
+  textRight("F2", 9, LAYOUT.unitRight, totalTextY, currencyOf(receipt, job));
   textRight("F2", 10, LAYOUT.amtRight, totalTextY, money(total));
   y -= 36;
 
@@ -700,7 +724,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
     8,
     LAYOUT.left,
     y,
-    `Issued by ${BRAND.legal}, trading as ${legalNameOf(receipt, job)}, ${BRAND.city}, ${BRAND.country}.`
+    issuedByLine(receipt, job)
   );
   y -= 12;
   textAt("F1", 8, LAYOUT.left, y, `Support ${BRAND.support}  |  This is a service receipt, not a VAT tax invoice.`);
@@ -797,7 +821,7 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   fill(0.35, 0.4, 0.44);
   textRight("F1", 9, LAYOUT.right, 788, String(creditNote.number || refund.credit_note_number || ""));
   textRight("F1", 9, LAYOUT.right, 774, formatQatarWhen(creditNote.issued_at || refund.completed_at));
-  textAt("F1", 8, LAYOUT.left, 756, `${legalNameOf(receipt, job)}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`);
+  textAt("F1", 8, LAYOUT.left, 756, issuerLine(receipt, job));
   navy();
   rect(LAYOUT.left, 748, LAYOUT.width, 1.2);
 

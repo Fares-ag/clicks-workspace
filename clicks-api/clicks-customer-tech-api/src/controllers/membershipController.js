@@ -176,7 +176,18 @@ async function listPlans(req, res) {
   if (!customerMembership) {
     return res.json({ plans: [], categories: [], enabled: false });
   }
-  const plans = await SubscriptionPlan.find({ active: true }).sort({
+  // Packages are sold per market: the one the app is in. A market that
+  // does not sell packages has none to show.
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const marketCode = await require("../utils/customerMarket").customerListMarket(req);
+  const market = await registry.getCountry(marketCode);
+  if (!market || !registry.marketFlags(market, getLaunchFlags()).customerMembership) {
+    return res.json({ plans: [], categories: [], enabled: false });
+  }
+  const plans = await SubscriptionPlan.find({
+    active: true,
+    ...registry.countryMatch(market.code),
+  }).sort({
     sortOrder: 1,
     code: 1,
   });
@@ -258,6 +269,8 @@ async function checkout(req, res) {
         code: "MEMBERSHIP_PLAN_NOT_FOUND",
       });
     }
+    // A package is paid by card, so only where its market takes cards.
+    require("../../../clicks-shared/services/countryRegistry").assertCardGateway(await require("../../../clicks-shared/services/countryRegistry").countryOf(plan));
     const sku = findInterval(plan, interval);
     if (!sku) {
       return res.status(400).json({

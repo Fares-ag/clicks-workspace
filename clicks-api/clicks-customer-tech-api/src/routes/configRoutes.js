@@ -32,6 +32,7 @@ const {
 const {
   activeCountryAtPoint,
   marketCodeOfArea,
+  publicCoverage,
 } = require("../../../clicks-shared/utils/serviceAreas");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
@@ -90,18 +91,18 @@ async function resolveMarket({ lat, lng, country } = {}, active) {
  */
 async function buildPublicConfig(where = {}) {
   const launch = getLaunchFlags();
-  const [policy, allAreas, booking, active] = await Promise.all([
+  const [policy, areas, booking, active] = await Promise.all([
     getPhonePolicy(),
-    getServiceAreas(),
+    // Open markets' areas only: drawn zones where a market has published
+    // some, the App Settings rectangles where it has not (Qatar today).
+    publicCoverage(),
     getServiceBooking(),
     listActiveCountries(),
   ]);
   const market = await resolveMarket(where, active);
   // This market's switches. For Qatar they are the server's own, as before.
   const flags = marketFlags(market, launch);
-  // Areas of markets that are not open are not published.
   const openCodes = new Map(active.map((c) => [c.code, c]));
-  const areas = allAreas.filter((a) => openCodes.has(marketCodeOfArea(a, openCodes)));
   const ownAreas = areas.filter((a) => marketCodeOfArea(a, openCodes) === market.code);
   // Older app builds read coverage.{country,bounds}: give them the market's
   // first area with SOS on (Qatar unless the admin changed it).

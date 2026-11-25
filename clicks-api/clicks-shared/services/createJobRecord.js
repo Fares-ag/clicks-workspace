@@ -7,6 +7,7 @@ const {
 const { formatGeoPointAsLocationString } = require("../utils/parseJobLocation");
 const { applyCanonicalJobFields } = require("../utils/dataCleaning");
 const { createJobLinkedToSos } = require("./linkSosToJob");
+const { currentCountryCode, runUnscoped } = require("../utils/countryContext");
 const {
   DEFAULT_COUNTRY_CODE,
   getCountry,
@@ -27,12 +28,25 @@ async function countryForNewJob({ sos_request_id, service_request_id, lead_id },
   ];
   for (const [id, Model] of parents) {
     if (!id) continue;
+    let parent = null;
+    let elsewhere = false;
     try {
-      const parent = await Model.findById(id).select("countryCode").lean();
-      if (parent) return countryOf(parent);
+      parent = await Model.findById(id).select("countryCode").lean();
+      // Not in this market: is it another market's? Then this job must not be
+      // made here pointing at it.
+      if (!parent && currentCountryCode()) {
+        elsewhere = Boolean(await runUnscoped(() => Model.exists({ _id: id })));
+      }
     } catch (_) {
       // A malformed id is reported by the code that uses the request itself.
     }
+    if (elsewhere) {
+      const err = new Error("This request belongs to another country");
+      err.status = 403;
+      err.code = "COUNTRY_FORBIDDEN";
+      throw err;
+    }
+    if (parent) return countryOf(parent);
   }
   return country || getCountry(DEFAULT_COUNTRY_CODE);
 }

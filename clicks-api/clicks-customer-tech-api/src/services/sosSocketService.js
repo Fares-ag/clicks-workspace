@@ -1250,6 +1250,18 @@ function initializeSOSSocket(io) {
             socket.user.id,
             sosCountry.code
           );
+          // SOS can be on in one market and off in another.
+          const marketSos = countryRegistry.marketFlags(
+            sosCountry,
+            require("../utils/featureFlags").getLaunchFlags()
+          ).publicSos;
+          if (!marketSos) {
+            emitSosError({
+              message: "SOS is temporarily disabled",
+              code: "LAUNCH_PUBLIC_SOS_OFF",
+            });
+            return;
+          }
         } catch (coverageErr) {
           emitSosError({
             message: coverageErr.message,
