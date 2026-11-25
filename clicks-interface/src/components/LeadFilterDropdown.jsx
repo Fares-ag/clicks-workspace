@@ -5,6 +5,7 @@ import CustomSelect from "./CustomSelect";
 import TimeFilterField from "./TimeFilterField.jsx";
 import { JOB_TYPE_OPTIONS } from "../constants/jobTypes";
 import "./FilterDropdown.css";
+import { marketPlace } from "../utils/market";
 
 export const EMPTY_LEAD_FILTERS = {
   status: "",
@@ -167,7 +168,7 @@ function LeadFilterDropdown({ open, onClose, onApply, onClear, initialFilters, a
         <div className="filter-subtitle">Received date, status, type, origin, and source</div>
 
         <div className="filter-scroll">
-          <div className="filter-section-label">Received (Qatar)</div>
+          <div className="filter-section-label">Received ({marketPlace()})</div>
           <div className="filter-row filter-row--two">
             <div className="filter-field">
               <label className="filter-label">Date from</label>

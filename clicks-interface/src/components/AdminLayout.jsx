@@ -65,6 +65,8 @@ function AdminLayout() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user, token } = useSelector((state) => state.auth);
+  // The country a Super Admin has entered (null for everyone else).
+  const marketCode = useSelector((state) => state.market?.code || null);
   const userId = user?._id || user?.id;
   // SOS alerts, bookings and job events belong to dispatch. A role outside it
   // (Mobile Support Specialist) gets no socket and no dispatch prefetch: the
@@ -127,7 +129,9 @@ function AdminLayout() {
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10000,
-      auth: { token },
+      // A Super Admin hears the country they entered; for everyone else the
+      // server uses the country they were hired into and ignores this.
+      auth: marketCode ? { token, country: marketCode } : { token },
     });
 
     adminSocket.on("connect", () => {
@@ -321,7 +325,7 @@ function AdminLayout() {
     // every navigation, which would tear down and re-dial this socket on each
     // route change and drop any SOS / service-request event in that window.
     // It is not used inside this effect.
-  }, [userId, token, dispatch, isOps]);
+  }, [userId, token, dispatch, isOps, marketCode]);
 
   const handleToggleSidebar = () => {
     setSidebarOpen((open) => !open);

@@ -1423,3 +1423,227 @@ describe("Phase 3: staging markets", () => {
     expect(inEgypt.body).toMatchObject({ plans: [], enabled: false });
   });
 });
+
+// ===========================================================================
+// Head office (Super): zones are drawn, saved as drafts and published; a
+// country is entered and paused; the countries are compared.
+// ===========================================================================
+
+const { CountryZoneVersion, CoverageMiss } = require("../../clicks-shared/models");
+
+describe("Head office", () => {
+  const hq = (method, path, body, headers = superAdmin()) => {
+    const req = request(adminApp)[method](`/api/super${path}`).set(headers);
+    return body ? req.send(body) : req;
+  };
+  // New Cairo, drawn by hand as a five-sided shape (not a rectangle).
+  const NEW_CAIRO_SHAPE = {
+    type: "Polygon",
+    coordinates: [
+      [
+        [31.3, 29.95],
+        [31.6, 29.95],
+        [31.65, 30.05],
+        [31.5, 30.12],
+        [31.3, 30.1],
+        [31.3, 29.95],
+      ],
+    ],
+  };
+  const GIZA = { lat: 30.01, lng: 31.21 }; // in the seeded box, outside this shape
+
+  async function egyptWithNoZone() {
+    await registry.seedQatarCountry();
+    await Country.create({ ...EGYPT_ROW, active: true, flags: { publicSos: true, publicSignup: true } });
+    registry.clearCountryCache();
+    resetServiceAreasSnapshotForTests();
+  }
+
+  test("only head office gets in", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    for (const [method, path] of [
+      ["get", "/comparison"],
+      ["get", "/series?metric=jobs"],
+      ["get", "/audit"],
+      ["get", "/staff"],
+      ["get", "/countries/EG/zones"],
+      ["post", "/enter-country"],
+      ["put", "/countries/EG/zones/eg-new-cairo"],
+      ["post", "/countries/EG/zones/eg-new-cairo/publish"],
+    ]) {
+      const res = await hq(method, path, method === "get" ? null : {}, countryGm());
+      expect([method, path, res.status]).toEqual([method, path, 403]);
+    }
+  });
+
+  test("a draft changes nothing; publishing it decides where customers can book", async () => {
+    await egyptWithNoZone();
+    const customer = await seedCustomer();
+
+    // No zone, no area: Cairo is simply outside.
+    expect((await book(customer, NEW_CAIRO)).body.code).toBe("OUTSIDE_COVERAGE");
+
+    // A bad shape is refused.
+    const bad = await hq("put", "/countries/EG/zones/eg-new-cairo", {
+      name: "New Cairo",
+      draft: { type: "Polygon", coordinates: [[[31.3, 29.95], [31.6, 29.95], [31.3, 29.95]]] },
+    });
+    expect(bad.status).toBe(400);
+    expect(bad.body.code).toBe("INVALID_ZONE");
+
+    const draft = await hq("put", "/countries/EG/zones/eg-new-cairo", {
+      name: "New Cairo",
+      draft: NEW_CAIRO_SHAPE,
+    });
+    expect(draft.status).toBe(200);
+    expect(draft.body.zones[0]).toMatchObject({
+      id: "eg-new-cairo",
+      published: null,
+      hasUnpublishedChanges: true,
+    });
+    // Still outside: a draft is not coverage, and the app is not told about it.
+    expect((await book(customer, NEW_CAIRO)).body.code).toBe("OUTSIDE_COVERAGE");
+    expect((await publicConfig()).service_areas.map((a) => a.id)).toEqual(["qa"]);
+
+    const published = await hq("post", "/countries/EG/zones/eg-new-cairo/publish");
+    expect(published.status).toBe(200);
+    expect(published.body.version).toBe(1);
+    expect((await countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "services")).country.code).toBe("EG");
+    await expect(countryFromPoint(ALEXANDRIA.lat, ALEXANDRIA.lng, "services")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+    // The shape is the shape drawn, not the rectangle around it.
+    await expect(countryFromPoint(GIZA.lat, GIZA.lng, "services")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+    const booked = await book(customer, NEW_CAIRO);
+    expect(booked.status).toBe(201);
+    expect((await ServiceRequest.findOne({}).lean()).countryCode).toBe("EG");
+    // Qatar is covered exactly as before.
+    expect((await countryFromPoint(DOHA.lat, DOHA.lng, "sos")).country.code).toBe("QA");
+    const cfg = await publicConfig();
+    expect(cfg.service_areas.map((a) => a.id).sort()).toEqual(["eg-new-cairo", "qa"]);
+    expect(cfg.service_areas.find((a) => a.id === "qa").polygon).toBeUndefined();
+
+    // Pausing the country: a pin in its zone is told the country is closed.
+    const paused = await request(adminApp)
+      .patch("/api/countries/EG")
+      .set(superAdmin())
+      .send({ active: false });
+    expect(paused.status).toBe(200);
+    const other = await seedCustomer({ phone_number: "+97450077777", email: "other2@test.local" });
+    const closed = await book(other, NEW_CAIRO);
+    expect(closed.status).toBe(403);
+    expect(closed.body.code).toBe("COUNTRY_INACTIVE");
+    // The booking already made is still there to be finished.
+    expect(await ServiceRequest.countDocuments({ countryCode: "EG" })).toBe(1);
+  });
+
+  test("an earlier version can be published again; a zone can be taken out of use", async () => {
+    await egyptWithNoZone();
+    const put = (shape) =>
+      hq("put", "/countries/EG/zones/eg-new-cairo", { name: "New Cairo", draft: shape });
+    await put(NEW_CAIRO_SHAPE);
+    await hq("post", "/countries/EG/zones/eg-new-cairo/publish");
+
+    // Version 2: a much smaller shape that no longer holds the pin.
+    const small = {
+      type: "Polygon",
+      coordinates: [[[31.3, 29.95], [31.32, 29.95], [31.32, 29.97], [31.3, 29.97], [31.3, 29.95]]],
+    };
+    await put(small);
+    expect((await hq("post", "/countries/EG/zones/eg-new-cairo/publish")).body.version).toBe(2);
+    await expect(countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "sos")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+
+    // Undo: version 1 again. It becomes version 3; nothing is lost.
+    const restored = await hq("post", "/countries/EG/zones/eg-new-cairo/restore", { version: 1 });
+    expect(restored.status).toBe(200);
+    expect(restored.body.version).toBe(3);
+    expect((await countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "sos")).country.code).toBe("EG");
+    const listed = await hq("get", "/countries/EG/zones");
+    expect(listed.body.zones[0].versions.map((v) => v.version)).toEqual([3, 2, 1]);
+    expect(await CountryZoneVersion.countDocuments({ countryCode: "EG" })).toBe(3);
+    expect((await hq("post", "/countries/EG/zones/eg-new-cairo/restore", { version: 9 })).status).toBe(404);
+
+    const off = await hq("post", "/countries/EG/zones/eg-new-cairo/unpublish");
+    expect(off.body.zones[0].published).toBeNull();
+    await expect(countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "sos")).rejects.toMatchObject({
+      code: "OUTSIDE_COVERAGE",
+    });
+    // Each step is on the record.
+    const actions = (await hq("get", "/audit")).body.entries.map((e) => e.action);
+    expect(actions.filter((a) => a === "zone.publish")).toHaveLength(2);
+    expect(actions).toEqual(expect.arrayContaining(["zone.draft", "zone.restore", "zone.unpublish"]));
+  });
+
+  test("entering a country is written down every time", async () => {
+    await twoMarkets();
+    expect((await hq("post", "/enter-country", { code: "ZZ" })).status).toBe(404);
+    for (let i = 0; i < 2; i += 1) {
+      const res = await hq("post", "/enter-country", { code: "EG" });
+      expect(res.status).toBe(200);
+      expect(res.body.country).toMatchObject({ code: "EG", brandName: "Sanad Egypt" });
+    }
+    const rows = await AdminAuditLog.find({ action: "admin_country_enter" }).lean();
+    expect(rows).toHaveLength(2);
+    expect(rows[0].changes).toEqual({ country: { from: "QA", to: "EG" } });
+    const listed = (await hq("get", "/audit")).body.entries;
+    expect(listed[0]).toMatchObject({ action: "admin_country_enter", country: "EG" });
+    expect(listed[0].admin_name).toBeTruthy();
+  });
+
+  test("refused pins are counted for the nearest country, and the series never mixes money", async () => {
+    await twoMarkets();
+    const customer = await seedCustomer();
+    // Alexandria: outside New Cairo, about 180 km from it.
+    expect((await book(customer, ALEXANDRIA)).body.code).toBe("OUTSIDE_COVERAGE");
+    // London: outside everything, near no market.
+    expect((await book(customer, { lat: 51.5, lng: -0.12 })).body.code).toBe("OUTSIDE_COVERAGE");
+    await new Promise((r) => setTimeout(r, 100));
+    const misses = await CoverageMiss.find({}).lean();
+    expect(misses.map((m) => String(m.countryCode)).sort()).toEqual(["EG", "null"]);
+    // Only the place and the kind are kept: nothing about who asked.
+    expect(Object.keys(misses[0]).sort()).toEqual(["__v", "_id", "at", "countryCode", "kind", "location"]);
+
+    const table = (await hq("get", "/comparison")).body.countries;
+    expect(table.find((c) => c.code === "EG").pins_outside_zone_7d.value).toBe(1);
+    expect(table.find((c) => c.code === "QA").pins_outside_zone_7d.value).toBe(0);
+
+    const { source } = await oneCustomerTwoJobs();
+    await rawJob({
+      customer,
+      source,
+      countryCode: "EG",
+      currency: "EGP",
+      legalName: "Sanad Egypt",
+      ...NEW_CAIRO,
+      extra: { job_status: "completed", completed_at: new Date(), paid_at: new Date(), price: 750 },
+    });
+    const money = await hq("get", "/series?metric=revenue&days=30");
+    expect(money.status).toBe(200);
+    expect(money.body).toMatchObject({ metric: "revenue", unit: "money", days: 30 });
+    const eg = money.body.countries.find((c) => c.code === "EG");
+    const qa = money.body.countries.find((c) => c.code === "QA");
+    expect(eg.currency).toBe("EGP");
+    expect(qa.currency).toBe("QAR");
+    expect(eg.points).toHaveLength(30);
+    expect(eg.points[29].value).toBe(750);
+    expect(qa.points[29].value).toBe(0);
+    expect(JSON.stringify(money.body)).not.toMatch(/total/i);
+
+    const jobs = await hq("get", "/series?metric=jobs&days=7");
+    expect(jobs.body.countries.find((c) => c.code === "EG").points[6].value).toBe(2);
+    expect(jobs.body.countries.find((c) => c.code === "EG").currency).toBeNull();
+    expect((await hq("get", "/series?metric=profit")).status).toBe(400);
+
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    await seedTechnician({ countryCode: "EG", email: "eg-staff@test.local" });
+    const people = (await hq("get", "/staff")).body.countries;
+    expect(people.find((c) => c.code === "EG")).toMatchObject({ technicians: 1, dispatchers: 0 });
+    expect(people.find((c) => c.code === "EG").country_gms).toHaveLength(1);
+    expect(people.find((c) => c.code === "QA").country_gms).toHaveLength(0);
+  });
+});

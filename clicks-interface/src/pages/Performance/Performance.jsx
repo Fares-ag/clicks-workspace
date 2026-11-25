@@ -5,6 +5,7 @@ import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import SuccessModal from "../../components/SuccessModal.jsx";
 import "./Performance.css";
+import { curCode } from "../../utils/market";
 
 function PerformanceNameCell({ technician, navigate }) {
   return (
@@ -74,7 +75,7 @@ function Performance() {
       width: "12%",
       render: (row) => (
         <span className="performance-earnings-cell">
-          QAR {row.totalEarnings.toLocaleString()}
+          {curCode()} {row.totalEarnings.toLocaleString()}
         </span>
       )
     },
@@ -118,7 +119,7 @@ function Performance() {
       width: "12%",
       render: (row) => (
         <span className="performance-balance-cell">
-          QAR {row.cashBalance.toLocaleString()}
+          {curCode()} {row.cashBalance.toLocaleString()}
         </span>
       )
     },
@@ -129,7 +130,7 @@ function Performance() {
       width: "12%",
       render: (row) => (
         <span className="performance-profit-cell">
-          QAR {row.totalProfit.toLocaleString()}
+          {curCode()} {row.totalProfit.toLocaleString()}
         </span>
       )
     },

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useSettleBalanceMutation } from "../store/technicianApi";
 import SuccessModal from "./SuccessModal";
 import "./SettleBalanceModal.css";
+import { curShort } from "../utils/market";
 
 export default function SettleBalanceModal({
   open,
@@ -91,7 +92,7 @@ export default function SettleBalanceModal({
         <div className="settle-modal-title">Settle Cash Balance</div>
         <div className="settle-modal-balance-container">
           <div className="settle-modal-balance-label">Current Balance</div>
-          <div className="settle-modal-balance-amount">QR {currentBalance}</div>
+          <div className="settle-modal-balance-amount">{curShort()} {currentBalance}</div>
         </div>
         <div className="settle-modal-subtitle">Settlement Information:</div>
         <div className="settle-modal-label" style={{ marginTop: 20 }}>Settlement Amount*</div>

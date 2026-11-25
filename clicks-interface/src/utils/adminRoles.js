@@ -1,11 +1,13 @@
 import { useSelector } from "react-redux";
 import { getEffectiveRole, normalizeRole } from "./authRole";
-export const FULL_ADMIN_ROLES = ["Super Admin", "Admin"];
+/** A Country GM is an Admin whose work stays inside one country. */
+export const FULL_ADMIN_ROLES = ["Super Admin", "Admin", "Country GM"];
 
 /** Ops roles: dispatch / call-center workflow without admin config. */
 export const OPS_ROLES = [
   "Super Admin",
   "Admin",
+  "Country GM",
   "Job Dispatcher",
   "Coordinator",
   "Call Center Agent",

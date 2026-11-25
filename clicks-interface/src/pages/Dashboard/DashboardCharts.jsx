@@ -14,6 +14,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { curShort } from "../../utils/market";
 
 function timeframeLabel(value) {
   if (value === "12months") return "12 months";
@@ -92,7 +93,7 @@ function DashboardCharts({
                           border: "1px solid #E4E7EC",
                           borderRadius: "8px",
                         }}
-                        formatter={(value) => [`QR ${value.toFixed(2)}`, "Earnings"]}
+                        formatter={(value) => [`${curShort()} ${value.toFixed(2)}`, "Earnings"]}
                       />
                       <Line
                         type="monotone"

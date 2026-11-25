@@ -9,6 +9,7 @@ import {
   useUpdatePartnerWithdrawalMutation,
 } from "../../store/partnerApi";
 import "./Partners.css";
+import { curCode } from "../../utils/market";
 
 function toDateInputValue(value) {
   if (!value) return "";
@@ -85,7 +86,7 @@ function PartnerDetails() {
 
   const handleNext = async () => {
     const input = window.prompt(
-      `Start next period. Set the new period cap (QAR).\nSuggested ladder: ${suggestedNextCap}`,
+      `Start next period. Set the new period cap (${curCode()}).\nSuggested ladder: ${suggestedNextCap}`,
       String(suggestedNextCap)
     );
     if (input === null) return;
@@ -257,25 +258,25 @@ function PartnerDetails() {
         <div className="partner-stat-card">
           <div className="partner-stat-label">Investment</div>
           <div className="partner-stat-value">
-            QAR {Number(partner.investmentAmount || 0).toLocaleString()}
+            {curCode()} {Number(partner.investmentAmount || 0).toLocaleString()}
           </div>
         </div>
         <div className="partner-stat-card">
           <div className="partner-stat-label">Accrued</div>
           <div className="partner-stat-value">
-            QAR {Number(partner.accruedTotal || 0).toLocaleString()}
+            {curCode()} {Number(partner.accruedTotal || 0).toLocaleString()}
           </div>
         </div>
         <div className="partner-stat-card">
           <div className="partner-stat-label">Period cap</div>
           <div className="partner-stat-value">
-            QAR {Number(partner.periodCap || 0).toLocaleString()}
+            {curCode()} {Number(partner.periodCap || 0).toLocaleString()}
           </div>
         </div>
         <div className="partner-stat-card">
           <div className="partner-stat-label">Remaining</div>
           <div className="partner-stat-value">
-            QAR {Number(partner.remainingToCap || 0).toLocaleString()}
+            {curCode()} {Number(partner.remainingToCap || 0).toLocaleString()}
           </div>
         </div>
       </div>
@@ -296,7 +297,7 @@ function PartnerDetails() {
       </p>
       <form className="partner-terms-form" onSubmit={handleSaveTerms}>
         <label>
-          Investment (QAR)
+          Investment ({curCode()})
           <input
             type="number"
             min={0}
@@ -306,7 +307,7 @@ function PartnerDetails() {
           />
         </label>
         <label>
-          Profit per period (QAR)
+          Profit per period ({curCode()})
           <input
             type="number"
             min={0}
@@ -316,7 +317,7 @@ function PartnerDetails() {
           />
         </label>
         <label>
-          Current period cap (QAR)
+          Current period cap ({curCode()})
           <input
             type="number"
             min={0}
@@ -422,9 +423,9 @@ function PartnerDetails() {
                       : "—"}
                   </td>
                   <td data-label="Type">{withdrawalTypeLabel(w.type)}</td>
-                  <td data-label="Investment">QAR {Number(w.investmentAmount || 0).toLocaleString()}</td>
-                  <td data-label="Earnings">QAR {Number(w.earningsAmount || 0).toLocaleString()}</td>
-                  <td data-label="Total">QAR {Number(w.totalAmount || 0).toLocaleString()}</td>
+                  <td data-label="Investment">{curCode()} {Number(w.investmentAmount || 0).toLocaleString()}</td>
+                  <td data-label="Earnings">{curCode()} {Number(w.earningsAmount || 0).toLocaleString()}</td>
+                  <td data-label="Total">{curCode()} {Number(w.totalAmount || 0).toLocaleString()}</td>
                   <td data-label="Period">#{w.period}</td>
                   <td data-label="Status">
                     <span className={`partner-badge ${w.status}`}>
@@ -527,7 +528,7 @@ function PartnerDetails() {
                   </td>
                   <td data-label="Client">{e.job?.clientName || "—"}</td>
                   <td data-label="Service">{e.job?.jobType || "—"}</td>
-                  <td data-label="Amount">QAR {Number(e.amount || 0).toLocaleString()}</td>
+                  <td data-label="Amount">{curCode()} {Number(e.amount || 0).toLocaleString()}</td>
                   <td data-label="Period">#{e.period}</td>
                 </tr>
               ))}

@@ -1,5 +1,6 @@
 import React from "react";
 import "../pages/JobManagement/Jobs.css";
+import { marketPlace } from "../utils/market";
 
 function formatUpdatedAt(ms) {
   if (!ms) return null;
@@ -71,7 +72,7 @@ function LeadStatsStrip({
               ? "Today cards follow the selected dates. Live cards are open leads received in that range. Tap a card to list the same leads."
               : scopedByFilters
                 ? "Counts match your search and filters. Tap a card to list the same leads."
-                : "Today cards use Qatar time. Live cards are open leads right now. Tap a card to list the same leads."}
+                : `Today cards use ${marketPlace()} time. Live cards are open leads right now. Tap a card to list the same leads.`}
             {updatedAt ? (
               <span className="jobs-stats-updated">
                 {" "}
@@ -104,7 +105,7 @@ function LeadStatsStrip({
 
       <div className="jobs-stats-section">
         <h3 className="jobs-stats-section-title">
-          {scopedByDate ? "In selected dates" : "Today (Qatar)"}
+          {scopedByDate ? "In selected dates" : `Today (${marketPlace()})`}
         </h3>
         <div className="jobs-stats-grid" role="group" aria-label="Today lead counts">
           <StatChip
@@ -112,7 +113,7 @@ function LeadStatsStrip({
             hint={
               scopedByDate
                 ? "Leads received in the selected dates"
-                : "Opened today by received time (Qatar)"
+                : `Opened today by received time (${marketPlace()})`
             }
             value={fmt(leads.createdToday)}
             active={activeFilter === "createdToday"}
@@ -124,7 +125,7 @@ function LeadStatsStrip({
             hint={
               scopedByDate
                 ? "Leads converted to jobs in the selected dates"
-                : "Converted to a job today (Qatar)"
+                : `Converted to a job today (${marketPlace()})`
             }
             value={fmt(leads.convertedToday)}
             active={activeFilter === "convertedToday"}
@@ -137,7 +138,7 @@ function LeadStatsStrip({
             hint={
               scopedByDate
                 ? "Leads marked lost in the selected dates"
-                : "Marked lost today (Qatar)"
+                : `Marked lost today (${marketPlace()})`
             }
             value={fmt(leads.lostToday)}
             active={activeFilter === "lostToday"}

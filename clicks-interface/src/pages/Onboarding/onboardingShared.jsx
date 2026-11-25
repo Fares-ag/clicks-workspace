@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import CustomSelect from "../../components/CustomSelect.jsx";
 import { useGetOnboardingModelsQuery } from "../../store/onboardingApi";
+import { curCode } from "../../utils/market";
 
 /** Shared pieces of the Customer Onboarding pages. */
 
@@ -59,7 +60,7 @@ export function formatDate(value, withTime = false) {
 }
 
 export function formatMoney(value) {
-  return `QAR ${(Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  return `${curCode()} ${(Number(value) || 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
 /** True when a follow-up date is today or already past. */

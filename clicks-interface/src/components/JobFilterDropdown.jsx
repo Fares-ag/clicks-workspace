@@ -7,6 +7,7 @@ import TimeFilterField from "./TimeFilterField.jsx";
 import { getJobStatusFilterOptions } from "../utils/jobStatusLabels";
 import { JOB_TYPE_OPTIONS } from "../constants/jobTypes";
 import "./FilterDropdown.css";
+import { marketPlace } from "../utils/market";
 
 export const EMPTY_JOB_FILTERS = {
   status: "",
@@ -175,7 +176,7 @@ function JobFilterDropdown({ open, onClose, onApply, onClear, initialFilters, an
         <div className="filter-subtitle">Schedule, status, assignment, and billing</div>
 
         <div className="filter-scroll">
-          <div className="filter-section-label">Schedule (Qatar)</div>
+          <div className="filter-section-label">Schedule ({marketPlace()})</div>
           <div className="filter-row filter-row--two">
             <div className="filter-field">
               <label className="filter-label">Date from</label>

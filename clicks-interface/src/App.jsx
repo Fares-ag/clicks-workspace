@@ -7,6 +7,16 @@ import Login from "./pages/Login.jsx";
 
 // Layout & Protection — AdminLayout is lazy so login does not download antd / socket.io
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import MarketGate from "./components/MarketGate.jsx";
+import { detectShell } from "./utils/shell";
+
+// One build, two shells: the address decides (see utils/shell.js).
+const SHELL = detectShell();
+const SuperLayout = lazyPage(() => import("./pages/Super/SuperLayout.jsx"));
+const SuperHome = lazyPage(() => import("./pages/Super/SuperHome.jsx"));
+const SuperCountries = lazyPage(() => import("./pages/Super/SuperCountries.jsx"));
+const SuperZones = lazyPage(() => import("./pages/Super/SuperZones.jsx"));
+const SuperActivity = lazyPage(() => import("./pages/Super/SuperActivity.jsx"));
 const AdminLayout = lazyPage(() => import("./components/AdminLayout.jsx"));
 
 const PageFallback = () => (
@@ -82,14 +92,38 @@ const AccountDeletionPage = lazyPage(() => import("./pages/AccountDeletionPage.j
 function AdminShell() {
   return (
     <ProtectedRoute>
-      <AdminLayout />
+      {/* Inside one country before anything is shown. */}
+      <MarketGate>
+        <AdminLayout />
+      </MarketGate>
     </ProtectedRoute>
+  );
+}
+
+/** Head office: the countries compared, their settings and zones. No dispatch. */
+function SuperApp({ token, location }) {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={token ? <Navigate to="/" replace state={{ from: location }} /> : <Login />}
+      />
+      <Route element={token ? <SuperLayout /> : <Navigate to="/login" replace />}>
+        <Route path="/" element={<SuperHome />} />
+        <Route path="/countries" element={<SuperCountries />} />
+        <Route path="/zones" element={<SuperZones />} />
+        <Route path="/activity" element={<SuperActivity />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
 function App() {
   const token = useSelector((state) => state.auth.token);
   const location = useLocation();
+
+  if (SHELL === "super") return <SuperApp token={token} location={location} />;
 
   return (
     <Routes>

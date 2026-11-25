@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { useLoginMutation } from "../store/authApi";
 import { setCredentials } from "../store/authSlice";
+import { detectShell } from "../utils/shell";
 import { useNavigate } from "react-router-dom";
 import { prefetchCriticalAdminData } from "../utils/prefetchAdmin";
 import "./Login.css";
@@ -50,7 +51,12 @@ function Login() {
         })
       );
       prefetchCriticalAdminData(dispatch);
-      navigate("/dashboard");
+      // Head office opens on the comparison; the country admin on its dashboard.
+      // A country chosen at head office (?enter=EG) is carried through sign-in.
+      const enter = new URLSearchParams(window.location.search).get("enter");
+      navigate(
+        detectShell() === "super" ? "/" : enter ? `/dashboard?enter=${encodeURIComponent(enter)}` : "/dashboard"
+      );
     } catch (err) {
       setError("Invalid email or password. Please try again.");
     }

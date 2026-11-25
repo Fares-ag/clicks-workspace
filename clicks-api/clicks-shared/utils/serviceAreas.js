@@ -179,6 +179,50 @@ async function assertInServiceArea(lat, lng, kind = "sos", countryCode) {
   return result.area;
 }
 
+/** Kilometres between two points (haversine). */
+function kmBetween(lat1, lng1, lat2, lng2) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a =
+    Math.sin(rad(lat2 - lat1) / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/** A refused pin counts towards a market only when it is this near its centre. */
+const NEAR_MARKET_KM = 300;
+
+/**
+ * Remembers a pin that was outside every zone: where it was, what was asked
+ * for, and the nearest market. Nothing about who asked. Head office reads the
+ * count to see where to draw next. Never throws and is not waited for.
+ */
+function noteOutsidePin(lat, lng, kind, markets) {
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+  let nearest = null;
+  for (const country of markets.values()) {
+    const c = country.mapCenter;
+    if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) continue;
+    const km = kmBetween(latitude, longitude, c.lat, c.lng);
+    if (km <= NEAR_MARKET_KM && (!nearest || km < nearest.km)) nearest = { code: country.code, km };
+  }
+  try {
+    require("../models/CoverageMiss")
+      .create({
+        countryCode: nearest ? nearest.code : null,
+        kind: KINDS.includes(kind) ? kind : "sos",
+        location: { type: "Point", coordinates: [longitude, latitude] },
+      })
+      .catch((err) => {
+        console.error("coverage miss not recorded:", err.message);
+      });
+  } catch (err) {
+    console.error("coverage miss not recorded:", err.message);
+  }
+}
+
 /**
  * The market a pin is in. This is how a customer's request gets its country:
  * from where the pin is, never from what the app says.
@@ -195,6 +239,7 @@ async function countryFromPoint(lat, lng, kind = "sos") {
 
   const everywhere = checkServiceArea(areas, lat, lng, kind);
   if (!everywhere.ok && everywhere.code === "OUTSIDE_COVERAGE") {
+    noteOutsidePin(lat, lng, kind, markets);
     throw serviceAreaError(everywhere, kind);
   }
   const latitude = Number(lat);

@@ -18,6 +18,7 @@ import {
   buildJobMapsLink,
 } from "../../utils/formatJobLocationDisplay.js";
 import "./Jobs.css";
+import { curShort } from "../../utils/market";
 
 function PaymentStatusPill({ status }) {
   return (
@@ -281,7 +282,7 @@ function getJobVehicleLabel(job) {
 function buildWhatsAppJobMessage(job) {
   const locationLink = buildJobMapsLink(job);
   const locationText = formatJobLocationDisplay(job);
-  const price = job.price != null ? `QR ${job.price}` : "N/A";
+  const price = job.price != null ? `${curShort()} ${job.price}` : "N/A";
   const lines = [
     "*Clicks Job Details*",
     "",
@@ -512,7 +513,7 @@ function Jobs() {
       width: "10%",
       render: (row) => (
         <span className="job-price-cell">
-          QR {row.price || 0}
+          {curShort()} {row.price || 0}
         </span>
       )
     },

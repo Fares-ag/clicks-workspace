@@ -12,6 +12,7 @@ import "./JobDetails.css";
 import { jobTypeLabel, matchesJobTypeExpertise } from "../../constants/jobTypes";
 import { isSourceLockedJob, formatJobSourceLabel } from "../../utils/jobOrigin.js";
 import { getJobStatusCssClass, getJobStatusLabel } from "../../utils/jobStatusLabels";
+import { curCode, curShort, currentMarket } from "../../utils/market";
 
 const HOLDABLE_STATUSES = ["accepted", "en_route", "arrived", "in_progress"];
 const COMPLETABLE_STATUSES = ["pending", "assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
@@ -658,13 +659,13 @@ function JobDetails() {
                           year: 'numeric', 
                           month: 'short', 
                           day: 'numeric',
-                          timeZone: 'Asia/Qatar'
+                          timeZone: currentMarket().timezone
                         })} - {new Date(job.completed_at).toLocaleTimeString('en-US', { 
                           hour: '2-digit', 
                           minute: '2-digit',
                           second: '2-digit',
                           hour12: true,
-                          timeZone: 'Asia/Qatar'
+                          timeZone: currentMarket().timezone
                         })}
                       </span>
                     </div>
@@ -1022,7 +1023,7 @@ function JobDetails() {
                             hour: "numeric",
                             minute: "2-digit",
                             hour12: true,
-                            timeZone: "Asia/Qatar",
+                            timeZone: currentMarket().timezone,
                           })}
                         </span>
                       )}
@@ -1250,7 +1251,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={currentEstimate ? `QR ${currentEstimate.toFixed(2)}` : ''}
+                      value={currentEstimate ? `${curShort()} ${currentEstimate.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1262,7 +1263,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input job-details-input-error"
                       placeholder="0"
-                      value={totalCost ? `QR ${totalCost.toFixed(2)}` : ''}
+                      value={totalCost ? `${curShort()} ${totalCost.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1274,7 +1275,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={serviceCharge ? `QR ${serviceCharge.toFixed(2)}` : 'QR 0.00'}
+                      value={serviceCharge ? `${curShort()} ${serviceCharge.toFixed(2)}` : `${curShort()} 0.00`}
                       readOnly
                       disabled
                     />
@@ -1288,7 +1289,7 @@ function JobDetails() {
                       type="text" 
                       className={`job-details-input ${currentProfit >= 0 ? 'job-details-input-success' : 'job-details-input-error'}`}
                       placeholder="0"
-                      value={`QR ${currentProfit.toFixed(2)}`}
+                      value={`${curShort()} ${currentProfit.toFixed(2)}`}
                       readOnly
                       disabled
                     />
@@ -1300,7 +1301,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={dispatcherEstimate ? `QR ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
+                      value={dispatcherEstimate ? `${curShort()} ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1312,7 +1313,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={technicianEstimate ? `QR ${technicianEstimate.toFixed(2)}` : 'N/A'}
+                      value={technicianEstimate ? `${curShort()} ${technicianEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1344,7 +1345,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
+                              value={`${curShort()} ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
                               readOnly
                               disabled
                             />
@@ -1364,7 +1365,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${repair.price?.toFixed(2) || '0.00'}`}
+                              value={`${curShort()} ${repair.price?.toFixed(2) || '0.00'}`}
                               readOnly
                               disabled
                             />
@@ -1408,7 +1409,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={currentEstimate ? `QR ${currentEstimate.toFixed(2)}` : ''}
+                      value={currentEstimate ? `${curShort()} ${currentEstimate.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1420,7 +1421,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input job-details-input-error"
                       placeholder="0"
-                      value={totalCost ? `QR ${totalCost.toFixed(2)}` : ''}
+                      value={totalCost ? `${curShort()} ${totalCost.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1432,7 +1433,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={serviceCharge ? `QR ${serviceCharge.toFixed(2)}` : 'QR 0.00'}
+                      value={serviceCharge ? `${curShort()} ${serviceCharge.toFixed(2)}` : `${curShort()} 0.00`}
                       readOnly
                       disabled
                     />
@@ -1446,7 +1447,7 @@ function JobDetails() {
                       type="text" 
                       className={`job-details-input ${currentProfit >= 0 ? 'job-details-input-success' : 'job-details-input-error'}`}
                       placeholder="0"
-                      value={`QR ${currentProfit.toFixed(2)}`}
+                      value={`${curShort()} ${currentProfit.toFixed(2)}`}
                       readOnly
                       disabled
                     />
@@ -1458,7 +1459,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={dispatcherEstimate ? `QR ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
+                      value={dispatcherEstimate ? `${curShort()} ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1470,7 +1471,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={technicianEstimate ? `QR ${technicianEstimate.toFixed(2)}` : 'N/A'}
+                      value={technicianEstimate ? `${curShort()} ${technicianEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1502,7 +1503,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
+                              value={`${curShort()} ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
                               readOnly
                               disabled
                             />
@@ -1522,7 +1523,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${repair.price?.toFixed(2) || '0.00'}`}
+                              value={`${curShort()} ${repair.price?.toFixed(2) || '0.00'}`}
                               readOnly
                               disabled
                             />
@@ -1709,7 +1710,7 @@ function JobDetails() {
                   </div>
                   {cancelRefund === 'partial' && (
                     <label className="pay-field">
-                      <span className="pay-field-label">Refund amount (QAR)</span>
+                      <span className="pay-field-label">Refund amount ({curCode()})</span>
                       <input
                         type="number"
                         min="0"

@@ -2,6 +2,7 @@ import React from "react";
 import "./SOSNotification.css";
 import "./BusinessJobNotification.css";
 import NotificationQueueNote from "./NotificationQueueNote.jsx";
+import { curCode } from "../utils/market";
 
 function TechnicianJobNotification({
   jobData,
@@ -96,7 +97,7 @@ function TechnicianJobNotification({
                 <div className="sos-info-group">
                   <span className="sos-info-label">Price</span>
                   <span className="sos-info-value">
-                    {jobData.price != null ? `${jobData.price} QAR` : "—"}
+                    {jobData.price != null ? `${jobData.price} ${curCode()}` : "—"}
                   </span>
                 </div>
               </div>

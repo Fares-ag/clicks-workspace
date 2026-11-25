@@ -13,6 +13,7 @@ import {
   serviceOptions,
   validatePlanForm,
 } from "./planForm.js";
+import { curCode } from "../../utils/market";
 
 function ServicePicker({ options, selected, onChange, emergency = [] }) {
   const toggle = (name) =>
@@ -49,7 +50,7 @@ function BillingOption({ label, row, onChange, options, emergency }) {
         <>
           <div className="mp-grid">
             <div className="pay-field">
-              <span className="pay-field-label">Price (QAR)</span>
+              <span className="pay-field-label">Price ({curCode()})</span>
               <input
                 type="number"
                 min="0"

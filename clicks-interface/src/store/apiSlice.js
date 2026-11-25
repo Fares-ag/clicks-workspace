@@ -9,6 +9,12 @@ const rawBase = fetchBaseQuery({
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
+    // A Super Admin works inside the country they entered. The server reads
+    // this from nobody else: for every other role the header is ignored.
+    const market = getState().market?.code;
+    if (market && getState().auth.user?.role === "Super Admin") {
+      headers.set("x-country", market);
+    }
     return headers;
   },
 });
@@ -115,6 +121,10 @@ export const apiSlice = createApi({
   tagTypes: [
     "Admin",
     "Business",
+    "Comparison",
+    "Country",
+    "SuperAudit",
+    "Zone",
     "Customer",
     "Dashboard",
     "DataAnalysis",

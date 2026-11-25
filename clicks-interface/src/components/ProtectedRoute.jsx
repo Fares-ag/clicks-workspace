@@ -11,7 +11,9 @@ function ProtectedRoute({ children }) {
   const location = useLocation();
 
   if (!token) {
-    return <Navigate to="/login" replace />;
+    // A country chosen at head office (?enter=EG) survives the sign-in page.
+    const enter = new URLSearchParams(location.search).get("enter");
+    return <Navigate to={enter ? `/login?enter=${encodeURIComponent(enter)}` : "/login"} replace />;
   }
 
   if (!canAccessPath(role, location.pathname)) {

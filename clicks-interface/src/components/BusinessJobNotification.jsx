@@ -2,6 +2,7 @@ import React from "react";
 import "./SOSNotification.css";
 import "./BusinessJobNotification.css";
 import NotificationQueueNote from "./NotificationQueueNote.jsx";
+import { curShort } from "../utils/market";
 
 function formatJobWhen(dateTime) {
   if (!dateTime) return "—";
@@ -156,7 +157,7 @@ function BusinessJobNotification({
                 <div className="sos-info-group">
                   <span className="sos-info-label">Price</span>
                   <span className="sos-info-value">
-                    {jobData.price != null ? `QR ${jobData.price}` : "—"}
+                    {jobData.price != null ? `${curShort()} ${jobData.price}` : "—"}
                   </span>
                 </div>
               </div>

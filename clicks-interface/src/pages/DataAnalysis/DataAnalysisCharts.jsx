@@ -10,6 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
+import { curCode, marketPlace } from "../../utils/market";
 
 /**
  * Charts for the Data Analysis page.
@@ -34,7 +35,7 @@ export function formatNumber(value) {
 }
 
 export function formatMoney(value) {
-  return `QAR ${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+  return `${curCode()} ${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 }
 
 function compact(value) {
@@ -224,7 +225,7 @@ export function TrendCard({ trend }) {
   return (
     <ChartCard
       title="Jobs and revenue over time"
-      subtitle={`One point per ${grainWord}, Qatar time${
+      subtitle={`One point per ${grainWord}, ${marketPlace()} time${
         hasPartial ? `. A hollow point is a ${grainWord} only partly inside the period` : ""
       }`}
       action={
@@ -414,7 +415,7 @@ export function BusyTimesCard({ time, title = "Busiest times", className = "" })
     ? `Busiest: ${WEEKDAYS_LONG[busiest.weekday - 1] || busiest.label} around ${formatHour(busiest.hour)} (${formatNumber(
         busiest.count
       )} jobs)`
-    : "Day of week against hour of day, Qatar time";
+    : `Day of week against hour of day, ${marketPlace()} time`;
   return (
     <ChartCard title={title} subtitle={subtitle} action={<HeatLegend />} className={className}>
       {!max ? (
@@ -530,7 +531,7 @@ export function HourCard({ hours }) {
   const peak = data.reduce((best, row) => (row.count > (best?.count || 0) ? row : best), null);
   return (
     <ChartCard
-      title="Hour of day (Qatar)"
+      title={`Hour of day (${marketPlace()})`}
       subtitle={peak ? `Peak hour: ${peak.tip} with ${formatNumber(peak.count)} jobs` : ""}
     >
       {data.some((row) => row.count) ? <Columns data={data} interval={1} /> : <Empty>No hourly data.</Empty>}
@@ -547,7 +548,7 @@ export function WeekdayCard({ weekdays }) {
   const peak = data.reduce((best, row) => (row.count > (best?.count || 0) ? row : best), null);
   return (
     <ChartCard
-      title="Day of week (Qatar)"
+      title={`Day of week (${marketPlace()})`}
       subtitle={peak ? `Busiest day: ${peak.tip} with ${formatNumber(peak.count)} jobs` : ""}
     >
       {data.some((row) => row.count) ? <Columns data={data} /> : <Empty>No weekday data.</Empty>}

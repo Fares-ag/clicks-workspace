@@ -28,6 +28,9 @@ async function list(tech) {
 
 beforeAll(async () => {
   await connectTestDb();
+  // "Listed once" rests on the unique index on dedupe_key. Indexes are built
+  // in the background after connecting, so wait for this one before testing.
+  await Notification.init();
   const { createTechAppWithSocket } = require("../../clicks-customer-tech-api/src/createApp");
   ({ app, server } = await createTechAppWithSocket());
   await listenServer(server);

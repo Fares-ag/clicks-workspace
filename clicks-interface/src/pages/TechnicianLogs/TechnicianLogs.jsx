@@ -8,6 +8,7 @@ import {
 } from "../../store/technicianActivityApi";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import "./TechnicianLogs.css";
+import { currentMarket } from "../../utils/market";
 
 const PAGE_SIZE = 25;
 
@@ -30,7 +31,7 @@ function formatWhen(value) {
     minute: "2-digit",
     second: "2-digit",
     hour12: true,
-    timeZone: "Asia/Qatar",
+    timeZone: currentMarket().timezone,
   });
 }
 

@@ -176,6 +176,89 @@ replace `unique: true` on those fields in the same release.
 
 ---
 
+## PR 4: staging markets and city zones, server (`feat/country-tenants-p4`)
+
+- `seedStagingMarkets()` and `scripts/seed-staging-countries.js`: Egypt (New
+  Cairo) and Abu Dhabi, made closed, cash only, no packages, one published
+  city zone each. Refuses to run with `NODE_ENV=production`.
+- Coverage reads a market's **published** zones. A market with none
+  published keeps the App Settings rectangles.
+- **Qatar is not given a seeded zone**, although the plan suggests one. The
+  moment Qatar had a published zone, App Settings would stop deciding
+  Qatar's coverage (its per-area SOS and service switches, and any preset an
+  admin has switched on). Qatar moves to a drawn zone when head office
+  publishes one, on purpose, not at a deploy.
+- Public config answers for the market the pin is in.
+- SOS and packages follow the market's own switches; a cash-only market is
+  never sent to the card gateway (`CARD_NOT_AVAILABLE`).
+- A job cannot be made in one market from another market's booking.
+- Receipts print the job's own currency and legal name. The Qatar address
+  and registered company are printed only on Qatar's receipts.
+
+Two existing booking rules apply across markets and were left as they are:
+a repeat of the same request is answered with the first one, and a customer
+with a job under way cannot book another "now" job, wherever it is.
+
+Staging proof (plan 3.6): one customer books in New Cairo (EGP, Sanad Egypt,
+no card session), the job is done for cash and receipted, then the same
+customer books in Doha (QAR). Step 7 runs before step 4 because of the rule
+above.
+
+---
+
+## PRs 5 and 6: head office and the pinned country admin (`feat/country-tenants-p5`)
+
+One branch for the Super shell (S-1, S-2, S-3) and the country admin's
+pinned shell, because they share the same new files.
+
+Server
+
+- `POST /api/super/enter-country` (written down every time),
+  `GET /api/super/series` (30 days of jobs, cancel rate or revenue, country
+  by country, money in its own currency), `GET /api/super/audit`,
+  `GET /api/super/staff`.
+- Zones: `GET /api/super/countries/:code/zones`, `PUT .../zones/:zoneId`
+  (save a draft), `POST .../publish`, `.../restore` (publish an earlier
+  version again), `.../unpublish`. The last twenty published versions of a
+  zone are kept in `CountryZoneVersion`.
+- A pin refused for being outside every zone is recorded in `CoverageMiss`
+  (place, kind, nearest market within 300 km; nothing about who asked) and
+  counted in the comparison.
+
+Website (`clicks-interface`, one build)
+
+- `src/utils/shell.js` picks the shell: a host starting with `super.`,
+  `VITE_ADMIN_SHELL=super`, or on a developer's machine `?shell=super` or
+  `http://super.localhost:5173`. `VITE_OPS_ORIGIN` / `VITE_SUPER_ORIGIN`
+  override where each shell links to the other.
+- Head office: Countries compared (sortable; a row opens that country's
+  admin; "30 days" opens one small chart per country), Countries (open or
+  pause with a confirmation, switches, names and support number, add a
+  Country GM, add a country), Zones (click the map to add corners, save a
+  draft, publish, earlier versions), Activity.
+- A Country GM or dispatcher who opens head office is sent to their own
+  admin. (A static site cannot answer 302; the page redirects, and the API
+  refuses them with 403 regardless.)
+- Country admin: `MarketGate` puts a Super Admin inside exactly one country
+  (entered from head office with `?enter=EG`, or picked once per tab) and
+  sends it as `X-Country`. Everyone else goes straight through. The top bar
+  names the country. Changing country reloads the page.
+- Amounts and "today" wording follow the country: "QR"/"QAR" and "Qatar
+  time" came from fixed text in about 30 files. Qatar's screens read exactly
+  as before.
+
+Not changed in the website
+
+- `TechnicianDetails` shows amounts the server formats ("QR 200").
+- Membership plan rules (`planForm.js`) and the SOS fee text say QAR; both
+  features are Qatar's only.
+- The map on the Zones page needs the Google Maps key, as the other map
+  pages do. It was not looked at with a real key in this work.
+
+No production DNS, Vercel domain or environment variable was added.
+
+---
+
 ## Later (not built, on purpose)
 
 - A real payment provider for Egypt and the UAE. SkipCash stays Qatar's.

@@ -1,0 +1,341 @@
+import React, { useState } from "react";
+import {
+  useGetCountriesQuery,
+  useUpdateCountryMutation,
+  useCreateCountryMutation,
+  useGetSuperStaffQuery,
+} from "../../store/countryApi";
+import { useCreateAdminMutation } from "../../store/adminApi";
+
+/**
+ * Each country's settings, for head office: open or pause it, what it offers,
+ * the names it trades under, and who runs it.
+ */
+const FLAGS = [
+  ["publicSos", "SOS"],
+  ["publicSignup", "New sign-ups"],
+  ["customerMembership", "Packages"],
+  ["jobCardPay", "Card payment for jobs"],
+  ["membershipCard", "Card payment for packages"],
+  ["membershipAutoRenew", "Packages renew by themselves"],
+  ["savedCards", "Saved cards"],
+];
+const CARD_FLAGS = ["jobCardPay", "membershipCard", "membershipAutoRenew", "savedCards"];
+
+function messageOf(err, fallback) {
+  return err?.data?.message || fallback;
+}
+
+function CountryCard({ country, staff }) {
+  const [updateCountry, { isLoading }] = useUpdateCountryMutation();
+  const [createAdmin, { isLoading: addingGm }] = useCreateAdminMutation();
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+  const [names, setNames] = useState({
+    brandName: country.brandName,
+    legalName: country.legalName,
+    supportPhone: country.supportPhone || "",
+  });
+  const [gm, setGm] = useState(null);
+
+  async function change(body, done) {
+    setError("");
+    setSaved("");
+    try {
+      await updateCountry({ code: country.code, ...body }).unwrap();
+      setSaved(done);
+    } catch (err) {
+      setError(messageOf(err, "That change was not saved. Try again."));
+    }
+  }
+
+  function togglePause() {
+    const question = country.active
+      ? `Pause ${country.brandName}? New bookings and SOS will be refused there. Jobs already under way carry on.`
+      : `Open ${country.brandName}? Customers whose pin is in its zones will be able to book.`;
+    if (!window.confirm(question)) return;
+    change({ active: !country.active }, country.active ? "Paused." : "Opened.");
+  }
+
+  async function addGm(e) {
+    e.preventDefault();
+    setError("");
+    setSaved("");
+    try {
+      await createAdmin({ ...gm, role: "Country GM", countryCode: country.code }).unwrap();
+      setGm(null);
+      setSaved("Country GM added.");
+    } catch (err) {
+      setError(messageOf(err, "The Country GM was not added. Check the details and try again."));
+    }
+  }
+
+  const cashOnly = country.paymentAdapter !== "skipcash";
+
+  return (
+    <section className="super-card super-country-card">
+      <header>
+        <div>
+          <h2>{country.brandName}</h2>
+          <p className="super-dim">
+            {country.code} · {country.currency} · {country.timezone} · {country.callingCode} ·{" "}
+            {cashOnly ? "cash only" : "cash and card"}
+          </p>
+        </div>
+        <div className="super-actions">
+          <span className={`super-pill super-pill--${country.active ? "live" : "paused"}`}>
+            {country.active ? "Open" : "Closed"}
+          </span>
+          <button type="button" className="super-button" onClick={togglePause} disabled={isLoading}>
+            {country.active ? "Pause" : "Open"}
+          </button>
+        </div>
+      </header>
+
+      {error && <p className="super-error">{error}</p>}
+      {saved && <p className="super-ok">{saved}</p>}
+
+      <h3>What this country offers</h3>
+      {country.flagsFromServer ? (
+        <p className="super-note">
+          These follow the server&apos;s own settings in this country, as they always have, and are changed
+          there.
+        </p>
+      ) : (
+        <div className="super-flags">
+          {FLAGS.map(([key, label]) => {
+            const needsCards = CARD_FLAGS.includes(key) && cashOnly;
+            return (
+              <label key={key} className={needsCards ? "is-off" : ""}>
+                <input
+                  type="checkbox"
+                  checked={country.flags?.[key] === true}
+                  disabled={isLoading || needsCards}
+                  onChange={(e) => change({ flags: { [key]: e.target.checked } }, "Saved.")}
+                />
+                <span>
+                  {label}
+                  {needsCards && <span className="super-dim"> (needs card payment)</span>}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+
+      <h3>Names and support</h3>
+      <form
+        className="super-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          change(names, "Saved.");
+        }}
+      >
+        <label>
+          Brand name
+          <input
+            value={names.brandName}
+            onChange={(e) => setNames({ ...names, brandName: e.target.value })}
+            required
+          />
+        </label>
+        <label>
+          Name on receipts
+          <input
+            value={names.legalName}
+            onChange={(e) => setNames({ ...names, legalName: e.target.value })}
+            required
+          />
+        </label>
+        <label>
+          Support number
+          <input
+            value={names.supportPhone}
+            placeholder="With the country code"
+            onChange={(e) => setNames({ ...names, supportPhone: e.target.value })}
+          />
+        </label>
+        <button type="submit" className="super-button" disabled={isLoading}>
+          Save
+        </button>
+      </form>
+      <p className="super-note">
+        A new name on receipts applies to jobs made from now on. Receipts already issued keep the name they
+        were issued under.
+      </p>
+
+      <h3>People</h3>
+      <p>
+        {staff ? (
+          <>
+            {staff.country_gms.length
+              ? `Country GM: ${staff.country_gms.map((g) => g.name).join(", ")}`
+              : "No Country GM yet"}
+            <span className="super-dim">
+              {" "}
+              · {staff.dispatchers} dispatch staff · {staff.technicians} technicians
+            </span>
+          </>
+        ) : (
+          <span className="super-dim">Loading…</span>
+        )}
+      </p>
+      {gm ? (
+        <form className="super-form" onSubmit={addGm}>
+          {[
+            ["firstName", "First name", "text"],
+            ["lastName", "Last name", "text"],
+            ["email", "Email", "email"],
+            ["phone", "Phone", "tel"],
+            ["password", "Password", "password"],
+          ].map(([key, label, type]) => (
+            <label key={key}>
+              {label}
+              <input
+                type={type}
+                value={gm[key] || ""}
+                onChange={(e) => setGm({ ...gm, [key]: e.target.value })}
+                required
+                minLength={key === "password" ? 8 : undefined}
+              />
+            </label>
+          ))}
+          <button type="submit" className="super-button" disabled={addingGm}>
+            Add Country GM
+          </button>
+          <button type="button" className="super-link" onClick={() => setGm(null)}>
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <button type="button" className="super-link" onClick={() => setGm({})}>
+          Add a Country GM for {country.brandName}
+        </button>
+      )}
+    </section>
+  );
+}
+
+const EMPTY_COUNTRY = {
+  code: "",
+  brandName: "",
+  legalName: "",
+  timezone: "",
+  callingCode: "",
+  nationalMin: "",
+  nationalMax: "",
+  currency: "",
+  lat: "",
+  lng: "",
+};
+
+function NewCountry({ onDone }) {
+  const [createCountry, { isLoading }] = useCreateCountryMutation();
+  const [form, setForm] = useState(EMPTY_COUNTRY);
+  const [error, setError] = useState("");
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+    try {
+      await createCountry({
+        code: form.code,
+        brandName: form.brandName,
+        legalName: form.legalName,
+        timezone: form.timezone,
+        callingCode: form.callingCode,
+        nationalLength: { min: Number(form.nationalMin), max: Number(form.nationalMax) },
+        currency: form.currency,
+        mapCenter: { lat: Number(form.lat), lng: Number(form.lng) },
+      }).unwrap();
+      onDone();
+    } catch (err) {
+      setError(messageOf(err, "The country was not added. Check the details and try again."));
+    }
+  }
+
+  return (
+    <section className="super-card">
+      <h2>Add a country</h2>
+      <p className="super-note">
+        A new country is added closed and cash only. Draw and publish its zone, then open it.
+      </p>
+      {error && <p className="super-error">{error}</p>}
+      <form className="super-form" onSubmit={submit}>
+        <label>
+          Country code
+          <input value={form.code} onChange={set("code")} placeholder="EG" maxLength={2} required />
+        </label>
+        <label>
+          Brand name
+          <input value={form.brandName} onChange={set("brandName")} placeholder="Sanad Egypt" required />
+        </label>
+        <label>
+          Name on receipts
+          <input value={form.legalName} onChange={set("legalName")} required />
+        </label>
+        <label>
+          Time zone
+          <input value={form.timezone} onChange={set("timezone")} placeholder="Africa/Cairo" required />
+        </label>
+        <label>
+          Calling code
+          <input value={form.callingCode} onChange={set("callingCode")} placeholder="+20" required />
+        </label>
+        <label>
+          Digits in a local number, from
+          <input type="number" value={form.nationalMin} onChange={set("nationalMin")} min={4} max={15} required />
+        </label>
+        <label>
+          to
+          <input type="number" value={form.nationalMax} onChange={set("nationalMax")} min={4} max={15} required />
+        </label>
+        <label>
+          Currency
+          <input value={form.currency} onChange={set("currency")} placeholder="EGP" maxLength={3} required />
+        </label>
+        <label>
+          Map centre, latitude
+          <input type="number" step="any" value={form.lat} onChange={set("lat")} required />
+        </label>
+        <label>
+          longitude
+          <input type="number" step="any" value={form.lng} onChange={set("lng")} required />
+        </label>
+        <button type="submit" className="super-button" disabled={isLoading}>
+          Add country
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function SuperCountries() {
+  const { data: countries = [], isLoading, isError } = useGetCountriesQuery();
+  const { data: staff = [] } = useGetSuperStaffQuery();
+  const [adding, setAdding] = useState(false);
+  const staffOf = (code) => staff.find((s) => s.code === code);
+
+  return (
+    <div className="super-page">
+      <div className="super-title">
+        <div>
+          <h1>Countries</h1>
+          <p className="super-dim">Open or pause a country, choose what it offers, and name who runs it.</p>
+        </div>
+        <button type="button" className="super-button" onClick={() => setAdding((v) => !v)}>
+          {adding ? "Close" : "Add a country"}
+        </button>
+      </div>
+      {adding && <NewCountry onDone={() => setAdding(false)} />}
+      {isLoading && <p className="super-dim">Loading…</p>}
+      {isError && <p className="super-error">The countries could not be loaded. Try again.</p>}
+      {countries.map((country) => (
+        <CountryCard key={`${country.code}-${country.updatedAt}`} country={country} staff={staffOf(country.code)} />
+      ))}
+    </div>
+  );
+}
+
+export default SuperCountries;

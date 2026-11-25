@@ -7,6 +7,7 @@ import {
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { getJobDisplayId } from "../../utils/jobLabel.js";
 import "./Finance.css";
+import { curShort, currentMarket } from "../../utils/market";
 
 const PAGE_SIZE = 20;
 
@@ -21,7 +22,7 @@ function money(value) {
   if (value === null || value === undefined || value === "") return "-";
   const num = Number(value);
   if (!Number.isFinite(num)) return "-";
-  return `QR ${num.toFixed(2)}`;
+  return `${curShort()} ${num.toFixed(2)}`;
 }
 
 /**
@@ -46,13 +47,13 @@ function formatCompletedAt(job) {
     year: "numeric",
     month: "short",
     day: "numeric",
-    timeZone: "Asia/Qatar",
+    timeZone: currentMarket().timezone,
   });
   const time = date.toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
-    timeZone: "Asia/Qatar",
+    timeZone: currentMarket().timezone,
   });
   return `${day} - ${time}`;
 }

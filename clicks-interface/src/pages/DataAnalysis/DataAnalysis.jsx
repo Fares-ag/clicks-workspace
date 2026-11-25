@@ -45,6 +45,7 @@ import {
   ticketColumn,
 } from "./DataAnalysisCharts";
 import "./DataAnalysis.css";
+import { curCode } from "../../utils/market";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -82,7 +83,7 @@ function rangeFromPreset(preset) {
 }
 
 function money(value) {
-  return `QAR ${Number(value || 0).toLocaleString()}`;
+  return `${curCode()} ${Number(value || 0).toLocaleString()}`;
 }
 
 function maxCount(rows, key = "count") {

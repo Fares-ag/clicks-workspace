@@ -1,5 +1,6 @@
 import React from "react";
 import { getJobStatusLabel } from "../utils/jobStatusLabels";
+import { curShort, marketPlace } from "../utils/market";
 
 function TrendLine({ pct }) {
   if (pct == null || Number.isNaN(Number(pct))) return null;
@@ -112,7 +113,7 @@ function JobStatsStrip({
               ? "Today cards follow the selected dates. Live cards are open jobs in that range. Tap a card to list the same jobs."
               : scopedByFilters
                 ? "Counts match your search and filters. Tap a card to list the same jobs."
-                : "Today cards use Qatar time. Live cards are open jobs right now. Tap a card to list the same jobs."}
+                : `Today cards use ${marketPlace()} time. Live cards are open jobs right now. Tap a card to list the same jobs.`}
             {updatedAt ? (
               <span className="jobs-stats-updated">
                 {" "}
@@ -145,7 +146,7 @@ function JobStatsStrip({
 
       <div className="jobs-stats-section">
         <h3 className="jobs-stats-section-title">
-          {scopedByDate ? "In selected dates" : "Today (Qatar)"}
+          {scopedByDate ? "In selected dates" : `Today (${marketPlace()})`}
         </h3>
         <div className="jobs-stats-grid" role="group" aria-label="Today job counts">
           <StatChip
@@ -153,7 +154,7 @@ function JobStatsStrip({
             hint={
               scopedByDate
                 ? "Jobs created in the selected dates"
-                : "Opened today by created time (Qatar)"
+                : `Opened today by created time (${marketPlace()})`
             }
             value={fmt(createdOrScheduled)}
             active={activeFilter === "createdToday"}
@@ -165,7 +166,7 @@ function JobStatsStrip({
             hint={
               scopedByDate
                 ? "Jobs completed in the selected dates (completion time)"
-                : "Finished today by completion time (Qatar)"
+                : `Finished today by completion time (${marketPlace()})`
             }
             value={fmt(jobs.completedToday)}
             trend={scopedByDate ? null : trends.completedJobsPct}
@@ -178,7 +179,7 @@ function JobStatsStrip({
             hint={
               scopedByDate
                 ? "Jobs cancelled in the selected dates (cancel time)"
-                : "Cancelled today by cancel time (Qatar)"
+                : `Cancelled today by cancel time (${marketPlace()})`
             }
             value={fmt(cancelledToday)}
             active={activeFilter === "cancelledToday"}
@@ -202,7 +203,7 @@ function JobStatsStrip({
                   ? "From jobs completed in the selected dates"
                   : "From jobs completed today (completion time)"
               }
-              value={`QR ${revenueToday.toLocaleString()}`}
+              value={`${curShort()} ${revenueToday.toLocaleString()}`}
               trend={scopedByDate ? null : trends.earningsPct}
               active={activeFilter === "revenueToday"}
               onClick={() => toggle("revenueToday")}
