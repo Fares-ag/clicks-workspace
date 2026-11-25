@@ -94,7 +94,7 @@ function buildCreatePayload({
     payload.Frequency = String(recurring.frequency || 1);
     payload.Interval = recurring.interval === "year" ? "year" : "month";
     payload.StartDate = start;
-    payload.EndDate = recurring.endDate || ymdQatar(new Date(Date.now() + 10 * 365.25 * 24 * 3600 * 1000));
+    payload.EndDate = recurringEndDate(start, recurring.endDate);
     payload.AllowedFailedAttempts = String(recurring.allowedFailedAttempts || 3);
   }
   return payload;
@@ -108,6 +108,29 @@ async function readJson(response) {
   } catch {
     return { errorMessage: text };
   }
+}
+
+/**
+ * The last day of a SkipCash recurring plan, as YYYY-MM-DD.
+ *
+ * SkipCash refuses a plan whose end date is more than 10 years after its
+ * start (seen on production 25 Nov 2026: "end date should not be more than
+ * 10 years of start date" for start + 120 months, which is 3652 days with
+ * the leap days). Any requested end date is held to at most nine years after
+ * the start, and a missing one is nine years.
+ */
+const MAX_RECURRING_YEARS = 9;
+
+function recurringEndDate(startYmd, requestedYmd) {
+  const start = new Date(`${startYmd}T00:00:00Z`);
+  const limit = new Date(start.getTime());
+  limit.setUTCFullYear(limit.getUTCFullYear() + MAX_RECURRING_YEARS);
+  const limitYmd = limit.toISOString().slice(0, 10);
+  const asked = /^\d{4}-\d{2}-\d{2}$/.test(String(requestedYmd || ""))
+    ? String(requestedYmd)
+    : "";
+  if (!asked || asked > limitYmd) return limitYmd;
+  return asked;
 }
 
 function assertSkipcashResult(json, fallback) {
@@ -398,4 +421,5 @@ module.exports = {
   refundPayment,
   cancelRecurringSubscription,
   recurringSubscriptionIdOf,
+  recurringEndDate,
 };

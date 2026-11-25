@@ -408,7 +408,12 @@ async function checkout(req, res) {
                 frequency: 1,
                 interval,
                 startDate: ymdQatar(),
-                endDate: ymdQatar(addMonths(new Date(), 120)),
+                // SkipCash refuses an end date more than 10 years after the
+                // start ("end date should not be more than 10 years"), and
+                // 120 calendar months counts as more once leap days are in
+                // it. Nine years keeps clear of their limit; the customer can
+                // buy again after that.
+                endDate: ymdQatar(addMonths(new Date(), 108)),
                 allowedFailedAttempts: 3,
               }
             : null,

@@ -74,6 +74,21 @@ describe("Package auto-renew via SkipCash recurring", () => {
     expect(body.StartDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(body.EndDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(body.WebhookUrl).toContain("/api/webhooks/skipcash");
+    // SkipCash refuses an end date more than 10 years after the start
+    // (production, 25 Nov 2026). Counted in days, as a strict reader would.
+    const days =
+      (Date.parse(`${body.EndDate}T00:00:00Z`) - Date.parse(`${body.StartDate}T00:00:00Z`)) / 86400000;
+    expect(days).toBeGreaterThan(365);
+    expect(days).toBeLessThan(3650);
+  });
+
+  test("an end date asked for beyond nine years is held to nine", () => {
+    const { recurringEndDate } = require("../../clicks-shared/services/skipcashClient");
+    expect(recurringEndDate("2026-11-25", "2036-11-25")).toBe("2035-11-25");
+    expect(recurringEndDate("2026-11-25", "")).toBe("2035-11-25");
+    expect(recurringEndDate("2026-11-25", "2027-11-25")).toBe("2027-11-25");
+    // A leap day start stays a real date.
+    expect(recurringEndDate("2028-02-29", null)).toMatch(/^2037-03-01$|^2037-02-28$/);
   });
 
   test("the first paid webhook stores the recurring id and activates", async () => {
