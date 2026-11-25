@@ -462,6 +462,7 @@ const {
   currentCountryCode,
 } = require("../../clicks-shared/utils/countryContext");
 const { resolveCover } = require("../../clicks-shared/services/membershipEntitlement");
+const { migrateCountryUniqueIndexes } = require("../../scripts/migrate-country-unique-indexes");
 const { clearPayloadCache } = require("../../clicks-shared/utils/payloadCache");
 const { clearCountCache } = require("../../clicks-shared/utils/cachedCount");
 const { invalidateTechnicianRoster } = require("../../clicks-shared/utils/adminLookups");
@@ -1063,5 +1064,43 @@ describe("Phase 2: the scope itself", () => {
     expect(currentCountryCode()).toBeNull();
     finish();
     expect(await seen).toBe("EG");
+  });
+});
+
+describe("Phase 2: per-market unique indexes (report only)", () => {
+  test("refuses while any row has no country, then builds the new index before dropping the old", async () => {
+    const db = mongoose.connection.db;
+    await SubscriptionPlan.syncIndexes();
+    const plans = db.collection("subscriptionplans");
+    await plans.insertOne({ code: "plus", name_en: "Plus" });
+
+    const report = await migrateCountryUniqueIndexes(db);
+    const plan = (r) => r.collections.find((c) => c.collection === "subscriptionplans");
+    expect(report.applied).toBe(false);
+    expect(report.refused).toBe(true);
+    expect(plan(report)).toMatchObject({ withoutCountry: 1, newIndex: null });
+    expect(plan(report).oldIndex).toBeTruthy();
+
+    // --apply is refused too, and changes nothing.
+    const refused = await migrateCountryUniqueIndexes(db, { apply: true });
+    expect(refused).toMatchObject({ applied: false, refused: true });
+    expect((await plans.indexes()).some((i) => i.key.countryCode === 1 && i.key.code === 1)).toBe(false);
+
+    await backfillCountryQa(db, { apply: true });
+    const applied = await migrateCountryUniqueIndexes(db, { apply: true });
+    expect(applied).toMatchObject({ applied: true, refused: false });
+    const indexes = await plans.indexes();
+    expect(indexes.some((i) => i.unique && i.key.countryCode === 1 && i.key.code === 1)).toBe(true);
+    expect(indexes.some((i) => i.unique && Object.keys(i.key).length === 1 && i.key.code === 1)).toBe(false);
+    // Egypt may now sell a plan with the same code; Qatar still cannot have two.
+    await plans.insertOne({ code: "plus", name_en: "Plus", countryCode: "EG" });
+    await expect(plans.insertOne({ code: "plus", name_en: "Again", countryCode: "QA" })).rejects.toMatchObject({
+      code: 11000,
+    });
+    // Safe to run twice.
+    expect((await migrateCountryUniqueIndexes(db, { apply: true })).applied).toBe(true);
+    // Put the schema's own index back for the tests that follow.
+    await plans.deleteMany({});
+    await SubscriptionPlan.syncIndexes();
   });
 });
