@@ -15,6 +15,7 @@ import 'core/helper/maps_api_key.dart';
 import 'core/monitoring/sentry_config.dart';
 import 'core/notifications/job_notification_service.dart';
 import 'core/routing/routes.dart';
+import 'core/config/tech_market.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +42,8 @@ Future<void> _bootstrap() async {
   );
 
   await CacheHelper.init();
+  // The market remembered from the last sign-in (Qatar when none).
+  TechMarket.restore();
   await DeviceCapability.ensureLoaded();
   DioHelper.init();
   DioHelper.onUnauthorized = () {

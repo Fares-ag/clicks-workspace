@@ -6,6 +6,7 @@ import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/config/tech_market.dart';
 
 /// Read-only invoice for a completed / paid job.
 class InvoiceScreen extends StatefulWidget {
@@ -68,9 +69,9 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
   }
 
   String _formatAmount(dynamic raw) {
-    if (raw is num) return '${raw.toStringAsFixed(2)} QAR';
+    if (raw is num) return '${raw.toStringAsFixed(2)} ${TechMarket.currency}';
     final parsed = double.tryParse(raw?.toString() ?? '');
-    if (parsed != null) return '${parsed.toStringAsFixed(2)} QAR';
+    if (parsed != null) return '${parsed.toStringAsFixed(2)} ${TechMarket.currency}';
     return '—';
   }
 
@@ -191,7 +192,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   ),
                   SizedBox(width: 12.w),
                   Text(
-                    '$lineTotal QAR',
+                    '$lineTotal ${TechMarket.currency}',
                     style: _text(13, SanadColors.ink, weight: FontWeight.w600),
                   ),
                 ],

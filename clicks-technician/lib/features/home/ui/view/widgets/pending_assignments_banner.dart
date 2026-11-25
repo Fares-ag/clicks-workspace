@@ -7,6 +7,7 @@ import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.d
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../core/config/tech_market.dart';
 
 /// Compact "N job(s) waiting for accept" banner shown on Home when dispatch
 /// assigns more jobs while the technician is busy on another one.
@@ -229,7 +230,7 @@ class _PendingJobRow extends StatelessWidget {
                     ),
                     if (price != null)
                       Text(
-                        'QAR ${price.toStringAsFixed(0)}',
+                        '${TechMarket.currency} ${price.toStringAsFixed(0)}',
                         style: _text(14, FontWeight.w700, SanadColors.ink),
                       ),
                   ],

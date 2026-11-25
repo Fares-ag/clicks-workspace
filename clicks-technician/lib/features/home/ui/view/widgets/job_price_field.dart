@@ -2,6 +2,7 @@ import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../core/config/tech_market.dart';
 
 /// The job price on the Active Job sheet; editable from Arrived until paid.
 ///
@@ -133,7 +134,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
     }
     if (parsed > PriceInput.max) {
       widget.onNotice(
-        'Price cannot be more than QAR ${PriceInput.format(PriceInput.max)}',
+        'Price cannot be more than ${TechMarket.currency} ${PriceInput.format(PriceInput.max)}',
         isError: true,
       );
       _focus.requestFocus();
@@ -144,7 +145,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
       _ctrl.text = text;
       _synced = text;
       _focus.unfocus();
-      if (asked) widget.onNotice('Price is already QAR $text', isError: false);
+      if (asked) widget.onNotice('Price is already ${TechMarket.currency} $text', isError: false);
       return true;
     }
     setState(() => _saving = true);
@@ -159,7 +160,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
     _ctrl.text = text;
     _synced = text;
     _focus.unfocus();
-    widget.onNotice('Price updated to QAR $text', isError: false);
+    widget.onNotice('Price updated to ${TechMarket.currency} $text', isError: false);
     return true;
   }
 
@@ -202,7 +203,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
                   onSubmitted: (_) => _save(asked: true),
                   style: boxStyle,
                   decoration: InputDecoration(
-                    prefixText: 'QAR ',
+                    prefixText: '${TechMarket.currency} ',
                     prefixStyle: boxStyle.copyWith(color: SanadColors.red),
                     isDense: true,
                     contentPadding:
@@ -253,7 +254,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
             ],
           )
         else if (price != null)
-          Text('QAR ${PriceInput.format(price)}', style: priceStyle),
+          Text('${TechMarket.currency} ${PriceInput.format(price)}', style: priceStyle),
         if (widget.canEdit) ...[
           SizedBox(height: 6.h),
           Text(

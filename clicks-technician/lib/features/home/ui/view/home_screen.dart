@@ -16,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/config/tech_market.dart';
 
 /// Home tab — Figma full-bleed idle + active job map UI.
 /// Incoming Job modal is hosted globally in [MainShell].
@@ -71,9 +72,9 @@ class _IdleHeroHome extends StatelessWidget {
 
   String _balanceLabel() {
     final v = cubit.balanceQar;
-    if (v == null) return 'QAR —';
+    if (v == null) return '${TechMarket.currency} —';
     final formatted = NumberFormat('#,##0.00').format(v);
-    return 'QAR $formatted';
+    return '${TechMarket.currency} $formatted';
   }
 
   Future<void> _onSlideComplete(BuildContext context) async {

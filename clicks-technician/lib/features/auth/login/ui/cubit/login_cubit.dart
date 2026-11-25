@@ -7,6 +7,7 @@ import '../../../../../core/helper/account_errors.dart';
 import '../../../../../core/helper/cache_helper.dart';
 import '../../../../../core/helper/phone_input.dart';
 import '../../../../../core/sos_services/technician_socket_service.dart';
+import '../../../../../core/config/tech_market.dart';
 
 part 'login_state.dart';
 
@@ -36,6 +37,8 @@ class LoginCubit extends Cubit<LoginState> {
       if (response.statusCode == 200) {
         final data = response.data as Map;
         final token = data['token']?.toString();
+        // The market this technician works in (currency, map centre).
+        await TechMarket.apply(data['market']);
         final technician = (data['technician'] as Map?) ?? {};
 
         if (token != null && token.isNotEmpty) {

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/config/tech_market.dart';
 
 /// Read-only Activity Details — Figma-style sections + Continue / View Receipt.
 class ActivityDetailsScreen extends StatefulWidget {
@@ -130,10 +131,10 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
   }
 
   String _fmtMoney(dynamic raw) {
-    if (raw is num) return 'QR ${raw.toStringAsFixed(0)}';
+    if (raw is num) return '${TechMarket.currencyShort} ${raw.toStringAsFixed(0)}';
     final n = double.tryParse(raw?.toString() ?? '');
-    if (n != null) return 'QR ${n.toStringAsFixed(0)}';
-    return 'QR —';
+    if (n != null) return '${TechMarket.currencyShort} ${n.toStringAsFixed(0)}';
+    return '${TechMarket.currencyShort} —';
   }
 
   String _repairName(Map<String, dynamic> r) {

@@ -8,6 +8,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../../core/config/tech_market.dart';
 
 /// Incoming Job overlay, shown globally over any tab.
 class IncomingJobModal extends StatelessWidget {
@@ -124,7 +125,7 @@ class IncomingJobModal extends StatelessWidget {
                       '',
                       last: true,
                       valueWidget: SanadPill(
-                        'QAR ${price.toStringAsFixed(0)}',
+                        '${TechMarket.currency} ${price.toStringAsFixed(0)}',
                         tone: SanadTone.green,
                       ),
                     ),

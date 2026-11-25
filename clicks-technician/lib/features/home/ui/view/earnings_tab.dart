@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/config/tech_market.dart';
 
 /// Figma Earnings — welcome header, total card, mini stats, chart, performance.
 class EarningsTab extends StatefulWidget {
@@ -489,7 +490,7 @@ class _WeeklyEarningChart extends StatelessWidget {
           ),
           SizedBox(height: 2.h),
           Text(
-            'Total earning in this week : ${NumberFormat('#,##0').format(weekTotal.round())} QAR',
+            'Total earning in this week : ${NumberFormat('#,##0').format(weekTotal.round())} ${TechMarket.currency}',
             style: _text(12, SanadColors.muted),
           ),
           SizedBox(height: 14.h),

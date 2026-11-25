@@ -14,6 +14,7 @@ import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import '../../../../../core/config/tech_market.dart';
 
 /// Uber-style live map for Active Job — tech + customer markers, route, fit bounds.
 class LiveJobMap extends StatefulWidget {
@@ -44,7 +45,10 @@ class LiveJobMap extends StatefulWidget {
 }
 
 class _LiveJobMapState extends State<LiveJobMap> {
-  static const _qatarCenter = LatLng(25.276987, 51.520008);
+  /// Where the map opens before the phone or the job gives a place: the
+  /// centre of the technician's own market (Doha for Qatar, as before).
+  static LatLng get _marketCenter =>
+      LatLng(TechMarket.mapLat, TechMarket.mapLng);
   static final Map<String, LatLng> _geocodeCache = {};
 
   /// Minimum wall-clock spacing between billed Directions calls while driving.
@@ -515,7 +519,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
       );
     }
 
-    final initial = _techPos ?? _destination ?? _qatarCenter;
+    final initial = _techPos ?? _destination ?? _marketCenter;
     final bottomPad = widget.bottomPadding;
 
     return Stack(

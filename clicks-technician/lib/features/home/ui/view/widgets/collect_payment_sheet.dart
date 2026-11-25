@@ -2,6 +2,7 @@ import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../../../core/config/tech_market.dart';
 
 /// Ways a technician can record a payment, in the order they are listed.
 const List<(String, String)> technicianPaymentMethods = [
@@ -124,7 +125,7 @@ class CollectPaymentSheet extends StatelessWidget {
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        '${amount.toStringAsFixed(2)} QAR',
+                        '${amount.toStringAsFixed(2)} ${TechMarket.currency}',
                         style: _text(32, FontWeight.w800, SanadColors.red)
                             .copyWith(height: 1.15, letterSpacing: -0.3),
                       ),
@@ -259,7 +260,7 @@ Future<bool> confirmPaymentDialog(
           children: [
             if (amount != null)
               Text(
-                'QAR ${amount.toStringAsFixed(2)}',
+                '${TechMarket.currency} ${amount.toStringAsFixed(2)}',
                 style: _text(32, FontWeight.w800, SanadColors.red)
                     .copyWith(height: 1.15, letterSpacing: -0.3),
               ),
@@ -279,7 +280,7 @@ Future<bool> confirmPaymentDialog(
                   border: Border.all(color: SanadColors.redLine),
                 ),
                 child: Text(
-                  'The price is QAR 0. If the customer is paying, go back '
+                  'The price is ${TechMarket.currency} 0. If the customer is paying, go back '
                   'and set the price first.',
                   style: _text(13, FontWeight.w500, SanadColors.danger),
                 ),
@@ -319,7 +320,7 @@ Future<bool> confirmPaymentDialog(
             padding: EdgeInsets.symmetric(horizontal: 18.w),
           ),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(isZero ? 'Confirm QAR 0' : 'Confirm'),
+          child: Text(isZero ? 'Confirm ${TechMarket.currency} 0' : 'Confirm'),
         ),
       ],
     ),
