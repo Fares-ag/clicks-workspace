@@ -214,14 +214,6 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
                       for (final line in benefits)
                         MembershipBenefitRow(label: line),
                     ],
-                    SizedBox(height: 8.h),
-                    Text(
-                      'membership.skipcash_note'.tr(),
-                      style: TextStyles.font14RegularGrey.copyWith(
-                        color: const Color(0xFF667085),
-                        height: 1.4,
-                      ),
-                    ),
                   ],
                 ),
               ),

@@ -42,6 +42,7 @@ import 'package:clicks_user/features/membership/membership_hub_screen.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:clicks_user/features/membership/membership_plans_screen.dart';
 import 'package:clicks_user/features/membership/membership_review_screen.dart';
+import 'package:clicks_user/features/home/skipcash_checkout_screen.dart';
 import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
 import 'package:clicks_user/features/activity/widgets/contact_support_sheet.dart';
 import 'package:clicks_user/features/notifications/cubit/notifications_cubit.dart';
@@ -502,6 +503,23 @@ final List<ShotScreen> screens = [
       await tester.tap(find.text(_ar ? 'الصيانة' : 'Maintenance'));
       await tester.pump(const Duration(milliseconds: 300));
     },
+  ),
+  // The card page the customer lands on after "Pay with SkipCash": our summary
+  // at the top, SkipCash's own page below (not drawn here: it is theirs).
+  ShotScreen(
+    'skipcash_checkout',
+    (_) => SkipcashCheckoutScreen(
+      args: SkipcashCheckoutArgs(
+        jobId: '',
+        payUrl: 'https://sandbox.skipcash.app/pay',
+        returnUrl: '',
+        checkPaid: () async => false,
+        summaryTitle: _ar ? 'الباقة: غسيل أسبوعي' : 'Package: Weekly Wash',
+        summarySubtitle: _ar ? 'ستدفع بالبطاقة عبر SkipCash.' : 'You pay by card through SkipCash.',
+        summaryAmount: _ar ? 'ر.ق ٢٤٩' : 'QAR 249',
+      ),
+    ),
+    pushed: true,
   ),
   // The step before payment: what is charged, how often, how to stop it.
   ShotScreen(
