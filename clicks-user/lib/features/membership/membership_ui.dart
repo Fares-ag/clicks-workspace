@@ -47,6 +47,31 @@ String packageLengthLabel(String interval, {int? months}) {
   );
 }
 
+/// "Every month", "Every year", "Every 3 months": how often a package that
+/// renews by itself charges the card (once per package length).
+String renewsEveryLabel(String interval, {int? months}) {
+  final length = packageMonths(interval, months);
+  if (length == 12) return 'membership.renews_every_year'.tr();
+  if (length == 1) return 'membership.renews_every_month'.tr();
+  return _monthsKey('membership.renews_every_months', length).tr(
+    namedArgs: {'months': '$length'},
+  );
+}
+
+/// "QAR 150 is charged to your card every month until you cancel."
+String autoRenewChargeLine(num price, String interval, {int? months}) {
+  final length = packageMonths(interval, months);
+  if (length == 12) {
+    return 'membership.auto_renew_body_year'.tr(namedArgs: {'price': '$price'});
+  }
+  if (length == 1) {
+    return 'membership.auto_renew_body_month'.tr(namedArgs: {'price': '$price'});
+  }
+  return _monthsKey('membership.auto_renew_body_months', length).tr(
+    namedArgs: {'price': '$price', 'months': '$length'},
+  );
+}
+
 /// The kind of package, as the customer calls it: "Car wash", "Maintenance".
 /// The tag on an active package showed the plan's internal code instead.
 String packageKindLabel(String category) {
@@ -349,6 +374,73 @@ class MembershipSkipcashBanner extends StatelessWidget {
                 color: const Color(0xFF344054),
                 height: 1.4,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown before the customer pays for a package that renews by itself: what
+/// is charged, how often, and how to stop it. A charge that repeats must be
+/// said in plain words next to the Pay button, not left to small print.
+class MembershipAutoRenewNotice extends StatelessWidget {
+  const MembershipAutoRenewNotice({
+    super.key,
+    required this.price,
+    required this.interval,
+    this.months,
+  });
+
+  final num price;
+  final String interval;
+  final int? months;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 12.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF2F4F7),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: const Color(0xFFD0D5DD)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.autorenew, size: 20.sp, color: const Color(0xFF344054)),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'membership.auto_renew_title'.tr(),
+                  style: TextStyles.font14RegularGrey.copyWith(
+                    color: const Color(0xFF101828),
+                    fontWeight: FontWeight.w700,
+                    height: 1.4,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  autoRenewChargeLine(price, interval, months: months),
+                  style: TextStyles.font14RegularGrey.copyWith(
+                    color: const Color(0xFF344054),
+                    height: 1.4,
+                  ),
+                ),
+                SizedBox(height: 6.h),
+                Text(
+                  'membership.auto_renew_cancel_how'.tr(),
+                  style: TextStyles.font14RegularGrey.copyWith(
+                    color: const Color(0xFF475467),
+                    height: 1.4,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

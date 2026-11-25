@@ -41,6 +41,7 @@ import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/membership/membership_hub_screen.dart';
 import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:clicks_user/features/membership/membership_plans_screen.dart';
+import 'package:clicks_user/features/membership/membership_review_screen.dart';
 import 'package:clicks_user/features/my_cars/my_cars_screen.dart';
 import 'package:clicks_user/features/activity/widgets/contact_support_sheet.dart';
 import 'package:clicks_user/features/notifications/cubit/notifications_cubit.dart';
@@ -133,12 +134,25 @@ JobDto _job(String status, {Map<String, dynamic>? fee}) => JobDto.fromJson({
 class _SeededActivityCubit extends ActivityCubit {
   _SeededActivityCubit() : super(ActivityRepository()) {
     emit(
-      ActivitySuccess([
-        _job('en_route'),
-        _job('in_progress'),
-        _job('completed'),
-        _job('cancelled'),
-      ]),
+      ActivitySuccess(
+        [
+          _job('en_route'),
+          _job('in_progress'),
+          _job('completed'),
+          _job('cancelled'),
+        ],
+        // A booking still waiting for a technician: listed first.
+        pendingBookings: [
+          {
+            'id': 'booking1',
+            'status': 'pending',
+            'service_type': 'Car Wash - Full',
+            'scheduled_for': DateTime(2026, 11, 26, 16, 30).toUtc().toIso8601String(),
+            'vehicle': {'id': 'car1', 'make': 'Audi', 'model': 'A6', 'plate': '129874'},
+            'location': {'address': _ar ? 'اللؤلؤة، الدوحة' : 'The Pearl, Doha'},
+          },
+        ],
+      ),
     );
   }
 
@@ -351,6 +365,8 @@ MembershipState _packagesState() {
   return MembershipState(
     enabled: true,
     skipcashEnabled: true,
+    // Packages bought by card renew by themselves.
+    autoRenew: true,
     categories: const [
       MembershipCategory(code: 'wash', nameEn: 'Car wash', nameAr: 'غسيل السيارة'),
       MembershipCategory(code: 'maintenance', nameEn: 'Maintenance', nameAr: 'الصيانة'),
@@ -392,6 +408,7 @@ MembershipState _packagesState() {
         endDate: nextMonth.toIso8601String(),
         vehicleName: 'Audi A6',
         vehiclePlate: '129874',
+        autoRenew: true,
       ),
       CustomerMembership(
         id: 'sub2',
@@ -418,6 +435,7 @@ MembershipState _packagesState() {
         endDate: nextMonth.toIso8601String(),
         vehicleName: 'Audi A6',
         vehiclePlate: '129874',
+        cancelAtPeriodEnd: true,
       ),
     ],
   );
@@ -483,6 +501,33 @@ final List<ShotScreen> screens = [
       await _seedPackages(tester, MembershipPlansScreen);
       await tester.tap(find.text(_ar ? 'الصيانة' : 'Maintenance'));
       await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // The step before payment: what is charged, how often, how to stop it.
+  ShotScreen(
+    'packages_review',
+    (_) => const MembershipReviewScreen(
+      args: MembershipReviewArgs(
+        planId: 'aaaaaaaaaaaaaaaaaaaaaaa1',
+        interval: 'month',
+      ),
+    ),
+    pushed: true,
+    after: (tester) async {
+      await _seedPackages(tester, MembershipReviewScreen);
+      await _seedCars(tester, MembershipReviewScreen);
+      await tester.pump(const Duration(milliseconds: 300));
+    },
+  ),
+  // Cancelling a package that renews: the dialog names the last day.
+  ShotScreen(
+    'packages_cancel',
+    (_) => const MembershipHubScreen(),
+    pushed: true,
+    after: (tester) async {
+      await _seedPackages(tester, MembershipHubScreen);
+      await tester.tap(find.text(_ar ? 'إلغاء الباقة' : 'Cancel package').first);
+      await tester.pump(const Duration(milliseconds: 400));
     },
   ),
   ShotScreen(

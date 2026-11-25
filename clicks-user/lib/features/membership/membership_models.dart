@@ -369,6 +369,11 @@ class CustomerMembership {
   /// Cancelled by the customer: stays active until [endDate], then ends.
   final bool cancelAtPeriodEnd;
 
+  /// The card is charged again when this period ends, and the package runs
+  /// on. False for a package with no card plan behind it (given by staff,
+  /// bought before renewal existed) and once renewal has been stopped.
+  final bool autoRenew;
+
   const CustomerMembership({
     required this.id,
     required this.status,
@@ -390,7 +395,25 @@ class CustomerMembership {
     this.vehiclePlate,
     this.vehicleName = '',
     this.cancelAtPeriodEnd = false,
+    this.autoRenew = false,
   });
+
+  /// Whether the server says this package renews. A server that does not
+  /// say it in so many words (the one deployed on 25 Nov 2026) still sends
+  /// the card plan it opened at SkipCash: a plan that nobody has stopped
+  /// means the next charge will come.
+  static bool _renews(Map<String, dynamic> json) {
+    if (json['status']?.toString() != 'active') return false;
+    if (json['cancel_at_period_end'] == true) return false;
+    final said = json['auto_renew'];
+    if (said is bool) return said;
+    final card = json['skipcash'];
+    if (card is! Map) return false;
+    final plan = card['recurring_subscription_id']?.toString().trim() ?? '';
+    final stopped = card['recurring_cancelled_at'];
+    return plan.isNotEmpty &&
+        (stopped == null || stopped.toString().trim().isEmpty);
+  }
 
   factory CustomerMembership.fromJson(Map<String, dynamic> json) {
     final included = json['included'];
@@ -441,6 +464,7 @@ class CustomerMembership {
           (vehicle is Map ? vehicle['id']?.toString() : null),
       vehiclePlate: vehicle is Map ? vehicle['plate']?.toString() : null,
       cancelAtPeriodEnd: json['cancel_at_period_end'] == true,
+      autoRenew: _renews(json),
     );
   }
 

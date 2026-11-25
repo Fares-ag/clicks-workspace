@@ -11,6 +11,7 @@ class LaunchFlags {
     required this.customerMembership,
     required this.skipcash,
     required this.membershipCard,
+    this.membershipAutoRenew = false,
   });
 
   final bool customerMembership;
@@ -22,11 +23,34 @@ class LaunchFlags {
   /// card while jobs are paid to the technician.
   final bool membershipCard;
 
+  /// A package bought by card renews by itself: the card is charged again
+  /// each period until the customer cancels.
+  final bool membershipAutoRenew;
+
   static const LaunchFlags off = LaunchFlags(
     customerMembership: false,
     skipcash: false,
     membershipCard: false,
   );
+
+  factory LaunchFlags.fromJson(Map<String, dynamic> map) {
+    // A server from before the two were separate sends only `skipcash`.
+    final card = map['membershipCard'] is bool
+        ? map['membershipCard'] == true
+        : map['skipcash'] == true;
+    return LaunchFlags(
+      customerMembership: map['customerMembership'] == true,
+      skipcash: map['skipcash'] == true,
+      membershipCard: card,
+      // The server deployed on 25 Nov 2026 renews card packages but does not
+      // say so here yet. Until it does, a package sold by card is taken to
+      // renew: warning of a charge that never comes is the smaller mistake
+      // than staying silent about one that does.
+      membershipAutoRenew: map['membershipAutoRenew'] is bool
+          ? map['membershipAutoRenew'] == true
+          : card,
+    );
+  }
 }
 
 /// The packages on sale and the kinds they come in.
@@ -66,14 +90,8 @@ class MembershipApi {
         auth: false,
       );
       if (response.statusCode == 200 && response.data is Map) {
-        final map = Map<String, dynamic>.from(response.data as Map);
-        return LaunchFlags(
-          customerMembership: map['customerMembership'] == true,
-          skipcash: map['skipcash'] == true,
-          // A server from before the two were separate sends only `skipcash`.
-          membershipCard: map['membershipCard'] is bool
-              ? map['membershipCard'] == true
-              : map['skipcash'] == true,
+        return LaunchFlags.fromJson(
+          Map<String, dynamic>.from(response.data as Map),
         );
       }
     } catch (_) {}

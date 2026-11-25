@@ -14,6 +14,8 @@ import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/features/home/technician_tracking_screen.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
+import 'package:clicks_user/core/helper/service_labels.dart';
+import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -138,7 +140,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         .where((j) => _inRangeInclusive(j.dateTime, range))
                         .toList();
 
-            if (filteredJobs.isEmpty) {
+            // Bookings still waiting for a technician come first: they are
+            // what the customer is waiting on now.
+            final pending =
+                (range == null)
+                    ? state.pendingBookings
+                    : state.pendingBookings
+                        .where(
+                          (b) => _inRangeInclusive(_bookingTime(b), range),
+                        )
+                        .toList();
+
+            if (filteredJobs.isEmpty && pending.isEmpty) {
               return Center(
                 child: Text(
                   'activity.no_activity'.tr(),
@@ -147,8 +160,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
               );
             }
 
-            final items =
-                filteredJobs.map((j) {
+            final items = [
+              ...pending.map(pendingBookingCard),
+              ...filteredJobs.map((j) {
                   final vehicle = [
                     j.vehicleMake,
                     j.vehicleModel,
@@ -167,8 +181,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     vehicle: vehicle,
                     location: j.location,
                     imageAsset: AssetsManager.carExample2Image,
+                    awaitingTechnician: j.awaitingTechnician,
                   );
-                }).toList();
+              }),
+            ];
 
             return NotificationListener<ScrollNotification>(
               onNotification: (n) {
@@ -184,7 +200,19 @@ class _ActivityScreenState extends State<ActivityScreen> {
               },
               child: JobsExactScreenFromApi(
                 items: items,
-                jobs: filteredJobs,
+                // One entry per row, in the same order: a booking row has no
+                // job, a job row has no booking.
+                jobs: [
+                  ...List<JobDto?>.filled(pending.length, null),
+                  ...filteredJobs,
+                ],
+                bookings: [
+                  ...pending,
+                  ...List<Map<String, dynamic>?>.filled(
+                    filteredJobs.length,
+                    null,
+                  ),
+                ],
                 loadingMore: state is ActivitySuccess && state.loadingMore,
                 hasMore: state is ActivitySuccess && state.hasMore,
               ),
@@ -200,13 +228,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
 class JobsExactScreenFromApi extends StatefulWidget {
   final List<JobCardData> items;
-  final List<JobDto> jobs;
+  final List<JobDto?> jobs;
+
+  /// The booking behind each row that is not a job yet (null for job rows).
+  final List<Map<String, dynamic>?> bookings;
   final bool loadingMore;
   final bool hasMore;
   const JobsExactScreenFromApi({
     super.key,
     required this.items,
     required this.jobs,
+    this.bookings = const [],
     this.loadingMore = false,
     this.hasMore = false,
   });
@@ -232,16 +264,27 @@ class _JobsExactScreenFromApiState extends State<JobsExactScreenFromApi> {
           );
         }
         final data = widget.items[i];
-        final job = widget.jobs[i];
+        final job = i < widget.jobs.length ? widget.jobs[i] : null;
+        final booking = i < widget.bookings.length ? widget.bookings[i] : null;
         final isOngoing = data.status == JobStatus.ongoing;
 
         return _ExactJobCard(
           data: data,
-          buttonLabel: isOngoing
-              ? 'activity.continue_btn'.tr()
-              : 'activity.view_details'.tr(),
+          buttonLabel: booking != null
+              ? 'home.view_request'.tr()
+              : isOngoing
+                  ? 'activity.continue_btn'.tr()
+                  : 'activity.view_details'.tr(),
           onViewDetails: () {
-            if (isOngoing) {
+            if (booking != null) {
+              // The same waiting screen Home opens: view, change or cancel.
+              context.toNamed(
+                Routes.serviceWaiting,
+                arguments: ServiceWaitingArgs.fromBooking(booking),
+              );
+            } else if (job == null) {
+              return;
+            } else if (isOngoing) {
               _continueJob(context, job.id);
             } else {
               context.toNamed(Routes.activityDetails, arguments: job);
@@ -441,6 +484,10 @@ class JobCardData {
   final String location;
   final String imageAsset;
 
+  /// Nobody has been given this yet (a waiting booking, or a job without a
+  /// technician): the card says "Pending".
+  final bool awaitingTechnician;
+
   const JobCardData({
     required this.dateTime,
     required this.title,
@@ -452,7 +499,36 @@ class JobCardData {
     required this.vehicle,
     required this.location,
     required this.imageAsset,
+    this.awaitingTechnician = false,
   });
+}
+
+/// When a waiting booking is for: its appointment, else when it was made.
+DateTime _bookingTime(Map<String, dynamic> booking) =>
+    DateTime.tryParse(
+      (booking['scheduled_for'] ?? booking['createdAt'] ?? '').toString(),
+    )?.toLocal() ??
+    DateTime.now();
+
+/// The Activity card for a booking still waiting for a technician.
+JobCardData pendingBookingCard(Map<String, dynamic> booking) {
+  final place = booking['location'];
+  return JobCardData(
+    dateTime: _bookingTime(booking),
+    title: serviceTypeLabel(
+      booking['service_type']?.toString(),
+      fallbackLabel: booking['service_label']?.toString(),
+    ),
+    jobId: null,
+    priceQar: null,
+    status: JobStatus.ongoing,
+    paid: false,
+    technician: '',
+    vehicle: vehicleNameFromBooking(booking) ?? '',
+    location: place is Map ? (place['address']?.toString() ?? '') : '',
+    imageAsset: AssetsManager.carExample2Image,
+    awaitingTechnician: true,
+  );
 }
 
 // class JobsExactScreen extends StatefulWidget {
@@ -693,6 +769,10 @@ class _ExactJobCard extends StatelessWidget {
   }
 
   String _statusText(JobStatus s) {
+    // Nobody has it yet: "Pending" says more than "Ongoing".
+    if (data.awaitingTechnician && s == JobStatus.ongoing) {
+      return 'home.booking_pending'.tr();
+    }
     switch (s) {
       case JobStatus.ongoing:
         return 'activity_details.on_going'.tr();

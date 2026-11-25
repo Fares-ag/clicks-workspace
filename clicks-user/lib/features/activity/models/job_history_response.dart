@@ -17,14 +17,31 @@ JobStatus jobStatusFromApi(String v) {
 class JobsHistoryResponse {
   final List<JobDto> jobs;
   final bool hasMore;
-  JobsHistoryResponse({required this.jobs, this.hasMore = false});
+
+  /// Bookings still waiting for a technician: not jobs yet, so the job list
+  /// alone left them out of Activity. The server sends them with the first
+  /// page only; a server that does not know them sends nothing.
+  final List<Map<String, dynamic>> pendingBookings;
+
+  JobsHistoryResponse({
+    required this.jobs,
+    this.hasMore = false,
+    this.pendingBookings = const [],
+  });
 
   factory JobsHistoryResponse.fromJson(Map<String, dynamic> json) {
     final list = (json['jobs'] as List? ?? []);
+    final pending = json['pending_bookings'];
     return JobsHistoryResponse(
       jobs:
           list.map((e) => JobDto.fromJson(e as Map<String, dynamic>)).toList(),
       hasMore: json['has_more'] == true,
+      pendingBookings: pending is List
+          ? pending
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
+          : const [],
     );
   }
 }
@@ -72,6 +89,10 @@ class JobDto {
   /// The SOS inspection fee on this job, when it had one.
   final InspectionFee? inspectionFee;
 
+  /// The job exists but nobody has been given it yet: shown as "Pending",
+  /// not "Ongoing".
+  final bool awaitingTechnician;
+
   const JobDto({
     required this.id,
     this.jobReference,
@@ -102,6 +123,7 @@ class JobDto {
     this.rating,
     this.serviceDescription,
     this.inspectionFee,
+    this.awaitingTechnician = false,
     required this.rejectionReasons,
   });
 
@@ -210,6 +232,8 @@ class JobDto {
       rating: (json['rating'] is num) ? (json['rating'] as num).toInt() : null,
       serviceDescription: json['serviceDescription'] ?? json['issue'],
       inspectionFee: InspectionFee.fromJob(json),
+      awaitingTechnician: (json['job_status'] ?? '').toString() == 'pending' &&
+          (techId == null || techId.isEmpty),
       rejectionReasons:
           (json['rejection_reasons'] as List? ?? [])
               .map((e) => e.toString())

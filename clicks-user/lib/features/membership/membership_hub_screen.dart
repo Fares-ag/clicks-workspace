@@ -27,12 +27,29 @@ class _MembershipHubScreenState extends State<MembershipHubScreen> {
     context.read<MembershipCubit>().load();
   }
 
+  /// "25 Dec 2026": the day the paid period ends ('' when unknown).
+  String _endDay(CustomerMembership membership) {
+    final end = DateTime.tryParse(membership.endDate ?? '')?.toLocal();
+    if (end == null) return '';
+    return DateFormat.yMMMd(
+      Localizations.localeOf(context).languageCode,
+    ).format(end);
+  }
+
   Future<void> _cancel(CustomerMembership membership) async {
+    final endDay = _endDay(membership);
+    // A package that renews: what stops is the next charge. Said with the
+    // date, so the customer knows how long the package still runs.
+    final renewing = membership.autoRenew && endDay.isNotEmpty;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('membership.cancel_title'.tr()),
-        content: Text('membership.cancel_body'.tr()),
+        content: Text(
+          renewing
+              ? 'membership.cancel_body_auto'.tr(namedArgs: {'date': endDay})
+              : 'membership.cancel_body'.tr(),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -52,16 +69,13 @@ class _MembershipHubScreenState extends State<MembershipHubScreen> {
     try {
       await MembershipApi.cancel(membership.id);
       if (!mounted) return;
-      final end = membership.endDate;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'membership.cancel_scheduled'.tr(namedArgs: {
-              'date': end == null || end.isEmpty
-                  ? ''
-                  : DateFormat.yMMMd(context.locale.languageCode)
-                      .format(DateTime.tryParse(end)?.toLocal() ?? DateTime.now()),
-            }),
+            (renewing
+                    ? 'membership.cancel_scheduled_auto'
+                    : 'membership.cancel_scheduled')
+                .tr(namedArgs: {'date': endDay}),
           ),
         ),
       );
@@ -249,12 +263,17 @@ class _ActiveCard extends StatelessWidget {
           if ((membership.endDate ?? '').isNotEmpty) ...[
             SizedBox(height: 4.h),
             Text(
+              // Three cases: set to end, renews by itself (the card is
+              // charged that day), or simply valid until its last day.
               (membership.cancelAtPeriodEnd
-                      ? 'membership.ends_on'
-                      : 'membership.renews')
+                      ? 'membership.ends_no_renew'
+                      : membership.autoRenew
+                          ? 'membership.renews_auto_on'
+                          : 'membership.renews')
                   .tr(namedArgs: {
                 'date': _fmt(membership.endDate),
               }),
+              key: const Key('membership-period-line'),
               style: TextStyles.font14RegularGrey.copyWith(
                 color: const Color(0xFF667085),
               ),
@@ -349,7 +368,9 @@ class _AllowanceRow extends StatelessWidget {
             SizedBox(height: 6.h),
             Text(
               'membership.resets_on'.tr(namedArgs: {
-                'date': DateFormat.MMMEd(context.locale.languageCode).format(resets),
+                'date': DateFormat.MMMEd(
+                  Localizations.localeOf(context).languageCode,
+                ).format(resets),
               }),
               style: TextStyles.font14RegularGrey.copyWith(
                 fontSize: 12.sp,

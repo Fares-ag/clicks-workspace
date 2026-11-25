@@ -91,7 +91,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
         AppSnackBars.errorSnackBar('membership.pay_failed'.tr());
         return;
       }
-      final arabic = context.locale.languageCode == 'ar';
+      final arabic = Localizations.localeOf(context).languageCode == 'ar';
       final sku = plan.skuFor(widget.args.interval);
       final paid = await Navigator.of(context).push<bool>(
         AppPageRoute(
@@ -153,7 +153,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final arabic = context.locale.languageCode == 'ar';
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
     return Scaffold(
       backgroundColor: ColorsManager.canvas,
       appBar: ClicksAppHeader(
@@ -194,9 +194,21 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
                         ),
                         interval: widget.args.interval,
                         months: sku.durationMonths,
+                        autoRenew: state.autoRenew,
                         vehicleId: _vehicleId,
                         onVehicle: (id) => setState(() => _vehicleId = id),
                       ),
+                    // A charge that repeats is said here, in full, before
+                    // the customer taps Pay.
+                    if (plan != null && sku != null && state.autoRenew) ...[
+                      SizedBox(height: 12.h),
+                      MembershipAutoRenewNotice(
+                        key: const Key('membership-auto-renew-notice'),
+                        price: sku.priceQar,
+                        interval: widget.args.interval,
+                        months: sku.durationMonths,
+                      ),
+                    ],
                     if (benefits.isNotEmpty) ...[
                       SizedBox(height: 20.h),
                       for (final line in benefits)
@@ -241,6 +253,7 @@ class _SummaryCard extends StatelessWidget {
     required this.vehicleId,
     required this.onVehicle,
     this.months,
+    this.autoRenew = false,
   });
 
   final String planName;
@@ -249,6 +262,10 @@ class _SummaryCard extends StatelessWidget {
 
   /// The package's real length in months, for "Valid for".
   final int? months;
+
+  /// The package renews by itself: the last line reads "Renews: Every
+  /// month" in place of "Valid for: 1 month".
+  final bool autoRenew;
   final String? vehicleId;
   final ValueChanged<String?> onVehicle;
 
@@ -332,8 +349,12 @@ class _SummaryCard extends StatelessWidget {
           ),
           SizedBox(height: 8.h),
           _MetaLine(
-            label: 'membership.review_renews_label'.tr(),
-            value: packageLengthLabel(interval, months: months),
+            label: autoRenew
+                ? 'membership.review_renews_auto_label'.tr()
+                : 'membership.review_renews_label'.tr(),
+            value: autoRenew
+                ? renewsEveryLabel(interval, months: months)
+                : packageLengthLabel(interval, months: months),
           ),
           SizedBox(height: 8.h),
         ],
@@ -345,7 +366,10 @@ class _SummaryCard extends StatelessWidget {
     final make = car.vehicleMake?.makeName ?? '';
     final model = car.vehicleModel?.modelName ?? '';
     final plate = car.plateNumber ?? '';
-    return [make, model, plate].where((s) => s.isNotEmpty).join(' ');
+    // The plate's digits follow the app's language, as on "my packages".
+    return localDigits(
+      [make, model, plate].where((s) => s.isNotEmpty).join(' '),
+    );
   }
 }
 

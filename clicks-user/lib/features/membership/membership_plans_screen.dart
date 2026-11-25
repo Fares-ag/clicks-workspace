@@ -164,6 +164,7 @@ class _MembershipPlansScreenState extends State<MembershipPlansScreen> {
                             plan: plans[0],
                             interval: state.interval,
                             arabic: arabic,
+                            autoRenew: state.autoRenew,
                             inView: true,
                             onTap: () {},
                           ),
@@ -195,6 +196,7 @@ class _MembershipPlansScreenState extends State<MembershipPlansScreen> {
                                     plan: plans[i],
                                     interval: state.interval,
                                     arabic: arabic,
+                                    autoRenew: state.autoRenew,
                                     inView: i == index,
                                     onTap:
                                         () => _pages.animateToPage(
@@ -248,11 +250,15 @@ class _PackageCard extends StatelessWidget {
     required this.arabic,
     required this.inView,
     required this.onTap,
+    this.autoRenew = false,
   });
 
   final MembershipPlan plan;
   final String interval;
   final bool arabic;
+
+  /// Bought now, the package renews by itself: said under the price.
+  final bool autoRenew;
 
   /// The card the screen rests on: the chosen package.
   final bool inView;
@@ -340,6 +346,20 @@ class _PackageCard extends StatelessWidget {
                                 months: sku.durationMonths,
                               ),
                             ),
+                            if (autoRenew) ...[
+                              SizedBox(height: 2.h),
+                              Text(
+                                'membership.auto_renew_short'.tr(),
+                                key: ValueKey<String>(
+                                  'package-renews-${plan.id}',
+                                ),
+                                style: TextStyles.font14RegularGrey.copyWith(
+                                  fontSize: 12.sp,
+                                  color: const Color(0xFF475467),
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
                             if (description.isNotEmpty) ...[
                               SizedBox(height: 8.h),
                               Text(

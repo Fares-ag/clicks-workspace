@@ -16,18 +16,31 @@ class ActivityCubit extends Cubit<ActivityState> {
   bool _loadingMore = false;
   List<JobDto> _jobs = [];
 
+  // Only the first page carries them; later pages must not wipe them.
+  List<Map<String, dynamic>> _pendingBookings = [];
+
+  ActivitySuccess _success(List<JobDto> jobs, {bool loadingMore = false}) =>
+      ActivitySuccess(
+        jobs,
+        pendingBookings: _pendingBookings,
+        hasMore: _hasMore,
+        loadingMore: loadingMore,
+      );
+
   Future<void> loadHistory() async {
     if (isClosed) return;
     _page = 1;
     _hasMore = true;
     _loadingMore = false;
     _jobs = [];
+    _pendingBookings = [];
     emit(ActivityLoading());
     try {
       final res = await repo.getJobsHistory(page: 1);
       _jobs = res.jobs;
+      _pendingBookings = res.pendingBookings;
       _hasMore = res.hasMore;
-      if (!isClosed) emit(ActivitySuccess(_jobs, hasMore: _hasMore));
+      if (!isClosed) emit(_success(_jobs));
     } catch (e) {
       if (!isClosed) emit(ActivityFailure(messageForThrown(e)));
     }
@@ -45,8 +58,9 @@ class ActivityCubit extends Cubit<ActivityState> {
       if (isClosed) return;
       _page = 1;
       _jobs = res.jobs;
+      _pendingBookings = res.pendingBookings;
       _hasMore = res.hasMore;
-      emit(ActivitySuccess(_jobs, hasMore: _hasMore));
+      emit(_success(_jobs));
     } catch (_) {
       // Keep the list already shown.
     }
@@ -59,18 +73,18 @@ class ActivityCubit extends Cubit<ActivityState> {
     _loadingMore = true;
     final current = state;
     if (current is ActivitySuccess) {
-      emit(ActivitySuccess(current.jobs, hasMore: _hasMore, loadingMore: true));
+      emit(_success(current.jobs, loadingMore: true));
     }
     try {
       _page += 1;
       final res = await repo.getJobsHistory(page: _page);
       _jobs = [..._jobs, ...res.jobs];
       _hasMore = res.hasMore;
-      if (!isClosed) emit(ActivitySuccess(_jobs, hasMore: _hasMore));
+      if (!isClosed) emit(_success(_jobs));
     } catch (e) {
       _page -= 1;
       if (!isClosed && current is ActivitySuccess) {
-        emit(ActivitySuccess(current.jobs, hasMore: _hasMore));
+        emit(_success(current.jobs));
       }
     } finally {
       _loadingMore = false;

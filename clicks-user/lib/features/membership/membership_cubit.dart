@@ -19,6 +19,10 @@ class MembershipState {
   final bool previewCatalog;
   final bool skipcashEnabled;
 
+  /// A package bought now renews by itself (the card is charged again each
+  /// period until the customer cancels). The screens say so before payment.
+  final bool autoRenew;
+
   const MembershipState({
     this.loading = false,
     this.enabled = false,
@@ -29,6 +33,7 @@ class MembershipState {
     this.error,
     this.previewCatalog = false,
     this.skipcashEnabled = false,
+    this.autoRenew = false,
   });
 
   CustomerMembership? get active {
@@ -55,6 +60,7 @@ class MembershipState {
     String? error,
     bool? previewCatalog,
     bool? skipcashEnabled,
+    bool? autoRenew,
   }) {
     return MembershipState(
       loading: loading ?? this.loading,
@@ -66,6 +72,7 @@ class MembershipState {
       error: error,
       previewCatalog: previewCatalog ?? this.previewCatalog,
       skipcashEnabled: skipcashEnabled ?? this.skipcashEnabled,
+      autoRenew: autoRenew ?? this.autoRenew,
     );
   }
 }
@@ -123,6 +130,9 @@ class MembershipCubit extends Cubit<MembershipState> {
         mine: mine,
         previewCatalog: preview,
         skipcashEnabled: flags.membershipCard,
+        // The sample packages cannot be bought, so nothing renews.
+        autoRenew:
+            !preview && flags.membershipCard && flags.membershipAutoRenew,
       ));
     } catch (err) {
       if (generation != _generation) return;
