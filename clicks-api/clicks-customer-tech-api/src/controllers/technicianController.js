@@ -209,6 +209,10 @@ const login = async (req, res) => {
         applicationStatus: technician.applicationStatus,
       },
     });
+    // The market this technician was hired into: the app writes its currency
+    // beside amounts and opens its map there. There is nothing to choose.
+    const registry = require("../../../clicks-shared/services/countryRegistry");
+    const market = await registry.countryOf(technician);
     res.json({
       token,
       technician: {
@@ -220,7 +224,8 @@ const login = async (req, res) => {
         profilePicture: technician.profilePicture,
         applicationStatus: technician.applicationStatus,
         rejectionReason: technician.rejectionReason || null
-      }
+      },
+      market: registry.marketPayload(market),
     });
   } catch (err) {
     recordTechnicianActivity({

@@ -736,6 +736,13 @@ describe("Phase 2: a market's rows stay in the market", () => {
     const token = login.body.token;
     const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64").toString("utf8"));
     expect(claims.countryCode).toBe("EG");
+    // The app is told its market at sign-in: no picker, nothing to choose.
+    expect(login.body.market).toMatchObject({
+      code: "EG",
+      brand_name: "Sanad Egypt",
+      currency: "EGP",
+      map_center: { lat: 30.03, lng: 31.47 },
+    });
 
     const mine = await request(techApp).get(`/api/jobs/${egJob._id}`).set(bearer(token));
     expect(mine.status).toBe(200);
