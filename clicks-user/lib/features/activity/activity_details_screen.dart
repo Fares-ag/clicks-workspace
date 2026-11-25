@@ -62,7 +62,7 @@ class ActivityDetailsPage extends StatelessWidget {
 
   String _qarAmount(BuildContext context, num? value) {
     if (value == null) return 'activity.price_tbd'.tr();
-    return '${formatQarAmount(value)} ${'common.qar'.tr()}';
+    return '${formatQarAmount(value)} ${currencyLabel(job.currency)}';
   }
 
   // What the customer was charged (parts included), not the base price.

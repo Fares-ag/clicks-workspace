@@ -191,7 +191,7 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
               if (_total != null) ...[
                 SizedBox(height: 8.h),
                 Text(
-                  '${'common.qar'.tr()} ${formatQarAmount(_total!)}',
+                  '${jobCurrencyLabel(args.jobId)} ${formatQarAmount(_total!)}',
                   style: TextStyles.font16RegularBlack,
                 ),
               ],

@@ -175,6 +175,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     title: j.jobType,
                     jobId: _displayJobId(j),
                     priceQar: j.total ?? j.price,
+                    currency: j.currency,
                     status: j.status,
                     paid: _isPaid(j.paymentStatus),
                     technician: j.technicianName ?? '',
@@ -477,6 +478,9 @@ class JobCardData {
 
   /// What the customer was charged (parts included); may have decimals.
   final num? priceQar;
+
+  /// The job's own currency; null means the app's country's.
+  final String? currency;
   final JobStatus status;
   final bool paid;
   final String technician;
@@ -493,6 +497,7 @@ class JobCardData {
     required this.title,
     required this.jobId,
     required this.priceQar,
+    this.currency,
     required this.status,
     required this.paid,
     required this.technician,
@@ -622,7 +627,7 @@ class _ExactJobCard extends StatelessWidget {
     }
     if (data.priceQar == null) return 'activity.price_tbd'.tr();
     // Same format as the payment screens.
-    return '${formatQarAmount(data.priceQar!)} ${'common.qar'.tr()}';
+    return '${formatQarAmount(data.priceQar!)} ${currencyLabel(data.currency)}';
   }
 
   @override

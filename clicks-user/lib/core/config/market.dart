@@ -67,7 +67,10 @@ class Market {
 
   /// The currency as written in Arabic text. Known ones have their usual
   /// short form; any other is written as its code.
-  String get currencyArabic {
+  String get currencyArabic => arabicCurrency(currency);
+
+  /// [currency] as written in Arabic text.
+  static String arabicCurrency(String currency) {
     switch (currency) {
       case 'QAR':
         return 'ر.ق';

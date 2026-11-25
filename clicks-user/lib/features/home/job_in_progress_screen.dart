@@ -426,7 +426,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       if (_total != null) ...[
                         const SizedBox(height: 8),
                         Text(
-                          '${'common.qar'.tr()} ${formatQarAmount(_total!)}',
+                          '${jobCurrencyLabel(args.jobId)} ${formatQarAmount(_total!)}',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -468,7 +468,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                                   )
                                 : Text(
                                     _total != null
-                                        ? '${'home.pay_now'.tr()} · ${'common.qar'.tr()} ${formatQarAmount(_total!)}'
+                                        ? '${'home.pay_now'.tr()} · ${jobCurrencyLabel(args.jobId)} ${formatQarAmount(_total!)}'
                                         : 'home.pay_now'.tr(),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w800,

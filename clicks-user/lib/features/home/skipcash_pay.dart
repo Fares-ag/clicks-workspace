@@ -5,6 +5,7 @@ import 'package:clicks_user/features/payment_cards/saved_cards.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
+import 'job_price.dart';
 import 'skipcash_api.dart';
 import 'skipcash_checkout_screen.dart';
 
@@ -41,7 +42,7 @@ class SkipcashPay {
               summarySubtitle: choice.checkoutNote,
               // The amount SkipCash will charge, as priced by the server.
               summaryAmount: (session.amount ?? '').isNotEmpty
-                  ? '${'common.qar'.tr()} ${session.amount}'
+                  ? '${session.currency != null ? currencyLabel(session.currency) : jobCurrencyLabel(jobId)} ${session.amount}'
                   : null,
             ),
           ),

@@ -1,6 +1,7 @@
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/helper/booking_errors.dart';
+import 'job_price.dart';
 
 class SkipcashSession {
   final bool alreadyPaid;
@@ -94,6 +95,7 @@ class SkipcashApi {
         auth: true,
       );
       if (response.statusCode != 200 || response.data is! Map) return null;
+      noteJobCurrencyFor(jobId, (response.data as Map)['currency']);
       final total = (response.data as Map)['total'];
       if (total is num) return total;
       return num.tryParse(total?.toString() ?? '');

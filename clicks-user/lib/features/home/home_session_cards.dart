@@ -193,7 +193,10 @@ class UnpaidJobCard extends StatelessWidget {
       title: total == null
           ? 'home.unpaid_card_title'.tr()
           : 'home.unpaid_card_title_amount'.tr(
-              namedArgs: {'amount': '${'common.qar'.tr()} ${formatQarAmount(total)}'},
+              namedArgs: {
+                'amount':
+                    '${currencyLabel(jobCurrencyCode(job))} ${formatQarAmount(total)}',
+              },
             ),
       body: 'home.unpaid_card_body'.tr(),
       onTap: () async {
