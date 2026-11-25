@@ -1972,3 +1972,54 @@ describe("The rest of the data stays in its country", () => {
     expect(vehicle.countryCode).toBe("EG");
   });
 });
+
+describe("Amounts name the country's own currency", () => {
+  test("a job's total is in the job's currency; staff totals in their country's", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    await seedStaff({ _id: DISPATCHER_ID, role: "Job Dispatcher", countryCode: "QA" });
+    const { customer, qaJob, egJob } = await oneCustomerTwoJobs();
+    const asCustomer = bearer(customerToken(customer._id));
+
+    // The customer is told each job's price in that job's own currency.
+    const priced = async (code) =>
+      (
+        await request(techApp).get(`/api/jobs/customer/history?country=${code}`).set(asCustomer)
+      ).body.jobs.map((j) => [String(j._id), j.pricing.currency]);
+    expect(await priced("EG")).toEqual([[String(egJob._id), "EGP"]]);
+    expect(await priced("QA")).toEqual([[String(qaJob._id), "QAR"]]);
+    // So is the answer to "what is the total of this job".
+    const total = async (job) =>
+      (await request(techApp).get(`/api/jobs/${job._id}/total`).set(asCustomer)).body.currency;
+    expect([await total(egJob), await total(qaJob)]).toEqual(["EGP", "QAR"]);
+
+    // Staff: the day's revenue is named in their own country's currency.
+    clearPayloadCache();
+    const stats = async (headers) => (await request(adminApp).get("/api/jobs/stats").set(headers)).body;
+    expect((await stats(countryGm())).earnings.currency).toBe("EGP");
+    expect((await stats(dispatcher())).earnings.currency).toBe("QAR");
+    const dashboard = async (headers) =>
+      (await request(adminApp).get("/api/dashboard/summary").set(headers)).body;
+    const egypt = await dashboard(countryGm());
+    const qatar = await dashboard(dispatcher());
+    expect(JSON.stringify(egypt)).toContain('"currency":"EGP"');
+    expect(JSON.stringify(egypt)).not.toContain('"currency":"QAR"');
+    expect(JSON.stringify(qatar)).toContain('"currency":"QAR"');
+  });
+
+  test("the technician page's ready-written amounts: QR in Qatar, the code elsewhere", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    await seedStaff({ _id: DISPATCHER_ID, role: "Admin", countryCode: "QA" });
+    const egTech = await seedTechnician({ countryCode: "EG", email: "eg-money@test.local" });
+    const qaTech = await seedTechnician({ countryCode: "QA", email: "qa-money@test.local" });
+    const stats = async (tech, headers) =>
+      request(adminApp).get(`/api/technicians/${tech._id}/stats`).set(headers);
+    const egypt = await stats(egTech, countryGm());
+    const qatar = await stats(qaTech, bearer(adminToken("Admin", DISPATCHER_ID)));
+    expect([egypt.status, qatar.status]).toEqual([200, 200]);
+    expect(JSON.stringify(egypt.body)).toContain("EGP 0");
+    expect(JSON.stringify(egypt.body)).not.toContain("QR 0");
+    expect(JSON.stringify(qatar.body)).toContain("QR 0");
+  });
+});

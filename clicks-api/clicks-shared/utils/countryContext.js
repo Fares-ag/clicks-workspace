@@ -62,6 +62,23 @@ function currentTimezone(fallback) {
   return storage.getStore()?.country?.timezone || fallback;
 }
 
+/**
+ * The currency amounts are in: the market in force, else `fallback`.
+ * (For answers that name a currency beside a total of that market's jobs.)
+ */
+function currentCurrency(fallback) {
+  return storage.getStore()?.country?.currency || fallback;
+}
+
+/**
+ * The short form written in front of an amount. Qatar's screens have always
+ * read "QR 150"; every other market uses its currency code.
+ */
+function currentCurrencyShort() {
+  const currency = currentCurrency("QAR");
+  return currency === "QAR" ? "QR" : currency;
+}
+
 /** The Mongo filter for the market in force, or null when not scoped. */
 function currentCountryMatch() {
   const code = currentCountryCode();
@@ -143,6 +160,8 @@ module.exports = {
   runUnscoped,
   currentCountryCode,
   currentTimezone,
+  currentCurrency,
+  currentCurrencyShort,
   currentCountryMatch,
   cacheKeyScope,
   marketKey,

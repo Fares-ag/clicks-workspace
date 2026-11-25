@@ -966,7 +966,12 @@ const calculateTotal = async (req, res) => {
     if (!assertJobAccess(job, req.user)) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    res.json({ ...computeJobPricing(job, repairs), price_locked: Boolean(job.price_locked) });
+    res.json({
+      ...computeJobPricing(job, repairs),
+      // The job's own currency; riyals for jobs from before countries.
+      currency: job.currency || "QAR",
+      price_locked: Boolean(job.price_locked),
+    });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ error: "Calculate total failed", details: err.message });

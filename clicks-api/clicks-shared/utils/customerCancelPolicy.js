@@ -67,7 +67,7 @@ function customerCancelPolicy(job) {
     allowed: decision.allowed,
     code: decision.code,
     fee_amount: kind === "fee" ? configuredCancelFeeQar() : null,
-    currency: "QAR",
+    currency: job?.currency || "QAR",
   };
 }
 

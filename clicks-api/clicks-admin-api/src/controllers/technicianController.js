@@ -730,9 +730,9 @@ async function getTechnicianStats(req, res) {
         totalCompletedJobs: completedJobs,
         ongoingJobs: ongoingJobs,
         assignedVehicles: assignedVehicles,
-        totalCost: `QR ${totalCost.toLocaleString()}`,
-        totalPrice: `QR ${totalPrice.toLocaleString()}`,
-        totalProfit: `QR ${totalProfit.toLocaleString()}`,
+        totalCost: `${require("../../../clicks-shared/utils/countryContext").currentCurrencyShort()} ${totalCost.toLocaleString()}`,
+        totalPrice: `${require("../../../clicks-shared/utils/countryContext").currentCurrencyShort()} ${totalPrice.toLocaleString()}`,
+        totalProfit: `${require("../../../clicks-shared/utils/countryContext").currentCurrencyShort()} ${totalProfit.toLocaleString()}`,
         cashBalance: earnings?.cash_balance || 0
       }
     });
@@ -773,8 +773,8 @@ async function getRecentJobs(req, res) {
         date: job.dateTime || job.createdAt,
         status: displayStatus,
         location: job.location || 'Unknown',
-        price: `QR ${job.price || 0}`,
-        cost: `QR 0`, // Placeholder since cost not in Job model
+        price: `${require("../../../clicks-shared/utils/countryContext").currentCurrencyShort()} ${job.price || 0}`,
+        cost: `${require("../../../clicks-shared/utils/countryContext").currentCurrencyShort()} 0`, // Placeholder since cost not in Job model
         profit: job.price || 0
       };
     });
@@ -802,7 +802,7 @@ async function getSettlements(req, res) {
     
     const settlements = receipts.map(receipt => ({
       date: receipt.issued_at,
-      amount: `QR ${receipt.total_amount.toLocaleString()}`,
+      amount: `${require("../../../clicks-shared/utils/countryContext").currentCurrencyShort()} ${receipt.total_amount.toLocaleString()}`,
       receipt: receipt._id
     }));
     

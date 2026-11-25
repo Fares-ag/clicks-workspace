@@ -13,6 +13,7 @@ import { useAdminRole } from "../../utils/adminRoles";
 import { getJobDisplayId } from "../../utils/jobLabel.js";
 import { formatJobLocationDisplay } from "../../utils/formatJobLocationDisplay.js";
 import "./TechnicianDetails.css";
+import { curShort } from "../../utils/market";
 
 function StatusPill({ status }) {
   const tone =
@@ -67,7 +68,7 @@ function CashBalanceHalfCircle({ value, max = 10000 }) {
       <div className="tech-details-cash-progress-text">
         <div className="tech-details-cash-balance-label">Current Balance</div>
         <div className="tech-details-cash-balance-amount">
-          QR {value ? value.toLocaleString() : "0"}
+          {curShort()} {value ? value.toLocaleString() : "0"}
         </div>
       </div>
     </div>
@@ -83,9 +84,10 @@ function JobStatusPill({ status }) {
 }
 
 function ProfitPill({ profit }) {
-  // Extract numeric value from "QR 200" format
+  // The server sends amounts with the currency in front ("QR 200",
+  // "EGP 200"): take the number out of it, whatever the currency.
   const numericProfit = typeof profit === 'string' 
-    ? parseFloat(profit.replace('QR ', '').replace(/,/g, ''))
+    ? parseFloat(profit.replace(/^[A-Za-z.]+\s*/, '').replace(/,/g, ''))
     : profit;
   
   let className = "tech-details-profit-pill ";
@@ -151,17 +153,17 @@ export default function TechnicianDetails() {
     {
       icon: "/icons/performance.svg",
       title: "Total Cost",
-      number: stats.totalCost || "QR 0"
+      number: stats.totalCost || `${curShort()} 0`
     },
     {
       icon: "/icons/insurance.svg",
       title: "Total Price",
-      number: stats.totalPrice || "QR 0"
+      number: stats.totalPrice || `${curShort()} 0`
     },
     {
       icon: "/icons/performance.svg",
       title: "Total Profit",
-      number: stats.totalProfit || "QR 0"
+      number: stats.totalProfit || `${curShort()} 0`
     }
   ];
 

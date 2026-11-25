@@ -249,13 +249,62 @@ Website (`clicks-interface`, one build)
 
 Not changed in the website
 
-- `TechnicianDetails` shows amounts the server formats ("QR 200").
 - Membership plan rules (`planForm.js`) and the SOS fee text say QAR; both
   features are Qatar's only.
 - The map on the Zones page needs the Google Maps key, as the other map
   pages do. It was not looked at with a real key in this work.
 
 No production DNS, Vercel domain or environment variable was added.
+
+---
+
+## Follow-up: the rest of the data, and currency in answers (`feat/country-tenants-p6`)
+
+On top of `feat/country-tenants-p5`. Not one of the six pull requests in the
+plan: it closes what they left open.
+
+The rest of the data is split by country
+
+- Refunds, notifications, support and contact tickets, fleet vehicles,
+  insurance records, onboarding records, the admin audit log and the
+  technician activity log carry `countryCode` and are narrowed like jobs.
+- Each row is filed under the country of what it is about: a refund under
+  what it refunds; a staff notification under its job, SOS, booking, lead or
+  ticket; a technician's notification under the technician's country; a
+  ticket under the job it names, else the country the customer is in (a
+  message from the website goes to the default country); a fleet vehicle,
+  insurance record or onboarding record under the country of the admin who
+  adds it; an audit entry under the country the admin was working in; a
+  technician activity entry under the technician's country.
+- Live events to staff: the country of an event is looked up from what it
+  is about (`clicks-shared/services/eventMarket.js`), not taken from the
+  sender.
+- `scripts/backfill-country-qa.js` covers the nine new collections (22 in
+  all). Not run on a real database.
+
+Left as they are, on purpose
+
+- Free-inspection offers: one per customer, reached only through the
+  customer.
+- Technician earnings and settlements: reached only through technicians,
+  who are already narrowed.
+- Finance tables: the finance portal is one country's books.
+- Account deletion requests: there is no staff list of them.
+
+Amounts name the country's own currency
+
+- Staff totals (dashboard, business dashboard, job statistics) answer with
+  the currency of the country in force. The technician page's ready-written
+  amounts read "QR 150" in Qatar, as before, and the currency code elsewhere;
+  the website's technician page no longer assumes "QR".
+- What a job costs is answered in the job's own currency, whoever asks:
+  `pricing.currency`, the cancellation notice, the customer's history (which
+  did not load the job's currency and said QAR for an Egypt job) and
+  `GET /api/jobs/:id/total`.
+
+Tests: `country-tenant.integration.test.js` holds 47 tests (the last two
+groups are "The rest of the data stays in its country" and "Amounts name the
+country's own currency").
 
 ---
 
@@ -276,11 +325,18 @@ Customer app: `feat/customer-markets`, on top of `release/customer-next`.
 - Activity and the packages list ask for the country the app is in. Sign-up
   sends the country and offers its calling code first.
 
-Not done in the customer app: the splash does not send the GPS pin (only the
-remembered country, and the last known position at first launch); the map
-does not move to a country's centre on a manual switch; the free-inspection
-sheet does not ask about switching. Not run on a phone, and the new screens
-have not been drawn with the visual harness.
+- Follow-up (`184398a`): the first launch asks the country question; maps
+  open on the country's centre; the free-inspection sheet asks about
+  switching too. The new screens are drawn by the visual harness in English
+  and Arabic (`market_picker`, `market_first_question`,
+  `market_switch_question`, `market_settings`, `market_packages_egypt`).
+- Follow-up (`a20d490`): a job's amount is written in the job's own currency
+  (`pricing.currency`), not the currency of the country the app is showing.
+  A Cairo job no longer reads "QAR" after the pin moves back to Doha.
+
+Not done in the customer app: the logo is "Sanad RSA" in every country; the
+inspection fee and package screens still write the currency of the country
+the app is in (both are offered in Qatar only). Not run on a phone.
 
 Technician app: `feat/technician-markets`, on top of
 `feat/technician-design-v2`. No picker. The sign-in answer carries the

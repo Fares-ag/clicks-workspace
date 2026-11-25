@@ -235,7 +235,7 @@ async function getJobListStats(req, res) {
         },
         earnings: {
           today: revenueToday,
-          currency: "QAR",
+          currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
         },
       };
     });

@@ -311,7 +311,7 @@ async function buildDashboardSummary() {
         totalAllTime: earningsAllTime,
         today: earningsToday,
         yesterday: earningsYesterday,
-        currency: "QAR",
+        currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
       },
       fleet: {
         vehicles: vehiclesTotal,
@@ -364,7 +364,7 @@ async function getEarningsData(req, res) {
         timeframe,
         data: formattedData,
         totalEarnings,
-        currency: "QAR",
+        currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
       };
     });
     res.json(payload);
@@ -522,7 +522,7 @@ async function getEarningsByDate(req, res) {
       date,
       totalEarnings,
       jobCount,
-      currency: "QAR",
+      currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
     });
   } catch (err) {
     captureHandledError(err, req);
