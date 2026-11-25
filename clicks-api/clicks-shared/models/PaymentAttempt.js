@@ -44,6 +44,12 @@ const PaymentAttemptEventSchema = new mongoose.Schema(
 
 const PaymentAttemptSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     kind: { type: String, enum: ["job", "membership", "inspection_fee"], required: true },
     job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null },
     /**

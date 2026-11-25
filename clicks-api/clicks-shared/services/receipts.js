@@ -2,6 +2,16 @@ const Receipt = require("../models/Receipt");
 const RepairProcedure = require("../models/RepairProcedure");
 const { computeJobPricing } = require("../utils/jobPricing");
 const { nextReceiptNumber, nextCreditNoteNumber } = require("./sequence");
+const { countryCodeOf } = require("./countryRegistry");
+
+/** What a receipt copies from its job: the market, its currency, its legal name. */
+function receiptCountryFields(job) {
+  return {
+    countryCode: countryCodeOf(job),
+    currency: job?.currency || "QAR",
+    legalName: job?.legalName || "",
+  };
+}
 
 function withSession(query, session) {
   return session ? query.session(session) : query;
@@ -37,6 +47,7 @@ async function issueFeeReceipt(job, attempt) {
     const paidAt = attempt.paid_at || job.inspection_fee?.paid_at || new Date();
     try {
       receipt = await Receipt.create({
+        ...receiptCountryFields(job),
         kind: FEE_RECEIPT_KIND,
         fee_job_id: job._id,
         customer_id: job.customer_id?._id || job.customer_id || undefined,
@@ -94,6 +105,7 @@ async function issueJobReceipt(job, { session = null, notes } = {}) {
   const pricing = computeJobPricing(job, repairs);
   const issuedAt = new Date();
   const doc = {
+    ...receiptCountryFields(job),
     job_id: job._id,
     customer_id: job.customer_id?._id || job.customer_id || undefined,
     technician_id: job.assignedTechnician?._id || job.assignedTechnician || undefined,

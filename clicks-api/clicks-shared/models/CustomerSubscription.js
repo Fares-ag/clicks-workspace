@@ -25,6 +25,12 @@ const HistorySchema = new mongoose.Schema(
 
 const CustomerSubscriptionSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -50,6 +56,9 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
     interval: { type: String, enum: ["month", "year"], required: true },
     durationMonths: { type: Number, required: true, min: 1 },
     priceQar: { type: Number, required: true, min: 0 },
+    /** The currency priceQar is in. The field keeps its old name; the
+     *  amount is in the market's own currency. */
+    currency: { type: String, default: "QAR" },
     discountPercent: { type: Number, default: 0, min: 0, max: 100 },
     included: { type: Array, default: [] },
     eligibleServiceTypes: { type: [String], default: [] },

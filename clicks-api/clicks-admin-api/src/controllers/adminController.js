@@ -111,7 +111,9 @@ async function createAdmin(req, res) {
       role: role.trim(),
       email: normalisedEmail,
       phone: phone.trim(),
-      password: hashedPassword
+      password: hashedPassword,
+      // New staff work in the market of the admin who adds them.
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code
     };
 
     // Handle profile image if uploaded

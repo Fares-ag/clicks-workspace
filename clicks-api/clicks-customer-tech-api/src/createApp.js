@@ -96,6 +96,9 @@ function createTechApp(opts = {}) {
   process.env.SERVICE_NAME = process.env.SERVICE_NAME || "clicks-customer-tech-api";
   app.use(requestContext);
   app.use(sentryRequestMiddleware());
+  // Every request starts in the default market; a customer's pin or a
+  // technician's sign-in narrows it.
+  app.use(require("../../clicks-shared/middleware/country").attachDefaultCountry);
   if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"));
   }

@@ -7,6 +7,35 @@ const {
 const { formatGeoPointAsLocationString } = require("../utils/parseJobLocation");
 const { applyCanonicalJobFields } = require("../utils/dataCleaning");
 const { createJobLinkedToSos } = require("./linkSosToJob");
+const {
+  DEFAULT_COUNTRY_CODE,
+  getCountry,
+  countryOf,
+  jobCountryFields,
+} = require("./countryRegistry");
+
+/**
+ * The market of a new job. A job made from an SOS, a booking or a lead is in
+ * the market that request is already in (its pin decided that); any other job
+ * is in the market of whoever creates it.
+ */
+async function countryForNewJob({ sos_request_id, service_request_id, lead_id }, country) {
+  const parents = [
+    [sos_request_id, SOSRequest],
+    [service_request_id, ServiceRequest],
+    [lead_id, require("../models/Lead")],
+  ];
+  for (const [id, Model] of parents) {
+    if (!id) continue;
+    try {
+      const parent = await Model.findById(id).select("countryCode").lean();
+      if (parent) return countryOf(parent);
+    } catch (_) {
+      // A malformed id is reported by the code that uses the request itself.
+    }
+  }
+  return country || getCountry(DEFAULT_COUNTRY_CODE);
+}
 
 /** SOS pin as a GeoJSON point, or null when the SOS has no usable coordinates. */
 function sosGeoPoint(sos) {
@@ -24,11 +53,14 @@ function sosGeoPoint(sos) {
  * Handles SOS/SR side effects and optional technician notify via callback.
  *
  * @param {object} body
- * @param {{ notifyTechnicianFn?: Function, adminId?: string }} [opts]
+ * @param {{ notifyTechnicianFn?: Function, adminId?: string, country?: object }} [opts]
  *   adminId: the dispatcher creating the job. For SOS jobs they must hold the
  *   SOS claim (see linkSosToJob).
+ *   country: the market of whoever creates the job (req.country). The job is
+ *   stamped with it unless it comes from an SOS, a booking or a lead, which
+ *   already carry theirs.
  */
-async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
+async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = {}) {
   const {
     customer_id,
     customer_vehicle_id,
@@ -129,6 +161,11 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     businessCutPercent:
       businessCutPercent != null ? Number(businessCutPercent) : undefined,
     created_by_business_user: body.created_by_business_user || null,
+    // Market, currency and legal name are copied onto the job here and never
+    // change afterwards: an old job and its receipt keep what they said.
+    ...jobCountryFields(
+      await countryForNewJob({ sos_request_id, service_request_id, lead_id }, country)
+    ),
   };
   if (parsedPrice != null) {
     jobData.price = parsedPrice;

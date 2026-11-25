@@ -5,13 +5,15 @@ Written for the agent that will implement this. Read the whole file before editi
 Owner decisions already made (do not re-litigate):
 
 - Three brands, one codebase: **Sanad RSA** (Qatar, live), **Sanad Egypt** (New Cairo first), **Sanad Abu Dhabi** (UAE launch city). Later: Sanad Academy in Amman, then North Riyadh. Not in this work.
-- One customer app, one technician app, one admin web. No `clicks-user-eg`, no second API, no second Mongo, no new portal.
-- A hired Country GM uses today’s admin, pinned to one country. Super Admin gets a country switcher in that same admin.
+- One customer app, one technician app, **one admin codebase**. No `clicks-user-eg`, no second API, no second Mongo, no forked `clicks-super-web`.
+- **Two admin hosts, same `clicks-interface` build:** `admin.clicks.qa` is country ops (GM, dispatcher). `super.clicks.qa` is group HQ (you). See “Super HQ” below. A GM never sees Super nav. Super Admin **enters** a country from Super (audited) and lands on admin already scoped.
+- A hired Country GM uses `admin.clicks.qa`, pinned to one country. No country switcher on that host.
 - Launch is a **city polygon inside a country**, never a whole-country rectangle. Egypt is not “all of EG”. Abu Dhabi is not “all of AE”.
-- Travelers do not hop markets. A Qatar account in Cairo stays Qatar and is told the service is not available for that account there. A second market means a second customer record.
-- One technician belongs to one country. Businesses and partners do not span countries in v1.
-- No cross-country revenue chart and no FX rollup.
-- Arabic is a language, not a country. GPS after login does not change country.
+- **Customer app follows Talabat.** One store listing. Country is **where the pin is**, not a second install and not a second login. GPS (or a saved pin) picks Sanad RSA / Sanad Egypt / Sanad Abu Dhabi. Language (EN/AR) is a separate switch. See “Customer app: Talabat model” below.
+- **Technician, dispatcher, Country GM do not follow GPS.** They are hired into one country and stay there.
+- Businesses and partners do not span countries in v1.
+- No blended “group revenue” in USD/QAR. Super **does** compare countries: counts, minutes, rates on one table; money only as **parallel columns** in each local currency.
+- Arabic is a language, not a country. Never infer Egypt from Arabic.
 - Copy currency and legal name onto the job when it is created. Old receipts must not change when config changes.
 - Qatar production behavior must be unchanged at the end of Phase 1 and Phase 2.
 
@@ -40,19 +42,17 @@ Coverage and “which dial codes may sign up” are **not** the tenant layer. Th
 
 ## Target
 
-A `Country` document is the market. Every operational row carries `countryCode`. Auth puts that country on the request. Lists filter by it. Qatar is the first row, filled with today’s numbers, so behavior does not change.
+A `Country` document is the market. Every **job / SOS / booking** carries `countryCode` from the pin. Staff and technicians carry `countryCode` from hire. The customer account is **one person, one login**, like Talabat — not one account per country. Qatar is the first country row, filled with today’s numbers, so behavior does not change.
 
 ```
-Customer / tech / admin
+Customer app (Talabat-style)
+  GPS or saved pin ──► match city polygon ──► current market (QA | EG | AE)
         │
         ▼
-JWT countryCode  ──►  req.country (full config)
-        │
-        ├── coverage: service areas where area.country === req.country.code
-        ├── clock: IANA zone on the country (Asia/Qatar, Africa/Cairo, Asia/Dubai)
-        ├── phone: calling code + national length from the country
-        ├── money: currency snapshotted onto the job
-        └── flags: per-country copy of today’s launch flags (QA matches production)
+  Book / SOS uses that market’s brand, currency, hours, PSP, coverage
+
+Technician / Country GM
+  JWT countryCode (hired) ──► req.country ──► only that market’s jobs
 ```
 
 Locale (`en` / `ar`, RTL) stays separate. Never pick the market from `Accept-Language`.
@@ -62,15 +62,147 @@ Locale (`en` / `ar`, RTL) stays separate. Never pick the market from `Accept-Lan
 ## Frozen product rules (encode these in tests)
 
 1. City polygon, not country bbox. Seed QA with the existing Qatar rectangle (`24.4–26.4`, `50.6–51.75`). Do not seed “all of Egypt” or “all of UAE” as bookable.
-2. Logged-in customer, technician, dispatcher, and Country GM cannot set another country. Only Super Admin may pass `X-Country`, and only on the admin API, and it must be audited.
-3. Customer and technician tokens do not honor `X-Country`.
-4. Same E.164 may exist in two countries as two people, after the index change in Phase 2. Until that migration is explicitly run, do not drop the global unique index on `Customer.phone_number`.
-5. Plates: same rule. `Vehicle.plateNumber` and `VehicleInsurance.plateNumber` are globally unique today. Do not drop those indexes in Phase 1.
+2. **Customer country = pin.** SOS and booking resolve `countryCode` from lat/lng against active city polygons. The app does not send `X-Country`. A spoofed header on a customer token is ignored.
+3. Technician, dispatcher, and Country GM cannot leave their hired country. Only Super Admin may pass `X-Country`, and only on the admin API, and it must be audited. Technician tokens do not honor `X-Country`.
+4. **One customer phone globally** (Talabat). Keep `Customer.phone_number` unique. Do not split one person into QA and EG customer rows. Do not drop that unique index.
+5. Plates stay globally unique in Phase 1. A later `(countryCode, plate)` index is only for fleet/vehicle catalogs, not for forcing a second customer account. Do not drop plate indexes in Phase 1.
 6. A job stores `countryCode`, `currency`, and `legalName` at create time.
 7. Missing `countryCode` on a new write is a bug. Reads of old rows treat missing as `QA` until backfill.
 8. No `if (code === "QA")` in controllers. Qatar-specific values live on the QA document.
 9. SkipCash stays the QA card adapter. Egypt and Abu Dhabi are cash-only until a later payment-port phase. Do not send Egypt checkouts to SkipCash.
 10. Package auto-renew (`IsRecurring`, `membership_auto_renew`) stays Qatar-only. Do not start recurring charges for EG or AE.
+11. A Qatar membership never pays for an Egypt job. Cover is decided from the **job’s** `countryCode`, not from “the customer is Qatar.”
+12. Super Admin on `super.clicks.qa` may list all countries. Super Admin on `admin.clicks.qa` is inside **one** country (chosen at enter). Country GM hitting `super.clicks.qa` is bounced to `admin.clicks.qa`.
+13. Coverage the customer app uses is the **published** zone polygon, not a draft and not a country bbox. Only Super publishes.
+
+---
+
+## Super HQ (`super.clicks.qa`)
+
+Same React app as `clicks-interface`. Host header (or `VITE_SHELL=super`) picks the shell. Same admin API, same login. Do not create a new repo.
+
+| Host | Who | What it is |
+|---|---|---|
+| `admin.clicks.qa` | Dispatcher, Country GM | Today’s ops: jobs, SOS, techs, customers, garage, local prices. Pinned country. Brand name in the shell (“Sanad Egypt”). |
+| `super.clicks.qa` | Super Admin only | Group control plane. Not a second dispatch. |
+
+CNAME `super.sanad.qa` later if the brand needs it; implementation uses host allowlist, not hardcoded copy in every file.
+
+**Auth**
+
+- Super Admin may log in on both hosts.
+- On Super: no job inbox, no live multi-country technician map.
+- “Open Egypt ops” sets an audited session country and redirects to `admin.clicks.qa`.
+- Country GM / Dispatcher on Super: HTTP 302 to `admin.clicks.qa` with a one-line reason.
+- Non–Super Admin must not receive group comparison APIs (403).
+
+### Super home (year-one product)
+
+One **comparison table**, one row per brand (Sanad RSA, Sanad Egypt, Sanad Abu Dhabi):
+
+| Column | Unit | Notes |
+|---|---|---|
+| Status | live / launching / paused | from `Country.active` |
+| Techs online / roster | people | scale sits in the header so Egypt’s 2 techs are obvious |
+| Jobs today | count | |
+| Jobs per online tech | ratio | default sort for “who is overloaded” |
+| Median time-to-assign | minutes | SOS and booked, labelled |
+| Cancel % | rate | per 100 jobs |
+| SOS waiting | count | now |
+| Pins outside zone (7d) | count | demand you refused — where to draw next |
+| Revenue today | **local currency only** | QAR / EGP / AED in that cell. Never sum the column. |
+| Membership attach % | rate | hide or “n/a” if that country’s membership flag is off |
+
+Click a **row** → enter that country’s admin. Click a **metric name** → 30-day sparkline **per country**, still not summed.
+
+API: `GET /api/super/comparison?from=&to=` returns `{ countries: [{ code, brandName, currency, ...metrics }] }`. Each metric is `{ value, unit, currency: "QAR"|null }`. The UI must not add `value` across rows when `currency` is set.
+
+**Do not** return a `totals.revenue` field. **Do not** convert EGP to QAR.
+
+### Super: countries and flags
+
+- List / create (inactive) / patch Country (brand, legal name, timezone, calling code, currency, support phone, `paymentAdapter`, flags).
+- `paymentAdapter: "skipcash"` allowed only for `QA` until a later PSP phase.
+- Pause: `active: false` — new customer bookings `COUNTRY_INACTIVE`; in-flight jobs finish. Confirm dialog. GM cannot pause.
+- Flags per country: SOS, public signup, membership, job card pay, saved cards, auto-renew. Egypt can launch with membership off.
+
+### Super: zones (draw / draft / publish)
+
+This replaces “edit a rectangle in App Settings” as the source of truth for `countryFromPoint`.
+
+- Map of one country at a time (not all techs on a world map).
+- Draw polygons (Google Maps Drawing, existing maps key). Save GeoJSON on the Country: `zones: [{ id, name, draft: GeoJSON, published: GeoJSON|null, updatedAt, publishedAt, publishedBy }]`.
+- **Draft** is what Super is editing. **Published** is what the customer app and `countryFromPoint` use.
+- Publish is explicit. Undo = republish previous version. Keep last N versions (e.g. 20) on the country or a `CountryZoneVersion` collection.
+- A GM may **request** a change (optional later). v1: only Super draws and publishes.
+- Seed QA published zone = today’s Qatar rectangle as a polygon, so behavior does not change.
+- Staging EG/AE: draw New Cairo / Abu Dhabi boxes as published only inside tests/staging seed, `active: false`.
+
+`countryFromPoint(lat, lng)` uses **published** polygons of **active** countries only. Point in two zones is a config bug: prefer the smallest polygon and `alertOps`.
+
+### Super: staff
+
+- Create Country GM with `countryCode` required.
+- List GMs and dispatcher counts per country.
+- Super must not hire a technician into two countries.
+- Emergency: deactivate all staff for a country (active=false on admins/techs with that code) — confirm + audit. Do not build this in the first Super PR if time is tight; list it as Super PR-2.
+
+### Super: legal / brand fields (on the Country document)
+
+Receipt legal name, support phone, policy URLs. Editing them is Super. Do not put WhatsApp numbers or store listings in v1 beyond empty optional URL fields.
+
+### Super: not in v1 (do not build, do mention in the PR)
+
+- Live map of every technician in every country.
+- One SOS inbox for the group.
+- FX “group revenue USD.”
+- Call-center routing table (Abu Dhabi answers Egypt + UAE) — after Abu Dhabi is staffed.
+- Academy pipeline (Amman → country assignment) — after Jordan exists.
+- Finance ledger — keep `finance` per country; Super only links “open Egypt finance” when that host exists.
+- GM in-app polygon editor.
+
+### Super implementation slices
+
+**S-0 (with Phase 2 APIs):** `GET/POST/PATCH /api/countries` Super-only. No UI required yet.
+
+**S-1:** Host routing in `clicks-interface`: if hostname starts with `super.` (or env `VITE_ADMIN_SHELL=super`), render Super layout. Country GM 403/redirect. Super home = comparison table + enter-country. Comparison API. QA-only data is enough while EG is inactive (one row).
+
+**S-2:** Zone draw / draft / publish. Wire `countryFromPoint` to published GeoJSON (fallback to today’s service-area rectangles if a country has no published zone, so QA does not break).
+
+**S-3:** Pause, flags UI, GM create, audit list for zone publish / pause / enter-country.
+
+Local/staging: `super.localhost` or a query `?shell=super` for Vite, documented in the PR. Do not add production DNS or Vercel domains in this work unless the human asks.
+
+---
+
+## Customer app: Talabat model (owner decision)
+
+The customer app (`clicks-user`) works the way Talabat does. Implement this; do not re-open the “account is locked to one country” idea.
+
+**Same as Talabat**
+
+- One Play / App Store listing. No `clicks-user-eg`.
+- First open: use GPS. If the pin sits in an **active** city polygon, preselect that market and confirm (“You look like you’re in Cairo — use Sanad Egypt?”). If GPS is off, unclear, or outside every polygon, show the list of **active** markets (brand names, not ISO codes).
+- After that, **current market = current pin** (GPS on Home / SOS, or the pin they dropped for a scheduled booking). Changing the pin to Abu Dhabi switches the app to Sanad Abu Dhabi: map center, currency, support number, payment methods, membership tab on/off, brand name.
+- If they land in a new country, confirm once (“Switch to Sanad Egypt?”). Do not silently rewrite an in-progress Qatar job.
+- Language EN/AR is a separate control. Switching to Arabic does not switch country.
+- One login. Same phone, same customer row, in Doha and in Cairo. Activity for the **current** market (like Talabat orders). An **open** job from another market still opens (they must be able to finish a live rescue). Past jobs in another market appear when they switch the pin back, or later from a “other countries” list — v1 can be “current market + any in-progress job.”
+- Public config: `GET /api/config/public?lat=&lng=` returns that market’s `market` object. Without coords, return the last market the app stored, else the only active market (QA in production until others are on).
+- Features that “vary per country, but only by a little”: cash vs SkipCash, membership, SOS flag, currency symbol, phone mask on register. Same screens.
+
+**Not like Talabat (roadside-specific)**
+
+- Coverage is a **city box**, not “deliver anywhere in Egypt.” A pin in Alexandria while only New Cairo is on → `OUTSIDE_COVERAGE`, same as a pin in the sea.
+- Membership, prices, legal entity, and the technician who shows up are the **job’s** country. A customer with a Qatar package standing in New Cairo pays Egypt rules (cash, Egypt prices, Egypt techs). The Qatar package stays on the account for when the pin is in Qatar.
+- Register phone mask follows **current market** (`+20` in Egypt, `+974` in Qatar). The stored number is still one E.164. Do not create a second customer because the prefix changed.
+- Technician app is not Talabat. No country picker. See 3.3.
+
+**Server rules that make this safe**
+
+- Resolve country on **create SOS / create service request / create job** from lat/lng: `countryFromPoint(lat, lng)` → active area’s `country` → `getCountry(code)`. If none: `OUTSIDE_COVERAGE`. If country `active: false`: `COUNTRY_INACTIVE`.
+- Do not trust a customer-supplied `country_code` for those creates. The pin is the source of truth (same as Talabat not letting you order Kuwait restaurants to a Cairo address).
+- `req.country` for a **customer** on those routes is the resolved job country. For “list my jobs” with no pin, filter `customer_id` and optionally `countryCode` of the current market query param `?country=EG` from the app (the app already knows the pin). Never take `X-Country` from the customer.
+- Snapshot `countryCode`, `currency`, `legalName` on the job at create. Pay and receipt use the snapshot.
 
 ---
 
@@ -92,6 +224,15 @@ New model: `clicks-api/clicks-shared/models/Country.js`. Register it in `clicks-
   mapCenter: { lat: Number, lng: Number },
   supportPhone: String,
   paymentAdapter: "skipcash" | "cash_only",
+  /** Operating zones. Customer GPS uses published GeoJSON only. */
+  zones: [{
+    id: String,
+    name: String,                    // "New Cairo", "Doha metro"
+    draft: Object,                   // GeoJSON Polygon | MultiPolygon
+    published: Object | null,
+    publishedAt: Date | null,
+    publishedBy: ObjectId | null
+  }],
   flags: {
     publicSos: Boolean,
     publicSignup: Boolean,
@@ -111,6 +252,7 @@ Seed function: `clicks-api/clicks-shared/services/countryRegistry.js`
 - `getCountry(code)`
 - `requireCountry(req)` throws 400 `COUNTRY_REQUIRED` if missing
 - `listActiveCountries()`
+- `countryFromPoint(lat, lng)` — published zone of an active country, else today’s service-area rectangle fallback
 - `seedQatarCountry()` — idempotent upsert of QA from the constants above. `active: true`. Flags copied from the current production meaning (membership on, SkipCash on, saved cards on, auto-renew on, job card pay on). Read those from existing `getLaunchFlags()` / `getSkipcashConfig()` at seed time so the document matches the server, not a guessed boolean.
 - `seedStagingMarkets()` — EG and AE with `active: false`, `paymentAdapter: "cash_only"`, all pay/membership flags false, **no coverage of their own yet**. Do not call this from production boot. A script `clicks-api/scripts/seed-staging-countries.js` calls it when `NODE_ENV !== "production"`.
 
@@ -131,7 +273,8 @@ Goal: every new job/customer/tech/SOS/membership is stamped `QA`. Helpers can ta
 
 Add `countryCode: { type: String, default: "QA", index: true }` to these models. Default `QA` is only so old code paths do not crash. New creates must set it explicitly from `req.country.code`.
 
-- `Customer`, `Technician`, `Admin` (field only; role work is Phase 2)
+- `Customer` — `countryCode` is **last / home market**, not a lock. Existing rows backfill `QA`. New signups set it from the pin/GPS at register. They may book in another active market later; that does not rewrite this field unless you also store `lastMarketCode` on each session. Prefer `lastMarketCode` on the customer if you add a field, and keep `countryCode` as the backfill-compatible alias.
+- `Technician`, `Admin` (field only; role work is Phase 2) — hired country, locked.
 - `Job`, `SOSRequest`, `ServiceRequest`, `Lead`
 - `CustomerSubscription`, `SubscriptionPlan`
 - `Business`, `Partner`
@@ -249,17 +392,19 @@ Both auth middlewares:
 
 After the user is loaded:
 
-- Customer and technician: `req.country = await getCountry(user.countryCode || "QA")`. Ignore `X-Country`.
-- Admin: if `role === "Super Admin"` and `X-Country` is set, use that code if the country exists, and write an audit row (`admin_country_switch`, from, to). Otherwise `req.country` is the admin’s country, default QA.
-- Put `countryCode` on newly issued JWTs. Old tokens without the claim still resolve as QA.
+- **Technician:** `req.country = await getCountry(user.countryCode || "QA")`. Ignore `X-Country`.
+- **Customer:** do not freeze `req.country` from the JWT. For SOS/booking, set `req.country` from the pin (`countryFromPoint`). For list endpoints, accept `?country=` only if it is an active code; default to the customer’s `lastMarketCode` / `countryCode` / `QA`. Ignore `X-Country`.
+- **Admin:** if `role === "Super Admin"` and `X-Country` is set, use that code if the country exists, and write an audit row (`admin_country_switch`, from, to). Otherwise `req.country` is the admin’s country, default QA.
+- Put `countryCode` on technician and admin JWTs. Customer JWT does not need a market claim; the pin does that work. Old tokens without a claim still resolve staff as QA.
 
 Add role `Country GM` to the Admin enum. A Country GM has `countryCode` required. They cannot send `X-Country`. They can do what a local Admin can do inside that country (jobs, SOS, techs, customers, hours and prices once those screens exist). They cannot create countries, change currency, change `paymentAdapter`, or set `active`.
 
-Do not build the full Markets UI in this phase. A JSON admin route is enough:
+Do not build Super UI in this phase. JSON only (S-0):
 
 - `GET /api/countries` — Super Admin sees all; anyone else sees their own.
 - `POST /api/countries` — Super Admin, creates inactive only.
 - `PATCH /api/countries/:code` — Super Admin. `code` is immutable. Refuses `paymentAdapter: "skipcash"` unless `code === "QA"`.
+- `GET /api/super/comparison` — Super Admin only; 403 otherwise. Shape as in “Super home”. No `totals.revenue`.
 
 ### 2.2 Query helper
 
@@ -270,7 +415,7 @@ Use it on list endpoints for jobs, SOS, service requests, customers, technicians
 A missing filter on a list is a bug. Add one integration test that creates a job with `countryCode: "EG"` directly in Mongo and proves:
 
 - QA admin job list does not return it.
-- QA customer cannot read it.
+- A customer whose current market query is QA does not see it in Activity; the same customer with `?country=EG` (or an EG pin) does, if they own it.
 - Super Admin with `X-Country: EG` can read it.
 - Super Admin without the header does not see it in the default QA list.
 
@@ -286,7 +431,7 @@ Document, do not execute on production:
 
 | Today | Target | Risk |
 |---|---|---|
-| `Customer.phone_number` unique | unique `(countryCode, phone_number)` | Two people, one number, two countries. Must run only after backfill, or QA duplicates collide. |
+| `Customer.phone_number` unique | **keep global unique** (one Talabat-style account) | Do not migrate this to `(countryCode, phone)`. |
 | `Vehicle.plateNumber` unique | unique `(countryCode, plateNumber)` | Same plate in two countries. |
 | `VehicleInsurance.plateNumber` unique | same | |
 | `SubscriptionPlan.code` unique | unique `(countryCode, code)` | Egypt may sell a plan also named `plus`. |
@@ -297,8 +442,9 @@ Write `clicks-api/scripts/migrate-country-unique-indexes.js` as dry-run. It must
 ### 2.5 Tests
 
 - Country GM token for EG gets 403 on a QA job.
-- Customer token with `X-Country: EG` still sees only QA.
-- Inactive country: `POST` booking returns 403 `COUNTRY_INACTIVE`.
+- Customer token with `X-Country: EG` does not change market; only the pin / `?country=` does.
+- Same customer can own a QA job and an EG job. QA admin sees only the QA job.
+- Inactive country: `POST` booking with an EG pin returns 403 `COUNTRY_INACTIVE`.
 - Phase 1 tests still pass.
 
 ---
@@ -334,39 +480,56 @@ Goal: a developer can run a cash booking in a fake New Cairo market on a local/s
 
 Add these areas through the Country seed into the service-area list only when that country is active, or tag them `country: "EG"` and let the country filter hide them while inactive. A QA booking must still reject both city pins.
 
-### 3.2 Customer app (`clicks-user`)
+### 3.2 Customer app (`clicks-user`) — Talabat behaviour
 
-One binary. Do not add flavors.
+One binary. Do not add flavors. Follow the “Customer app: Talabat model” section; this is the screen list.
 
-- Splash already loads public config. Parse `markets`.
-- First launch, logged out: if `markets.length > 1`, show a picker (name en/ar from the payload). Persist the choice. Send it only as the signup/login body field `country_code`, not as `X-Country`.
-- If `markets.length === 1`, skip the picker. That is production until EG is active.
-- Logged-in country comes from the profile / token, not from the picker. If GPS is outside that country’s areas, the existing outside-coverage error is enough. Copy must say “outside our service area”, not “outside Qatar”.
-- Phone field: length and prefix from the selected market. Stop hardcoding `+974` in register.
-- Money labels: use `market.currency`. Do not replace every “QAR” string in this phase if the market is QA; do stop hardcoding it on the pay button when `currency` is present.
-- Membership and SkipCash UI stay hidden unless that market’s flags say so. EG cash booking must not open SkipCash.
+- Splash loads `GET /api/config/public?lat=&lng=` when the OS has a location; otherwise without coords.
+- **First launch:** GPS in an active polygon → confirm that brand. Else a list of active brands. Persist `current_market`. If only QA is active, skip UI (production today).
+- **Home / SOS / book:** camera and pin default to GPS. On pin change, if the polygon’s country ≠ `current_market`, confirm switch, then reload config (currency, flags, support phone, map). Copy: “outside our service area”, never “outside Qatar.”
+- **Manual switch:** a country control (settings or the Home location chip), listing active markets by brand name, like Talabat’s country/address switch. Sets the map to that `mapCenter`. Does not call `X-Country`.
+- **In-progress job** from another market: still reachable from Activity / notification. Do not cancel it by switching.
+- Phone field on register: mask from **current** market. Stop hardcoding `+974`.
+- Money: `market.currency` on pay buttons.
+- Membership and SkipCash: only if **current** market flags say so. EG must not open SkipCash.
+- `easy_localization` stays independent of market.
 
 ### 3.3 Technician app
 
 No picker. Country comes from login. Map default center from `GET /api/config/public` market or from the technician profile. Currency label from the market. Do not finish Arabic in this phase.
 
-### 3.4 Admin web (`clicks-interface`)
+### 3.4 Country ops web (`admin.clicks.qa`, `clicks-interface`)
 
-- Super Admin: a country switcher in the shell. It sets `X-Country` on admin API calls and stores the choice in the session. Show the brand name, not just the code.
-- Country GM: no switcher. Shell shows their brand (“Sanad Egypt”) so they can see which market they are in.
-- Do not build polygon drawing, tax, or PSP secret screens.
-- A Markets page can be a read-only list of countries (code, brand, active, currency, city count). Edit of `active` is a Super Admin confirm dialog. Default new countries to inactive.
+- Country GM and dispatchers: no switcher. Shell shows their brand (“Sanad Egypt”).
+- Super Admin reaching this host only after “enter country” from Super, or (during S-1 before Super ships) a one-time country picker then pin the session. Do not leave a permanent all-countries sidebar on this host.
+- Do not draw zones here. Do not pause the country here. Do not show the comparison table here.
 
-### 3.5 Staging proof (required)
+### 3.5 Super web (`super.clicks.qa`, same `clicks-interface`)
+
+Implement S-1 then S-2 as in “Super HQ”. Until DNS exists, `VITE_ADMIN_SHELL=super` or hostname `super.*` selects the shell.
+
+Must-have in the Super PRs:
+
+- Comparison table (counts, minutes, rates, local-currency revenue cells).
+- Enter country → `admin.clicks.qa`.
+- Draw / draft / publish zone; `countryFromPoint` reads published.
+- Pause market and per-country flags.
+- Country GM create.
+- GM hitting Super is redirected.
+
+Must-not: world live map, group SOS inbox, summing revenue.
+
+### 3.6 Staging proof (required)
 
 Integration test, in-memory Mongo, fake SkipCash not used:
 
 1. Activate EG in the test only.
-2. Create an EG customer with a `+20` number.
-3. Book a service inside the New Cairo box. Job is `countryCode: "EG"`, `currency: "EGP"`, no SkipCash session.
-4. A pin in Doha is `OUTSIDE_COVERAGE` for that customer.
-5. QA job list does not include the EG job.
-6. Complete the job as cash. Receipt legal name is `Sanad Egypt`.
+2. Create **one** customer (Qatar phone is fine).
+3. Book a service with a New Cairo pin. Job is `countryCode: "EG"`, `currency: "EGP"`, no SkipCash session, legal name Sanad Egypt.
+4. The same customer books with a Doha pin. That job is `QA` / `QAR`.
+5. QA admin job list includes only the Doha job.
+6. A pin in Alexandria (outside the New Cairo box) is `OUTSIDE_COVERAGE`.
+7. Complete the Egypt job as cash. Receipt legal name is `Sanad Egypt`.
 
 Repeat the coverage assertion for Abu Dhabi vs Dubai. A full AE job test is optional if EG passes and AE coverage unit tests pass.
 
@@ -382,10 +545,13 @@ Do not build these. Leave a short “later” section in the PR description so t
 - Vehicle catalog per country (Hatla2ee data is Qatar).
 - Ramadan / holiday calendar UI.
 - Turning EG or AE on in production.
-- Store listings, domains, WhatsApp numbers.
-- FX dashboard.
+- Production DNS for `super.clicks.qa` / Vercel domain (human; document the env).
+- Store listings, WhatsApp numbers.
+- FX dashboard or any `totals.revenue` across countries.
 - Dual-country technicians.
-- Membership that travels across countries.
+- Membership that pays in another country (a Qatar package must not cover a Cairo job).
+- Call-center routing and Academy assignment (after those sites exist).
+- Live multi-country technician map.
 
 ---
 
@@ -400,6 +566,8 @@ Do not build these. Leave a short “later” section in the PR description so t
 - `clicks-api/scripts/migrate-country-unique-indexes.js` (dry-run, Phase 2)
 - `clicks-api/tests/integration/country-tenant.integration.test.js`
 - Admin routes `clicks-api/clicks-admin-api/src/routes/countries.js` plus controller (Phase 2)
+- `clicks-api/clicks-admin-api/src/routes/super.js` — comparison + zone publish (Super only)
+- Super shell routes/pages inside `clicks-interface` (host or `VITE_ADMIN_SHELL`)
 
 ## Files to extend (do not fork)
 
@@ -414,8 +582,9 @@ Do not build these. Leave a short “later” section in the PR description so t
 - Job create path (`createJobRecord.js` and the service-request → job path)
 - Customer register path
 - Receipt PDF brand line (`clicks-api/clicks-shared/services/receiptPdf.js`) — use `job.legalName` when present, else today’s Sanad RSA / Qatar string
-- Flutter: public config model, register phone, first-run picker only when `markets.length > 1`
-- Admin shell: switcher for Super Admin only
+- Flutter customer: public config with `lat/lng`, GPS + confirm, location chip to switch market, register phone mask from current market, Activity = current market + in-progress elsewhere
+- `clicks-interface` shell split: ops vs Super; comparison table; zone drawing; enter-country
+- `countryFromPoint` in `clicks-api/clicks-shared/utils/serviceAreas.js` (published GeoJSON, rectangle fallback)
 
 ## Do not touch
 
@@ -432,11 +601,13 @@ Do not build these. Leave a short “later” section in the PR description so t
 Ship as four PRs so review stays possible. Each PR must leave Qatar tests green.
 
 1. **Country model, QA seed, stamp on create, public `market`, business clock wrapper, backfill script, Phase 1 tests.**
-2. **Auth `req.country`, `withCountry` on list endpoints, Country GM role, country routes, leak tests.**
+2. **Auth `req.country`, `withCountry` on list endpoints, Country GM role, country + `GET /api/super/comparison` routes, leak tests.**
 3. **Index migration script only (dry-run). No app behavior change.**
-4. **Inactive EG and AE seeds, city boxes, customer picker when multiple markets, admin switcher, cash EG booking test.**
+4. **Inactive EG and AE seeds, city boxes, Talabat-style customer GPS/pin market, `admin.clicks.qa` pinned shell, same-customer QA+EG cash booking test.**
+5. **Super shell S-1:** host routing, comparison table, enter-country, GM bounce. QA-only row is enough.
+6. **Super shell S-2 + S-3:** draw/draft/publish zones, `countryFromPoint` uses published GeoJSON, pause + flags + GM create + audit.
 
-PR 4 must not flip production flags. Seeds for EG/AE are `active: false` and the staging script is the only thing that activates them, and only outside production.
+PRs 4–6 must not flip production flags. Seeds for EG/AE are `active: false` and the staging script is the only thing that activates them, and only outside production. Do not add production Vercel domains unless the human asks.
 
 ---
 
@@ -444,6 +615,7 @@ PR 4 must not flip production flags. Seeds for EG/AE are `active: false` and the
 
 - Phase 1: public config shows Sanad RSA / QA / QAR, new jobs are stamped QA, Qatar day bounds unchanged, New Cairo is outside coverage, existing payment tests pass.
 - Phase 2: an EG row inserted in a test is invisible to QA lists; `X-Country` works for Super Admin only; Country GM cannot leave their country.
-- Phase 3: one cash job in New Cairo completes on staging with currency EGP and legal name Sanad Egypt, and never calls SkipCash. A Dubai pin is outside Abu Dhabi. Production config still returns one market until someone sets `active: true`.
+- Phase 3: the **same** customer can complete a cash job in New Cairo (EGP, Sanad Egypt, no SkipCash) and a Qatar job (QAR). A Dubai pin is outside Abu Dhabi. Production config still returns one market until someone sets `active: true`. GPS/pin switch is how the customer app changes country; language does not.
+- Super: Country GM cannot load comparison. Super Admin sees one row per country with local `currency` on revenue cells and **no** summed revenue. Publishing a New Cairo polygon makes a pin inside it resolve `EG` and a pin in Alexandria `OUTSIDE_COVERAGE`. Pause EG → booking returns `COUNTRY_INACTIVE`. Enter-country is audited. QA coverage still matches today’s rectangle until a new polygon is published.
 
 If a step would change what Qatar customers can do today (coverage, prices, SkipCash, membership, phone login): stop. That is a bug in the change, not a product decision.

@@ -130,6 +130,7 @@ async function createBusiness(req, res) {
     }
 
     const business = await Business.create({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       name: String(name).trim(),
       phone: phone || "",
       email: email || "",

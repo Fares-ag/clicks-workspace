@@ -14,6 +14,15 @@ const CreditNoteSchema = new mongoose.Schema(
 );
 
 const ReceiptSchema = new mongoose.Schema({
+  /**
+   * The market this row belongs to (see models/Country.js).
+   * The default only keeps old code paths working: every new row sets it.
+   * Rows from before markets existed have no value and are read as "QA".
+   */
+  countryCode: { type: String, default: "QA", index: true },
+  /** The job's currency and legal name, frozen with the receipt. */
+  currency: { type: String, default: "QAR" },
+  legalName: { type: String, default: "" },
   // job_id is optional — settlements have no associated job
   job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job" },
   /**

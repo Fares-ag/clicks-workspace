@@ -370,7 +370,11 @@ async function checkout(req, res) {
       }
     }
 
+    // A package is in its plan's market, priced in that market's currency.
+    const planCountry = await require("../../../clicks-shared/services/countryRegistry").countryOf(plan);
     const sub = await CustomerSubscription.create({
+      countryCode: planCountry.code,
+      currency: planCountry.currency,
       customer_id: customerId,
       customer_vehicle_id: vehicle._id,
       plan_id: plan._id,

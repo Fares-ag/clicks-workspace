@@ -266,6 +266,8 @@ const register = async (req, res) => {
     }
 
     const customer = new Customer({
+      // Home market: where they signed up. Never a lock (see models/Customer).
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       phone_number,
       first_name,
       last_name,

@@ -12,6 +12,16 @@ const BRAND = {
   support: "7009 0118",
 };
 
+/**
+ * The name the receipt is issued under: the legal name copied onto the job
+ * (or its receipt) when it was created, so a receipt never changes when a
+ * market's settings do. Jobs from before markets existed have none and print
+ * today's name.
+ */
+function legalNameOf(receipt, job) {
+  return String(receipt?.legalName || job?.legalName || "").trim() || BRAND.legalName;
+}
+
 // The logo sits between the top bar (y 832) and the address line (text
 // baseline 756, reaching up to about 763). The two-line "Sanad RSA" mark
 // (624 x 436) drawn 72 x 50 from y 772 is centred in that gap.
@@ -526,7 +536,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   textRight("F1", 9, LAYOUT.right, 774, formatQatarWhen(issued));
 
   fill(0.35, 0.4, 0.44);
-  textAt("F1", 8, LAYOUT.left, 756, `${BRAND.legalName}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`);
+  textAt("F1", 8, LAYOUT.left, 756, `${legalNameOf(receipt, job)}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`);
   navy();
   rect(LAYOUT.left, 748, LAYOUT.width, 1.2);
 
@@ -690,7 +700,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
     8,
     LAYOUT.left,
     y,
-    `Issued by ${BRAND.legal}, trading as ${BRAND.legalName}, ${BRAND.city}, ${BRAND.country}.`
+    `Issued by ${BRAND.legal}, trading as ${legalNameOf(receipt, job)}, ${BRAND.city}, ${BRAND.country}.`
   );
   y -= 12;
   textAt("F1", 8, LAYOUT.left, y, `Support ${BRAND.support}  |  This is a service receipt, not a VAT tax invoice.`);
@@ -787,7 +797,7 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   fill(0.35, 0.4, 0.44);
   textRight("F1", 9, LAYOUT.right, 788, String(creditNote.number || refund.credit_note_number || ""));
   textRight("F1", 9, LAYOUT.right, 774, formatQatarWhen(creditNote.issued_at || refund.completed_at));
-  textAt("F1", 8, LAYOUT.left, 756, `${BRAND.legalName}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`);
+  textAt("F1", 8, LAYOUT.left, 756, `${legalNameOf(receipt, job)}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`);
   navy();
   rect(LAYOUT.left, 748, LAYOUT.width, 1.2);
 

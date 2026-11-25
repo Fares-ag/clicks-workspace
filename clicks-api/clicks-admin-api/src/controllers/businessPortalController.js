@@ -264,6 +264,8 @@ async function createLead(req, res) {
     leadPayload.licensePlate = cleaned.licensePlate;
     if (String(issue).trim().length <= 40) leadPayload.inquiry = cleaned.issue;
     if (cleaned.jobType) leadPayload.serviceType = cleaned.jobType;
+    // A business works in one market; its leads are in it.
+    leadPayload.countryCode = require("../../../clicks-shared/services/countryRegistry").countryCodeOf(business);
     const lead = await Lead.create(leadPayload);
 
     const populated = await Lead.findById(lead._id)

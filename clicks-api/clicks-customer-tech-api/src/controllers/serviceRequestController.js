@@ -203,8 +203,9 @@ async function createServiceRequest(req, res) {
       });
     }
 
-    const { assertInServiceArea } = require("../../../clicks-shared/utils/serviceAreas");
-    await assertInServiceArea(latitude, longitude, "services");
+    // The market of a booking is where its pin is, whatever the app says.
+    const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
+    req.country = (await countryFromPoint(latitude, longitude, "services")).country;
 
     const skipVehicle =
       skipVehicleRaw === true ||
@@ -305,6 +306,7 @@ async function createServiceRequest(req, res) {
       at: scheduledFor || undefined,
     });
     const requestFields = {
+      countryCode: req.country.code,
       customer_id,
       ...(vehicle ? { customer_vehicle_id: vehicle._id } : {}),
       service_type: serviceType,

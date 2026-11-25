@@ -70,6 +70,7 @@ async function ensureLeadFromServiceRequest(populatedSr) {
     if (populatedSr.customer_note) extras.push(`Customer note: ${populatedSr.customer_note}`);
 
     return await Lead.create({
+      countryCode: require("./countryRegistry").countryCodeOf(populatedSr),
       internalNotes: extras.join(" | ").slice(0, 2000),
       clientName,
       clientMobileNumber: customer.phone_number || "",

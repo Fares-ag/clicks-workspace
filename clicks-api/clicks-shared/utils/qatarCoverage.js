@@ -1,6 +1,10 @@
 /**
  * Qatar service-area check. Generous bbox so Doha / Lusail / Wakrah pins pass
  * and obvious overseas pins (e.g. NYC) fail with OUTSIDE_COVERAGE.
+ *
+ * This is the OLD check. Live booking and SOS use assertInServiceArea and
+ * countryFromPoint in utils/serviceAreas.js, which read the admin's service
+ * areas and know which market an area belongs to. Kept until nothing calls it.
  */
 const QATAR_BOUNDS = {
   minLat: 24.4,

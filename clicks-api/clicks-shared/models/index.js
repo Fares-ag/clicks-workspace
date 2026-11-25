@@ -13,6 +13,7 @@ const VehicleInsurance = require("./VehicleInsurance");
 
 module.exports = {
   Admin: require("./Admin"),
+  Country: require("./Country"),
   Customer: require("./Customer"),
   CustomerOnboarding: require("./CustomerOnboarding"),
   FreeInspection: require("./FreeInspection"),

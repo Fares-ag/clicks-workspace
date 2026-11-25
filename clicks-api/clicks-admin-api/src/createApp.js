@@ -71,6 +71,8 @@ function createAdminApp() {
   process.env.SERVICE_NAME = process.env.SERVICE_NAME || "clicks-admin-api";
   app.use(requestContext);
   app.use(sentryRequestMiddleware());
+  // Every request starts in the default market; sign-in narrows it.
+  app.use(require("../../clicks-shared/middleware/country").attachDefaultCountry);
   if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"));
   }

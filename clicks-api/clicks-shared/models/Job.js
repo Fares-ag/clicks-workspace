@@ -3,6 +3,16 @@ const { ALL_JOB_TYPES } = require("../constants/jobTypes");
 
 const JobSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
+    /** Copied from the market when the job is created, so a later change to the
+     *  market never alters what an old job or its receipt says. */
+    currency: { type: String, default: "QAR" },
+    legalName: { type: String, default: "" },
     // Technician-entered Job ID (typed in before completing the job). This is
     // the job's display name everywhere (finance, admin, business portal, both
     // apps); legacy rows are blank and clients fall back to "#" + last 6 of _id.

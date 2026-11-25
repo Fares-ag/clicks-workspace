@@ -167,6 +167,7 @@ async function createPartner(req, res) {
 
     const started = new Date();
     const partner = await Partner.create({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       name: String(name).trim(),
       phone: phone || "",
       email: email || "",

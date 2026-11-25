@@ -232,7 +232,11 @@ async function grantSubscription(req, res) {
 
     let sub;
     try {
+      // A package is in its plan's market, priced in that market's currency.
+      const planCountry = await require("../../../clicks-shared/services/countryRegistry").countryOf(plan);
       sub = await CustomerSubscription.create({
+        countryCode: planCountry.code,
+        currency: planCountry.currency,
         customer_id: vehicle.customer_id,
         customer_vehicle_id: vehicle._id,
         plan_id: plan._id,

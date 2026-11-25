@@ -1,0 +1,108 @@
+/**
+ * A country is a market: Sanad RSA in Qatar, Sanad Egypt, Sanad Abu Dhabi.
+ *
+ * Everything that differs between markets lives on this document (brand,
+ * legal name, clock, phone format, currency, payment adapter, switches), so
+ * controllers never branch on a country code. Qatar is the first row, filled
+ * with the values the server used before markets existed.
+ *
+ * Coverage is NOT here: where a market takes requests is the admin setting
+ * "service_areas", whose areas carry a `country` (see utils/serviceAreas.js).
+ *
+ * Tax, VAT and e-invoice fields are deliberately absent. They belong to the
+ * later payment / invoicing phase (Phase 4 of the country-tenants plan).
+ */
+const mongoose = require("mongoose");
+
+const PAYMENT_ADAPTERS = ["skipcash", "cash_only"];
+
+const CountryFlagsSchema = new mongoose.Schema(
+  {
+    publicSos: { type: Boolean, default: false },
+    publicSignup: { type: Boolean, default: false },
+    customerMembership: { type: Boolean, default: false },
+    /** Card payment for jobs. */
+    jobCardPay: { type: Boolean, default: false },
+    /** Card payment for packages. */
+    membershipCard: { type: Boolean, default: false },
+    /** A package bought by card renews by itself. */
+    membershipAutoRenew: { type: Boolean, default: false },
+    savedCards: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
+/**
+ * An operating zone: a city-sized polygon inside the country. `draft` is what
+ * head office is still drawing; `published` is the only shape customers and
+ * countryFromPoint ever see. (Drawing and publishing arrive with the Super
+ * shell; until a zone is published, coverage is the service-area rectangles.)
+ */
+const CountryZoneSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true, trim: true, lowercase: true },
+    name: { type: String, required: true, trim: true },
+    /** GeoJSON Polygon or MultiPolygon. */
+    draft: { type: mongoose.Schema.Types.Mixed, default: null },
+    published: { type: mongoose.Schema.Types.Mixed, default: null },
+    publishedAt: { type: Date, default: null },
+    publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+  },
+  { _id: false, timestamps: { createdAt: false, updatedAt: true } }
+);
+
+const CountrySchema = new mongoose.Schema(
+  {
+    /** ISO 3166-1 alpha-2, upper case. Never changes after the row exists. */
+    code: {
+      type: String,
+      required: true,
+      unique: true,
+      uppercase: true,
+      trim: true,
+      immutable: true,
+      match: /^[A-Z]{2}$/,
+    },
+    /** false = the apps refuse new bookings here; jobs under way still finish. */
+    active: { type: Boolean, default: false },
+    brandName: { type: String, required: true, trim: true },
+    /** Printed on receipts. Copied onto each job when it is created. */
+    legalName: { type: String, required: true, trim: true },
+    names: {
+      en: { type: String, default: "", trim: true },
+      ar: { type: String, default: "", trim: true },
+    },
+    /** IANA name only ("Asia/Qatar", "Africa/Cairo", "Asia/Dubai"). */
+    timezone: { type: String, required: true, trim: true },
+    /** With the plus sign: "+974". */
+    callingCode: { type: String, required: true, trim: true, match: /^\+[1-9]\d{0,3}$/ },
+    /** Digits in a national number, without the calling code or a leading 0. */
+    nationalLength: {
+      min: { type: Number, required: true, min: 4, max: 15 },
+      max: { type: Number, required: true, min: 4, max: 15 },
+    },
+    /** ISO 4217: "QAR", "EGP", "AED". Copied onto each job when it is created. */
+    currency: { type: String, required: true, uppercase: true, trim: true, match: /^[A-Z]{3}$/ },
+    mapCenter: {
+      lat: { type: Number, required: true, min: -90, max: 90 },
+      lng: { type: Number, required: true, min: -180, max: 180 },
+    },
+    /** "" = use the support number from App Settings. */
+    supportPhone: { type: String, default: "", trim: true },
+    paymentAdapter: { type: String, enum: PAYMENT_ADAPTERS, default: "cash_only" },
+    /** Operating zones. Customer coverage uses the published shapes only. */
+    zones: { type: [CountryZoneSchema], default: undefined },
+    /**
+     * true = this market's switches are the server's own environment switches,
+     * read live, exactly as before markets existed (Qatar). The `flags` below
+     * are then a record of what they were when the row was made.
+     * false = the stored `flags` decide.
+     */
+    flagsFromServer: { type: Boolean, default: false },
+    flags: { type: CountryFlagsSchema, default: () => ({}) },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model("Country", CountrySchema);
+module.exports.PAYMENT_ADAPTERS = PAYMENT_ADAPTERS;

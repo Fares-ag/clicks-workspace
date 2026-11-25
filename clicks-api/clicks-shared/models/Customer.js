@@ -3,6 +3,16 @@ const { normalizeSearchName, digitsOnly } = require("../utils/searchFields");
 
 const CustomerSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js). For a customer it is the
+     * home market (where they signed up), never a lock: they book wherever
+     * their pin is.
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
+    /** The market of the customer's latest SOS or booking (null = none yet). */
+    lastMarketCode: { type: String, default: null },
     client_id: { type: String, unique: true, sparse: true },
     // Stored as E.164 for every new or migrated row (see
     // scripts/dedupe-customer-phones.js); the unique index then also guards

@@ -21,6 +21,18 @@ const {
   getServiceBooking,
 } = require("../../../clicks-shared/services/opsSettings");
 const { bookingPhotosEnabled } = require("../../../clicks-shared/services/serviceBooking");
+const {
+  DEFAULT_COUNTRY_CODE,
+  getCountry,
+  listActiveCountries,
+  marketFlags,
+  marketPayload,
+  normalizeCode,
+} = require("../../../clicks-shared/services/countryRegistry");
+const {
+  activeCountryAtPoint,
+  marketCodeOfArea,
+} = require("../../../clicks-shared/utils/serviceAreas");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** Admin ops setting first, then env SUPPORT_PHONE (see opsSettings). */
@@ -47,31 +59,73 @@ function phoneCountriesPayload(policy) {
   return { mode: policy.mode, countries };
 }
 
-async function buildPublicConfig() {
-  const flags = getLaunchFlags();
-  const [policy, areas, booking] = await Promise.all([
+/**
+ * Which market the app is in.
+ *
+ *   1. the pin (?lat=&lng=), when it sits in an open market's area;
+ *   2. else the market the app remembered (?country=), when it is open;
+ *   3. else the default market, or the first open one.
+ *
+ * Only open markets are ever answered or listed: a market that is not open
+ * yet does not exist as far as the apps are concerned.
+ */
+async function resolveMarket({ lat, lng, country } = {}, active) {
+  const atPin = await activeCountryAtPoint(lat, lng);
+  if (atPin) return atPin;
+  const wanted = normalizeCode(country);
+  if (wanted) {
+    const remembered = active.find((c) => c.code === wanted);
+    if (remembered) return remembered;
+  }
+  return (
+    active.find((c) => c.code === DEFAULT_COUNTRY_CODE) ||
+    active[0] ||
+    getCountry(DEFAULT_COUNTRY_CODE)
+  );
+}
+
+/**
+ * @param {{ lat?: any, lng?: any, country?: string }} [where]
+ *   the app's pin and the market it remembered (see resolveMarket).
+ */
+async function buildPublicConfig(where = {}) {
+  const launch = getLaunchFlags();
+  const [policy, allAreas, booking, active] = await Promise.all([
     getPhonePolicy(),
     getServiceAreas(),
     getServiceBooking(),
+    listActiveCountries(),
   ]);
-  // Older app builds read coverage.{country,bounds}: give them the first area
-  // with SOS on (Qatar unless the admin changed it).
-  const primary = areas.find((a) => a.sos) || areas[0];
+  const market = await resolveMarket(where, active);
+  // This market's switches. For Qatar they are the server's own, as before.
+  const flags = marketFlags(market, launch);
+  // Areas of markets that are not open are not published.
+  const openCodes = new Map(active.map((c) => [c.code, c]));
+  const areas = allAreas.filter((a) => openCodes.has(marketCodeOfArea(a, openCodes)));
+  const ownAreas = areas.filter((a) => marketCodeOfArea(a, openCodes) === market.code);
+  // Older app builds read coverage.{country,bounds}: give them the market's
+  // first area with SOS on (Qatar unless the admin changed it).
+  const primary = ownAreas.find((a) => a.sos) || ownAreas[0] || areas.find((a) => a.sos) || areas[0];
   return {
     flags: {
       public_sos: flags.publicSos,
       public_signup: flags.publicSignup,
       customer_membership: flags.customerMembership,
-      skipcash: flags.skipcash,
+      skipcash: flags.jobCardPay,
       membership_card: flags.membershipCard,
       membership_auto_renew: flags.membershipAutoRenew,
       saved_cards: flags.savedCards,
-      code_sign_in: flags.codeSignIn,
+      code_sign_in: launch.codeSignIn,
     },
-    region: flags.region,
+    region: launch.region,
+    // The market the app is in (brand, currency, phone format, clock, map)
+    // and every open market, for the app's country switch. Older app builds
+    // ignore both.
+    market: marketPayload(market),
+    markets: active.map(marketPayload),
     min_app_version: minAppVersions(),
     store_url: storeUrls(),
-    support_phone: await supportPhone(),
+    support_phone: market.supportPhone || (await supportPhone()),
     // Dispatch is staffed 24/7 (decision, 7 Nov 2026).
     dispatch_hours: "24/7",
     coverage: {
@@ -97,7 +151,14 @@ async function buildPublicConfig() {
 router.get("/public", async (_req, res) => {
   res.set("Cache-Control", "public, max-age=60");
   try {
-    res.json(await buildPublicConfig());
+    const { lat, lng, country } = _req.query || {};
+    res.json(
+      await buildPublicConfig({
+        lat: lat === undefined || lat === "" ? null : Number(lat),
+        lng: lng === undefined || lng === "" ? null : Number(lng),
+        country: typeof country === "string" ? country : "",
+      })
+    );
   } catch (err) {
     captureHandledError(err, _req);
     res.status(500).json({ error: "Config unavailable", code: "CONFIG_UNAVAILABLE" });

@@ -290,6 +290,7 @@ async function createLead(req, res) {
     if (customer_vehicle_id) leadPayload.customer_vehicle_id = customer_vehicle_id;
     if (service_request_id) leadPayload.service_request_id = service_request_id;
     applyCanonicalLeadFields(leadPayload);
+    leadPayload.countryCode = require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code;
 
     const lead = await Lead.create(leadPayload);
 
@@ -516,6 +517,8 @@ async function convertLead(req, res) {
     const priorLostReason = lead.lost_reason || "";
     const { populatedJob } = await createJobRecord(body, {
       notifyTechnicianFn: notifyTechnician,
+      // The job stays in the lead's market.
+      country: await require("../../../clicks-shared/services/countryRegistry").countryOf(lead),
     });
 
     lead.status = "converted";

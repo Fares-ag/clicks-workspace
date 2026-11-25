@@ -248,6 +248,7 @@ async function createPlan(req, res) {
       active: active !== false,
       sortOrder: Number(sortOrder || 0),
       coversEmergency: coversEmergency === true,
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
     };
     const problems = planProblems(fields);
     if (problems.length) return invalid(res, problems);

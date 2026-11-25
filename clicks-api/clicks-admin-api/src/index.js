@@ -87,6 +87,12 @@ mongoose
         OUTBOX_TYPES.CUSTOMER_NOTIFY,
       ],
     });
+    // Markets: make the Qatar row on first boot, then leave it alone.
+    require("../../clicks-shared/services/countryRegistry")
+      .seedQatarCountry()
+      .catch((err) => {
+        console.error("country seed failed:", err.message);
+      });
     const { startStatsRefresher } = require("./services/statsRefresher");
     statsRefresherHandle = startStatsRefresher();
     const { warmAdminLookups } = require("../../clicks-shared/utils/adminLookups");

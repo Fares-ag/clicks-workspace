@@ -27,6 +27,12 @@ const IntervalSchema = new mongoose.Schema(
 
 const SubscriptionPlanSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     code: { type: String, required: true, unique: true, trim: true, lowercase: true },
     name_en: { type: String, required: true, trim: true },
     name_ar: { type: String, default: "", trim: true },

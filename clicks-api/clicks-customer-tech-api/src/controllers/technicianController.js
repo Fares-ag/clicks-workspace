@@ -1114,6 +1114,8 @@ const registerTechnician = async (req, res) => {
     const hashedPassword = await bcrypt.hash(applicantPassword, 10);
 
     const technician = new Technician({
+      // The market the application was sent to.
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       phone: applicantPhone,
       email,
       firstName,
@@ -1688,6 +1690,8 @@ const createTechnicianJob = async (req, res) => {
       payment_status: "unpaid",
       created_by_technician: technician._id,
       createdByTechnicianName: techName,
+      // A technician's own job is in the technician's market.
+      ...require("../../../clicks-shared/services/countryRegistry").jobCountryFields(require("../../../clicks-shared/services/countryRegistry").requireCountry(req)),
     };
     applyCanonicalJobFields(jobPayload);
     const job = await Job.create(jobPayload);

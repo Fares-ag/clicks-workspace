@@ -149,10 +149,14 @@ function addMonths(date, months) {
 async function seedMembershipPlans(SubscriptionPlan, { overwrite = false } = {}) {
   const Model = SubscriptionPlan || require("../models/SubscriptionPlan");
   const saved = [];
+  // The default plans are Qatar's.
+  const market = { countryCode: require("./countryRegistry").DEFAULT_COUNTRY_CODE };
   for (const plan of DEFAULT_PLANS) {
     const doc = await Model.findOneAndUpdate(
       { code: plan.code },
-      overwrite ? { $set: plan } : { $setOnInsert: plan },
+      overwrite
+        ? { $set: plan, $setOnInsert: market }
+        : { $setOnInsert: { ...plan, ...market } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     saved.push(doc);

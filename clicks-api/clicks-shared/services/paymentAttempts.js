@@ -60,6 +60,31 @@ function eventFrom(source, { statusId, status, amount, transactionId, note } = {
 }
 
 /**
+ * The market of a payment is the market of what it pays for: the job (or the
+ * job whose inspection fee it is), else the package.
+ */
+async function countryCodeForAttempt({ jobId, feeJobId, subscriptionId }) {
+  const { countryCodeOf } = require("./countryRegistry");
+  let parent = null;
+  try {
+    if (jobId || feeJobId) {
+      parent = await require("../models/Job")
+        .findById(jobId || feeJobId)
+        .select("countryCode")
+        .lean();
+    } else if (subscriptionId) {
+      parent = await require("../models/CustomerSubscription")
+        .findById(subscriptionId)
+        .select("countryCode")
+        .lean();
+    }
+  } catch (_) {
+    parent = null;
+  }
+  return countryCodeOf(parent);
+}
+
+/**
  * Ledger row for a payment SkipCash just created. Unique on the provider id, so
  * a retried request can never write two rows for one charge.
  */
@@ -80,6 +105,7 @@ async function recordCreatedAttempt({
   const statusId = result?.statusId ?? result?.status_id ?? null;
   const status = attemptStatusFromProvider(statusId) || "pending";
   const doc = {
+    countryCode: await countryCodeForAttempt({ jobId, feeJobId, subscriptionId }),
     kind,
     job_id: jobId,
     subscription_id: subscriptionId,
@@ -138,6 +164,7 @@ async function ensureAttempt({
   if (existing) return existing;
   try {
     return await PaymentAttempt.create({
+      countryCode: await countryCodeForAttempt({ jobId, feeJobId, subscriptionId }),
       kind,
       job_id: jobId,
       subscription_id: subscriptionId,

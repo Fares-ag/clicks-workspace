@@ -747,6 +747,7 @@ const create = handle(async (req, res) => {
   try {
     customer = await Customer.create({
       _id: customerId,
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       phone_number: phone,
       first_name,
       last_name,

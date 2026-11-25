@@ -17,6 +17,13 @@ const TechnicianPerformanceSchema = new mongoose.Schema(
 
 const TechnicianSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js). A technician is hired
+     * into one market and stays there.
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
     email: { type: String, required: true, unique: true },

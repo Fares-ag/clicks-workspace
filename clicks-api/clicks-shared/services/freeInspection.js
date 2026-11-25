@@ -515,8 +515,9 @@ async function confirm({
   ) {
     throw inspectionError(400, "SERVICE_LOCATION_REQUIRED", "Location is required");
   }
-  const { assertInServiceArea } = require("../utils/serviceAreas");
-  await assertInServiceArea(lat, lng, "services");
+  // The market of the booking is where its pin is.
+  const { countryFromPoint } = require("../utils/serviceAreas");
+  const { country: bookingCountry } = await countryFromPoint(lat, lng, "services");
   await assertSlotAvailable(time);
 
   // The car: the one the customer picked, else the one staff chose.
@@ -549,6 +550,7 @@ async function confirm({
   let booking;
   try {
     booking = await ServiceRequest.create({
+      countryCode: bookingCountry.code,
       customer_id: customerId,
       ...(vehicle ? { customer_vehicle_id: vehicle._id } : {}),
       service_type: SERVICE_TYPE,

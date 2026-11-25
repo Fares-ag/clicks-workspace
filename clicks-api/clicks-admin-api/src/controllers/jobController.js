@@ -364,6 +364,7 @@ async function createJob(req, res) {
         : undefined,
       // SOS jobs: the dispatcher must hold the SOS claim (atomic link).
       adminId: req.user?.id || req.user?._id,
+      country: req.country,
     });
 
     await recordAudit({
@@ -1135,6 +1136,7 @@ async function importJobs(req, res) {
       Source,
       Technician,
       rows,
+      country: req.country,
     });
 
     res.json({

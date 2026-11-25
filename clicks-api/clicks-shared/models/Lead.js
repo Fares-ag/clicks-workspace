@@ -8,6 +8,12 @@ const CONVERTIBLE_LEAD_STATUSES = [...OPEN_LEAD_STATUSES, "lost"];
 
 const LeadSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     clientName: { type: String, required: true, trim: true },
     clientMobileNumber: { type: String, required: true, trim: true },
     clientEmail: { type: String, default: "" },

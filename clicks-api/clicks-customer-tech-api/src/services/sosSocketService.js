@@ -1103,9 +1103,11 @@ function initializeSOSSocket(io) {
           return;
         }
 
+        // The market of an SOS is where its pin is.
+        let sosCountry;
         try {
-          const { assertInServiceArea } = require("../../../clicks-shared/utils/serviceAreas");
-          await assertInServiceArea(latitude, longitude, "sos");
+          const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
+          sosCountry = (await countryFromPoint(latitude, longitude, "sos")).country;
         } catch (coverageErr) {
           emitSosError({
             message: coverageErr.message,
@@ -1241,6 +1243,7 @@ function initializeSOSSocket(io) {
         const hours = stampBusinessHours();
 
         const sos = new SOSRequest({
+          countryCode: sosCountry.code,
           customer_id,
           ...(vehicle ? { customer_vehicle_id: vehicle._id } : {}),
           location: {

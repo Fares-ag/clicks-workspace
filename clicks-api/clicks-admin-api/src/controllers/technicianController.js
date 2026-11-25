@@ -430,6 +430,8 @@ async function createTechnician(req, res) {
       ? password
       : await bcrypt.hash(password, 10);
     const technician = await Technician.create({
+      // Hired into the market of the admin who adds them.
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       firstName,
       lastName,
       email,
@@ -855,6 +857,9 @@ async function settleBalance(req, res) {
     let receipt;
     try {
       receipt = await Receipt.create({
+        countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
+        currency: req.country.currency,
+        legalName: req.country.legalName,
         technician_id: id,
         job_id: null, // No job associated with settlements
         total_amount: amount,

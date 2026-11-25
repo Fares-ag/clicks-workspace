@@ -143,6 +143,18 @@ async function bootstrap() {
 
   await mongoose.connect(MONGO_URI);
 
+  // Markets: make the Qatar row on first boot, then leave it alone. This
+  // server owns the launch switches, so it records what they are.
+  {
+    const registry = require("../../clicks-shared/services/countryRegistry");
+    const { getLaunchFlags } = require("./utils/featureFlags");
+    registry
+      .seedQatarCountry({ flags: registry.countryFlagsFromLaunchFlags(getLaunchFlags()) })
+      .catch((err) => {
+        console.error("country seed failed:", err.message);
+      });
+  }
+
   const { shrinkTechnicianDocuments } = require("../../clicks-shared/utils/adminLookups");
   shrinkTechnicianDocuments().catch((err) => {
     console.error("tech shrink failed:", err.message);

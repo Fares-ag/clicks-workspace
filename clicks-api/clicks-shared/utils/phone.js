@@ -17,6 +17,43 @@ function digitsOnly(raw) {
 }
 
 /**
+ * Normalize a number typed in a market to E.164, using that market's calling
+ * code and the length of its national numbers (see models/Country.js).
+ *
+ *   Qatar  (+974, 8 digits):   "5551 2345"     -> "+97455512345"
+ *   Egypt  (+20, 10 digits):   "010 1234 5678" -> "+201012345678"
+ *   UAE    (+971, 9 digits):   "050 123 4567"  -> "+971501234567"
+ *
+ * A number that already carries a country code ("+...", "00...") is kept as
+ * typed, whatever the market: a visitor signs up with their own number. A
+ * bare national number gets the market's code only when its length fits that
+ * market, so Qatar's 8-digit shortcut never touches an Egyptian or Emirati
+ * number.
+ *
+ * @param {{ callingCode: string, nationalLength: {min: number, max: number} }} country
+ */
+function normalizePhoneForCountry(raw, country) {
+  const cleaned = String(raw || "").trim().replace(/[\s()-]/g, "");
+  if (!cleaned) return "";
+  if (cleaned.startsWith("+")) return `+${digitsOnly(cleaned)}`;
+  if (/^00\d+$/.test(cleaned)) return `+${cleaned.slice(2)}`;
+  if (!/^\d+$/.test(cleaned)) return cleaned;
+
+  const code = digitsOnly(country?.callingCode);
+  const min = Number(country?.nationalLength?.min) || 0;
+  const max = Number(country?.nationalLength?.max) || 0;
+  const fits = (n) => min > 0 && n.length >= min && n.length <= max;
+  if (code) {
+    if (fits(cleaned)) return `+${code}${cleaned}`;
+    // Written the local way, with the leading 0 that is dropped abroad.
+    if (cleaned.startsWith("0") && fits(cleaned.slice(1))) return `+${code}${cleaned.slice(1)}`;
+    // The calling code typed without a plus.
+    if (cleaned.startsWith(code) && fits(cleaned.slice(code.length))) return `+${cleaned}`;
+  }
+  return `+${cleaned}`;
+}
+
+/**
  * True when the input can only be a number in the default country: 8 local
  * digits, or a number that already carries the country code (974 / +974).
  *
@@ -113,6 +150,7 @@ function phoneAllowedByPolicy(raw, policy) {
 module.exports = {
   phoneAllowedByPolicy,
   normalizePhoneE164,
+  normalizePhoneForCountry,
   digitsOnly,
   isDefaultCountryNumber,
   phoneLookupValues,
