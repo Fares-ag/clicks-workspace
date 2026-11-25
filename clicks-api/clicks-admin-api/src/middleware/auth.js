@@ -24,6 +24,8 @@ function auditCountrySwitch(req, admin, from, to) {
   if (lastSwitchAudit.size > 500) lastSwitchAudit.clear();
   lastSwitchAudit.set(key, now);
   AdminAuditLog.create({
+    // Filed under the market that was entered.
+    countryCode: to,
     admin_id: admin._id,
     admin_role: admin.role || "",
     action: "admin_country_switch",

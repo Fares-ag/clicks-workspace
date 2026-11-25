@@ -1,4 +1,5 @@
 const Notification = require("../../../clicks-shared/models/Notification");
+const { marketOfEvent, marketOfTechnician } = require("../../../clicks-shared/services/eventMarket");
 
 const {
   CUSTOMER_EVENTS,
@@ -16,6 +17,9 @@ const CUSTOMER_EVENT_TYPES = Object.fromEntries(
 async function recordAdminNotification({ type, title, body, data }) {
   if (!type || !title) return;
   await Notification.create({
+    // Staff see the notifications of their own market: the market of the
+    // job, SOS, booking, lead or ticket this one is about.
+    countryCode: await marketOfEvent(data || {}),
     audience: "admin",
     type,
     title,
@@ -44,6 +48,7 @@ async function recordCustomerNotification({
 }) {
   if (!customerId || !title) return null;
   return Notification.create({
+    countryCode: await marketOfEvent(data || {}),
     audience: "customer",
     customer_id: customerId,
     type: type || "update",
@@ -93,6 +98,9 @@ async function recordTechnicianNotification({
   if (!technicianId || !type || !title) return null;
   try {
     return await Notification.create({
+      // A technician reads their list inside their own market, so the row
+      // must carry it: the market they were hired into.
+      countryCode: await marketOfTechnician(technicianId),
       audience: "technician",
       technician_id: technicianId,
       type,

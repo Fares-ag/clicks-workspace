@@ -80,6 +80,7 @@ async function createVehicle(req, res) {
     }
     
     const vehicle = await Vehicle.create({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       make,
       model,
       year,

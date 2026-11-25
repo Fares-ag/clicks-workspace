@@ -2,6 +2,9 @@ const mongoose = require("mongoose");
 
 const NotificationSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     audience: {
       type: String,
       enum: ["admin", "customer", "technician"],
@@ -51,5 +54,8 @@ NotificationSchema.index(
   { dedupe_key: 1 },
   { unique: true, partialFilterExpression: { dedupe_key: { $type: "string" } } }
 );
+
+// Inside a market, every query on this model only sees that market's rows.
+NotificationSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("Notification", NotificationSchema);

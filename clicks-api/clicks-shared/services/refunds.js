@@ -169,6 +169,8 @@ async function requestRefund({
   }
 
   return Refund.create({
+    // A refund is in the market of what it refunds.
+    countryCode: require("./countryRegistry").countryCodeOf(job || sub || attempt),
     kind,
     job_id: job?._id || attempt?.job_id || null,
     subscription_id: sub?._id || attempt?.subscription_id || null,
@@ -512,6 +514,7 @@ async function recordProviderRefund({ attempt, amount } = {}) {
   if (!(value > 0)) return null; // already fully accounted for (repeated webhook)
 
   const created = await Refund.create({
+    countryCode: require("./countryRegistry").countryCodeOf(attempt),
     // An inspection fee refund is a job refund, on the job the fee was for.
     kind: attempt.kind === "inspection_fee" ? "job" : attempt.kind,
     job_id: attempt.job_id || attempt.fee_job_id || null,

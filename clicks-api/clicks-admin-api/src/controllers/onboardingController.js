@@ -764,6 +764,7 @@ const create = handle(async (req, res) => {
       await CustomerVehicle.insertMany(vehicles.map((v) => ({ ...v, customer_id: customer._id })));
     }
     record = await CustomerOnboarding.create({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       customer_id: customer._id,
       status: "account_created",
       customer_name: fullName(customer),

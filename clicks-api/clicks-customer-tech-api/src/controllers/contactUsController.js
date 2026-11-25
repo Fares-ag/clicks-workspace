@@ -106,6 +106,11 @@ const createContactUsRequest = async (req, res) => {
     const jobId = objectId(req.body.job_id);
 
     const contactUs = await ContactUs.create({
+      // The market of the job it is about, else the one the customer is in:
+      // that market's staff answer it.
+      countryCode: jobId
+        ? await require("../../../clicks-shared/services/eventMarket").marketOfEvent({ job_id: jobId })
+        : await require("../utils/customerMarket").customerListMarket(req),
       customer_id,
       category,
       issue,

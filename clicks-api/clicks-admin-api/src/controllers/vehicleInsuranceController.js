@@ -60,6 +60,7 @@ async function createVehicleInsurance(req, res) {
     }
     
     const insurance = new VehicleInsurance({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       make,
       model,
       year,

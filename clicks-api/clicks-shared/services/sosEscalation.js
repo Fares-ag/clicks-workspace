@@ -195,7 +195,7 @@ async function releaseStaleClaims(now, cfg, notifier) {
       { claimed_at: null, in_call_at: { $lte: cutoff } },
     ],
   })
-    .select("_id customer_id claimed_by claimed_at in_call_at createdAt outstanding_balance")
+    .select("_id customer_id claimed_by claimed_at in_call_at createdAt outstanding_balance countryCode")
     .limit(BATCH_LIMIT)
     .lean();
 
@@ -223,6 +223,7 @@ async function releaseStaleClaims(now, cfg, notifier) {
 
     if (sos.claimed_by) {
       await AdminAuditLog.create({
+        countryCode: require("./countryRegistry").countryCodeOf(sos),
         admin_id: sos.claimed_by,
         admin_role: "system",
         action: "sos.claim_auto_release",

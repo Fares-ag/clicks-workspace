@@ -271,7 +271,6 @@ function initializeSOSSocket(io) {
   const countryContext = require("../../../clicks-shared/utils/countryContext");
   const adminMarketRoom = (code) => `market:${code}`;
   const liveMapMarketRoom = (code) => `live-map:${code}`;
-  const technicianMarkets = new Map(); // technician id -> market code
 
   // If the list of markets cannot be read, the last answer stands (one market
   // until proven otherwise), so a database blip never silences a live SOS.
@@ -285,39 +284,12 @@ function initializeSOSSocket(io) {
     return knownSeveralMarkets;
   }
 
-  /** The market an admin event is about, read from the row it names. */
-  async function marketOfAdminEvent(payload) {
-    const direct = countryRegistry.normalizeCode(payload?.countryCode || payload?.country_code);
-    if (direct) return direct;
-    const lookups = [
-      [payload?.sos_id, SOSRequest],
-      [payload?.job_id, Job],
-      [payload?.lead_id, require("../../../clicks-shared/models/Lead")],
-      [payload?.service_request_id || payload?.id || payload?._id, ServiceRequest],
-    ];
-    for (const [id, Model] of lookups) {
-      if (!id || !mongoose.isValidObjectId(String(id))) continue;
-      const row = await countryContext.runUnscoped(() =>
-        Model.findById(String(id)).select("countryCode").lean()
-      );
-      if (row) return countryRegistry.countryCodeOf(row);
-    }
-    return countryRegistry.DEFAULT_COUNTRY_CODE;
-  }
-
-  async function marketOfTechnician(technicianId) {
-    const id = String(technicianId);
-    if (technicianMarkets.has(id)) return technicianMarkets.get(id);
-    const row = mongoose.isValidObjectId(id)
-      ? await countryContext.runUnscoped(() =>
-          Technician.findById(id).select("countryCode").lean()
-        )
-      : null;
-    const code = countryRegistry.countryCodeOf(row);
-    if (technicianMarkets.size > 5000) technicianMarkets.clear();
-    technicianMarkets.set(id, code);
-    return code;
-  }
+  // Which market an event or a technician belongs to (shared lookups).
+  const {
+    marketOfEvent: marketOfAdminEvent,
+    marketOfTechnician,
+    rememberTechnicianMarket,
+  } = require("../../../clicks-shared/services/eventMarket");
 
   /** Tells the admins of the market the event belongs to. */
   function emitToAdmins(event, payload) {
@@ -1574,7 +1546,7 @@ function initializeSOSSocket(io) {
   // Technician namespace handlers
   technicianNamespace.on("connection", (socket) => {
     devLog("Technician connected:", socket.id);
-    technicianMarkets.set(String(socket.user.id), keepSocketInMarket(socket));
+    rememberTechnicianMarket(socket.user.id, keepSocketInMarket(socket));
 
     // Technician registers their ID (from JWT — ignore client-supplied id)
     socket.on("register", async (data) => {

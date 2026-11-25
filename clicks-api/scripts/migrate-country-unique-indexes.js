@@ -23,9 +23,8 @@
  * It refuses to change anything while ANY of the collections above still has
  * a row without countryCode: a unique index on (countryCode, value) treats
  * "no country" as its own bucket, so rows would slip past the rule. Give
- * every row its market first (scripts/backfill-country-qa.js for the
- * collections it covers; vehicles and insurance records need the field added
- * to their models before this can run for them).
+ * every row its market first: scripts/backfill-country-qa.js covers all
+ * three collections.
  *
  * With --apply, per collection: the new index is built first, the old one is
  * dropped only after it exists. Safe to run twice.

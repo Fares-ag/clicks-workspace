@@ -120,6 +120,9 @@ function normalizePayload(data = {}) {
 
 async function writeInboxRow(customerId, event, spec, copy, payload, dedupeKey) {
   const doc = {
+    // The market of the job, SOS or booking the message is about. A customer
+    // reads their own inbox in every market; this is for staff views.
+    countryCode: await require("./eventMarket").marketOfEvent(payload),
     audience: "customer",
     customer_id: customerId,
     type: spec.type,

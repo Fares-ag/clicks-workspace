@@ -279,6 +279,7 @@ async function tellDispatch(job, kind, title, body) {
   try {
     const Notification = require("../models/Notification");
     await Notification.create({
+      countryCode: require("./countryRegistry").countryCodeOf(job),
       audience: "admin",
       type: "job.inspection_fee",
       title,

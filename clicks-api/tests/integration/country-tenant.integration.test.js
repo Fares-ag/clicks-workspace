@@ -455,6 +455,15 @@ describe("Phase 1: backfill script", () => {
       "Partner",
       "PaymentAttempt",
       "Receipt",
+      "Refund",
+      "Notification",
+      "SupportTicket",
+      "ContactUs",
+      "Vehicle",
+      "VehicleInsurance",
+      "CustomerOnboarding",
+      "AdminAuditLog",
+      "TechnicianActivityLog",
     ]);
   });
 });
@@ -1671,5 +1680,295 @@ describe("Head office", () => {
     expect(people.find((c) => c.code === "EG")).toMatchObject({ technicians: 1, dispatchers: 0 });
     expect(people.find((c) => c.code === "EG").country_gms).toHaveLength(1);
     expect(people.find((c) => c.code === "QA").country_gms).toHaveLength(0);
+  });
+});
+
+// ===========================================================================
+// The rest of the data is split by country too: refunds, notifications,
+// tickets, fleet vehicles, onboarding records, the audit log and the
+// technician activity log.
+// ===========================================================================
+
+const {
+  Refund,
+  Notification,
+  ContactUs,
+  Vehicle,
+  VehicleInsurance,
+  CustomerOnboarding,
+  TechnicianActivityLog,
+} = require("../../clicks-shared/models");
+const { clearEventMarketCache } = require("../../clicks-shared/services/eventMarket");
+
+describe("The rest of the data stays in its country", () => {
+  const oid = () => new mongoose.Types.ObjectId();
+  const now = () => new Date();
+  const qatarAdmin = () => bearer(adminToken("Admin", DISPATCHER_ID));
+
+  /**
+   * One row per country in each collection, written straight into Mongo and
+   * named so it can be recognised in whatever shape a list answers with.
+   */
+  async function rowsInBothCountries() {
+    for (const code of ["QA", "EG"]) {
+      const tag = `MARK-${code}`;
+      await Vehicle.collection.insertOne({
+        countryCode: code,
+        make: oid(),
+        model: oid(),
+        year: 2024,
+        plateNumber: `${tag}-PLATE`,
+        vinNumber: `${tag}-VIN`,
+        color: "White",
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      await VehicleInsurance.collection.insertOne({
+        countryCode: code,
+        make: oid(),
+        model: oid(),
+        year: 2024,
+        color: "White",
+        plateNumber: `${tag}-INS-PLATE`,
+        vinNumber: `${tag}-INS-VIN`,
+        clientName: `${tag} insured`,
+        phoneNumber: "+97455500000",
+        startDate: now(),
+        endDate: new Date(Date.now() + 86400000),
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      await Notification.collection.insertOne({
+        countryCode: code,
+        audience: "admin",
+        type: "job.new",
+        title: `${tag} notification`,
+        body: "",
+        data: {},
+        read_by: [],
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      await ContactUs.collection.insertOne({
+        countryCode: code,
+        customer_id: null,
+        guest_name: `${tag} guest`,
+        guest_email: "guest@test.local",
+        ticket_number: `CU-${code}-000001`,
+        category: "general",
+        issue: `${tag} issue`,
+        description: `${tag} description`,
+        status: "open",
+        replies: [],
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      await Refund.collection.insertOne({
+        countryCode: code,
+        kind: "job",
+        job_id: oid(),
+        amount: 50,
+        reason: `${tag} refund`,
+        source: "admin",
+        method: "manual",
+        status: "requested",
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      await CustomerOnboarding.collection.insertOne({
+        countryCode: code,
+        customer_id: oid(),
+        status: "account_created",
+        customer_name: `${tag} person`,
+        phone_number: code === "QA" ? "+97455511111" : "+201011111111",
+        notes: [],
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      await AdminAuditLog.collection.insertOne({
+        countryCode: code,
+        admin_id: oid(),
+        admin_role: "Admin",
+        action: `mark.${code.toLowerCase()}`,
+        entity_type: "Job",
+        entity_id: oid(),
+        changes: { note: `${tag} audit` },
+        at: now(),
+      });
+      await TechnicianActivityLog.collection.insertOne({
+        countryCode: code,
+        technician_id: oid(),
+        technician_name: `${tag} technician`,
+        event: "auth.login.success",
+        category: "auth",
+        outcome: "success",
+        message: `${tag} activity`,
+        at: now(),
+      });
+    }
+  }
+
+  const LISTS = [
+    ["fleet vehicles", "/api/vehicles"],
+    ["insurance records", "/api/vehicle-insurance"],
+    ["notifications", "/api/notifications"],
+    ["contact tickets", "/api/contact-us"],
+    ["refunds", "/api/payments/refunds"],
+    ["onboarding records", "/api/onboarding"],
+    ["the audit log", "/api/admins/audit-log"],
+    ["technician activity", "/api/technician-activity"],
+  ];
+
+  test("each country's staff see their own rows in every list, and none of the other's", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    await seedStaff({ _id: DISPATCHER_ID, role: "Admin", countryCode: "QA" });
+    await rowsInBothCountries();
+
+    for (const [what, path] of LISTS) {
+      const egypt = await request(adminApp).get(path).set(countryGm());
+      const qatar = await request(adminApp).get(path).set(qatarAdmin());
+      expect([what, egypt.status, qatar.status]).toEqual([what, 200, 200]);
+      const inEgypt = JSON.stringify(egypt.body);
+      const inQatar = JSON.stringify(qatar.body);
+      expect([what, "Egypt sees Egypt", inEgypt.includes("MARK-EG") || inEgypt.includes("mark.eg")]).toEqual([
+        what,
+        "Egypt sees Egypt",
+        true,
+      ]);
+      expect([what, "Egypt sees Qatar", inEgypt.includes("MARK-QA") || inEgypt.includes("mark.qa")]).toEqual([
+        what,
+        "Egypt sees Qatar",
+        false,
+      ]);
+      expect([what, "Qatar sees Qatar", inQatar.includes("MARK-QA") || inQatar.includes("mark.qa")]).toEqual([
+        what,
+        "Qatar sees Qatar",
+        true,
+      ]);
+      expect([what, "Qatar sees Egypt", inQatar.includes("MARK-EG") || inQatar.includes("mark.eg")]).toEqual([
+        what,
+        "Qatar sees Egypt",
+        false,
+      ]);
+    }
+
+    // Rows from before countries have no countryCode: they are Qatar's.
+    await Vehicle.collection.updateMany({ countryCode: "QA" }, { $unset: { countryCode: "" } });
+    const legacy = JSON.stringify((await request(adminApp).get("/api/vehicles").set(qatarAdmin())).body);
+    expect(legacy.includes("MARK-QA")).toBe(true);
+  });
+
+  test("a ticket, its alert and a technician's notification are filed under the job's country", async () => {
+    await twoMarkets();
+    clearEventMarketCache();
+    const { customer, qaJob, egJob } = await oneCustomerTwoJobs();
+    const asCustomer = bearer(customerToken(customer._id));
+
+    // A contact request about the Egypt job goes to Egypt's staff.
+    const sent = await request(techApp)
+      .post("/api/contact-us")
+      .set(asCustomer)
+      .send({ category: "payment", description: "I was charged twice for this job.", job_id: String(egJob._id) });
+    expect(sent.status).toBe(201);
+    const ticket = await ContactUs.findOne({ customer_id: customer._id }).lean();
+    expect(ticket.countryCode).toBe("EG");
+    // With no job named, it goes to the country the customer is in.
+    const general = await request(techApp)
+      .post("/api/contact-us?country=QA")
+      .set(asCustomer)
+      .send({ category: "general", description: "How do I add a second car to my account?" });
+    expect(general.status).toBe(201);
+    expect((await ContactUs.findOne({ _id: { $ne: ticket._id } }).lean()).countryCode).toBe("QA");
+    // The customer still reads both of their own tickets.
+    const mine = await request(techApp).get("/api/contact-us").set(asCustomer);
+    expect(JSON.stringify(mine.body)).toContain(ticket.ticket_number);
+
+    // The alert staff get about it is in the same country as the ticket.
+    for (let i = 0; i < 40; i += 1) {
+      if ((await Notification.countDocuments({ audience: "admin" })) >= 2) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const alerts = await Notification.find({ audience: "admin" }).lean();
+    expect(alerts.map((a) => a.countryCode).sort()).toEqual(["EG", "QA"]);
+
+    // A technician's "new job" line is filed under the technician's country,
+    // and they can read it.
+    const egTech = await seedTechnician({ countryCode: "EG", email: "eg-notify@test.local" });
+    const qaTech = await seedTechnician({ countryCode: "QA", email: "qa-notify@test.local" });
+    await Job.updateOne({ _id: egJob._id }, { $set: { assignedTechnician: egTech._id, job_status: "assigned" } });
+    await Job.updateOne({ _id: qaJob._id }, { $set: { assignedTechnician: qaTech._id, job_status: "assigned" } });
+    const notify = techApp.get("notifyAssignedTechnician");
+    await notify(egJob._id);
+    await notify(qaJob._id);
+    for (let i = 0; i < 40; i += 1) {
+      if ((await Notification.countDocuments({ audience: "technician" })) >= 2) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const lines = await Notification.find({ audience: "technician" }).lean();
+    const byTech = Object.fromEntries(lines.map((l) => [String(l.technician_id), l.countryCode]));
+    expect(byTech[String(egTech._id)]).toBe("EG");
+    expect(byTech[String(qaTech._id)]).toBe("QA");
+    const login = await request(techApp)
+      .post("/api/technicians/login")
+      .send({ email: "eg-notify@test.local", password: "password123" });
+    const list = await request(techApp)
+      .get("/api/notifications/technician")
+      .set(bearer(login.body.token));
+    expect(list.status).toBe(200);
+    expect(list.body.notifications).toHaveLength(1);
+    expect(list.body.notifications[0].type).toBe("job.assigned");
+    // Signing in is on the technician's own country's activity log.
+    await new Promise((r) => setTimeout(r, 100));
+    const activity = await TechnicianActivityLog.findOne({ technician_id: egTech._id }).lean();
+    expect(activity.countryCode).toBe("EG");
+  });
+
+  test("what an admin does is filed under the country they were working in", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    // Head office enters Egypt: filed under Egypt.
+    await request(adminApp).post("/api/super/enter-country").set(superAdmin()).send({ code: "EG" });
+    // Head office opens Egypt's zone list while inside Egypt, then changes a setting.
+    await request(adminApp)
+      .patch("/api/countries/EG")
+      .set({ ...superAdmin(), "X-Country": "EG" })
+      .send({ supportPhone: "+201000000001" });
+    await new Promise((r) => setTimeout(r, 60));
+    const rows = await AdminAuditLog.find({}).lean();
+    const filed = Object.fromEntries(rows.map((r) => [r.action, r.countryCode]));
+    expect(filed.admin_country_enter).toBe("EG");
+    expect(filed["country.update"]).toBe("EG");
+    // ("Worked in another country" is written at most once per quarter of an
+    // hour per admin and country, and is checked in the isolation tests.)
+    // Egypt's GM sees those in their audit log; head office sees them in its own.
+    const gmLog = JSON.stringify(
+      (await request(adminApp).get("/api/admins/audit-log").set(countryGm())).body
+    );
+    expect(gmLog).toContain("country.update");
+    const hq = (await request(adminApp).get("/api/super/audit").set(superAdmin())).body.entries;
+    expect(hq.map((e) => e.action)).toEqual(
+      expect.arrayContaining(["admin_country_enter", "country.update"])
+    );
+  });
+
+  test("a new fleet vehicle belongs to the country of the admin who adds it", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    const { VehicleMake, VehicleModel } = require("../../clicks-shared/models");
+    const make = await VehicleMake.create({ makeName: "Toyota-CT", isActive: true });
+    const model = await VehicleModel.create({ modelName: "Hilux-CT", makeId: make._id, isActive: true });
+    const res = await request(adminApp)
+      .post("/api/vehicles")
+      .set(countryGm())
+      .field("make", String(make._id))
+      .field("model", String(model._id))
+      .field("year", "2024")
+      .field("plateNumber", "EG-12345")
+      .field("vinNumber", "VINEG000000000001")
+      .field("color", "White");
+    expect([200, 201]).toContain(res.status);
+    const vehicle = await Vehicle.findOne({ plateNumber: "EG-12345" }).lean();
+    expect(vehicle.countryCode).toBe("EG");
   });
 });

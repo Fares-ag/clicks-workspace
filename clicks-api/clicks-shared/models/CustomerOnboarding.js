@@ -44,6 +44,9 @@ const NoteSchema = new mongoose.Schema(
 
 const CustomerOnboardingSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -90,6 +93,9 @@ CustomerOnboardingSchema.index({ created_by: 1, createdAt: -1 });
 CustomerOnboardingSchema.index({ search_phone: 1 });
 CustomerOnboardingSchema.index({ search_name: 1 });
 CustomerOnboardingSchema.index({ inspection_status: 1, inspection_updated_at: -1 });
+
+// Inside a market, every query on this model only sees that market's rows.
+CustomerOnboardingSchema.plugin(require("./plugins/countryScope"));
 
 const CustomerOnboarding = mongoose.model("CustomerOnboarding", CustomerOnboardingSchema);
 CustomerOnboarding.ONBOARDING_STATUSES = ONBOARDING_STATUSES;

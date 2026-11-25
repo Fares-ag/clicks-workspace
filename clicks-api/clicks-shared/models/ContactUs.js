@@ -17,6 +17,9 @@ const ReplySchema = new mongoose.Schema(
 
 const ContactUsSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -63,6 +66,9 @@ ContactUsSchema.index({ ticket_number: 1 }, { unique: true, sparse: true });
 ContactUsSchema.index({ customer_id: 1, createdAt: -1 });
 ContactUsSchema.index({ status: 1, createdAt: -1 });
 ContactUsSchema.index({ category: 1, createdAt: -1 });
+
+// Inside a market, every query on this model only sees that market's rows.
+ContactUsSchema.plugin(require("./plugins/countryScope"));
 
 // Same counter collection Customer.client_id uses (one doc per sequence).
 const Counter =

@@ -116,6 +116,8 @@ async function createPublicContact(req, res) {
 
     const category = categoryCodeFor(issue);
     const contactUs = await ContactUs.create({
+      // A message from the website has no pin: it goes to the default market.
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       customer_id: null,
       guest_name: name,
       guest_email: email,

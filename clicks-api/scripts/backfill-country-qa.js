@@ -3,11 +3,13 @@
  * One-off, for a database that has rows from before markets existed.
  *
  * Every customer, technician, job, SOS, booking, lead, package, plan,
- * business, partner, payment and receipt now carries the market it belongs
- * to (`countryCode`). Rows written before that have no value. The server
- * already reads them as Qatar's, so nothing breaks while they stay as they
- * are; this script writes "QA" onto them so later steps (the per-market
- * unique indexes) can rely on the field being there.
+ * business, partner, payment, receipt, refund, notification, ticket, fleet
+ * vehicle, insurance record, onboarding record, audit entry and technician
+ * activity entry now carries the market it belongs to (`countryCode`). Rows
+ * written before that have no value. The server already reads them as
+ * Qatar's, so nothing breaks while they stay as they are; this script writes
+ * "QA" onto them so later steps (the per-market unique indexes) can rely on
+ * the field being there.
  *
  *   node scripts/backfill-country-qa.js            # report only
  *   node scripts/backfill-country-qa.js --apply    # write countryCode: "QA"
@@ -37,6 +39,15 @@ function targetCollections() {
     "Partner",
     "PaymentAttempt",
     "Receipt",
+    "Refund",
+    "Notification",
+    "SupportTicket",
+    "ContactUs",
+    "Vehicle",
+    "VehicleInsurance",
+    "CustomerOnboarding",
+    "AdminAuditLog",
+    "TechnicianActivityLog",
   ].map((name) => ({ name, collection: models[name].collection.name }));
 }
 

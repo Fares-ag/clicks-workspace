@@ -282,6 +282,8 @@ async function enterCountry(req, res) {
     const self = await Admin.findById(req.user.id).select("countryCode").lean();
     await recordAudit({
       req,
+      // Filed under the market that was entered.
+      countryCode: country.code,
       action: "admin_country_enter",
       entityType: "Country",
       entityId: country._id,
@@ -414,11 +416,14 @@ const HEAD_OFFICE_ACTIONS = [
 async function audit(req, res) {
   try {
     const limit = Math.min(200, Math.max(1, Math.trunc(Number(req.query.limit)) || 50));
-    const rows = await AdminAuditLog.find({ action: { $in: HEAD_OFFICE_ACTIONS } })
-      .sort({ at: -1 })
-      .limit(limit)
-      .populate("admin_id", "firstName lastName")
-      .lean();
+    // Head office's own record, whichever market each step was filed under.
+    const rows = await runUnscoped(() =>
+      AdminAuditLog.find({ action: { $in: HEAD_OFFICE_ACTIONS } })
+        .sort({ at: -1 })
+        .limit(limit)
+        .populate("admin_id", "firstName lastName")
+        .lean()
+    );
     const countries = await Country.find({}).select("code").lean();
     const codeById = new Map(countries.map((c) => [String(c._id), c.code]));
     res.json({
