@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../../core/api/dio_helper.dart';
+import '../../core/config/public_config.dart';
 import '../../core/api/end_points.dart';
 import '../../core/helper/booking_errors.dart';
 import '../../features/home/skipcash_api.dart';
@@ -107,7 +108,12 @@ class MembershipApi {
   }
 
   static Future<MembershipCatalog> catalog() async {
-    final response = await DioHelper.getData(url: EndPoints.membershipPlans, auth: true);
+    // Packages are sold per market: ask for the one the app is in.
+    final response = await DioHelper.getData(
+      url: EndPoints.membershipPlans,
+      query: {'country': PublicConfig.market.code},
+      auth: true,
+    );
     if (response.statusCode != 200 || response.data is! Map) {
       return const MembershipCatalog();
     }

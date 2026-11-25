@@ -11,12 +11,19 @@ import 'package:easy_localization/easy_localization.dart' as ez;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
+import '../config/market.dart';
+import '../config/public_config.dart';
 import '../helper/app_language.dart';
 
 export 'package:easy_localization/easy_localization.dart'
     hide StringTranslateExtension;
 
 export '../helper/app_language.dart' show localDigits;
+
+/// Text for the market the app is in: its currency and its place instead
+/// of Qatar's (see [marketText]). In Qatar nothing changes.
+String _forMarket(String text) =>
+    marketText(text, PublicConfig.market, arabic: appIsArabic);
 
 extension LocalizedStringExtension on String {
   /// The translation of this key, digits in the app's language.
@@ -27,12 +34,14 @@ extension LocalizedStringExtension on String {
     BuildContext? context,
   }) =>
       localDigits(
-        ez.tr(
-          this,
-          context: context,
-          args: args,
-          namedArgs: namedArgs,
-          gender: gender,
+        _forMarket(
+          ez.tr(
+            this,
+            context: context,
+            args: args,
+            namedArgs: namedArgs,
+            gender: gender,
+          ),
         ),
       );
 
@@ -64,14 +73,16 @@ extension LocalizedStringExtension on String {
     NumberFormat? format,
   }) =>
       localDigits(
-        ez.plural(
-          this,
-          value,
-          context: context,
-          args: args,
-          namedArgs: namedArgs,
-          name: name,
-          format: format,
+        _forMarket(
+          ez.plural(
+            this,
+            value,
+            context: context,
+            args: args,
+            namedArgs: namedArgs,
+            name: name,
+            format: format,
+          ),
         ),
       );
 }

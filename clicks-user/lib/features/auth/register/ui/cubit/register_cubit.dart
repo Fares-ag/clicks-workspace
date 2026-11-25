@@ -316,6 +316,9 @@ class RegisterCubit extends Cubit<RegisterState> {
           "password": passwordController.text,
           // The server requires the code verified in step one (scenario 1).
           "otp": normalizeDigits(otpController.text.trim()),
+          // The market the app is in when they sign up. It only records
+          // where they joined; what they can book follows the pin each time.
+          "country_code": PublicConfig.market.code,
         },
       );
 

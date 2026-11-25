@@ -1,12 +1,19 @@
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
 
 import '../../../core/api/dio_helper.dart';
+import '../../../core/config/public_config.dart';
 
 class ActivityRepository {
   Future<JobsHistoryResponse> getJobsHistory({int page = 1, int limit = 20}) async {
     final res = await DioHelper.getData(
       url: '/api/jobs/customer/history',
-      query: {'page': page, 'limit': limit},
+      // Activity shows the market the app is in. A job under way in
+      // another market is still reached from Home, which does not filter.
+      query: {
+        'page': page,
+        'limit': limit,
+        'country': PublicConfig.market.code,
+      },
       auth: true,
     );
 

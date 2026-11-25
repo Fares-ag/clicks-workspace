@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../core/api/auth_session.dart';
 import '../../core/config/public_config.dart';
+import '../market/market_switch.dart';
 import '../../core/helper/assets_manager.dart';
 import '../../core/helper/extensions.dart';
 import '../../core/services/fcm_notification_service.dart';
@@ -82,6 +83,10 @@ class _SplashScreenState extends State<SplashScreen> {
       AuthSession.openForceUpdate();
       return;
     }
+    // More than one country open and none chosen on this phone yet: ask
+    // now. With one country open (today) this does nothing.
+    await ensureMarketChosen(context);
+    if (!mounted) return;
 
     if (CacheHelper.getAuthToken() == null) {
       _log('🔓 No token found → navigating to welcome');

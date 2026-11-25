@@ -26,6 +26,7 @@ import '../../core/sos_services/customer_socket_service.dart';
 import '../../core/theme/colors_manager.dart';
 import '../../core/theme/text_styles.dart';
 import 'confirm_location_sheet.dart';
+import '../market/market_switch.dart';
 import 'garage_job_card.dart';
 import 'home_session_cards.dart';
 import 'upcoming_booking_card.dart';
@@ -622,6 +623,11 @@ Future<void> _showConfirmVehicleSheet(
                         accuracyM: state.accuracyM,
                         fixTime: state.fixTime,
                         pinMoved: confirmed.pinMoved,
+                      );
+                      // The SOS belongs to the country its pin is in. The app
+                      // follows it afterwards, never holding the request up.
+                      unawaited(
+                        followPinQuietly(confirmed.latitude, confirmed.longitude),
                       );
                     } else if (state is SosInCall) {
                       // Recovered an SOS a dispatcher had already picked up.

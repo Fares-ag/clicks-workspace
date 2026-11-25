@@ -13,6 +13,7 @@ import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:clicks_user/features/services/booking_locator.dart';
+import 'package:clicks_user/features/market/market_switch.dart';
 import 'package:clicks_user/features/services/booking_refusal_note.dart';
 import 'package:clicks_user/features/services/booking_time_picker.dart';
 import 'package:clicks_user/features/services/service_location_sheet.dart';
@@ -159,6 +160,9 @@ class _ServiceRequestSheetState extends State<_ServiceRequestSheet> {
       setState(() => _locating = false);
       return;
     }
+    // In another open country? Ask once before pricing and booking there.
+    await confirmMarketAtPin(context, lat, lng);
+    if (!mounted) return;
     // The customer may have placed a pin while the phone was still looking.
     if (_place?.pinned == true) {
       setState(() => _locating = false);

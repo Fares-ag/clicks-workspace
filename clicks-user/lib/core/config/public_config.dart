@@ -5,6 +5,7 @@ import '../api/dio_helper.dart';
 import '../helper/cache_helper.dart';
 import '../helper/phone_number.dart';
 import 'app_config.dart';
+import 'market.dart';
 
 /// Runtime config served by the API at `GET /api/config/public` (WS-I 2).
 ///
@@ -118,6 +119,119 @@ class PublicConfig {
     bookingPhotos = false;
   }
 
+  // -------------------------------------------------------------------
+  // The market the app is in
+  // -------------------------------------------------------------------
+
+  static const String _marketCacheKey = 'current_market';
+
+  /// The market this app is in right now. Qatar until the server says
+  /// otherwise, which is what every build before markets assumed.
+  static Market market = Market.qatar;
+
+  /// Every market that is open, for the country switch. One entry (Qatar)
+  /// until another market is opened, and then nothing about markets shows.
+  static List<Market> markets = const [Market.qatar];
+
+  /// Rebuilds whatever shows the market (brand, currency) when it changes.
+  static final ValueNotifier<Market> marketListenable =
+      ValueNotifier<Market>(Market.qatar);
+
+  /// True once more than one market is open: only then is there anything
+  /// to choose, confirm or switch.
+  static bool get hasSeveralMarkets => markets.length > 1;
+
+  /// The market the customer was last in on this phone, or null when they
+  /// have not been asked yet.
+  static String? get rememberedMarketCode {
+    try {
+      final cached = CacheHelper.get(_marketCacheKey);
+      if (cached is String && cached.length == 2) return cached;
+    } catch (_) {}
+    return null;
+  }
+
+  static void rememberMarket(String code) {
+    try {
+      CacheHelper.save(_marketCacheKey, code);
+    } catch (_) {}
+  }
+
+  /// Reads `market` and `markets` from a public-config answer.
+  static void applyMarkets(Map data) {
+    final listed = data['markets'];
+    if (listed is List) {
+      final parsed = listed.map(Market.fromJson).whereType<Market>().toList();
+      if (parsed.isNotEmpty) markets = parsed;
+    }
+    final current = Market.fromJson(data['market']);
+    if (current != null) {
+      market = current;
+      marketListenable.value = current;
+    }
+  }
+
+  /// The currency written beside amounts: the market's ("QAR", "EGP").
+  static String get currency => market.currency;
+
+  /// Which market a pin is in, without changing anything: the app asks
+  /// before it switches. Null when the pin is in no open market, or the
+  /// server could not be reached.
+  static Future<Market?> marketAt(double lat, double lng) async {
+    try {
+      final res = await DioHelper.getData(
+        url: endpoint,
+        query: {'lat': lat, 'lng': lng},
+        auth: false,
+      ).timeout(const Duration(seconds: 8));
+      final data = res.data;
+      if (res.statusCode != 200 || data is! Map) return null;
+      final found = Market.fromJson(data['market']);
+      if (found == null) return null;
+      // Away from every market the server answers with the default one.
+      // That is "no market here", not "you are in Qatar": the answer only
+      // counts when one of that market's own areas holds the pin.
+      final areas = data['service_areas'];
+      if (areas is! List) return null;
+      final inside = areas.any(
+        (a) =>
+            a is Map &&
+            (a['country']?.toString().toUpperCase() ?? found.code) ==
+                found.code &&
+            _areaHolds(a, lat, lng),
+      );
+      return inside ? found : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _areaHolds(Map area, double lat, double lng) {
+    final b = area['bounds'];
+    if (b is! Map) return false;
+    num? n(Object? v) => v is num ? v : null;
+    final minLat = n(b['minLat']), maxLat = n(b['maxLat']);
+    final minLng = n(b['minLng']), maxLng = n(b['maxLng']);
+    if (minLat == null || maxLat == null || minLng == null || maxLng == null) {
+      return false;
+    }
+    return lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng;
+  }
+
+  /// Moves the app to another market: remembers it and reloads everything
+  /// that follows the market (currency, switches, support number, areas).
+  static Future<bool> switchMarket(String code) async {
+    rememberMarket(code);
+    return load(country: code);
+  }
+
+  /// Back to "nothing heard from the server" (tests).
+  static void resetMarketsForTests() {
+    market = Market.qatar;
+    markets = const [Market.qatar];
+    marketListenable.value = Market.qatar;
+  }
+
   static const String _dialCodeCacheKey = 'last_phone_dial_code';
 
   /// Countries whose phone numbers customers may use, as allowed by the
@@ -133,6 +247,10 @@ class PublicConfig {
         return cached;
       }
     } catch (_) {}
+    // A new customer is offered the code of the market they are in.
+    if (phoneCountries.any((c) => c.dialCode == market.callingCode)) {
+      return market.callingCode;
+    }
     return phoneCountries.isNotEmpty ? phoneCountries.first.dialCode : PhoneCountry.qatar.dialCode;
   }
 
@@ -194,12 +312,25 @@ class PublicConfig {
   }
 
   /// Fetches the config. Never throws; returns false when unreachable.
-  static Future<bool> load() async {
+  ///
+  /// [lat] and [lng]: where the phone is, when known. The server answers
+  /// for the market that pin is in. [country]: the market to answer for
+  /// when there is no pin; left out, the one this phone was last in.
+  static Future<bool> load({double? lat, double? lng, String? country}) async {
     try {
-      final res = await DioHelper.getData(url: endpoint, auth: false)
-          .timeout(const Duration(seconds: 8));
+      final asked = country ?? rememberedMarketCode;
+      final query = <String, dynamic>{
+        if (lat != null && lng != null) ...{'lat': lat, 'lng': lng},
+        if (asked != null) 'country': asked,
+      };
+      final res = await DioHelper.getData(
+        url: endpoint,
+        query: query.isEmpty ? null : query,
+        auth: false,
+      ).timeout(const Duration(seconds: 8));
       final data = res.data;
       if (res.statusCode != 200 || data is! Map) return false;
+      applyMarkets(data);
       final phone = data['support_phone']?.toString();
       if (phone != null && phone.isNotEmpty) {
         _supportPhone = phone;

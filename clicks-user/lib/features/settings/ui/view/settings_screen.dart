@@ -2,7 +2,9 @@ import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
+import 'package:clicks_user/core/config/market.dart';
 import 'package:clicks_user/core/config/public_config.dart';
+import 'package:clicks_user/features/market/market_switch.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
@@ -163,6 +165,20 @@ class SettingsScreen extends StatelessWidget {
                           context.pushSmooth(FaqScreen());
                         },
                       ),
+                      // Which country the app is in. Only shown when more
+                      // than one is open; it follows the pin, and can be
+                      // changed here by hand.
+                      if (PublicConfig.hasSeveralMarkets)
+                        ValueListenableBuilder<Market>(
+                          valueListenable: PublicConfig.marketListenable,
+                          builder: (context, market, _) => SettingsTile(
+                            key: const ValueKey('settings_country'),
+                            icon: Icons.public,
+                            title: 'market.country'.tr(),
+                            subtitle: market.brandName,
+                            onTap: () => chooseMarketFromSettings(context),
+                          ),
+                        ),
                     ],
                   ),
 

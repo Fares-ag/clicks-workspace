@@ -923,5 +923,20 @@
     "call_us": "Call us",
     "job_cancelled_by_team": "Our team cancelled this job.",
     "job_cancelled_by_technician": "Your technician cancelled this job."
+  },
+  "market": {
+    "country": "Country",
+    "choose_title": "Where are you?",
+    "choose_body": "Sanad works in more than one country. Choose yours to see the right prices, payment and support.",
+    "suggest_title": "Use {brand}?",
+    "suggest_body": "You look like you are in {country}.",
+    "use": "Use {brand}",
+    "choose_another": "Choose another country",
+    "switch_title": "Switch to {brand}?",
+    "switch_body": "This pin is in {country}. Prices, payment and support follow the country you are in. A job already under way carries on as it is.",
+    "switch": "Switch",
+    "not_now": "Not now",
+    "switched": "You are now using {brand}.",
+    "switch_failed": "We could not switch just now. Check your connection and try again."
   }
 }
