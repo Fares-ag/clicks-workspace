@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 
 /// Where a booked service should happen.
 class BookingPlace {
@@ -81,8 +82,10 @@ class _ServiceLocationSheet extends StatefulWidget {
 }
 
 class _ServiceLocationSheetState extends State<_ServiceLocationSheet> {
-  /// Central Doha, used only until the customer places the pin.
-  static const _doha = LatLng(25.2854, 51.5310);
+  /// The centre of the country the app is in (central Doha for Qatar),
+  /// used only until the customer places the pin.
+  static LatLng get _marketCentre =>
+      LatLng(PublicConfig.market.mapLat, PublicConfig.market.mapLng);
 
   GoogleMapController? _map;
   late LatLng _pin;
@@ -97,7 +100,7 @@ class _ServiceLocationSheetState extends State<_ServiceLocationSheet> {
     final initial = widget.initial;
     _placed = initial != null;
     _pin = initial == null
-        ? _doha
+        ? _marketCentre
         : LatLng(initial.latitude, initial.longitude);
     _address = initial?.address ?? '';
     if (_placed && _address.isEmpty) _lookUp();

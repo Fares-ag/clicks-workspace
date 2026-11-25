@@ -85,8 +85,15 @@ class _SplashScreenState extends State<SplashScreen> {
     }
     // More than one country open and none chosen on this phone yet: ask
     // now. With one country open (today) this does nothing.
+    final firstChoice = PublicConfig.rememberedMarketCode == null;
     await ensureMarketChosen(context);
     if (!mounted) return;
+    // Already chosen on an earlier launch, and the phone is now in another
+    // open country: ask once whether to switch.
+    if (!firstChoice) {
+      await checkMarketAtStart(context);
+      if (!mounted) return;
+    }
 
     if (CacheHelper.getAuthToken() == null) {
       _log('🔓 No token found → navigating to welcome');

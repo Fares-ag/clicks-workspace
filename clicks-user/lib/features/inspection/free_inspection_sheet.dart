@@ -18,6 +18,7 @@ import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:clicks_user/features/market/market_switch.dart';
 
 /// The customer picks the time that suits them and it is sent to the team.
 /// Returns true when it was sent.
@@ -140,6 +141,9 @@ class _FreeInspectionSheetState extends State<_FreeInspectionSheet> {
       _place = BookingPlace(latitude: lat, longitude: lng);
       _locating = false;
     });
+    // In another open country? Ask once, as a booking does.
+    await confirmMarketAtPin(context, lat, lng);
+    if (!mounted) return;
     final address = await placeLabel(lat, lng);
     if (!mounted || address.isEmpty || _place?.pinned == true) return;
     setState(() {

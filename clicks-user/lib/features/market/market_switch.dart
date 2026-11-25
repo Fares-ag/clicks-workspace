@@ -130,14 +130,38 @@ Future<bool> _ask(
   final answer = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: Colors.black87,
+        ),
+      ),
+      content: Text(
+        body,
+        style: const TextStyle(fontSize: 15, height: 1.45, color: Colors.black87),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: ColorsManager.mainColor,
+            minimumSize: const Size(64, 48),
+          ),
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: Text(no),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: ColorsManager.mainColor,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(96, 48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: Text(yes),
         ),
@@ -146,6 +170,24 @@ Future<bool> _ask(
   );
   return answer == true;
 }
+
+/// "Switch to Sanad Egypt?": the pin is in another open country.
+Future<bool> askToSwitchMarket(BuildContext context, Market there) => _ask(
+      context,
+      title: 'market.switch_title'.tr(namedArgs: {'brand': there.brandName}),
+      body: 'market.switch_body'.tr(namedArgs: {'country': _countryName(there)}),
+      yes: 'market.switch'.tr(),
+      no: 'market.not_now'.tr(),
+    );
+
+/// "Use Sanad Egypt?": the first launch, with the phone already in a country.
+Future<bool> askToUseMarket(BuildContext context, Market there) => _ask(
+      context,
+      title: 'market.suggest_title'.tr(namedArgs: {'brand': there.brandName}),
+      body: 'market.suggest_body'.tr(namedArgs: {'country': _countryName(there)}),
+      yes: 'market.use'.tr(namedArgs: {'brand': there.brandName}),
+      no: 'market.choose_another'.tr(),
+    );
 
 /// Opens the country list from Settings and switches to what is chosen.
 Future<void> chooseMarketFromSettings(BuildContext context) async {
@@ -169,13 +211,7 @@ Future<Market> confirmMarketAtPin(
   if (there == null || there == PublicConfig.market) return PublicConfig.market;
   if (_declinedThisRun.contains(there.code)) return PublicConfig.market;
   if (!context.mounted) return PublicConfig.market;
-  final yes = await _ask(
-    context,
-    title: 'market.switch_title'.tr(namedArgs: {'brand': there.brandName}),
-    body: 'market.switch_body'.tr(namedArgs: {'country': _countryName(there)}),
-    yes: 'market.switch'.tr(),
-    no: 'market.not_now'.tr(),
-  );
+  final yes = await askToSwitchMarket(context, there);
   if (!yes) {
     _declinedThisRun.add(there.code);
     return PublicConfig.market;
@@ -225,13 +261,7 @@ Future<void> ensureMarketChosen(
     final there = await PublicConfig.marketAt(place.latitude, place.longitude);
     if (!context.mounted) return;
     if (there != null) {
-      final yes = await _ask(
-        context,
-        title: 'market.suggest_title'.tr(namedArgs: {'brand': there.brandName}),
-        body: 'market.suggest_body'.tr(namedArgs: {'country': _countryName(there)}),
-        yes: 'market.use'.tr(namedArgs: {'brand': there.brandName}),
-        no: 'market.choose_another'.tr(),
-      );
+      final yes = await askToUseMarket(context, there);
       if (yes) {
         await switchToMarket(there, announce: false);
         return;
@@ -243,6 +273,22 @@ Future<void> ensureMarketChosen(
   // GPS off, unclear, or outside every country: the customer chooses.
   final picked = await showMarketPicker(context, dismissible: false);
   if (picked != null) await switchToMarket(picked, announce: false);
+}
+
+/// At start, on a phone that has already chosen a country: if it is now
+/// standing in another open one, ask once whether to switch. Uses only a
+/// place the phone already knows and is already allowed to give, so the
+/// start screen never raises the location question. Does nothing while one
+/// country is open.
+Future<void> checkMarketAtStart(
+  BuildContext context, {
+  Future<Position?> Function() knownPlace = _knownPlaceWithoutAsking,
+}) async {
+  if (!PublicConfig.hasSeveralMarkets) return;
+  if (PublicConfig.rememberedMarketCode == null) return;
+  final place = await knownPlace();
+  if (place == null || !context.mounted) return;
+  await confirmMarketAtPin(context, place.latitude, place.longitude);
 }
 
 /// Forget what was declined (tests).

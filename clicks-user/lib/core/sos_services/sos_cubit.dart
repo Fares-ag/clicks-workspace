@@ -13,6 +13,7 @@ import '../monitoring/sentry_config.dart';
 import '../services/notification_permission.dart';
 import 'customer_socket_service.dart';
 import 'sos_support_contact.dart';
+import '../config/public_config.dart';
 
 void _log(String msg) {
   if (kDebugMode) {
@@ -590,8 +591,10 @@ class SosCubit extends Cubit<SosState> {
     final problem = fix == null ? await locationProblem() : null;
     if (isClosed) return;
     emit(SosConfirmLocation(
-      latitude: hint?.latitude ?? 25.2854,
-      longitude: hint?.longitude ?? 51.5310,
+      // No position at all: the map opens on the centre of the country the
+      // app is in (Doha for Qatar, as before) and the customer places the pin.
+      latitude: hint?.latitude ?? PublicConfig.market.mapLat,
+      longitude: hint?.longitude ?? PublicConfig.market.mapLng,
       accuracyM: hint?.accuracy,
       fixTime: hint?.timestamp,
       reliable: false,

@@ -60,6 +60,8 @@ import 'package:clicks_user/features/settings/ui/view/edit_profile_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/faqs_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/my_requests_screen.dart';
 import 'package:clicks_user/features/welcome/ui/welcome_screen.dart';
+import 'package:clicks_user/core/config/public_config.dart';
+import 'package:clicks_user/features/market/market_switch.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1192,6 +1194,54 @@ final List<ShotScreen> screens = [
   ShotScreen('contact_us', (_) => ContactUsScreen()),
   ShotScreen('faqs', (_) => FaqScreen()),
   ShotScreen('my_requests', (_) => const MyRequestsScreen()),
+  // ---- More than one country open (sample countries; today only Qatar is).
+  ShotScreen(
+    'market_picker',
+    (_) {
+      _sampleMarkets(current: 'EG');
+      return const Scaffold(body: SizedBox());
+    },
+    after: _sheet((context) async => showMarketPicker(context)),
+  ),
+  ShotScreen(
+    'market_first_question',
+    (_) {
+      _sampleMarkets(current: 'QA');
+      return const Scaffold(body: SizedBox());
+    },
+    after: _sheet((context) async => askToUseMarket(context, PublicConfig.markets[1])),
+  ),
+  ShotScreen(
+    'market_switch_question',
+    (_) {
+      _sampleMarkets(current: 'QA');
+      return const Scaffold(body: SizedBox());
+    },
+    after: _sheet((context) async => askToSwitchMarket(context, PublicConfig.markets[1])),
+  ),
+  // Settings shows which country the app is in, and opens the list.
+  ShotScreen(
+    'market_settings',
+    (_) {
+      _sampleMarkets(current: 'EG');
+      return const MainScreen();
+    },
+    after: (tester) async {
+      await _tab(3)(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.drag(find.byType(SingleChildScrollView).last, const Offset(0, -520));
+    },
+  ),
+  // The same package screens, with amounts in the country's own currency.
+  ShotScreen(
+    'market_packages_egypt',
+    (_) {
+      _sampleMarkets(current: 'EG');
+      return const MembershipHubScreen();
+    },
+    pushed: true,
+    after: (tester) => _seedPackages(tester, MembershipHubScreen),
+  ),
 ];
 
 /// A sign-in cubit that can be put straight onto the code boxes.
@@ -1201,4 +1251,37 @@ class _CodeSentLoginCubit extends LoginCubit {
     sentCode.sent(codePhone!);
     emit(LoginCodeSent(codePhone!, 1));
   }
+}
+
+/// Three sample countries, with the app in [current].
+void _sampleMarkets({required String current}) {
+  Map<String, dynamic> row(
+    String code,
+    String brand,
+    String en,
+    String ar,
+    String currency,
+    String calling,
+    int length,
+    String adapter,
+  ) =>
+      {
+        'code': code,
+        'brand_name': brand,
+        'name': {'en': en, 'ar': ar},
+        'currency': currency,
+        'calling_code': calling,
+        'national_length': {'min': length, 'max': length},
+        'map_center': {'lat': 25.2854, 'lng': 51.531},
+        'payment_adapter': adapter,
+      };
+  final all = [
+    row('QA', 'Sanad RSA', 'Qatar', 'قطر', 'QAR', '+974', 8, 'skipcash'),
+    row('EG', 'Sanad Egypt', 'Egypt', 'مصر', 'EGP', '+20', 10, 'cash_only'),
+    row('AE', 'Sanad Abu Dhabi', 'United Arab Emirates', 'الإمارات', 'AED', '+971', 9, 'cash_only'),
+  ];
+  PublicConfig.applyMarkets({
+    'market': all.firstWhere((m) => m['code'] == current),
+    'markets': all,
+  });
 }

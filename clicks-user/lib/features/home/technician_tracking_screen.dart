@@ -855,10 +855,11 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       ),
       initialCameraPosition: CameraPosition(
         // The job's point, else the technician; only the camera falls back
-        // to central Qatar — never the ETA.
+        // to the centre of the country the app is in — never the ETA.
         target: _hasCustomerPoint
             ? LatLng(_custLat!, _custLng!)
-            : _techLocation ?? const LatLng(25.2854, 51.531),
+            : _techLocation ??
+                LatLng(PublicConfig.market.mapLat, PublicConfig.market.mapLng),
         zoom: 14,
       ),
       markers: _markers,

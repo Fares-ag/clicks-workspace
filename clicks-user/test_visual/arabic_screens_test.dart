@@ -24,6 +24,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
@@ -329,6 +330,9 @@ void main() {
       if (only.isNotEmpty && !only.contains(screen.name)) continue;
       problems.clear();
       try {
+        // Every screen starts in Qatar; the few that show another country
+        // say so themselves.
+        PublicConfig.resetMarketsForTests();
         current.value = screen;
         await tester.pump();
         await settle(tester);
