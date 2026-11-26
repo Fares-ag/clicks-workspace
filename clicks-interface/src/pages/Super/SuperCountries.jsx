@@ -339,25 +339,64 @@ const EMPTY_COUNTRY = {
   lng: "",
 };
 
-function NewCountry({ onDone }) {
+// What head office would otherwise have to look up. "Digits" is how long a
+// mobile number is after the calling code; the map centre is the capital.
+const KNOWN_COUNTRIES = [
+  { code: "EG", nameEn: "Egypt", nameAr: "مصر", timezone: "Africa/Cairo", callingCode: "+20", digits: [10, 10], currency: "EGP", lat: 30.0444, lng: 31.2357 },
+  { code: "AE", nameEn: "United Arab Emirates", nameAr: "الإمارات العربية المتحدة", timezone: "Asia/Dubai", callingCode: "+971", digits: [9, 9], currency: "AED", lat: 24.4539, lng: 54.3773 },
+  { code: "SA", nameEn: "Saudi Arabia", nameAr: "المملكة العربية السعودية", timezone: "Asia/Riyadh", callingCode: "+966", digits: [9, 9], currency: "SAR", lat: 24.7136, lng: 46.6753 },
+  { code: "KW", nameEn: "Kuwait", nameAr: "الكويت", timezone: "Asia/Kuwait", callingCode: "+965", digits: [8, 8], currency: "KWD", lat: 29.3759, lng: 47.9774 },
+  { code: "BH", nameEn: "Bahrain", nameAr: "البحرين", timezone: "Asia/Bahrain", callingCode: "+973", digits: [8, 8], currency: "BHD", lat: 26.2285, lng: 50.586 },
+  { code: "OM", nameEn: "Oman", nameAr: "عُمان", timezone: "Asia/Muscat", callingCode: "+968", digits: [8, 8], currency: "OMR", lat: 23.588, lng: 58.3829 },
+  { code: "JO", nameEn: "Jordan", nameAr: "الأردن", timezone: "Asia/Amman", callingCode: "+962", digits: [9, 9], currency: "JOD", lat: 31.9539, lng: 35.9106 },
+];
+const OTHER_COUNTRY = "other";
+
+const formOf = (known) => ({
+  ...EMPTY_COUNTRY,
+  code: known.code,
+  nameEn: known.nameEn,
+  nameAr: known.nameAr,
+  timezone: known.timezone,
+  callingCode: known.callingCode,
+  nationalMin: String(known.digits[0]),
+  nationalMax: String(known.digits[1]),
+  currency: known.currency,
+  lat: String(known.lat),
+  lng: String(known.lng),
+});
+
+function NewCountry({ onDone, existing = [] }) {
   const [createCountry, { isLoading }] = useCreateCountryMutation();
+  const choices = KNOWN_COUNTRIES.filter((k) => !existing.includes(k.code));
+  const [choice, setChoice] = useState("");
   const [form, setForm] = useState(EMPTY_COUNTRY);
+  const [details, setDetails] = useState(false);
   const [error, setError] = useState("");
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const manual = choice === OTHER_COUNTRY;
+
+  function choose(value) {
+    setChoice(value);
+    setError("");
+    const known = KNOWN_COUNTRIES.find((k) => k.code === value);
+    setForm(known ? formOf(known) : EMPTY_COUNTRY);
+    setDetails(value === OTHER_COUNTRY);
+  }
 
   async function submit(e) {
     e.preventDefault();
     setError("");
     try {
       await createCountry({
-        code: form.code,
+        code: form.code.trim().toUpperCase(),
         names: { en: form.nameEn, ar: form.nameAr },
         brandName: form.brandName,
         legalName: form.legalName,
         timezone: form.timezone,
         callingCode: form.callingCode,
         nationalLength: { min: Number(form.nationalMin), max: Number(form.nationalMax) },
-        currency: form.currency,
+        currency: form.currency.trim().toUpperCase(),
         mapCenter: { lat: Number(form.lat), lng: Number(form.lng) },
       }).unwrap();
       onDone();
@@ -370,60 +409,91 @@ function NewCountry({ onDone }) {
     <section className="super-card">
       <h2>Add a country</h2>
       <p className="super-note">
-        A new country is added closed and cash only. Draw and publish its zone, then open it.
+        Choose the country and press Add. It is added closed and cash only: draw and publish its zone, then open it.
       </p>
       {error && <p className="super-error">{error}</p>}
       <form className="super-form" onSubmit={submit}>
         <label>
-          Country code
-          <input value={form.code} onChange={set("code")} placeholder="EG" maxLength={2} required />
+          Country
+          <select value={choice} onChange={(e) => choose(e.target.value)} required>
+            <option value="" disabled>
+              Choose a country
+            </option>
+            {choices.map((k) => (
+              <option key={k.code} value={k.code}>
+                {k.nameEn}
+              </option>
+            ))}
+            <option value={OTHER_COUNTRY}>Another country</option>
+          </select>
         </label>
-        <label>
-          Country name
-          <input value={form.nameEn} onChange={set("nameEn")} placeholder="Egypt" required />
-        </label>
-        <label>
-          Country name in Arabic
-          <input value={form.nameAr} onChange={set("nameAr")} placeholder="مصر" dir="rtl" required />
-        </label>
-        <label>
-          Brand name
-          <input value={form.brandName} onChange={set("brandName")} required />
-        </label>
-        <label>
-          Name on receipts
-          <input value={form.legalName} onChange={set("legalName")} required />
-        </label>
-        <label>
-          Time zone
-          <input value={form.timezone} onChange={set("timezone")} placeholder="Africa/Cairo" required />
-        </label>
-        <label>
-          Calling code
-          <input value={form.callingCode} onChange={set("callingCode")} placeholder="+20" required />
-        </label>
-        <label>
-          Digits in a local number, from
-          <input type="number" value={form.nationalMin} onChange={set("nationalMin")} min={4} max={15} required />
-        </label>
-        <label>
-          to
-          <input type="number" value={form.nationalMax} onChange={set("nationalMax")} min={4} max={15} required />
-        </label>
-        <label>
-          Currency
-          <input value={form.currency} onChange={set("currency")} placeholder="EGP" maxLength={3} required />
-        </label>
-        <label>
-          Map centre, latitude
-          <input type="number" step="any" value={form.lat} onChange={set("lat")} required />
-        </label>
-        <label>
-          longitude
-          <input type="number" step="any" value={form.lng} onChange={set("lng")} required />
-        </label>
-        <button type="submit" className="super-button" disabled={isLoading}>
-          Add country
+        {choice && !manual && (
+          <p className="super-form-summary">
+            {form.nameEn} ({form.nameAr}) · {form.currency} · numbers start {form.callingCode} and have{" "}
+            {form.nationalMin === form.nationalMax ? form.nationalMin : `${form.nationalMin} to ${form.nationalMax}`} digits ·
+            clock {form.timezone} · named Sanad RSA.{" "}
+            <button type="button" className="super-link" onClick={() => setDetails((v) => !v)}>
+              {details ? "Hide the details" : "Change the details"}
+            </button>
+          </p>
+        )}
+        {details && (
+          <>
+            <label>
+              Country code (two letters)
+              <input value={form.code} onChange={set("code")} placeholder="EG" maxLength={2} required readOnly={!manual} />
+            </label>
+            <label>
+              Country name
+              <input value={form.nameEn} onChange={set("nameEn")} placeholder="Egypt" required />
+            </label>
+            <label>
+              Country name in Arabic
+              <input value={form.nameAr} onChange={set("nameAr")} placeholder="مصر" dir="rtl" required />
+            </label>
+            <label>
+              Brand name
+              <input value={form.brandName} onChange={set("brandName")} required />
+            </label>
+            <label>
+              Name on receipts
+              <input value={form.legalName} onChange={set("legalName")} required />
+            </label>
+            <label>
+              Time zone
+              <input value={form.timezone} onChange={set("timezone")} placeholder="Africa/Cairo" required />
+            </label>
+            <label>
+              Calling code
+              <input value={form.callingCode} onChange={set("callingCode")} placeholder="+20" required />
+            </label>
+            <label>
+              How many digits in a mobile number, at least
+              <input type="number" value={form.nationalMin} onChange={set("nationalMin")} min={4} max={15} placeholder="10" required />
+            </label>
+            <label>
+              and at most
+              <input type="number" value={form.nationalMax} onChange={set("nationalMax")} min={4} max={15} placeholder="10" required />
+            </label>
+            <label>
+              Currency (three letters)
+              <input value={form.currency} onChange={set("currency")} placeholder="EGP" maxLength={3} required />
+            </label>
+            <label>
+              Map centre, latitude
+              <input type="number" step="any" value={form.lat} onChange={set("lat")} placeholder="30.0444" required />
+            </label>
+            <label>
+              longitude
+              <input type="number" step="any" value={form.lng} onChange={set("lng")} placeholder="31.2357" required />
+            </label>
+            <p className="super-form-summary">
+              The number of digits is a count, not a phone number: an Egyptian mobile has 10 digits after +20.
+            </p>
+          </>
+        )}
+        <button type="submit" className="super-button" disabled={isLoading || !choice}>
+          {choice && !manual ? `Add ${form.nameEn}` : "Add country"}
         </button>
       </form>
     </section>
@@ -447,7 +517,7 @@ function SuperCountries() {
           {adding ? "Close" : "Add a country"}
         </button>
       </div>
-      {adding && <NewCountry onDone={() => setAdding(false)} />}
+      {adding && <NewCountry onDone={() => setAdding(false)} existing={countries.map((c) => c.code)} />}
       {isLoading && <p className="super-dim">Loading…</p>}
       {isError && <p className="super-error">The countries could not be loaded. Try again.</p>}
       {countries.map((country) => (

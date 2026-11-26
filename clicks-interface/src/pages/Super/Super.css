@@ -1589,3 +1589,28 @@
     white-space: nowrap;
   }
 }
+
+/* A line of plain words inside a form, across all its columns. */
+.super-form-summary {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--brand-ink-2, #344054);
+  font-size: 14px;
+}
+
+.super-form select {
+  font: inherit;
+  font-size: 16px;
+  padding: 9px 12px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-ink, #101828);
+  min-width: 0;
+}
+
+.super-form select:focus {
+  outline: none;
+  border-color: var(--brand, #981f1f);
+  box-shadow: var(--brand-ring, 0 0 0 3px rgba(152, 31, 31, 0.16));
+}
