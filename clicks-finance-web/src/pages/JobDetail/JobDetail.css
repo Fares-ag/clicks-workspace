@@ -84,6 +84,14 @@
   color: var(--color-text-secondary);
 }
 
+/* The note under a card's details (where the inspection fee is counted). */
+.job-detail-card-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
 .job-detail-purchase-table input,
 .job-detail-purchase-table select {
   width: 100%;
@@ -238,6 +246,12 @@
   background: #eff8ff;
   color: #175cd3;
   border: 1px solid #b2ddff;
+  white-space: nowrap;
+}
+
+.job-detail-audit-by {
+  font-size: 13px;
+  color: #667085;
   white-space: nowrap;
 }
 
@@ -397,6 +411,14 @@
   color: var(--color-text-secondary);
 }
 
+.job-detail-history-price {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
 .job-detail-history-empty {
   margin: 0;
   font-size: 13px;
@@ -459,4 +481,231 @@
   justify-content: flex-end;
   gap: 12px;
   margin-top: 20px;
+}
+
+/* ---- Stepping through the list ------------------------------------------ */
+.job-detail-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.job-detail-stepper .job-detail-secondary-btn {
+  height: 36px;
+  padding: 0 14px;
+}
+
+.job-detail-position {
+  margin-inline-end: 4px;
+  font-family: var(--font-main);
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* ---- Warnings to read before auditing ----------------------------------- */
+.job-detail-attention {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  border-radius: var(--border-radius-lg);
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: #7a2e0e;
+}
+
+.job-detail-attention ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.job-detail-attention .job-flag {
+  margin-inline-end: 8px;
+  background: #fff;
+}
+
+.job-detail-empty {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.job-detail-receipt-link {
+  font-size: 12px;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.job-detail-shortcut {
+  align-self: center;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.job-detail-table-wrap[hidden] {
+  display: none;
+}
+
+/* The costs are the work area: they get the wide column, with the job's
+   facts, payment and history stacked beside them. */
+@media (min-width: 901px) {
+  .job-detail-grid > .job-detail-card {
+    grid-column: 1;
+  }
+  .job-detail-grid > .job-detail-finance {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+}
+
+/* The cards beside the costs keep their own height; spare room goes below. */
+@media (min-width: 901px) {
+  .job-detail-grid {
+    grid-template-rows: auto auto 1fr;
+  }
+}
+
+/* The three figures an auditor reads first, as tiles. */
+.job-detail-summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 4px 0 8px;
+}
+.job-detail-summary-row > div {
+  gap: 6px;
+  padding: 14px 16px;
+  background: #f9fafb;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+}
+.job-detail-summary-row strong {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.job-detail-summary-row > div.profit {
+  background: #ecfdf3;
+  border-color: #abefc6;
+}
+.job-detail-summary-row > div.profit .job-detail-profit {
+  color: #027a48;
+}
+.job-detail-summary-row > div.profit.negative {
+  background: #fef3f2;
+  border-color: #fecdca;
+}
+.job-detail-summary-row > div.profit.negative .job-detail-profit {
+  color: #b42318;
+}
+@media (max-width: 640px) {
+  .job-detail-summary-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The audit buttons stay in reach however long the cost lists get. */
+.job-detail-finance .job-detail-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  align-items: center;
+  margin-top: 20px;
+  padding: 14px 0;
+  background: #fff;
+  border-top: 1px solid #eaecf0;
+}
+
+.job-detail-summary-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: #667085;
+}
+
+.job-detail-price-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-detail-price-input > span:first-child {
+  font-size: 16px;
+  font-weight: 600;
+  color: #344054;
+}
+
+.job-detail-price-input input {
+  width: 140px;
+  height: 36px;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--border-radius-md);
+  padding: 0 10px;
+  font-family: var(--font-main);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  background: #fff;
+}
+
+.job-detail-price-input input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(18, 183, 106, 0.15);
+}
+
+.job-detail-price-input--inline input {
+  width: 110px;
+  height: 32px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.job-detail-service-price {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #667085;
+}
+
+.job-detail-change-price {
+  margin-top: 8px;
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--font-main);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.job-detail-change-price:hover {
+  text-decoration: underline;
+}
+
+.job-detail-change-price:disabled {
+  color: #98a2b3;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.job-detail-audit-pill.cancelled {
+  background: #f2f4f7;
+  color: #344054;
+  border: 1px solid #d0d5dd;
 }

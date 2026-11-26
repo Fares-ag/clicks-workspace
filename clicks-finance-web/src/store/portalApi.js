@@ -4,7 +4,7 @@ import { apiSlice } from "./apiSlice";
 // register an extra tag from an injecting module (it pushes onto the same array
 // the middleware reads, so "Vendors" is known before any request runs).
 const financeApi = apiSlice.enhanceEndpoints({
-  addTagTypes: ["Vendors", "Purchases", "Technicians", "Settlements"],
+  addTagTypes: ["Vendors", "Purchases", "Technicians", "Settlements", "Cashbox"],
 });
 
 // Settlements: one "LIST" tag for the list (and next-number defaults), one per
@@ -36,30 +36,25 @@ export const portalApi = financeApi.injectEndpoints({
       query: () => "/finance/dashboard",
       providesTags: ["Dashboard"],
     }),
+    // `filters` is the object built by pages/Jobs/jobFilters.js: only the
+    // filters that are set, already under their API names.
     listJobs: builder.query({
-      query: ({
-        page = 1,
-        limit = 20,
-        search = "",
-        finance_status,
-        from,
-        to,
-        payment_method,
-        vendor_id,
-        technician_id,
-      } = {}) => ({
+      query: ({ page = 1, limit = 20, ...filters } = {}) => ({
         url: "/finance/jobs",
-        params: {
-          page,
-          limit,
-          ...(search ? { search } : {}),
-          ...(finance_status ? { finance_status } : {}),
-          ...(from ? { from } : {}),
-          ...(to ? { to } : {}),
-          ...(payment_method ? { payment_method } : {}),
-          ...(vendor_id ? { vendor_id } : {}),
-          ...(technician_id ? { technician_id } : {}),
-        },
+        params: { page, limit, ...filters },
+      }),
+      providesTags: ["Jobs"],
+    }),
+    // Totals for everything the filters match, not just the page on screen.
+    jobsSummary: builder.query({
+      query: (filters = {}) => ({ url: "/finance/jobs/summary", params: filters }),
+      providesTags: ["Jobs"],
+    }),
+    // Previous / next job in the filtered list the auditor came from.
+    jobNeighbours: builder.query({
+      query: ({ id, ...filters }) => ({
+        url: `/finance/jobs/${id}/neighbours`,
+        params: filters,
       }),
       providesTags: ["Jobs"],
     }),
@@ -110,6 +105,30 @@ export const portalApi = financeApi.injectEndpoints({
       invalidatesTags: (_r, _e, { id }) => [
         "Jobs",
         "Dashboard",
+        { type: "Job", id },
+        historyTag(id),
+      ],
+    }),
+    flagJobIssue: builder.mutation({
+      query: ({ id, type, note }) => ({
+        url: `/finance/jobs/${id}/issues`,
+        method: "POST",
+        body: { type, note },
+      }),
+      invalidatesTags: (_r, _e, { id }) => [
+        "Jobs",
+        { type: "Job", id },
+        historyTag(id),
+      ],
+    }),
+    clearJobIssue: builder.mutation({
+      query: ({ id, issueId, note }) => ({
+        url: `/finance/jobs/${id}/issues/${issueId}/clear`,
+        method: "POST",
+        body: note ? { note } : {},
+      }),
+      invalidatesTags: (_r, _e, { id }) => [
+        "Jobs",
         { type: "Job", id },
         historyTag(id),
       ],
@@ -228,6 +247,38 @@ export const portalApi = financeApi.injectEndpoints({
       }),
       providesTags: [settlementListTag],
     }),
+    // Cash box: collected from technicians, deposited to the bank, in hand.
+    // Tagged with the settlements list too, because closing a settlement is
+    // what brings cash in.
+    getCashbox: builder.query({
+      query: () => "/finance/cashbox",
+      providesTags: [settlementListTag, "Cashbox"],
+    }),
+    createCashMovement: builder.mutation({
+      query: (body) => ({ url: "/finance/cashbox/movements", method: "POST", body }),
+      invalidatesTags: ["Cashbox"],
+    }),
+    voidCashMovement: builder.mutation({
+      query: (id) => ({ url: `/finance/cashbox/movements/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Cashbox"],
+    }),
+    getMonthlyReport: builder.query({
+      query: (month) => ({ url: "/finance/reports/monthly", params: { month } }),
+      providesTags: [settlementListTag, "Cashbox", "Jobs"],
+    }),
+    // The receipt for a job's inspection fee (a card payment apart from the bill).
+    downloadInspectionFeeReceipt: builder.query({
+      query: (jobId) => ({
+        url: `/finance/jobs/${jobId}/inspection-fee/receipt`,
+        cache: "no-cache",
+        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+      }),
+    }),
+    // Cash a technician still has to hand in, and what was received from them.
+    getTechnicianCashSummary: builder.query({
+      query: (params) => ({ url: "/finance/settlements/technician-summary", params }),
+      providesTags: [settlementListTag],
+    }),
     getSettlement: builder.query({
       query: (id) => `/finance/settlements/${id}`,
       providesTags: (_r, _e, id) => [{ type: "Settlements", id }],
@@ -294,12 +345,16 @@ export const {
   useMeQuery,
   useDashboardQuery,
   useListJobsQuery,
+  useJobsSummaryQuery,
+  useJobNeighboursQuery,
   useListTechniciansQuery,
   useGetJobQuery,
   useGetJobHistoryQuery,
   useUpdateFinanceMutation,
   useAuditJobMutation,
   useReauditJobMutation,
+  useFlagJobIssueMutation,
+  useClearJobIssueMutation,
   useListVendorsQuery,
   useCreateVendorMutation,
   useUpdateVendorMutation,
@@ -311,6 +366,12 @@ export const {
   useVoidPurchaseMutation,
   useListSettlementsQuery,
   useGetNextSettlementDefaultsQuery,
+  useGetTechnicianCashSummaryQuery,
+  useGetCashboxQuery,
+  useCreateCashMovementMutation,
+  useVoidCashMovementMutation,
+  useGetMonthlyReportQuery,
+  useLazyDownloadInspectionFeeReceiptQuery,
   useGetSettlementQuery,
   useGetSettlementJobCandidatesQuery,
   useLazyGetSettlementJobCandidatesQuery,

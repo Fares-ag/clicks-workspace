@@ -172,3 +172,50 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+.job-payments-method-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.job-payments-method-stack--edit {
+  width: 100%;
+}
+
+#root .job-payments-method {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: var(--ui-control-h, 40px);
+  margin: 0;
+  border: 1px solid var(--ui-line-strong, #d0d5dd);
+  border-radius: var(--ui-radius, 8px);
+  padding: 0 12px;
+  background: var(--ui-surface, #fff);
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ui-ink, #101828);
+  box-shadow: var(--ui-shadow-xs, 0 1px 2px rgba(16, 24, 40, 0.05));
+  cursor: pointer;
+}
+
+#root .job-payments-method:focus {
+  outline: none;
+  border-color: var(--ui-ink-4, #98a2b3);
+  box-shadow: 0 0 0 3px rgba(152, 162, 179, 0.18);
+}
+
+.job-payments-hint {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  line-height: 18px;
+  color: #667085;
+}

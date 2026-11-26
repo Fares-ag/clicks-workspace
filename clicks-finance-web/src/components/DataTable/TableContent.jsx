@@ -5,6 +5,7 @@ const TableContent = ({
   columns = [],
   data = [],
   loading = false,
+  onRowClick,
   onEdit,
   onDelete,
   actionIcons = [
@@ -18,7 +19,7 @@ const TableContent = ({
         {columns.map((col) => (
           <div
             key={col.key}
-            className={`table-cell table-header-cell ${col.align === "center" ? "table-cell-center" : ""}`}
+            className={`table-cell table-header-cell ${col.align === "center" ? "table-cell-center" : ""}${col.align === "right" ? " table-cell-right" : ""}`}
             style={{
               background: "var(--color-bg-page)",
               color: "var(--color-text-secondary)",
@@ -42,10 +43,14 @@ const TableContent = ({
         </div>
       ) : (
         data.map((row, idx) => (
-          <div className="table-row" key={row._id || idx}>
+          <div
+            className={`table-row${onRowClick ? " table-row-clickable" : ""}`}
+            key={row._id || idx}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+          >
             {columns.map((col) => (
               <div 
-                className={`table-cell ${col.align === "center" ? "table-cell-center" : ""}`}
+                className={`table-cell ${col.align === "center" ? "table-cell-center" : ""}${col.align === "right" ? " table-cell-right" : ""}`}
                 key={col.key}
                 style={{
                   width: col.width || undefined,

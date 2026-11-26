@@ -43,3 +43,22 @@
     cursor: pointer;
   }
 }
+
+/* What antd's Layout used to provide. */
+.admin-layout,
+.admin-layout-content {
+  display: flex;
+  flex-direction: column;
+}
+.admin-layout-content,
+.admin-layout-main {
+  flex: auto;
+}
+
+.route-loading {
+  margin: 0;
+  padding: var(--spacing-lg);
+  font-family: var(--font-main);
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
