@@ -246,6 +246,7 @@ class _ActiveCard extends StatelessWidget {
               membership.priceQar,
               membership.interval,
               months: membership.durationMonths,
+              currency: membership.currency,
             ),
             style: TextStyles.font14RegularGrey.copyWith(
               color: const Color(0xFF667085),

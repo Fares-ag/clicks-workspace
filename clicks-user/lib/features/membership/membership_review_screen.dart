@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/routing/app_page_route.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -113,6 +114,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
                       sku.priceQar,
                       widget.args.interval,
                       months: sku.durationMonths,
+                      currency: plan.currency,
                     )
                   : null,
             ),
@@ -191,6 +193,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
                           sku.priceQar,
                           widget.args.interval,
                           months: sku.durationMonths,
+                          currency: plan.currency,
                         ),
                         interval: widget.args.interval,
                         months: sku.durationMonths,
@@ -207,6 +210,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
                         price: sku.priceQar,
                         interval: widget.args.interval,
                         months: sku.durationMonths,
+                        currency: plan.currency,
                       ),
                     ],
                     if (benefits.isNotEmpty) ...[
@@ -219,9 +223,12 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
               ),
               MembershipStickyCta(
                 label: plan != null && sku != null
-                    ? 'membership.pay_amount'.tr(namedArgs: {
-                        'price': '${sku.priceQar}',
-                      })
+                    ? inCurrency(
+                        'membership.pay_amount'.tr(namedArgs: {
+                          'price': '${sku.priceQar}',
+                        }),
+                        plan.currency,
+                      )
                     : 'membership.pay'.tr(),
                 loading: _paying,
                 enabled: canCheckout && !_paying,

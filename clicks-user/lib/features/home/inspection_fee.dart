@@ -1,6 +1,7 @@
 // The SOS inspection fee: a job dispatch has created waits for the customer
 // to pay a fixed fee by card. Paying confirms the request and the technician
 // is assigned. The fee is on top of the work, which is billed as always.
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/routing/app_page_route.dart';
 import 'package:clicks_user/features/payment_cards/saved_cards.dart';
@@ -21,10 +22,14 @@ class InspectionFee {
     required this.amount,
     this.dueUntil,
     this.hasReceipt = false,
+    this.currency,
   });
 
   final String status;
   final num amount;
+
+  /// The currency of the job the fee is on; null from an older server.
+  final String? currency;
 
   /// When the time to pay runs out. After it the request stays open, and
   /// dispatch calls.
@@ -43,6 +48,8 @@ class InspectionFee {
     return InspectionFee(
       status: status,
       amount: num.tryParse('${raw['amount']}') ?? 0,
+      currency: raw['currency']?.toString() ??
+          (job == null ? null : jobCurrencyCode(job)),
       dueUntil: DateTime.tryParse(raw['due_until']?.toString() ?? '')?.toLocal(),
       hasReceipt: raw['receipt'] == true,
     );
@@ -166,7 +173,8 @@ class InspectionFeePay {
               checkPaid: () => InspectionFeeApi.isPaid(jobId),
               summaryTitle: 'dispatch.fee_checkout_title'.tr(),
               summarySubtitle: choice.checkoutNote,
-              summaryAmount: '${'common.qar'.tr()} $amount',
+              summaryAmount:
+                  '${currencyLabel(session.currency ?? fee.currency)} $amount',
             ),
           ),
         ),

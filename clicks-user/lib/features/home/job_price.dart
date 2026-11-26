@@ -1,4 +1,5 @@
 import 'package:clicks_user/core/config/market.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 
@@ -85,6 +86,12 @@ String currencyLabel(String? code) {
 
 /// The currency of the job with this id, as written beside its amount.
 String jobCurrencyLabel(String? jobId) => currencyLabel(_currencyOfJob[jobId]);
+
+/// A translated sentence with an amount in it, rewritten to name [code]
+/// (the package's or the job's own currency) when that is not the currency
+/// of the country the app is showing.
+String inCurrency(String text, String? code) =>
+    textInCurrency(text, code, market: PublicConfig.market);
 
 /// For tests.
 void forgetJobCurrencies() => _currencyOfJob.clear();

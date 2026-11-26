@@ -344,6 +344,7 @@ class _PackageCard extends StatelessWidget {
                                 sku.priceQar,
                                 interval,
                                 months: sku.durationMonths,
+                                currency: plan.currency,
                               ),
                             ),
                             if (autoRenew) ...[

@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
@@ -24,17 +25,22 @@ String _monthsKey(String base, int months) {
 
 /// "QAR 150 / month", "QAR 1200 / year", and for any other length
 /// "QAR 150 for 3 months". A three-month package used to read "/ month".
-String priceLine(num price, String interval, {int? months}) {
+///
+/// [currency] is the package's own; without it, the currency of the country
+/// the app is showing.
+String priceLine(num price, String interval, {int? months, String? currency}) {
   final length = packageMonths(interval, months);
+  final String line;
   if (length == 12) {
-    return 'membership.price_year'.tr(namedArgs: {'price': '$price'});
+    line = 'membership.price_year'.tr(namedArgs: {'price': '$price'});
+  } else if (length == 1) {
+    line = 'membership.price_month'.tr(namedArgs: {'price': '$price'});
+  } else {
+    line = _monthsKey('membership.price_months', length).tr(
+      namedArgs: {'price': '$price', 'months': '$length'},
+    );
   }
-  if (length == 1) {
-    return 'membership.price_month'.tr(namedArgs: {'price': '$price'});
-  }
-  return _monthsKey('membership.price_months', length).tr(
-    namedArgs: {'price': '$price', 'months': '$length'},
-  );
+  return inCurrency(line, currency);
 }
 
 /// "1 month", "3 months", "12 months": how long the package is valid.
@@ -59,17 +65,24 @@ String renewsEveryLabel(String interval, {int? months}) {
 }
 
 /// "QAR 150 is charged to your card every month until you cancel."
-String autoRenewChargeLine(num price, String interval, {int? months}) {
+String autoRenewChargeLine(
+  num price,
+  String interval, {
+  int? months,
+  String? currency,
+}) {
   final length = packageMonths(interval, months);
+  final String line;
   if (length == 12) {
-    return 'membership.auto_renew_body_year'.tr(namedArgs: {'price': '$price'});
+    line = 'membership.auto_renew_body_year'.tr(namedArgs: {'price': '$price'});
+  } else if (length == 1) {
+    line = 'membership.auto_renew_body_month'.tr(namedArgs: {'price': '$price'});
+  } else {
+    line = _monthsKey('membership.auto_renew_body_months', length).tr(
+      namedArgs: {'price': '$price', 'months': '$length'},
+    );
   }
-  if (length == 1) {
-    return 'membership.auto_renew_body_month'.tr(namedArgs: {'price': '$price'});
-  }
-  return _monthsKey('membership.auto_renew_body_months', length).tr(
-    namedArgs: {'price': '$price', 'months': '$length'},
-  );
+  return inCurrency(line, currency);
 }
 
 /// The kind of package, as the customer calls it: "Car wash", "Maintenance".
@@ -391,11 +404,15 @@ class MembershipAutoRenewNotice extends StatelessWidget {
     required this.price,
     required this.interval,
     this.months,
+    this.currency,
   });
 
   final num price;
   final String interval;
   final int? months;
+
+  /// The package's own currency; null means the app's country's.
+  final String? currency;
 
   @override
   Widget build(BuildContext context) {
@@ -426,7 +443,12 @@ class MembershipAutoRenewNotice extends StatelessWidget {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  autoRenewChargeLine(price, interval, months: months),
+                  autoRenewChargeLine(
+                    price,
+                    interval,
+                    months: months,
+                    currency: currency,
+                  ),
                   style: TextStyles.font14RegularGrey.copyWith(
                     color: const Color(0xFF344054),
                     height: 1.4,

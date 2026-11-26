@@ -143,6 +143,9 @@ class MembershipPlan {
   /// Service types this plan never covers (shown under "What's covered").
   final List<String> excludedServiceTypes;
 
+  /// The currency the prices are in ("QAR"); null from an older server.
+  final String? currency;
+
   const MembershipPlan({
     required this.id,
     required this.code,
@@ -156,6 +159,7 @@ class MembershipPlan {
     this.descriptionAr = '',
     this.coversEmergency = false,
     this.excludedServiceTypes = const ['SOS', 'Towing', 'Jump Start', 'Breakdown Vehicle'],
+    this.currency,
   });
 
   factory MembershipPlan.fromJson(Map<String, dynamic> json) {
@@ -166,6 +170,7 @@ class MembershipPlan {
     final covers = json['coversEmergency'] == true ||
         (coverage is Map && coverage['covers_emergency'] == true);
     return MembershipPlan(
+      currency: json['currency']?.toString(),
       coversEmergency: covers,
       excludedServiceTypes: excluded is List
           ? excluded.map((e) => e.toString()).toList()
@@ -374,6 +379,9 @@ class CustomerMembership {
   /// bought before renewal existed) and once renewal has been stopped.
   final bool autoRenew;
 
+  /// The currency [priceQar] is in; null from an older server.
+  final String? currency;
+
   const CustomerMembership({
     required this.id,
     required this.status,
@@ -396,6 +404,7 @@ class CustomerMembership {
     this.vehicleName = '',
     this.cancelAtPeriodEnd = false,
     this.autoRenew = false,
+    this.currency,
   });
 
   /// Whether the server says this package renews. A server that does not
@@ -422,6 +431,7 @@ class CustomerMembership {
     final vehicle = json['vehicle'];
     final allowances = json['allowances'];
     return CustomerMembership(
+      currency: json['currency']?.toString(),
       id: (json['id'] ?? json['_id'])?.toString() ?? '',
       status: json['status']?.toString() ?? '',
       interval: json['interval']?.toString() ?? 'month',

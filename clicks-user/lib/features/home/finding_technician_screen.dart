@@ -1,3 +1,4 @@
+import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/cancel_feedback.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -378,8 +379,11 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                         SizedBox(height: 12.h),
                         Text(
                           feeDue
-                              ? 'dispatch.fee_body'.tr(
-                                  namedArgs: {'amount': fee.amountLabel},
+                              ? inCurrency(
+                                  'dispatch.fee_body'.tr(
+                                    namedArgs: {'amount': fee.amountLabel},
+                                  ),
+                                  fee.currency,
                                 )
                               : 'dispatch.finding_technician_body'.tr(),
                           style: TextStyles.font14Regular.copyWith(
@@ -417,8 +421,11 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
                   _ActionButton(
                     filled: true,
                     onPressed: _paying || _busy ? null : _payFee,
-                    label: 'dispatch.fee_pay_button'.tr(
-                      namedArgs: {'amount': fee.amountLabel},
+                    label: inCurrency(
+                      'dispatch.fee_pay_button'.tr(
+                        namedArgs: {'amount': fee.amountLabel},
+                      ),
+                      fee.currency,
                     ),
                     child: _paying
                         ? SizedBox(
@@ -525,7 +532,7 @@ class _FeeCard extends StatelessWidget {
           ),
           SizedBox(height: 6.h),
           Text(
-            ltrText('${'common.qar'.tr()} ${fee.amountLabel}'),
+            ltrText('${currencyLabel(fee.currency)} ${fee.amountLabel}'),
             style: TextStyles.font28Bold.copyWith(
               fontSize: 32.sp,
               color: ColorsManager.mainColor,

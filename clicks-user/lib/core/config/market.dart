@@ -126,6 +126,22 @@ class Market {
   int get hashCode => code.hashCode;
 }
 
+/// Rewrites text that names the money of [market] (as every translated
+/// sentence does once it has been through `tr()`) so that it names
+/// [currency] instead: a package bought in Qatar is still priced in riyals
+/// when the app is showing Egypt.
+String textInCurrency(
+  String text,
+  String? currency, {
+  required Market market,
+}) {
+  final code = currency?.trim().toUpperCase() ?? '';
+  if (code.length != 3 || code == market.currency) return text;
+  return text
+      .replaceAll(market.currency, code)
+      .replaceAll(market.currencyArabic, Market.arabicCurrency(code));
+}
+
 /// Writes text for the market the app is in.
 ///
 /// Translations were written for Qatar: "QAR {amount}", "ر.ق", "Qatar

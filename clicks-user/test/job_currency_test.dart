@@ -1,7 +1,9 @@
 import 'package:clicks_user/core/config/market.dart';
 import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
+import 'package:clicks_user/features/home/inspection_fee.dart';
 import 'package:clicks_user/features/home/job_price.dart';
+import 'package:clicks_user/features/membership/membership_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 
@@ -76,5 +78,55 @@ void main() {
     noteJobCurrencyFor('eg9', '');
     noteJobCurrencyFor('eg9', 'pounds');
     expect(jobCurrencyLabel('eg9'), 'EGP');
+  });
+
+  test('a sentence is rewritten for the money of what it is about', () {
+    // In Qatar, about an Egypt job: riyals become pounds.
+    expect(
+      textInCurrency('Pay QAR 100', 'EGP', market: Market.qatar),
+      'Pay EGP 100',
+    );
+    expect(
+      textInCurrency('ادفع 100 ر.ق', 'EGP', market: Market.qatar),
+      'ادفع 100 ج.م',
+    );
+    // The same currency, none, or nonsense: the sentence is left alone.
+    expect(textInCurrency('Pay QAR 100', 'QAR', market: Market.qatar), 'Pay QAR 100');
+    expect(textInCurrency('Pay QAR 100', null, market: Market.qatar), 'Pay QAR 100');
+    expect(textInCurrency('Pay QAR 100', 'pounds', market: Market.qatar), 'Pay QAR 100');
+  });
+
+  test('a package and a fee carry their own currency', () {
+    final plan = MembershipPlan.fromJson({
+      'id': 'p1',
+      'code': 'wash',
+      'name_en': 'Wash',
+      'currency': 'QAR',
+      'intervals': [
+        {'interval': 'month', 'priceQar': 100, 'durationMonths': 1},
+      ],
+    });
+    expect(plan.currency, 'QAR');
+    expect(MembershipPlan.fromJson({'id': 'p2', 'code': 'old'}).currency, isNull);
+
+    final mine = CustomerMembership.fromJson({
+      'id': 'm1',
+      'status': 'active',
+      'interval': 'month',
+      'priceQar': 100,
+      'currency': 'QAR',
+    });
+    expect(mine.currency, 'QAR');
+
+    // The fee says its own currency; an older server's fee takes the job's.
+    final said = InspectionFee.fromJob({
+      'inspection_fee': {'status': 'due', 'amount': 100, 'currency': 'EGP'},
+    });
+    expect(said?.currency, 'EGP');
+    final fromJob = InspectionFee.fromJob({
+      'pricing': {'total': 0, 'currency': 'QAR'},
+      'inspection_fee': {'status': 'due', 'amount': 100},
+    });
+    expect(fromJob?.currency, 'QAR');
   });
 }
