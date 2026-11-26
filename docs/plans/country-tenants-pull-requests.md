@@ -282,14 +282,9 @@ The rest of the data is split by country
 - `scripts/backfill-country-qa.js` covers the nine new collections (22 in
   all). Not run on a real database.
 
-Left as they are, on purpose
-
-- Free-inspection offers: one per customer, reached only through the
-  customer.
-- Technician earnings and settlements: reached only through technicians,
-  who are already narrowed.
-- Finance tables: the finance portal is one country's books.
-- Account deletion requests: there is no staff list of them.
+Free-inspection offers, technician earnings and settlements, the finance
+tables and account deletion requests were left as they were on this branch;
+they are split on the next one.
 
 Amounts name the country's own currency
 
@@ -305,6 +300,74 @@ Amounts name the country's own currency
 Tests: `country-tenant.integration.test.js` holds 47 tests (the last two
 groups are "The rest of the data stays in its country" and "Amounts name the
 country's own currency").
+
+---
+
+## Follow-up: the last tables, and what the phone run found (`feat/country-tenants-p7`)
+
+On top of `feat/country-tenants-p6`.
+
+The last tables are split by country
+
+- Finance. A finance user belongs to a country (users from before countries
+  keep Qatar's). The finance portal keeps that country's books: suppliers,
+  purchases, the cash box, its audit trail and settlements are narrowed to
+  it, and a new row is given that country. A country's admins see and create
+  only their own finance users; one email is one finance account
+  everywhere. The sign-in answer and `/me` carry the country (name,
+  currency). The finance website itself (`clicks-finance-web`) is not part
+  of this work and still writes QAR.
+- Technician earnings and earning entries are filed under the technician's
+  own country when the row is first made, whoever causes it. Only reads are
+  narrowed: every write finds the technician's one row by id, so a write can
+  never start a second row.
+- A free inspection belongs to the country of the staff who offered it.
+  Another country's staff do not see it and are told it is taken
+  (`INSPECTION_OTHER_COUNTRY`); the customer sees their own from anywhere and
+  confirms it at a place in the country that offered it.
+- An account deletion request is filed under the website's country.
+- `countryScope` takes two options: `stamp` (a new row saved inside a country
+  is given it) and `readsOnly`.
+- `scripts/backfill-country-qa.js` covers the ten new collections (32 in
+  all).
+
+Currency
+
+- Packages and memberships answer with `currency` beside `priceQar`.
+- The inspection fee's answer is unchanged (an existing test pins its
+  fields); the app takes the fee's currency from its job.
+
+Found on a phone (Galaxy A16, 26 Nov 2026, local server with Qatar, Egypt and
+Abu Dhabi open) and fixed
+
+- `GET /api/launch-flags` answered with Qatar's switches whatever country
+  the app was in. With `?country=` it answers with that open country's;
+  without it, or for a country that is not open, the answer is the server's
+  own, exactly as before.
+- A technician could record Card, Wallet or Fawran on a job in a country
+  that takes cash only. Refused there (`PAYMENT_METHOD_NOT_AVAILABLE`).
+
+What ran on the phone, start to finish: the first-launch country question;
+the country list at launch and in Settings; a booking with a New Cairo pin
+made by a customer with a Qatar number; that job taken by an Egypt
+technician, started, paid in cash and completed; the receipt (Sanad Egypt,
+EGP); the technician's earnings in EGP; Egypt's own support number; an SOS
+pressed in Doha while the app was set to Egypt (sent to Qatar, no question
+asked); a Qatar job with Qatar's payment choices unchanged; Activity showing
+one country at a time.
+
+The Zones page was looked at with a real Google Maps key (the customer
+app's key, on a local server): the map loads in full, the New Cairo zone is
+drawn and can be edited, no errors. Picture:
+`Downloads\SanadRSA-country-tenants-preview\09-head-office-zone-on-real-map.png`.
+
+The two database scripts have a trial: `scripts/trial-country-scripts-on-copy.js`
+copies only ids, country codes and the unique values into a throw-away
+database in memory, closes the real connection, and runs both scripts on the
+copy. It was rehearsed against a local stand-in. It has not been run against
+the real database (this session was not allowed to read it).
+
+Server suite at the tip: 837 of 837 in 85 files.
 
 ---
 
@@ -334,14 +397,28 @@ Customer app: `feat/customer-markets`, on top of `release/customer-next`.
   (`pricing.currency`), not the currency of the country the app is showing.
   A Cairo job no longer reads "QAR" after the pin moves back to Doha.
 
-Not done in the customer app: the logo is "Sanad RSA" in every country; the
-inspection fee and package screens still write the currency of the country
-the app is in (both are offered in Qatar only). Not run on a phone.
+- Follow-up (`568c163`): a package's price and the inspection fee are
+  written in their own currency (the package's, the job's).
+- Follow-up (`1aef7be`), from the phone run: the app asks for the switches
+  of the country it is in; the built-in sample packages show in Qatar only
+  and Packages is hidden where a country sells none; packages are asked for
+  again after a country change; a country that takes cash only is told to
+  pay in cash (no card machine, no Fawran).
+
+The logo is "Sanad RSA" in every country (owner, 26 Nov 2026). Run on a phone
+on 26 Nov 2026 (see the p7 section).
+
+Known and left: a job under way in one country, looked at while the app is
+set to another, takes its card or cash wording from the country the app is
+set to. The amount and its currency are the job's own.
 
 Technician app: `feat/technician-markets`, on top of
 `feat/technician-design-v2`. No picker. The sign-in answer carries the
 technician's market; the app uses its currency beside amounts and its centre
-for the map. Not run on a phone.
+for the map. Follow-up (`1a9fc67`), from the phone run: in a country that
+takes cash only, Collect Payment lists Cash alone. Run on a phone on
+26 Nov 2026. An Egypt technician signs in by typing the number with its
+country code (201055550001); the phone box has no country picker.
 
 ---
 
