@@ -424,6 +424,94 @@ straight after); the country file: 56 of 56.
 
 ---
 
+## Follow-up: head office analytics, in dollars too (`feat/country-tenants-p9`)
+
+On top of `feat/country-tenants-p8`. From the owner on 26 Nov 2026: head
+office needs maps (live positions, heat maps), more analysis and the
+financials; each country shown in its own currency and in US dollars, and
+anything added up across countries in US dollars.
+
+This replaces two lines of the plan: "no revenue total across countries, no
+currency conversion" and "no live map of every technician in every country".
+The older comparison table (`GET /api/super/comparison`, now the Today page)
+still has no total row; totals live in the new answers.
+
+Dollars
+
+- `Country.usdRate`: units of the country's currency for one US dollar, set
+  by head office on the country's card. Currencies pegged to the dollar
+  (QAR 3.64, AED 3.6725, SAR, BHD, OMR, JOD) have a built-in rate, so Qatar
+  needs nothing set. A floating currency (EGP) has no dollars until its rate
+  is set: its dollar figures are null, it is left out of the totals, and the
+  total says it is incomplete and names the country. Nothing is guessed.
+- One rate is in force at a time and is applied to every period shown. It is
+  a reporting rate for comparing countries, not an accounting conversion; a
+  change of rate restates earlier months.
+- `Country.targets`: monthly revenue (own currency) and jobs.
+- `clicks-shared/services/currencyUsd.js`: `usdRateOf`, `toUsd`, `money`
+  (`{ amount, currency, usd }`), `sumUsd` (`{ usd, complete }`).
+
+Answers (Super Admin only), `clicks-admin-api/src/services/superInsights.js`
+and `superFinance.js`
+
+- `GET /api/super/insights/overview?from&to&countries`: per country and for
+  the group, with the same number of days before for the changes, and a
+  point per day.
+- `.../operations`: daily series of nine measures, where jobs are lost
+  (made, assigned, arrived, completed, paid), busy hours (weekday by hour),
+  services, cancellations (who and why), ratings, complaints and refunds,
+  technicians (top and bottom, online time spent on jobs), and jobs week by
+  week since each country's first job.
+- `.../customers`: new, active, came back, sign-up to first job, packages,
+  leads and their sources, and customers with jobs in more than one country.
+- `.../map/live`: technicians online or on a job with a position, waiting
+  SOS and jobs under way, per country. Read fresh on each call and
+  remembered for 10 seconds; no sockets.
+- `.../map/heat?layer=demand|lost|response|arrival`: jobs on a grid, with
+  the published zones, the pins refused outside them and the technicians
+  free right now.
+- `.../financials?month` and `.../financials/trend`: profit and loss per
+  country and for the group, per job, per technician and per online hour,
+  cash with technicians and in the cash box, finished jobs not paid by age,
+  how customers paid, audit progress, targets with a forecast. Revenue, cost
+  and gross profit come from the same sums as each country's finance portal
+  (`moneyForJobs`), by the country's own calendar month.
+- `.../alerts`: worked out from live data each time (SOS waiting, nobody
+  online, cancellations, unpaid over 30 days, cash not settled, no dollar
+  rate, no GM, no finance user, zone drafts, pins outside the zones).
+- `.../board-pack.xlsx?month`: six sheets, the group in dollars.
+- `.../digest` and `scripts/send-head-office-digest.js`: yesterday in a few
+  lines. Nothing runs the script by itself; it needs
+  `HEAD_OFFICE_DIGEST_TO` and the mail settings to send.
+- Every answer walks the countries one at a time inside that country's
+  scope, and reads days, hours and months by the country's own clock.
+  Durations with an impossible order (assigned before made) are left out.
+
+Website (`clicks-interface/src/pages/Super`)
+
+- New pages: Overview (now the first page), Map, Operations, Customers,
+  Financials, Alerts and a wall screen; the comparison table is "Today".
+  The menu has its own row.
+- Map: live, demand, lost jobs, time to assign, time to arrive, coverage,
+  supply and demand; one map (one colour scale) or side by side (each
+  country against its own busiest place, which the page says). Zoomed out,
+  each country is one bubble.
+- A country keeps one colour on every chart. The eight colours were checked
+  together for colour-blind readers; every chart names its lines, has the
+  numbers on hover, and has a "Show the numbers" table.
+- Any country row opens that country's own admin on the matching page.
+- The country card has the dollar rate and the monthly targets.
+
+Tests: `tests/integration/super-insights.integration.test.js`, 14 tests.
+Pictures: `Downloads\SanadRSA-country-tenants-preview\head-office`.
+
+Not done: the digest is not scheduled; rates have no history; the live map
+refreshes every 15 seconds rather than moving continuously; a group budget
+(as opposed to per-country targets) does not exist; the pages were looked at
+in a desktop browser and at phone width, with sample data only.
+
+---
+
 ## The apps (separate branches, on top of each app's own release line)
 
 Customer app: `feat/customer-markets`, on top of `release/customer-next`.

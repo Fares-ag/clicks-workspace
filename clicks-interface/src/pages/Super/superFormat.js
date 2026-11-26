@@ -23,6 +23,12 @@ export function formatMetric(metric) {
   return whole.format(value);
 }
 
+/** "$1,234" for the dollars beside a country's own money; "" when there is no rate. */
+export function formatUsd(metric) {
+  if (!metric || metric.usd == null) return "";
+  return `$${whole.format(metric.usd)}`;
+}
+
 /**
  * Money may only be added when every amount is in the same currency. Head
  * office never does it across countries; this is here so a mistake shows up

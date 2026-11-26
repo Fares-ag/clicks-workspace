@@ -46,6 +46,11 @@ function CountryCard({ country, staff }) {
     legalName: country.legalName,
     supportPhone: country.supportPhone || "",
   });
+  const [moneySettings, setMoneySettings] = useState({
+    usdRate: country.usdRate ?? "",
+    monthlyRevenue: country.targets?.monthlyRevenue ?? "",
+    monthlyJobs: country.targets?.monthlyJobs ?? "",
+  });
   // The person being added, and as what: "Country GM", "Admin" or "Finance".
   const [gm, setGm] = useState(null);
   const [adding, setAdding] = useState("Country GM");
@@ -184,6 +189,68 @@ function CountryCard({ country, staff }) {
       <p className="super-note">
         A new name on receipts applies to jobs made from now on. Receipts already issued keep the name they
         were issued under.
+      </p>
+
+      <h3>Dollars and targets</h3>
+      <form
+        className="super-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          change(
+            {
+              usdRate: moneySettings.usdRate === "" ? null : Number(moneySettings.usdRate),
+              targets: {
+                monthlyRevenue: moneySettings.monthlyRevenue === "" ? null : Number(moneySettings.monthlyRevenue),
+                monthlyJobs: moneySettings.monthlyJobs === "" ? null : Number(moneySettings.monthlyJobs),
+              },
+            },
+            "Saved."
+          );
+        }}
+      >
+        <label>
+          {country.currency} to one US dollar
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={moneySettings.usdRate}
+            placeholder={country.usdRateSource === "peg" ? `${country.usdRateInForce} (pegged)` : "Not set"}
+            onChange={(e) => setMoneySettings({ ...moneySettings, usdRate: e.target.value })}
+          />
+        </label>
+        <label>
+          Revenue target a month, {country.currency}
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={moneySettings.monthlyRevenue}
+            placeholder="No target"
+            onChange={(e) => setMoneySettings({ ...moneySettings, monthlyRevenue: e.target.value })}
+          />
+        </label>
+        <label>
+          Jobs target a month
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={moneySettings.monthlyJobs}
+            placeholder="No target"
+            onChange={(e) => setMoneySettings({ ...moneySettings, monthlyJobs: e.target.value })}
+          />
+        </label>
+        <button type="submit" className="super-button" disabled={isLoading}>
+          Save
+        </button>
+      </form>
+      <p className="super-note">
+        {country.usdRateSource === "none"
+          ? `No rate is set, so ${country.currency} amounts are not shown in dollars and are left out of the group totals.`
+          : country.usdRateSource === "peg"
+            ? `${country.currency} is pegged to the dollar at ${country.usdRateInForce}. Leave the box empty to use the peg.`
+            : `Head office shows ${country.currency} amounts in dollars at ${country.usdRateInForce} to the dollar, for every period.`}
       </p>
 
       <h3>People</h3>

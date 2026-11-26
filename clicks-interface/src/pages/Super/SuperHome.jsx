@@ -5,7 +5,7 @@ import {
   useEnterCountryMutation,
 } from "../../store/countryApi";
 import { opsUrl } from "../../utils/shell";
-import { formatMetric, STATUS_LABEL } from "./superFormat";
+import { formatMetric, formatUsd, STATUS_LABEL } from "./superFormat";
 import { countryName } from "../../utils/market";
 
 /**
@@ -51,6 +51,15 @@ function Cell({ row, column }) {
         <span>
           <span className="super-dim">Booked</span> {formatMetric(row.median_minutes_to_assign_booked)}
         </span>
+      </span>
+    );
+  }
+  if (column.key === "revenue") {
+    const dollars = formatUsd(row.revenue);
+    return (
+      <span className="super-stack">
+        <span>{formatMetric(row.revenue)}</span>
+        {dollars && <span className="super-dim">{dollars}</span>}
       </span>
     );
   }
@@ -141,7 +150,7 @@ function SuperHome() {
     <div className="super-page">
       <div className="super-title">
         <div>
-          <h1>Countries compared</h1>
+          <h1>Today, country by country</h1>
           <p className="super-dim">
             Today in each country, by its own clock. Choose a row to open that country&apos;s admin.
           </p>
@@ -213,7 +222,8 @@ function SuperHome() {
             </tbody>
           </table>
           <p className="super-note">
-            Revenue is shown in each country&apos;s own currency and is never added across countries.
+            Revenue is shown in each country&apos;s own currency, with US dollars underneath. The group total, in
+            dollars, is on the Overview.
           </p>
         </div>
       )}

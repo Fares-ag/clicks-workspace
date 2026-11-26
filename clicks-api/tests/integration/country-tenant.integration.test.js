@@ -950,8 +950,11 @@ describe("Phase 2: countries and the comparison (JSON only)", () => {
     const row = (code) => res.body.countries.find((c) => c.code === code);
     expect(res.body.countries.map((c) => c.code)).toEqual(["EG", "QA"]);
     expect(row("QA")).toMatchObject({ brandName: "Sanad RSA", currency: "QAR", status: "live" });
-    expect(row("QA").revenue).toEqual({ value: 300, unit: "money", currency: "QAR" });
-    expect(row("EG").revenue).toEqual({ value: 2000, unit: "money", currency: "EGP" });
+    // Each country's own currency, with US dollars beside it (owner, 26 Nov
+    // 2026): the riyal is pegged, so it always has dollars; the pound has
+    // none until head office sets its rate. Still no total on this table.
+    expect(row("QA").revenue).toEqual({ value: 300, unit: "money", currency: "QAR", usd: 82.42 });
+    expect(row("EG").revenue).toEqual({ value: 2000, unit: "money", currency: "EGP", usd: null });
     expect(row("QA").jobs).toEqual({ value: 2, unit: "count", currency: null });
     expect(row("EG").jobs.value).toBe(2);
     expect(row("EG").techs_online.value).toBe(1);

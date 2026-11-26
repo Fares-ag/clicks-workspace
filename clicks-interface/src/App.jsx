@@ -14,6 +14,13 @@ import { detectShell } from "./utils/shell";
 const SHELL = detectShell();
 const SuperLayout = lazyPage(() => import("./pages/Super/SuperLayout.jsx"));
 const SuperHome = lazyPage(() => import("./pages/Super/SuperHome.jsx"));
+const SuperOverview = lazyPage(() => import("./pages/Super/SuperOverview.jsx"));
+const SuperMap = lazyPage(() => import("./pages/Super/SuperMap.jsx"));
+const SuperOperations = lazyPage(() => import("./pages/Super/SuperOperations.jsx"));
+const SuperCustomers = lazyPage(() => import("./pages/Super/SuperCustomers.jsx"));
+const SuperFinancials = lazyPage(() => import("./pages/Super/SuperFinancials.jsx"));
+const SuperAlerts = lazyPage(() => import("./pages/Super/SuperAlerts.jsx"));
+const SuperWall = lazyPage(() => import("./pages/Super/SuperWall.jsx"));
 const SuperCountries = lazyPage(() => import("./pages/Super/SuperCountries.jsx"));
 const SuperZones = lazyPage(() => import("./pages/Super/SuperZones.jsx"));
 const SuperActivity = lazyPage(() => import("./pages/Super/SuperActivity.jsx"));
@@ -109,7 +116,14 @@ function SuperApp({ token, location }) {
         element={token ? <Navigate to="/" replace state={{ from: location }} /> : <Login />}
       />
       <Route element={token ? <SuperLayout /> : <Navigate to="/login" replace />}>
-        <Route path="/" element={<SuperHome />} />
+        <Route path="/" element={<SuperOverview />} />
+        <Route path="/map" element={<SuperMap />} />
+        <Route path="/operations" element={<SuperOperations />} />
+        <Route path="/customers" element={<SuperCustomers />} />
+        <Route path="/financials" element={<SuperFinancials />} />
+        <Route path="/alerts" element={<SuperAlerts />} />
+        <Route path="/today" element={<SuperHome />} />
+        <Route path="/wall" element={<SuperWall />} />
         <Route path="/countries" element={<SuperCountries />} />
         <Route path="/zones" element={<SuperZones />} />
         <Route path="/activity" element={<SuperActivity />} />

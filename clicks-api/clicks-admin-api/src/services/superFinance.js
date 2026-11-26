@@ -413,7 +413,7 @@ async function alertsFor(country) {
       "sos_waiting",
       `${sosWaiting} SOS waiting, the oldest for ${waited} minutes`,
       "Nobody has taken these requests yet.",
-      "/sos-inbox"
+      "/sos"
     );
   }
   if (country.active && online === 0) {
@@ -432,7 +432,7 @@ async function alertsFor(country) {
     add(
       "note",
       "outside_zone",
-      `${refused} requests were refused outside the zone this week`,
+      `${refused} requests were refused outside the zones this week`,
       "People are asking from places the zones do not cover.",
       null
     );
@@ -443,7 +443,9 @@ async function alertsFor(country) {
     add(
       "warning",
       "unpaid",
-      `${unpaid.jobs} finished jobs unpaid for over 30 days`,
+      unpaid.jobs === 1
+        ? "1 finished job unpaid for over 30 days"
+        : `${unpaid.jobs} finished jobs unpaid for over 30 days`,
       `${amount.currency} ${amount.amount.toLocaleString("en")}${amount.usd != null ? ` ($${amount.usd.toLocaleString("en")})` : ""}`,
       "/jobs"
     );
@@ -452,7 +454,9 @@ async function alertsFor(country) {
     add(
       "warning",
       "cash_not_settled",
-      `${cash.overdue_technicians} technicians hold cash and have not settled for two weeks`,
+      cash.overdue_technicians === 1
+        ? "1 technician holds cash and has not settled for two weeks"
+        : `${cash.overdue_technicians} technicians hold cash and have not settled for two weeks`,
       `${cash.overdue.currency} ${cash.overdue.amount.toLocaleString("en")}${cash.overdue.usd != null ? ` ($${cash.overdue.usd.toLocaleString("en")})` : ""}`,
       null
     );
