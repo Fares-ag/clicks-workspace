@@ -28,4 +28,11 @@ const FinanceCashMovementSchema = new mongoose.Schema(
 
 FinanceCashMovementSchema.index({ is_void: 1, date: -1 });
 
+// The market this row belongs to: the finance portal whose cash box this is.
+// Rows from before markets have none and are Qatar's.
+FinanceCashMovementSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+FinanceCashMovementSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model("FinanceCashMovement", FinanceCashMovementSchema);

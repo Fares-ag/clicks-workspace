@@ -464,6 +464,16 @@ describe("Phase 1: backfill script", () => {
       "CustomerOnboarding",
       "AdminAuditLog",
       "TechnicianActivityLog",
+      "TechnicianEarnings",
+      "TechnicianEarningEntry",
+      "TechnicianSettlement",
+      "FinanceUser",
+      "FinanceCashMovement",
+      "FinanceAuditLog",
+      "Vendor",
+      "VendorPurchase",
+      "FreeInspection",
+      "AccountDeletionRequest",
     ]);
   });
 });
@@ -2021,5 +2031,283 @@ describe("Amounts name the country's own currency", () => {
     expect(JSON.stringify(egypt.body)).toContain("EGP 0");
     expect(JSON.stringify(egypt.body)).not.toContain("QR 0");
     expect(JSON.stringify(qatar.body)).toContain("QR 0");
+  });
+});
+
+// ===========================================================================
+// The last tables: the finance portal's books, technician earnings and
+// settlements, free inspections, account deletion requests. And the answers
+// about packages and the inspection fee name their currency.
+// ===========================================================================
+
+const {
+  FinanceUser,
+  Vendor,
+  FinanceCashMovement,
+  TechnicianSettlement,
+  TechnicianEarnings,
+  TechnicianEarningEntry,
+  FreeInspection,
+  AccountDeletionRequest,
+} = require("../../clicks-shared/models");
+const { creditTechnicianForJob } = require("../../clicks-shared/services/technicianCredit");
+const freeInspection = require("../../clicks-shared/services/freeInspection");
+const { seedFinanceUser } = require("../helpers/seed");
+const {
+  runInCountryScope: inCountry,
+  runUnscoped: everywhere,
+} = require("../../clicks-shared/utils/countryContext");
+
+describe("The books, earnings and free inspections stay in their country", () => {
+  const today = () => new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+  /** Signs in to the finance portal and returns the headers and the answer. */
+  async function financeSignIn(email, password) {
+    const res = await request(adminApp).post("/api/finance/auth/login").send({ email, password });
+    expect(res.status).toBe(200);
+    return { headers: bearer(res.body.accessToken), body: res.body };
+  }
+
+  /** Egypt's finance person is made by Egypt's own manager. */
+  async function egyptFinance() {
+    const made = await request(adminApp).post("/api/finance-users").set(countryGm()).send({
+      name: "Egypt Books",
+      email: "books-eg@test.local",
+      password: "egypt-books-pass-1",
+    });
+    expect(made.status).toBe(201);
+    return financeSignIn("books-eg@test.local", "egypt-books-pass-1");
+  }
+
+  /** Qatar's finance person is from before countries: no country on the row. */
+  async function qatarFinance() {
+    const user = await seedFinanceUser("qatar-books-pass-1");
+    await FinanceUser.collection.updateOne({ _id: user._id }, { $unset: { countryCode: "" } });
+    return financeSignIn(user.email, "qatar-books-pass-1");
+  }
+
+  test("each country's finance portal keeps its own books", async () => {
+    await twoMarkets();
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    await seedStaff({ _id: DISPATCHER_ID, role: "Admin", countryCode: "QA" });
+    const egypt = await egyptFinance();
+    const qatar = await qatarFinance();
+
+    // The portal is told whose books it keeps.
+    expect(egypt.body.market).toMatchObject({ code: "EG", currency: "EGP" });
+    expect(qatar.body.market).toMatchObject({ code: "QA", currency: "QAR" });
+    expect((await FinanceUser.findOne({ email: "books-eg@test.local" }).lean()).countryCode).toBe("EG");
+
+    // Finance people: each country's admins see their own.
+    const users = async (headers) =>
+      JSON.stringify((await request(adminApp).get("/api/finance-users").set(headers)).body);
+    expect(await users(countryGm())).toContain("books-eg@test.local");
+    expect(await users(bearer(adminToken("Admin", DISPATCHER_ID)))).not.toContain("books-eg@test.local");
+    // The same email cannot be given a second account from another country.
+    const again = await request(adminApp)
+      .post("/api/finance-users")
+      .set(bearer(adminToken("Admin", DISPATCHER_ID)))
+      .send({ name: "Copy", email: "books-eg@test.local", password: "another-pass-123" });
+    expect(again.status).toBe(409);
+
+    // Suppliers.
+    const supplier = (who, name) =>
+      request(adminApp).post("/api/finance/vendors").set(who.headers).send({ name });
+    expect((await supplier(egypt, "Cairo Batteries")).status).toBe(201);
+    expect((await supplier(qatar, "Doha Batteries")).status).toBe(201);
+    const suppliers = async (who) =>
+      JSON.stringify((await request(adminApp).get("/api/finance/vendors").set(who.headers)).body);
+    expect(await suppliers(egypt)).toContain("Cairo Batteries");
+    expect(await suppliers(egypt)).not.toContain("Doha Batteries");
+    expect(await suppliers(qatar)).toContain("Doha Batteries");
+    expect(await suppliers(qatar)).not.toContain("Cairo Batteries");
+    expect((await Vendor.findOne({ name: "Cairo Batteries" }).lean()).countryCode).toBe("EG");
+    expect((await Vendor.findOne({ name: "Doha Batteries" }).lean()).countryCode).toBe("QA");
+
+    // The cash box.
+    const deposit = (who, amount) =>
+      request(adminApp)
+        .post("/api/finance/cashbox/movements")
+        .set(who.headers)
+        .send({ type: "deposit", amount, date: today(), reference: `DEP-${amount}` });
+    expect((await deposit(egypt, 700)).status).toBe(201);
+    expect((await deposit(qatar, 300)).status).toBe(201);
+    const cashbox = async (who) =>
+      JSON.stringify((await request(adminApp).get("/api/finance/cashbox").set(who.headers)).body);
+    expect(await cashbox(egypt)).toContain("DEP-700");
+    expect(await cashbox(egypt)).not.toContain("DEP-300");
+    expect(await cashbox(qatar)).toContain("DEP-300");
+    expect(await cashbox(qatar)).not.toContain("DEP-700");
+    expect(
+      (await FinanceCashMovement.find({}).lean()).map((m) => [m.amount, m.countryCode]).sort()
+    ).toEqual([
+      [300, "QA"],
+      [700, "EG"],
+    ]);
+
+    // Settlements: only with the country's own technicians.
+    const egTech = await seedTechnician({ countryCode: "EG", email: "eg-settle@test.local" });
+    const qaTech = await seedTechnician({ countryCode: "QA", email: "qa-settle@test.local" });
+    const settle = (who, technician) =>
+      request(adminApp)
+        .post("/api/finance/settlements")
+        .set(who.headers)
+        .send({ technician_id: technician._id, period_from: today(), period_to: today() });
+    expect((await settle(egypt, egTech)).status).toBe(201);
+    expect((await settle(qatar, qaTech)).status).toBe(201);
+    expect((await settle(egypt, qaTech)).status).not.toBe(201);
+    expect((await settle(qatar, egTech)).status).not.toBe(201);
+    const settlements = async (who) =>
+      (await request(adminApp).get("/api/finance/settlements").set(who.headers)).body.settlements.map(
+        (s) => String(s.technician._id)
+      );
+    expect(await settlements(egypt)).toEqual([String(egTech._id)]);
+    expect(await settlements(qatar)).toEqual([String(qaTech._id)]);
+    expect(
+      (await TechnicianSettlement.find({}).lean()).map((s) => s.countryCode).sort()
+    ).toEqual(["EG", "QA"]);
+  });
+
+  test("a technician's earnings are filed under the technician's country, one row each", async () => {
+    await twoMarkets();
+    clearEventMarketCache();
+    const source = await seedSource();
+    const egTech = await seedTechnician({ countryCode: "EG", email: "eg-earn@test.local" });
+    const qaTech = await seedTechnician({ countryCode: "QA", email: "qa-earn@test.local" });
+    const done = async (technician, countryCode, currency) => {
+      const job = await seedCompletedJob({ technician, source, price: 250 });
+      await Job.collection.updateOne({ _id: job._id }, { $set: { countryCode, currency } });
+      return Job.findById(job._id);
+    };
+    // Credited with nobody's country in force (a customer's payment, a sweeper).
+    expect((await creditTechnicianForJob(await done(egTech, "EG", "EGP"))).credited).toBe(true);
+    expect((await creditTechnicianForJob(await done(qaTech, "QA", "QAR"))).credited).toBe(true);
+
+    const filed = async (Model) =>
+      Object.fromEntries(
+        (await Model.find({}).lean()).map((r) => [String(r.technician_id), r.countryCode])
+      );
+    expect(await filed(TechnicianEarnings)).toEqual({
+      [String(egTech._id)]: "EG",
+      [String(qaTech._id)]: "QA",
+    });
+    expect(await filed(TechnicianEarningEntry)).toEqual({
+      [String(egTech._id)]: "EG",
+      [String(qaTech._id)]: "QA",
+    });
+
+    // Read from inside a country: only that country's.
+    const seenFrom = async (code) =>
+      (await inCountry(code, () => TechnicianEarnings.find({}).lean())).map((r) =>
+        String(r.technician_id)
+      );
+    expect(await seenFrom("EG")).toEqual([String(egTech._id)]);
+    expect(await seenFrom("QA")).toEqual([String(qaTech._id)]);
+    // A row from before countries is Qatar's.
+    await TechnicianEarnings.collection.updateOne(
+      { technician_id: qaTech._id },
+      { $unset: { countryCode: "" } }
+    );
+    expect(await seenFrom("QA")).toEqual([String(qaTech._id)]);
+    expect(await seenFrom("EG")).toEqual([String(egTech._id)]);
+
+    // A write always finds the technician's one row, wherever it comes from:
+    // it can never start a second one.
+    await inCountry("EG", () =>
+      TechnicianEarnings.findOneAndUpdate(
+        { technician_id: qaTech._id },
+        { $inc: { "performance.total_cancelled_jobs": 1 } },
+        { upsert: true }
+      )
+    );
+    expect(await TechnicianEarnings.countDocuments({ technician_id: qaTech._id })).toBe(1);
+
+    // The technician reads their own earnings.
+    const login = await request(techApp)
+      .post("/api/technicians/login")
+      .send({ email: "eg-earn@test.local", password: "password123" });
+    expect(login.status).toBe(200);
+    const mine = await everywhere(() => TechnicianEarnings.findOne({ technician_id: egTech._id }).lean());
+    expect(mine.total_earned).toBe(250);
+  });
+
+  test("a free inspection belongs to the country that offered it", async () => {
+    await twoMarkets();
+    const customer = await seedCustomer();
+    const qatar = await registry.getCountry("QA");
+    const egypt = await registry.getCountry("EG");
+    const when = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    when.setUTCHours(8, 0, 0, 0); // 11:00 in Doha
+
+    const offered = await inCountry(qatar, () =>
+      freeInspection.propose({
+        customer,
+        actor: { id: DISPATCHER_ID },
+        scheduledFor: when.toISOString(),
+      })
+    );
+    expect(offered).toBeTruthy();
+    expect((await FreeInspection.findOne({ customer_id: customer._id }).lean()).countryCode).toBe("QA");
+
+    // Egypt's staff do not see it, and cannot make a second offer.
+    expect(await inCountry(egypt, () => freeInspection.staffView(customer._id))).toBeNull();
+    await expect(
+      inCountry(egypt, () =>
+        freeInspection.propose({
+          customer,
+          actor: { id: GM_ID },
+          scheduledFor: when.toISOString(),
+        })
+      )
+    ).rejects.toMatchObject({ code: "INSPECTION_OTHER_COUNTRY" });
+    expect(await FreeInspection.countDocuments({})).toBe(1);
+
+    // The customer sees it wherever the app is, and confirms it in Qatar only.
+    expect(await freeInspection.customerView(customer._id)).toBeTruthy();
+    await countryFromPoint(NEW_CAIRO.lat, NEW_CAIRO.lng, "services");
+    await expect(
+      freeInspection.confirm({
+        customerId: customer._id,
+        latitude: NEW_CAIRO.lat,
+        longitude: NEW_CAIRO.lng,
+        address: "New Cairo",
+      })
+    ).rejects.toMatchObject({ code: "INSPECTION_OTHER_COUNTRY" });
+    const confirmed = await freeInspection.confirm({
+      customerId: customer._id,
+      latitude: DOHA.lat,
+      longitude: DOHA.lng,
+      address: "Doha",
+    });
+    expect(confirmed.created).toBe(true);
+    expect(confirmed.serviceRequest.countryCode || "QA").toBe("QA");
+  });
+
+  test("an account deletion request is filed under the website's country", async () => {
+    await twoMarkets();
+    const sent = await request(adminApp)
+      .post("/api/account-deletion/public")
+      .send({ name: "Someone", phone: "+97455512345" });
+    expect(sent.status).toBe(201);
+    expect((await AccountDeletionRequest.findOne({}).lean()).countryCode).toBe("QA");
+    // Nothing is listed across countries.
+    expect(await inCountry("EG", () => AccountDeletionRequest.countDocuments({}))).toBe(0);
+    expect(await inCountry("QA", () => AccountDeletionRequest.countDocuments({}))).toBe(1);
+  });
+
+  test("package prices name their currency", async () => {
+    await stagingMarketsOpen("EG");
+    const customer = await seedCustomer();
+    const asCustomer = bearer(customerToken(customer._id));
+    await SubscriptionPlan.create({
+      countryCode: "QA",
+      code: "qa-wash-2",
+      name_en: "Qatar wash",
+      category: "wash",
+      intervals: [{ interval: "month", priceQar: 100, durationMonths: 1, included: [] }],
+      active: true,
+    });
+    const plans = await request(techApp).get("/api/membership/plans?country=QA").set(asCustomer);
+    expect(plans.body.plans.map((p) => [p.code, p.currency])).toEqual([["qa-wash-2", "QAR"]]);
   });
 });

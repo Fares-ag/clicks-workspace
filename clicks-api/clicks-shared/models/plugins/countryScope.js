@@ -10,6 +10,14 @@
  *     the market itself;
  *   - estimatedDocumentCount: it cannot take a filter, use countDocuments.
  *
+ * Options:
+ *   - stamp: a new row saved inside a market is given that market, so the
+ *     create sites of a collection that is only ever written from inside one
+ *     (the finance portal's tables) do not each have to;
+ *   - readsOnly: only reads are narrowed. For rows that are always written
+ *     by their owner's id (a technician's earnings): a write can then never
+ *     miss the row and start a second one.
+ *
  * Customers and admins do not use this plugin. A customer is one account in
  * every market, and a head-office admin must stay readable to their own
  * session while they look at another market; their lists are narrowed in the
@@ -30,14 +38,29 @@ const QUERY_OPERATIONS = [
   "deleteMany",
 ];
 
+/** The operations that only read. */
+const READ_OPERATIONS = ["find", "findOne", "countDocuments", "distinct"];
+
+function currentCode() {
+  return require("../../utils/countryContext").currentCountryCode();
+}
+
 function currentMatch() {
   // Required here, not at the top: the context needs the registry, which
   // needs the Country model, and models load before all of them.
   return require("../../utils/countryContext").currentCountryMatch();
 }
 
-function countryScope(schema) {
-  schema.pre(QUERY_OPERATIONS, function narrowQueryToMarket() {
+function countryScope(schema, options = {}) {
+  if (options.stamp) {
+    schema.pre("save", function stampNewRowWithMarket() {
+      if (!this.isNew || this.countryCode) return;
+      const code = currentCode();
+      if (code) this.countryCode = code;
+    });
+  }
+
+  schema.pre(options.readsOnly ? READ_OPERATIONS : QUERY_OPERATIONS, function narrowQueryToMarket() {
     const match = currentMatch();
     if (match) this.where(match);
   });
@@ -58,3 +81,4 @@ function countryScope(schema) {
 
 module.exports = countryScope;
 module.exports.QUERY_OPERATIONS = QUERY_OPERATIONS;
+module.exports.READ_OPERATIONS = READ_OPERATIONS;

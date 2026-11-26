@@ -98,4 +98,11 @@ TechnicianSettlementSchema.index(
 TechnicianSettlementSchema.index({ technician_id: 1, period_to: -1 });
 TechnicianSettlementSchema.index({ status: 1, period_to: -1 });
 
+// The market this row belongs to: the finance portal that settles with this technician.
+// Rows from before markets have none and are Qatar's.
+TechnicianSettlementSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+TechnicianSettlementSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model("TechnicianSettlement", TechnicianSettlementSchema);

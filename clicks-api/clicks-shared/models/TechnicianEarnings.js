@@ -23,4 +23,27 @@ const TechnicianEarningsSchema = new mongoose.Schema({
   updated_at: { type: Date, default: Date.now }
 });
 
+// The technician's own market. There is one row per technician, found by
+// technician_id whoever is asking (a customer cancelling, a sweeper), so the
+// market is taken from the technician when the row is first made, and only
+// reads are narrowed: a write can never miss the row and start a second one.
+TechnicianEarningsSchema.add({ countryCode: { type: String, index: true } });
+TechnicianEarningsSchema.plugin(require("./plugins/countryScope"), { readsOnly: true });
+TechnicianEarningsSchema.pre(
+  ["findOneAndUpdate", "updateOne"],
+  async function stampNewRowWithTechnicianMarket() {
+    if (!this.getOptions().upsert) return;
+    const update = this.getUpdate();
+    if (!update || Array.isArray(update)) return;
+    if (update.$set?.countryCode || update.$setOnInsert?.countryCode) return;
+    const technicianId = this.getQuery().technician_id;
+    if (!technicianId) return;
+    const { marketOfTechnician } = require("../services/eventMarket");
+    update.$setOnInsert = {
+      ...(update.$setOnInsert || {}),
+      countryCode: await marketOfTechnician(technicianId),
+    };
+  }
+);
+
 module.exports = mongoose.model("TechnicianEarnings", TechnicianEarningsSchema);

@@ -16,6 +16,10 @@ const AccountDeletionRequestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// The market whose website the request came in through.
+AccountDeletionRequestSchema.add({ countryCode: { type: String, index: true } });
+AccountDeletionRequestSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model(
   "AccountDeletionRequest",
   AccountDeletionRequestSchema

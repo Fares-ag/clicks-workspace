@@ -44,4 +44,11 @@ VendorPurchaseSchema.index({ job_id: 1, is_void: 1, purchased_at: -1 });
 VendorPurchaseSchema.index({ vendor_id: 1, is_void: 1, purchased_at: -1 });
 VendorPurchaseSchema.index({ description: "text", sku: "text", receipt_ref: "text" });
 
+// The market this row belongs to: the finance portal that recorded this purchase.
+// Rows from before markets have none and are Qatar's.
+VendorPurchaseSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+VendorPurchaseSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model("VendorPurchase", VendorPurchaseSchema);

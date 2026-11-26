@@ -144,6 +144,9 @@ function serializeSubscription(sub) {
     interval: o.interval,
     durationMonths: o.durationMonths,
     priceQar: o.priceQar,
+    // The money priceQar is in: the package's own market's. (The field keeps
+    // its name; riyals for packages from before markets.)
+    currency: o.currency || "QAR",
     discountPercent: o.discountPercent,
     included: o.included || [],
     eligibleServiceTypes: o.eligibleServiceTypes || [],
@@ -191,7 +194,8 @@ async function listPlans(req, res) {
     sortOrder: 1,
     code: 1,
   });
-  const serialized = plans.map(serializePlan);
+  // Prices are in the market's own currency.
+  const serialized = plans.map((plan) => ({ ...serializePlan(plan), currency: market.currency }));
   // Only the kinds that have something to sell, in their fixed order.
   const inUse = new Set(serialized.map((p) => p.category));
   res.json({

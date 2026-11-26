@@ -21,4 +21,11 @@ VendorSchema.index({ name: 1 });
 // finance vendors list default: { isActive: true } sorted by name
 VendorSchema.index({ isActive: 1, name: 1 });
 
+// The market this row belongs to: the finance portal that keeps this supplier.
+// Rows from before markets have none and are Qatar's.
+VendorSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+VendorSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model("Vendor", VendorSchema);

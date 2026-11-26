@@ -12,6 +12,10 @@ async function createPublicRequest(req, res) {
     }
 
     const request = await AccountDeletionRequest.create({
+      // The website the form is on is one market's; with none known, Qatar's.
+      countryCode:
+        req.country?.code ||
+        require("../../../clicks-shared/services/countryRegistry").DEFAULT_COUNTRY_CODE,
       appName: appName?.trim() || "Sanad Technician",
       name: name.trim(),
       email: email?.trim() || "",

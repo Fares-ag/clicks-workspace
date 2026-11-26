@@ -37,8 +37,13 @@ async function authenticateFinance(req, res, next) {
 
     req.user = payload;
     req.financeUser = financeUser;
-    // The finance portal keeps one market's books: the default market's, until
-    // finance exists per market. req.country was set when the request arrived.
+    // The finance portal keeps one market's books: the market its user was
+    // placed in. Users from before markets have none and keep Qatar's.
+    const registry = require("../../../clicks-shared/services/countryRegistry");
+    req.country =
+      (await registry.getCountry(registry.countryCodeOf(financeUser))) ||
+      (await registry.getCountry(registry.DEFAULT_COUNTRY_CODE)) ||
+      req.country;
     require("../../../clicks-shared/utils/countryContext").continueInCountryScope(req, next);
   } catch (err) {
     console.error("authenticateFinance error:", err);

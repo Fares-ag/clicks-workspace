@@ -293,6 +293,21 @@ async function propose({ customer, onboardingId = null, actor, scheduledFor, veh
 
   await syncWithBookings({ customer_id: customer._id });
   let doc = await FreeInspection.findOne({ customer_id: customer._id });
+  if (!doc) {
+    // A customer has one free inspection in all. One offered by another
+    // market's staff is not this market's to change.
+    const { runUnscoped } = require("../utils/countryContext");
+    const elsewhere = await runUnscoped(() =>
+      FreeInspection.findOne({ customer_id: customer._id }).select("_id").lean()
+    );
+    if (elsewhere) {
+      throw inspectionError(
+        409,
+        "INSPECTION_OTHER_COUNTRY",
+        "This customer's free inspection is with our team in another country"
+      );
+    }
+  }
   if (doc?.status === "confirmed") {
     throw inspectionError(
       409,
@@ -518,6 +533,18 @@ async function confirm({
   // The market of the booking is where its pin is.
   const { countryFromPoint } = require("../utils/serviceAreas");
   const { country: bookingCountry } = await countryFromPoint(lat, lng, "services");
+  // The offer was made by one market's team: the visit is in that market.
+  const registry = require("./countryRegistry");
+  const offerCode = registry.countryCodeOf(doc);
+  if (bookingCountry.code !== offerCode) {
+    const offerCountry = await registry.getCountry(offerCode);
+    const place = offerCountry?.names?.en || offerCountry?.brandName || "the country it was offered in";
+    throw inspectionError(
+      409,
+      "INSPECTION_OTHER_COUNTRY",
+      `This free inspection is offered in ${place}. Please choose a place there.`
+    );
+  }
   await assertSlotAvailable(time);
 
   // The car: the one the customer picked, else the one staff chose.

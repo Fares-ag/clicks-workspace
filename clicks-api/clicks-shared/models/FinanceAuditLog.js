@@ -54,4 +54,11 @@ const FinanceAuditLogSchema = new mongoose.Schema({
 
 FinanceAuditLogSchema.index({ job_id: 1, at: -1 });
 
+// The market this row belongs to: the finance portal that did this.
+// Rows from before markets have none and are Qatar's.
+FinanceAuditLogSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+FinanceAuditLogSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model("FinanceAuditLog", FinanceAuditLogSchema);

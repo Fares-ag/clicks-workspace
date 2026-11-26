@@ -107,6 +107,12 @@ const FreeInspectionSchema = new mongoose.Schema(
 FreeInspectionSchema.index({ status: 1, updatedAt: -1 });
 FreeInspectionSchema.index({ service_request_id: 1 }, { sparse: true });
 
+// The market of the staff who made the offer. A customer has one free
+// inspection in all, so another market's staff are told it is taken (see
+// services/freeInspection.js); the customer reads their own from anywhere.
+FreeInspectionSchema.add({ countryCode: { type: String, index: true } });
+FreeInspectionSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 const FreeInspection = mongoose.model("FreeInspection", FreeInspectionSchema);
 FreeInspection.INSPECTION_STATUSES = INSPECTION_STATUSES;
 FreeInspection.PENDING_STATUSES = PENDING_STATUSES;

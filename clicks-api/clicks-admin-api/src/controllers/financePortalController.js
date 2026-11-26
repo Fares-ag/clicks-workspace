@@ -355,6 +355,15 @@ async function loadCompletedJob(id, { allowCancelled = false } = {}) {
   return { job };
 }
 
+/** What the finance website needs to know about its user's market. */
+async function marketOfFinanceUser(user) {
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const country =
+    (await registry.getCountry(registry.countryCodeOf(user))) ||
+    (await registry.getCountry(registry.DEFAULT_COUNTRY_CODE));
+  return country ? registry.marketPayload(country) : null;
+}
+
 async function login(req, res) {
   try {
     const { phone, email, password } = req.body;
@@ -400,6 +409,8 @@ async function login(req, res) {
         phone: user.phone,
         role: user.role,
       },
+      // The market whose books this person keeps: its name and currency.
+      market: await marketOfFinanceUser(user),
     });
   } catch (err) {
     console.error("Finance login error:", err);
@@ -419,6 +430,8 @@ async function me(req, res) {
         phone: user.phone,
         role: user.role,
       },
+      // The market whose books this person keeps: its name and currency.
+      market: await marketOfFinanceUser(user),
     });
   } catch (err) {
     captureHandledError(err, req);

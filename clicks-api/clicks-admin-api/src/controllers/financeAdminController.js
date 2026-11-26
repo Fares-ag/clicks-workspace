@@ -22,9 +22,10 @@ async function createFinanceUser(req, res) {
       return res.status(400).json({ message: "name, email, and password are required" });
     }
 
-    const exists = await FinanceUser.findOne({
-      email: String(email).trim().toLowerCase(),
-    });
+    // An email signs in to one finance account, in whichever market it is.
+    const exists = await require("../../../clicks-shared/utils/countryContext").runUnscoped(() =>
+      FinanceUser.findOne({ email: String(email).trim().toLowerCase() })
+    );
     if (exists) {
       return res.status(409).json({ message: "Email already in use" });
     }

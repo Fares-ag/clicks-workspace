@@ -18,4 +18,11 @@ const FinanceUserSchema = new mongoose.Schema(
 
 FinanceUserSchema.index({ phone: 1 });
 
+// The market this row belongs to: the country whose books this person keeps.
+// Rows from before markets have none and are Qatar's.
+FinanceUserSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+FinanceUserSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
 module.exports = mongoose.model("FinanceUser", FinanceUserSchema);

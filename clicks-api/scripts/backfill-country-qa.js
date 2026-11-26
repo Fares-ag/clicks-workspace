@@ -48,6 +48,16 @@ function targetCollections() {
     "CustomerOnboarding",
     "AdminAuditLog",
     "TechnicianActivityLog",
+    "TechnicianEarnings",
+    "TechnicianEarningEntry",
+    "TechnicianSettlement",
+    "FinanceUser",
+    "FinanceCashMovement",
+    "FinanceAuditLog",
+    "Vendor",
+    "VendorPurchase",
+    "FreeInspection",
+    "AccountDeletionRequest",
   ].map((name) => ({ name, collection: models[name].collection.name }));
 }
 
