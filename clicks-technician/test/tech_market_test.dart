@@ -36,4 +36,21 @@ void main() {
     expect(TechMarket.code, 'QA');
     expect(TechMarket.currency, 'QAR');
   });
+
+  test('a country that takes cash only is remembered as such', () async {
+    TechMarket.reset();
+    expect(TechMarket.cashOnly, isFalse);
+    await TechMarket.apply({
+      'code': 'EG',
+      'currency': 'EGP',
+      'brand_name': 'Sanad Egypt',
+      'payment_adapter': 'cash_only',
+    });
+    expect(TechMarket.cashOnly, isTrue);
+    // An older server does not say how the country is paid: Qatar's way.
+    await TechMarket.apply({'code': 'QA', 'currency': 'QAR'});
+    expect(TechMarket.cashOnly, isFalse);
+    TechMarket.reset();
+    expect(TechMarket.cashOnly, isFalse);
+  });
 }

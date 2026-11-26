@@ -131,42 +131,48 @@ class CollectPaymentSheet extends StatelessWidget {
                       ),
                     ],
                     SizedBox(height: 8.h),
+                    // A country that takes cash only offers cash only:
+                    // no card machine, no transfer, no card in the app.
                     for (final method in technicianPaymentMethods)
+                      if (!TechMarket.cashOnly || method.$1 == 'cash')
+                        _PayRow(
+                          icon: method.$1 == 'cash'
+                              ? Icons.payments_outlined
+                              : Icons.credit_card,
+                          title: method.$2,
+                          last: TechMarket.cashOnly,
+                          onTap: () => _choose(
+                            context,
+                            amount: amount,
+                            method: method.$1,
+                            label: method.$2,
+                            cancelCard: false,
+                          ),
+                        ),
+                    if (!TechMarket.cashOnly) ...[
                       _PayRow(
-                        icon: method.$1 == 'cash'
-                            ? Icons.payments_outlined
-                            : Icons.credit_card,
-                        title: method.$2,
+                        icon: Icons.sync,
+                        title: 'Re-check card payment',
+                        subtitle: 'Customer paid by card in the app',
+                        onTap: () {
+                          Navigator.pop(context);
+                          onRecheck();
+                        },
+                      ),
+                      _PayRow(
+                        icon: Icons.credit_card_off_outlined,
+                        title: 'Cancel card payment, take cash',
+                        subtitle: 'Checks SkipCash first',
+                        last: true,
                         onTap: () => _choose(
                           context,
                           amount: amount,
-                          method: method.$1,
-                          label: method.$2,
-                          cancelCard: false,
+                          method: 'cash',
+                          label: 'Cash',
+                          cancelCard: true,
                         ),
                       ),
-                    _PayRow(
-                      icon: Icons.sync,
-                      title: 'Re-check card payment',
-                      subtitle: 'Customer paid by card in the app',
-                      onTap: () {
-                        Navigator.pop(context);
-                        onRecheck();
-                      },
-                    ),
-                    _PayRow(
-                      icon: Icons.credit_card_off_outlined,
-                      title: 'Cancel card payment, take cash',
-                      subtitle: 'Checks SkipCash first',
-                      last: true,
-                      onTap: () => _choose(
-                        context,
-                        amount: amount,
-                        method: 'cash',
-                        label: 'Cash',
-                        cancelCard: true,
-                      ),
-                    ),
+                    ],
                   ],
                 );
               },

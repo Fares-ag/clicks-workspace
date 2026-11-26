@@ -19,12 +19,21 @@ class TechMarket {
   static const String _currencyKey = 'market_currency';
   static const String _latKey = 'market_lat';
   static const String _lngKey = 'market_lng';
+  static const String _adapterKey = 'market_payment_adapter';
 
   static String code = 'QA';
   static String brandName = 'Sanad RSA';
   static String currency = 'QAR';
   static double mapLat = 25.276987;
   static double mapLng = 51.520008;
+
+  /// "skipcash" where customers can pay by card, "cash_only" where the
+  /// country takes cash and nothing else.
+  static String paymentAdapter = 'skipcash';
+
+  /// Cash is the only way to pay in this country: no card machine, no
+  /// transfer, no card payment in the customer's app.
+  static bool get cashOnly => paymentAdapter == 'cash_only';
 
   /// The short form some screens have always used for Qatar ("QR 150").
   /// Other countries have one form only: the currency code.
@@ -45,7 +54,11 @@ class TechMarket {
       mapLat = (center['lat'] as num).toDouble();
       mapLng = (center['lng'] as num).toDouble();
     }
+    // An older server does not say: Qatar's way stands.
+    final adapter = raw['payment_adapter']?.toString().trim() ?? '';
+    paymentAdapter = adapter == 'cash_only' ? 'cash_only' : 'skipcash';
     try {
+      await CacheHelper.save(_adapterKey, paymentAdapter);
       await CacheHelper.save(_codeKey, code);
       await CacheHelper.save(_brandKey, brandName);
       await CacheHelper.save(_currencyKey, currency);
@@ -67,6 +80,8 @@ class TechMarket {
       currency = savedCurrency;
       final savedBrand = CacheHelper.get(_brandKey);
       if (savedBrand is String && savedBrand.isNotEmpty) brandName = savedBrand;
+      final savedAdapter = CacheHelper.get(_adapterKey);
+      paymentAdapter = savedAdapter == 'cash_only' ? 'cash_only' : 'skipcash';
       final lat = CacheHelper.get(_latKey);
       final lng = CacheHelper.get(_lngKey);
       if (lat is num && lng is num) {
@@ -85,5 +100,6 @@ class TechMarket {
     currency = 'QAR';
     mapLat = 25.276987;
     mapLng = 51.520008;
+    paymentAdapter = 'skipcash';
   }
 }
