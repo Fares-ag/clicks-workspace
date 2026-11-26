@@ -1,5 +1,5 @@
-/// A market: the country the app is being used in right now (Sanad RSA in
-/// Qatar, Sanad Egypt, Sanad Abu Dhabi).
+/// A market: the country the app is being used in right now (Qatar, Egypt,
+/// the United Arab Emirates). The brand is Sanad RSA in all of them.
 ///
 /// The customer has one account in every market. Which market the app is in
 /// follows where the pin is; it decides the brand name, the currency written
@@ -24,7 +24,8 @@ class Market {
   /// ISO country code: "QA", "EG", "AE".
   final String code;
 
-  /// "Sanad RSA", "Sanad Egypt". Markets are listed by this, never by code.
+  /// "Sanad RSA", in every country. Countries are listed by their name
+  /// ([name]), never by this and never by code.
   final String brandName;
   final String nameEn;
   final String nameAr;

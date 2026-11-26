@@ -929,15 +929,15 @@
     "country": "Country",
     "choose_title": "Where are you?",
     "choose_body": "Sanad works in more than one country. Choose yours to see the right prices, payment and support.",
-    "suggest_title": "Use {brand}?",
-    "suggest_body": "You look like you are in {country}.",
-    "use": "Use {brand}",
+    "suggest_title": "Are you in {country}?",
+    "suggest_body": "We will show the prices, payment and support for {country}.",
+    "use": "Yes, {country}",
     "choose_another": "Choose another country",
-    "switch_title": "Switch to {brand}?",
+    "switch_title": "Switch to {country}?",
     "switch_body": "This pin is in {country}. Prices, payment and support follow the country you are in. A job already under way carries on as it is.",
     "switch": "Switch",
     "not_now": "Not now",
-    "switched": "You are now using {brand}.",
+    "switched": "You are now in {country}.",
     "switch_failed": "We could not switch just now. Check your connection and try again."
   }
 }

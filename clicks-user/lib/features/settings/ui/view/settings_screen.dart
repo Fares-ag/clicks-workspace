@@ -175,7 +175,7 @@ class SettingsScreen extends StatelessWidget {
                             key: const ValueKey('settings_country'),
                             icon: Icons.public,
                             title: 'market.country'.tr(),
-                            subtitle: market.brandName,
+                            subtitle: market.name(arabic: appIsArabic),
                             onTap: () => chooseMarketFromSettings(context),
                           ),
                         ),

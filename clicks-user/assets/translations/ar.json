@@ -936,15 +936,15 @@
     "country": "الدولة",
     "choose_title": "أين أنت؟",
     "choose_body": "سند يعمل في أكثر من دولة. اختر دولتك لتظهر لك الأسعار وطرق الدفع والدعم الصحيحة.",
-    "suggest_title": "استخدام {brand}؟",
-    "suggest_body": "يبدو أنك في {country}.",
-    "use": "استخدام {brand}",
+    "suggest_title": "هل أنت في {country}؟",
+    "suggest_body": "سنعرض لك الأسعار وطرق الدفع والدعم في {country}.",
+    "use": "نعم، {country}",
     "choose_another": "اختيار دولة أخرى",
-    "switch_title": "التبديل إلى {brand}؟",
+    "switch_title": "التبديل إلى {country}؟",
     "switch_body": "هذا الموقع في {country}. الأسعار وطرق الدفع والدعم تتبع الدولة التي أنت فيها. أي طلب جارٍ يستمر كما هو.",
     "switch": "تبديل",
     "not_now": "ليس الآن",
-    "switched": "أنت الآن تستخدم {brand}.",
+    "switched": "أنت الآن في {country}.",
     "switch_failed": "تعذّر التبديل الآن. تحقق من اتصالك وحاول مرة أخرى."
   }
 }

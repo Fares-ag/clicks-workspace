@@ -1277,8 +1277,8 @@ void _sampleMarkets({required String current}) {
       };
   final all = [
     row('QA', 'Sanad RSA', 'Qatar', 'قطر', 'QAR', '+974', 8, 'skipcash'),
-    row('EG', 'Sanad Egypt', 'Egypt', 'مصر', 'EGP', '+20', 10, 'cash_only'),
-    row('AE', 'Sanad Abu Dhabi', 'United Arab Emirates', 'الإمارات', 'AED', '+971', 9, 'cash_only'),
+    row('EG', 'Sanad RSA', 'Egypt', 'مصر', 'EGP', '+20', 10, 'cash_only'),
+    row('AE', 'Sanad RSA', 'United Arab Emirates', 'الإمارات', 'AED', '+971', 9, 'cash_only'),
   ];
   PublicConfig.applyMarkets({
     'market': all.firstWhere((m) => m['code'] == current),

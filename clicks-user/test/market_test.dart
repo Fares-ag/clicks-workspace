@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// What the server sends for a market in `GET /api/config/public`.
 Map<String, dynamic> marketJson({
   String code = 'EG',
-  String brand = 'Sanad Egypt',
+  String brand = 'Sanad RSA',
   String currency = 'EGP',
   String calling = '+20',
   int length = 10,
@@ -43,7 +43,8 @@ void main() {
     test('reads what the server sends', () {
       final egypt = Market.fromJson(marketJson())!;
       expect(egypt.code, 'EG');
-      expect(egypt.brandName, 'Sanad Egypt');
+      expect(egypt.brandName, 'Sanad RSA');
+      expect(egypt.name(arabic: false), 'Egypt');
       expect(egypt.currency, 'EGP');
       expect(egypt.callingCode, '+20');
       expect(egypt.nationalMin, 10);
@@ -103,7 +104,7 @@ void main() {
       expect(PublicConfig.hasSeveralMarkets, isTrue);
       expect(PublicConfig.currency, 'EGP');
       // Whatever shows the brand or the currency is told.
-      expect(heard?.brandName, 'Sanad Egypt');
+      expect(heard?.code, 'EG');
     });
   });
 

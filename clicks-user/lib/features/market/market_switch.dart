@@ -18,7 +18,8 @@ import '../membership/membership_cubit.dart';
 ///
 ///  - the first time, the app asks. If the phone already knows where it is
 ///    and that place is in an open country, it offers that one; otherwise
-///    it lists the open countries by brand name;
+///    it lists the open countries by name (the brand is Sanad RSA in every
+///    one of them, so a country is never named by a brand of its own);
 ///  - afterwards, when a pin lands in another open country, the app asks
 ///    once whether to switch ([confirmMarketAtPin]);
 ///  - and the customer can switch by hand from Settings ([showMarketPicker]).
@@ -45,7 +46,9 @@ Future<bool> switchToMarket(Market market, {bool announce = true}) async {
   }
   if (announce) {
     AppSnackBars.successSnackBar(
-      'market.switched'.tr(namedArgs: {'brand': PublicConfig.market.brandName}),
+      'market.switched'.tr(
+        namedArgs: {'country': _countryName(PublicConfig.market)},
+      ),
     );
   }
   if (PublicConfig.market != before) _reloadForMarket();
@@ -121,10 +124,9 @@ class _MarketPickerSheet extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               minVerticalPadding: 12,
               title: Text(
-                market.brandName,
+                _countryName(market),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(_countryName(market)),
               trailing: market == current
                   ? const Icon(Icons.check_circle, color: ColorsManager.mainColor)
                   : null,
@@ -187,21 +189,25 @@ Future<bool> _ask(
   return answer == true;
 }
 
-/// "Switch to Sanad Egypt?": the pin is in another open country.
+/// "Switch to Egypt?": the pin is in another open country.
 Future<bool> askToSwitchMarket(BuildContext context, Market there) => _ask(
       context,
-      title: 'market.switch_title'.tr(namedArgs: {'brand': there.brandName}),
+      title: 'market.switch_title'.tr(
+        namedArgs: {'country': _countryName(there)},
+      ),
       body: 'market.switch_body'.tr(namedArgs: {'country': _countryName(there)}),
       yes: 'market.switch'.tr(),
       no: 'market.not_now'.tr(),
     );
 
-/// "Use Sanad Egypt?": the first launch, with the phone already in a country.
+/// "Are you in Egypt?": the first launch, with the phone already in a country.
 Future<bool> askToUseMarket(BuildContext context, Market there) => _ask(
       context,
-      title: 'market.suggest_title'.tr(namedArgs: {'brand': there.brandName}),
+      title: 'market.suggest_title'.tr(
+        namedArgs: {'country': _countryName(there)},
+      ),
       body: 'market.suggest_body'.tr(namedArgs: {'country': _countryName(there)}),
-      yes: 'market.use'.tr(namedArgs: {'brand': there.brandName}),
+      yes: 'market.use'.tr(namedArgs: {'country': _countryName(there)}),
       no: 'market.choose_another'.tr(),
     );
 
