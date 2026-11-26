@@ -8,29 +8,37 @@ import '../../core/helper/app_context.dart';
 import '../../core/helper/app_language.dart';
 import '../../core/helper/app_snack_bars.dart';
 import '../../core/l10n/l10n.dart';
-import '../../core/routing/app_motion.dart';
 import '../../core/theme/colors_manager.dart';
 import '../membership/membership_cubit.dart';
+import '../services/booking_locator.dart';
 
 /// Which country the app is in, and how it changes.
 ///
-/// One app, one account, every country. The country follows the pin:
+/// One app, one account, every country. The customer never picks a country
+/// from a list (owner's rule, 26 Nov 2026): the app works out where the
+/// phone is and, when that is another open country, asks them to accept
+/// the change. They answer yes or "not now", nothing else.
 ///
-///  - the first time, the app asks. If the phone already knows where it is
-///    and that place is in an open country, it offers that one; otherwise
-///    it lists the open countries by name (the brand is Sanad RSA in every
-///    one of them, so a country is never named by a brand of its own);
-///  - afterwards, when a pin lands in another open country, the app asks
-///    once whether to switch ([confirmMarketAtPin]);
-///  - and the customer can switch by hand from Settings ([showMarketPicker]).
+///  - at start and on arriving at Home, if the phone is already allowed to
+///    say where it is ([checkMarketAtStart]);
+///  - when a booking finds the phone's place ([confirmMarketAtPin]);
+///  - when the customer taps Country in Settings, which looks again
+///    ([checkMarketFromSettings]);
+///  - an SOS asks nothing and simply follows its pin ([followPinQuietly]).
 ///
-/// None of this shows while only one country is open, which is how the app
-/// has always been. Language is a separate choice and never moves the
-/// country. Switching never touches a job that is already under way.
+/// Until the phone's place is known the app stays in the country it was
+/// last in (Qatar on a new phone). None of this shows while only one
+/// country is open, which is how the app has always been. Language is a
+/// separate choice and never moves the country. Switching never touches a
+/// job that is already under way.
 
 /// Countries the customer said "not now" to in this run, so one pin does not
 /// ask twice.
 final Set<String> _declinedThisRun = <String>{};
+
+/// True while the question is on the screen, so two checks that finish
+/// together (start and Home) do not ask twice.
+bool _asking = false;
 
 String _countryName(Market market) => market.name(arabic: appIsArabic);
 
@@ -64,77 +72,6 @@ void _reloadForMarket() {
     context.read<MembershipCubit>().load();
   } catch (_) {
     // No packages state above this screen (tests): nothing to reload.
-  }
-}
-
-/// The list of open countries. Returns the one chosen, or null.
-Future<Market?> showMarketPicker(
-  BuildContext context, {
-  bool dismissible = true,
-}) {
-  return showModalBottomSheet<Market>(
-    sheetAnimationStyle: AppMotion.sheet,
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    isDismissible: dismissible,
-    enableDrag: dismissible,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (sheetContext) => PopScope(
-      canPop: dismissible,
-      child: _MarketPickerSheet(current: PublicConfig.market),
-    ),
-  );
-}
-
-class _MarketPickerSheet extends StatelessWidget {
-  const _MarketPickerSheet({required this.current});
-
-  final Market current;
-
-  @override
-  Widget build(BuildContext context) {
-    final markets = PublicConfig.markets;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'market.choose_title'.tr(),
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'market.choose_body'.tr(),
-            style: const TextStyle(fontSize: 14, height: 1.4, color: Colors.black54),
-          ),
-          const SizedBox(height: 12),
-          for (final market in markets)
-            ListTile(
-              key: ValueKey('market_${market.code}'),
-              contentPadding: EdgeInsets.zero,
-              minVerticalPadding: 12,
-              title: Text(
-                _countryName(market),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
-              trailing: market == current
-                  ? const Icon(Icons.check_circle, color: ColorsManager.mainColor)
-                  : null,
-              onTap: () => Navigator.of(context).pop(market),
-            ),
-        ],
-      ),
-    );
   }
 }
 
@@ -189,7 +126,7 @@ Future<bool> _ask(
   return answer == true;
 }
 
-/// "Switch to Egypt?": the pin is in another open country.
+/// "Switch to Egypt?": the phone is in another open country.
 Future<bool> askToSwitchMarket(BuildContext context, Market there) => _ask(
       context,
       title: 'market.switch_title'.tr(
@@ -200,44 +137,43 @@ Future<bool> askToSwitchMarket(BuildContext context, Market there) => _ask(
       no: 'market.not_now'.tr(),
     );
 
-/// "Are you in Egypt?": the first launch, with the phone already in a country.
-Future<bool> askToUseMarket(BuildContext context, Market there) => _ask(
-      context,
-      title: 'market.suggest_title'.tr(
-        namedArgs: {'country': _countryName(there)},
-      ),
-      body: 'market.suggest_body'.tr(namedArgs: {'country': _countryName(there)}),
-      yes: 'market.use'.tr(namedArgs: {'country': _countryName(there)}),
-      no: 'market.choose_another'.tr(),
-    );
-
-/// Opens the country list from Settings and switches to what is chosen.
-Future<void> chooseMarketFromSettings(BuildContext context) async {
-  final picked = await showMarketPicker(context);
-  if (picked == null || picked == PublicConfig.market) return;
-  await switchToMarket(picked);
-}
-
-/// Called with a pin (the phone's place, or one the customer dropped). When
-/// it is in another open country, asks once whether to switch.
+/// Called with where the phone is. When that is in another open country,
+/// asks once whether to switch.
+///
+/// [askAgain]: ask even after a "not now" in this run (the customer asked
+/// for it from Settings). [canAsk]: checked just before the question goes
+/// up, so it is not laid over a screen that has since taken over.
 ///
 /// Returns the market the app is in afterwards. A job already under way is
 /// not touched whatever the answer.
 Future<Market> confirmMarketAtPin(
   BuildContext context,
   double lat,
-  double lng,
-) async {
+  double lng, {
+  bool askAgain = false,
+  bool Function()? canAsk,
+}) async {
   if (!PublicConfig.hasSeveralMarkets) return PublicConfig.market;
   final there = await PublicConfig.marketAt(lat, lng);
   if (there == null || there == PublicConfig.market) return PublicConfig.market;
-  if (_declinedThisRun.contains(there.code)) return PublicConfig.market;
+  if (!askAgain && _declinedThisRun.contains(there.code)) {
+    return PublicConfig.market;
+  }
   if (!context.mounted) return PublicConfig.market;
-  final yes = await askToSwitchMarket(context, there);
+  if (canAsk != null && !canAsk()) return PublicConfig.market;
+  if (_asking) return PublicConfig.market;
+  _asking = true;
+  final bool yes;
+  try {
+    yes = await askToSwitchMarket(context, there);
+  } finally {
+    _asking = false;
+  }
   if (!yes) {
     _declinedThisRun.add(there.code);
     return PublicConfig.market;
   }
+  _declinedThisRun.remove(there.code);
   await switchToMarket(there);
   return PublicConfig.market;
 }
@@ -267,51 +203,69 @@ Future<Position?> _knownPlaceWithoutAsking() async {
   }
 }
 
-/// First launch with more than one country open: settle which one the app
-/// is in before anything else is shown. Does nothing once a country has
-/// been chosen on this phone, or while only one is open.
-Future<void> ensureMarketChosen(
-  BuildContext context, {
-  Future<Position?> Function() knownPlace = _knownPlaceWithoutAsking,
-}) async {
-  if (!PublicConfig.hasSeveralMarkets) return;
-  if (PublicConfig.rememberedMarketCode != null) return;
-
-  final place = await knownPlace();
-  if (!context.mounted) return;
-  if (place != null) {
-    final there = await PublicConfig.marketAt(place.latitude, place.longitude);
-    if (!context.mounted) return;
-    if (there != null) {
-      final yes = await askToUseMarket(context, there);
-      if (yes) {
-        await switchToMarket(there, announce: false);
-        return;
-      }
-      if (!context.mounted) return;
-    }
-  }
-
-  // GPS off, unclear, or outside every country: the customer chooses.
-  final picked = await showMarketPicker(context, dismissible: false);
-  if (picked != null) await switchToMarket(picked, announce: false);
-}
-
-/// At start, on a phone that has already chosen a country: if it is now
-/// standing in another open one, ask once whether to switch. Uses only a
-/// place the phone already knows and is already allowed to give, so the
-/// start screen never raises the location question. Does nothing while one
-/// country is open.
+/// At start and on arriving at Home: if the phone is standing in another
+/// open country, ask once whether to switch. Uses only a place the phone
+/// already knows and is already allowed to give, so this never raises the
+/// location question, and never offers a list: with no place known the app
+/// stays in the country it is in. Does nothing while one country is open.
 Future<void> checkMarketAtStart(
   BuildContext context, {
   Future<Position?> Function() knownPlace = _knownPlaceWithoutAsking,
+  bool Function()? canAsk,
 }) async {
   if (!PublicConfig.hasSeveralMarkets) return;
-  if (PublicConfig.rememberedMarketCode == null) return;
   final place = await knownPlace();
   if (place == null || !context.mounted) return;
-  await confirmMarketAtPin(context, place.latitude, place.longitude);
+  await confirmMarketAtPin(
+    context,
+    place.latitude,
+    place.longitude,
+    canAsk: canAsk,
+  );
 }
 
+/// Country in Settings: there is nothing to choose, so a tap looks at where
+/// the phone is now. In another open country it asks to switch (also after
+/// an earlier "not now"); otherwise it says which country the app is in
+/// and that it follows the customer's location.
+Future<void> checkMarketFromSettings(
+  BuildContext context, {
+  Future<Position?> Function() findPlace = findPhonePosition,
+}) async {
+  if (!PublicConfig.hasSeveralMarkets || _looking) return;
+  _looking = true;
+  try {
+    final place = await findPlace();
+    if (!context.mounted) return;
+    if (place == null) {
+      AppSnackBars.errorSnackBar('market.location_unknown'.tr());
+      return;
+    }
+    final before = PublicConfig.market;
+    final after = await confirmMarketAtPin(
+      context,
+      place.latitude,
+      place.longitude,
+      askAgain: true,
+    );
+    // Switched: [switchToMarket] has already said so.
+    if (after != before) return;
+    AppSnackBars.successSnackBar(
+      'market.follows_location'.tr(
+        namedArgs: {'country': _countryName(PublicConfig.market)},
+      ),
+    );
+  } finally {
+    _looking = false;
+  }
+}
+
+/// True while Settings is finding the phone, so a second tap does nothing.
+bool _looking = false;
+
 /// Forget what was declined (tests).
-void resetMarketPromptsForTests() => _declinedThisRun.clear();
+void resetMarketPromptsForTests() {
+  _declinedThisRun.clear();
+  _asking = false;
+  _looking = false;
+}

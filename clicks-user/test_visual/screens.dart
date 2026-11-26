@@ -1196,22 +1196,6 @@ final List<ShotScreen> screens = [
   ShotScreen('my_requests', (_) => const MyRequestsScreen()),
   // ---- More than one country open (sample countries; today only Qatar is).
   ShotScreen(
-    'market_picker',
-    (_) {
-      _sampleMarkets(current: 'EG');
-      return const Scaffold(body: SizedBox());
-    },
-    after: _sheet((context) async => showMarketPicker(context)),
-  ),
-  ShotScreen(
-    'market_first_question',
-    (_) {
-      _sampleMarkets(current: 'QA');
-      return const Scaffold(body: SizedBox());
-    },
-    after: _sheet((context) async => askToUseMarket(context, PublicConfig.markets[1])),
-  ),
-  ShotScreen(
     'market_switch_question',
     (_) {
       _sampleMarkets(current: 'QA');
@@ -1219,7 +1203,8 @@ final List<ShotScreen> screens = [
     },
     after: _sheet((context) async => askToSwitchMarket(context, PublicConfig.markets[1])),
   ),
-  // Settings shows which country the app is in, and opens the list.
+  // Settings shows which country the app is in; a tap looks at where the
+  // phone is now (there is no list to choose from).
   ShotScreen(
     'market_settings',
     (_) {

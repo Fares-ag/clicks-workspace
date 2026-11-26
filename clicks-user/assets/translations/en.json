@@ -927,17 +927,13 @@
   },
   "market": {
     "country": "Country",
-    "choose_title": "Where are you?",
-    "choose_body": "Sanad works in more than one country. Choose yours to see the right prices, payment and support.",
-    "suggest_title": "Are you in {country}?",
-    "suggest_body": "We will show the prices, payment and support for {country}.",
-    "use": "Yes, {country}",
-    "choose_another": "Choose another country",
     "switch_title": "Switch to {country}?",
-    "switch_body": "This pin is in {country}. Prices, payment and support follow the country you are in. A job already under way carries on as it is.",
+    "switch_body": "It looks like you are in {country}. Prices, payment and support follow the country you are in. A job already under way carries on as it is.",
     "switch": "Switch",
     "not_now": "Not now",
     "switched": "You are now in {country}.",
-    "switch_failed": "We could not switch just now. Check your connection and try again."
+    "switch_failed": "We could not switch just now. Check your connection and try again.",
+    "follows_location": "The app is set to {country}. It follows your location.",
+    "location_unknown": "We could not find where you are. Turn on location and try again."
   }
 }

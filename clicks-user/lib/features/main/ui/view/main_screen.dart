@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clicks_user/core/components/tab_crossfade_stack.dart';
 import 'package:clicks_user/core/components/press_scale.dart';
 import 'package:clicks_user/core/config/public_config.dart';
@@ -10,6 +12,7 @@ import 'package:clicks_user/features/activity/activity_screen.dart';
 import 'package:clicks_user/features/activity/cubit/activity_cubit.dart';
 import 'package:clicks_user/features/activity/models/activity_repos.dart';
 import 'package:clicks_user/features/home/home_screen.dart';
+import 'package:clicks_user/features/market/market_switch.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/services/services_screen.dart';
 import 'package:clicks_user/features/settings/ui/view/settings_screen.dart';
@@ -68,6 +71,16 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // The settings call at launch can fail on a weak signal; try again
       // once the customer is in, so flags and the support number are current.
       if (!PublicConfig.loaded) PublicConfig.load();
+      // A new customer allows location on the way in, after the start
+      // screen has already looked: look again now that the phone may say
+      // where it is. Asks only while Home is the screen in front.
+      unawaited(
+        checkMarketAtStart(
+          context,
+          canAsk: () =>
+              mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+        ),
+      );
     });
   }
 

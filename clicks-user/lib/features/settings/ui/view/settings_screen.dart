@@ -166,8 +166,9 @@ class SettingsScreen extends StatelessWidget {
                         },
                       ),
                       // Which country the app is in. Only shown when more
-                      // than one is open; it follows the pin, and can be
-                      // changed here by hand.
+                      // than one is open. It follows where the phone is and
+                      // cannot be chosen: a tap looks again and, in another
+                      // open country, asks to switch.
                       if (PublicConfig.hasSeveralMarkets)
                         ValueListenableBuilder<Market>(
                           valueListenable: PublicConfig.marketListenable,
@@ -176,7 +177,7 @@ class SettingsScreen extends StatelessWidget {
                             icon: Icons.public,
                             title: 'market.country'.tr(),
                             subtitle: market.name(arabic: appIsArabic),
-                            onTap: () => chooseMarketFromSettings(context),
+                            onTap: () => checkMarketFromSettings(context),
                           ),
                         ),
                     ],
