@@ -1,4 +1,4 @@
-/* Head office shell. Same Sanad red and type as the admin; no sidebar. */
+/* Head office. Same Sanad red, type and frame (side menu, top bar) as the admin. */
 .super-shell {
   min-height: 100vh;
   background: var(--color-bg-page, #f5f6f8);
@@ -1319,4 +1319,273 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ==== Head office in the admin's frame (design pass, 26 Nov 2026) ==== */
+/* The frame itself comes from the admin's own style sheets (AdminLayout,
+   AdminSidebar, AdminTopBar); only what head office adds is here. */
+.super-shell.admin-layout {
+  display: block;
+}
+
+.super-main {
+  max-width: none;
+  margin: 0;
+  padding: 24px 28px 56px;
+}
+
+.super-main > .super-page {
+  max-width: 1520px;
+  gap: 20px;
+}
+
+.super-side-logo {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.super-side-tag {
+  padding: 3px 12px;
+  border: 1px solid var(--brand-line, #efc9c9);
+  border-radius: 999px;
+  background: var(--brand-tint, #fdf1f1);
+  color: var(--brand, #981f1f);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.super-side-label {
+  padding: 6px 12px;
+  color: var(--color-text-secondary, #667085);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.super-shell .admin-notification-bell-btn {
+  text-decoration: none;
+}
+
+/* Page title: as the admin's "Dashboard". */
+.super-title {
+  align-items: center;
+}
+
+.super-title h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.super-title p {
+  font-size: 14px;
+}
+
+/* Cards */
+.super-card {
+  padding: 24px;
+  border-radius: 14px;
+}
+
+.super-card h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.super-card > header {
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.super-card > header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+/* Tiles: roomy, the number first. One red tile leads the page. */
+.super-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.super-tile {
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  transition: box-shadow 180ms var(--brand-ease, ease-out), transform 180ms var(--brand-ease, ease-out);
+}
+
+.super-tile-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.super-tile-value {
+  margin-top: 8px;
+  font-size: 30px;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.super-tile-sub {
+  margin-top: 6px;
+}
+
+.super-tile--hero {
+  border-color: transparent;
+  background: linear-gradient(155deg, #a82828 0%, #981f1f 42%, #5e1212 100%);
+  box-shadow: 0 14px 28px -16px rgba(152, 31, 31, 0.6);
+  color: #fff;
+}
+
+.super-tile--hero .super-tile-value {
+  color: #fff;
+}
+
+.super-tile--hero .super-tile-label,
+.super-tile--hero .super-tile-sub,
+.super-tile--hero .super-tile-warn {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* On red the arrow and the sign carry the direction. */
+.super-tile--hero .super-change {
+  color: #fff;
+}
+
+/* Quiet red links; in a card's corner they become small buttons. */
+.super-link {
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.super-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.super-actions .super-link,
+.super-card > header > .super-link,
+.super-map-list-head .super-link {
+  padding: 6px 12px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--brand-shadow-xs, 0 1px 2px rgba(16, 24, 40, 0.05));
+  color: var(--brand-ink-2, #344054);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: border-color 150ms var(--brand-ease, ease-out), color 150ms var(--brand-ease, ease-out);
+}
+
+.super-actions .super-link:hover:not(:disabled),
+.super-card > header > .super-link:hover:not(:disabled),
+.super-map-list-head .super-link:hover:not(:disabled) {
+  border-color: var(--brand, #981f1f);
+  color: var(--brand, #981f1f);
+  text-decoration: none;
+}
+
+/* Chips */
+.super-chip {
+  padding: 7px 14px;
+  font-weight: 500;
+  transition: background-color 150ms var(--brand-ease, ease-out), border-color 150ms var(--brand-ease, ease-out),
+    color 150ms var(--brand-ease, ease-out);
+}
+
+.super-chip--check::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.super-chip--check.is-on::before {
+  background: currentColor;
+}
+
+/* Tables */
+.super-table thead th {
+  background: #f9fafb;
+  letter-spacing: 0.01em;
+}
+
+.super-table tbody tr {
+  transition: background-color 120ms ease-out;
+}
+
+@media (hover: hover) {
+  .super-table tbody tr:hover {
+    background: #fcfcfd;
+  }
+
+  .super-tile:not(.super-tile--hero):hover {
+    box-shadow: 0 6px 16px -8px rgba(16, 24, 40, 0.18);
+  }
+}
+
+.super-table td .super-dim {
+  white-space: nowrap;
+}
+
+/* Map */
+.super-map-head {
+  align-items: center;
+  gap: 12px 24px;
+  margin-bottom: 14px;
+}
+
+.super-map-card .super-note {
+  margin: 0 0 12px;
+}
+
+.super-map-card > div[style],
+.super-map-card .super-map-grid > div > div {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .super-main {
+    padding: 16px 16px 40px;
+  }
+
+  .super-title h1 {
+    font-size: 22px;
+  }
+
+  .super-card {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .super-tile,
+  .super-chip,
+  .super-table tbody tr,
+  .super-actions .super-link {
+    transition: none;
+  }
+}
+
+/* Amounts never break between the currency and the number. */
+.super-money-main,
+.super-money-usd {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .super-shell .admin-name {
+    display: none;
+  }
+
+  .super-shell .admin-role {
+    white-space: nowrap;
+  }
 }

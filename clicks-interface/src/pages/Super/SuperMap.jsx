@@ -66,6 +66,11 @@ function icon(kind, scale = 7) {
   };
 }
 
+// Past this many, jobs under way hide the technicians: they are then drawn
+// small, and left off until asked for.
+const MANY_JOBS = 80;
+const SHOW_ALL = { technicians: true, sos: true, jobs: true };
+
 // Fixed objects: the map library moves the map back whenever it is handed a
 // new centre, and an object written in the markup is new on every draw.
 const START = { lat: 25.2854, lng: 51.531 };
@@ -142,7 +147,7 @@ function Legend({ layer, speedTop }) {
 }
 
 /** One map showing the given countries' data for a layer. */
-function LayerMap({ layer, live, heat, height, focus }) {
+function LayerMap({ layer, live, heat, height, focus, show = SHOW_ALL }) {
   const mapRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [zoom, setZoom] = useState(5);
@@ -313,10 +318,15 @@ function LayerMap({ layer, live, heat, height, focus }) {
       {layer === "live" &&
         !far &&
         live.flatMap((c) => [
-          ...c.jobs.map((j) => (
-            <Marker key={`job-${j.id}`} position={{ lat: j.lat, lng: j.lng }} icon={icon("job", 6)} title={`${c.name}: ${j.service || "Job"}, ${j.status.replace(/_/g, " ")}`} />
+          ...(show.jobs ? c.jobs : []).map((j) => (
+            <Marker
+              key={`job-${j.id}`}
+              position={{ lat: j.lat, lng: j.lng }}
+              icon={c.jobs.length > MANY_JOBS ? { ...icon("job", 4), strokeWeight: 1 } : icon("job", 6)}
+              title={`${c.name}: ${j.service || "Job"}, ${j.status.replace(/_/g, " ")}`}
+            />
           )),
-          ...c.technicians.map((t) => (
+          ...(show.technicians ? c.technicians : []).map((t) => (
             <Marker
               key={`tech-${t.id}`}
               position={{ lat: t.lat, lng: t.lng }}
@@ -324,7 +334,7 @@ function LayerMap({ layer, live, heat, height, focus }) {
               title={`${c.name}: ${t.name}, ${t.status}${t.stale ? " (position is old)" : ""}`}
             />
           )),
-          ...c.sos.map((s) => (
+          ...(show.sos ? c.sos : []).map((s) => (
             <Marker
               key={`sos-${s.id}`}
               position={{ lat: s.lat, lng: s.lng }}
@@ -359,6 +369,13 @@ function SuperMap() {
   const live = liveQuery.data?.countries || [];
   const heat = heatQuery.data?.countries || [];
   const countries = isLive ? live : heat;
+  // With one country there is nothing to choose between.
+  const single = countries.length === 1;
+  const shownFocus = focus || (single ? countries[0].code : null);
+  const jobsUnderWay = liveQuery.data?.total?.jobs_under_way || 0;
+  const [chosen, setChosen] = useState({ technicians: true, sos: true, jobs: null });
+  const show = { ...chosen, jobs: chosen.jobs ?? jobsUnderWay <= MANY_JOBS };
+  const flip = (key) => setChosen((c) => ({ ...c, [key]: !(key === "jobs" ? show.jobs : c[key]) }));
   const info = LAYERS.find((l) => l.key === layer);
   const speedTop = Math.max(0, ...heat.flatMap((c) => c.points.map((p) => p.minutes || 0)));
   const failed = isLive ? liveQuery.isError : heatQuery.isError;
@@ -374,14 +391,16 @@ function SuperMap() {
           <p className="super-dim">{info.help}</p>
         </div>
         <div className="super-actions">
-          <div className="super-period" role="group" aria-label="View">
-            <button type="button" className={`super-chip${view === "one" ? " is-on" : ""}`} aria-pressed={view === "one"} onClick={() => setView("one")}>
-              One map
-            </button>
-            <button type="button" className={`super-chip${view === "side" ? " is-on" : ""}`} aria-pressed={view === "side"} onClick={() => setView("side")}>
-              Side by side
-            </button>
-          </div>
+          {!single && (
+            <div className="super-period" role="group" aria-label="View">
+              <button type="button" className={`super-chip${view === "one" ? " is-on" : ""}`} aria-pressed={view === "one"} onClick={() => setView("one")}>
+                One map
+              </button>
+              <button type="button" className={`super-chip${view === "side" ? " is-on" : ""}`} aria-pressed={view === "side"} onClick={() => setView("side")}>
+                Side by side
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -427,26 +446,49 @@ function SuperMap() {
       <div className="super-map-wrap">
         <section className="super-card super-map-card">
           <div className="super-map-head">
-            <div className="super-period" role="group" aria-label="Country">
-              <button type="button" className={`super-chip${!focus ? " is-on" : ""}`} aria-pressed={!focus} onClick={() => setFocus(null)}>
-                All countries
-              </button>
-              {countries.map((c) => (
-                <button key={c.code} type="button" className={`super-chip${focus === c.code ? " is-on" : ""}`} aria-pressed={focus === c.code} onClick={() => setFocus(c.code)}>
-                  {c.name}
+            {!single && (
+              <div className="super-period" role="group" aria-label="Country">
+                <button type="button" className={`super-chip${!focus ? " is-on" : ""}`} aria-pressed={!focus} onClick={() => setFocus(null)}>
+                  All countries
                 </button>
-              ))}
-            </div>
+                {countries.map((c) => (
+                  <button key={c.code} type="button" className={`super-chip${focus === c.code ? " is-on" : ""}`} aria-pressed={focus === c.code} onClick={() => setFocus(c.code)}>
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {isLive && (
+              <div className="super-period" role="group" aria-label="Show on the map">
+                {[
+                  ["technicians", "Technicians"],
+                  ["sos", "SOS waiting"],
+                  ["jobs", `Jobs under way (${num(jobsUnderWay)})`],
+                ].map(([key, label]) => (
+                  <button key={key} type="button" className={`super-chip super-chip--check${show[key] ? " is-on" : ""}`} aria-pressed={show[key]} onClick={() => flip(key)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <Legend layer={layer} speedTop={speedTop} />
           </div>
-          {isLive && !focus && view === "one" && (
+          {isLive && chosen.jobs === null && !show.jobs && (
+            <p className="super-note">
+              {num(jobsUnderWay)} jobs are marked as under way. They are left off so the technicians can be seen; press
+              "Jobs under way" to show them.
+            </p>
+          )}
+          {isLive && !shownFocus && view === "one" && (
             <p className="super-note">
               From this far out each country is one bubble with its technicians online; a red triangle counts SOS
               waiting. Choose a country, or zoom in, to see each technician.
             </p>
           )}
           {loading && <p className="super-dim">Loading…</p>}
-          {isLoaded && !mapsMissing && view === "one" && <LayerMap layer={layer} live={live} heat={heat} height={620} focus={focus} />}
+          {isLoaded && !mapsMissing && view === "one" && (
+            <LayerMap layer={layer} live={live} heat={heat} height={620} focus={shownFocus} show={show} />
+          )}
           {isLoaded && !mapsMissing && view === "side" && (
             <>
               <div className="super-map-grid">
@@ -459,6 +501,7 @@ function SuperMap() {
                       heat={heat.filter((x) => x.code === c.code)}
                       height={420}
                       focus={c.code}
+                      show={show}
                     />
                   </div>
                 ))}

@@ -49,7 +49,7 @@ function SuperCustomers() {
       {total && (
         <>
           <div className="super-tiles">
-            <Tile label="Customers" value={num(total.customers)} sub={`${num(total.new)} new in the period`} />
+            <Tile tone="hero" label="Customers" value={num(total.customers)} sub={`${num(total.new)} new in the period`} />
             <Tile label="Active in the period" value={num(total.active)} sub="Had a job made" />
             <Tile label="Packages in force" value={num(total.packages_active)} sub={`${usd(total.packages_revenue_usd)} sold in the period`} />
             <Tile label="Leads" value={num(total.leads)} sub="In the period" />

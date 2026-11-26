@@ -129,7 +129,12 @@ function SuperFinancials() {
             </p>
           )}
           <div className="super-tiles">
-            <Tile label="Revenue, all countries" value={usd(total.revenue_usd)} sub={<Change value={total.revenue_change} />} />
+            <Tile
+              tone="hero"
+              label={countries.length > 1 ? "Revenue, all countries" : "Revenue"}
+              value={usd(total.revenue_usd)}
+              sub={<Change value={total.revenue_change} />}
+            />
             <Tile label="Gross profit" value={usd(total.gross_profit_usd)} sub={`${percent(total.margin)} of revenue`} />
             <Tile label="Profit after running costs" value={usd(total.profit_usd)} sub={`${usd(total.running_costs_usd)} running costs`} />
             <Tile label="Completed jobs" value={num(total.jobs)} sub={`${usd(total.revenue_per_job_usd)} a job`} />
@@ -234,7 +239,7 @@ function SuperFinancials() {
           <div className="super-grid-2">
             <ChartCard
               title="Revenue, last six months, in US dollars"
-              note="Each bar is the group; the colours are the countries."
+              note={countries.length > 1 ? "Each bar is the group; the colours are the countries." : undefined}
               table={
                 trend && (
                   <table className="super-table super-table--plain">
@@ -276,14 +281,22 @@ function SuperFinancials() {
             <section className="super-card">
               <header>
                 <div>
-                  <h2>Where the revenue comes from</h2>
-                  <p className="super-dim">Each country's share of the group's revenue this month, in US dollars.</p>
+                  <h2>{countries.length > 1 ? "Where the revenue comes from" : "Targets"}</h2>
+                  <p className="super-dim">
+                    {countries.length > 1
+                      ? "Each country's share of the group's revenue this month, in US dollars."
+                      : "The month so far against the target, with where it is heading."}
+                  </p>
                 </div>
               </header>
-              <ShareBar
-                parts={total.share_of_revenue.map((s) => ({ label: s.name, value: s.usd || 0, share: s.share, colour: colourOf(s.code) }))}
-              />
-              <h3>Targets</h3>
+              {countries.length > 1 && (
+                <>
+                  <ShareBar
+                    parts={total.share_of_revenue.map((s) => ({ label: s.name, value: s.usd || 0, share: s.share, colour: colourOf(s.code) }))}
+                  />
+                  <h3>Targets</h3>
+                </>
+              )}
               <ul className="super-targets">
                 {countries.map((c) => {
                   const goal = c.target.monthly_revenue;

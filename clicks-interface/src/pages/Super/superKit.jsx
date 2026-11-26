@@ -72,9 +72,10 @@ export function Change({ value, goodWhenUp = true, suffix = "%" }) {
   );
 }
 
-export function Tile({ label, value, sub, children }) {
+/** `tone="hero"` is the one red tile a page leads with, as the admin's earnings panel does. */
+export function Tile({ label, value, sub, children, tone }) {
   return (
-    <div className="super-tile">
+    <div className={`super-tile${tone ? ` super-tile--${tone}` : ""}`}>
       <div className="super-tile-label">{label}</div>
       <div className="super-tile-value">{value}</div>
       {sub && <div className="super-tile-sub">{sub}</div>}
@@ -89,11 +90,13 @@ export function Tile({ label, value, sub, children }) {
 
 /**
  * A country keeps its colour on every chart and whichever countries are
- * shown beside it. The eight colours were checked together for colour-blind
- * readers; every chart also names its lines and has a table of the numbers,
- * so colour is never the only way to tell countries apart.
+ * shown beside it. Qatar, where Sanad began, wears the Sanad red, so a page
+ * with one country reads as the brand. The eight colours were checked
+ * together, in this order, for colour-blind readers; every chart also names
+ * its lines and has a table of the numbers, so colour is never the only way
+ * to tell countries apart.
  */
-const SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
+const SLOTS = ["#981f1f", "#2a78d6", "#eda100", "#1baf7a", "#6250d6", "#e87ba4", "#008300", "#3bb2c4"];
 const FIXED = { QA: 0, EG: 1, AE: 2, SA: 3, KW: 4, BH: 5, OM: 6, JO: 7 };
 const OTHER = "#667085";
 

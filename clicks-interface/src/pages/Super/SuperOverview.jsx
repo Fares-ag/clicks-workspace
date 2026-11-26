@@ -69,7 +69,8 @@ function SuperOverview({ wall = false }) {
         <>
           <div className="super-tiles">
             <Tile
-              label="Revenue, all countries"
+              tone="hero"
+              label={countries.length > 1 ? "Revenue, all countries" : "Revenue"}
               value={usd(total.revenue_usd)}
               sub={<Change value={total.changes.revenue_usd} />}
             >
@@ -101,7 +102,7 @@ function SuperOverview({ wall = false }) {
           <div className="super-grid-2">
             <ChartCard
               title="Revenue per day, in US dollars"
-              note="Each bar is the group; the colours are the countries."
+              note={countries.length > 1 ? "Each bar is the group; the colours are the countries." : undefined}
               table={
                 <table className="super-table super-table--plain">
                   <thead>
