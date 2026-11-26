@@ -9,6 +9,7 @@ const { seedCustomer, seedSource, seedTechnician } = require("../helpers/seed");
 const { adminToken, bearer } = require("../helpers/tokens");
 const {
   Admin,
+  AdminAuditLog,
   Country,
   CountryCost,
   FinanceUser,
@@ -227,6 +228,8 @@ describe("Head office analytics", () => {
       "cash-chase",
       "launch",
       "league",
+      "sensitive",
+      "shift-cover",
       "board-pack.xlsx",
     ];
     for (const path of paths) {
@@ -882,5 +885,82 @@ describe("Service targets and the technician league", () => {
     // One country only, when asked.
     const egypt = await get("/api/super/insights/league?countries=EG");
     expect(egypt.body.rows.map((r) => r.name)).toEqual(["Cairo Star"]);
+  });
+});
+
+describe("Sensitive actions and shift cover", () => {
+  test("sensitive actions from every country in one list, newest first, each under its own country", async () => {
+    await threeCountries();
+    const entity = new mongoose.Types.ObjectId();
+    const ago = (hours) => new Date(Date.now() - hours * 3600 * 1000);
+    await AdminAuditLog.collection.insertMany([
+      { countryCode: "QA", admin_id: new mongoose.Types.ObjectId(SUPER_ID), admin_role: "Super Admin", action: "refund.approve", entity_type: "Refund", entity_id: entity, changes: { amount: 120, reason: "Charged twice", secret: "not for the list" }, at: ago(2) },
+      { countryCode: "EG", admin_id: new mongoose.Types.ObjectId(SUPER_ID), admin_role: "Admin", action: "job.delete", entity_type: "Job", entity_id: entity, changes: { status: { from: "pending", to: "deleted" } }, at: ago(1) },
+      { countryCode: "QA", admin_id: new mongoose.Types.ObjectId(SUPER_ID), admin_role: "Job Dispatcher", action: "job.create", entity_type: "Job", entity_id: entity, changes: null, at: ago(1) },
+      { countryCode: "QA", admin_id: new mongoose.Types.ObjectId(SUPER_ID), admin_role: "Super Admin", action: "zone.publish", entity_type: "Country", entity_id: entity, changes: { zone_name: "Doha" }, at: ago(24 * 20) },
+    ]);
+
+    const week = await get("/api/super/insights/sensitive");
+    expect(week.status).toBe(200);
+    expect(week.body.days).toBe(7);
+    // Ordinary work (making a job) is not in it; the 20-day-old one is outside the week.
+    expect(week.body.rows.map((r) => [r.country, r.action, r.group])).toEqual([
+      ["EG", "job.delete", "jobs"],
+      ["QA", "refund.approve", "money"],
+    ]);
+    expect(week.body.counts).toMatchObject({ all: 2, money: 1, jobs: 1, access: 0, settings: 0 });
+    const refund = week.body.rows[1];
+    expect(refund).toMatchObject({ who: "Head Office", role: "Super Admin", about: "Refund", country_name: "Qatar" });
+    expect(refund.note).toEqual([
+      { key: "amount", to: 120 },
+      { key: "reason", to: "Charged twice" },
+    ]);
+    expect(JSON.stringify(week.body)).not.toContain("not for the list");
+    expect(week.body.rows[0].note).toEqual([{ key: "status", from: "pending", to: "deleted" }]);
+
+    const month = await get("/api/super/insights/sensitive?days=30");
+    expect(month.body.rows.map((r) => r.action)).toContain("zone.publish");
+    expect(month.body.counts.settings).toBe(1);
+    const egyptOnly = await get("/api/super/insights/sensitive?countries=EG");
+    expect(egyptOnly.body.rows.map((r) => r.country)).toEqual(["EG"]);
+  });
+
+  test("shift cover: by weekday and hour, how long jobs waited for a technician and how many were used", async () => {
+    await threeCountries();
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const a = await seedTechnician({ countryCode: "QA", email: "qa-c1@test.local" });
+    const b = await seedTechnician({ countryCode: "QA", email: "qa-c2@test.local" });
+    // Yesterday at 15:00 UTC = 18:00 in Qatar.
+    const base = new Date(Date.now() - 24 * 3600 * 1000);
+    base.setUTCHours(15, 0, 0, 0);
+    const made = async (minute, wait, technician) =>
+      job("QA", {
+        customer,
+        source,
+        technician,
+        extra: { createdAt: new Date(base.getTime() + minute * 60000), assigned_at: new Date(base.getTime() + (minute + wait) * 60000) },
+      });
+    await made(0, 10, a);
+    await made(10, 20, b);
+    await made(20, 30, a);
+    // A booking made then but assigned two days later: counted as a job, not timed.
+    await job("QA", { customer, source, technician: a, extra: { createdAt: new Date(base.getTime() + 30 * 60000), assigned_at: new Date(base.getTime() + 48 * 3600 * 1000) } });
+
+    const res = await get("/api/super/insights/shift-cover");
+    expect(res.status).toBe(200);
+    expect(res.body.cap_hours).toBe(6);
+    const qa = res.body.countries.find((c) => c.code === "QA");
+    const weekday = new Date(base.getTime() + 3 * 3600 * 1000).getUTCDay(); // Qatar is UTC+3
+    expect(qa.jobs[weekday][18]).toBe(4);
+    expect(qa.minutes[weekday][18]).toBe(20);
+    expect(qa.technicians[weekday][18]).toBe(2);
+    expect(qa.overall_minutes).toBe(20);
+    expect(qa.timed_jobs).toBe(3);
+    expect(qa.slowest).toEqual([{ weekday, hour: 18, jobs: 4, minutes: 20, technicians: 2 }]);
+    expect(qa.minutes[weekday][3]).toBeNull();
+    const eg = res.body.countries.find((c) => c.code === "EG");
+    expect(eg.overall_minutes).toBeNull();
+    expect(eg.slowest).toEqual([]);
   });
 });

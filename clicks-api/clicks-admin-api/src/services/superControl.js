@@ -18,6 +18,7 @@ const {
   TechnicianEarnings,
   TechnicianSettlement,
   Admin,
+  AdminAuditLog,
   FinanceUser,
 } = require("../../../clicks-shared/models");
 const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
@@ -384,7 +385,182 @@ async function leagueAnswer(query = {}) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Sensitive actions
+// ---------------------------------------------------------------------------
+
+// What staff did that moves money, removes work, changes who can get in, or
+// changes how a country runs. Each is already written to the audit log by
+// the page that does it; this only reads them, in every country.
+const SENSITIVE = {
+  money: [
+    "refund.request",
+    "refund.approve",
+    "refund.reject",
+    "refund.approve_failed",
+    "job.inspection_fee.waive",
+    "membership.grant",
+    "membership.extend",
+    "membership.usage_adjust",
+    "membership.refund_request",
+    "country.cost.add",
+    "country.cost.remove",
+  ],
+  jobs: ["job.delete", "job.cancel"],
+  access: [
+    "admin.new_password.ask",
+    "admin.new_password.cancel",
+    "admin.new_password.ask_set_up_accounts",
+    "admin.two_step.reset",
+    "admin_country_enter",
+  ],
+  settings: [
+    "ops_settings.update",
+    "membership_plan.create",
+    "membership_plan.update",
+    "country.create",
+    "country.update",
+    "country.open",
+    "country.pause",
+    "zone.publish",
+    "zone.unpublish",
+    "zone.restore",
+    "outbox.replay",
+  ],
+};
+const GROUP_OF = Object.fromEntries(Object.entries(SENSITIVE).flatMap(([group, actions]) => actions.map((a) => [a, group])));
+const NOTE_KEYS = ["amount", "price", "reason", "category", "month", "name", "zone_name", "status", "refund_amount", "asked"];
+
+/** A few plain facts about the action, never the whole record. */
+function noteOf(changes) {
+  if (!changes || typeof changes !== "object") return [];
+  const out = [];
+  for (const key of NOTE_KEYS) {
+    const value = changes[key];
+    if (value === undefined || value === null || value === "") continue;
+    if (typeof value === "object") {
+      if (value.to !== undefined && typeof value.to !== "object") {
+        out.push({ key, from: value.from ?? null, to: value.to });
+      }
+      continue;
+    }
+    out.push({ key, to: typeof value === "string" ? value.slice(0, 120) : value });
+  }
+  return out.slice(0, 4);
+}
+
+async function sensitiveOf(country, since, limit) {
+  const rows = await AdminAuditLog.find({ at: { $gte: since }, action: { $in: Object.keys(GROUP_OF) } })
+    .sort({ at: -1 })
+    .limit(limit)
+    .populate("admin_id", "firstName lastName")
+    .lean();
+  return rows.map((row) => ({
+    id: String(row._id),
+    at: row.at,
+    country: country.code,
+    country_name: country.names?.en || country.code,
+    group: GROUP_OF[row.action],
+    action: row.action,
+    who: row.admin_id ? `${row.admin_id.firstName || ""} ${row.admin_id.lastName || ""}`.trim() : "Someone no longer here",
+    role: row.admin_role || "",
+    about: row.entity_type || "",
+    about_id: row.entity_id ? String(row.entity_id) : null,
+    note: noteOf(row.changes),
+  }));
+}
+
+async function sensitiveAnswer(query = {}) {
+  const days = clamp(query.days, 1, 90, 7);
+  const limit = clamp(query.limit, 1, 500, 200);
+  const since = new Date(Date.now() - days * DAY_MS);
+  const perCountry = await eachCountry((country) => sensitiveOf(country, since, limit), { only: parseOnly(query.countries) });
+  const all = perCountry.flat().sort((a, b) => new Date(b.at) - new Date(a.at));
+  const count = (group) => all.filter((r) => r.group === group).length;
+  return {
+    days,
+    counts: { all: all.length, money: count("money"), jobs: count("jobs"), access: count("access"), settings: count("settings") },
+    // Each country was read up to the limit, so a very busy week may hold more.
+    truncated: perCountry.some((rows) => rows.length >= limit),
+    rows: all.slice(0, limit),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Shift cover
+// ---------------------------------------------------------------------------
+
+// A booking made now for next week is assigned next week: those are left out
+// of "how long it takes to assign", or every quiet hour would look slow.
+const ASSIGN_CAP_MS = 6 * HOUR_MS;
+
+/** By weekday and hour of the country's own clock: jobs, minutes to assign, technicians used. */
+async function shiftCover(country, period) {
+  const { start, end } = boundsFor(country, period);
+  const waited = { $subtract: ["$assigned_at", "$createdAt"] };
+  const timed = { $and: [{ $gt: ["$assigned_at", "$createdAt"] }, { $lte: [waited, ASSIGN_CAP_MS] }] };
+  const rows = await Job.aggregate([
+    { $match: { createdAt: { $gte: start, $lt: end } } },
+    {
+      $group: {
+        _id: {
+          weekday: { $dayOfWeek: { date: "$createdAt", timezone: country.timezone } },
+          hour: { $hour: { date: "$createdAt", timezone: country.timezone } },
+        },
+        jobs: { $sum: 1 },
+        timed: { $sum: { $cond: [timed, 1, 0] } },
+        waitMs: { $sum: { $cond: [timed, waited, 0] } },
+        technicians: { $addToSet: "$assignedTechnician" },
+      },
+    },
+  ]);
+  const grid = () => Array.from({ length: 7 }, () => Array(24).fill(null));
+  const jobs = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const minutesGrid = grid();
+  const technicians = Array.from({ length: 7 }, () => Array(24).fill(0));
+  const cells = [];
+  let timedJobs = 0;
+  let waitMs = 0;
+  for (const row of rows) {
+    const weekday = row._id.weekday - 1; // Sunday first
+    const hour = row._id.hour;
+    const used = row.technicians.filter(Boolean).length;
+    const minutes = row.timed ? Math.round(row.waitMs / row.timed / 6000) / 10 : null;
+    jobs[weekday][hour] = row.jobs;
+    minutesGrid[weekday][hour] = minutes;
+    technicians[weekday][hour] = used;
+    timedJobs += row.timed;
+    waitMs += row.waitMs;
+    cells.push({ weekday, hour, jobs: row.jobs, minutes, technicians: used, timed: row.timed });
+  }
+  // Slowest hours that are not a one-off: at least three jobs timed there.
+  const slowest = cells
+    .filter((c) => c.timed >= 3 && c.minutes !== null)
+    .sort((a, b) => b.minutes - a.minutes || b.jobs - a.jobs)
+    .slice(0, 5)
+    .map(({ timed: _timed, ...cell }) => cell);
+  return {
+    ...head(country),
+    jobs,
+    minutes: minutesGrid,
+    technicians,
+    overall_minutes: timedJobs ? Math.round(waitMs / timedJobs / 6000) / 10 : null,
+    timed_jobs: timedJobs,
+    slowest,
+  };
+}
+
+async function shiftCoverAnswer(query = {}) {
+  const period = parsePeriod(query);
+  const countries = await eachCountry((country) => shiftCover(country, period), { only: parseOnly(query.countries) });
+  return { period, cap_hours: ASSIGN_CAP_MS / HOUR_MS, countries };
+}
+
 module.exports = {
+  SENSITIVE,
+  sensitiveAnswer,
+  shiftCover,
+  shiftCoverAnswer,
   leagueOf,
   leagueAnswer,
   OPEN_JOB_STATUSES,

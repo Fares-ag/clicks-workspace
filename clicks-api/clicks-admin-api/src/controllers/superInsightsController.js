@@ -61,6 +61,8 @@ const staleJobs = answer("stale-jobs", 30000, control.staleJobsAnswer, "Failed t
 const cashChase = answer("cash-chase", 30000, control.cashChaseAnswer, "Failed to load the cash list");
 const launch = answer("launch", 15000, control.launchAnswer, "Failed to load the launch checklist");
 const league = answer("league", 30000, control.leagueAnswer, "Failed to load the technician league");
+const sensitive = answer("sensitive", 15000, control.sensitiveAnswer, "Failed to load the sensitive actions");
+const shiftCover = answer("shift-cover", 60000, control.shiftCoverAnswer, "Failed to load the shift cover");
 
 // GET /api/super/insights/board-pack.xlsx?month=2026-11
 async function boardPack(req, res) {
@@ -103,6 +105,8 @@ module.exports = {
   cashChase,
   launch,
   league,
+  sensitive,
+  shiftCover,
   boardPack,
   clearInsightsCache,
 };

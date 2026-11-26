@@ -58,6 +58,14 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
       providesTags: ["Country"],
     }),
+    getSuperSensitive: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/sensitive", params), method: "GET" }),
+      providesTags: ["Country", "Comparison"],
+    }),
+    getSuperShiftCover: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/shift-cover", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
     getSuperLeague: builder.query({
       query: (params) => ({ url: withQuery("/super/insights/league", params), method: "GET" }),
       providesTags: ["Comparison"],
@@ -124,6 +132,8 @@ export const {
   useGetSuperStaleJobsQuery,
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
+  useGetSuperSensitiveQuery,
+  useGetSuperShiftCoverQuery,
   useGetSuperLeagueQuery,
   useAskNewPasswordMutation,
   useAskSetUpAccountsMutation,

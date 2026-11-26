@@ -27,6 +27,8 @@ router.get("/insights/stale-jobs", ...hq, insights.staleJobs);
 router.get("/insights/cash-chase", ...hq, insights.cashChase);
 router.get("/insights/launch", ...hq, insights.launch);
 router.get("/insights/league", ...hq, insights.league);
+router.get("/insights/sensitive", ...hq, insights.sensitive);
+router.get("/insights/shift-cover", ...hq, insights.shiftCover);
 
 // Search in every country, who can sign in where, running costs per country.
 const people = require("../controllers/superPeopleController");

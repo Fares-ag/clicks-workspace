@@ -4,9 +4,11 @@ import {
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
   useGetSuperLeagueQuery,
+  useGetSuperSensitiveQuery,
+  useGetSuperShiftCoverQuery,
   useGetSuperStaleJobsQuery,
 } from "../../store/superInsightsApi";
-import { BarRows, Money, colourOf, minutes, num, percent, usd, useOpenCountry } from "./superKit";
+import { BarRows, HEAT_RAMP, Money, colourOf, minutes, num, percent, usd, useOpenCountry } from "./superKit";
 
 /**
  * Head office lists that ask for action: jobs left under way, cash to chase,
@@ -377,6 +379,290 @@ export function LeagueCard({ period }) {
               {list.all ? "Show fewer" : `Show the top ${num(data.rows.length)}`}
             </button>
           )}
+        </>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Shift cover
+// ---------------------------------------------------------------------------
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const hourWords = (h) => `${String(h).padStart(2, "0")}:00`;
+
+function CoverGrid({ country }) {
+  const [hover, setHover] = useState(null);
+  const top = Math.max(1, ...country.minutes.flat().filter((v) => v !== null));
+  // One hue, light to dark: the longer the wait, the darker.
+  const shade = (value) => HEAT_RAMP[Math.min(HEAT_RAMP.length - 1, 1 + Math.floor((value / top) * (HEAT_RAMP.length - 2) + 0.0001))];
+  const say = (d, h) => {
+    const jobs = country.jobs[d][h];
+    const wait = country.minutes[d][h];
+    if (!jobs) return `${WEEKDAY_NAMES[d]} ${hourWords(h)}: no jobs`;
+    return `${WEEKDAY_NAMES[d]} ${hourWords(h)}: ${num(jobs)} ${jobs === 1 ? "job" : "jobs"}, ${wait === null ? "none timed" : `${minutes(wait)} to assign`}, ${num(country.technicians[d][h])} ${country.technicians[d][h] === 1 ? "technician" : "technicians"} used`;
+  };
+  return (
+    <div className="super-busy">
+      <div className="super-busy-grid" onMouseLeave={() => setHover(null)}>
+        <span />
+        {Array.from({ length: 24 }, (_, h) => (
+          <span key={h} className="super-busy-hour">
+            {h % 3 === 0 ? h : ""}
+          </span>
+        ))}
+        {country.minutes.map((row, d) => (
+          <React.Fragment key={WEEKDAYS[d]}>
+            <span className="super-busy-day">{WEEKDAYS[d]}</span>
+            {row.map((value, h) => (
+              <span
+                key={h}
+                className="super-busy-cell"
+                style={{ background: value === null ? HEAT_RAMP[0] : shade(value) }}
+                onMouseEnter={() => setHover({ d, h })}
+                title={say(d, h)}
+              />
+            ))}
+          </React.Fragment>
+        ))}
+      </div>
+      <p className="super-dim">{hover ? say(hover.d, hover.h) : "Darker means a longer wait for a technician. Point at a square for the figures."}</p>
+    </div>
+  );
+}
+
+/** When jobs wait longest for a technician: where more cover is needed. */
+export function ShiftCoverCard({ period }) {
+  const { data, isLoading, isError } = useGetSuperShiftCoverQuery(period);
+  const [numbers, setNumbers] = useState(false);
+  return (
+    <section className="super-card">
+      <header>
+        <div>
+          <h2>Shift cover</h2>
+          <p className="super-dim">
+            How long a job waited for a technician, by the day and hour it was made, in each country's own time.
+            The slowest hours are where more technicians are needed. Bookings assigned more than{" "}
+            {data ? num(data.cap_hours) : 6} hours later are left out of the timing.
+          </p>
+        </div>
+        <div className="super-actions">
+          <button type="button" className="super-link" onClick={() => setNumbers((v) => !v)}>
+            {numbers ? "Show the picture" : "Show the numbers"}
+          </button>
+        </div>
+      </header>
+      {isLoading && <p className="super-dim">Loading…</p>}
+      {isError && <p className="super-error">Shift cover could not be loaded. Try again.</p>}
+      {data && (
+        <div className="super-lists">
+          {data.countries.map((c) => (
+            <div key={c.code}>
+              <h3>
+                {c.name}
+                {c.overall_minutes !== null && <span className="super-dim"> · {minutes(c.overall_minutes)} to assign on average</span>}
+              </h3>
+              {c.timed_jobs === 0 ? (
+                <p className="super-dim">No timed jobs in this period.</p>
+              ) : (
+                <div className="super-cover">
+                  {numbers ? (
+                    <div className="super-table-wrap">
+                      <table className="super-table super-table--plain super-table--tight">
+                        <thead>
+                          <tr>
+                            <th scope="col">Day</th>
+                            <th scope="col">Hour</th>
+                            <th scope="col">Jobs</th>
+                            <th scope="col">To assign</th>
+                            <th scope="col">Technicians used</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {c.jobs.flatMap((row, d) =>
+                            row.map((jobs, h) =>
+                              jobs ? (
+                                <tr key={`${d}-${h}`}>
+                                  <th scope="row">{WEEKDAY_NAMES[d]}</th>
+                                  <td>{hourWords(h)}</td>
+                                  <td>{num(jobs)}</td>
+                                  <td>{minutes(c.minutes[d][h])}</td>
+                                  <td>{num(c.technicians[d][h])}</td>
+                                </tr>
+                              ) : null
+                            )
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <CoverGrid country={c} />
+                  )}
+                  <div className="super-cover-side">
+                    <h4>Slowest hours</h4>
+                    {c.slowest.length === 0 ? (
+                      <p className="super-dim">No hour has three timed jobs yet.</p>
+                    ) : (
+                      <ol>
+                        {c.slowest.map((s) => (
+                          <li key={`${s.weekday}-${s.hour}`}>
+                            <strong>
+                              {WEEKDAY_NAMES[s.weekday]} {hourWords(s.hour)}
+                            </strong>
+                            <span>
+                              {minutes(s.minutes)} to assign · {num(s.jobs)} jobs · {num(s.technicians)}{" "}
+                              {s.technicians === 1 ? "technician" : "technicians"}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Sensitive actions
+// ---------------------------------------------------------------------------
+
+const ACTION_WORDS = {
+  "refund.request": "Asked for a refund",
+  "refund.approve": "Approved a refund",
+  "refund.reject": "Refused a refund",
+  "refund.approve_failed": "A refund approval failed",
+  "job.inspection_fee.waive": "Waived an inspection fee",
+  "membership.grant": "Gave a package without payment",
+  "membership.extend": "Extended a package",
+  "membership.usage_adjust": "Changed how much of a package is used",
+  "membership.refund_request": "Asked to refund a package",
+  "country.cost.add": "Added a running cost",
+  "country.cost.remove": "Removed a running cost",
+  "job.delete": "Deleted a job",
+  "job.cancel": "Cancelled a job",
+  "admin.new_password.ask": "Asked someone for a new password",
+  "admin.new_password.cancel": "Took back a new-password request",
+  "admin.new_password.ask_set_up_accounts": "Asked every set-up account for a new password",
+  "admin.two_step.reset": "Turned off someone's two-step sign-in",
+  admin_country_enter: "Entered a country from head office",
+  "ops_settings.update": "Changed App Settings",
+  "membership_plan.create": "Added a package",
+  "membership_plan.update": "Changed a package",
+  "country.create": "Added a country",
+  "country.update": "Changed a country's settings",
+  "country.open": "Opened a country",
+  "country.pause": "Paused a country",
+  "zone.publish": "Published a zone",
+  "zone.unpublish": "Took a zone out of use",
+  "zone.restore": "Published an earlier zone version again",
+  "outbox.replay": "Sent failed messages again",
+};
+const NOTE_WORDS = {
+  amount: "Amount",
+  price: "Price",
+  reason: "Reason",
+  category: "For",
+  month: "Month",
+  name: "Name",
+  zone_name: "Zone",
+  status: "Status",
+  refund_amount: "Refund",
+  asked: "Accounts",
+};
+const GROUPS = [
+  ["all", "Everything"],
+  ["money", "Money"],
+  ["jobs", "Jobs removed"],
+  ["access", "Access"],
+  ["settings", "Settings"],
+];
+const noteWords = (note) =>
+  note
+    .map((n) => `${NOTE_WORDS[n.key] || n.key}: ${n.from !== undefined && n.from !== null ? `${n.from} → ` : ""}${n.to}`)
+    .join(" · ");
+
+/** What staff did that moves money, removes work, or changes access or settings, in every country. */
+export function SensitiveCard() {
+  const [days, setDays] = useState(7);
+  const [group, setGroup] = useState("all");
+  const { data, isLoading, isError, isFetching } = useGetSuperSensitiveQuery({ days });
+  const rows = (data?.rows || []).filter((r) => group === "all" || r.group === group);
+  const list = useShowAll(rows);
+  const several = new Set((data?.rows || []).map((r) => r.country)).size > 1;
+  return (
+    <section className="super-card">
+      <header>
+        <div>
+          <h2>Sensitive actions</h2>
+          <p className="super-dim">
+            What staff in any country did that moves money, removes a job, or changes who can sign in or how a country
+            runs. Newest first.
+          </p>
+        </div>
+        <div className="super-period" role="group" aria-label="How far back">
+          {[7, 30, 90].map((d) => (
+            <button key={d} type="button" className={`super-chip${days === d ? " is-on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>
+              {d} days
+            </button>
+          ))}
+        </div>
+      </header>
+      {isLoading && <p className="super-dim">Loading…</p>}
+      {isError && <p className="super-error">The list could not be loaded. Try again.</p>}
+      {data && (
+        <>
+          <div className="super-period super-sensitive-groups" role="group" aria-label="Kind of action">
+            {GROUPS.map(([key, label]) => (
+              <button key={key} type="button" className={`super-chip${group === key ? " is-on" : ""}`} aria-pressed={group === key} onClick={() => setGroup(key)}>
+                {label} ({num(data.counts[key])})
+              </button>
+            ))}
+          </div>
+          {rows.length === 0 ? (
+            <p className="super-dim">{isFetching ? "Loading…" : `Nothing of this kind in the last ${days} days.`}</p>
+          ) : (
+            <div className="super-table-wrap">
+              <table className="super-table super-table--plain super-table--tight">
+                <thead>
+                  <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Who</th>
+                    {several && <th scope="col">Country</th>}
+                    <th scope="col">What</th>
+                    <th scope="col">Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.shown.map((r) => (
+                    <tr key={r.id}>
+                      <td>{new Date(r.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td>
+                      <th scope="row">
+                        {r.who}
+                        {r.role && <span className="super-dim"> · {r.role}</span>}
+                      </th>
+                      {several && <td>{r.country_name}</td>}
+                      <td>{ACTION_WORDS[r.action] || r.action}</td>
+                      <td>{r.note.length ? noteWords(r.note) : <span className="super-dim">–</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {list.more && (
+            <button type="button" className="super-link" onClick={list.toggle}>
+              {list.all ? "Show fewer" : `Show all ${num(rows.length)}`}
+            </button>
+          )}
+          {data.truncated && <p className="super-note">Only the newest are listed; choose fewer days to see them all.</p>}
         </>
       )}
     </section>

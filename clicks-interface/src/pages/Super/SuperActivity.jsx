@@ -1,6 +1,7 @@
 import React from "react";
 import { useGetCountriesQuery, useGetSuperAuditQuery } from "../../store/countryApi";
 import { countryName } from "../../utils/market";
+import { SensitiveCard } from "./SuperLists";
 
 /** What head office has done: countries entered, zones published, pauses, flags. */
 const LABELS = {
@@ -67,6 +68,8 @@ function SuperActivity() {
           <p className="super-dim">Who entered a country, published a zone, or paused or changed a country.</p>
         </div>
       </div>
+      <SensitiveCard />
+
       {isLoading && <p className="super-dim">Loading…</p>}
       {isError && <p className="super-error">The activity could not be loaded. Try again.</p>}
       {!isLoading && !isError && (
