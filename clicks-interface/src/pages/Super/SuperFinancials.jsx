@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { useGetSuperFinancialsQuery, useGetSuperFinanceTrendQuery } from "../../store/superInsightsApi";
+import { CashChaseCard } from "./SuperLists";
 import {
   BarRows,
   Change,
@@ -448,6 +449,8 @@ function SuperFinancials() {
               </div>
             </section>
           </div>
+
+          <CashChaseCard />
 
           <div className="super-grid-2">
             <section className="super-card">

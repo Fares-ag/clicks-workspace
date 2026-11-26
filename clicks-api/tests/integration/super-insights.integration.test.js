@@ -10,11 +10,14 @@ const { adminToken, bearer } = require("../helpers/tokens");
 const {
   Admin,
   Country,
+  FinanceUser,
   Job,
   SOSRequest,
   CoverageMiss,
   Lead,
   Technician,
+  TechnicianEarnings,
+  TechnicianSettlement,
 } = require("../../clicks-shared/models");
 const registry = require("../../clicks-shared/services/countryRegistry");
 const { clearOpsSettingsCache } = require("../../clicks-shared/services/opsSettings");
@@ -219,6 +222,9 @@ describe("Head office analytics", () => {
       "financials/trend",
       "alerts",
       "digest",
+      "stale-jobs",
+      "cash-chase",
+      "launch",
       "board-pack.xlsx",
     ];
     for (const path of paths) {
@@ -534,3 +540,134 @@ describe("Head office analytics", () => {
 });
 
 void mongoose;
+
+describe("Lists that ask for action", () => {
+  test("stale jobs: under way and untouched for a day, per country, oldest first", async () => {
+    await threeCountries();
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const tech = await seedTechnician({ countryCode: "QA", email: "qa-stale@test.local", firstName: "Omar", lastName: "Saleh" });
+    const old = await job("QA", { customer, source, status: "en_route", technician: tech });
+    const older = await job("QA", { customer, source, status: "on_hold" });
+    const fresh = await job("QA", { customer, source, status: "in_progress" });
+    const egypt = await job("EG", { customer, source, status: "assigned" });
+    const done = await job("QA", { customer, source, status: "completed" });
+    const ago = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    await Job.collection.updateOne({ _id: old._id }, { $set: { updatedAt: ago(2) } });
+    await Job.collection.updateOne({ _id: older._id }, { $set: { updatedAt: ago(40) } });
+    await Job.collection.updateOne({ _id: egypt._id }, { $set: { updatedAt: ago(5) } });
+    await Job.collection.updateOne({ _id: done._id }, { $set: { updatedAt: ago(50) } });
+
+    const res = await get("/api/super/insights/stale-jobs");
+    expect(res.status).toBe(200);
+    expect(res.body.hours).toBe(24);
+    expect(res.body.total.jobs).toBe(3);
+    const of = (code) => res.body.countries.find((c) => c.code === code);
+    expect(of("QA").jobs).toBe(2);
+    // Oldest first; a finished job and one touched today are not in it.
+    expect(of("QA").rows.map((r) => r.id)).toEqual([String(older._id), String(old._id)]);
+    expect(of("QA").rows.map((r) => r.id)).not.toContain(String(fresh._id));
+    expect(of("QA").rows[1]).toMatchObject({ status: "en_route", technician: "Omar Saleh", days: 2 });
+    expect(of("QA").rows[0].technician).toBeNull();
+    expect(of("QA").by_age.map((b) => b.jobs)).toEqual([1, 0, 0, 1]);
+    expect(of("QA").by_status).toEqual(
+      expect.arrayContaining([{ status: "en_route", jobs: 1 }, { status: "on_hold", jobs: 1 }])
+    );
+    // Egypt's job is Egypt's, never listed under Qatar.
+    expect(of("EG").rows.map((r) => r.id)).toEqual([String(egypt._id)]);
+    expect(of("AE").jobs).toBe(0);
+
+    // A longer wait asked for: only the 40-day one in Qatar is left.
+    const week = await get("/api/super/insights/stale-jobs?hours=168");
+    expect(week.body.countries.find((c) => c.code === "QA").jobs).toBe(1);
+  });
+
+  test("cash to chase: who holds cash and since when, and the oldest unpaid jobs", async () => {
+    await threeCountries();
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const never = await seedTechnician({ countryCode: "QA", email: "qa-never@test.local", firstName: "Never", lastName: "Settled" });
+    const late = await seedTechnician({ countryCode: "QA", email: "qa-late@test.local", firstName: "Late", lastName: "Payer" });
+    const recent = await seedTechnician({ countryCode: "QA", email: "qa-recent@test.local", firstName: "Recent", lastName: "Payer" });
+    const egTech = await seedTechnician({ countryCode: "EG", email: "eg-cash@test.local", firstName: "Cairo", lastName: "Tech" });
+    const ago = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    await TechnicianEarnings.collection.insertMany([
+      { technician_id: never._id, countryCode: "QA", cash_balance: 100 },
+      { technician_id: late._id, countryCode: "QA", cash_balance: 364 },
+      { technician_id: recent._id, countryCode: "QA", cash_balance: 50 },
+      { technician_id: egTech._id, countryCode: "EG", cash_balance: 5000 },
+    ]);
+    await TechnicianSettlement.collection.insertMany([
+      { technician_id: late._id, countryCode: "QA", status: "closed", closed_at: ago(20) },
+      { technician_id: recent._id, countryCode: "QA", status: "closed", closed_at: ago(2) },
+    ]);
+    const unpaidOld = await job("QA", { customer, source, price: 200, extra: { payment_status: "unpaid", completed_at: ago(45) } });
+    const unpaidNew = await job("QA", { customer, source, price: 300, extra: { payment_status: "unpaid", completed_at: ago(3) } });
+    await job("QA", { customer, source, price: 999 }); // paid: not chased
+
+    const res = await get("/api/super/insights/cash-chase");
+    expect(res.status).toBe(200);
+    const qa = res.body.countries.find((c) => c.code === "QA");
+    expect(qa.with_technicians).toMatchObject({ amount: 514, currency: "QAR" });
+    expect(qa.technicians.map((t) => t.name)).toEqual(["Never Settled", "Late Payer", "Recent Payer"]);
+    expect(qa.technicians[0]).toMatchObject({ last_settled: null, days_since: null, overdue: true });
+    expect(qa.technicians[1]).toMatchObject({ days_since: 20, overdue: true, cash: { amount: 364, currency: "QAR", usd: 100 } });
+    expect(qa.technicians[2]).toMatchObject({ days_since: 2, overdue: false });
+    expect(qa.unpaid_jobs.map((j) => j.id)).toEqual([String(unpaidOld._id), String(unpaidNew._id)]);
+    expect(qa.unpaid_jobs[0]).toMatchObject({ days: 45, amount: { amount: 200, currency: "QAR" } });
+    const eg = res.body.countries.find((c) => c.code === "EG");
+    expect(eg.technicians.map((t) => t.name)).toEqual(["Cairo Tech"]);
+    expect(eg.technicians[0].cash).toMatchObject({ amount: 5000, currency: "EGP", usd: 100 });
+  });
+
+  test("launch checklist: what each country still needs, in order", async () => {
+    await threeCountries({ egyptRate: null });
+    await Country.updateOne({ code: "AE" }, { $set: { active: false, zones: [], supportPhone: "" } });
+    registry.clearCountryCache();
+    const first = await get("/api/super/insights/launch");
+    expect(first.status).toBe(200);
+    const of = (body, code) => body.countries.find((c) => c.code === code);
+    const step = (country, key) => country.steps.find((s) => s.key === key);
+
+    const ae = of(first.body, "AE");
+    expect(ae.active).toBe(false);
+    expect(step(ae, "zone").done).toBe(false);
+    expect(step(ae, "usd_rate").done).toBe(true); // the dirham is pegged
+    expect(step(ae, "gm").done).toBe(false);
+    expect(step(ae, "open").done).toBe(false);
+    expect(ae.next).toBe("A zone is published");
+    expect(ae.total).toBe(9); // the monthly target is optional and not counted
+
+    const eg = of(first.body, "EG");
+    expect(step(eg, "zone").done).toBe(true);
+    expect(step(eg, "usd_rate").done).toBe(false); // the pound floats: head office sets it
+    // Qatar has no drawn zone and is covered by App Settings.
+    expect(step(of(first.body, "QA"), "zone").done).toBe(true);
+
+    // The Emirates gets what it needs.
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const tech = await seedTechnician({ countryCode: "AE", email: "ae-launch@test.local" });
+    await job("AE", { customer, source, technician: tech });
+    await Admin.create({
+      firstName: "Abu Dhabi",
+      lastName: "GM",
+      role: "Country GM",
+      countryCode: "AE",
+      email: "ae-gm@test.local",
+      phone: "+971500000001",
+      password: "x".repeat(20),
+      isActive: true,
+    });
+    await FinanceUser.collection.insertOne({ countryCode: "AE", email: "ae-fin@test.local", name: "AE Finance", isActive: true });
+    await Country.updateOne({ code: "AE" }, { $set: { supportPhone: "+971500000002" } });
+    registry.clearCountryCache();
+    clearInsightsCache();
+    const second = of((await get("/api/super/insights/launch")).body, "AE");
+    for (const key of ["gm", "admin", "finance", "support", "technicians", "first_job"]) {
+      expect([key, step(second, key).done]).toEqual([key, true]);
+    }
+    expect(second.done).toBe(7);
+    expect(second.next).toBe("A zone is published");
+  });
+});

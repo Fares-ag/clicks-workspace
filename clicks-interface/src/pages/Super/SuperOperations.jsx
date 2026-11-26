@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useGetSuperOperationsQuery } from "../../store/superInsightsApi";
+import { StaleJobsCard } from "./SuperLists";
 import {
   BarRows,
   BusyGrid,
@@ -106,6 +107,8 @@ function SuperOperations() {
           >
             <CountryLines countries={countries} value={picked.value} format={picked.format} />
           </ChartCard>
+
+          <StaleJobsCard />
 
           <section className="super-card">
             <header>

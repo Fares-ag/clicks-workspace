@@ -1,0 +1,318 @@
+/**
+ * Head office lists that ask for action, country by country:
+ *
+ *   stale jobs       jobs still marked as under way long after anyone touched
+ *                    them. They inflate "jobs under way" and the time-to-arrive
+ *                    averages until somebody closes them.
+ *   cash to chase    which technicians hold cash and since when, and the
+ *                    oldest finished jobs nobody has paid for.
+ *   launch checklist what a country still needs before (or after) it opens.
+ *
+ * Read only. Every list walks the countries one at a time inside that
+ * country's own scope, so a row can only ever belong to the country it is
+ * listed under.
+ */
+const {
+  Job,
+  Technician,
+  TechnicianEarnings,
+  TechnicianSettlement,
+  Admin,
+  FinanceUser,
+} = require("../../../clicks-shared/models");
+const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
+const { countryMatch } = require("../../../clicks-shared/services/countryRegistry");
+const { money, usdRateOf, usdRateSource } = require("../../../clicks-shared/services/currencyUsd");
+const { eachCountry, parseOnly, head } = require("./superInsights");
+
+const OPEN_JOB_STATUSES = ["assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
+const HOUR_MS = 60 * 60 * 1000;
+const technicianName = (t) => (t ? `${t.firstName || ""} ${t.lastName || ""}`.trim() || "Technician" : null);
+const wholeDays = (from, now) => Math.max(0, Math.floor((now - new Date(from).getTime()) / DAY_MS));
+const clamp = (raw, low, high, fallback) => {
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(high, Math.max(low, Math.round(n))) : fallback;
+};
+
+// ---------------------------------------------------------------------------
+// Stale jobs
+// ---------------------------------------------------------------------------
+
+const STALE_BUCKETS = [
+  { key: "days_3", label: "1 to 3 days", upTo: 3 },
+  { key: "days_7", label: "3 to 7 days", upTo: 7 },
+  { key: "days_30", label: "7 to 30 days", upTo: 30 },
+  { key: "older", label: "Over 30 days", upTo: Infinity },
+];
+
+/** Jobs under way that nobody has touched for `hours`. Oldest first. */
+async function staleJobs(country, { hours = 24, limit = 100 } = {}) {
+  const now = Date.now();
+  const filter = { job_status: { $in: OPEN_JOB_STATUSES }, updatedAt: { $lt: new Date(now - hours * HOUR_MS) } };
+  const [aged, rows] = await Promise.all([
+    Job.aggregate([
+      { $match: filter },
+      { $project: { job_status: 1, age: { $divide: [{ $subtract: [new Date(now), "$updatedAt"] }, DAY_MS] } } },
+      {
+        $group: {
+          _id: {
+            status: "$job_status",
+            bucket: {
+              $switch: {
+                branches: [
+                  { case: { $lte: ["$age", 3] }, then: "days_3" },
+                  { case: { $lte: ["$age", 7] }, then: "days_7" },
+                  { case: { $lte: ["$age", 30] }, then: "days_30" },
+                ],
+                default: "older",
+              },
+            },
+          },
+          jobs: { $sum: 1 },
+        },
+      },
+    ]),
+    Job.find(filter)
+      .sort({ updatedAt: 1 })
+      .limit(limit)
+      .select("job_reference clientName jobType job_status assignedTechnician createdAt updatedAt")
+      .populate("assignedTechnician", "firstName lastName")
+      .lean(),
+  ]);
+  const total = aged.reduce((n, r) => n + r.jobs, 0);
+  const sumWhere = (test) => aged.filter(test).reduce((n, r) => n + r.jobs, 0);
+  return {
+    ...head(country),
+    jobs: total,
+    listed: rows.length,
+    by_age: STALE_BUCKETS.map((b) => ({ key: b.key, label: b.label, jobs: sumWhere((r) => r._id.bucket === b.key) })),
+    by_status: OPEN_JOB_STATUSES.map((status) => ({ status, jobs: sumWhere((r) => r._id.status === status) })).filter(
+      (s) => s.jobs > 0
+    ),
+    rows: rows.map((j) => ({
+      id: String(j._id),
+      reference: j.job_reference || String(j._id).slice(-8).toUpperCase(),
+      customer: j.clientName || "",
+      service: j.jobType || "",
+      status: j.job_status,
+      technician: technicianName(j.assignedTechnician),
+      made: j.createdAt,
+      last_change: j.updatedAt,
+      days: wholeDays(j.updatedAt, now),
+    })),
+  };
+}
+
+async function staleJobsAnswer(query = {}) {
+  const hours = clamp(query.hours, 1, 24 * 90, 24);
+  const limit = clamp(query.limit, 1, 500, 100);
+  const countries = await eachCountry((country) => staleJobs(country, { hours, limit }), {
+    only: parseOnly(query.countries),
+  });
+  return { at: new Date().toISOString(), hours, total: { jobs: countries.reduce((n, c) => n + c.jobs, 0) }, countries };
+}
+
+// ---------------------------------------------------------------------------
+// Cash to chase
+// ---------------------------------------------------------------------------
+
+/** Who holds cash and since when, and the oldest finished jobs not paid. */
+async function cashChase(country, { limit = 50 } = {}) {
+  const now = Date.now();
+  const [held, lastClosed, unpaid] = await Promise.all([
+    TechnicianEarnings.find({ cash_balance: { $gt: 0 } }).select("technician_id cash_balance").lean(),
+    TechnicianSettlement.aggregate([
+      { $match: { status: "closed" } },
+      { $group: { _id: "$technician_id", last: { $max: "$closed_at" } } },
+    ]),
+    Job.find({ job_status: "completed", payment_status: "unpaid", price: { $gt: 0 } })
+      .sort({ completed_at: 1 })
+      .limit(limit)
+      .select("job_reference clientName jobType price completed_at createdAt assignedTechnician")
+      .populate("assignedTechnician", "firstName lastName")
+      .lean(),
+  ]);
+  const people = held.length
+    ? await Technician.find({ _id: { $in: held.map((h) => h.technician_id) } })
+        .select("firstName lastName isActive")
+        .lean()
+    : [];
+  const personBy = new Map(people.map((t) => [String(t._id), t]));
+  const lastBy = new Map(lastClosed.map((r) => [String(r._id), r.last]));
+  const technicians = held
+    .map((h) => {
+      const person = personBy.get(String(h.technician_id));
+      const last = lastBy.get(String(h.technician_id)) || null;
+      return {
+        id: String(h.technician_id),
+        name: technicianName(person) || "Technician",
+        active: person ? person.isActive !== false : false,
+        cash: money(Number(h.cash_balance) || 0, country),
+        last_settled: last,
+        days_since: last ? wholeDays(last, now) : null,
+        overdue: !last || now - new Date(last).getTime() > 14 * DAY_MS,
+      };
+    })
+    // Never settled first, then the longest wait, then the most cash.
+    .sort(
+      (a, b) =>
+        (a.days_since === null ? -1 : 0) - (b.days_since === null ? -1 : 0) ||
+        (b.days_since || 0) - (a.days_since || 0) ||
+        b.cash.amount - a.cash.amount
+    );
+  return {
+    ...head(country),
+    with_technicians: money(technicians.reduce((n, t) => n + t.cash.amount, 0), country),
+    technicians: technicians.slice(0, limit),
+    technicians_holding: technicians.length,
+    unpaid_jobs: unpaid.map((j) => {
+      const finished = j.completed_at || j.createdAt;
+      return {
+        id: String(j._id),
+        reference: j.job_reference || String(j._id).slice(-8).toUpperCase(),
+        customer: j.clientName || "",
+        service: j.jobType || "",
+        technician: technicianName(j.assignedTechnician),
+        amount: money(Number(j.price) || 0, country),
+        finished,
+        days: wholeDays(finished, now),
+      };
+    }),
+  };
+}
+
+async function cashChaseAnswer(query = {}) {
+  const limit = clamp(query.limit, 1, 200, 50);
+  const countries = await eachCountry((country) => cashChase(country, { limit }), { only: parseOnly(query.countries) });
+  return { at: new Date().toISOString(), countries };
+}
+
+// ---------------------------------------------------------------------------
+// Launch checklist
+// ---------------------------------------------------------------------------
+
+/**
+ * What a country needs to run. `where` says where the step is done: a
+ * head-office page ("super:/zones") or a page of the country's own admin
+ * ("ops:/technicians").
+ */
+async function launchChecklist(country) {
+  const [gms, admins, finance, technicians, finishedJob] = await Promise.all([
+    Admin.countDocuments({ ...countryMatch(country.code), role: "Country GM", isActive: { $ne: false } }),
+    Admin.countDocuments({ ...countryMatch(country.code), role: "Admin", isActive: { $ne: false } }),
+    FinanceUser.countDocuments({ isActive: { $ne: false } }),
+    Technician.countDocuments({ isActive: { $ne: false } }),
+    Job.exists({ job_status: "completed" }),
+  ]);
+  const published = (country.zones || []).filter((z) => z.published).length;
+  const rate = usdRateOf(country);
+  const isHome = country.code === "QA";
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const steps = [
+    {
+      key: "zone",
+      label: "A zone is published",
+      done: published > 0 || isHome,
+      detail: published
+        ? count(published, "zone published", "zones published")
+        : isHome
+          ? "Covered by the areas in App Settings"
+          : "Customers cannot be served until a zone is drawn and published",
+      where: "super:/zones",
+    },
+    {
+      key: "usd_rate",
+      label: "The dollar rate is set",
+      done: rate != null,
+      detail:
+        rate != null
+          ? `${rate} ${country.currency} to one US dollar${usdRateSource(country) === "peg" ? " (pegged)" : ""}`
+          : `${country.currency} amounts are left out of the dollar totals until it is set`,
+      where: "super:/countries",
+    },
+    {
+      key: "gm",
+      label: "A Country GM is named",
+      done: gms > 0,
+      detail: gms ? count(gms, "GM", "GMs") : "Nobody is named as running this country",
+      where: "super:/countries",
+    },
+    {
+      key: "admin",
+      label: "The country has its own admin",
+      done: admins + gms > 0,
+      detail: admins ? count(admins, "admin", "admins") : gms ? "The GM can do this work" : "Nobody can run its daily work yet",
+      where: "super:/countries",
+    },
+    {
+      key: "finance",
+      label: "A finance user keeps its books",
+      done: finance > 0,
+      detail: finance ? count(finance, "finance user", "finance users") : "Nobody keeps this country's books yet",
+      where: "super:/countries",
+    },
+    {
+      key: "support",
+      label: "A support number is set",
+      done: Boolean(country.supportPhone),
+      detail: country.supportPhone || "Customers have no number to call",
+      where: "super:/countries",
+    },
+    {
+      key: "technicians",
+      label: "Technicians are signed up",
+      done: technicians > 0,
+      detail: technicians ? count(technicians, "technician", "technicians") : "Nobody can be sent to a job yet",
+      where: "ops:/technicians",
+    },
+    {
+      key: "first_job",
+      label: "A job has been finished",
+      done: Boolean(finishedJob),
+      detail: finishedJob ? "At least one job has been completed" : "Run one job from request to receipt before opening",
+      where: "ops:/jobs",
+    },
+    {
+      key: "target",
+      label: "A monthly target is set",
+      done: Boolean(country.targets?.monthlyRevenue || country.targets?.monthlyJobs),
+      detail:
+        country.targets?.monthlyRevenue || country.targets?.monthlyJobs
+          ? "Shown on the Financials page"
+          : "Optional: the Financials page then shows progress and a forecast",
+      where: "super:/countries",
+      optional: true,
+    },
+    {
+      key: "open",
+      label: "The country is open",
+      done: Boolean(country.active),
+      detail: country.active ? "Customers there can use the app" : "Closed: customers there cannot use the app yet",
+      where: "super:/countries",
+    },
+  ];
+  const needed = steps.filter((s) => !s.optional);
+  return {
+    ...head(country),
+    active: Boolean(country.active),
+    done: needed.filter((s) => s.done).length,
+    total: needed.length,
+    next: needed.find((s) => !s.done)?.label || null,
+    steps,
+  };
+}
+
+async function launchAnswer(query = {}) {
+  const countries = await eachCountry((country) => launchChecklist(country), { only: parseOnly(query.countries) });
+  return { at: new Date().toISOString(), countries };
+}
+
+module.exports = {
+  OPEN_JOB_STATUSES,
+  staleJobs,
+  staleJobsAnswer,
+  cashChase,
+  cashChaseAnswer,
+  launchChecklist,
+  launchAnswer,
+};

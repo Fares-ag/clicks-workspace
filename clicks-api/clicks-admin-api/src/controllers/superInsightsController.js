@@ -5,6 +5,7 @@
  */
 const insights = require("../services/superInsights");
 const finance = require("../services/superFinance");
+const control = require("../services/superControl");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /**
@@ -56,6 +57,9 @@ const financials = answer("financials", 30000, finance.financialsAnswer, "Failed
 const financeTrend = answer("finance-trend", 60000, finance.financeTrend, "Failed to load the trend");
 const alerts = answer("alerts", 15000, finance.alertsAnswer, "Failed to load the alerts");
 const digest = answer("digest", 60000, () => finance.digest(), "Failed to build the digest");
+const staleJobs = answer("stale-jobs", 30000, control.staleJobsAnswer, "Failed to load the stale jobs");
+const cashChase = answer("cash-chase", 30000, control.cashChaseAnswer, "Failed to load the cash list");
+const launch = answer("launch", 15000, control.launchAnswer, "Failed to load the launch checklist");
 
 // GET /api/super/insights/board-pack.xlsx?month=2026-11
 async function boardPack(req, res) {
@@ -94,6 +98,9 @@ module.exports = {
   financeTrend,
   alerts,
   digest,
+  staleJobs,
+  cashChase,
+  launch,
   boardPack,
   clearInsightsCache,
 };

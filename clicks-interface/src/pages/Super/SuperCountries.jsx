@@ -8,6 +8,7 @@ import {
 import { useCreateAdminMutation } from "../../store/adminApi";
 import { useCreateFinanceUserMutation } from "../../store/financeApi";
 import { countryName } from "../../utils/market";
+import { LaunchChecklist } from "./SuperLists";
 
 /**
  * Each country's settings, for head office: open or pause it, what it offers,
@@ -121,6 +122,8 @@ function CountryCard({ country, staff }) {
 
       {error && <p className="super-error">{error}</p>}
       {saved && <p className="super-ok">{saved}</p>}
+
+      <LaunchChecklist code={country.code} />
 
       <h3>What this country offers</h3>
       {country.flagsFromServer ? (

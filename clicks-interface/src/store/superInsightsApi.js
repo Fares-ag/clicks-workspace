@@ -46,6 +46,18 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/alerts", params), method: "GET" }),
       providesTags: ["Country"],
     }),
+    getSuperStaleJobs: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/stale-jobs", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperCashChase: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/cash-chase", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperLaunch: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
+      providesTags: ["Country"],
+    }),
   }),
 });
 
@@ -58,6 +70,9 @@ export const {
   useGetSuperFinancialsQuery,
   useGetSuperFinanceTrendQuery,
   useGetSuperAlertsQuery,
+  useGetSuperStaleJobsQuery,
+  useGetSuperCashChaseQuery,
+  useGetSuperLaunchQuery,
 } = superInsightsApi;
 
 export { withQuery };

@@ -1614,3 +1614,96 @@
   border-color: var(--brand, #981f1f);
   box-shadow: var(--brand-ring, 0 0 0 3px rgba(152, 31, 31, 0.16));
 }
+
+/* Lists that ask for action */
+.super-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.super-lists h3 {
+  margin: 0;
+}
+
+.super-lists .super-map-list-head {
+  margin-bottom: 8px;
+}
+
+.super-lists .super-table-wrap {
+  margin: 12px 0 8px;
+}
+
+.super-fine {
+  margin: 6px 0 0;
+  color: #067647;
+}
+
+.super-launch {
+  margin: 4px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border, #eaecf0);
+  border-radius: 12px;
+  background: #fcfcfd;
+}
+
+.super-launch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.super-launch-bar {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: #eef0f3;
+  overflow: hidden;
+}
+
+.super-launch-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand, #981f1f);
+}
+
+.super-launch-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.super-launch-steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: start;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.super-launch-mark {
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  color: #fff;
+}
+
+.super-launch-steps li.is-done .super-launch-mark {
+  border-color: #067647;
+  background: #067647;
+}
+
+.super-launch-steps li.is-done strong {
+  font-weight: 500;
+}
