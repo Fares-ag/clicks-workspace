@@ -237,6 +237,7 @@
     "free_inspection_body": "This inspection is free. There is nothing to pay.",
     "pay_job_body": "Pay by card here, or pay the technician directly: cash, card on their machine, or Fawran transfer. They will confirm once it is received.",
     "pay_job_body_cash": "Pay the technician directly: cash, card on their machine, or Fawran transfer. If we sent you a payment link, you can use that. They will confirm once it is received.",
+    "pay_job_body_cash_only": "Pay the technician in cash. They will confirm once it is received.",
     "payment_received_in_job": "Payment received.",
     "pay_cash": "Pay cash to the technician",
     "pay_cash_hold": "I will pay cash",

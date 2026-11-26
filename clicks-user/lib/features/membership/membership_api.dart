@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../../core/api/dio_helper.dart';
+import '../../core/config/market.dart';
 import '../../core/config/public_config.dart';
 import '../../core/api/end_points.dart';
 import '../../core/helper/booking_errors.dart';
@@ -86,8 +87,11 @@ class MembershipStatusResult {
 class MembershipApi {
   static Future<LaunchFlags> launchFlags() async {
     try {
+      // Packages and card payment are per country: ask for the one the app
+      // is in. (An older server ignores it and answers for Qatar.)
       final response = await DioHelper.getData(
         url: EndPoints.launchFlags,
+        query: {'country': PublicConfig.market.code},
         auth: false,
       );
       if (response.statusCode == 200 && response.data is Map) {
@@ -103,8 +107,9 @@ class MembershipApi {
     final flags = await launchFlags();
     if (flags.customerMembership) return true;
     // Production Railway is still on a build without this flag.
-    // Keep the Settings entry visible while developing in Chrome / debug.
-    return kDebugMode;
+    // Keep the Settings entry visible while developing in Chrome / debug,
+    // in Qatar only: another country's answer is always its own.
+    return kDebugMode && PublicConfig.market.code == Market.qatar.code;
   }
 
   static Future<MembershipCatalog> catalog() async {

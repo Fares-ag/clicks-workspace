@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/config/market.dart';
 import '../../core/config/public_config.dart';
+import '../../core/helper/app_context.dart';
 import '../../core/helper/app_language.dart';
 import '../../core/helper/app_snack_bars.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/routing/app_motion.dart';
 import '../../core/theme/colors_manager.dart';
+import '../membership/membership_cubit.dart';
 
 /// Which country the app is in, and how it changes.
 ///
@@ -45,7 +48,20 @@ Future<bool> switchToMarket(Market market, {bool announce = true}) async {
       'market.switched'.tr(namedArgs: {'brand': PublicConfig.market.brandName}),
     );
   }
+  if (PublicConfig.market != before) _reloadForMarket();
   return true;
+}
+
+/// Packages are sold per country: what was loaded for the last one (the
+/// packages on sale, whether there are any at all) is asked for again.
+void _reloadForMarket() {
+  final context = AppContext.navigatorKey.currentContext;
+  if (context == null || !context.mounted) return;
+  try {
+    context.read<MembershipCubit>().load();
+  } catch (_) {
+    // No packages state above this screen (tests): nothing to reload.
+  }
 }
 
 /// The list of open countries. Returns the one chosen, or null.

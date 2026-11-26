@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/config/market.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/cache_helper.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -98,7 +100,10 @@ class MembershipCubit extends Cubit<MembershipState> {
     try {
       final flags = await MembershipApi.launchFlags();
       if (generation != _generation) return;
-      final enabled = flags.customerMembership || kDebugMode;
+      // The debug-build shortcut is for Qatar; another country's answer
+      // (it may sell no packages) is always taken as given.
+      final enabled = flags.customerMembership ||
+          (kDebugMode && PublicConfig.market.code == Market.qatar.code);
       if (!enabled) {
         emit(const MembershipState(enabled: false));
         return;
@@ -119,8 +124,15 @@ class MembershipCubit extends Cubit<MembershipState> {
       }
       if (generation != _generation) return;
       final preview = plans.isEmpty;
+      // The sample packages are Qatar's. Another country with nothing on
+      // sale and nothing bought has no packages to show at all.
+      final qatar = PublicConfig.market.code == Market.qatar.code;
+      if (preview && !qatar && mine.isEmpty) {
+        emit(const MembershipState(enabled: false));
+        return;
+      }
       if (preview) {
-        plans = defaultMembershipPlans;
+        plans = qatar ? defaultMembershipPlans : const [];
       }
       emit(MembershipState(
         enabled: true,
@@ -136,6 +148,10 @@ class MembershipCubit extends Cubit<MembershipState> {
       ));
     } catch (err) {
       if (generation != _generation) return;
+      if (PublicConfig.market.code != Market.qatar.code) {
+        emit(const MembershipState(enabled: false));
+        return;
+      }
       emit(MembershipState(
         enabled: true,
         interval: state.interval,

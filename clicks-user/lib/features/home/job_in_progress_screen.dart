@@ -415,7 +415,11 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       Text(
                         (PublicConfig.cardPayments
                                 ? 'home.pay_job_body'
-                                : 'home.pay_job_body_cash')
+                                // A country that takes cash only is told
+                                // so: no card machine, no bank transfer.
+                                : PublicConfig.market.takesCards
+                                    ? 'home.pay_job_body_cash'
+                                    : 'home.pay_job_body_cash_only')
                             .tr(),
                         style: const TextStyle(
                           fontSize: 13,
