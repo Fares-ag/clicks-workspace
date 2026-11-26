@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { useGetSuperFinancialsQuery, useGetSuperFinanceTrendQuery } from "../../store/superInsightsApi";
 import { CashChaseCard } from "./SuperLists";
+import { RunningCostsCard } from "./SuperPeople";
 import {
   BarRows,
   Change,
@@ -449,6 +450,8 @@ function SuperFinancials() {
               </div>
             </section>
           </div>
+
+          <RunningCostsCard month={month} />
 
           <CashChaseCard />
 

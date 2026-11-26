@@ -15,6 +15,7 @@ module.exports = {
   Admin: require("./Admin"),
   Country: require("./Country"),
   CountryZoneVersion: require("./CountryZoneVersion"),
+  CountryCost: require("./CountryCost"),
   CoverageMiss: require("./CoverageMiss"),
   Customer: require("./Customer"),
   CustomerOnboarding: require("./CustomerOnboarding"),

@@ -2123,3 +2123,95 @@
     flex: none;
   }
 }
+
+/* Search, People, Running costs */
+.super-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(440px, 46vw);
+  height: 44px;
+  margin-left: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.super-find:focus-within {
+  border-color: var(--brand, #981f1f);
+  box-shadow: var(--brand-ring, 0 0 0 3px rgba(152, 31, 31, 0.16));
+}
+
+.super-find img {
+  width: 18px;
+  height: 18px;
+  opacity: 0.6;
+}
+
+.super-find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--brand-ink, #101828);
+}
+
+.super-shell .topbar-left {
+  display: flex;
+  align-items: center;
+}
+
+.super-search-form {
+  display: flex;
+  gap: 12px;
+  max-width: 720px;
+}
+
+.super-search-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.super-search-form input:focus {
+  outline: none;
+  border-color: var(--brand, #981f1f);
+  box-shadow: var(--brand-ring, 0 0 0 3px rgba(152, 31, 31, 0.16));
+}
+
+.super-table .super-pill {
+  margin-left: 8px;
+}
+
+.super-cost-total {
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.super-cost-form {
+  margin: 12px 0 16px;
+}
+
+.super-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .super-find {
+    display: none;
+  }
+}

@@ -30,6 +30,8 @@ const AdminSchema = new mongoose.Schema(
     profilePicture: { type: String },
     password: { type: String, required: true, select: false },
     isActive: { type: Boolean, default: true },
+    /** The last time this person signed in (head office's access list). */
+    lastLoginAt: { type: Date, default: null },
     /** Increment to invalidate all outstanding JWTs for this admin. */
     authTokenVersion: { type: Number, default: 0 },
     fcm_token: { type: String, default: null },

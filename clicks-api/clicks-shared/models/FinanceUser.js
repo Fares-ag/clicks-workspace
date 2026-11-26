@@ -12,6 +12,8 @@ const FinanceUserSchema = new mongoose.Schema(
       default: "operator",
     },
     isActive: { type: Boolean, default: true },
+    /** The last time this person signed in (head office's access list). */
+    lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

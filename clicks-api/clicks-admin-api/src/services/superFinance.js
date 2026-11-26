@@ -182,10 +182,12 @@ async function financials(country, month) {
   const { start, end } = monthBounds(country, month);
   const prev = monthBounds(country, shiftMonth(month, -1));
   const now = new Date();
-  const [jobs, before, settled, cash, unpaid, hours] = await Promise.all([
+  const [jobs, before, settled, overheads, cash, unpaid, hours] = await Promise.all([
     jobMoney(start, end),
     jobMoney(prev.start, prev.end),
     settlementsIn(start, end),
+    // Rent, salaries and the like, written by head office for this month.
+    require("./superPeople").costTotal(month),
     cashPosition(country),
     unpaidJobs(country),
     TechnicianEarnings.aggregate([
@@ -195,7 +197,10 @@ async function financials(country, month) {
     ]),
   ]);
   const m = (amount) => money(amount, country);
-  const profit = jobs.gross_profit - settled.running_costs;
+  // Running costs: what technicians spent in the field (from their closed
+  // settlements) plus the costs head office wrote for the month.
+  const runningCosts = settled.running_costs + overheads;
+  const profit = jobs.gross_profit - runningCosts;
   const technicians = jobs.technicians.size;
   const onlineHours = hours[0]?.hours || 0;
   const per = (amount, by) => m(by > 0 ? amount / by : 0);
@@ -221,7 +226,9 @@ async function financials(country, month) {
     margin: pct(jobs.gross_profit, jobs.revenue),
     refunded: m(jobs.refunded),
     waived: m(jobs.waived),
-    running_costs: m(settled.running_costs),
+    running_costs: m(runningCosts),
+    field_costs: m(settled.running_costs),
+    overheads: m(overheads),
     profit: m(profit),
     previous: {
       month: shiftMonth(month, -1),

@@ -51,6 +51,7 @@ const SECTIONS = [
     items: [
       { label: "Countries", icon: "/icons/configurator.svg", to: "/countries" },
       { label: "Zones", icon: "/icons/map.svg", to: "/zones" },
+      { label: "People", icon: "/icons/admin.svg", to: "/people" },
       { label: "Activity", icon: "/icons/li-newspaper.svg", to: "/activity" },
     ],
   },
@@ -82,6 +83,7 @@ function SuperLayout() {
   const location = useLocation();
   const { data: alerts } = useGetSuperAlertsQuery(undefined, { skip: !token || !allowed, pollingInterval: 60000 });
   const pressing = (alerts?.counts?.urgent || 0) + (alerts?.counts?.warning || 0);
+  const [find, setFind] = useState("");
   const [menuOpen, setMenuOpen] = useState(() => !isNarrow());
   const [narrow, setNarrow] = useState(isNarrow);
 
@@ -186,6 +188,24 @@ function SuperLayout() {
             >
               <img src="/icons/menu-fries-left.svg" alt="" />
             </button>
+            <form
+              className="super-find"
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = find.trim();
+                if (q) navigate(`/search?q=${encodeURIComponent(q)}`);
+              }}
+            >
+              <img src="/icons/Search.svg" alt="" />
+              <input
+                type="search"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+                placeholder="Find a customer, technician or job in any country"
+                aria-label="Search every country"
+              />
+            </form>
           </div>
           <div className="topbar-right">
             <div className="admin-notification-bell">

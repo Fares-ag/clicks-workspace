@@ -10,6 +10,7 @@ const { adminToken, bearer } = require("../helpers/tokens");
 const {
   Admin,
   Country,
+  CountryCost,
   FinanceUser,
   Job,
   SOSRequest,
@@ -669,5 +670,153 @@ describe("Lists that ask for action", () => {
     }
     expect(second.done).toBe(7);
     expect(second.next).toBe("A zone is published");
+  });
+});
+
+describe("Search, access and running costs", () => {
+  const post = (path, body, headers = superAdmin()) => request(adminApp).post(path).set(headers).send(body);
+  const del = (path, headers = superAdmin()) => request(adminApp).delete(path).set(headers);
+  const egAdmin = async () => {
+    await Admin.create({
+      _id: EG_ADMIN_ID,
+      firstName: "Egypt",
+      lastName: "Admin",
+      role: "Admin",
+      countryCode: "EG",
+      email: "eg-admin@test.local",
+      phone: "+201000000000",
+      password: "x".repeat(20),
+      isActive: true,
+    });
+    return bearer(adminToken("Admin", EG_ADMIN_ID));
+  };
+
+  test("search finds a customer, a technician and a job, and says which country each is in", async () => {
+    await threeCountries();
+    const customer = await seedCustomer({ first_name: "Mariam", last_name: "Hassan" });
+    const source = await seedSource();
+    const tech = await seedTechnician({ countryCode: "EG", email: "eg-s@test.local", firstName: "Karim", lastName: "Hassan" });
+    const egJob = await job("EG", { customer, source, technician: tech, extra: { clientName: "Mariam Hassan", job_reference: "EG-7001" } });
+    await job("QA", { customer, source, extra: { clientName: "Someone Else", job_reference: "QA-9001" } });
+
+    const short = await get("/api/super/search?q=ha");
+    expect(short.status).toBe(200);
+    expect(short.body.too_short).toBe(true);
+
+    const res = await get("/api/super/search?q=hassan");
+    expect(res.status).toBe(200);
+    expect(res.body.customers.map((c) => c.name)).toEqual(["Mariam Hassan"]);
+    const eg = res.body.countries.find((c) => c.code === "EG");
+    expect(eg.jobs.map((j) => j.id)).toEqual([String(egJob._id)]);
+    expect(eg.technicians.map((t) => t.name)).toEqual(["Karim Hassan"]);
+    // Nothing of Qatar's matches, so Qatar is not listed.
+    expect(res.body.countries.map((c) => c.code)).toEqual(["EG"]);
+
+    const byReference = await get("/api/super/search?q=QA-9001");
+    expect(byReference.body.countries.map((c) => c.code)).toEqual(["QA"]);
+    expect(byReference.body.countries[0].jobs[0].reference).toBe("QA-9001");
+
+    // Both words must match.
+    expect((await get("/api/super/search?q=mariam%20nobody")).body.found).toBe(0);
+    // Head office only.
+    expect((await get("/api/super/search?q=hassan", await egAdmin())).status).toBe(403);
+  });
+
+  test("access: who can sign in to each country, with head office apart and seed accounts marked", async () => {
+    await threeCountries();
+    const asEgypt = await egAdmin();
+    await Admin.create({
+      firstName: "Seed",
+      lastName: "Account",
+      role: "Admin",
+      countryCode: "QA",
+      email: "admin2@clicks.local",
+      phone: "+97466600009",
+      password: "x".repeat(20),
+      isActive: true,
+    });
+    await FinanceUser.collection.insertOne({ countryCode: "EG", email: "eg-fin@test.local", name: "Cairo Books", role: "operator", isActive: true });
+
+    const res = await get("/api/super/access");
+    expect(res.status).toBe(200);
+    expect(res.body.head_office.map((p) => p.name)).toEqual(["Head Office"]);
+    const eg = res.body.countries.find((c) => c.code === "EG");
+    expect(eg.people.map((p) => [p.name, p.role])).toEqual([
+      ["Egypt Admin", "Admin"],
+      ["Cairo Books", "Finance operator"],
+    ]);
+    const qa = res.body.countries.find((c) => c.code === "QA");
+    // The Super Admin is head office's, not Qatar's.
+    expect(qa.people.map((p) => p.name)).toEqual(["Seed Account"]);
+    expect(qa.people[0].seed_account).toBe(true);
+    expect(res.body.counts.seed_accounts).toBe(1);
+    expect(eg.people[0].last_sign_in).toBeNull();
+    expect((await get("/api/super/access", asEgypt)).status).toBe(403);
+  });
+
+  test("a sign-in is written down for the access list", async () => {
+    await threeCountries();
+    const bcrypt = require("../../clicks-admin-api/node_modules/bcryptjs");
+    await Admin.updateOne({ _id: SUPER_ID }, { $set: { password: await bcrypt.hash("a-long-password-1", 10) } });
+    const signIn = await request(adminApp).post("/api/auth/login").send({ email: "super@test.local", password: "a-long-password-1" });
+    expect(signIn.status).toBe(200);
+    // Written just after the answer is sent.
+    let seen = null;
+    for (let i = 0; i < 20 && !seen; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      seen = (await Admin.findById(SUPER_ID).select("lastLoginAt").lean()).lastLoginAt;
+    }
+    expect(seen).toBeTruthy();
+    expect(Date.now() - new Date(seen).getTime()).toBeLessThan(60000);
+  });
+
+  test("running costs: head office writes them per country and month; they come off the profit", async () => {
+    await threeCountries();
+    await hundredDollarsEach();
+    const month = thisMonth();
+    const before = (await get(`/api/super/insights/financials?month=${month}`)).body;
+    const egBefore = before.countries.find((c) => c.code === "EG");
+    expect(egBefore.overheads.amount).toBe(0);
+
+    const bad = await post("/api/super/countries/EG/costs", { month, category: "rent", amount: 0 });
+    expect(bad.status).toBe(400);
+    expect((await post("/api/super/countries/ZZ/costs", { month, category: "rent", amount: 10 })).status).toBe(404);
+    expect((await post("/api/super/countries/EG/costs", { month, category: "party", amount: 10 })).status).toBe(400);
+    expect((await post("/api/super/countries/EG/costs", { month, category: "rent", amount: 10 }, await egAdmin())).status).toBe(403);
+
+    const rent = await post("/api/super/countries/EG/costs", { month, category: "rent", amount: 1000, note: "New Cairo office" });
+    expect(rent.status).toBe(201);
+    await post("/api/super/countries/EG/costs", { month, category: "salaries", amount: 500 });
+    await post("/api/super/countries/QA/costs", { month, category: "fuel", amount: 36.4 });
+    // Each row carries its own country, whatever country head office works in.
+    expect((await CountryCost.collection.find({}).toArray()).map((r) => r.countryCode).sort()).toEqual(["EG", "EG", "QA"]);
+
+    const list = await get(`/api/super/costs?month=${month}`);
+    expect(list.status).toBe(200);
+    const eg = list.body.countries.find((c) => c.code === "EG");
+    expect(eg.total).toMatchObject({ amount: 1500, currency: "EGP", usd: 30 });
+    expect(eg.rows.map((r) => [r.category, r.amount.amount, r.note])).toEqual([
+      ["rent", 1000, "New Cairo office"],
+      ["salaries", 500, ""],
+    ]);
+    expect(eg.rows[0].added_by).toBe("Head Office");
+    expect(list.body.countries.find((c) => c.code === "AE").rows).toEqual([]);
+    expect(list.body.total).toMatchObject({ usd: 40, complete: true });
+
+    const after = (await get(`/api/super/insights/financials?month=${month}`)).body;
+    const egAfter = after.countries.find((c) => c.code === "EG");
+    expect(egAfter.overheads).toMatchObject({ amount: 1500, currency: "EGP" });
+    expect(egAfter.running_costs.amount).toBe(egBefore.running_costs.amount + 1500);
+    expect(egAfter.profit.amount).toBe(egBefore.profit.amount - 1500);
+    expect(after.total.profit_usd).toBeCloseTo(before.total.profit_usd - 40, 2);
+    // Another month is untouched.
+    const other = (await get("/api/super/insights/financials?month=2025-01")).body;
+    expect(other.countries.find((c) => c.code === "EG").overheads.amount).toBe(0);
+
+    const gone = await del(`/api/super/costs/${rent.body.id}`);
+    expect(gone.status).toBe(200);
+    expect((await del(`/api/super/costs/${rent.body.id}`)).status).toBe(404);
+    const end = (await get(`/api/super/costs?month=${month}`)).body.countries.find((c) => c.code === "EG");
+    expect(end.total.amount).toBe(500);
   });
 });

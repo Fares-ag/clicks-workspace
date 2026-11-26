@@ -24,6 +24,8 @@ const SuperWall = lazyPage(() => import("./pages/Super/SuperWall.jsx"));
 const SuperCountries = lazyPage(() => import("./pages/Super/SuperCountries.jsx"));
 const SuperZones = lazyPage(() => import("./pages/Super/SuperZones.jsx"));
 const SuperActivity = lazyPage(() => import("./pages/Super/SuperActivity.jsx"));
+const SuperSearch = lazyPage(() => import("./pages/Super/SuperPeople.jsx").then((m) => ({ default: m.SuperSearch })));
+const SuperAccess = lazyPage(() => import("./pages/Super/SuperPeople.jsx").then((m) => ({ default: m.SuperAccess })));
 const AdminLayout = lazyPage(() => import("./components/AdminLayout.jsx"));
 
 const PageFallback = () => (
@@ -127,6 +129,8 @@ function SuperApp({ token, location }) {
         <Route path="/countries" element={<SuperCountries />} />
         <Route path="/zones" element={<SuperZones />} />
         <Route path="/activity" element={<SuperActivity />} />
+        <Route path="/search" element={<SuperSearch />} />
+        <Route path="/people" element={<SuperAccess />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -66,6 +66,9 @@ async function login(req, res) {
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
 
+    // For head office's access list. Never holds up or fails a sign-in.
+    Admin.updateOne({ _id: admin._id }, { $set: { lastLoginAt: new Date() } }, { timestamps: false }).catch(() => {});
+
     res.json({
       accessToken,
       refreshToken,

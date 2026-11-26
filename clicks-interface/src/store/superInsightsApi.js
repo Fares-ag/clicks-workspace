@@ -58,6 +58,26 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
       providesTags: ["Country"],
     }),
+    getSuperSearch: builder.query({
+      query: (params) => ({ url: withQuery("/super/search", params), method: "GET" }),
+      keepUnusedDataFor: 30,
+    }),
+    getSuperAccess: builder.query({
+      query: () => ({ url: "/super/access", method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    getSuperCosts: builder.query({
+      query: (params) => ({ url: withQuery("/super/costs", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    addSuperCost: builder.mutation({
+      query: ({ code, ...body }) => ({ url: `/super/countries/${code}/costs`, method: "POST", body }),
+      invalidatesTags: ["Comparison"],
+    }),
+    removeSuperCost: builder.mutation({
+      query: (id) => ({ url: `/super/costs/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Comparison"],
+    }),
   }),
 });
 
@@ -73,6 +93,11 @@ export const {
   useGetSuperStaleJobsQuery,
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
+  useGetSuperSearchQuery,
+  useGetSuperAccessQuery,
+  useGetSuperCostsQuery,
+  useAddSuperCostMutation,
+  useRemoveSuperCostMutation,
 } = superInsightsApi;
 
 export { withQuery };

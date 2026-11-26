@@ -400,6 +400,9 @@ async function login(req, res) {
       email: user.email,
     });
 
+    // For head office's access list. Never holds up or fails a sign-in.
+    FinanceUser.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }, { timestamps: false }).catch(() => {});
+
     res.json({
       accessToken,
       user: {

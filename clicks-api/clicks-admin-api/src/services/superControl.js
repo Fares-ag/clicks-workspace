@@ -197,6 +197,14 @@ async function cashChaseAnswer(query = {}) {
  * ("ops:/technicians").
  */
 async function launchChecklist(country) {
+  // Qatar's number may come from the server's own setting, as it always has.
+  const fallbackPhone =
+    country.code === "QA"
+      ? await require("../../../clicks-shared/services/opsSettings")
+          .getSupportPhone()
+          .catch(() => "")
+      : "";
+  const phone = country.supportPhone || fallbackPhone || "";
   const [gms, admins, finance, technicians, finishedJob] = await Promise.all([
     Admin.countDocuments({ ...countryMatch(country.code), role: "Country GM", isActive: { $ne: false } }),
     Admin.countDocuments({ ...countryMatch(country.code), role: "Admin", isActive: { $ne: false } }),
@@ -254,8 +262,8 @@ async function launchChecklist(country) {
     {
       key: "support",
       label: "A support number is set",
-      done: Boolean(country.supportPhone),
-      detail: country.supportPhone || "Customers have no number to call",
+      done: Boolean(phone),
+      detail: phone || "Customers have no number to call",
       where: "super:/countries",
     },
     {
@@ -279,7 +287,7 @@ async function launchChecklist(country) {
       detail:
         country.targets?.monthlyRevenue || country.targets?.monthlyJobs
           ? "Shown on the Financials page"
-          : "Optional: the Financials page then shows progress and a forecast",
+          : "The Financials page then shows progress and a forecast",
       where: "super:/countries",
       optional: true,
     },
