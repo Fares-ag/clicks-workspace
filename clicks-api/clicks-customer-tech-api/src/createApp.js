@@ -139,9 +139,36 @@ function createTechApp(opts = {}) {
     require("./controllers/skipcashController").handleWebhook
   );
 
-  app.get("/api/launch-flags", (_req, res) => {
+  app.get("/api/launch-flags", async (req, res) => {
     const { getLaunchFlags } = require("./utils/featureFlags");
-    res.json(getLaunchFlags());
+    const launch = getLaunchFlags();
+    // Packages and card payment are per market. An app that says which
+    // market it is in (?country=) is answered with that market's switches;
+    // with none, or one that is not open, the answer is the server's own,
+    // exactly as before markets.
+    try {
+      const registry = require("../../clicks-shared/services/countryRegistry");
+      const code = registry.normalizeCode(req.query.country);
+      if (code && code !== registry.DEFAULT_COUNTRY_CODE) {
+        const market = (await registry.listActiveCountries()).find((c) => c.code === code);
+        if (market) {
+          const flags = registry.marketFlags(market, launch);
+          return res.json({
+            ...launch,
+            publicSos: flags.publicSos,
+            publicSignup: flags.publicSignup,
+            customerMembership: flags.customerMembership,
+            skipcash: flags.jobCardPay,
+            membershipCard: flags.membershipCard,
+            membershipAutoRenew: flags.membershipAutoRenew,
+            savedCards: flags.savedCards,
+          });
+        }
+      }
+    } catch (_) {
+      // Fall through to the server's own switches.
+    }
+    res.json(launch);
   });
 
   app.use(sentryErrorMiddleware());

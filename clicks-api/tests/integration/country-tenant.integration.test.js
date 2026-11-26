@@ -1370,6 +1370,19 @@ describe("Phase 3: staging markets", () => {
         },
       }
     );
+    // Egypt takes cash only: a card machine, a wallet or a transfer is refused.
+    for (const method of ["card", "wallet", "fawran"]) {
+      const refused = await request(techApp)
+        .post(`/api/jobs/${cairoJob._id}/payment`)
+        .set(asTech)
+        .send({ payment_method: method });
+      expect([method, refused.status, refused.body.code]).toEqual([
+        method,
+        400,
+        "PAYMENT_METHOD_NOT_AVAILABLE",
+      ]);
+    }
+    expect((await Job.findById(cairoJob._id).lean()).payment_status).not.toBe("paid");
     const paid = await request(techApp)
       .post(`/api/jobs/${cairoJob._id}/payment`)
       .set(asTech)
@@ -1466,6 +1479,21 @@ describe("Phase 3: staging markets", () => {
     expect(inQatar.body.plans.map((p) => p.code)).toEqual(["qa-wash"]);
     const inEgypt = await plans("?country=EG");
     expect(inEgypt.body).toMatchObject({ plans: [], enabled: false });
+
+    // The switches the app reads follow the country it says it is in.
+    const switches = async (q) => (await request(techApp).get(`/api/launch-flags${q}`)).body;
+    const qatar = await switches("");
+    expect(await switches("?country=QA")).toEqual(qatar);
+    expect(await switches("?country=EG")).toMatchObject({
+      customerMembership: false,
+      skipcash: false,
+      membershipCard: false,
+      membershipAutoRenew: false,
+      savedCards: false,
+    });
+    // A country that is not open, or does not exist, is not answered for.
+    expect(await switches("?country=AE")).toEqual(qatar);
+    expect(await switches("?country=ZZ")).toEqual(qatar);
   });
 });
 

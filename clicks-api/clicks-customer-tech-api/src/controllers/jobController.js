@@ -1224,6 +1224,17 @@ const confirmPayment = async (req, res) => {
         code: "INVALID_PAYMENT_METHOD",
       });
     }
+    // A market that takes cash only records cash only: no card machine, no
+    // wallet, no transfer. (Qatar takes them all, as before.)
+    if (method !== "cash") {
+      const market = await require("../../../clicks-shared/services/countryRegistry").countryOf(job);
+      if (market && market.paymentAdapter === "cash_only") {
+        return res.status(400).json({
+          error: "Only cash is taken in this country",
+          code: "PAYMENT_METHOD_NOT_AVAILABLE",
+        });
+      }
+    }
     // Payment is collected during in_progress (before complete). Legacy unpaid
     // completed jobs can still be paid to clear the queue.
     if (!["in_progress", "completed"].includes(job.job_status)) {
