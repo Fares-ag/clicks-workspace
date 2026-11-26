@@ -226,6 +226,7 @@ describe("Head office analytics", () => {
       "stale-jobs",
       "cash-chase",
       "launch",
+      "league",
       "board-pack.xlsx",
     ];
     for (const path of paths) {
@@ -818,5 +819,68 @@ describe("Search, access and running costs", () => {
     expect((await del(`/api/super/costs/${rent.body.id}`)).status).toBe(404);
     const end = (await get(`/api/super/costs?month=${month}`)).body.countries.find((c) => c.code === "EG");
     expect(end.total.amount).toBe(500);
+  });
+});
+
+describe("Service targets and the technician league", () => {
+  test("a country slower than its target today raises an alert; inside the target it does not", async () => {
+    await threeCountries();
+    const patch = (code, body) => request(adminApp).patch(`/api/countries/${code}`).set(superAdmin()).send(body);
+    const saved = await patch("QA", { targets: { monthlyRevenue: null, monthlyJobs: null, assignMinutes: 3, arriveMinutes: 30 } });
+    expect(saved.status).toBe(200);
+    expect((saved.body.country || saved.body).targets).toMatchObject({ assignMinutes: 3, arriveMinutes: 30 });
+    expect((await patch("QA", { targets: { assignMinutes: -1 } })).status).toBe(400);
+    registry.clearCountryCache();
+
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const tech = await seedTechnician({ countryCode: "QA", email: "qa-slow@test.local" });
+    // Three of today's jobs: assigned after 5 minutes (target 3), arrived after 20 (target 30).
+    const now = new Date();
+    for (let i = 0; i < 3; i += 1) {
+      await job("QA", { customer, source, technician: tech, extra: { createdAt: new Date(now.getTime() - 60 * 60000) } });
+    }
+    clearInsightsCache();
+    const alerts = (await get("/api/super/insights/alerts")).body.alerts.filter((a) => a.country === "QA");
+    const slow = alerts.find((a) => a.kind === "slow_assign");
+    expect(slow).toBeTruthy();
+    expect(slow.title).toBe("Taking 5 minutes to assign a technician today; the target is 3");
+    expect(slow.severity).toBe("warning");
+    expect(alerts.find((a) => a.kind === "slow_arrive")).toBeUndefined();
+
+    // A looser target: no alert.
+    await patch("QA", { targets: { monthlyRevenue: null, monthlyJobs: null, assignMinutes: 10, arriveMinutes: 30 } });
+    registry.clearCountryCache();
+    clearInsightsCache();
+    const after = (await get("/api/super/insights/alerts")).body.alerts.filter((a) => a.country === "QA");
+    expect(after.find((a) => a.kind === "slow_assign")).toBeUndefined();
+  });
+
+  test("the league ranks technicians from every country together, each with their country", async () => {
+    await threeCountries();
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const doha = await seedTechnician({ countryCode: "QA", email: "qa-l@test.local", firstName: "Doha", lastName: "Star" });
+    const cairo = await seedTechnician({ countryCode: "EG", email: "eg-l@test.local", firstName: "Cairo", lastName: "Star" });
+    await job("QA", { customer, source, technician: doha, price: 364 });
+    await job("QA", { customer, source, technician: doha, price: 364 });
+    await job("QA", { customer, source, technician: doha, status: "cancelled" });
+    await job("EG", { customer, source, technician: cairo, price: 5000, extra: { rating: 5 } });
+
+    const res = await get("/api/super/insights/league");
+    expect(res.status).toBe(200);
+    expect(res.body.technicians).toBe(2);
+    expect(res.body.rows.map((r) => [r.rank, r.name, r.country, r.completed])).toEqual([
+      [1, "Doha Star", "QA", 2],
+      [2, "Cairo Star", "EG", 1],
+    ]);
+    expect(res.body.rows[0]).toMatchObject({ given: 3, cancelled: 1, completion_rate: 66.7, minutes_to_arrive: 15 });
+    expect(res.body.rows[0].revenue).toMatchObject({ amount: 728, currency: "QAR", usd: 200 });
+    expect(res.body.rows[1]).toMatchObject({ rating: 5, country_name: "Egypt" });
+    expect(res.body.rows[1].revenue).toMatchObject({ amount: 5000, currency: "EGP", usd: 100 });
+    expect(res.body.total).toMatchObject({ completed: 3, revenue_usd: 300, complete: true });
+    // One country only, when asked.
+    const egypt = await get("/api/super/insights/league?countries=EG");
+    expect(egypt.body.rows.map((r) => r.name)).toEqual(["Cairo Star"]);
   });
 });

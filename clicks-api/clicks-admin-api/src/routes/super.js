@@ -26,6 +26,7 @@ router.get("/insights/digest", ...hq, insights.digest);
 router.get("/insights/stale-jobs", ...hq, insights.staleJobs);
 router.get("/insights/cash-chase", ...hq, insights.cashChase);
 router.get("/insights/launch", ...hq, insights.launch);
+router.get("/insights/league", ...hq, insights.league);
 
 // Search in every country, who can sign in where, running costs per country.
 const people = require("../controllers/superPeopleController");
@@ -34,6 +35,9 @@ router.get("/access", ...hq, people.access);
 router.get("/costs", ...hq, people.costs);
 router.post("/countries/:code/costs", ...hq, people.addCost);
 router.delete("/costs/:id", ...hq, people.removeCost);
+router.post("/people/new-password/set-up-accounts", ...hq, people.askSeedAccounts);
+router.post("/people/:id/new-password", ...hq, people.askNewPassword);
+router.post("/people/:id/two-step/reset", ...hq, people.resetTwoStep);
 router.get("/insights/board-pack.xlsx", ...hq, insights.boardPack);
 router.get("/series", ...hq, ctrl.series);
 router.post("/enter-country", ...hq, ctrl.enterCountry);

@@ -32,6 +32,20 @@ const AdminSchema = new mongoose.Schema(
     isActive: { type: Boolean, default: true },
     /** The last time this person signed in (head office's access list). */
     lastLoginAt: { type: Date, default: null },
+    /** Head office asked for a new password: it is chosen at the next sign-in. */
+    mustChangePassword: { type: Boolean, default: false },
+    /**
+     * Two-step sign-in with an authenticator app. `secret` is the key in use,
+     * `pending` one being set up and not confirmed yet; both are kept
+     * encrypted and never leave the server. `lastCounter` stops a code being
+     * used twice.
+     */
+    twoStep: {
+      secret: { type: String, default: null, select: false },
+      pending: { type: String, default: null, select: false },
+      enabledAt: { type: Date, default: null },
+      lastCounter: { type: Number, default: null, select: false },
+    },
     /** Increment to invalidate all outstanding JWTs for this admin. */
     authTokenVersion: { type: Number, default: 0 },
     fcm_token: { type: String, default: null },

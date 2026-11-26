@@ -50,6 +50,8 @@ function serialize(country) {
     targets: {
       monthlyRevenue: country.targets?.monthlyRevenue ?? null,
       monthlyJobs: country.targets?.monthlyJobs ?? null,
+      assignMinutes: country.targets?.assignMinutes ?? null,
+      arriveMinutes: country.targets?.arriveMinutes ?? null,
     },
     paymentAdapter: country.paymentAdapter,
     flagsFromServer: country.flagsFromServer === true,
@@ -145,10 +147,12 @@ function readFields(body, { code }) {
     };
     const monthlyRevenue = target(body.targets?.monthlyRevenue);
     const monthlyJobs = target(body.targets?.monthlyJobs);
-    if (Number.isNaN(monthlyRevenue) || Number.isNaN(monthlyJobs)) {
-      return { error: "targets must be { monthlyRevenue, monthlyJobs }, zero or more" };
+    const assignMinutes = target(body.targets?.assignMinutes);
+    const arriveMinutes = target(body.targets?.arriveMinutes);
+    if ([monthlyRevenue, monthlyJobs, assignMinutes, arriveMinutes].some((v) => Number.isNaN(v))) {
+      return { error: "targets must be { monthlyRevenue, monthlyJobs, assignMinutes, arriveMinutes }, zero or more" };
     }
-    out.targets = { monthlyRevenue, monthlyJobs };
+    out.targets = { monthlyRevenue, monthlyJobs, assignMinutes, arriveMinutes };
   }
   if (body.paymentAdapter !== undefined) {
     const adapter = String(body.paymentAdapter || "").trim();

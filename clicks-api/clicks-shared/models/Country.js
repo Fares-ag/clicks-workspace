@@ -102,6 +102,9 @@ const CountrySchema = new mongoose.Schema(
     targets: {
       monthlyRevenue: { type: Number, default: null, min: 0 },
       monthlyJobs: { type: Number, default: null, min: 0 },
+      /** Service targets: minutes from a job being made to a technician assigned, and to arriving. */
+      assignMinutes: { type: Number, default: null, min: 0 },
+      arriveMinutes: { type: Number, default: null, min: 0 },
     },
     paymentAdapter: { type: String, enum: PAYMENT_ADAPTERS, default: "cash_only" },
     /** Operating zones. Customer coverage uses the published shapes only. */

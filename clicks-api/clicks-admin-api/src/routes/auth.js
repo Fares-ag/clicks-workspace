@@ -22,6 +22,14 @@ router.post("/refresh-token", authController.refreshToken);
 // GET /api/auth/me
 router.get("/me", authenticateToken, authController.me);
 
+// Two-step sign-in with an authenticator app, for head office's own accounts.
+const { requireRoles } = require("../middleware/rbac");
+const superOnly = [authenticateToken, requireRoles(["Super Admin"])];
+router.get("/two-step", ...superOnly, authController.twoStepStatus);
+router.post("/two-step/start", authLimiter, ...superOnly, authController.twoStepStart);
+router.post("/two-step/confirm", authLimiter, ...superOnly, authController.twoStepConfirm);
+router.post("/two-step/off", authLimiter, ...superOnly, authController.twoStepOff);
+
 // PUT /api/auth/fcm-token
 router.put("/fcm-token", authenticateToken, authController.saveFcmToken);
 

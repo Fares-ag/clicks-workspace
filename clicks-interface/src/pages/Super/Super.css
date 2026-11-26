@@ -2215,3 +2215,72 @@
     display: none;
   }
 }
+
+/* People: sign-in controls and two-step set-up */
+.super-people-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.super-people-acts .super-pill {
+  margin-left: 0;
+}
+
+.super-two-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+
+.super-two-step-form {
+  flex: 1;
+  min-width: min(100%, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.super-two-step-form ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.super-two-step-form code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f2f4f7;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.super-two-step-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 220px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--brand-ink-2, #344054);
+}
+
+.super-two-step-form input {
+  padding: 9px 12px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+}
+
+.super-two-step-form input:focus {
+  outline: none;
+  border-color: var(--brand, #981f1f);
+  box-shadow: var(--brand-ring, 0 0 0 3px rgba(152, 31, 31, 0.16));
+}

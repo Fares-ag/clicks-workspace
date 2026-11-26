@@ -58,6 +58,37 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
       providesTags: ["Country"],
     }),
+    getSuperLeague: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/league", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    askNewPassword: builder.mutation({
+      query: ({ id, on = true }) => ({ url: `/super/people/${id}/new-password`, method: "POST", body: { on } }),
+      invalidatesTags: ["Country"],
+    }),
+    askSetUpAccounts: builder.mutation({
+      query: () => ({ url: "/super/people/new-password/set-up-accounts", method: "POST" }),
+      invalidatesTags: ["Country"],
+    }),
+    resetTwoStep: builder.mutation({
+      query: (id) => ({ url: `/super/people/${id}/two-step/reset`, method: "POST" }),
+      invalidatesTags: ["Country"],
+    }),
+    getTwoStep: builder.query({
+      query: () => ({ url: "/auth/two-step", method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    startTwoStep: builder.mutation({
+      query: () => ({ url: "/auth/two-step/start", method: "POST" }),
+    }),
+    confirmTwoStep: builder.mutation({
+      query: (code) => ({ url: "/auth/two-step/confirm", method: "POST", body: { code } }),
+      invalidatesTags: ["Country"],
+    }),
+    turnOffTwoStep: builder.mutation({
+      query: (code) => ({ url: "/auth/two-step/off", method: "POST", body: { code } }),
+      invalidatesTags: ["Country"],
+    }),
     getSuperSearch: builder.query({
       query: (params) => ({ url: withQuery("/super/search", params), method: "GET" }),
       keepUnusedDataFor: 30,
@@ -93,6 +124,14 @@ export const {
   useGetSuperStaleJobsQuery,
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
+  useGetSuperLeagueQuery,
+  useAskNewPasswordMutation,
+  useAskSetUpAccountsMutation,
+  useResetTwoStepMutation,
+  useGetTwoStepQuery,
+  useStartTwoStepMutation,
+  useConfirmTwoStepMutation,
+  useTurnOffTwoStepMutation,
   useGetSuperSearchQuery,
   useGetSuperAccessQuery,
   useGetSuperCostsQuery,

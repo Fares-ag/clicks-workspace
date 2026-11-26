@@ -113,16 +113,21 @@ const person = (kind) => (row) => ({
   added: row.createdAt || null,
   last_sign_in: row.lastLoginAt || null,
   seed_account: isSeedAccount(row.email),
+  // Admin accounts only: the finance portal has its own sign-in.
+  new_password_asked: kind === "admin" ? row.mustChangePassword === true : null,
+  two_step: kind === "admin" ? Boolean(row.twoStep?.enabledAt) : null,
 });
 
 async function access() {
   const headOffice = await runUnscoped(() =>
-    Admin.find({ role: "Super Admin" }).select("firstName lastName role email isActive createdAt lastLoginAt").lean()
+    Admin.find({ role: "Super Admin" })
+      .select("firstName lastName role email isActive createdAt lastLoginAt mustChangePassword twoStep.enabledAt")
+      .lean()
   );
   const countries = await eachCountry(async (country) => {
     const [admins, finance] = await Promise.all([
       Admin.find({ ...countryMatch(country.code), role: { $ne: "Super Admin" } })
-        .select("firstName lastName role email isActive createdAt lastLoginAt")
+        .select("firstName lastName role email isActive createdAt lastLoginAt mustChangePassword twoStep.enabledAt")
         .sort({ role: 1, firstName: 1 })
         .lean(),
       FinanceUser.find({}).select("name role email isActive createdAt lastLoginAt").sort({ name: 1 }).lean(),
@@ -216,4 +221,55 @@ async function removeCost(id) {
   return { id: String(row._id), country: row.countryCode, month: row.month, amount: row.amount, category: row.category };
 }
 
-module.exports = { search, access, costs, costsOf, costTotal, addCost, removeCost, MIN_SEARCH };
+/** Head office asks one admin (or takes the request back) to choose a new password at their next sign-in. */
+async function askNewPassword(id, on) {
+  if (!/^[0-9a-f]{24}$/i.test(String(id || ""))) return { error: "That person does not exist", status: 404 };
+  const row = await runUnscoped(() =>
+    Admin.findByIdAndUpdate(id, { $set: { mustChangePassword: on === true } }, { new: true })
+      .select("firstName lastName email countryCode mustChangePassword")
+      .lean()
+  );
+  if (!row) return { error: "That person does not exist", status: 404 };
+  return { id: String(row._id), name: fullName(row.firstName, row.lastName), country: row.countryCode || "QA", asked: row.mustChangePassword === true };
+}
+
+/** Head office asks every switched-on set-up account at once. */
+async function askSeedAccounts() {
+  const rows = await runUnscoped(() => Admin.find({ isActive: { $ne: false } }).select("email").lean());
+  const ids = rows.filter((r) => isSeedAccount(r.email)).map((r) => r._id);
+  if (ids.length) await runUnscoped(() => Admin.updateMany({ _id: { $in: ids } }, { $set: { mustChangePassword: true } }));
+  return { asked: ids.length };
+}
+
+/** Turns off another Super Admin's two-step sign-in (their phone is lost). Never your own. */
+async function resetTwoStep(id, byId) {
+  if (!/^[0-9a-f]{24}$/i.test(String(id || ""))) return { error: "That person does not exist", status: 404 };
+  if (String(id) === String(byId)) {
+    return { error: "Turn your own two-step sign-in off with a code from your app", status: 400 };
+  }
+  const row = await runUnscoped(() =>
+    Admin.findByIdAndUpdate(
+      id,
+      { $set: { "twoStep.secret": null, "twoStep.pending": null, "twoStep.enabledAt": null, "twoStep.lastCounter": null } },
+      { new: true }
+    )
+      .select("firstName lastName countryCode")
+      .lean()
+  );
+  if (!row) return { error: "That person does not exist", status: 404 };
+  return { id: String(row._id), name: fullName(row.firstName, row.lastName), country: row.countryCode || "QA" };
+}
+
+module.exports = {
+  search,
+  access,
+  costs,
+  costsOf,
+  costTotal,
+  addCost,
+  removeCost,
+  askNewPassword,
+  askSeedAccounts,
+  resetTwoStep,
+  MIN_SEARCH,
+};

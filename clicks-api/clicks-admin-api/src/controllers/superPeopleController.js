@@ -83,4 +83,53 @@ async function removeCost(req, res) {
   }
 }
 
-module.exports = { search, access, costs, addCost, removeCost };
+// POST /api/super/people/:id/new-password  { on: true|false }
+async function askNewPassword(req, res) {
+  try {
+    const out = await people.askNewPassword(req.params.id, req.body?.on !== false);
+    if (out.error) return res.status(out.status || 400).json({ message: out.error });
+    await recordAudit({
+      req,
+      action: out.asked ? "admin.new_password.ask" : "admin.new_password.cancel",
+      entityType: "Admin",
+      entityId: out.id,
+      changes: { name: out.name },
+      countryCode: out.country,
+    });
+    res.json(out);
+  } catch (err) {
+    failed(res, req, err, "That could not be saved");
+  }
+}
+
+// POST /api/super/people/new-password/set-up-accounts
+async function askSeedAccounts(req, res) {
+  try {
+    const out = await people.askSeedAccounts();
+    await recordAudit({ req, action: "admin.new_password.ask_set_up_accounts", entityType: "Admin", entityId: req.user.id, changes: out });
+    res.json(out);
+  } catch (err) {
+    failed(res, req, err, "That could not be saved");
+  }
+}
+
+// POST /api/super/people/:id/two-step/reset
+async function resetTwoStep(req, res) {
+  try {
+    const out = await people.resetTwoStep(req.params.id, req.user.id);
+    if (out.error) return res.status(out.status || 400).json({ message: out.error });
+    await recordAudit({
+      req,
+      action: "admin.two_step.reset",
+      entityType: "Admin",
+      entityId: out.id,
+      changes: { name: out.name },
+      countryCode: out.country,
+    });
+    res.json(out);
+  } catch (err) {
+    failed(res, req, err, "That could not be saved");
+  }
+}
+
+module.exports = { search, access, costs, addCost, removeCost, askNewPassword, askSeedAccounts, resetTwoStep };

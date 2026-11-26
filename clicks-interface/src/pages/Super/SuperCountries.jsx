@@ -51,6 +51,8 @@ function CountryCard({ country, staff }) {
     usdRate: country.usdRate ?? "",
     monthlyRevenue: country.targets?.monthlyRevenue ?? "",
     monthlyJobs: country.targets?.monthlyJobs ?? "",
+    assignMinutes: country.targets?.assignMinutes ?? "",
+    arriveMinutes: country.targets?.arriveMinutes ?? "",
   });
   // The person being added, and as what: "Country GM", "Admin" or "Finance".
   const [gm, setGm] = useState(null);
@@ -194,7 +196,7 @@ function CountryCard({ country, staff }) {
         were issued under.
       </p>
 
-      <h3>Dollars and targets</h3>
+      <h3>Dollars, targets and service times</h3>
       <form
         className="super-form"
         onSubmit={(e) => {
@@ -205,6 +207,8 @@ function CountryCard({ country, staff }) {
               targets: {
                 monthlyRevenue: moneySettings.monthlyRevenue === "" ? null : Number(moneySettings.monthlyRevenue),
                 monthlyJobs: moneySettings.monthlyJobs === "" ? null : Number(moneySettings.monthlyJobs),
+                assignMinutes: moneySettings.assignMinutes === "" ? null : Number(moneySettings.assignMinutes),
+                arriveMinutes: moneySettings.arriveMinutes === "" ? null : Number(moneySettings.arriveMinutes),
               },
             },
             "Saved."
@@ -242,6 +246,28 @@ function CountryCard({ country, staff }) {
             value={moneySettings.monthlyJobs}
             placeholder="No target"
             onChange={(e) => setMoneySettings({ ...moneySettings, monthlyJobs: e.target.value })}
+          />
+        </label>
+        <label>
+          Assign a technician within, minutes
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={moneySettings.assignMinutes}
+            placeholder="No target"
+            onChange={(e) => setMoneySettings({ ...moneySettings, assignMinutes: e.target.value })}
+          />
+        </label>
+        <label>
+          Arrive within, minutes
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={moneySettings.arriveMinutes}
+            placeholder="No target"
+            onChange={(e) => setMoneySettings({ ...moneySettings, arriveMinutes: e.target.value })}
           />
         </label>
         <button type="submit" className="super-button" disabled={isLoading}>

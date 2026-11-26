@@ -60,6 +60,7 @@ const digest = answer("digest", 60000, () => finance.digest(), "Failed to build 
 const staleJobs = answer("stale-jobs", 30000, control.staleJobsAnswer, "Failed to load the stale jobs");
 const cashChase = answer("cash-chase", 30000, control.cashChaseAnswer, "Failed to load the cash list");
 const launch = answer("launch", 15000, control.launchAnswer, "Failed to load the launch checklist");
+const league = answer("league", 30000, control.leagueAnswer, "Failed to load the technician league");
 
 // GET /api/super/insights/board-pack.xlsx?month=2026-11
 async function boardPack(req, res) {
@@ -101,6 +102,7 @@ module.exports = {
   staleJobs,
   cashChase,
   launch,
+  league,
   boardPack,
   clearInsightsCache,
 };

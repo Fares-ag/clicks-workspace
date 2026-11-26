@@ -3,9 +3,10 @@ import { Link } from "react-router-dom";
 import {
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
+  useGetSuperLeagueQuery,
   useGetSuperStaleJobsQuery,
 } from "../../store/superInsightsApi";
-import { BarRows, Money, colourOf, num, useOpenCountry } from "./superKit";
+import { BarRows, Money, colourOf, minutes, num, percent, usd, useOpenCountry } from "./superKit";
 
 /**
  * Head office lists that ask for action: jobs left under way, cash to chase,
@@ -304,5 +305,80 @@ export function LaunchChecklist({ code }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Every country's technicians in one table, most jobs completed first. */
+export function LeagueCard({ period }) {
+  const { data, isLoading, isError } = useGetSuperLeagueQuery(period);
+  const list = useShowAll(data?.rows || []);
+  const several = new Set((data?.rows || []).map((r) => r.country)).size > 1;
+  return (
+    <section className="super-card">
+      <header>
+        <div>
+          <h2>Technician league</h2>
+          <p className="super-dim">
+            Technicians from every country ranked together by the jobs they completed in the period.
+            {data ? ` ${num(data.technicians)} had jobs; together they completed ${num(data.total.completed)}, worth ${usd(data.total.revenue_usd)}.` : ""}
+          </p>
+        </div>
+      </header>
+      {isLoading && <p className="super-dim">Loading…</p>}
+      {isError && <p className="super-error">The league could not be loaded. Try again.</p>}
+      {data && data.rows.length === 0 && <p className="super-dim">No technician had a job in this period.</p>}
+      {data && data.rows.length > 0 && (
+        <>
+          <div className="super-table-wrap">
+            <table className="super-table super-table--plain super-table--tight">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Technician</th>
+                  {several && <th scope="col">Country</th>}
+                  <th scope="col">Completed</th>
+                  <th scope="col">Given</th>
+                  <th scope="col">Finished of those given</th>
+                  <th scope="col">Revenue</th>
+                  <th scope="col">Rating</th>
+                  <th scope="col">To arrive</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.shown.map((t) => (
+                  <tr key={`${t.country}-${t.id}`}>
+                    <td>{t.rank}</td>
+                    <th scope="row">
+                      {t.name}
+                      {!t.active && <span className="super-dim"> (no longer active)</span>}
+                    </th>
+                    {several && (
+                      <td>
+                        <span className="super-key-dot" style={{ background: colourOf(t.country) }} aria-hidden="true" /> {t.country_name}
+                      </td>
+                    )}
+                    <td>
+                      <strong>{num(t.completed)}</strong>
+                    </td>
+                    <td>{num(t.given)}</td>
+                    <td>{percent(t.completion_rate)}</td>
+                    <td>
+                      <Money value={t.revenue} />
+                    </td>
+                    <td>{t.rating == null ? "–" : `${t.rating} (${num(t.rated)})`}</td>
+                    <td>{minutes(t.minutes_to_arrive)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {list.more && (
+            <button type="button" className="super-link" onClick={list.toggle}>
+              {list.all ? "Show fewer" : `Show the top ${num(data.rows.length)}`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
   );
 }

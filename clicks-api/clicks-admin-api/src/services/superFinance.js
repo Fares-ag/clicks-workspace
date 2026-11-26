@@ -413,6 +413,27 @@ async function alertsFor(country) {
       cashPosition(country),
     ]);
 
+  // Service targets: today's jobs against the minutes head office set. Three
+  // jobs at least, so one slow job early in the day does not raise an alarm.
+  const assignTarget = Number(country.targets?.assignMinutes) || 0;
+  const arriveTarget = Number(country.targets?.arriveMinutes) || 0;
+  if (country.active && (assignTarget || arriveTarget)) {
+    const day = localDayOf(country.timezone, now);
+    const todays = await insights.opsTotals(country, { from: day, to: day });
+    const late = (label, kind, actual, target, counted) => {
+      if (!target || actual == null || counted < 3 || actual <= target) return;
+      add(
+        actual > target * 2 ? "urgent" : "warning",
+        kind,
+        `Taking ${actual} minutes ${label} today; the target is ${target}`,
+        `The average over today's ${counted} jobs that got that far.`,
+        "/jobs"
+      );
+    };
+    late("to assign a technician", "slow_assign", todays.minutes_to_assign, assignTarget, todays.assigned);
+    late("to arrive", "slow_arrive", todays.minutes_to_arrive, arriveTarget, todays.arrived);
+  }
+
   const waited = oldestSos ? Math.round((now - new Date(oldestSos.createdAt)) / 60000) : 0;
   if (sosWaiting && waited >= 5) {
     add(

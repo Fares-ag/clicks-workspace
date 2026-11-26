@@ -1,6 +1,15 @@
 import React, { useState } from "react";
+import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
+import { QRCode } from "antd";
 import {
+  useAskNewPasswordMutation,
+  useAskSetUpAccountsMutation,
+  useConfirmTwoStepMutation,
+  useGetTwoStepQuery,
+  useResetTwoStepMutation,
+  useStartTwoStepMutation,
+  useTurnOffTwoStepMutation,
   useAddSuperCostMutation,
   useGetSuperAccessQuery,
   useGetSuperCostsQuery,
@@ -190,7 +199,136 @@ export function SuperSearch() {
 // Who can sign in where
 // ---------------------------------------------------------------------------
 
-function PeopleTable({ people }) {
+/** Two-step sign-in for the person looking at the page. */
+function TwoStepCard() {
+  const { data } = useGetTwoStepQuery();
+  const [start, { isLoading: starting }] = useStartTwoStepMutation();
+  const [confirm, { isLoading: confirming }] = useConfirmTwoStepMutation();
+  const [turnOff, { isLoading: stopping }] = useTurnOffTwoStepMutation();
+  const [setup, setSetup] = useState(null);
+  const [stoppingNow, setStoppingNow] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  if (!data) return null;
+  const say = (err, fallback) => setError(err?.data?.message || fallback);
+
+  return (
+    <section className="super-card">
+      <header>
+        <div>
+          <h2>Your sign-in: two steps</h2>
+          <p className="super-dim">
+            {data.enabled
+              ? "On. Signing in asks for your password and then a six-digit code from your authenticator app."
+              : "Off. Turn it on and signing in will ask for a six-digit code from an app on your phone, after your password. A stolen password alone then opens nothing."}
+          </p>
+        </div>
+        {!data.enabled && !setup && (
+          <button
+            type="button"
+            className="super-button"
+            disabled={starting}
+            onClick={async () => {
+              setError("");
+              setDone("");
+              try {
+                setSetup(await start().unwrap());
+              } catch (err) {
+                say(err, "It could not be started. Try again.");
+              }
+            }}
+          >
+            Turn on
+          </button>
+        )}
+        {data.enabled && !stoppingNow && (
+          <button type="button" className="super-button super-button--quiet" onClick={() => setStoppingNow(true)}>
+            Turn off
+          </button>
+        )}
+      </header>
+      {error && <p className="super-error">{error}</p>}
+      {done && <p className="super-fine">{done}</p>}
+      {setup && !data.enabled && (
+        <div className="super-two-step">
+          <QRCode value={setup.link} size={176} bordered={false} />
+          <form
+            className="super-two-step-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setError("");
+              try {
+                await confirm(code.trim()).unwrap();
+                setSetup(null);
+                setCode("");
+                setDone("Two-step sign-in is on. Keep the app: you will need it every time you sign in.");
+              } catch (err) {
+                say(err, "That code is not right. Try the newest one.");
+              }
+            }}
+          >
+            <ol>
+              <li>Open an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, or the like).</li>
+              <li>
+                Scan this picture, or type this key into the app: <code>{setup.key.replace(/(.{4})/g, "$1 ").trim()}</code>
+              </li>
+              <li>Type the six-digit code the app now shows.</li>
+            </ol>
+            <label>
+              Six-digit code
+              <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={7} placeholder="123456" required />
+            </label>
+            <div className="super-actions">
+              <button type="submit" className="super-button" disabled={confirming}>
+                Confirm and turn on
+              </button>
+              <button type="button" className="super-link" onClick={() => setSetup(null)}>
+                Cancel
+              </button>
+            </div>
+            <p className="super-note">
+              If you lose the phone, another Super Admin can turn this off for you on this page. With only one Super
+              Admin there is nobody to do that, so add a second one first.
+            </p>
+          </form>
+        </div>
+      )}
+      {data.enabled && stoppingNow && (
+        <form
+          className="super-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError("");
+            try {
+              await turnOff(code.trim()).unwrap();
+              setStoppingNow(false);
+              setCode("");
+              setDone("Two-step sign-in is off.");
+            } catch (err) {
+              say(err, "That code is not right. Try the newest one.");
+            }
+          }}
+        >
+          <label>
+            Six-digit code from your app
+            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={7} placeholder="123456" required />
+          </label>
+          <button type="submit" className="super-button" disabled={stopping}>
+            Turn off
+          </button>
+          <button type="button" className="super-link" onClick={() => setStoppingNow(false)}>
+            Cancel
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function PeopleTable({ people, me }) {
+  const [askNewPassword] = useAskNewPasswordMutation();
+  const [resetTwoStep] = useResetTwoStepMutation();
   if (!people.length) return <p className="super-dim">Nobody yet.</p>;
   return (
     <div className="super-table-wrap">
@@ -202,6 +340,7 @@ function PeopleTable({ people }) {
             <th scope="col">Signs in with</th>
             <th scope="col">Added</th>
             <th scope="col">Last signed in</th>
+            <th scope="col">Sign-in</th>
           </tr>
         </thead>
         <tbody>
@@ -218,6 +357,34 @@ function PeopleTable({ people }) {
               </td>
               <td>{dateOf(p.added)}</td>
               <td>{p.last_sign_in ? new Date(p.last_sign_in).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "Not since 26 Nov"}</td>
+              <td>
+                {p.kind !== "admin" ? (
+                  <span className="super-dim">Finance portal</span>
+                ) : (
+                  <span className="super-people-acts">
+                    {p.two_step && <span className="super-pill super-pill--live">Two steps</span>}
+                    {p.new_password_asked && <span className="super-pill super-pill--launching">New password asked</span>}
+                    {p.active && (
+                      <button type="button" className="super-link" onClick={() => askNewPassword({ id: p.id, on: !p.new_password_asked })}>
+                        {p.new_password_asked ? "Take the request back" : "Ask for a new password"}
+                      </button>
+                    )}
+                    {p.two_step && p.id !== me && (
+                      <button
+                        type="button"
+                        className="super-link"
+                        onClick={() => {
+                          if (window.confirm(`Turn two-step sign-in off for ${p.name}? Do this only when they have lost their phone.`)) {
+                            resetTwoStep(p.id);
+                          }
+                        }}
+                      >
+                        Turn two steps off
+                      </button>
+                    )}
+                  </span>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -228,6 +395,9 @@ function PeopleTable({ people }) {
 
 export function SuperAccess() {
   const { data, isLoading, isError } = useGetSuperAccessQuery();
+  const me = useSelector((state) => state.auth.user?.id || state.auth.user?._id || null);
+  const [askSetUpAccounts, { isLoading: askingAll }] = useAskSetUpAccountsMutation();
+  const [askedAll, setAskedAll] = useState("");
   return (
     <div className="super-page">
       <div className="super-title">
@@ -253,9 +423,27 @@ export function SuperAccess() {
             <p className="super-error" role="note">
               {num(data.counts.seed_accounts)} {data.counts.seed_accounts === 1 ? "account was" : "accounts were"} made by the set-up scripts and
               {data.counts.seed_accounts === 1 ? " is" : " are"} still switched on. Their passwords are written in the code, so give each a
-              new password or switch it off.
+              new password or switch it off.{" "}
+              <button
+                type="button"
+                className="super-link"
+                disabled={askingAll}
+                onClick={async () => {
+                  if (!window.confirm("Ask every set-up account to choose a new password at its next sign-in? This includes your own if it is one of them.")) return;
+                  try {
+                    const out = await askSetUpAccounts().unwrap();
+                    setAskedAll(`${num(out.asked)} ${out.asked === 1 ? "account is" : "accounts are"} now asked for a new password at the next sign-in.`);
+                  } catch {
+                    setAskedAll("That could not be saved. Try again.");
+                  }
+                }}
+              >
+                Ask them all for a new password
+              </button>
             </p>
           )}
+          {askedAll && <p className="super-fine">{askedAll}</p>}
+          <TwoStepCard />
           <section className="super-card">
             <header>
               <div>
@@ -263,7 +451,7 @@ export function SuperAccess() {
                 <p className="super-dim">Super Admins. They see every country and can go into any of them.</p>
               </div>
             </header>
-            <PeopleTable people={data.head_office} />
+            <PeopleTable people={data.head_office} me={me} />
           </section>
           {data.countries.map((c) => (
             <section key={c.code} className="super-card">
@@ -275,7 +463,7 @@ export function SuperAccess() {
                   </p>
                 </div>
               </header>
-              <PeopleTable people={c.people} />
+              <PeopleTable people={c.people} me={me} />
             </section>
           ))}
           <p className="super-note">Sign-ins are written down from 26 Nov 2026; an earlier one is not known.</p>

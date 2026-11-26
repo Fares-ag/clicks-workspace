@@ -23,7 +23,8 @@ const {
 const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
 const { countryMatch } = require("../../../clicks-shared/services/countryRegistry");
 const { money, usdRateOf, usdRateSource } = require("../../../clicks-shared/services/currencyUsd");
-const { eachCountry, parseOnly, head } = require("./superInsights");
+const { eachCountry, parseOnly, head, parsePeriod, boundsFor } = require("./superInsights");
+const { sumUsd } = require("../../../clicks-shared/services/currencyUsd");
 
 const OPEN_JOB_STATUSES = ["assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
 const HOUR_MS = 60 * 60 * 1000;
@@ -315,7 +316,77 @@ async function launchAnswer(query = {}) {
   return { at: new Date().toISOString(), countries };
 }
 
+// ---------------------------------------------------------------------------
+// Technician league
+// ---------------------------------------------------------------------------
+
+/** One country's technicians over a period, by the jobs they were given. */
+async function leagueOf(country, period) {
+  const { start, end } = boundsFor(country, period);
+  const rows = await Job.aggregate([
+    { $match: { createdAt: { $gte: start, $lt: end }, assignedTechnician: { $ne: null } } },
+    {
+      $group: {
+        _id: "$assignedTechnician",
+        given: { $sum: 1 },
+        completed: { $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, 1, 0] } },
+        cancelled: { $sum: { $cond: [{ $eq: ["$job_status", "cancelled"] }, 1, 0] } },
+        revenue: { $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, { $ifNull: ["$price", 0] }, 0] } },
+        rated: { $sum: { $cond: [{ $gt: ["$rating", 0] }, 1, 0] } },
+        ratingSum: { $sum: { $ifNull: ["$rating", 0] } },
+        // Only timings in a possible order count (arrived after assigned).
+        arrivals: { $sum: { $cond: [{ $gt: ["$arrived_at", "$assigned_at"] }, 1, 0] } },
+        arriveMs: {
+          $sum: { $cond: [{ $gt: ["$arrived_at", "$assigned_at"] }, { $subtract: ["$arrived_at", "$assigned_at"] }, 0] },
+        },
+      },
+    },
+  ]);
+  if (!rows.length) return [];
+  const people = await Technician.find({ _id: { $in: rows.map((r) => r._id) } })
+    .select("firstName lastName isActive")
+    .lean();
+  const personBy = new Map(people.map((t) => [String(t._id), t]));
+  return rows.map((r) => {
+    const person = personBy.get(String(r._id));
+    return {
+      id: String(r._id),
+      name: technicianName(person) || "Technician",
+      active: person ? person.isActive !== false : false,
+      country: country.code,
+      country_name: country.names?.en || country.code,
+      given: r.given,
+      completed: r.completed,
+      cancelled: r.cancelled,
+      completion_rate: r.given ? Math.round((r.completed / r.given) * 1000) / 10 : null,
+      revenue: money(r.revenue || 0, country),
+      rating: r.rated ? Math.round((r.ratingSum / r.rated) * 100) / 100 : null,
+      rated: r.rated,
+      minutes_to_arrive: r.arrivals ? Math.round(r.arriveMs / r.arrivals / 6000) / 10 : null,
+    };
+  });
+}
+
+/** Every country's technicians in one table, most jobs completed first. */
+async function leagueAnswer(query = {}) {
+  const period = parsePeriod(query);
+  const limit = clamp(query.limit, 1, 200, 30);
+  const perCountry = await eachCountry((country) => leagueOf(country, period), { only: parseOnly(query.countries) });
+  const everyone = perCountry
+    .flat()
+    .sort((a, b) => b.completed - a.completed || (b.rating || 0) - (a.rating || 0) || a.name.localeCompare(b.name));
+  const revenue = sumUsd(everyone.map((t) => t.revenue));
+  return {
+    period,
+    technicians: everyone.length,
+    total: { completed: everyone.reduce((n, t) => n + t.completed, 0), revenue_usd: revenue.usd, complete: revenue.complete },
+    rows: everyone.slice(0, limit).map((t, i) => ({ rank: i + 1, ...t })),
+  };
+}
+
 module.exports = {
+  leagueOf,
+  leagueAnswer,
   OPEN_JOB_STATUSES,
   staleJobs,
   staleJobsAnswer,

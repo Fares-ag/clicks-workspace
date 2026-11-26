@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useGetSuperOperationsQuery } from "../../store/superInsightsApi";
-import { StaleJobsCard } from "./SuperLists";
+import { LeagueCard, StaleJobsCard } from "./SuperLists";
 import {
   BarRows,
   BusyGrid,
@@ -256,6 +256,8 @@ function SuperOperations() {
               </table>
             </div>
           </section>
+
+          <LeagueCard period={periodState.period} />
 
           <section className="super-card">
             <header>
