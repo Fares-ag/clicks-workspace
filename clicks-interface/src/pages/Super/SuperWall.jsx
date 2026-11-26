@@ -14,6 +14,7 @@ import { colourOf, local, num, percent, usd } from "./superKit";
  * A screen for the wall: today in every country, big enough to read across a
  * room, refreshing by itself. No menus and nothing to click but the way out.
  *
+ * It wears the admin's own look: a light page, white cards, the Sanad red.
  * Open countries get the room: their numbers and a live map that fills the
  * card. Countries not open yet sit in a narrow column with how far along
  * they are, so the screen is never three-quarters empty.
@@ -31,32 +32,17 @@ function useNow(everyMs = 20000) {
 
 const timeIn = (now, timezone) => now.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", timeZone: timezone });
 
-// The map in night colours, so it sits in the dark screen instead of glaring.
-const NIGHT_MAP = [
-  { elementType: "geometry", stylers: [{ color: "#262e41" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#141a26" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8a94a8" }] },
-  { featureType: "administrative", elementType: "geometry", stylers: [{ color: "#3a4357" }] },
-  { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#c3cad8" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#364057" }] },
-  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#47536d" }] },
-  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#737d92" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0b1b30" }] },
-  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#4a556b" }] },
-];
-const MAP_OPTIONS = { disableDefaultUI: true, gestureHandling: "none", clickableIcons: false, styles: NIGHT_MAP, backgroundColor: "#1d2433" };
+// The same map the admin's own Live Map shows.
+const MAP_OPTIONS = { disableDefaultUI: true, gestureHandling: "none", clickableIcons: false };
 const FILL = { width: "100%", height: "100%" };
 const DOT = "M 0,-1 A 1,1 0 1 1 0,1 A 1,1 0 1 1 0,-1 Z";
 const SQUARE = "M -1,-1 1,-1 1,1 -1,1 Z";
 const TRIANGLE = "M 0,-1.2 1.1,0.9 -1.1,0.9 Z";
-const mark = (path, colour, scale) => ({ path, fillColor: colour, fillOpacity: 1, strokeColor: "#0d1320", strokeWeight: 2, scale });
+const mark = (path, colour, scale) => ({ path, fillColor: colour, fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale });
 
-function Figure({ label, value, sub, hot = false }) {
+function Figure({ label, value, sub, hot = false, lead = false }) {
   return (
-    <div className={`wall-figure${hot ? " is-hot" : ""}`}>
+    <div className={`wall-figure${hot ? " is-hot" : ""}${lead ? " is-lead" : ""}`}>
       <div className="wall-figure-value">{value}</div>
       <div className="wall-figure-label">{label}</div>
       {sub && <div className="wall-figure-sub">{sub}</div>}
@@ -100,11 +86,11 @@ function OpenCountry({ country, live, now, mapReady }) {
               <Marker
                 key={t.id}
                 position={{ lat: t.lat, lng: t.lng }}
-                icon={t.status === "On Job" ? mark(SQUARE, "#5b9dff", 7) : mark(DOT, "#32d583", 7)}
+                icon={t.status === "On Job" ? mark(SQUARE, "#2563EB", 7) : mark(DOT, "#12B76A", 7)}
               />
             ))}
             {live.sos.map((s) => (
-              <Marker key={s.id} position={{ lat: s.lat, lng: s.lng }} icon={mark(TRIANGLE, "#ff6b5e", 11)} zIndex={1000} />
+              <Marker key={s.id} position={{ lat: s.lat, lng: s.lng }} icon={mark(TRIANGLE, "#D92D20", 11)} zIndex={1000} />
             ))}
           </GoogleMap>
         )}
@@ -179,7 +165,7 @@ function SuperWall() {
           </div>
         </div>
         <div className="wall-totals">
-          <Figure label="Jobs today" value={data ? num(data.total.jobs) : "–"} />
+          <Figure lead label="Jobs today" value={data ? num(data.total.jobs) : "–"} />
           <Figure label={several ? "Revenue, all countries" : "Revenue"} value={data ? usd(data.total.revenue_usd) : "–"} />
           <Figure label="Technicians online" value={live ? num(live.total.online + live.total.on_job) : "–"} />
           <Figure label="SOS waiting" value={live ? num(live.total.sos_waiting) : "–"} hot={(live?.total.sos_waiting || 0) > 0} />

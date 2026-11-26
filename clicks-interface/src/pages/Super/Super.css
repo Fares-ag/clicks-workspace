@@ -1708,12 +1708,8 @@
   font-weight: 500;
 }
 
-/* ==== Wall screen ==== */
+/* ==== Wall screen: the admin's look, sized for a wall ==== */
 .wall {
-  --wall-ink: #f5f6f8;
-  --wall-dim: #a3acbd;
-  --wall-line: rgba(255, 255, 255, 0.09);
-  --wall-card: #171c28;
   min-height: 100vh;
   height: 100vh;
   display: flex;
@@ -1721,15 +1717,15 @@
   gap: 20px;
   padding: 24px 28px 20px;
   box-sizing: border-box;
-  color: var(--wall-ink);
-  background: radial-gradient(1200px 500px at 0% 0%, rgba(152, 31, 31, 0.35), transparent 60%), #0e1119;
+  color: var(--brand-ink, #101828);
+  background: var(--color-bg-page, #f9fafb);
   overflow: hidden;
 }
 
 .wall-head {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 28px;
 }
 
 .wall-brand {
@@ -1739,23 +1735,14 @@
   min-width: 0;
 }
 
-.wall-logo {
-  display: inline-flex;
-  align-items: center;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: #fff;
-}
-
 .wall-logo img {
   display: block;
-  height: 30px;
+  height: 34px;
   width: auto;
 }
 
 .wall-brand h1 {
   margin: 0;
-  color: #fff;
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -1764,7 +1751,7 @@
 
 .wall-brand p {
   margin: 2px 0 0;
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 16px;
 }
 
@@ -1772,20 +1759,20 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .wall-figure {
-  padding: 12px 16px;
-  border: 1px solid var(--wall-line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 14px 18px;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--brand-shadow-card, 0 1px 3px rgba(16, 24, 40, 0.06));
   min-width: 0;
 }
 
 .wall-figure-value {
-  color: #fff;
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -1793,37 +1780,51 @@
 
 .wall-figure-label {
   margin-top: 4px;
-  color: var(--wall-dim);
-  font-size: 14px;
+  color: var(--brand-ink-3, #667085);
+  font-size: 15px;
 }
 
 .wall-figure-sub {
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 13px;
 }
 
+/* The one red tile, as on every head-office page. */
+.wall-figure.is-lead {
+  border-color: transparent;
+  background: linear-gradient(155deg, #a82828 0%, #981f1f 42%, #5e1212 100%);
+  box-shadow: 0 14px 28px -16px rgba(152, 31, 31, 0.6);
+  color: #fff;
+}
+
+.wall-figure.is-lead .wall-figure-label {
+  color: rgba(255, 255, 255, 0.86);
+}
+
 .wall-figure.is-hot {
-  border-color: #ff6b5e;
-  background: rgba(255, 107, 94, 0.14);
+  border-color: #fda29b;
+  background: #fef3f2;
 }
 
 .wall-figure.is-hot .wall-figure-value {
-  color: #ff8a80;
+  color: #b42318;
 }
 
 .wall-leave {
-  padding: 8px 14px;
-  border: 1px solid var(--wall-line);
+  padding: 9px 16px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
   border-radius: 8px;
-  color: var(--wall-dim);
+  background: #fff;
+  color: var(--brand-ink-2, #344054);
   font-size: 14px;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .wall-leave:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: var(--brand, #981f1f);
+  color: var(--brand, #981f1f);
 }
 
 .wall-body {
@@ -1847,10 +1848,11 @@
 
 .wall-card,
 .wall-next {
-  border: 1px solid var(--wall-line);
+  border: 1px solid var(--color-border, #e4e7ec);
   border-top: 4px solid var(--wall-colour, #981f1f);
   border-radius: 16px;
-  background: var(--wall-card);
+  background: #fff;
+  box-shadow: var(--brand-shadow-card, 0 1px 3px rgba(16, 24, 40, 0.06));
 }
 
 .wall-card {
@@ -1870,20 +1872,18 @@
 
 .wall-card-head h2 {
   margin: 0;
-  color: #fff;
   font-size: 28px;
   font-weight: 600;
 }
 
 .wall-card-head h3 {
   margin: 0;
-  color: #fff;
   font-size: 20px;
   font-weight: 600;
 }
 
 .wall-time {
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 18px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1904,7 +1904,7 @@
 }
 
 .wall-jobs-number {
-  color: #fff;
+  color: var(--brand, #981f1f);
   font-size: 96px;
   font-weight: 700;
   line-height: 0.9;
@@ -1913,7 +1913,7 @@
 }
 
 .wall-jobs-label {
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 22px;
 }
 
@@ -1924,7 +1924,6 @@
 }
 
 .wall-revenue-main {
-  color: #fff;
   font-size: 34px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1932,7 +1931,7 @@
 }
 
 .wall-revenue-usd {
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 20px;
   font-variant-numeric: tabular-nums;
 }
@@ -1943,13 +1942,18 @@
   gap: 12px;
 }
 
+.wall-figures .wall-figure {
+  background: #fcfcfd;
+  box-shadow: none;
+}
+
 .wall-map {
   position: relative;
   flex: 1;
   min-height: 200px;
-  border: 1px solid var(--wall-line);
+  border: 1px solid var(--color-border, #e4e7ec);
   border-radius: 12px;
-  background: #1d2433;
+  background: #eef0f3;
   overflow: hidden;
 }
 
@@ -1966,9 +1970,10 @@
   gap: 16px;
   margin: 0;
   padding: 8px 12px;
+  border: 1px solid var(--color-border, #e4e7ec);
   border-radius: 8px;
-  background: rgba(13, 19, 32, 0.82);
-  color: #dfe3ea;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--brand-ink-2, #344054);
   font-size: 13px;
   list-style: none;
 }
@@ -1983,7 +1988,7 @@
 .wall-key-square {
   width: 10px;
   height: 10px;
-  background: #32d583;
+  background: #12b76a;
 }
 
 .wall-key-dot {
@@ -1991,7 +1996,7 @@
 }
 
 .wall-key-square {
-  background: #5b9dff;
+  background: #2563eb;
 }
 
 .wall-key-triangle {
@@ -1999,7 +2004,7 @@
   height: 0;
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
-  border-bottom: 11px solid #ff6b5e;
+  border-bottom: 11px solid #d92d20;
 }
 
 .wall-side {
@@ -2011,7 +2016,7 @@
 }
 
 .wall-side-title {
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -2024,7 +2029,7 @@
 
 .wall-next-state {
   margin-top: 6px;
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 16px;
 }
 
@@ -2032,7 +2037,7 @@
   height: 8px;
   margin-top: 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: #eef0f3;
   overflow: hidden;
 }
 
@@ -2040,19 +2045,19 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--wall-colour, #981f1f);
+  background: var(--brand, #981f1f);
 }
 
 .wall-next-steps {
   margin-top: 10px;
-  color: #dfe3ea;
+  color: var(--brand-ink-2, #344054);
   font-size: 15px;
   line-height: 1.4;
 }
 
 .wall-empty,
 .wall-calm {
-  color: var(--wall-dim);
+  color: var(--brand-ink-3, #667085);
   font-size: 18px;
 }
 
@@ -2066,26 +2071,28 @@
 
 .wall-alert {
   padding: 10px 16px;
+  border: 1px solid #fedf89;
   border-left: 4px solid #f79009;
   border-radius: 8px;
-  background: rgba(247, 144, 9, 0.12);
-  color: #fff;
+  background: #fffaeb;
+  color: var(--brand-ink, #101828);
   font-size: 17px;
 }
 
 .wall-alert strong {
   margin-right: 6px;
-  color: #ffd08a;
+  color: #93370d;
   font-weight: 600;
 }
 
 .wall-alert--urgent {
-  border-left-color: #ff6b5e;
-  background: rgba(255, 107, 94, 0.16);
+  border-color: #fda29b;
+  border-left-color: #d92d20;
+  background: #fef3f2;
 }
 
 .wall-alert--urgent strong {
-  color: #ffb1aa;
+  color: #b42318;
 }
 
 @media (max-width: 1100px) {
