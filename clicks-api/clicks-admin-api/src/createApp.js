@@ -157,6 +157,7 @@ function createAdminApp() {
   app.use("/api/payments", require("./routes/payments"));
   app.use("/api/countries", require("./routes/countries"));
   app.use("/api/super", require("./routes/super"));
+  app.use("/api/announcements", require("./routes/announcements"));
 
   app.use(sentryErrorMiddleware());
   app.use(errorHandler);

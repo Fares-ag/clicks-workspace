@@ -22,7 +22,8 @@ const {
   FinanceUser,
 } = require("../../../clicks-shared/models");
 const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
-const { countryMatch } = require("../../../clicks-shared/services/countryRegistry");
+const { countryMatch, listCountries } = require("../../../clicks-shared/services/countryRegistry");
+const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { money, usdRateOf, usdRateSource } = require("../../../clicks-shared/services/currencyUsd");
 const { eachCountry, parseOnly, head, parsePeriod, boundsFor } = require("./superInsights");
 const { sumUsd } = require("../../../clicks-shared/services/currencyUsd");
@@ -449,13 +450,36 @@ function noteOf(changes) {
   return out.slice(0, 4);
 }
 
-async function sensitiveOf(country, since, limit) {
+/**
+ * The country an action was done to. A row is filed under the country its
+ * author works in, which for head office is not the country acted on:
+ * publishing Egypt's zone is about Egypt.
+ */
+function actedOn(row, filedUnder, lookup) {
+  const c = row.changes || {};
+  const named = c.country?.to || (typeof c.code === "string" ? c.code : c.code?.to) || null;
+  if (named && lookup.byCode.has(named)) return lookup.byCode.get(named);
+  if (row.entity_type === "Country" || /^(country|zone)\./.test(row.action)) {
+    const byId = lookup.byId.get(String(row.entity_id));
+    if (byId) return byId;
+  }
+  return filedUnder;
+}
+
+async function sensitiveOf(country, since, limit, lookup) {
   const rows = await AdminAuditLog.find({ at: { $gte: since }, action: { $in: Object.keys(GROUP_OF) } })
     .sort({ at: -1 })
     .limit(limit)
     .populate("admin_id", "firstName lastName")
     .lean();
-  return rows.map((row) => ({
+  return rows.map((row) => {
+    const about = actedOn(row, country, lookup);
+    return sensitiveRow(row, about);
+  });
+}
+
+function sensitiveRow(row, country) {
+  return {
     id: String(row._id),
     at: row.at,
     country: country.code,
@@ -467,15 +491,26 @@ async function sensitiveOf(country, since, limit) {
     about: row.entity_type || "",
     about_id: row.entity_id ? String(row.entity_id) : null,
     note: noteOf(row.changes),
-  }));
+  };
 }
 
 async function sensitiveAnswer(query = {}) {
   const days = clamp(query.days, 1, 90, 7);
   const limit = clamp(query.limit, 1, 500, 200);
   const since = new Date(Date.now() - days * DAY_MS);
-  const perCountry = await eachCountry((country) => sensitiveOf(country, since, limit), { only: parseOnly(query.countries) });
-  const all = perCountry.flat().sort((a, b) => new Date(b.at) - new Date(a.at));
+  const everyCountry = await runUnscoped(() => listCountries());
+  const lookup = {
+    byCode: new Map(everyCountry.map((c) => [c.code, c])),
+    byId: new Map(everyCountry.map((c) => [String(c._id), c])),
+  };
+  // Every country is read, then each row is put under the country it is
+  // about; asking for one country filters after that.
+  const only = parseOnly(query.countries);
+  const perCountry = await eachCountry((country) => sensitiveOf(country, since, limit, lookup));
+  const all = perCountry
+    .flat()
+    .filter((row) => !only || only.includes(row.country))
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
   const count = (group) => all.filter((r) => r.group === group).length;
   return {
     days,
@@ -499,6 +534,10 @@ async function shiftCover(country, period) {
   const { start, end } = boundsFor(country, period);
   const waited = { $subtract: ["$assigned_at", "$createdAt"] };
   const timed = { $and: [{ $gt: ["$assigned_at", "$createdAt"] }, { $lte: [waited, ASSIGN_CAP_MS] }] };
+  // From made to the technician arriving: nearly every job has both times,
+  // also the ones dispatch makes with a technician already chosen.
+  const reached = { $subtract: ["$arrived_at", "$createdAt"] };
+  const arrived = { $and: [{ $gt: ["$arrived_at", "$createdAt"] }, { $lte: [reached, ASSIGN_CAP_MS] }] };
   const rows = await Job.aggregate([
     { $match: { createdAt: { $gte: start, $lt: end } } },
     {
@@ -510,6 +549,8 @@ async function shiftCover(country, period) {
         jobs: { $sum: 1 },
         timed: { $sum: { $cond: [timed, 1, 0] } },
         waitMs: { $sum: { $cond: [timed, waited, 0] } },
+        arrivals: { $sum: { $cond: [arrived, 1, 0] } },
+        arriveMs: { $sum: { $cond: [arrived, reached, 0] } },
         technicians: { $addToSet: "$assignedTechnician" },
       },
     },
@@ -517,28 +558,40 @@ async function shiftCover(country, period) {
   const grid = () => Array.from({ length: 7 }, () => Array(24).fill(null));
   const jobs = Array.from({ length: 7 }, () => Array(24).fill(0));
   const minutesGrid = grid();
+  const arriveGrid = grid();
   const technicians = Array.from({ length: 7 }, () => Array(24).fill(0));
   const cells = [];
   let timedJobs = 0;
   let waitMs = 0;
+  let arrivedJobs = 0;
+  let arriveMs = 0;
   for (const row of rows) {
     const weekday = row._id.weekday - 1; // Sunday first
     const hour = row._id.hour;
     const used = row.technicians.filter(Boolean).length;
     const minutes = row.timed ? Math.round(row.waitMs / row.timed / 6000) / 10 : null;
+    const toArrive = row.arrivals ? Math.round(row.arriveMs / row.arrivals / 6000) / 10 : null;
     jobs[weekday][hour] = row.jobs;
     minutesGrid[weekday][hour] = minutes;
+    arriveGrid[weekday][hour] = toArrive;
     technicians[weekday][hour] = used;
     timedJobs += row.timed;
     waitMs += row.waitMs;
-    cells.push({ weekday, hour, jobs: row.jobs, minutes, technicians: used, timed: row.timed });
+    arrivedJobs += row.arrivals;
+    arriveMs += row.arriveMs;
+    cells.push({ weekday, hour, jobs: row.jobs, minutes, arrive_minutes: toArrive, technicians: used, timed: row.timed, arrivals: row.arrivals });
   }
+  const slowestArrivals = cells
+    .filter((c) => c.arrivals >= 3 && c.arrive_minutes !== null)
+    .sort((a, b) => b.arrive_minutes - a.arrive_minutes || b.jobs - a.jobs)
+    .slice(0, 5)
+    .map((c) => ({ weekday: c.weekday, hour: c.hour, jobs: c.jobs, minutes: c.arrive_minutes, technicians: c.technicians }));
   // Slowest hours that are not a one-off: at least three jobs timed there.
   const slowest = cells
     .filter((c) => c.timed >= 3 && c.minutes !== null)
     .sort((a, b) => b.minutes - a.minutes || b.jobs - a.jobs)
     .slice(0, 5)
-    .map(({ timed: _timed, ...cell }) => cell);
+    .map((c) => ({ weekday: c.weekday, hour: c.hour, jobs: c.jobs, minutes: c.minutes, technicians: c.technicians }));
   return {
     ...head(country),
     jobs,
@@ -547,6 +600,11 @@ async function shiftCover(country, period) {
     overall_minutes: timedJobs ? Math.round(waitMs / timedJobs / 6000) / 10 : null,
     timed_jobs: timedJobs,
     slowest,
+    // The same by time to arrive.
+    arrive_minutes: arriveGrid,
+    overall_arrive_minutes: arrivedJobs ? Math.round(arriveMs / arrivedJobs / 6000) / 10 : null,
+    arrived_jobs: arrivedJobs,
+    slowest_arrivals: slowestArrivals,
   };
 }
 

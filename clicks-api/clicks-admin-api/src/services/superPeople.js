@@ -16,7 +16,7 @@ const {
 const { countryMatch, getCountry } = require("../../../clicks-shared/services/countryRegistry");
 const { runInCountryScope, runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
-const { money, sumUsd } = require("../../../clicks-shared/services/currencyUsd");
+const { money: moneyNow, sumUsd, countryInMonth } = require("../../../clicks-shared/services/currencyUsd");
 const { eachCountry, parseOnly, head } = require("./superInsights");
 
 const fullName = (first, last) => `${first || ""} ${last || ""}`.trim();
@@ -161,15 +161,17 @@ const monthOf = (raw) => (MONTH.test(String(raw || "")) ? String(raw) : thisMont
 
 /** One country's running costs for a month (inside that country's scope). */
 async function costsOf(country, month) {
+  // A month's costs at that month's dollar rate.
+  const money = (value) => moneyNow(value, countryInMonth(country, month));
   const rows = await CountryCost.find({ month }).sort({ createdAt: 1 }).lean();
   const total = rows.reduce((n, r) => n + (Number(r.amount) || 0), 0);
   return {
     ...head(country),
-    total: money(total, country),
+    total: money(total),
     rows: rows.map((r) => ({
       id: String(r._id),
       category: r.category,
-      amount: money(Number(r.amount) || 0, country),
+      amount: money(Number(r.amount) || 0),
       note: r.note || "",
       added_by: r.created_by_name || "",
       added: r.createdAt,

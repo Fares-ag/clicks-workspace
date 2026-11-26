@@ -279,7 +279,13 @@ function CountryCard({ country, staff }) {
           ? `No rate is set, so ${country.currency} amounts are not shown in dollars and are left out of the group totals.`
           : country.usdRateSource === "peg"
             ? `${country.currency} is pegged to the dollar at ${country.usdRateInForce}. Leave the box empty to use the peg.`
-            : `Head office shows ${country.currency} amounts in dollars at ${country.usdRateInForce} to the dollar, for every period.`}
+            : `Head office shows ${country.currency} amounts in dollars at ${country.usdRateInForce} to the dollar.`}{" "}
+        A new rate starts this month; months already reported keep the rate they had.
+        {(country.usdRateHistory || []).length > 1 &&
+          ` Earlier: ${country.usdRateHistory
+            .slice(1)
+            .map((h) => `${h.rate} ${h.from === "0000-00" ? "before that" : `from ${h.from}`}`)
+            .join(", ")}.`}
       </p>
 
       <h3>People</h3>

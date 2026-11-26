@@ -42,6 +42,7 @@ const SECTIONS = [
     items: [
       { label: "Alerts", icon: "/icons/warning.svg", to: "/alerts", badge: true },
       { label: "Today", icon: "/icons/calendar.svg", to: "/today" },
+      { label: "Announcements", icon: "/icons/li-newspaper.svg", to: "/announcements" },
       { label: "Wall screen", icon: "/icons/eye.svg", to: "/wall" },
     ],
   },

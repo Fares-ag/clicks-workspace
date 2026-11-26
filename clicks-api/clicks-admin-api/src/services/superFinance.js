@@ -20,7 +20,15 @@ const {
 } = require("../../../clicks-shared/models");
 const { startOfBusinessMonth, startOfBusinessDay, DAY_MS } = require("../../../clicks-shared/utils/businessClock");
 const { countryMatch } = require("../../../clicks-shared/services/countryRegistry");
-const { money, sumUsd, usdRateOf, usdRateSource, round2 } = require("../../../clicks-shared/services/currencyUsd");
+const {
+  money,
+  sumUsd,
+  usdRateOf,
+  usdRateForMonth,
+  countryInMonth,
+  usdRateSource,
+  round2,
+} = require("../../../clicks-shared/services/currencyUsd");
 const insights = require("./superInsights");
 
 const { eachCountry, parseOnly, head, pct, round1, change, localDayOf } = insights;
@@ -196,7 +204,8 @@ async function financials(country, month) {
       { $group: { _id: null, hours: { $sum: { $ifNull: ["$weekly_earnings.hours_online", 0] } } } },
     ]),
   ]);
-  const m = (amount) => money(amount, country);
+  // This month's figures at this month's dollar rate.
+  const m = (amount) => money(amount, countryInMonth(country, month));
   // Running costs: what technicians spent in the field (from their closed
   // settlements) plus the costs head office wrote for the month.
   const runningCosts = settled.running_costs + overheads;
@@ -216,7 +225,7 @@ async function financials(country, month) {
   return {
     ...head(country),
     month,
-    usd_rate: usdRateOf(country),
+    usd_rate: usdRateForMonth(country, month),
     usd_rate_source: usdRateSource(country),
     jobs: jobs.jobs,
     truncated: jobs.truncated,
@@ -338,7 +347,10 @@ async function financialsAnswer(query = {}) {
   const countries = await eachCountry((country) => financials(country, month), {
     only: parseOnly(query.countries),
   });
-  return { month, total: groupMoney(countries), countries };
+  const total = groupMoney(countries);
+  const extras = require("./superExtras");
+  const budget = extras.budgetProgress((await extras.settings()).budget, total, month);
+  return { month, total, budget, countries };
 }
 
 /** Month by month for the last `months`: revenue and gross profit, both currencies. */
@@ -355,8 +367,8 @@ async function financeTrend(query = {}) {
         points.push({
           month,
           jobs: j.jobs,
-          revenue: money(j.revenue, country),
-          gross_profit: money(j.gross_profit, country),
+          revenue: money(j.revenue, countryInMonth(country, month)),
+          gross_profit: money(j.gross_profit, countryInMonth(country, month)),
         });
       }
       return { ...head(country), points };

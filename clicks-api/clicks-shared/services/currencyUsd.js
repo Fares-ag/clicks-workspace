@@ -8,8 +8,10 @@
  * floats (the Egyptian pound) has no rate until head office gives one, and
  * its dollar figures are then null: shown as "not set", never guessed.
  *
- * One rate is in force at a time and is applied to every period shown. It is
- * a reporting rate for comparing countries, not an accounting conversion.
+ * It is a reporting rate for comparing countries, not an accounting
+ * conversion. When head office changes a rate, months already reported keep
+ * the rate they had (Country.usdRateHistory): monthly figures use the rate of
+ * their month, everything "as it stands now" uses the rate in force.
  */
 
 /** Official pegs to the US dollar. */
@@ -31,6 +33,24 @@ function usdRateOf(country) {
   if (Number.isFinite(set) && set > 0) return set;
   const pegged = PEGGED_PER_USD[String(country?.currency || "").toUpperCase()];
   return pegged || null;
+}
+
+/** The rate that was in force in a month ("2026-11"), or the current one when no history is kept. */
+function usdRateForMonth(country, month) {
+  const history = (country?.usdRateHistory || [])
+    .filter((h) => h && h.from && Number(h.rate) > 0)
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  let rate = null;
+  for (const entry of history) {
+    if (entry.from <= month) rate = Number(entry.rate);
+  }
+  return rate ?? usdRateOf(country);
+}
+
+/** The same country as it was priced in a month: pass it to `money` for that month's figures. */
+function countryInMonth(country, month) {
+  if (!country?.usdRateHistory?.length) return country;
+  return { ...country, usdRate: usdRateForMonth(country, month) };
 }
 
 /** Where the rate comes from: "set" by head office, a "peg", or "none". */
@@ -74,4 +94,14 @@ function sumUsd(parts) {
   return { usd: round2(usd), complete };
 }
 
-module.exports = { PEGGED_PER_USD, usdRateOf, usdRateSource, toUsd, money, sumUsd, round2 };
+module.exports = {
+  PEGGED_PER_USD,
+  usdRateOf,
+  usdRateForMonth,
+  countryInMonth,
+  usdRateSource,
+  toUsd,
+  money,
+  sumUsd,
+  round2,
+};

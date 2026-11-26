@@ -393,16 +393,18 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const hourWords = (h) => `${String(h).padStart(2, "0")}:00`;
 
-function CoverGrid({ country }) {
+function CoverGrid({ country, measure }) {
   const [hover, setHover] = useState(null);
-  const top = Math.max(1, ...country.minutes.flat().filter((v) => v !== null));
+  const grid = measure === "arrive" ? country.arrive_minutes : country.minutes;
+  const what = measure === "arrive" ? "to arrive" : "to assign";
+  const top = Math.max(1, ...grid.flat().filter((v) => v !== null));
   // One hue, light to dark: the longer the wait, the darker.
   const shade = (value) => HEAT_RAMP[Math.min(HEAT_RAMP.length - 1, 1 + Math.floor((value / top) * (HEAT_RAMP.length - 2) + 0.0001))];
   const say = (d, h) => {
     const jobs = country.jobs[d][h];
-    const wait = country.minutes[d][h];
+    const wait = grid[d][h];
     if (!jobs) return `${WEEKDAY_NAMES[d]} ${hourWords(h)}: no jobs`;
-    return `${WEEKDAY_NAMES[d]} ${hourWords(h)}: ${num(jobs)} ${jobs === 1 ? "job" : "jobs"}, ${wait === null ? "none timed" : `${minutes(wait)} to assign`}, ${num(country.technicians[d][h])} ${country.technicians[d][h] === 1 ? "technician" : "technicians"} used`;
+    return `${WEEKDAY_NAMES[d]} ${hourWords(h)}: ${num(jobs)} ${jobs === 1 ? "job" : "jobs"}, ${wait === null ? "none timed" : `${minutes(wait)} ${what}`}, ${num(country.technicians[d][h])} ${country.technicians[d][h] === 1 ? "technician" : "technicians"} used`;
   };
   return (
     <div className="super-busy">
@@ -413,7 +415,7 @@ function CoverGrid({ country }) {
             {h % 3 === 0 ? h : ""}
           </span>
         ))}
-        {country.minutes.map((row, d) => (
+        {grid.map((row, d) => (
           <React.Fragment key={WEEKDAYS[d]}>
             <span className="super-busy-day">{WEEKDAYS[d]}</span>
             {row.map((value, h) => (
@@ -428,7 +430,7 @@ function CoverGrid({ country }) {
           </React.Fragment>
         ))}
       </div>
-      <p className="super-dim">{hover ? say(hover.d, hover.h) : "Darker means a longer wait for a technician. Point at a square for the figures."}</p>
+      <p className="super-dim">{hover ? say(hover.d, hover.h) : `Darker means longer ${what}. Point at a square for the figures.`}</p>
     </div>
   );
 }
@@ -437,18 +439,30 @@ function CoverGrid({ country }) {
 export function ShiftCoverCard({ period }) {
   const { data, isLoading, isError } = useGetSuperShiftCoverQuery(period);
   const [numbers, setNumbers] = useState(false);
+  const [measure, setMeasure] = useState("arrive");
+  const arrive = measure === "arrive";
+  const what = arrive ? "to arrive" : "to assign";
   return (
     <section className="super-card">
       <header>
         <div>
           <h2>Shift cover</h2>
           <p className="super-dim">
-            How long a job waited for a technician, by the day and hour it was made, in each country's own time.
-            The slowest hours are where more technicians are needed. Bookings assigned more than{" "}
-            {data ? num(data.cap_hours) : 6} hours later are left out of the timing.
+            How long it took from a job being made {arrive ? "to the technician arriving" : "to a technician being assigned"},
+            by the day and hour it was made, in each country's own time. The slowest hours are where more
+            technicians are needed. Jobs that took more than {data ? num(data.cap_hours) : 6} hours are bookings for
+            later and are left out.
           </p>
         </div>
         <div className="super-actions">
+          <div className="super-period" role="group" aria-label="What is timed">
+            <button type="button" className={`super-chip${arrive ? " is-on" : ""}`} aria-pressed={arrive} onClick={() => setMeasure("arrive")}>
+              To arrive
+            </button>
+            <button type="button" className={`super-chip${!arrive ? " is-on" : ""}`} aria-pressed={!arrive} onClick={() => setMeasure("assign")}>
+              To assign
+            </button>
+          </div>
           <button type="button" className="super-link" onClick={() => setNumbers((v) => !v)}>
             {numbers ? "Show the picture" : "Show the numbers"}
           </button>
@@ -462,9 +476,15 @@ export function ShiftCoverCard({ period }) {
             <div key={c.code}>
               <h3>
                 {c.name}
-                {c.overall_minutes !== null && <span className="super-dim"> · {minutes(c.overall_minutes)} to assign on average</span>}
+                {(arrive ? c.overall_arrive_minutes : c.overall_minutes) !== null && (
+                  <span className="super-dim">
+                    {" "}
+                    · {minutes(arrive ? c.overall_arrive_minutes : c.overall_minutes)} {what} on average, over{" "}
+                    {num(arrive ? c.arrived_jobs : c.timed_jobs)} jobs
+                  </span>
+                )}
               </h3>
-              {c.timed_jobs === 0 ? (
+              {(arrive ? c.arrived_jobs : c.timed_jobs) === 0 ? (
                 <p className="super-dim">No timed jobs in this period.</p>
               ) : (
                 <div className="super-cover">
@@ -476,7 +496,7 @@ export function ShiftCoverCard({ period }) {
                             <th scope="col">Day</th>
                             <th scope="col">Hour</th>
                             <th scope="col">Jobs</th>
-                            <th scope="col">To assign</th>
+                            <th scope="col">{arrive ? "To arrive" : "To assign"}</th>
                             <th scope="col">Technicians used</th>
                           </tr>
                         </thead>
@@ -488,7 +508,7 @@ export function ShiftCoverCard({ period }) {
                                   <th scope="row">{WEEKDAY_NAMES[d]}</th>
                                   <td>{hourWords(h)}</td>
                                   <td>{num(jobs)}</td>
-                                  <td>{minutes(c.minutes[d][h])}</td>
+                                  <td>{minutes((arrive ? c.arrive_minutes : c.minutes)[d][h])}</td>
                                   <td>{num(c.technicians[d][h])}</td>
                                 </tr>
                               ) : null
@@ -498,21 +518,21 @@ export function ShiftCoverCard({ period }) {
                       </table>
                     </div>
                   ) : (
-                    <CoverGrid country={c} />
+                    <CoverGrid country={c} measure={measure} />
                   )}
                   <div className="super-cover-side">
                     <h4>Slowest hours</h4>
-                    {c.slowest.length === 0 ? (
+                    {(arrive ? c.slowest_arrivals : c.slowest).length === 0 ? (
                       <p className="super-dim">No hour has three timed jobs yet.</p>
                     ) : (
                       <ol>
-                        {c.slowest.map((s) => (
+                        {(arrive ? c.slowest_arrivals : c.slowest).map((s) => (
                           <li key={`${s.weekday}-${s.hour}`}>
                             <strong>
                               {WEEKDAY_NAMES[s.weekday]} {hourWords(s.hour)}
                             </strong>
                             <span>
-                              {minutes(s.minutes)} to assign · {num(s.jobs)} jobs · {num(s.technicians)}{" "}
+                              {minutes(s.minutes)} {what} · {num(s.jobs)} jobs · {num(s.technicians)}{" "}
                               {s.technicians === 1 ? "technician" : "technicians"}
                             </span>
                           </li>

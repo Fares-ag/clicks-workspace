@@ -20,6 +20,7 @@ import {
   playNotificationSound,
   unlockNotificationSound,
 } from "../utils/notificationSound";
+import AnnouncementBar from "./AnnouncementBar.jsx";
 import "antd/dist/reset.css";
 import "./AdminLayout.css";
 
@@ -475,6 +476,7 @@ function AdminLayout() {
           isSidebarOpen={sidebarOpen}
         />
         <div className="admin-layout-main">
+          {isOps && <AnnouncementBar />}
           <Outlet />
         </div>
       </div>

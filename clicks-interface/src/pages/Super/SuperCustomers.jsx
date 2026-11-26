@@ -23,6 +23,8 @@ import {
  * every country: they are counted where they signed up, and "active" is
  * anyone a country served in the period.
  */
+import { MarketingCard } from "./SuperExtras";
+
 function SuperCustomers() {
   const periodState = usePeriod("30");
   const { data, isLoading, isError, isFetching } = useGetSuperCustomersQuery(periodState.period);
@@ -256,6 +258,8 @@ function SuperCustomers() {
               <p className="super-dim">Nobody yet.</p>
             )}
           </section>
+
+          <MarketingCard period={periodState.period} />
         </>
       )}
     </div>

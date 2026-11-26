@@ -40,6 +40,18 @@ router.delete("/costs/:id", ...hq, people.removeCost);
 router.post("/people/new-password/set-up-accounts", ...hq, people.askSeedAccounts);
 router.post("/people/:id/new-password", ...hq, people.askNewPassword);
 router.post("/people/:id/two-step/reset", ...hq, people.resetTwoStep);
+
+// Prices, marketing, announcements, the group budget and the daily summary.
+const extras = require("../controllers/superExtrasController");
+router.get("/insights/prices", ...hq, extras.prices);
+router.get("/insights/marketing", ...hq, extras.marketing);
+router.get("/announcements", ...hq, extras.listAnnouncements);
+router.post("/announcements", ...hq, extras.createAnnouncement);
+router.delete("/announcements/:id", ...hq, extras.endAnnouncement);
+router.get("/settings", ...hq, extras.settings);
+router.put("/settings/budget", ...hq, extras.setBudget);
+router.put("/settings/digest", ...hq, extras.setDigest);
+router.post("/settings/digest/send-now", ...hq, extras.sendDigestNow);
 router.get("/insights/board-pack.xlsx", ...hq, insights.boardPack);
 router.get("/series", ...hq, ctrl.series);
 router.post("/enter-country", ...hq, ctrl.enterCountry);

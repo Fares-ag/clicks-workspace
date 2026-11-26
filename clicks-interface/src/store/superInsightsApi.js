@@ -58,6 +58,46 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
       providesTags: ["Country"],
     }),
+    getSuperPrices: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/prices", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperMarketing: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/marketing", params), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperSettings: builder.query({
+      query: () => ({ url: "/super/settings", method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    setBudget: builder.mutation({
+      query: (body) => ({ url: "/super/settings/budget", method: "PUT", body }),
+      invalidatesTags: ["Country", "Comparison"],
+    }),
+    setDigest: builder.mutation({
+      query: (body) => ({ url: "/super/settings/digest", method: "PUT", body }),
+      invalidatesTags: ["Country"],
+    }),
+    sendDigestNow: builder.mutation({
+      query: () => ({ url: "/super/settings/digest/send-now", method: "POST" }),
+      invalidatesTags: ["Country"],
+    }),
+    getSuperAnnouncements: builder.query({
+      query: () => ({ url: "/super/announcements", method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    createAnnouncement: builder.mutation({
+      query: (body) => ({ url: "/super/announcements", method: "POST", body }),
+      invalidatesTags: ["Country"],
+    }),
+    endAnnouncement: builder.mutation({
+      query: (id) => ({ url: `/super/announcements/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Country"],
+    }),
+    // What head office has told the caller's country (the country admin's strip).
+    getAnnouncements: builder.query({
+      query: () => ({ url: "/announcements", method: "GET" }),
+    }),
     getSuperSensitive: builder.query({
       query: (params) => ({ url: withQuery("/super/insights/sensitive", params), method: "GET" }),
       providesTags: ["Country", "Comparison"],
@@ -132,6 +172,16 @@ export const {
   useGetSuperStaleJobsQuery,
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
+  useGetSuperPricesQuery,
+  useGetSuperMarketingQuery,
+  useGetSuperSettingsQuery,
+  useSetBudgetMutation,
+  useSetDigestMutation,
+  useSendDigestNowMutation,
+  useGetSuperAnnouncementsQuery,
+  useCreateAnnouncementMutation,
+  useEndAnnouncementMutation,
+  useGetAnnouncementsQuery,
   useGetSuperSensitiveQuery,
   useGetSuperShiftCoverQuery,
   useGetSuperLeagueQuery,

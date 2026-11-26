@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useGetSuperFinancialsQuery, useGetSuperFinanceTrendQuery } from "../../store/superInsightsApi";
 import { CashChaseCard } from "./SuperLists";
 import { RunningCostsCard } from "./SuperPeople";
+import { BudgetCard, PricesCard } from "./SuperExtras";
 import {
   BarRows,
   Change,
@@ -143,6 +144,8 @@ function SuperFinancials() {
             <Tile label="Finished and unpaid" value={usd(total.unpaid_usd)} sub="Across all countries" />
             <Tile label="Cash not yet banked" value={usd(total.cash_with_technicians_usd + total.cash_in_boxes_usd)} sub={`${usd(total.cash_with_technicians_usd)} with technicians`} />
           </div>
+
+          <BudgetCard budget={data.budget} />
 
           <section className="super-card">
             <header>
@@ -450,6 +453,8 @@ function SuperFinancials() {
               </div>
             </section>
           </div>
+
+          <PricesCard month={month} />
 
           <RunningCostsCard month={month} />
 

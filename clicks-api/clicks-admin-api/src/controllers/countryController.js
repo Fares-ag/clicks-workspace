@@ -46,6 +46,10 @@ function serialize(country) {
     // Dollars: the rate head office set, and the one in force (a peg when none is set).
     usdRate: country.usdRate ?? null,
     usdRateInForce: usdRateOf(country),
+    // Earlier rates, newest first; "0000-00" means "before the first change".
+    usdRateHistory: (country.usdRateHistory || [])
+      .map((h) => ({ from: h.from, rate: h.rate }))
+      .sort((a, b) => (a.from < b.from ? 1 : -1)),
     usdRateSource: usdRateSource(country),
     targets: {
       monthlyRevenue: country.targets?.monthlyRevenue ?? null,
@@ -261,6 +265,21 @@ async function update(req, res) {
     const read = readFields(body, { code });
     if (read.error) return bad(res, read.error, read.code);
     const fields = read.fields;
+    // A new dollar rate starts this month. Months already reported keep the
+    // rate they were reported at.
+    if (fields.usdRate !== undefined) {
+      const before = usdRateOf(country);
+      const after = usdRateOf({ currency: country.currency, usdRate: fields.usdRate });
+      if (before !== after) {
+        const month = new Date().toISOString().slice(0, 7);
+        const history = (country.usdRateHistory || [])
+          .map((h) => ({ from: h.from, rate: h.rate, setAt: h.setAt || null }))
+          .filter((h) => h.from !== month);
+        if (!history.length && before) history.push({ from: "0000-00", rate: before, setAt: null });
+        if (after) history.push({ from: month, rate: after, setAt: new Date() });
+        country.set("usdRateHistory", history);
+      }
+    }
     if (body.active !== undefined) {
       if (typeof body.active !== "boolean") return bad(res, "active must be true or false");
       fields.active = body.active;

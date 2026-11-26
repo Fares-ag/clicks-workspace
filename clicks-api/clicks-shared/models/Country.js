@@ -98,6 +98,15 @@ const CountrySchema = new mongoose.Schema(
      */
     usdRate: { type: Number, default: null, min: 0 },
     usdRateSetAt: { type: Date, default: null },
+    /**
+     * The rate month by month: each entry is in force from its month ("2026-11")
+     * until the next entry. Written when head office changes the rate, so a
+     * month already reported keeps the rate it was reported at.
+     */
+    usdRateHistory: {
+      type: [{ _id: false, from: { type: String, required: true }, rate: { type: Number, required: true }, setAt: { type: Date, default: null } }],
+      default: undefined,
+    },
     /** What head office expects of the country each month, in its own currency. */
     targets: {
       monthlyRevenue: { type: Number, default: null, min: 0 },

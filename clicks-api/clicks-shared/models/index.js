@@ -16,6 +16,8 @@ module.exports = {
   Country: require("./Country"),
   CountryZoneVersion: require("./CountryZoneVersion"),
   CountryCost: require("./CountryCost"),
+  HeadOfficeSetting: require("./HeadOfficeSetting"),
+  Announcement: require("./Announcement"),
   CoverageMiss: require("./CoverageMiss"),
   Customer: require("./Customer"),
   CustomerOnboarding: require("./CustomerOnboarding"),

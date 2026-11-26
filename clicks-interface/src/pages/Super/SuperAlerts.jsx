@@ -12,6 +12,8 @@ const LEVEL = {
   note: { label: "For information", mark: "i" },
 };
 
+import { DigestCard } from "./SuperExtras";
+
 function SuperAlerts() {
   const { data, isLoading, isError, isFetching, refetch } = useGetSuperAlertsQuery(undefined, {
     pollingInterval: 30000,
@@ -78,6 +80,8 @@ function SuperAlerts() {
           </ul>
         </section>
       )}
+
+      <DigestCard />
     </div>
   );
 }

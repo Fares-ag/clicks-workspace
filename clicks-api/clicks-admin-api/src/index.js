@@ -95,6 +95,8 @@ mongoose
       });
     const { startStatsRefresher } = require("./services/statsRefresher");
     statsRefresherHandle = startStatsRefresher();
+    // Head office's daily summary by email; does nothing until it is switched on.
+    require("./services/digestScheduler").startDigestScheduler();
     const { warmAdminLookups } = require("../../clicks-shared/utils/adminLookups");
     warmAdminLookups().catch((err) => {
       console.error("admin lookup warm failed:", err.message);

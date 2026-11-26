@@ -362,8 +362,28 @@ function SuperMap() {
   const serverLayer = layer === "coverage" || layer === "supply" ? "demand" : layer;
   const [hourFrom, hourTo] = hours ? hours.split("-") : ["", ""];
   const liveQuery = useGetSuperLiveMapQuery(undefined, { skip: !isLive, pollingInterval: 15000 });
+  // Playing: one day at a time through the chosen period.
+  const [playDay, setPlayDay] = useState(null);
+  const playDays = useMemo(() => {
+    const days = [];
+    const end = new Date(`${periodState.period.to}T00:00:00Z`);
+    for (let d = new Date(`${periodState.period.from}T00:00:00Z`); d <= end && days.length < 92; d = new Date(d.getTime() + 86400000)) {
+      days.push(d.toISOString().slice(0, 10));
+    }
+    return days;
+  }, [periodState.period.from, periodState.period.to]);
+  const playing = playDay !== null && !isLive;
+  useEffect(() => {
+    if (!playing) return undefined;
+    const timer = setTimeout(() => {
+      const next = playDays[playDays.indexOf(playDay) + 1];
+      setPlayDay(next || null);
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [playing, playDay, playDays]);
+  const heatPeriod = playing ? { from: playDay, to: playDay } : periodState.period;
   const heatQuery = useGetSuperHeatMapQuery(
-    { ...periodState.period, layer: serverLayer, service, hourFrom, hourTo },
+    { ...heatPeriod, layer: serverLayer, service, hourFrom, hourTo },
     { skip: isLive }
   );
   const live = liveQuery.data?.countries || [];
@@ -415,6 +435,20 @@ function SuperMap() {
       {!isLive && (
         <div className="super-filters">
           <PeriodPicker state={periodState} />
+          <div className="super-period-date">
+            <span>Day by day</span>
+            <button
+              type="button"
+              className={`super-chip${playing ? " is-on" : ""}`}
+              aria-pressed={playing}
+              disabled={playDays.length < 2}
+              onClick={() => setPlayDay(playing ? null : playDays[0])}
+            >
+              {playing
+                ? `Stop · ${new Date(`${playDay}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`
+                : "Play the days"}
+            </button>
+          </div>
           <label className="super-period-date">
             <span>Service</span>
             <select value={service} onChange={(e) => setService(e.target.value)}>

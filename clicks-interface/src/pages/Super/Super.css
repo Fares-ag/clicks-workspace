@@ -2331,3 +2331,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Budget, prices, marketing, announcements, daily summary */
+.super-form-wide {
+  grid-column: 1 / -1;
+}
+
+.super-form-legend {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--brand-ink-2, #344054);
+}
+
+.super-block {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+}
+
