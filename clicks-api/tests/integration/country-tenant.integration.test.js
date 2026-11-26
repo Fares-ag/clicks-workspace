@@ -52,8 +52,8 @@ const ADMIN_ID = "507f1f77bcf86cd799439011";
 const EGYPT_ROW = {
   code: "EG",
   active: false,
-  brandName: "Sanad Egypt",
-  legalName: "Sanad Egypt",
+  brandName: "Sanad RSA",
+  legalName: "Sanad RSA",
   names: { en: "Egypt", ar: "مصر" },
   timezone: "Africa/Cairo",
   callingCode: "+20",
@@ -595,7 +595,7 @@ async function oneCustomerTwoJobs() {
     source,
     countryCode: "EG",
     currency: "EGP",
-    legalName: "Sanad Egypt",
+    legalName: "Sanad RSA",
     ...NEW_CAIRO,
   });
   return { customer, source, qaJob, egJob };
@@ -732,7 +732,7 @@ describe("Phase 2: a market's rows stay in the market", () => {
       });
     expect(res.status).toBe(201);
     const job = await Job.findOne({ clientName: "Mona" }).lean();
-    expect(job).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad Egypt" });
+    expect(job).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad RSA" });
   });
 
   test("one customer, two markets: Activity shows the one the app is in", async () => {
@@ -777,7 +777,7 @@ describe("Phase 2: a market's rows stay in the market", () => {
     // The app is told its market at sign-in: no picker, nothing to choose.
     expect(login.body.market).toMatchObject({
       code: "EG",
-      brand_name: "Sanad Egypt",
+      brand_name: "Sanad RSA",
       currency: "EGP",
       map_center: { lat: 30.03, lng: 31.47 },
     });
@@ -1185,8 +1185,8 @@ describe("Phase 3: staging markets", () => {
     const egypt = await Country.findOne({ code: "EG" }).lean();
     expect(egypt).toMatchObject({
       active: false,
-      brandName: "Sanad Egypt",
-      legalName: "Sanad Egypt",
+      brandName: "Sanad RSA",
+      legalName: "Sanad RSA",
       timezone: "Africa/Cairo",
       callingCode: "+20",
       nationalLength: { min: 10, max: 10 },
@@ -1205,7 +1205,7 @@ describe("Phase 3: staging markets", () => {
     const abuDhabi = await Country.findOne({ code: "AE" }).lean();
     expect(abuDhabi).toMatchObject({
       active: false,
-      brandName: "Sanad Abu Dhabi",
+      brandName: "Sanad RSA",
       timezone: "Asia/Dubai",
       currency: "AED",
       paymentAdapter: "cash_only",
@@ -1249,12 +1249,12 @@ describe("Phase 3: staging markets", () => {
       code: "OUTSIDE_COVERAGE",
     });
 
-    // The app in Cairo is told it is in Sanad Egypt, with Egypt's money, phone
+    // The app in Cairo is told it is in Egypt, with Egypt's money, phone
     // format and no card payment or packages.
     const cairo = await publicConfig(`?lat=${NEW_CAIRO.lat}&lng=${NEW_CAIRO.lng}`);
     expect(cairo.market).toMatchObject({
       code: "EG",
-      brand_name: "Sanad Egypt",
+      brand_name: "Sanad RSA",
       currency: "EGP",
       calling_code: "+20",
       national_length: { min: 10, max: 10 },
@@ -1341,7 +1341,7 @@ describe("Phase 3: staging markets", () => {
       .send(jobBody(cairoRequest._id, NEW_CAIRO));
     expect(cairoCreate.status).toBe(201);
     const cairoJob = await Job.findOne({ service_request_id: cairoRequest._id });
-    expect(cairoJob).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad Egypt" });
+    expect(cairoJob).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad RSA" });
 
     // The Egypt job cannot be paid by card: no SkipCash session is ever opened.
     const card = await request(techApp)
@@ -1402,11 +1402,13 @@ describe("Phase 3: staging markets", () => {
       currency: "EGP",
     });
 
-    // The receipt is Sanad Egypt's, in pounds, and says nothing about Qatar.
+    // The receipt is Egypt's, in pounds, and says nothing about Qatar, though
+    // the brand on it is the same as Qatar's.
     const receipt = await Receipt.findOne({ job_id: cairoJob._id }).lean();
-    expect(receipt).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad Egypt" });
+    expect(receipt).toMatchObject({ countryCode: "EG", currency: "EGP", legalName: "Sanad RSA" });
     const pdf = (await buildReceiptPdf({ receipt, job: finished, repairs: [] })).toString("latin1");
-    expect(pdf).toMatch(/Sanad Egypt/);
+    expect(pdf).toMatch(/Sanad RSA  \|  Egypt/);
+    expect(pdf).toMatch(/Issued by Sanad RSA, Egypt\./);
     expect(pdf).toMatch(/Amount \\?\(EGP\\?\)/);
     expect(pdf).not.toMatch(/QTree LLC/);
     expect(pdf).not.toMatch(/State of Qatar/);
@@ -1658,7 +1660,7 @@ describe("Head office", () => {
     for (let i = 0; i < 2; i += 1) {
       const res = await hq("post", "/enter-country", { code: "EG" });
       expect(res.status).toBe(200);
-      expect(res.body.country).toMatchObject({ code: "EG", brandName: "Sanad Egypt" });
+      expect(res.body.country).toMatchObject({ code: "EG", brandName: "Sanad RSA" });
     }
     const rows = await AdminAuditLog.find({ action: "admin_country_enter" }).lean();
     expect(rows).toHaveLength(2);
@@ -1691,7 +1693,7 @@ describe("Head office", () => {
       source,
       countryCode: "EG",
       currency: "EGP",
-      legalName: "Sanad Egypt",
+      legalName: "Sanad RSA",
       ...NEW_CAIRO,
       extra: { job_status: "completed", completed_at: new Date(), paid_at: new Date(), price: 750 },
     });
@@ -2337,5 +2339,177 @@ describe("The books, earnings and free inspections stay in their country", () =>
     });
     const plans = await request(techApp).get("/api/membership/plans?country=QA").set(asCustomer);
     expect(plans.body.plans.map((p) => [p.code, p.currency])).toEqual([["qa-wash-2", "QAR"]]);
+  });
+});
+
+// ===========================================================================
+// One brand, three countries. Each country has its own admin and its own
+// finance; head office (Super Admin) is for all of them.
+// ===========================================================================
+
+describe("Each country runs itself; head office is for all", () => {
+  const AE_ADMIN_ID = "507f1f77bcf86cd799439044";
+  const egyptAdmin = () => bearer(adminToken("Admin", GM_ID));
+  const emiratesAdmin = () => bearer(adminToken("Admin", AE_ADMIN_ID));
+  const qatarAdmin = () => bearer(adminToken("Admin", DISPATCHER_ID));
+  const person = (extra) => ({
+    firstName: "New",
+    lastName: "Person",
+    email: `person-${Math.random().toString(36).slice(2)}@test.local`,
+    phone: "+201012345678",
+    password: "password-123",
+    ...extra,
+  });
+
+  async function threeCountries() {
+    await stagingMarketsOpen("EG", "AE");
+    await seedStaff({ _id: GM_ID, role: "Admin", countryCode: "EG" });
+    await seedStaff({ _id: AE_ADMIN_ID, role: "Admin", countryCode: "AE" });
+    await seedStaff({ _id: DISPATCHER_ID, role: "Admin", countryCode: "QA" });
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const job = (countryCode, currency, pin) =>
+      rawJob({ customer, source, countryCode, currency, legalName: "Sanad RSA", ...pin });
+    return {
+      qa: await job("QA", "QAR", DOHA),
+      eg: await job("EG", "EGP", NEW_CAIRO),
+      ae: await job("AE", "AED", ABU_DHABI),
+    };
+  }
+
+  test("the brand is Sanad RSA in every country, and each is known by its own name", async () => {
+    await stagingMarketsOpen("EG", "AE");
+    const config = await publicConfig("");
+    expect(config.markets.map((m) => [m.code, m.brand_name, m.name.en]).sort()).toEqual([
+      ["AE", "Sanad RSA", "United Arab Emirates"],
+      ["EG", "Sanad RSA", "Egypt"],
+      ["QA", "Sanad RSA", "Qatar"],
+    ]);
+    const rows = (await request(adminApp).get("/api/super/comparison").set(superAdmin())).body.countries;
+    expect(rows.map((r) => [r.code, r.name, r.brandName]).sort()).toEqual([
+      ["AE", "United Arab Emirates", "Sanad RSA"],
+      ["EG", "Egypt", "Sanad RSA"],
+      ["QA", "Qatar", "Sanad RSA"],
+    ]);
+  });
+
+  test("a country's admin runs that country's operations, and only that country's", async () => {
+    const jobs = await threeCountries();
+    clearPayloadCache();
+
+    // Each admin's job list is their own country's.
+    expect(ids((await listJobs(egyptAdmin())).body.jobs)).toEqual([String(jobs.eg._id)]);
+    expect(ids((await listJobs(emiratesAdmin())).body.jobs)).toEqual([String(jobs.ae._id)]);
+    expect(ids((await listJobs(qatarAdmin())).body.jobs)).toEqual([String(jobs.qa._id)]);
+    // Asking for another country changes nothing, and another country's job
+    // cannot be opened by its address.
+    const asking = await listJobs({ ...egyptAdmin(), "X-Country": "QA" });
+    expect(ids(asking.body.jobs)).toEqual([String(jobs.eg._id)]);
+    const peek = await request(adminApp).get(`/api/jobs/${jobs.qa._id}`).set(egyptAdmin());
+    expect(peek.status).toBe(403);
+    expect(peek.body.code).toBe("COUNTRY_FORBIDDEN");
+    // Head office's pages are not theirs.
+    expect((await request(adminApp).get("/api/super/comparison").set(egyptAdmin())).status).toBe(403);
+    expect((await request(adminApp).get("/api/super/staff").set(emiratesAdmin())).status).toBe(403);
+
+    // They build their own team: new staff join their country.
+    const hired = await request(adminApp)
+      .post("/api/admins")
+      .set(egyptAdmin())
+      .send(person({ role: "Job Dispatcher", email: "eg-dispatch@test.local" }));
+    expect(hired.status).toBe(201);
+    expect((await Admin.findOne({ email: "eg-dispatch@test.local" }).lean()).countryCode).toBe("EG");
+    // Not in another country, and not into head office.
+    const elsewhere = await request(adminApp)
+      .post("/api/admins")
+      .set(egyptAdmin())
+      .send(person({ role: "Job Dispatcher", countryCode: "QA" }));
+    expect([elsewhere.status, elsewhere.body.code]).toEqual([403, "COUNTRY_FORBIDDEN"]);
+    const headOffice = await request(adminApp)
+      .post("/api/admins")
+      .set(egyptAdmin())
+      .send(person({ role: "Super Admin" }));
+    expect([headOffice.status, headOffice.body.code]).toEqual([403, "ROLE_NOT_ALLOWED"]);
+    // Each admin's staff list is their own country's.
+    const staffOf = async (headers) =>
+      (await request(adminApp).get("/api/admins?limit=50").set(headers)).body.admins.map((a) => a.email);
+    expect(await staffOf(egyptAdmin())).toContain("eg-dispatch@test.local");
+    expect(await staffOf(emiratesAdmin())).not.toContain("eg-dispatch@test.local");
+    expect(await staffOf(qatarAdmin())).not.toContain("eg-dispatch@test.local");
+  });
+
+  test("each country has its own finance team, and head office can set one up", async () => {
+    await threeCountries();
+    // The finance portal lists finished jobs.
+    await Job.collection.updateMany(
+      {},
+      { $set: { job_status: "completed", completed_at: new Date(), payment_status: "paid", payment_method: "cash" } }
+    );
+    const finance = (headers, extra) =>
+      request(adminApp)
+        .post("/api/finance-users")
+        .set(headers)
+        .send({ name: "Books", password: "books-password-1", ...extra });
+
+    // A country's admin adds finance people for their own country.
+    expect((await finance(egyptAdmin(), { email: "books-eg@test.local" })).status).toBe(201);
+    const refused = await finance(egyptAdmin(), { email: "books-x@test.local", countryCode: "QA" });
+    expect([refused.status, refused.body.code]).toEqual([403, "COUNTRY_FORBIDDEN"]);
+    // Head office adds one for any country, by naming it.
+    expect((await finance(superAdmin(), { email: "books-ae@test.local", countryCode: "AE" })).status).toBe(201);
+    const none = await finance(superAdmin(), { email: "books-zz@test.local", countryCode: "ZZ" });
+    expect([none.status, none.body.code]).toEqual([400, "COUNTRY_NOT_FOUND"]);
+    const filed = Object.fromEntries(
+      (await FinanceUser.find({}).lean()).map((u) => [u.email, u.countryCode])
+    );
+    expect(filed).toEqual({ "books-eg@test.local": "EG", "books-ae@test.local": "AE" });
+
+    // Each signs in to their own country's books, in its own money.
+    const signIn = async (email) =>
+      (
+        await request(adminApp)
+          .post("/api/finance/auth/login")
+          .send({ email, password: "books-password-1" })
+      ).body;
+    const egypt = await signIn("books-eg@test.local");
+    const emirates = await signIn("books-ae@test.local");
+    expect(egypt.market).toMatchObject({ code: "EG", currency: "EGP", name: { en: "Egypt" } });
+    expect(emirates.market).toMatchObject({ code: "AE", currency: "AED" });
+    clearPayloadCache();
+    const jobsOf = async (who) =>
+      (await request(adminApp).get("/api/finance/jobs").set(bearer(who.accessToken))).body;
+    const inEgypt = JSON.stringify(await jobsOf(egypt));
+    const inEmirates = JSON.stringify(await jobsOf(emirates));
+    expect(inEgypt).toContain("Client EG");
+    expect(inEgypt).not.toContain("Client AE");
+    expect(inEgypt).not.toContain("Client QA");
+    expect(inEmirates).toContain("Client AE");
+    expect(inEmirates).not.toContain("Client EG");
+
+    // Head office sees who runs each country.
+    const staff = (await request(adminApp).get("/api/super/staff").set(superAdmin())).body.countries;
+    const of = (code) => staff.find((c) => c.code === code);
+    expect(of("EG").admins).toHaveLength(1);
+    expect(of("EG").finance_users.map((u) => u.email)).toEqual(["books-eg@test.local"]);
+    expect(of("AE").finance_users.map((u) => u.email)).toEqual(["books-ae@test.local"]);
+    expect(of("QA").finance_users).toEqual([]);
+  });
+
+  test("head office is for all: it sees every country and works inside any of them", async () => {
+    const jobs = await threeCountries();
+    clearPayloadCache();
+    for (const [code, job] of [
+      ["QA", jobs.qa],
+      ["EG", jobs.eg],
+      ["AE", jobs.ae],
+    ]) {
+      const entered = await request(adminApp)
+        .post("/api/super/enter-country")
+        .set(superAdmin())
+        .send({ code });
+      expect([code, entered.status]).toEqual([code, 200]);
+      const inside = await listJobs({ ...superAdmin(), "X-Country": code });
+      expect([code, ids(inside.body.jobs)]).toEqual([code, [String(job._id)]]);
+    }
   });
 });

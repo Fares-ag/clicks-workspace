@@ -21,6 +21,7 @@ import {
 } from "./settlementMath";
 import JobPicker from "./JobPicker.jsx";
 import "./Settlements.css";
+import { cur, tz } from "../../utils/market";
 
 const REOPEN_REASON_MIN = 10;
 const STALE_RE = /changed by someone else/i;
@@ -140,7 +141,7 @@ function formatDateTime(value) {
   return new Date(value).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "Asia/Qatar",
+    timeZone: tz(),
   });
 }
 
@@ -238,15 +239,15 @@ function SettlementSummary({ totals, collected }) {
 
       <div className="settlement-cash-box">
         <span>Cash to collect</span>
-        <strong>QAR {formatMoney(totals.cash_to_collect)}</strong>
+        <strong>{cur()} {formatMoney(totals.cash_to_collect)}</strong>
         {totals.cash_to_collect < 0 && <small>Negative: the company owes the technician.</small>}
         {gap === null ? (
           <small>Nothing received yet. You enter the cash received when you close.</small>
         ) : (
           <small className={`settlement-received${gap < 0 ? " short" : gap > 0 ? " over" : ""}`}>
-            Received QAR {formatMoney(collected)}
-            {gap < 0 ? ` · QAR ${formatMoney(-gap)} short` : ""}
-            {gap > 0 ? ` · QAR ${formatMoney(gap)} over` : ""}
+            Received {cur()} {formatMoney(collected)}
+            {gap < 0 ? ` · ${cur()} ${formatMoney(-gap)} short` : ""}
+            {gap > 0 ? ` · ${cur()} ${formatMoney(gap)} over` : ""}
             {gap === 0 ? " · balanced" : ""}
           </small>
         )}
@@ -581,7 +582,7 @@ function SettlementDetail() {
           <span>
             Settlement #{carry.number} closed{" "}
             <strong>
-              QAR {formatMoney(carry.amount)} {carry.gap < 0 ? "short" : "over"}
+              {cur()} {formatMoney(carry.amount)} {carry.gap < 0 ? "short" : "over"}
             </strong>
             . {carry.gap < 0
               ? "Add it here so the technician settles it this time."
@@ -915,7 +916,7 @@ function SettlementDetail() {
                   </div>
                   {row.action === "close" && (
                     <div className="settlement-history-money">
-                      Cash to collect QAR {formatMoney(row.cash_to_collect)} · collected QAR{" "}
+                      Cash to collect {cur()} {formatMoney(row.cash_to_collect)} · collected {cur()}{" "}
                       {formatMoney(row.collected)}
                     </div>
                   )}
@@ -979,7 +980,7 @@ function SettlementDetail() {
               Closed {formatDateTime(settlement.closed_at)}
               {settlement.closed_by ? ` by ${settlement.closed_by}` : ""}.
               {settlement.balance_debit > 0
-                ? ` QAR ${formatMoney(settlement.balance_debit)} came off the technician's cash balance.`
+                ? ` ${cur()} ${formatMoney(settlement.balance_debit)} came off the technician's cash balance.`
                 : ""}
               {!isAdmin && " Closed settlements are locked; a finance admin can reopen one."}
             </p>
@@ -1035,10 +1036,10 @@ function SettlementDetail() {
               Close settlement
             </h2>
             <p className="settlement-modal-copy">
-              Cash to collect: <strong>QAR {formatMoney(totals.cash_to_collect)}</strong>
+              Cash to collect: <strong>{cur()} {formatMoney(totals.cash_to_collect)}</strong>
             </p>
             <div className="settlement-form-group">
-              <label htmlFor="settlement-collected">Cash collected (QAR)</label>
+              <label htmlFor="settlement-collected">Cash collected ({cur()})</label>
               <input
                 id="settlement-collected"
                 type="number"
@@ -1059,9 +1060,9 @@ function SettlementDetail() {
                 }`}
               >
                 {closeGap < 0
-                  ? `Short by QAR ${formatMoney(-closeGap)}`
+                  ? `Short by ${cur()} ${formatMoney(-closeGap)}`
                   : closeGap > 0
-                    ? `Over by QAR ${formatMoney(closeGap)}`
+                    ? `Over by ${cur()} ${formatMoney(closeGap)}`
                     : "Matches exactly"}
               </p>
             )}

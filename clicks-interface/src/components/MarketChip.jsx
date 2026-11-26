@@ -4,10 +4,11 @@ import { leaveMarket } from "../store/marketSlice";
 import { useGetCountriesQuery } from "../store/countryApi";
 import { getEffectiveRole } from "../utils/authRole";
 import { SUPER_ADMIN_ROLE, superUrl } from "../utils/shell";
+import { countryName } from "../utils/market";
 import "../pages/Super/Super.css";
 
 /**
- * Says which country this admin is working in ("Sanad Egypt"), so nobody has
+ * Says which country this admin is working in ("Egypt"), so nobody has
  * to guess. For a dispatcher or a Country GM it is simply a label. A Super
  * Admin can step back out to choose another country or return to head office.
  */
@@ -27,7 +28,7 @@ function MarketChip() {
 
   return (
     <span className="market-chip" title="The country you are working in">
-      {current.brandName}
+      {countryName(current)}
       {isSuperAdmin && (
         <>
           <button

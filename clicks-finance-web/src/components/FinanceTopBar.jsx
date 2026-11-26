@@ -4,6 +4,10 @@ import "./AdminTopBar.css";
 
 function FinanceTopBar({ onToggleSidebar }) {
   const user = useSelector((state) => state.auth.user);
+  // Each country has its own finance team. Outside Qatar the bar says whose
+  // books these are; Qatar's bar is as it always was.
+  const market = useSelector((state) => state.auth.market);
+  const country = market?.code && market.code !== "QA" ? market.name?.en || market.code : "";
   const adminName = user?.name || "Finance";
   const initials = adminName
     .split(/\s+/)
@@ -30,6 +34,11 @@ function FinanceTopBar({ onToggleSidebar }) {
         </span>
         <span className="admin-name">{adminName}</span>
         {user?.role && <span className="admin-role">{user.role}</span>}
+        {country && (
+          <span className="admin-role" title="The country whose books you keep">
+            {country} · {market.currency}
+          </span>
+        )}
         <img className="arrow-down-icon" src="/icons/arrow-down.svg" alt="" />
       </div>
     </div>

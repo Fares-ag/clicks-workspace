@@ -8,6 +8,7 @@ import {
 } from "../../store/portalApi";
 import { formatMoney, qatarToday } from "../Jobs/jobFilters";
 import "./Money.css";
+import { cur } from "../../utils/market";
 
 function formatDay(day) {
   if (!day) return "—";
@@ -97,26 +98,26 @@ function CashBox() {
       <div className="money-tiles four">
         <div className="money-tile main">
           <span className="money-tile-label">Cash in hand</span>
-          <strong>QAR {totals ? formatMoney(totals.in_hand) : "—"}</strong>
+          <strong>{cur()} {totals ? formatMoney(totals.in_hand) : "—"}</strong>
           <span className="money-tile-sub">Received − deposited + adjustments</span>
         </div>
         <div className="money-tile">
           <span className="money-tile-label">Received from technicians</span>
-          <strong>QAR {totals ? formatMoney(totals.received) : "—"}</strong>
+          <strong>{cur()} {totals ? formatMoney(totals.received) : "—"}</strong>
           <span className="money-tile-sub">
             {totals ? `${totals.settlements} closed settlement${totals.settlements === 1 ? "" : "s"}` : ""}
           </span>
         </div>
         <div className="money-tile">
           <span className="money-tile-label">Deposited to the bank</span>
-          <strong>QAR {totals ? formatMoney(totals.deposited) : "—"}</strong>
+          <strong>{cur()} {totals ? formatMoney(totals.deposited) : "—"}</strong>
           <span className="money-tile-sub">
             {totals ? `${totals.deposits} deposit${totals.deposits === 1 ? "" : "s"}` : ""}
           </span>
         </div>
         <div className="money-tile">
           <span className="money-tile-label">Adjustments</span>
-          <strong>QAR {totals ? formatMoney(totals.adjustments) : "—"}</strong>
+          <strong>{cur()} {totals ? formatMoney(totals.adjustments) : "—"}</strong>
           <span className="money-tile-sub">Opening balance and corrections</span>
         </div>
       </div>
@@ -153,7 +154,7 @@ function CashBox() {
             />
           </label>
           <label className="money-field">
-            <span>Amount (QAR)</span>
+            <span>Amount ({cur()})</span>
             <input
               type="number"
               step="0.01"

@@ -1,3 +1,4 @@
+import { tz } from "../../utils/market";
 // The jobs list keeps every filter in the address bar, so a refresh, the back
 // button or a shared link all show the same list. The job page reads the same
 // filters to step to the previous / next job in that list.
@@ -143,14 +144,25 @@ export function rememberedListParams() {
   }
 }
 
-// Qatar is UTC+3 with no DST — toISOString() on a local Date would report the
-// previous day for anyone west of Doha, so shift explicitly before reading the
-// calendar fields.
+// The calendar day in the portal's own country (Qatar: UTC+3, no DST).
+// toISOString() on a local Date would report the previous day for anyone west
+// of it, so the day is read in the country's own time zone.
 function qatarDate(offsetDays = 0) {
-  const now = new Date();
-  const qatar = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
-  qatar.setDate(qatar.getDate() + offsetDays);
-  return qatar;
+  const date = countryDay(new Date(), tz());
+  date.setDate(date.getDate() + offsetDays);
+  return date;
+}
+
+/** Midnight of the calendar day it is in `timeZone` at `now`, as a local Date. */
+export function countryDay(now, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (type) => Number(parts.find((part) => part.type === type).value);
+  return new Date(get("year"), get("month") - 1, get("day"));
 }
 
 function isoDay(date) {

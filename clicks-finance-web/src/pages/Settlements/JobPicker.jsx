@@ -3,6 +3,7 @@ import PrimaryButton from "../../components/PrimaryButton.jsx";
 import { useGetSettlementJobCandidatesQuery } from "../../store/portalApi";
 import { PAYMENT_METHOD_LABELS } from "../Jobs/jobFilters";
 import { PAYMENT_METHOD_OPTIONS, formatMoney, formatPeriod } from "./settlementMath";
+import { cur, tz } from "../../utils/market";
 
 const PICKER_LIMIT = 100;
 
@@ -16,7 +17,7 @@ function formatCompleted(value) {
     day: "numeric",
     month: "short",
     year: "numeric",
-    timeZone: "Asia/Qatar",
+    timeZone: tz(),
   });
 }
 
@@ -132,7 +133,7 @@ function JobPicker({ settlementId, periodFrom, periodTo, addedJobIds, onAdd, onA
                       ? `In settlement #${job.settlement.number}`
                       : !canSettle
                         ? "Not cash to collect"
-                        : `QAR ${formatMoney(job.amount)}`}
+                        : `${cur()} ${formatMoney(job.amount)}`}
                 </span>
               </label>
             );

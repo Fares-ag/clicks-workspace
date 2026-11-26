@@ -30,7 +30,26 @@ async function createFinanceUser(req, res) {
       return res.status(409).json({ message: "Email already in use" });
     }
 
+    // The finance user keeps the books of the country they are made in:
+    // the admin's own. Head office may name the country instead.
+    let placed = {};
+    if (req.body.countryCode != null && req.body.countryCode !== "") {
+      const registry = require("../../../clicks-shared/services/countryRegistry");
+      const code = registry.normalizeCode(req.body.countryCode);
+      if (req.user?.role !== "Super Admin" && code !== req.country?.code) {
+        return res.status(403).json({
+          message: "Only a Super Admin can place finance users in another country",
+          code: "COUNTRY_FORBIDDEN",
+        });
+      }
+      if (!code || !(await registry.getCountry(code))) {
+        return res.status(400).json({ message: "No such country", code: "COUNTRY_NOT_FOUND" });
+      }
+      placed = { countryCode: code };
+    }
+
     const user = await FinanceUser.create({
+      ...placed,
       name: String(name).trim(),
       email: String(email).trim().toLowerCase(),
       phone: phone || "",

@@ -104,6 +104,8 @@ async function rowFor(country, { from, to }) {
 
   return {
     code: country.code,
+    // The country's own name: the brand is the same in every country.
+    name: country.names?.en || country.code,
     brandName: country.brandName,
     currency: country.currency,
     timezone: country.timezone,
@@ -232,6 +234,7 @@ async function seriesFor(country, metricName, days) {
   }
   return {
     code: country.code,
+    name: country.names?.en || country.code,
     brandName: country.brandName,
     // Money is in this country's own currency. Never add it across countries.
     currency: metricName === "revenue" ? country.currency : null,
@@ -327,7 +330,7 @@ async function saveZoneDraft(req, res) {
       action: "zone.draft",
       entityType: "Country",
       entityId: country._id,
-      changes: { code: country.code, zone: zone.id },
+      changes: { code: country.code, zone: zone.id, zone_name: zone.name },
     });
     res.json({ zones: await zones.listZones(country.code) });
   } catch (err) {
@@ -348,7 +351,7 @@ async function publishZone(req, res) {
       action: "zone.publish",
       entityType: "Country",
       entityId: country._id,
-      changes: { code: country.code, zone: zone.id, version },
+      changes: { code: country.code, zone: zone.id, zone_name: zone.name, version },
     });
     res.json({ version, zones: await zones.listZones(country.code) });
   } catch (err) {
@@ -370,7 +373,13 @@ async function restoreZone(req, res) {
       action: "zone.restore",
       entityType: "Country",
       entityId: country._id,
-      changes: { code: country.code, zone: zone.id, version: restoredFrom, published_as: version },
+      changes: {
+        code: country.code,
+        zone: zone.id,
+        zone_name: zone.name,
+        version: restoredFrom,
+        published_as: version,
+      },
     });
     res.json({ version, zones: await zones.listZones(country.code) });
   } catch (err) {
@@ -455,25 +464,39 @@ async function staff(req, res) {
     const out = [];
     for (const country of countries) {
       const match = countryMatch(country.code);
-      const [gms, dispatchers, technicians] = await Promise.all([
+      const person = (g) => ({
+        id: String(g._id),
+        name: (g.name || `${g.firstName || ""} ${g.lastName || ""}`).trim(),
+        email: g.email,
+      });
+      const [gms, admins, financeUsers, dispatchers, technicians] = await Promise.all([
         Admin.find({ ...match, role: "Country GM", isActive: { $ne: false } })
           .select("firstName lastName email")
           .lean(),
+        // The country's own admins: everything an admin does, inside this country.
+        Admin.find({ ...match, role: "Admin", isActive: { $ne: false } })
+          .select("firstName lastName email")
+          .lean(),
+        // The country's own finance team (the finance portal's users).
+        runInCountryScope(country, () =>
+          require("../../../clicks-shared/models").FinanceUser.find({ isActive: { $ne: false } })
+            .select("name email")
+            .lean()
+        ),
         Admin.countDocuments({
           ...match,
-          role: { $nin: ["Country GM", "Super Admin"] },
+          role: { $nin: ["Country GM", "Super Admin", "Admin"] },
           isActive: { $ne: false },
         }),
         runInCountryScope(country, () => Technician.countDocuments({ isActive: { $ne: false } })),
       ]);
       out.push({
         code: country.code,
+        name: country.names?.en || country.code,
         brandName: country.brandName,
-        country_gms: gms.map((g) => ({
-          id: String(g._id),
-          name: `${g.firstName || ""} ${g.lastName || ""}`.trim(),
-          email: g.email,
-        })),
+        country_gms: gms.map(person),
+        admins: admins.map(person),
+        finance_users: financeUsers.map(person),
         dispatchers,
         technicians,
       });

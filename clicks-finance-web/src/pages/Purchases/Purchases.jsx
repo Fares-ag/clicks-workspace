@@ -12,13 +12,15 @@ import {
   useVoidPurchaseMutation,
 } from "../../store/portalApi";
 import "./Purchases.css";
+import { cur, tz } from "../../utils/market";
+import { countryDay } from "../Jobs/jobFilters";
 
 const PAGE_SIZE = 15;
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function formatMoney(value) {
   if (value == null || value === "") return "—";
-  return `QAR ${Number(value).toLocaleString(undefined, {
+  return `${cur()} ${Number(value).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -29,16 +31,16 @@ function formatDate(value) {
   return new Date(value).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "Asia/Qatar",
+    timeZone: tz(),
   });
 }
 
+// Today in the portal's own country.
 function qatarToday() {
-  const now = new Date();
-  const qatar = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
-  const month = String(qatar.getMonth() + 1).padStart(2, "0");
-  const day = String(qatar.getDate()).padStart(2, "0");
-  return `${qatar.getFullYear()}-${month}-${day}`;
+  const today = countryDay(new Date(), tz());
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
 }
 
 const emptyForm = {
@@ -449,7 +451,7 @@ function Purchases() {
                         job.completed_at
                           ? new Date(job.completed_at).toLocaleDateString(undefined, {
                               dateStyle: "medium",
-                              timeZone: "Asia/Qatar",
+                              timeZone: tz(),
                             })
                           : "",
                       ]
@@ -517,7 +519,7 @@ function Purchases() {
                 />
               </div>
               <div className="purchases-form-group">
-                <label htmlFor="purchase-unit">Unit cost (QAR)</label>
+                <label htmlFor="purchase-unit">Unit cost ({cur()})</label>
                 <input
                   id="purchase-unit"
                   type="number"

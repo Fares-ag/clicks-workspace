@@ -1,5 +1,6 @@
 import React from "react";
-import { useGetSuperAuditQuery } from "../../store/countryApi";
+import { useGetCountriesQuery, useGetSuperAuditQuery } from "../../store/countryApi";
+import { countryName } from "../../utils/market";
 
 /** What head office has done: countries entered, zones published, pauses, flags. */
 const LABELS = {
@@ -15,20 +16,49 @@ const LABELS = {
   "zone.unpublish": "Took a zone out of use",
 };
 
-function detail(entry) {
+// A country's settings, as the Countries page calls them.
+const SETTINGS = {
+  brandName: "Brand name",
+  legalName: "Name on receipts",
+  supportPhone: "Support number",
+  names: "Country name",
+  paymentAdapter: "How it is paid",
+  timezone: "Time zone",
+  currency: "Currency",
+  callingCode: "Calling code",
+  nationalLength: "Digits in a local number",
+  mapCenter: "Map centre",
+  "flags.publicSos": "SOS",
+  "flags.publicSignup": "New sign-ups",
+  "flags.customerMembership": "Packages",
+  "flags.jobCardPay": "Card payment for jobs",
+  "flags.membershipCard": "Card payment for packages",
+  "flags.membershipAutoRenew": "Packages renew by themselves",
+  "flags.savedCards": "Saved cards",
+};
+
+/** What happened, in words: countries and zones by name, never by code. */
+function detail(entry, nameOf) {
   const c = entry.changes || {};
-  if (c.country?.to) return c.country.from ? `${c.country.from} → ${c.country.to}` : c.country.to;
+  if (c.country?.to) {
+    return c.country.from ? `From ${nameOf(c.country.from)} to ${nameOf(c.country.to)}` : nameOf(c.country.to);
+  }
   const parts = [];
-  if (c.code) parts.push(typeof c.code === "object" ? c.code.to : c.code);
-  if (c.zone) parts.push(c.zone);
+  if (c.zone) parts.push(c.zone_name || c.zone);
   if (c.version) parts.push(`version ${c.version}`);
-  const flags = Object.keys(c).filter((k) => k.startsWith("flags."));
-  for (const f of flags) parts.push(`${f.slice(6)}: ${c[f].to ? "on" : "off"}`);
+  for (const [key, change] of Object.entries(c)) {
+    if (!SETTINGS[key] || !change || typeof change !== "object") continue;
+    if (key.startsWith("flags.")) parts.push(`${SETTINGS[key]} ${change.to ? "on" : "off"}`);
+    else if (typeof change.to === "string" && change.to) parts.push(`${SETTINGS[key]}: ${change.to}`);
+    else parts.push(SETTINGS[key]);
+  }
   return parts.join(" · ");
 }
 
 function SuperActivity() {
   const { data: entries = [], isLoading, isError } = useGetSuperAuditQuery({ limit: 100 });
+  const { data: countries = [] } = useGetCountriesQuery();
+  const nameOf = (code) => countryName(countries.find((c) => c.code === code)) || code;
   return (
     <div className="super-page">
       <div className="super-title">
@@ -64,8 +94,8 @@ function SuperActivity() {
                   <td>{new Date(e.at).toLocaleString()}</td>
                   <td>{e.admin_name || "–"}</td>
                   <td>{LABELS[e.action] || e.action}</td>
-                  <td>{e.country || "–"}</td>
-                  <td>{detail(e)}</td>
+                  <td>{e.country ? nameOf(e.country) : "–"}</td>
+                  <td>{detail(e, nameOf)}</td>
                 </tr>
               ))}
             </tbody>

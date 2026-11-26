@@ -11,6 +11,7 @@ import {
 } from "../../store/refundsApi";
 import "../JobDetail/JobDetail.css";
 import "./Refunds.css";
+import { cur } from "../../utils/market";
 
 /** Finance role that may approve / reject refunds (never the requester). */
 export const FINANCE_REFUND_APPROVER = "admin";
@@ -33,7 +34,7 @@ export function RefundStatusBadge({ status }) {
 export function formatMoney(value) {
   const n = Number(value);
   if (value == null || value === "" || !Number.isFinite(n)) return "—";
-  return `QAR ${n.toFixed(2)}`;
+  return `${cur()} ${n.toFixed(2)}`;
 }
 
 export function formatDateTime(raw) {
@@ -168,7 +169,7 @@ export function RequestRefundModal({ jobId, label, onClose, onDone }) {
       title="Request refund"
       intro={`${label ? `${label}. ` : ""}Opens a refund case. A finance admin (or Super Admin) other than you must approve it before any money moves.`}
       fields={[
-        { key: "amount", label: "Amount (QAR)", type: "number", hint: "Leave empty to refund everything still refundable" },
+        { key: "amount", label: `Amount (${cur()})`, type: "number", hint: "Leave empty to refund everything still refundable" },
         { key: "reason", label: "Reason", required: true, type: "textarea" },
       ]}
       confirmLabel="Request refund"

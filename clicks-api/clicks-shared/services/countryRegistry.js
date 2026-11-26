@@ -360,8 +360,10 @@ function stagingMarkets(now = new Date()) {
     {
       code: "EG",
       active: false,
-      brandName: "Sanad Egypt",
-      legalName: "Sanad Egypt",
+      // One brand in every market (owner, 26 Nov 2026). The legal name is the
+      // issuer on receipts; head office sets it when the market has its own.
+      brandName: "Sanad RSA",
+      legalName: "Sanad RSA",
       names: { en: "Egypt", ar: "مصر" },
       timezone: "Africa/Cairo",
       callingCode: "+20",
@@ -379,8 +381,8 @@ function stagingMarkets(now = new Date()) {
     {
       code: "AE",
       active: false,
-      brandName: "Sanad Abu Dhabi",
-      legalName: "Sanad Abu Dhabi",
+      brandName: "Sanad RSA",
+      legalName: "Sanad RSA",
       names: { en: "United Arab Emirates", ar: "الإمارات" },
       timezone: "Asia/Dubai",
       callingCode: "+971",

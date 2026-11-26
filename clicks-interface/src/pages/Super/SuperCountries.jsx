@@ -6,6 +6,8 @@ import {
   useGetSuperStaffQuery,
 } from "../../store/countryApi";
 import { useCreateAdminMutation } from "../../store/adminApi";
+import { useCreateFinanceUserMutation } from "../../store/financeApi";
+import { countryName } from "../../utils/market";
 
 /**
  * Each country's settings, for head office: open or pause it, what it offers,
@@ -22,6 +24,13 @@ const FLAGS = [
 ];
 const CARD_FLAGS = ["jobCardPay", "membershipCard", "membershipAutoRenew", "savedCards"];
 
+// Who runs a country, as head office lists and adds them.
+const PEOPLE = {
+  "Country GM": { field: "country_gms", one: "Country GM", many: "Country GM", none: "None yet" },
+  Admin: { field: "admins", one: "Admin", many: "Admins", none: "None yet" },
+  Finance: { field: "finance_users", one: "Finance user", many: "Finance", none: "None yet" },
+};
+
 function messageOf(err, fallback) {
   return err?.data?.message || fallback;
 }
@@ -29,6 +38,7 @@ function messageOf(err, fallback) {
 function CountryCard({ country, staff }) {
   const [updateCountry, { isLoading }] = useUpdateCountryMutation();
   const [createAdmin, { isLoading: addingGm }] = useCreateAdminMutation();
+  const [createFinanceUser, { isLoading: addingFinance }] = useCreateFinanceUserMutation();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [names, setNames] = useState({
@@ -36,7 +46,9 @@ function CountryCard({ country, staff }) {
     legalName: country.legalName,
     supportPhone: country.supportPhone || "",
   });
+  // The person being added, and as what: "Country GM", "Admin" or "Finance".
   const [gm, setGm] = useState(null);
+  const [adding, setAdding] = useState("Country GM");
 
   async function change(body, done) {
     setError("");
@@ -51,8 +63,8 @@ function CountryCard({ country, staff }) {
 
   function togglePause() {
     const question = country.active
-      ? `Pause ${country.brandName}? New bookings and SOS will be refused there. Jobs already under way carry on.`
-      : `Open ${country.brandName}? Customers whose pin is in its zones will be able to book.`;
+      ? `Pause ${countryName(country)}? New bookings and SOS will be refused there. Jobs already under way carry on.`
+      : `Open ${countryName(country)}? Customers whose pin is in its zones will be able to book.`;
     if (!window.confirm(question)) return;
     change({ active: !country.active }, country.active ? "Paused." : "Opened.");
   }
@@ -62,11 +74,21 @@ function CountryCard({ country, staff }) {
     setError("");
     setSaved("");
     try {
-      await createAdmin({ ...gm, role: "Country GM", countryCode: country.code }).unwrap();
+      if (adding === "Finance") {
+        await createFinanceUser({
+          name: `${gm.firstName || ""} ${gm.lastName || ""}`.trim(),
+          email: gm.email,
+          phone: gm.phone,
+          password: gm.password,
+          countryCode: country.code,
+        }).unwrap();
+      } else {
+        await createAdmin({ ...gm, role: adding, countryCode: country.code }).unwrap();
+      }
       setGm(null);
-      setSaved("Country GM added.");
+      setSaved(`${PEOPLE[adding].one} added.`);
     } catch (err) {
-      setError(messageOf(err, "The Country GM was not added. Check the details and try again."));
+      setError(messageOf(err, `The ${PEOPLE[adding].one.toLowerCase()} was not added. Check the details and try again.`));
     }
   }
 
@@ -76,7 +98,7 @@ function CountryCard({ country, staff }) {
     <section className="super-card super-country-card">
       <header>
         <div>
-          <h2>{country.brandName}</h2>
+          <h2>{countryName(country)}</h2>
           <p className="super-dim">
             {country.code} · {country.currency} · {country.timezone} · {country.callingCode} ·{" "}
             {cashOnly ? "cash only" : "cash and card"}
@@ -165,21 +187,43 @@ function CountryCard({ country, staff }) {
       </p>
 
       <h3>People</h3>
-      <p>
-        {staff ? (
-          <>
-            {staff.country_gms.length
-              ? `Country GM: ${staff.country_gms.map((g) => g.name).join(", ")}`
-              : "No Country GM yet"}
-            <span className="super-dim">
-              {" "}
-              · {staff.dispatchers} dispatch staff · {staff.technicians} technicians
-            </span>
-          </>
-        ) : (
-          <span className="super-dim">Loading…</span>
-        )}
+      <p className="super-note">
+        Each country has its own team. They sign in to the country admin (or the finance portal) and see
+        this country only.
       </p>
+      {staff ? (
+        <ul className="super-people">
+          {Object.entries(PEOPLE).map(([kind, words]) => {
+            const list = staff[words.field] || [];
+            return (
+              <li key={kind}>
+                <strong>{words.many}</strong>
+                <span>{list.length ? list.map((g) => g.name || g.email).join(", ") : words.none}</span>
+                <button
+                  type="button"
+                  className="super-link"
+                  onClick={() => {
+                    setAdding(kind);
+                    setGm({});
+                    setError("");
+                    setSaved("");
+                  }}
+                >
+                  Add
+                </button>
+              </li>
+            );
+          })}
+          <li>
+            <strong>Others</strong>
+            <span className="super-dim">
+              {staff.dispatchers} dispatch and support staff · {staff.technicians} technicians
+            </span>
+          </li>
+        </ul>
+      ) : (
+        <p className="super-dim">Loading…</p>
+      )}
       {gm ? (
         <form className="super-form" onSubmit={addGm}>
           {[
@@ -200,26 +244,25 @@ function CountryCard({ country, staff }) {
               />
             </label>
           ))}
-          <button type="submit" className="super-button" disabled={addingGm}>
-            Add Country GM
+          <button type="submit" className="super-button" disabled={addingGm || addingFinance}>
+            Add {PEOPLE[adding].one.toLowerCase()} for {countryName(country)}
           </button>
           <button type="button" className="super-link" onClick={() => setGm(null)}>
             Cancel
           </button>
         </form>
-      ) : (
-        <button type="button" className="super-link" onClick={() => setGm({})}>
-          Add a Country GM for {country.brandName}
-        </button>
-      )}
+      ) : null}
     </section>
   );
 }
 
+// One brand in every country: a new one starts as Sanad RSA.
 const EMPTY_COUNTRY = {
   code: "",
-  brandName: "",
-  legalName: "",
+  nameEn: "",
+  nameAr: "",
+  brandName: "Sanad RSA",
+  legalName: "Sanad RSA",
   timezone: "",
   callingCode: "",
   nationalMin: "",
@@ -241,6 +284,7 @@ function NewCountry({ onDone }) {
     try {
       await createCountry({
         code: form.code,
+        names: { en: form.nameEn, ar: form.nameAr },
         brandName: form.brandName,
         legalName: form.legalName,
         timezone: form.timezone,
@@ -268,8 +312,16 @@ function NewCountry({ onDone }) {
           <input value={form.code} onChange={set("code")} placeholder="EG" maxLength={2} required />
         </label>
         <label>
+          Country name
+          <input value={form.nameEn} onChange={set("nameEn")} placeholder="Egypt" required />
+        </label>
+        <label>
+          Country name in Arabic
+          <input value={form.nameAr} onChange={set("nameAr")} placeholder="مصر" dir="rtl" required />
+        </label>
+        <label>
           Brand name
-          <input value={form.brandName} onChange={set("brandName")} placeholder="Sanad Egypt" required />
+          <input value={form.brandName} onChange={set("brandName")} required />
         </label>
         <label>
           Name on receipts

@@ -31,6 +31,14 @@ export function setCurrentMarket(country) {
   };
 }
 
+/**
+ * What a country is called on screen: its own name ("Egypt"). The brand is
+ * Sanad RSA in every country, so it never tells two countries apart.
+ */
+export function countryName(country) {
+  return country?.names?.en || country?.name || country?.code || "";
+}
+
 export function currentMarket() {
   return current;
 }

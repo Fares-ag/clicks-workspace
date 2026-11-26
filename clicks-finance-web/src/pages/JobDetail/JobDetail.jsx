@@ -24,6 +24,7 @@ import {
 } from "../Jobs/jobFilters";
 import "./JobDetail.css";
 import "../Jobs/Jobs.css";
+import { cur, tz } from "../../utils/market";
 
 const REAUDIT_REASON_MIN = 10;
 
@@ -648,7 +649,7 @@ function JobDetail() {
                     ? flagged.note
                     : ATTENTION_LABELS[flag]?.detail || ""}
                   {flag === "price_changed" && finance?.snapshots
-                    ? ` Audited at QAR ${formatMoney(finance.snapshots.revenue)}, now QAR ${formatMoney(finance.revenue)}.`
+                    ? ` Audited at ${cur()} ${formatMoney(finance.snapshots.revenue)}, now ${cur()} ${formatMoney(finance.revenue)}.`
                     : ""}
                 </li>
               );
@@ -691,7 +692,7 @@ function JobDetail() {
                 ? new Date(job.completed_at).toLocaleString(undefined, {
                     dateStyle: "medium",
                     timeStyle: "short",
-                    timeZone: "Asia/Qatar",
+                    timeZone: tz(),
                   })
                 : "—"}
             </dd>
@@ -737,12 +738,12 @@ function JobDetail() {
                 {preview.refunded || preview.waived ? "Revenue kept" : "Price charged"}
               </span>
               {preview.refunded || preview.waived ? (
-                <strong>QAR {formatMoney(preview.revenue)}</strong>
+                <strong>{cur()} {formatMoney(preview.revenue)}</strong>
               ) : locked ? (
-                <strong>QAR {formatMoney(preview.price)}</strong>
+                <strong>{cur()} {formatMoney(preview.price)}</strong>
               ) : (
                 <label className="job-detail-price-input">
-                  <span>QAR</span>
+                  <span>{cur()}</span>
                   <input
                     type="number"
                     min="0"
@@ -757,14 +758,14 @@ function JobDetail() {
               )}
               {preview.refunded || preview.waived ? (
                 <span className="job-detail-summary-sub">
-                  QAR {formatMoney(preview.price)} charged
+                  {cur()} {formatMoney(preview.price)} charged
                   {preview.refunded ? ` − ${formatMoney(preview.refunded)} refunded` : ""}
                   {preview.waived ? ` − ${formatMoney(preview.waived)} waived` : ""}
                 </span>
               ) : null}
               {!locked && (preview.refunded || preview.waived) ? (
                 <label className="job-detail-price-input job-detail-price-input--inline">
-                  <span>QAR</span>
+                  <span>{cur()}</span>
                   <input
                     type="number"
                     min="0"
@@ -792,19 +793,19 @@ function JobDetail() {
                   Match the paper receipt. This does not change what was already collected.
                   {job?.paid_amount != null &&
                   Math.abs(Number(job.paid_amount) - preview.price) > 0.009
-                    ? ` Paid amount is QAR ${formatMoney(job.paid_amount)}.`
+                    ? ` Paid amount is ${cur()} ${formatMoney(job.paid_amount)}.`
                     : ""}
                 </span>
               ) : null}
             </div>
             <div>
               <span className="job-detail-summary-label">Costs</span>
-              <strong>QAR {formatMoney(preview.costTotal)}</strong>
+              <strong>{cur()} {formatMoney(preview.costTotal)}</strong>
             </div>
             <div className={`profit${preview.netProfit < 0 ? " negative" : ""}`}>
               <span className="job-detail-summary-label">Gross profit</span>
               <strong className="job-detail-profit">
-                QAR {formatMoney(preview.netProfit)}
+                {cur()} {formatMoney(preview.netProfit)}
               </strong>
             </div>
           </div>
@@ -982,7 +983,7 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { discount: e.target.value })}
                         />
                       </td>
-                      <td className="job-detail-purchase-total">QAR {formatMoney(lineTotal)}</td>
+                      <td className="job-detail-purchase-total">{cur()} {formatMoney(lineTotal)}</td>
                       <td>
                         <input
                           type="text"
@@ -1102,8 +1103,8 @@ function JobDetail() {
 
           {isAudited && finance?.snapshots && (
             <p className="job-detail-snapshot-note">
-              Snapshots saved — revenue QAR {formatMoney(finance.snapshots.revenue)},
-              gross profit QAR {formatMoney(finance.snapshots.netProfit)}.
+              Snapshots saved — revenue {cur()} {formatMoney(finance.snapshots.revenue)},
+              gross profit {cur()} {formatMoney(finance.snapshots.netProfit)}.
             </p>
           )}
 
@@ -1157,7 +1158,7 @@ function JobDetail() {
                   entry.price_after != null &&
                   Math.abs(Number(entry.price_after) - Number(entry.price_before)) > 0.009 ? (
                     <div className="job-detail-history-price">
-                      Price charged QAR {formatMoney(entry.price_before)} → QAR{" "}
+                      Price charged {cur()} {formatMoney(entry.price_before)} → {cur()}{" "}
                       {formatMoney(entry.price_after)}
                     </div>
                   ) : null}
@@ -1179,13 +1180,13 @@ function JobDetail() {
                       key={row.id || `${row.name}-${row.from}-${row.to}`}
                       className="job-detail-history-price"
                     >
-                      {row.name || "Part"}: QAR {formatMoney(row.from)} → QAR{" "}
+                      {row.name || "Part"}: {cur()} {formatMoney(row.from)} → {cur()}{" "}
                       {formatMoney(row.to)}
                     </div>
                   ))}
                   {entry.finance_net_profit != null && (
                     <div className="job-detail-history-money">
-                      Gross profit QAR {formatMoney(entry.finance_net_profit)}
+                      Gross profit {cur()} {formatMoney(entry.finance_net_profit)}
                     </div>
                   )}
                 </li>

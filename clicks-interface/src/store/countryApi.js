@@ -84,7 +84,8 @@ export const countryApi = apiSlice.injectEndpoints({
     getSuperStaff: builder.query({
       query: () => ({ url: "/super/staff", method: "GET" }),
       transformResponse: (res) => res?.countries || [],
-      providesTags: ["Admin"],
+      // The list names each country's admins and finance people.
+      providesTags: ["Admin", "FinanceUser"],
     }),
   }),
 });

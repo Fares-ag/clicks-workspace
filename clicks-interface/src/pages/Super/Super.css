@@ -559,3 +559,37 @@
     transition: none !important;
   }
 }
+
+/* Who runs a country: one row per kind of person. */
+.super-people {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  border-top: 1px solid #eaecf0;
+}
+
+.super-people li {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid #eaecf0;
+  font-size: 14px;
+}
+
+.super-people li strong {
+  font-weight: 600;
+  color: #101828;
+}
+
+@media (max-width: 640px) {
+  .super-people li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .super-people li span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

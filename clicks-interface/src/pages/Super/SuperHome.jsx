@@ -6,6 +6,7 @@ import {
 } from "../../store/countryApi";
 import { opsUrl } from "../../utils/shell";
 import { formatMetric, STATUS_LABEL } from "./superFormat";
+import { countryName } from "../../utils/market";
 
 /**
  * The countries side by side: one row each, the same measures in every row.
@@ -93,7 +94,7 @@ function SeriesPanel({ column, onClose }) {
             return (
               <div key={c.code} className="super-series-item">
                 <div className="super-series-head">
-                  <strong>{c.brandName}</strong>
+                  <strong>{countryName(c)}</strong>
                   <span className="super-dim">
                     {formatMetric({ value: last?.value ?? null, unit: data.unit, currency: c.currency })} today
                   </span>
@@ -189,7 +190,7 @@ function SuperHome() {
                   key={row.code}
                   tabIndex={0}
                   role="link"
-                  aria-label={`Open ${row.brandName}`}
+                  aria-label={`Open ${countryName(row)}`}
                   aria-disabled={entering}
                   onClick={() => open(row)}
                   onKeyDown={(e) => {
@@ -197,7 +198,7 @@ function SuperHome() {
                   }}
                 >
                   <th scope="row">
-                    <span className="super-country">{row.brandName}</span>
+                    <span className="super-country">{countryName(row)}</span>
                     <span className={`super-pill super-pill--${row.status}`}>
                       {STATUS_LABEL[row.status] || row.status}
                     </span>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { GoogleMap, Polygon, useJsApiLoader } from "@react-google-maps/api";
 import { googleMapsLoaderOptions } from "../../config/googleMapsLoader";
+import { countryName } from "../../utils/market";
 import {
   useGetCountriesQuery,
   useGetZonesQuery,
@@ -102,7 +103,7 @@ function ZoneEditor({ country, zone, mapsLoaded, onDone }) {
     }, "Draft saved. Customers still see the published zone until you publish this one.");
 
   const doPublish = () => {
-    const question = `Publish "${name}" for ${country.brandName}? Customers whose pin is inside it will be in this country's coverage, and pins outside every published zone will be refused.`;
+    const question = `Publish "${name}" for ${countryName(country)}? Customers whose pin is inside it will be in this country's coverage, and pins outside every published zone will be refused.`;
     if (!window.confirm(question)) return;
     return run(async () => {
       await publish({ code: country.code, zoneId: zone.id }).unwrap();
@@ -252,7 +253,7 @@ function SuperZones() {
           >
             {countries.map((c) => (
               <option key={c.code} value={c.code}>
-                {c.brandName}
+                {countryName(c)}
               </option>
             ))}
           </select>
@@ -264,7 +265,7 @@ function SuperZones() {
       {country && !editingZone && (
         <section className="super-card">
           <header className="super-zone-head">
-            <h2>{country.brandName}</h2>
+            <h2>{countryName(country)}</h2>
             <button type="button" className="super-button" onClick={newZone}>
               Draw a new zone
             </button>

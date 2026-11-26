@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useGetTechnicianCashSummaryQuery } from "../../store/portalApi";
 import { formatDay, formatMoney, formatPeriod } from "./settlementMath";
+import { cur } from "../../utils/market";
 
 /**
  * What a technician has to hand in, and what the company has received from
@@ -41,28 +42,28 @@ function TechnicianCashSummary({ technicianId, from, to, compact = false }) {
       <div className="cash-summary-tiles">
         <div className="cash-summary-tile main">
           <span className="cash-summary-label">Cash to settle</span>
-          <strong>QAR {formatMoney(toSettle)}</strong>
+          <strong>{cur()} {formatMoney(toSettle)}</strong>
           <span className="cash-summary-sub">
             {unsettled.cash.count
-              ? `${unsettled.cash.count} cash job${unsettled.cash.count === 1 ? "" : "s"} ${sinceText}: QAR ${formatMoney(unsettled.cash.amount)}`
+              ? `${unsettled.cash.count} cash job${unsettled.cash.count === 1 ? "" : "s"} ${sinceText}: ${cur()} ${formatMoney(unsettled.cash.amount)}`
               : `No unsettled cash jobs ${sinceText}`}
-            {carried < 0 ? ` + QAR ${formatMoney(-carried)} short on #${last.number}` : ""}
-            {carried > 0 ? ` − QAR ${formatMoney(carried)} overpaid on #${last.number}` : ""}
+            {carried < 0 ? ` + ${cur()} ${formatMoney(-carried)} short on #${last.number}` : ""}
+            {carried > 0 ? ` − ${cur()} ${formatMoney(carried)} overpaid on #${last.number}` : ""}
           </span>
         </div>
 
         <div className="cash-summary-tile">
           <span className="cash-summary-label">Last received</span>
-          <strong>{last ? `QAR ${formatMoney(last.collected)}` : "—"}</strong>
+          <strong>{last ? `${cur()} ${formatMoney(last.collected)}` : "—"}</strong>
           <span className="cash-summary-sub">
             {last ? (
               <>
-                Settlement #{last.number}, {formatPeriod(last.period_from, last.period_to)}: QAR{" "}
+                Settlement #{last.number}, {formatPeriod(last.period_from, last.period_to)}: {cur()}{" "}
                 {formatMoney(last.cash_to_collect)} to collect
                 {last.gap < 0 ? (
-                  <span className="cash-summary-short"> · QAR {formatMoney(-last.gap)} short</span>
+                  <span className="cash-summary-short"> · {cur()} {formatMoney(-last.gap)} short</span>
                 ) : last.gap > 0 ? (
-                  <span className="cash-summary-over"> · QAR {formatMoney(last.gap)} over</span>
+                  <span className="cash-summary-over"> · {cur()} {formatMoney(last.gap)} over</span>
                 ) : (
                   " · balanced"
                 )}
@@ -75,7 +76,7 @@ function TechnicianCashSummary({ technicianId, from, to, compact = false }) {
 
         <div className="cash-summary-tile">
           <span className="cash-summary-label">Received in total</span>
-          <strong>QAR {formatMoney(currentData.received_total)}</strong>
+          <strong>{cur()} {formatMoney(currentData.received_total)}</strong>
           <span className="cash-summary-sub">
             {currentData.closed_count
               ? `Across ${currentData.closed_count} closed settlement${currentData.closed_count === 1 ? "" : "s"}`
@@ -90,7 +91,7 @@ function TechnicianCashSummary({ technicianId, from, to, compact = false }) {
         {unsettled.fawran.count + unsettled.card.count > 0
           ? ` Also ${sinceText}: ${unsettled.fawran.count + unsettled.card.count} job${
               unsettled.fawran.count + unsettled.card.count === 1 ? "" : "s"
-            } paid by Fawran or card (QAR ${formatMoney(
+            } paid by Fawran or card (${cur()} ${formatMoney(
               unsettled.fawran.amount + unsettled.card.amount
             )}), which went straight to the company.`
           : ""}
@@ -100,7 +101,7 @@ function TechnicianCashSummary({ technicianId, from, to, compact = false }) {
       {draft ? (
         <p className="cash-summary-draft">
           Settlement #{draft.number} ({formatPeriod(draft.period_from, draft.period_to)}) is still
-          open with QAR {formatMoney(draft.cash_to_collect)} to collect.{" "}
+          open with {cur()} {formatMoney(draft.cash_to_collect)} to collect.{" "}
           <Link to={`/settlements/${draft._id}`}>Open it</Link>
         </p>
       ) : null}

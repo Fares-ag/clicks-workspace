@@ -5,7 +5,7 @@ import { enterMarket } from "../store/marketSlice";
 import { useGetCountriesQuery, useEnterCountryMutation } from "../store/countryApi";
 import { getEffectiveRole } from "../utils/authRole";
 import { SUPER_ADMIN_ROLE } from "../utils/shell";
-import { setCurrentMarket } from "../utils/market";
+import { countryName, setCurrentMarket } from "../utils/market";
 import "../pages/Super/Super.css";
 
 /**
@@ -101,7 +101,7 @@ function MarketGate({ children }) {
           {countries.map((country) => (
             <li key={country.code}>
               <button type="button" onClick={() => choose(country)}>
-                <span>{country.brandName}</span>
+                <span>{countryName(country)}</span>
                 <span className={`super-pill super-pill--${country.active ? "live" : "paused"}`}>
                   {country.active ? "Open" : "Closed"}
                 </span>

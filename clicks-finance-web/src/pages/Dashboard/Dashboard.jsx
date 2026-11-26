@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDashboardQuery } from "../../store/portalApi";
 import "./Dashboard.css";
+import { cur } from "../../utils/market";
 
 function formatMoney(value) {
   const n = Number(value) || 0;
@@ -411,7 +412,7 @@ function Dashboard() {
                           Profit
                         </span>
                         <span className="dashboard-pending-job-hour dashboard-profit-value">
-                          QAR {formatMoneyFull(job.finance_net_profit)}
+                          {cur()} {formatMoneyFull(job.finance_net_profit)}
                         </span>
                       </div>
                       <div className="dashboard-pending-job-details">

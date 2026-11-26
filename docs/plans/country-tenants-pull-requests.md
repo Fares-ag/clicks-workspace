@@ -371,6 +371,59 @@ Server suite at the tip: 837 of 837 in 85 files.
 
 ---
 
+## Follow-up: one brand, and each country's own admin and finance (`feat/country-tenants-p8`)
+
+On top of `feat/country-tenants-p7`. From the owner on 26 Nov 2026: the brand
+is Sanad RSA in every country (logo and name); Egypt and Abu Dhabi have their
+own finance; each country's admin runs that country's operations; Super Admin
+is for all.
+
+One brand
+
+- The staging seeds for Egypt and the Emirates are `brandName` and
+  `legalName` "Sanad RSA". The plan document still says "Sanad Egypt"; this
+  replaces it.
+- A country is named by its own name everywhere a brand used to tell
+  countries apart: head office's table, cards, zone lists, the country chip
+  and the "Which country?" list on the website; the country list and the
+  questions in the customer app ("Are you in Egypt?", "Switch to Egypt?").
+  Head-office answers carry `name` beside `brandName`.
+- Receipts: Qatar's address and registered company are printed on Qatar's
+  receipts only, decided by the receipt's country. It used to be decided by
+  the name, which is now the same everywhere. Another country's receipt reads
+  "Sanad RSA | Egypt" and "Issued by Sanad RSA, Egypt."
+- Adding a country asks for its name in English and Arabic; the brand and
+  the name on receipts start as Sanad RSA.
+
+Each country's own admin and finance
+
+- Nothing new in the rules: an Admin belongs to a country, sees and changes
+  that country only, builds that country's team, and cannot reach head
+  office. Four tests now say so in those words, for Egypt and the Emirates
+  ("Each country runs itself; head office is for all").
+- Head office's Countries page lists each country's Country GM, admins and
+  finance people, and adds any of the three. `GET /api/super/staff` answers
+  `admins` and `finance_users`; `POST /api/finance-users` takes
+  `countryCode` from a Super Admin (anyone else: their own country only).
+- The finance website (`clicks-finance-web`) takes its currency, clock and
+  "today" from the signed-in user's country, and shows the country in the
+  top bar outside Qatar. Qatar's screens are unchanged. Its base is commit
+  `c84f96c`, a snapshot of the main folder's finance website as it stood
+  uncommitted on 26 Nov 2026, so the change that follows shows only what it
+  changes.
+- Head office's Activity page names countries and zones, and says which
+  setting changed.
+
+Pictures of every head-office screen, each country's own admin and each
+country's finance portal: `Downloads\SanadRSA-country-tenants-preview\head-office`
+(open `index.html`). Sample data, local server.
+
+Server suite at the tip: 840 of 841 in the full run (the one failure was
+`contact-us-admin`, which is known to flake under load and passed on its own
+straight after); the country file: 56 of 56.
+
+---
+
 ## The apps (separate branches, on top of each app's own release line)
 
 Customer app: `feat/customer-markets`, on top of `release/customer-next`.
@@ -405,8 +458,12 @@ Customer app: `feat/customer-markets`, on top of `release/customer-next`.
   again after a country change; a country that takes cash only is told to
   pay in cash (no card machine, no Fawran).
 
-The logo is "Sanad RSA" in every country (owner, 26 Nov 2026). Run on a phone
-on 26 Nov 2026 (see the p7 section).
+- Follow-up (`64f3f52`): one brand. The country list, the Settings row and
+  the questions name the country, not a brand of its own.
+
+The logo and the brand are "Sanad RSA" in every country (owner, 26 Nov 2026).
+Run on a phone on 26 Nov 2026 (see the p7 section); the one-brand wording
+was drawn by the harness afterwards, not run on the phone.
 
 Known and left: a job under way in one country, looked at while the app is
 set to another, takes its card or cash wording from the country the app is

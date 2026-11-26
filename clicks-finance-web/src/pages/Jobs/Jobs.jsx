@@ -22,6 +22,7 @@ import {
   rememberList,
 } from "./jobFilters";
 import "./Jobs.css";
+import { cur, tz } from "../../utils/market";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 const PAGE_SIZE = 25;
@@ -62,8 +63,8 @@ function formatCompletedAt(value) {
   if (!value) return { date: "—", time: "" };
   const d = new Date(value);
   return {
-    date: d.toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "Asia/Qatar" }),
-    time: d.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: "Asia/Qatar" }),
+    date: d.toLocaleDateString(undefined, { dateStyle: "medium", timeZone: tz() }),
+    time: d.toLocaleTimeString(undefined, { timeStyle: "short", timeZone: tz() }),
   };
 }
 
@@ -342,7 +343,7 @@ function Jobs() {
             {off > 0 ? (
               <span
                 className="job-money-note"
-                title={`QAR ${formatMoney(money.gross)} charged`}
+                title={`${cur()} ${formatMoney(money.gross)} charged`}
               >
                 {money.waived ? "waived" : `−${formatMoney(off)} refund`}
               </span>
@@ -427,7 +428,7 @@ function Jobs() {
           }
         />
         <SummaryTile
-          label="Revenue (QAR)"
+          label={`Revenue (${cur()})`}
           value={summary ? formatMoney(summary.revenue) : "—"}
           sub={
             summary && summary.refunded + summary.waived > 0
@@ -435,9 +436,9 @@ function Jobs() {
               : ""
           }
         />
-        <SummaryTile label="Cost (QAR)" value={summary ? formatMoney(summary.cost) : "—"} />
+        <SummaryTile label={`Cost (${cur()})`} value={summary ? formatMoney(summary.cost) : "—"} />
         <SummaryTile
-          label="Gross profit (QAR)"
+          label={`Gross profit (${cur()})`}
           value={summary ? formatMoney(summary.net) : "—"}
           tone={summary && summary.net < 0 ? "negative" : "positive"}
         />

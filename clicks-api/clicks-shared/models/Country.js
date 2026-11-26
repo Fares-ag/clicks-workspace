@@ -1,5 +1,6 @@
 /**
- * A country is a market: Sanad RSA in Qatar, Sanad Egypt, Sanad Abu Dhabi.
+ * A country is a market: Qatar, Egypt, the United Arab Emirates. The brand is
+ * Sanad RSA in every one of them.
  *
  * Everything that differs between markets lives on this document (brand,
  * legal name, clock, phone format, currency, payment adapter, switches), so

@@ -27,23 +27,51 @@ function currencyOf(receipt, job) {
   return String(receipt?.currency || job?.currency || "").trim().toUpperCase() || "QAR";
 }
 
+/** The market the receipt was issued in; Qatar for receipts from before markets. */
+function countryCodeOfReceipt(receipt, job) {
+  return String(receipt?.countryCode || job?.countryCode || "QA").trim().toUpperCase() || "QA";
+}
+
 /**
- * The line under the logo. The address and the registered company are
- * Qatar's, so they are printed only on receipts issued under Qatar's name;
- * another market's receipt carries its own name and no borrowed address.
+ * Qatar's address and registered company go on Qatar's receipts only. The
+ * name alone cannot tell: the brand is Sanad RSA in every market.
+ */
+function isQatarIssuer(receipt, job) {
+  return countryCodeOfReceipt(receipt, job) === "QA" && legalNameOf(receipt, job) === BRAND.legalName;
+}
+
+/** "Egypt", "United Arab Emirates": where another market's receipt is from. */
+function placeOf(receipt, job) {
+  const code = countryCodeOfReceipt(receipt, job);
+  if (code === "QA") return "";
+  try {
+    const place = new Intl.DisplayNames(["en"], { type: "region" }).of(code);
+    return place && place !== code ? place : "";
+  } catch (_) {
+    return "";
+  }
+}
+
+/**
+ * The line under the logo. Another market's receipt carries its own name and
+ * country, and no borrowed address.
  */
 function issuerLine(receipt, job) {
   const name = legalNameOf(receipt, job);
-  return name === BRAND.legalName
-    ? `${name}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`
-    : name;
+  if (isQatarIssuer(receipt, job)) {
+    return `${name}  |  ${BRAND.city}, ${BRAND.country}  |  Tel ${BRAND.support}`;
+  }
+  const place = placeOf(receipt, job);
+  return place ? `${name}  |  ${place}` : name;
 }
 
 function issuedByLine(receipt, job) {
   const name = legalNameOf(receipt, job);
-  return name === BRAND.legalName
-    ? `Issued by ${BRAND.legal}, trading as ${name}, ${BRAND.city}, ${BRAND.country}.`
-    : `Issued by ${name}.`;
+  if (isQatarIssuer(receipt, job)) {
+    return `Issued by ${BRAND.legal}, trading as ${name}, ${BRAND.city}, ${BRAND.country}.`;
+  }
+  const place = placeOf(receipt, job);
+  return place ? `Issued by ${name}, ${place}.` : `Issued by ${name}.`;
 }
 
 // The logo sits between the top bar (y 832) and the address line (text

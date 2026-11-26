@@ -4,6 +4,7 @@ import { useGetMonthlyReportQuery } from "../../store/portalApi";
 import { PAYMENT_METHOD_LABELS, formatMoney, qatarToday } from "../Jobs/jobFilters";
 import { canOpenFeeJob, feeStateLabel, showFees } from "./inspectionFees.js";
 import "./Money.css";
+import { cur, tz } from "../../utils/market";
 
 const shiftMonth = (month, by) => {
   const [year, m] = month.split("-").map(Number);
@@ -24,7 +25,7 @@ const paidOn = (raw) => {
   const at = new Date(raw);
   if (Number.isNaN(at.getTime())) return "—";
   return at.toLocaleString(undefined, {
-    timeZone: "Asia/Qatar",
+    timeZone: tz(),
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -43,22 +44,22 @@ function InspectionFees({ fees }) {
       <div className="money-tiles four flat">
         <Tile
           label="Paid by card"
-          value={`QAR ${formatMoney(fees.collected)}`}
+          value={`${cur()} ${formatMoney(fees.collected)}`}
           sub={`${fees.payments.toLocaleString()} payment${fees.payments === 1 ? "" : "s"} through SkipCash`}
         />
         <Tile
           label="Refunded"
-          value={`QAR ${formatMoney(fees.refunded)}`}
+          value={`${cur()} ${formatMoney(fees.refunded)}`}
           sub={
             fees.refunds_waiting > 0
-              ? `and QAR ${formatMoney(fees.refunds_waiting)} waiting to be refunded`
+              ? `and ${cur()} ${formatMoney(fees.refunds_waiting)} waiting to be refunded`
               : ""
           }
           tone={fees.refunds_waiting > 0 ? "negative" : ""}
         />
         <Tile
           label="Kept"
-          value={`QAR ${formatMoney(fees.net)}`}
+          value={`${cur()} ${formatMoney(fees.net)}`}
           sub="Paid − refunded"
           tone={fees.net > 0 ? "positive" : ""}
         />
@@ -67,7 +68,7 @@ function InspectionFees({ fees }) {
           value={fees.on_bill.count}
           sub={
             fees.on_bill.count
-              ? `QAR ${formatMoney(fees.on_bill.amount)}, already in those jobs' bills`
+              ? `${cur()} ${formatMoney(fees.on_bill.amount)}, already in those jobs' bills`
               : "Jobs confirmed without the card payment"
           }
         />
@@ -197,17 +198,17 @@ function Reports() {
           <div className="money-tiles three">
             <Tile
               label="Revenue"
-              value={`QAR ${formatMoney(jobs.revenue)}`}
+              value={`${cur()} ${formatMoney(jobs.revenue)}`}
               sub={
                 jobs.refunded + jobs.waived > 0
-                  ? `after QAR ${formatMoney(jobs.refunded)} refunded and QAR ${formatMoney(jobs.waived)} waived`
+                  ? `after ${cur()} ${formatMoney(jobs.refunded)} refunded and ${cur()} ${formatMoney(jobs.waived)} waived`
                   : `${jobs.completed.toLocaleString()} completed job${jobs.completed === 1 ? "" : "s"}`
               }
             />
-            <Tile label="Job costs" value={`QAR ${formatMoney(jobs.cost)}`} sub="Parts, purchases and other costs on the jobs" />
+            <Tile label="Job costs" value={`${cur()} ${formatMoney(jobs.cost)}`} sub="Parts, purchases and other costs on the jobs" />
             <Tile
               label="Gross profit"
-              value={`QAR ${formatMoney(jobs.gross_profit)}`}
+              value={`${cur()} ${formatMoney(jobs.gross_profit)}`}
               sub="Revenue − job costs"
               tone={jobs.gross_profit < 0 ? "negative" : "positive"}
             />
@@ -215,15 +216,15 @@ function Reports() {
           <div className="money-tiles three">
             <Tile
               label="Running costs"
-              value={`QAR ${formatMoney(report.running_costs)}`}
+              value={`${cur()} ${formatMoney(report.running_costs)}`}
               sub="Petrol and work expenses in settlements closed this month"
             />
             <Tile
               label="Profit after running costs"
-              value={`QAR ${formatMoney(report.profit_after_running_costs)}`}
+              value={`${cur()} ${formatMoney(report.profit_after_running_costs)}`}
               sub={
                 feesShown
-                  ? `Gross profit + QAR ${formatMoney(fees.net)} inspection fees − running costs`
+                  ? `Gross profit + ${cur()} ${formatMoney(fees.net)} inspection fees − running costs`
                   : "Gross profit − running costs"
               }
               tone={report.profit_after_running_costs < 0 ? "negative" : "positive"}
@@ -385,19 +386,19 @@ function Reports() {
               <Tile
                 label="Settlements closed"
                 value={settled.closed}
-                sub={`QAR ${formatMoney(settled.cash_to_collect)} to collect`}
+                sub={`${cur()} ${formatMoney(settled.cash_to_collect)} to collect`}
               />
-              <Tile label="Received" value={`QAR ${formatMoney(settled.received)}`} />
+              <Tile label="Received" value={`${cur()} ${formatMoney(settled.received)}`} />
               <Tile
                 label="Short"
-                value={`QAR ${formatMoney(settled.short)}`}
-                sub={settled.over ? `and QAR ${formatMoney(settled.over)} over` : ""}
+                value={`${cur()} ${formatMoney(settled.short)}`}
+                sub={settled.over ? `and ${cur()} ${formatMoney(settled.over)} over` : ""}
                 tone={settled.short > 0 ? "negative" : ""}
               />
-              <Tile label="Deposited to the bank" value={`QAR ${formatMoney(report.cash.deposited)}`} />
+              <Tile label="Deposited to the bank" value={`${cur()} ${formatMoney(report.cash.deposited)}`} />
               <Tile
                 label="Kept in hand this month"
-                value={`QAR ${formatMoney(report.cash.in_hand)}`}
+                value={`${cur()} ${formatMoney(report.cash.in_hand)}`}
                 sub="Received − deposited + adjustments"
               />
             </div>
