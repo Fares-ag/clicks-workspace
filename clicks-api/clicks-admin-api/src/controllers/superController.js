@@ -39,6 +39,7 @@ const { revenueForDayWindow } = require("../../../clicks-shared/utils/dashboardR
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const metric = (value, unit, currency = null) => ({ value, unit, currency });
+const { toUsd } = require("../../../clicks-shared/services/currencyUsd");
 
 function round(n, places = 1) {
   if (n == null || !Number.isFinite(n)) return null;
@@ -123,7 +124,8 @@ async function rowFor(country, { from, to }) {
     // Pins refused for being outside every zone, nearest to this market.
     pins_outside_zone_7d: metric(refusedPins, "count"),
     // In this market's own currency. Never add this across rows.
-    revenue: metric(round(revenue, 2), "money", country.currency),
+    // The country's own currency, with US dollars beside it.
+    revenue: { ...metric(round(revenue, 2), "money", country.currency), usd: toUsd(revenue, country) },
     membership_attach: metric(attach, "percent"),
   };
 }
@@ -216,7 +218,10 @@ async function seriesFor(country, metricName, days) {
       const i = bucketOf(edges, job.paid_at || job.completed_at);
       if (i >= 0) points[i].value += Number(job.price) || 0;
     }
-    for (const p of points) p.value = round(p.value, 2);
+    for (const p of points) {
+      p.value = round(p.value, 2);
+      p.usd = toUsd(p.value, country);
+    }
   } else {
     const made = await Job.find({ createdAt: { $gte: from } }).select("createdAt job_status").lean();
     const cancelled = points.map(() => 0);

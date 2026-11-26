@@ -17,6 +17,7 @@ const {
 } = require("../../../clicks-shared/services/countryRegistry");
 const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { isValidTimezone } = require("../../../clicks-shared/utils/businessClock");
+const { usdRateOf, usdRateSource } = require("../../../clicks-shared/services/currencyUsd");
 const { recordAudit } = require("../utils/auditLog");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
@@ -42,6 +43,14 @@ function serialize(country) {
     currency: country.currency,
     mapCenter: { lat: country.mapCenter?.lat, lng: country.mapCenter?.lng },
     supportPhone: country.supportPhone || "",
+    // Dollars: the rate head office set, and the one in force (a peg when none is set).
+    usdRate: country.usdRate ?? null,
+    usdRateInForce: usdRateOf(country),
+    usdRateSource: usdRateSource(country),
+    targets: {
+      monthlyRevenue: country.targets?.monthlyRevenue ?? null,
+      monthlyJobs: country.targets?.monthlyJobs ?? null,
+    },
     paymentAdapter: country.paymentAdapter,
     flagsFromServer: country.flagsFromServer === true,
     flags: Object.fromEntries(FLAG_KEYS.map((k) => [k, country.flags?.[k] === true])),
@@ -114,6 +123,32 @@ function readFields(body, { code }) {
       return { error: "supportPhone must be a full number such as +201012345678" };
     }
     out.supportPhone = phone;
+  }
+  if (body.usdRate !== undefined) {
+    // "" or null takes the rate off again (a pegged currency then uses its peg).
+    if (body.usdRate === null || body.usdRate === "") {
+      out.usdRate = null;
+    } else {
+      const rate = Number(body.usdRate);
+      if (!Number.isFinite(rate) || rate <= 0 || rate > 1000000) {
+        return { error: "usdRate must be how many units of the currency make one US dollar" };
+      }
+      out.usdRate = rate;
+    }
+    out.usdRateSetAt = out.usdRate == null ? null : new Date();
+  }
+  if (body.targets !== undefined) {
+    const target = (value) => {
+      if (value === null || value === "" || value === undefined) return null;
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 0 ? n : NaN;
+    };
+    const monthlyRevenue = target(body.targets?.monthlyRevenue);
+    const monthlyJobs = target(body.targets?.monthlyJobs);
+    if (Number.isNaN(monthlyRevenue) || Number.isNaN(monthlyJobs)) {
+      return { error: "targets must be { monthlyRevenue, monthlyJobs }, zero or more" };
+    }
+    out.targets = { monthlyRevenue, monthlyJobs };
   }
   if (body.paymentAdapter !== undefined) {
     const adapter = String(body.paymentAdapter || "").trim();

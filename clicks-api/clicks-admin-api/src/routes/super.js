@@ -10,6 +10,20 @@ const requireSuperAdmin = requireRoles(["Super Admin"]);
 const hq = [authenticateToken, requireSuperAdmin];
 
 router.get("/comparison", ...hq, ctrl.comparison);
+
+// Analytics: every country side by side, money in its own currency and in
+// US dollars, totals in dollars.
+const insights = require("../controllers/superInsightsController");
+router.get("/insights/overview", ...hq, insights.overview);
+router.get("/insights/operations", ...hq, insights.operations);
+router.get("/insights/customers", ...hq, insights.customers);
+router.get("/insights/map/live", ...hq, insights.liveMap);
+router.get("/insights/map/heat", ...hq, insights.heatMap);
+router.get("/insights/financials", ...hq, insights.financials);
+router.get("/insights/financials/trend", ...hq, insights.financeTrend);
+router.get("/insights/alerts", ...hq, insights.alerts);
+router.get("/insights/digest", ...hq, insights.digest);
+router.get("/insights/board-pack.xlsx", ...hq, insights.boardPack);
 router.get("/series", ...hq, ctrl.series);
 router.post("/enter-country", ...hq, ctrl.enterCountry);
 router.get("/audit", ...hq, ctrl.audit);

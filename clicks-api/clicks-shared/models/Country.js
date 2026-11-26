@@ -90,6 +90,19 @@ const CountrySchema = new mongoose.Schema(
     },
     /** "" = use the support number from App Settings. */
     supportPhone: { type: String, default: "", trim: true },
+    /**
+     * Units of this currency for one US dollar, set by head office, so head
+     * office can show every amount in dollars as well and add countries up.
+     * null = use the built-in rate for a pegged currency, else no dollars
+     * (see services/currencyUsd.js).
+     */
+    usdRate: { type: Number, default: null, min: 0 },
+    usdRateSetAt: { type: Date, default: null },
+    /** What head office expects of the country each month, in its own currency. */
+    targets: {
+      monthlyRevenue: { type: Number, default: null, min: 0 },
+      monthlyJobs: { type: Number, default: null, min: 0 },
+    },
     paymentAdapter: { type: String, enum: PAYMENT_ADAPTERS, default: "cash_only" },
     /** Operating zones. Customer coverage uses the published shapes only. */
     zones: { type: [CountryZoneSchema], default: undefined },
