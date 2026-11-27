@@ -25,12 +25,14 @@ const CHORD_SECONDS = 13;
 const SWELL = 5;
 const FADE = 7;
 // How an organ pipe is built up: the note, its octave, and the notes above.
+// The upper ones are what small speakers carry, so they are given real weight.
 const PIPES = [
   [1, 1, -4],
   [1, 1, 4],
-  [2, 0.4, 0],
-  [3, 0.15, 0],
-  [4, 0.07, 0],
+  [2, 0.55, 0],
+  [3, 0.3, 0],
+  [4, 0.16, 0],
+  [5, 0.07, 0],
 ];
 
 function seeded(seed) {
@@ -64,27 +66,32 @@ function windOf(ctx, random) {
  * Builds the instrument on a given audio context and returns `schedule(until)`,
  * which writes the music up to that moment, and `bell()`.
  */
-export function scoreOn(ctx, { volume = 0.8 } = {}) {
+export function scoreOn(ctx, { volume = 0.72 } = {}) {
   const random = seeded(2026);
   const master = ctx.createGain();
   master.gain.value = 0;
   const squash = ctx.createDynamicsCompressor();
-  squash.threshold.value = -16;
-  squash.ratio.value = 3;
-  squash.attack.value = 0.05;
-  squash.release.value = 0.6;
-  master.connect(squash);
-  squash.connect(ctx.destination);
+  // Holds the loud moments down so the whole can be turned up without distorting.
+  squash.threshold.value = -14;
+  squash.knee.value = 10;
+  squash.ratio.value = 5;
+  squash.attack.value = 0.03;
+  squash.release.value = 0.5;
+  // Everything is mixed, held level, and only then set to its final loudness.
+  const mix = ctx.createGain();
+  mix.connect(squash);
+  squash.connect(master);
+  master.connect(ctx.destination);
 
   const room = ctx.createConvolver();
   room.buffer = roomOf(ctx, 7, random);
   const far = ctx.createGain();
   far.gain.value = 0.9;
   room.connect(far);
-  far.connect(master);
+  far.connect(mix);
   const near = ctx.createGain();
   near.gain.value = 0.45;
-  near.connect(master);
+  near.connect(mix);
   const bus = ctx.createGain();
   bus.connect(near);
   bus.connect(room);
@@ -92,13 +99,13 @@ export function scoreOn(ctx, { volume = 0.8 } = {}) {
   // The pad is kept soft and dark, and opens and closes very slowly.
   const tone = ctx.createBiquadFilter();
   tone.type = "lowpass";
-  tone.frequency.value = 1500;
+  tone.frequency.value = 2300;
   tone.Q.value = 0.4;
   tone.connect(bus);
   const drift = ctx.createOscillator();
   drift.frequency.value = 0.027;
   const driftBy = ctx.createGain();
-  driftBy.gain.value = 650;
+  driftBy.gain.value = 800;
   drift.connect(driftBy);
   driftBy.connect(tone.frequency);
   drift.start();
@@ -112,11 +119,11 @@ export function scoreOn(ctx, { volume = 0.8 } = {}) {
   windBand.frequency.value = 520;
   windBand.Q.value = 0.5;
   const windLevel = ctx.createGain();
-  windLevel.gain.value = 0.012;
+  windLevel.gain.value = 0.03;
   const gust = ctx.createOscillator();
   gust.frequency.value = 0.05;
   const gustBy = ctx.createGain();
-  gustBy.gain.value = 0.008;
+  gustBy.gain.value = 0.02;
   gust.connect(gustBy);
   gustBy.connect(windLevel.gain);
   wind.connect(windBand);
@@ -125,11 +132,11 @@ export function scoreOn(ctx, { volume = 0.8 } = {}) {
   wind.start();
   gust.start();
 
-  const pipe = (midi, at, level, into) => {
+  const pipe = (midi, at, level, into, swell = SWELL) => {
     const end = at + CHORD_SECONDS + FADE;
     const envelope = ctx.createGain();
     envelope.gain.setValueAtTime(0, at);
-    envelope.gain.linearRampToValueAtTime(level, at + SWELL);
+    envelope.gain.linearRampToValueAtTime(level, at + swell);
     envelope.gain.setValueAtTime(level, at + CHORD_SECONDS);
     envelope.gain.linearRampToValueAtTime(0, end);
     envelope.connect(into);
@@ -175,20 +182,24 @@ export function scoreOn(ctx, { volume = 0.8 } = {}) {
 
   let chordAt = ctx.currentTime + 0.2;
   let chord = 0;
-  let starAt = ctx.currentTime + 6;
+  let starAt = ctx.currentTime + 3;
   const schedule = (until) => {
     while (chordAt < until) {
       const notes = CHORDS[chord % CHORDS.length];
-      notes.forEach((midi, i) => pipe(midi, chordAt, i === 0 ? 0.085 : 0.034, tone));
+      // The very first chord comes up quickly, so the music is heard at once.
+      const swell = chord === 0 ? 1.6 : SWELL;
+      notes.forEach((midi, i) => pipe(midi, chordAt, i === 0 ? 0.2 : 0.17, tone, swell));
+      // The same notes an octave up, lightly: the part every speaker can carry.
+      notes.slice(2).forEach((midi) => pipe(midi + 12, chordAt, 0.06, tone, swell));
       // The deep note, an octave under, almost felt more than heard.
-      pipe(notes[0] - 12, chordAt, 0.05, near);
+      pipe(notes[0] - 12, chordAt, 0.09, near, swell);
       chord += 1;
       chordAt += CHORD_SECONDS;
     }
     while (starAt < until) {
       const notes = CHORDS[Math.max(0, Math.floor((starAt - 0.2) / CHORD_SECONDS)) % CHORDS.length];
       const midi = notes[1 + Math.floor(random() * (notes.length - 1))] + (random() < 0.5 ? 24 : 12);
-      bellAt(midi, starAt, 0.03 + random() * 0.03, random() * 1.6 - 0.8);
+      bellAt(midi, starAt, 0.12 + random() * 0.1, random() * 1.6 - 0.8);
       starAt += 2.2 + random() * 4.2;
     }
   };
@@ -200,8 +211,8 @@ export function scoreOn(ctx, { volume = 0.8 } = {}) {
     /** Two bright notes, for a new job. */
     bell() {
       const at = ctx.currentTime + 0.05;
-      bellAt(88, at, 0.11, -0.2);
-      bellAt(95, at + 0.28, 0.09, 0.25);
+      bellAt(88, at, 0.3, -0.2);
+      bellAt(95, at + 0.28, 0.24, 0.25);
     },
   };
 }
@@ -221,8 +232,10 @@ export function createWallSound({ onChange } = {}) {
     if (ctx.state === "running" && !timer) {
       score.master.gain.cancelScheduledValues(ctx.currentTime);
       score.master.gain.setValueAtTime(0, ctx.currentTime);
-      score.master.gain.linearRampToValueAtTime(score.volume, ctx.currentTime + 6);
+      score.master.gain.linearRampToValueAtTime(score.volume, ctx.currentTime + 1.2);
       score.schedule(ctx.currentTime + 4);
+      // Two notes straight away, so it is plain the sound has come on.
+      score.bell();
       timer = setInterval(() => score.schedule(ctx.currentTime + 4), 700);
     }
     tell();
@@ -233,7 +246,11 @@ export function createWallSound({ onChange } = {}) {
     start() {
       if (closed) return;
       if (ctx.state === "running") ctx.onstatechange();
-      else ctx.resume().catch(() => {});
+      else
+        ctx
+          .resume()
+          .then(() => ctx.onstatechange && ctx.onstatechange())
+          .catch(() => {});
     },
     bell() {
       if (!closed && ctx.state === "running") score.bell();

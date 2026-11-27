@@ -2017,6 +2017,45 @@ button.wall-leave {
   }
 }
 
+/* The browser is holding the music back until someone clicks: say so, plainly. */
+.wall > .wall-wake {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 26px;
+  border: 1px solid rgba(255, 111, 92, 0.6);
+  border-radius: 999px;
+  background: rgba(9, 5, 19, 0.72);
+  color: #fff;
+  font-size: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 40px rgba(255, 111, 92, 0.35);
+  pointer-events: none;
+  animation: wall-arrive 0.8s ease both;
+}
+
+.wall-wake-ring {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--wall-ember);
+  animation: wall-wake 1.6s ease-out infinite;
+}
+
+@keyframes wall-wake {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 111, 92, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(255, 111, 92, 0);
+  }
+}
+
 .wall-leave:hover {
   border-color: var(--wall-ember);
   color: #fff;

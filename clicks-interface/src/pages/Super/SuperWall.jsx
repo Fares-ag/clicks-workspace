@@ -147,6 +147,8 @@ function SuperWall() {
     }
   });
   const [heard, setHeard] = useState(false);
+  // True once the browser has plainly held the music back and is waiting for a click.
+  const [held, setHeld] = useState(false);
   const sound = useRef(null);
   const lastJobs = useRef(null);
 
@@ -157,14 +159,17 @@ function SuperWall() {
     sound.current = made;
     const begin = () => made.start();
     begin();
-    window.addEventListener("pointerdown", begin);
-    window.addEventListener("keydown", begin);
+    // Every way a person can touch the page: any one of them lets the music start.
+    const touches = ["pointerdown", "pointerup", "mousedown", "click", "touchend", "keydown"];
+    touches.forEach((name) => window.addEventListener(name, begin));
+    const waited = setTimeout(() => setHeld(true), 1500);
     return () => {
-      window.removeEventListener("pointerdown", begin);
-      window.removeEventListener("keydown", begin);
+      touches.forEach((name) => window.removeEventListener(name, begin));
+      clearTimeout(waited);
       made.close();
       sound.current = null;
       setHeard(false);
+      setHeld(false);
     };
   }, [wanted]);
 
@@ -283,6 +288,13 @@ function SuperWall() {
               <span>{local(c.revenue)}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {wanted && held && !heard && (
+        <div className="wall-wake" role="status">
+          <span className="wall-wake-ring" aria-hidden="true" />
+          Click anywhere to start the music
         </div>
       )}
 
