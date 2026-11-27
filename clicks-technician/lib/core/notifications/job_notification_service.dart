@@ -14,6 +14,7 @@ import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 
 import '../api/end_points/end_points.dart';
 import '../helper/cache_helper.dart';
+import '../l10n/tr.dart';
 import '../../firebase_options.dart';
 import 'urgent_alarm_volume.dart';
 
@@ -981,8 +982,15 @@ class JobNotificationService {
             'Could not accept job from notification. Open the app and tap Accept again.',
           );
         } catch (_) {}
+        // Only the open app listens here, so its language is known and the
+        // message can be in it. The sentence saved just above is read later
+        // by the app and stays English: whoever shows it translates it.
         JobNotificationService.instance.onJobAcceptFromNotificationFailed
-            ?.call(jobId, 'Could not accept job. Open the app and try again.');
+            ?.call(
+          jobId,
+          t('Could not accept job. Open the app and try again.'),
+        );
+
       }
       return;
     }

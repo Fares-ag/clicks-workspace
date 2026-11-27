@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../l10n/tr.dart';
 import 'sanad_tokens.dart';
 
 /// The small shared pieces every version 2 screen is built from. A screen
@@ -108,7 +109,8 @@ class SanadIconButton extends StatelessWidget {
   /// White button with a soft shadow, for use over a photo or a map.
   final bool onPhoto;
 
-  /// A small red dot at the top right (unread notifications).
+  /// A small red dot at the top right, top left in Arabic (unread
+  /// notifications).
   final bool badge;
 
   @override
@@ -153,9 +155,9 @@ class SanadIconButton extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           button,
-          Positioned(
+          PositionedDirectional(
             top: 2.r,
-            right: 2.r,
+            end: 2.r,
             child: Container(
               width: 9.r,
               height: 9.r,
@@ -174,7 +176,8 @@ class SanadIconButton extends StatelessWidget {
   }
 }
 
-/// The round back button at the top left of a page.
+/// The round back button at the top left of a page (top right in Arabic,
+/// where the arrow turns round by itself).
 class SanadBackButton extends StatelessWidget {
   const SanadBackButton({super.key, this.onPressed, this.onPhoto = false});
 
@@ -185,7 +188,7 @@ class SanadBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SanadIconButton(
       icon: Icons.arrow_back_rounded,
-      tooltip: 'Back',
+      tooltip: t('Back'),
       onPhoto: onPhoto,
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
     );
@@ -286,7 +289,23 @@ class SanadLabel extends StatelessWidget {
   }
 }
 
+/// Text the app did not write (a notification, a note from dispatch): how
+/// to lay it out so it reads in its own language while lining up with the
+/// rest of the screen. An English sentence inside the Arabic app keeps its
+/// full stop at its end, and still sits on the screen's starting side.
+///
+///     final layout = contentLayout(body);
+///     Text(body, textDirection: layout.direction, textAlign: layout.align)
+({TextDirection direction, TextAlign align}) contentLayout(String text) {
+  final arabic = contentIsArabic(text);
+  return (
+    direction: arabic ? TextDirection.rtl : TextDirection.ltr,
+    align: arabic == appIsArabic ? TextAlign.start : TextAlign.end,
+  );
+}
+
 /// One "Label ........ value" line, with a hairline under it.
+
 class SanadKeyValue extends StatelessWidget {
   const SanadKeyValue(
     this.label,
@@ -324,11 +343,11 @@ class SanadKeyValue extends StatelessWidget {
           SizedBox(width: 12.w),
           Expanded(
             child: Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: valueWidget ??
                   Text(
                     value,
-                    textAlign: TextAlign.right,
+                    textAlign: TextAlign.end,
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 14.sp,

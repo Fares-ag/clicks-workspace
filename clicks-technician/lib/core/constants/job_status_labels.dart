@@ -4,6 +4,10 @@
 ///
 /// Backend enum: pending, assigned, accepted, en_route, arrived, in_progress,
 /// on_hold, completed, cancelled. Legacy: paid, confirmed.
+library;
+
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 class JobStatusLabels {
   JobStatusLabels._();
 
@@ -21,10 +25,13 @@ class JobStatusLabels {
     'on_hold': 'On hold',
   };
 
+  /// The status as the technician reads it, in the app's language. The
+  /// English words above are the keys of the Arabic ones; [status] itself is
+  /// the server's value and is never translated or compared after this.
   static String labelFor(String? status) {
     final key = (status ?? '').trim().toLowerCase();
     final label = labels[key];
-    if (label != null) return label;
+    if (label != null) return t(label);
     return _titleCaseStatus(status ?? '');
   }
 

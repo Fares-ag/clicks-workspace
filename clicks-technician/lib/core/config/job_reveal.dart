@@ -12,6 +12,10 @@
 /// The rule is read from the job's status, and from the times the server
 /// stamps on the way (`en_route_at`, `arrived_at`) so that a job put on hold
 /// keeps showing what had already been shown.
+library;
+
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 class JobReveal {
   JobReveal._();
 
@@ -42,10 +46,11 @@ class JobReveal {
     return _stamped(job, 'arrived_at');
   }
 
-  /// Said in place of the address.
-  static const String locationHiddenText =
-      'The location shows when you start en route.';
+  /// Said in place of the address, in the app's language.
+  static String get locationHiddenText =>
+      t('The location shows when you start en route.');
 
-  /// Said in place of the price.
-  static const String priceHiddenText = 'The price shows when you arrive.';
+  /// Said in place of the price, in the app's language.
+  static String get priceHiddenText => t('The price shows when you arrive.');
+
 }

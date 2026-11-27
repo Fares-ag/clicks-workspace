@@ -1,3 +1,5 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 class PasswordValidator {
   static bool hasMinLength(String password) => password.length >= 8;
   static bool hasUppercase(String password) =>
@@ -18,24 +20,25 @@ class PasswordValidator {
 
   static String? validate(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Password is required';
+      return t('Password is required');
     }
 
     if (!hasMinLength(value)) {
-      return 'Password must be at least 8 characters';
+      return t('Password must be at least 8 characters');
     }
     if (!hasUppercase(value)) {
-      return 'Password must contain at least one uppercase letter';
+      return t('Password must contain at least one uppercase letter');
     }
     if (!hasLowercase(value)) {
-      return 'Password must contain at least one lowercase letter';
+      return t('Password must contain at least one lowercase letter');
     }
     if (!hasNumber(value)) {
-      return 'Password must contain at least one number';
+      return t('Password must contain at least one number');
     }
     if (!hasSpecialChar(value)) {
-      return 'Password must contain at least one special character (!@#\$%^&*)';
+      return t('Password must contain at least one special character (!@#\$%^&*)');
     }
+
 
     return null;
   }

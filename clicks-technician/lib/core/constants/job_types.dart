@@ -1,4 +1,8 @@
 /// Canonical job types — keep in sync with clicks-shared/constants/jobTypes.js
+library;
+
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 class JobTypeOption {
   const JobTypeOption({required this.value, required this.label});
 
@@ -39,10 +43,17 @@ const _legacyJobTypeLabels = <String, String>{
   'tire_change': 'Tire Change (legacy)',
 };
 
+/// A job type as the technician reads it, in the app's language.
+///
+/// [JobTypeOption.value] and [JobTypeOption.label] stay English: the value
+/// is what the server stores and the label is the key of its Arabic. Every
+/// screen that SHOWS a type writes it through here. A type this list does
+/// not know (one the office added, or free text) is shown as it came.
 String jobTypeLabel(String? jobType) {
   if (jobType == null || jobType.isEmpty) return '';
   for (final option in kJobTypes) {
-    if (option.value == jobType) return option.label;
+    if (option.value == jobType) return t(option.label);
   }
-  return _legacyJobTypeLabels[jobType] ?? jobType;
+  final legacy = _legacyJobTypeLabels[jobType];
+  return legacy == null ? jobType : t(legacy);
 }

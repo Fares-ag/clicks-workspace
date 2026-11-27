@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -11,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../../../../core/config/tech_market.dart';
 
 /// Figma Earnings — welcome header, total card, mini stats, chart, performance.
@@ -63,10 +64,10 @@ class _EarningsTabState extends State<EarningsTab> {
             ? Map<String, dynamic>.from(perf)
             : <String, dynamic>{};
       } else {
-        _error = DioHelper.errorMessage(res) ?? 'Failed to load earnings';
+        _error = DioHelper.errorMessage(res) ?? t('Failed to load earnings');
       }
     } catch (_) {
-      _error = 'Failed to load earnings';
+      _error = t('Failed to load earnings');
     }
     if (mounted) {
       setState(() {
@@ -83,12 +84,14 @@ class _EarningsTabState extends State<EarningsTab> {
   }
 
   String _fmt(num value) =>
-      NumberFormat('#,##0').format(value.round());
+      localDigits(NumberFormat('#,##0', 'en').format(value.round()));
 
+  /// Empty when the technician's name is not known yet: the heading then
+  /// greets "Technician".
   String _firstName(String full) {
-    final t = full.trim();
-    if (t.isEmpty) return 'Technician';
-    return t.split(RegExp(r'\s+')).first;
+    final name = full.trim();
+    if (name.isEmpty) return '';
+    return name.split(RegExp(r'\s+')).first;
   }
 
   /// Always 7 bars Sun→Sat for the chart axis.
@@ -115,7 +118,7 @@ class _EarningsTabState extends State<EarningsTab> {
     }
     return List.generate(
       7,
-      (i) => (label: _dayLabels[i], amount: byDay[i]),
+      (i) => (label: t(_dayLabels[i]), amount: byDay[i]),
     );
   }
 
@@ -164,7 +167,7 @@ class _EarningsTabState extends State<EarningsTab> {
                             SizedBox(height: 12.h),
                             TextButton(
                               onPressed: _load,
-                              child: const Text('Retry'),
+                              child: Text(t('Retry')),
                             ),
                           ],
                         )
@@ -182,7 +185,7 @@ class _EarningsTabState extends State<EarningsTab> {
                                   child: _MiniStatCard(
                                     icon: Icons.monetization_on_outlined,
                                     iconColor: SanadColors.amber,
-                                    label: 'Cash Balance',
+                                    label: t('Cash Balance'),
                                     value: _fmt(_n('cashBalance')),
                                   ),
                                 ),
@@ -191,7 +194,7 @@ class _EarningsTabState extends State<EarningsTab> {
                                   child: _MiniStatCard(
                                     icon: Icons.watch_later_outlined,
                                     iconColor: SanadColors.red,
-                                    label: 'Weekly Hours',
+                                    label: t('Weekly Hours'),
                                     value: _fmt(_n('weeklyOnlineHours')),
                                   ),
                                 ),
@@ -261,14 +264,17 @@ class _WelcomeHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Welcome $name,',
+                      name.isEmpty
+                          ? t('Welcome Technician,')
+                          : t('Welcome {name},', {'name': name}),
+
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: _text(17, Colors.white, weight: FontWeight.w700),
                     ),
                     SizedBox(height: 1.h),
                     Text(
-                      "Ready for today's jobs?",
+                      t("Ready for today's jobs?"),
                       style: _text(12, Colors.white.withValues(alpha: 0.85)),
                     ),
                   ],
@@ -317,8 +323,8 @@ class _EarningsBell extends StatelessWidget {
                 color: Colors.white,
               ),
               if (hasUnread)
-                Positioned(
-                  right: 9.r,
+                PositionedDirectional(
+                  end: 9.r,
                   top: 9.r,
                   child: Container(
                     width: 8.r,
@@ -363,7 +369,7 @@ class _TotalEarningsCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Total Earnings',
+                  t('Total Earnings'),
                   style: _text(12, Colors.white.withValues(alpha: 0.8),
                       weight: FontWeight.w700),
                 ),
@@ -431,8 +437,9 @@ class _CompletedJobsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final positive = changePct >= 0;
+    // A signed figure reads left to right in Arabic too ("+١٢.٥٠%").
     final pctLabel =
-        '${positive ? '+' : ''}${changePct.toStringAsFixed(2)}%';
+        ltrText('${positive ? '+' : ''}${changePct.toStringAsFixed(2)}%');
 
     return SanadCard(
       padding: EdgeInsets.all(14.w),
@@ -442,7 +449,7 @@ class _CompletedJobsCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Completed Jobs',
+                Text(t('Completed Jobs'),
                     style:
                         _text(12, SanadColors.muted, weight: FontWeight.w700)),
                 SizedBox(height: 4.h),
@@ -456,7 +463,7 @@ class _CompletedJobsCard extends StatelessWidget {
           ),
           SizedBox(width: 8.w),
           SanadPill(
-            '$pctLabel Vs last month',
+            t('{change} Vs last month', {'change': pctLabel}),
             tone: positive ? SanadTone.green : SanadTone.danger,
           ),
         ],
@@ -478,6 +485,13 @@ class _WeeklyEarningChart extends StatelessWidget {
     final axisMax = maxAmt <= 0
         ? 200.0
         : (maxAmt <= 200 ? 200.0 : (maxAmt * 1.15).ceilToDouble());
+    // English has always written this total with the amount first
+    // ("1,240 QAR"), so it keeps that; Arabic has its one form.
+    final weekNumber = NumberFormat('#,##0', 'en').format(weekTotal.round());
+    final weekAmount = appIsArabic
+        ? money(weekNumber)
+        : '$weekNumber ${TechMarket.currency}';
+
 
     return SanadCard(
       padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 14.h),
@@ -485,18 +499,22 @@ class _WeeklyEarningChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Weekly Earning',
+            t('Weekly Earning'),
             style: _text(15, SanadColors.ink, weight: FontWeight.w700),
           ),
           SizedBox(height: 2.h),
           Text(
-            'Total earning in this week : ${NumberFormat('#,##0').format(weekTotal.round())} ${TechMarket.currency}',
+            t('Total earning in this week : {amount}', {'amount': weekAmount}),
             style: _text(12, SanadColors.muted),
           ),
           SizedBox(height: 14.h),
           SizedBox(
             height: 172.h,
-            child: Row(
+            // A chart keeps its shape in Arabic: the scale on the left, the
+            // week running Sunday to Saturday from left to right.
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
@@ -506,14 +524,14 @@ class _WeeklyEarningChart extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        axisMax.toStringAsFixed(0),
+                        localDigits(axisMax.toStringAsFixed(0)),
                         style: _text(10, SanadColors.faint),
                       ),
                       // Leave room so the axis "0" sits above day labels.
                       Padding(
                         padding: EdgeInsets.only(bottom: 18.h),
                         child: Text(
-                          '0',
+                          localDigits('0'),
                           style: _text(10, SanadColors.faint),
                         ),
                       ),
@@ -563,7 +581,7 @@ class _WeeklyEarningChart extends StatelessWidget {
                                             (SanadRadius.pill - 2).r),
                                       ),
                                       child: Text(
-                                        b.amount.toStringAsFixed(0),
+                                        localDigits(b.amount.toStringAsFixed(0)),
                                         style: _text(9, Colors.white,
                                             weight: FontWeight.w700),
                                       ),
@@ -605,6 +623,7 @@ class _WeeklyEarningChart extends StatelessWidget {
                   ),
                 ),
               ],
+              ),
             ),
           ),
         ],
@@ -646,7 +665,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Weekly Performance',
+            t('Weekly Performance'),
             style: _text(15, SanadColors.ink, weight: FontWeight.w700),
           ),
           SizedBox(height: 8.h),
@@ -666,7 +685,9 @@ class _WeeklyPerformanceCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${hours.toStringAsFixed(0)} Hrs',
+                            t('{hours} Hrs', {
+                              'hours': hours.toStringAsFixed(0),
+                            }),
                             style: _text(28, SanadColors.ink,
                                 weight: FontWeight.w800),
                           ),
@@ -685,7 +706,9 @@ class _WeeklyPerformanceCard extends StatelessWidget {
                                   (SanadRadius.pill - 2).r),
                             ),
                             child: Text(
-                              '${hoursUp ? '+' : ''}${hoursChangePct.toStringAsFixed(0)}%',
+                              ltrText(
+                                '${hoursUp ? '+' : ''}${hoursChangePct.toStringAsFixed(0)}%',
+                              ),
                               style: _text(
                                 10,
                                 hoursUp
@@ -699,7 +722,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
                       ),
                       SizedBox(height: 4.h),
                       Text(
-                        'Total Hours Online This Week',
+                        t('Total Hours Online This Week'),
                         style: _text(12, SanadColors.muted),
                       ),
                     ],
@@ -715,7 +738,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _PerfMetric(
-                  label: 'Completed Jobs',
+                  label: t('Completed Jobs'),
                   value: completed,
                   trendPct: completedTrend,
                   // Higher completed is good → green up / red down
@@ -724,7 +747,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
               ),
               Expanded(
                 child: _PerfMetric(
-                  label: 'Rejected Jobs',
+                  label: t('Rejected Jobs'),
                   value: rejected,
                   trendPct: rejectedTrend,
                   // Higher rejected is bad → red up / green down
@@ -733,7 +756,7 @@ class _WeeklyPerformanceCard extends StatelessWidget {
               ),
               Expanded(
                 child: _PerfMetric(
-                  label: 'Canceled Jobs',
+                  label: t('Canceled Jobs'),
                   value: cancelled,
                   trendPct: cancelledTrend,
                   goodWhenUp: false,

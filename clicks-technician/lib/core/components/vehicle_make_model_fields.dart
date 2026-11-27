@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +41,10 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
   bool _modelIsOther = false;
   bool _loadingMakes = true;
   bool _loadingModels = false;
+
+  /// The last choice in the model list, for a model the list does not have.
+  /// It is a word on screen, never sent: [model] returns what was typed.
+  String get _other => t('Other');
 
   bool get useCatalog => _makes.isNotEmpty;
 
@@ -159,9 +164,9 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
         _modelIsOther = false;
         _modelCtrl.text = initial;
       } else {
-        _selectedModel = 'Other';
+        _selectedModel = _other;
         _modelIsOther = true;
-        _modelCtrl.text = 'Other';
+        _modelCtrl.text = _other;
         _otherModelCtrl.text = initial;
       }
     }
@@ -186,7 +191,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
         .map((m) => m['modelName']?.toString() ?? '')
         .where((n) => n.isNotEmpty)
         .toList();
-    if (!names.contains('Other')) names.add('Other');
+    if (!names.contains('Other')) names.add(_other);
     return names;
   }
 
@@ -201,12 +206,13 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     final labelColor = widget.lightOnDark ? Colors.white70 : null;
     return InputDecoration(
       labelText: label,
-      hintText: enabled ? 'Type to search or scroll' : 'Select a make first',
+      hintText:
+          enabled ? t('Type to search or scroll') : t('Select a make first'),
       hintStyle: widget.lightOnDark
           ? const TextStyle(color: Colors.white38, fontSize: 13)
           : const TextStyle(fontSize: 13, color: Colors.black38),
       suffixIcon: IconButton(
-        tooltip: 'Show all',
+        tooltip: t('Show all'),
         icon: Icon(
           Icons.arrow_drop_down,
           color: widget.lightOnDark ? Colors.white70 : null,
@@ -319,7 +325,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
         optionsViewBuilder: (context, onOptionSelected, options) {
           final list = options.toList();
           return Align(
-            alignment: Alignment.topLeft,
+            alignment: AlignmentDirectional.topStart,
             child: Material(
               elevation: 6,
               color: widget.lightOnDark ? const Color(0xFF5C1515) : Colors.white,
@@ -330,7 +336,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                     ? Padding(
                         padding: EdgeInsets.all(14.w),
                         child: Text(
-                          'No matches',
+                          t('No matches'),
                           style: TextStyle(
                             color: widget.lightOnDark
                                 ? Colors.white70
@@ -377,7 +383,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
       return Padding(
         padding: EdgeInsets.only(bottom: 8.h),
         child: Text(
-          'Vehicle catalog unavailable — enter make and model manually.',
+          t('Vehicle catalog unavailable — enter make and model manually.'),
           style: TextStyles.font12RegularGrey.copyWith(
             color: widget.lightOnDark ? Colors.white70 : null,
           ),
@@ -389,7 +395,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _searchable(
-          label: 'Make *',
+          label: t('Make *'),
           controller: _makeCtrl,
           focusNode: _makeFocus,
           items: _makeNames,
@@ -413,7 +419,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
           )
         else
           _searchable(
-            label: 'Model *',
+            label: t('Model *'),
             controller: _modelCtrl,
             focusNode: _modelFocus,
             items: _modelNames,
@@ -422,7 +428,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
               setState(() {
                 _selectedModel = v;
                 _modelCtrl.text = v;
-                _modelIsOther = v == 'Other';
+                _modelIsOther = v == 'Other' || v == _other;
                 if (!_modelIsOther) _otherModelCtrl.clear();
               });
               _notifyChanged();
@@ -438,7 +444,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                   : null,
               cursorColor: widget.lightOnDark ? Colors.white : null,
               decoration: InputDecoration(
-                labelText: 'Specify model *',
+                labelText: t('Specify model *'),
                 labelStyle: widget.lightOnDark
                     ? const TextStyle(color: Colors.white70)
                     : null,
@@ -539,14 +545,15 @@ class VehicleMakeModelTextFields extends StatelessWidget {
             controller: makeController,
             style: fieldStyle,
             cursorColor: lightOnDark ? Colors.white : null,
-            decoration: deco('Make *'),
+            decoration: deco(t('Make *')),
           ),
         ),
         TextField(
           controller: modelController,
           style: fieldStyle,
           cursorColor: lightOnDark ? Colors.white : null,
-          decoration: deco('Model *'),
+          decoration: deco(t('Model *')),
+
         ),
       ],
     );

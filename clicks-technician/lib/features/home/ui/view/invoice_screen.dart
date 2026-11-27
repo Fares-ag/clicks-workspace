@@ -1,11 +1,12 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/helper/notification_time.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/config/tech_market.dart';
 
 /// Read-only invoice for a completed / paid job.
@@ -47,39 +48,55 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         if (receipt is Map) {
           _receipt = Map<String, dynamic>.from(receipt);
         } else {
-          _error = 'No invoice found for this job';
+          _error = t('No invoice found for this job');
         }
       } else if (res.statusCode == 404) {
-        _error = 'No invoice found for this job';
+        _error = t('No invoice found for this job');
       } else {
-        _error = DioHelper.errorMessage(res) ?? 'Failed to load invoice';
+        _error = DioHelper.errorMessage(res) ?? t('Failed to load invoice');
       }
     } catch (_) {
-      _error = 'Failed to load invoice';
+      _error = t('Failed to load invoice');
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  String _formatDate(dynamic raw) {
-    final dt = raw is DateTime
-        ? raw
-        : DateTime.tryParse(raw?.toString() ?? '');
-    if (dt == null) return '—';
-    return DateFormat('MMM d, yyyy - h:mm a').format(dt.toLocal());
-  }
+  String _formatDate(dynamic raw) => jobDateTimeLabel(raw);
+
+  /// The invoice has always written the amount first in English
+  /// ("170.00 QAR"), so it keeps that; Arabic has its one form.
+  String _amount(String number) =>
+      appIsArabic ? money(number) : '$number ${TechMarket.currency}';
 
   String _formatAmount(dynamic raw) {
-    if (raw is num) return '${raw.toStringAsFixed(2)} ${TechMarket.currency}';
+    if (raw is num) return _amount(raw.toStringAsFixed(2));
     final parsed = double.tryParse(raw?.toString() ?? '');
-    if (parsed != null) return '${parsed.toStringAsFixed(2)} ${TechMarket.currency}';
+    if (parsed != null) return _amount(parsed.toStringAsFixed(2));
     return '—';
   }
+
+  /// How the job was paid, in the app's language. The server sends its own
+  /// word ("cash", "fawran", "paid"); one the app has no Arabic for is
+  /// shown as it came.
+  static const _paymentWords = {
+    'cash',
+    'card',
+    'wallet',
+    'fawran',
+    'membership',
+    'paid',
+    'unpaid',
+    'pending',
+  };
+
+  String _paymentLabel(String raw) =>
+      _paymentWords.contains(raw) ? t(raw) : raw;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Invoice'),
+      appBar: SanadAppBar(title: t('Invoice')),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: SanadColors.red),
@@ -102,7 +119,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                         SizedBox(height: 12.h),
                         TextButton(
                           onPressed: _load,
-                          child: const Text('Retry'),
+                          child: Text(t('Retry')),
                         ),
                       ],
                     ),
@@ -137,43 +154,46 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'INVOICE',
+          t('INVOICE'),
+          // Arabic letters join: spacing them apart breaks the word.
           style: _text(17, SanadColors.ink, weight: FontWeight.w700)
-              .copyWith(letterSpacing: 1.2),
+              .copyWith(letterSpacing: appIsArabic ? 0 : 1.2),
         ),
         SizedBox(height: 2.h),
-        Text('Sanad Technician', style: _text(12, SanadColors.muted)),
+        Text(t('Sanad Technician'), style: _text(12, SanadColors.muted)),
         SizedBox(height: 10.h),
         const Divider(height: 1, color: SanadColors.line),
-        SanadKeyValue('Job Id', JobDisplay.ocId(fakeJob)),
+        SanadKeyValue(t('Job Id'), ltrText(JobDisplay.ocId(fakeJob))),
         SanadKeyValue(
-          'Amount',
+          t('Amount'),
           _formatAmount(receipt['total_amount']),
           valueWidget: Text(
             _formatAmount(receipt['total_amount']),
-            textAlign: TextAlign.right,
+            textAlign: TextAlign.end,
             style: _text(20, SanadColors.red, weight: FontWeight.w800),
           ),
         ),
         SanadKeyValue(
-          'Payment',
-          (receipt['payment_method'] ?? receipt['payment_status'] ?? '—')
-              .toString(),
+          t('Payment'),
+          _paymentLabel(
+            (receipt['payment_method'] ?? receipt['payment_status'] ?? '—')
+                .toString(),
+          ),
         ),
         SanadKeyValue(
-          'Date',
+          t('Date'),
           _formatDate(receipt['issued_at'] ?? receipt['createdAt']),
           last: !(items is List && items.isNotEmpty),
         ),
         if (items is List && items.isNotEmpty) ...[
           SizedBox(height: 12.h),
           Text(
-            'Line items',
+            t('Line items'),
             style: _text(12, SanadColors.muted, weight: FontWeight.w600),
           ),
           SizedBox(height: 4.h),
           ...items.whereType<Map>().map((item) {
-            final desc = (item['description'] ?? 'Item').toString();
+            final desc = (item['description'] ?? t('Item')).toString();
             final qty = item['quantity'] ?? 1;
             final price = item['price'];
             final lineTotal = price is num
@@ -186,13 +206,14 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '$desc × $qty',
+                      '$desc × ${localDigits('$qty')}',
                       style: _text(13, SanadColors.ink),
                     ),
                   ),
                   SizedBox(width: 12.w),
                   Text(
-                    '$lineTotal ${TechMarket.currency}',
+                    _amount(lineTotal),
+
                     style: _text(13, SanadColors.ink, weight: FontWeight.w600),
                   ),
                 ],

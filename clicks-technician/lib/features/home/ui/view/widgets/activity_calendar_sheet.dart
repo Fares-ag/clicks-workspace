@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,10 @@ class ActivityCalendarSheet extends StatefulWidget {
 }
 
 class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
+  // Sunday first. One letter a day, so two days share a letter and the
+  // letters cannot be looked up one by one: each language has its row.
   static const _weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  static const _weekdaysArabic = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
   late DateTime _month;
 
   @override
@@ -45,7 +49,7 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
     final now = DateTime.now();
     final firstWeekday = DateTime(_month.year, _month.month, 1).weekday % 7;
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final monthLabel = DateFormat('MMMM yyyy').format(_month);
+    final monthLabel = localDigits(DateFormat('MMMM yyyy').format(_month));
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
@@ -56,6 +60,8 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
           SizedBox(height: 8.h),
           Row(
             children: [
+              // In Arabic the row runs right to left and both arrows turn
+              // round by themselves: "earlier" stays first, pointing back.
               SanadIconButton(
                 icon: Icons.chevron_left,
                 onPressed: () {
@@ -92,14 +98,14 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
                     widget.onClear();
                     Navigator.pop(context);
                   },
-                  child: const Text('Clear'),
+                  child: Text(t('Clear')),
                 ),
             ],
           ),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 8.h),
             child: Row(
-              children: _weekdays
+              children: (appIsArabic ? _weekdaysArabic : _weekdays)
                   .map(
                     (d) => Expanded(
                       child: Text(
@@ -154,7 +160,8 @@ class _ActivityCalendarSheetState extends State<ActivityCalendarSheet> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        '$day',
+                        localDigits('$day'),
+
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 12.sp,

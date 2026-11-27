@@ -2,9 +2,12 @@ import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/config/job_reveal.dart';
+import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
+import 'package:clicks_technician/core/helper/notification_time.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -14,9 +17,7 @@ import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/activity_job_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../../core/config/tech_market.dart';
 
 /// Read-only Activity Details — Figma-style sections + Continue / View Receipt.
 // The place and the price follow the same rule as the live job screen:
@@ -81,7 +82,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
     if (id.isEmpty) {
       setState(() {
         _loading = false;
-        _error = 'Missing job id';
+        _error = t('Missing job id');
       });
       return;
     }
@@ -117,34 +118,28 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
           }
         }
       } else {
-        _error = DioHelper.errorMessage(res) ?? 'Failed to load details';
+        _error = DioHelper.errorMessage(res) ?? t('Failed to load details');
       }
     } catch (_) {
-      _error = 'Failed to load details';
+      _error = t('Failed to load details');
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  String _fmtDate(dynamic raw) {
-    final dt = raw is DateTime
-        ? raw
-        : DateTime.tryParse(raw?.toString() ?? '');
-    if (dt == null) return '—';
-    return DateFormat('MMM d, yyyy - h:mm a').format(dt.toLocal());
-  }
+  String _fmtDate(dynamic raw) => jobDateTimeLabel(raw);
 
   String _fmtMoney(dynamic raw) {
-    if (raw is num) return '${TechMarket.currencyShort} ${raw.toStringAsFixed(0)}';
+    if (raw is num) return money(raw.toStringAsFixed(0), short: true);
     final n = double.tryParse(raw?.toString() ?? '');
-    if (n != null) return '${TechMarket.currencyShort} ${n.toStringAsFixed(0)}';
-    return '${TechMarket.currencyShort} —';
+    if (n != null) return money(n.toStringAsFixed(0), short: true);
+    return money('—', short: true);
   }
 
   String _repairName(Map<String, dynamic> r) {
     final name = (r['name'] ?? '').toString().trim();
     if (name.isNotEmpty) return name;
     final desc = (r['description'] ?? '').toString().trim();
-    if (desc.isEmpty) return 'Repair';
+    if (desc.isEmpty) return t('Repair');
     final first = desc.split('\n').first.trim();
     return first.length > 40 ? '${first.substring(0, 40)}…' : first;
   }
@@ -152,7 +147,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
   Future<void> _onContinue() async {
     final cubit = widget.cubit;
     if (cubit == null) {
-      AppSnackBars.errorSnackBar('Cannot open job right now');
+      AppSnackBars.errorSnackBar(t('Cannot open job right now'));
       return;
     }
     final ok = await cubit.continueJob(_jobId);
@@ -161,21 +156,21 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
       Navigator.of(context).pop();
       await openActiveJobScreen(context, cubit);
     } else {
-      AppSnackBars.errorSnackBar('Could not open this job');
+      AppSnackBars.errorSnackBar(t('Could not open this job'));
     }
   }
 
   Future<void> _onAccept() async {
     final cubit = widget.cubit;
     if (cubit == null) {
-      AppSnackBars.errorSnackBar('Cannot accept job right now');
+      AppSnackBars.errorSnackBar(t('Cannot accept job right now'));
       return;
     }
     final ok = await cubit.acceptJobById(_jobId);
     if (!mounted) return;
     if (!ok) {
       AppSnackBars.errorSnackBar(
-        cubit.lastActionError ?? 'Could not accept this job',
+        cubit.lastActionError ?? t('Could not accept this job'),
       );
       return;
     }
@@ -197,7 +192,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
 
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Activity Details'),
+      appBar: SanadAppBar(title: t('Activity Details')),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: SanadColors.red),
@@ -211,7 +206,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                       children: [
                         Text(_error!, style: _text(14, SanadColors.muted)),
                         SizedBox(height: 12.h),
-                        TextButton(onPressed: _load, child: const Text('Retry')),
+                        TextButton(onPressed: _load, child: Text(t('Retry'))),
                       ],
                     ),
                   ),
@@ -254,7 +249,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                             SizedBox(height: 12.h),
                             _SectionCard(
                               icon: Icons.directions_car_outlined,
-                              title: 'Vehicle Details:',
+                              title: t('Vehicle Details:'),
                               child: Text(
                                 JobDisplay.vehicleLine(job),
                                 style: _text(14, SanadColors.ink),
@@ -263,8 +258,8 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                             SizedBox(height: 12.h),
                             _SectionCard(
                               icon: Icons.build_outlined,
-                              title: 'Job Description:',
-                              child: Text(
+                              title: t('Job Description:'),
+                              child: _ContentText(
                                 (job['task_description'] ??
                                         job['issue'] ??
                                         '—')
@@ -291,7 +286,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                             else
                               _SectionCard(
                                 icon: Icons.payments_outlined,
-                                title: 'Price:',
+                                title: t('Price:'),
                                 child: Text(
                                   JobReveal.priceHiddenText,
                                   style: _text(14, SanadColors.muted),
@@ -308,7 +303,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                         child: _canAccept
                             ? AppButton(
                                 onPressed: _onAccept,
-                                label: 'Accept job',
+                                label: t('Accept job'),
                                 margin: 0,
                                 width: double.infinity,
                                 bgColor: SanadColors.red,
@@ -318,8 +313,8 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                             ? AppButton(
                                 onPressed: _onContinue,
                                 label: _status == 'completed'
-                                    ? 'Continue to payment'
-                                    : 'Continue job',
+                                    ? t('Continue to payment')
+                                    : t('Continue job'),
                                 margin: 0,
                                 width: double.infinity,
                                 bgColor: SanadColors.red,
@@ -343,7 +338,7 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                                               ),
                                             );
                                           },
-                                    label: 'View Receipt',
+                                    label: t('View Receipt'),
                                     margin: 0,
                                     width: double.infinity,
                                     bgColor: SanadColors.red,
@@ -378,12 +373,16 @@ class _JobStatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Job Id: ${JobDisplay.ocId(job)}',
+            t('Job Id: {id}', {'id': ltrText(JobDisplay.ocId(job))}),
             style: _text(17, SanadColors.ink, weight: FontWeight.w700),
           ),
           SizedBox(height: 3.h),
           Text(
-            (job['issue'] ?? job['jobType'] ?? 'Service').toString(),
+            // A job type the app knows is named in the app's language; any
+            // other wording is shown as it was written.
+            jobTypeLabel(
+              (job['issue'] ?? job['jobType'] ?? t('Service')).toString(),
+            ),
             style: _text(14, SanadColors.ink),
           ),
           SizedBox(height: 3.h),
@@ -394,7 +393,7 @@ class _JobStatusCard extends StatelessWidget {
           ],
           SizedBox(height: 8.h),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: SanadPill(
               JobDisplay.statusLabel(status),
               tone: activityStatusTone(status),
@@ -427,7 +426,7 @@ class _ClientCard extends StatelessWidget {
 
     return _SectionCard(
       icon: Icons.person_outline,
-      title: 'Client Details:',
+      title: t('Client Details:'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -444,7 +443,8 @@ class _ClientCard extends StatelessWidget {
                   Icon(Icons.phone_outlined, size: 16.r, color: SanadColors.red),
                   SizedBox(width: 6.w),
                   Text(
-                    phone,
+                    // For reading only: the dialler above gets [phone].
+                    ltrText(phone),
                     style: _text(14, SanadColors.red, weight: FontWeight.w600)
                         .copyWith(
                       decoration: TextDecoration.underline,
@@ -471,7 +471,13 @@ class _ClientCard extends StatelessWidget {
                       lng: coords?.lng,
                     ),
             child: Text(
-              location,
+              // A pin ("25.28, 51.53") reads left to right, latitude first.
+              // Arabic digits would swap the two numbers round the comma
+              // without the left-to-right mark put after it. An address
+              // is shown as it was written. Maps above gets [location].
+              coords != null && appIsArabic
+                  ? ltrText(location.replaceAll(', ', ',‎ '))
+                  : jobLocationLabel(location),
               style: _text(14, SanadColors.red, weight: FontWeight.w600)
                   .copyWith(
                 decoration: TextDecoration.underline,
@@ -502,9 +508,9 @@ class _RepairsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SectionCard(
       icon: Icons.settings_outlined,
-      title: 'Repaired Procedure:',
+      title: t('Repaired Procedure:'),
       child: repairs.isEmpty
-          ? Text('No repair procedures added',
+          ? Text(t('No repair procedures added'),
               style: _text(14, SanadColors.muted))
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -513,13 +519,13 @@ class _RepairsCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Name',
+                        t('Name'),
                         style: _text(12, SanadColors.muted,
                             weight: FontWeight.w600),
                       ),
                     ),
                     Text(
-                      'Price',
+                      t('Price'),
                       style: _text(12, SanadColors.muted,
                           weight: FontWeight.w600),
                     ),
@@ -586,7 +592,7 @@ class _RepairsCard extends StatelessWidget {
                         ),
                         if (desc.isNotEmpty) ...[
                           SizedBox(height: 8.h),
-                          Text(
+                          _ContentText(
                             desc,
                             style: _text(12, SanadColors.ink, height: 1.35),
                           ),
@@ -602,7 +608,7 @@ class _RepairsCard extends StatelessWidget {
                                 SizedBox(width: 4.w),
                                 Expanded(
                                   child: Text(
-                                    'View attachment',
+                                    t('View attachment'),
                                     style: _text(12, SanadColors.red,
                                             weight: FontWeight.w600)
                                         .copyWith(
@@ -619,7 +625,7 @@ class _RepairsCard extends StatelessWidget {
                         ],
                         if (notes.isNotEmpty) ...[
                           SizedBox(height: 8.h),
-                          Text(
+                          _ContentText(
                             notes,
                             style: _text(12, SanadColors.muted),
                           ),
@@ -656,16 +662,16 @@ class _SummaryCard extends StatelessWidget {
 
     return _SectionCard(
       icon: Icons.attach_money,
-      title: 'Summary:',
+      title: t('Summary:'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sumRow('Price', formatMoney(total)),
+          _sumRow(t('Price'), formatMoney(total)),
           SizedBox(height: 6.h),
-          _sumRow('Cost', formatMoney(cost)),
+          _sumRow(t('Cost'), formatMoney(cost)),
           SizedBox(height: 8.h),
           Text(
-            'Profit : ${formatMoney(profitVal)}',
+            t('Profit : {amount}', {'amount': formatMoney(profitVal)}),
             style: _text(14, SanadColors.ink, weight: FontWeight.w700),
           ),
         ],
@@ -723,7 +729,31 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+/// Words the app did not write (the job's description, a repair note): read
+/// in their own language's direction, lined up with the rest of the card.
+class _ContentText extends StatelessWidget {
+  const _ContentText(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = contentLayout(text);
+    return SizedBox(
+      width: double.infinity,
+      child: Text(
+        text,
+        textDirection: layout.direction,
+        textAlign: layout.align,
+        style: style,
+      ),
+    );
+  }
+}
+
 class _CardShell extends StatelessWidget {
+
   const _CardShell({required this.child});
 
   final Widget child;

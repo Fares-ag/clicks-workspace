@@ -1,3 +1,5 @@
+import 'package:clicks_technician/core/helper/notification_time.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
@@ -56,7 +58,11 @@ class ActivityJobCard extends StatelessWidget {
               SizedBox(width: 6.w),
               Expanded(
                 child: Text(
-                  JobDisplay.formatWhen(job),
+                  // The same time `JobDisplay.formatWhen` reads, written
+                  // in the app's language.
+                  jobDateTimeLabel(
+                    job['dateTime'] ?? job['createdAt'] ?? job['assigned_at'],
+                  ),
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     color: SanadColors.muted,
@@ -70,7 +76,7 @@ class ActivityJobCard extends StatelessWidget {
           ),
           SizedBox(height: 8.h),
           Text(
-            'Job Id: ${JobDisplay.ocId(job)}',
+            t('Job Id: {id}', {'id': ltrText(JobDisplay.ocId(job))}),
             style: TextStyle(
               fontFamily: 'Poppins',
               color: SanadColors.ink,
@@ -118,7 +124,7 @@ class ActivityJobCard extends StatelessWidget {
                 ),
               ),
               child: Text(
-                'view details',
+                t('view details'),
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   color: Colors.white,
@@ -135,20 +141,21 @@ class ActivityJobCard extends StatelessWidget {
 
   String? _affordance(String status, Map<String, dynamic> job) {
     if (status == 'assigned') {
-      return 'Needs accept';
+      return t('Needs accept');
     }
     if (['accepted', 'en_route', 'arrived', 'in_progress'].contains(status)) {
-      return 'Active';
+      return t('Active');
     }
     if (status == 'on_hold') {
       final phase = job['garage'] is Map ? job['garage']['phase']?.toString() : null;
       return phase == 'at_garage'
-          ? 'At garage'
-          : 'On hold — contact dispatch';
+          ? t('At garage')
+          : t('On hold — contact dispatch');
     }
     if (status == 'completed' &&
         (job['payment_status']?.toString() ?? '') != 'paid') {
-      return 'Needs payment';
+      return t('Needs payment');
+
     }
     return null;
   }
