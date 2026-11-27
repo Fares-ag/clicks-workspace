@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:clicks_technician/core/config/device_capability.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:clicks_technician/core/notifications/job_notification_service.dart';
@@ -61,7 +62,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             borderRadius: BorderRadius.circular(SanadRadius.dialog.r),
           ),
           contentPadding: EdgeInsets.fromLTRB(22.w, 22.h, 22.w, 4.h),
-          actionsPadding: EdgeInsets.fromLTRB(22.w, 0, 14.w, 10.h),
+          actionsPadding: EdgeInsetsDirectional.fromSTEB(22.w, 0, 14.w, 10.h),
           content: Text(
             lines.join('\n\n'),
             style: TextStyle(
@@ -78,7 +79,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 foregroundColor: SanadColors.red,
               ),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: Text(t('OK')),
             ),
           ],
         ),
@@ -257,7 +258,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             _NavItem(
               icon: Icons.home_outlined,
               selectedIcon: Icons.home_rounded,
-              label: 'Home',
+              label: t('Home'),
               selected: _index == 0,
               photoHome: photoHome,
               idleColor: idleIcon,
@@ -271,7 +272,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             _NavItem(
               icon: Icons.history_rounded,
               selectedIcon: Icons.history_rounded,
-              label: 'Activity',
+              label: t('Activity'),
               selected: _index == 1,
               photoHome: photoHome,
               idleColor: idleIcon,
@@ -286,7 +287,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             _NavItem(
               icon: Icons.attach_money_rounded,
               selectedIcon: Icons.attach_money_rounded,
-              label: 'Earnings',
+              label: t('Earnings'),
               selected: _index == 2,
               photoHome: photoHome,
               idleColor: idleIcon,
@@ -301,7 +302,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             _NavItem(
               icon: Icons.settings_outlined,
               selectedIcon: Icons.settings_rounded,
-              label: 'Settings',
+              label: t('Settings'),
               selected: _index == 3,
               photoHome: photoHome,
               idleColor: idleIcon,

@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/phone_input.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/auth/widgets/resend_code_view.dart';
 import 'package:flutter/material.dart';
@@ -21,12 +22,14 @@ class ForgetPasswordStepOneView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Enter OTP", style: AuthText.heading()),
+            Text(t("Enter OTP"), style: AuthText.heading()),
             SizedBox(height: 6.h),
-            Text("Your OTP code was sent to:", style: AuthText.note),
+            Text(t("Your OTP code was sent to:"), style: AuthText.note),
             SizedBox(height: 2.h),
             Text(
-              context.read<ForgetPasswordCubit>().phoneController.text,
+              ltrText(
+                context.read<ForgetPasswordCubit>().phoneController.text,
+              ),
               style: AuthText.note.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w700,
@@ -43,7 +46,9 @@ class ForgetPasswordStepOneView extends StatelessWidget {
                 // cubit emits.
                 final sent =
                     await context.read<ForgetPasswordCubit>().sendResetOtp();
-                if (sent) AppSnackBars.successSnackBar("A new code was sent");
+                if (sent) {
+                  AppSnackBars.successSnackBar(t("A new code was sent"));
+                }
                 return sent;
               },
             ),
@@ -55,33 +60,37 @@ class ForgetPasswordStepOneView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("Forgot your password?", style: AuthText.heading()),
+        Text(t("Forgot your password?"), style: AuthText.heading()),
         SizedBox(height: 6.h),
         Text(
-          "Please enter your phone number to reset a new password.",
+          t("Please enter your phone number to reset a new password."),
           style: AuthText.note,
         ),
         SizedBox(height: 14.h),
 
-        AppTextFormField(
-          hintText: "+ 974",
-          hintStyle: AuthText.fieldHint,
-          inputTextStyle: AuthText.field,
-          contentPadding: AuthText.fieldPadding,
-          backgroundColor: Colors.white,
-          type: AppTextFieldType.phone,
-          isDefaultValidation: false,
-          maxChar: 12,
-          controller: context.read<ForgetPasswordCubit>().phoneController,
-          onChanged: (value) {
-            context.read<ForgetPasswordCubit>().validateStepOne();
-          },
+        // A phone number is typed and read left to right in Arabic too.
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: AppTextFormField(
+            hintText: "+ 974",
+            hintStyle: AuthText.fieldHint,
+            inputTextStyle: AuthText.field,
+            contentPadding: AuthText.fieldPadding,
+            backgroundColor: Colors.white,
+            type: AppTextFieldType.phone,
+            isDefaultValidation: false,
+            maxChar: 12,
+            controller: context.read<ForgetPasswordCubit>().phoneController,
+            onChanged: (value) {
+              context.read<ForgetPasswordCubit>().validateStepOne();
+            },
+          ),
         ),
         SizedBox(height: 8.h),
 
         AnimatedCrossFade(
           firstChild: Text(
-            "*Please enter valid phone number",
+            t("*Please enter valid phone number"),
             style: AuthText.error,
           ),
           secondChild: SizedBox(),
@@ -108,22 +117,26 @@ class CustomOTPField extends StatelessWidget {
   Widget build(BuildContext context) {
     final defaultPinTheme = AuthPinTheme.normal;
 
+    // The code boxes fill from the left in Arabic too: a code is a number.
     return Center(
-      child: Pinput(
-        length: 6,
-        separatorBuilder: (_) => SizedBox(width: 10.w),
-        inputFormatters: const [CodeInputFormatter()],
-        defaultPinTheme: defaultPinTheme,
-        focusedPinTheme: AuthPinTheme.focused,
-        pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
-        showCursor: true,
-        controller: context.read<ForgetPasswordCubit>().otpController,
-        onCompleted: (_) {
-          context.read<ForgetPasswordCubit>().validateOTP();
-        },
-        onChanged: (value) {
-          context.read<ForgetPasswordCubit>().validateOTP();
-        },
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Pinput(
+          length: 6,
+          separatorBuilder: (_) => SizedBox(width: 10.w),
+          inputFormatters: const [CodeInputFormatter()],
+          defaultPinTheme: defaultPinTheme,
+          focusedPinTheme: AuthPinTheme.focused,
+          pinputAutovalidateMode: PinputAutovalidateMode.onSubmit,
+          showCursor: true,
+          controller: context.read<ForgetPasswordCubit>().otpController,
+          onCompleted: (_) {
+            context.read<ForgetPasswordCubit>().validateOTP();
+          },
+          onChanged: (value) {
+            context.read<ForgetPasswordCubit>().validateOTP();
+          },
+        ),
       ),
     );
   }

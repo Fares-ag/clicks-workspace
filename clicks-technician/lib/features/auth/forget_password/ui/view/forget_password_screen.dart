@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../../core/l10n/tr.dart';
 import '../../../../../core/theme/sanad_tokens.dart';
 import '../../../widgets/auth_photo_page.dart';
 import '../../../../../core/helper/app_snack_bars.dart';
@@ -35,19 +36,19 @@ class ForgetPasswordScreen extends StatelessWidget {
     final send = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Code expired'),
-        content: const Text(
-          'Your code has expired. Send a new code to your phone?',
+        title: Text(t('Code expired')),
+        content: Text(
+          t('Your code has expired. Send a new code to your phone?'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel',
+            child: Text(t('Cancel'),
                 style: TextStyle(color: SanadColors.muted)),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Send new code',
+            child: Text(t('Send new code'),
                 style: TextStyle(color: SanadColors.red)),
           ),
         ],
@@ -55,7 +56,7 @@ class ForgetPasswordScreen extends StatelessWidget {
     );
     if (send != true) return;
     if (await cubit.sendResetOtp()) {
-      AppSnackBars.successSnackBar("A new code was sent");
+      AppSnackBars.successSnackBar(t("A new code was sent"));
     }
   }
 
@@ -72,7 +73,7 @@ class ForgetPasswordScreen extends StatelessWidget {
               _offerNewCode(context);
             }
             if (state is ForgetPasswordSuccess) {
-              AppSnackBars.successSnackBar("Password reset successfully");
+              AppSnackBars.successSnackBar(t("Password reset successfully"));
               context.offAllNamed(Routes.login);
             }
           },
@@ -113,28 +114,30 @@ class ForgetPasswordScreen extends StatelessWidget {
         if (cubit.showOTPView) {
           final valid = cubit.stepOTPValid;
           return AuthStepButton(
-            label: "Submit",
+            label: t("Submit"),
             valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
                 cubit.verifyResetOtp();
               } else {
-                AppSnackBars.errorSnackBar("Please Enter Valid OTP");
+                AppSnackBars.errorSnackBar(t("Please Enter Valid OTP"));
               }
             },
           );
         } else {
           final valid = cubit.stepOneValid;
           return AuthStepButton(
-            label: "Next",
+            label: t("Next"),
             valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
                 cubit.sendResetOtp();
               } else {
-                AppSnackBars.errorSnackBar("Please Enter Valid Phone Number");
+                AppSnackBars.errorSnackBar(
+                  t("Please Enter Valid Phone Number"),
+                );
               }
             },
           );
@@ -144,7 +147,7 @@ class ForgetPasswordScreen extends StatelessWidget {
       case 3:
         final valid = cubit.stepTwoValid;
         return AuthStepButton(
-          label: "Reset Password",
+          label: t("Reset Password"),
           valid: valid,
           isLoading: loading,
           onPressed: () {
@@ -152,7 +155,7 @@ class ForgetPasswordScreen extends StatelessWidget {
               cubit.resetPassword();
             } else {
               AppSnackBars.errorSnackBar(
-                cubit.errorStepTwo ?? "Please Enter all data required",
+                cubit.errorStepTwo ?? t("Please Enter all data required"),
               );
             }
           },

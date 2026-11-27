@@ -7,6 +7,7 @@ import '../../../../core/api/dio_helper.dart';
 import '../../../../core/api/end_points/end_points.dart';
 import '../../../../core/helper/cache_helper.dart';
 import '../../../../core/helper/extensions.dart';
+import '../../../../core/l10n/tr.dart';
 import '../../../../core/notifications/job_notification_service.dart';
 import '../../../../core/routing/routes.dart';
 import '../../../../core/sos_services/technician_socket_service.dart';
@@ -26,10 +27,10 @@ class StatusCubit extends Cubit<StatusState> {
     _poll();
   }
 
-  static const _notFound =
-      'We could not find your application. Sign out and sign in again.';
-  static const _cannotCheck =
-      "Can't check right now. We will try again shortly.";
+  static String get _notFound =>
+      t('We could not find your application. Sign out and sign in again.');
+  static String get _cannotCheck =>
+      t("Can't check right now. We will try again shortly.");
 
   StatusType currentStatus = StatusType.pending;
   String displayName = '';

@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
@@ -20,7 +21,7 @@ class RegisterSubmittedScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              "Application submitted\nsuccessfully!",
+              t("Application submitted\nsuccessfully!"),
               textAlign: TextAlign.center,
               style: TextStyles.font24Medium.copyWith(color: Colors.white),
             ),
@@ -28,7 +29,7 @@ class RegisterSubmittedScreen extends StatelessWidget {
               onPressed: () {
                 context.offAllNamed(Routes.login);
               },
-              label: "Ok",
+              label: t("Ok"),
               width: double.infinity,
               textColor: Colors.black,
             ),

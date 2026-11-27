@@ -2,6 +2,7 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/helper/validation_helper.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/login/ui/cubit/login_cubit.dart';
@@ -64,7 +65,7 @@ class LoginScreen extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: Colors.white, width: 2.0)),
           ),
-          child: Text('Login', style: tab),
+          child: Text(t('Login'), style: tab),
         ),
 
         InkWell(
@@ -74,7 +75,7 @@ class LoginScreen extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.only(bottom: 4.h),
             child: Text(
-              'Signup',
+              t('Signup'),
               style: tab.copyWith(color: Colors.white.withValues(alpha: 0.6)),
             ),
           ),
@@ -89,18 +90,22 @@ class LoginScreen extends StatelessWidget {
       child: Column(
         spacing: 14.h,
         children: [
-          AppTextFormField(
-            controller: _phoneController,
-            hintStyle: AuthText.fieldHint,
-            inputTextStyle: AuthText.field,
-            contentPadding: AuthText.fieldPadding,
-            hintText: "11111111",
-            type: AppTextFieldType.phone,
-            backgroundColor: Colors.white,
+          // A phone number is typed and read left to right in Arabic too.
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: AppTextFormField(
+              controller: _phoneController,
+              hintStyle: AuthText.fieldHint,
+              inputTextStyle: AuthText.field,
+              contentPadding: AuthText.fieldPadding,
+              hintText: "11111111",
+              type: AppTextFieldType.phone,
+              backgroundColor: Colors.white,
+            ),
           ),
           AppTextFormField(
             controller: _passwordController,
-            hintText: "Password",
+            hintText: t("Password"),
             hintStyle: AuthText.fieldHint,
             inputTextStyle: AuthText.field,
             contentPadding: AuthText.fieldPadding,
@@ -124,7 +129,7 @@ class LoginScreen extends StatelessWidget {
         if (state is LoginError) {
           AppSnackBars.errorSnackBar(state.message);
         } else if (state is LoginSuccess) {
-          AppSnackBars.successSnackBar("Login Successfully");
+          AppSnackBars.successSnackBar(t("Login Successfully"));
 
           switch (state.applicationStatus.toLowerCase()) {
             case 'approved':
@@ -155,7 +160,7 @@ class LoginScreen extends StatelessWidget {
                   );
                 }
               },
-              label: "Sign In",
+              label: t("Sign In"),
               margin: 0,
               bgColor: SanadColors.red,
               width: 132.w,
@@ -168,7 +173,7 @@ class LoginScreen extends StatelessWidget {
                   context.toNamed(Routes.forgetPassword);
                 },
                 child: Text(
-                  "Forgot password?",
+                  t("Forgot password?"),
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     fontFamily: 'Poppins',

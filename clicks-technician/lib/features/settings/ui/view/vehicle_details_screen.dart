@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ class VehicleDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Vehicle Details'),
+      appBar: SanadAppBar(title: t('Vehicle Details')),
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
         child: vehicle == null
@@ -36,7 +37,7 @@ class VehicleDetailsScreen extends StatelessWidget {
                           size: 48.r, color: SanadColors.faint),
                       SizedBox(height: 12.h),
                       Text(
-                        error ?? 'No vehicle assigned',
+                        error ?? t('No vehicle assigned'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'Poppins',
@@ -53,10 +54,13 @@ class VehicleDetailsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SanadKeyValue('Name', _value('name')),
-                    SanadKeyValue('Year', _value('year')),
-                    SanadKeyValue('Plate number', _value('plateNumber')),
-                    SanadKeyValue('Color', _value('color'), last: true),
+                    SanadKeyValue(t('Name'), _value('name')),
+                    SanadKeyValue(t('Year'), localDigits(_value('year'))),
+                    SanadKeyValue(
+                      t('Plate number'),
+                      ltrText(_value('plateNumber')),
+                    ),
+                    SanadKeyValue(t('Color'), _value('color'), last: true),
                   ],
                 ),
               ),

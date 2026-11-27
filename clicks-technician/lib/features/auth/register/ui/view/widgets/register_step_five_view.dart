@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:flutter/material.dart';
 
 class RegisterStepFiveView extends StatelessWidget {
@@ -5,6 +6,6 @@ class RegisterStepFiveView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(child: Text("Step 5"));
+    return Center(child: Text(t("Step 5")));
   }
 }

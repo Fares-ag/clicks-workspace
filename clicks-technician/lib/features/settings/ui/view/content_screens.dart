@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/html_plain.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -27,11 +28,11 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
   String get _title {
     switch (widget.type) {
       case ContentPageType.faqs:
-        return "FAQ's";
+        return t("FAQ's");
       case ContentPageType.privacy:
-        return 'Privacy Policy';
+        return t('Privacy Policy');
       case ContentPageType.terms:
-        return 'Terms & Conditions';
+        return t('Terms & Conditions');
     }
   }
 
@@ -66,10 +67,10 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
               }
             }
             if (_faqs.isEmpty) {
-              _error = 'No FAQs available yet';
+              _error = t('No FAQs available yet');
             }
           } else {
-            _error = DioHelper.errorMessage(res) ?? 'Failed to load FAQs';
+            _error = DioHelper.errorMessage(res) ?? t('Failed to load FAQs');
           }
           break;
         case ContentPageType.privacy:
@@ -82,10 +83,10 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
             final content =
                 policy is Map ? (policy['content'] ?? '').toString() : '';
             _body = htmlToPlainText(content);
-            if (_body.isEmpty) _error = 'No privacy policy found';
+            if (_body.isEmpty) _error = t('No privacy policy found');
           } else {
-            _error =
-                DioHelper.errorMessage(res) ?? 'Failed to load privacy policy';
+            _error = DioHelper.errorMessage(res) ??
+                t('Failed to load privacy policy');
           }
           break;
         case ContentPageType.terms:
@@ -98,14 +99,14 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
             final content =
                 terms is Map ? (terms['content'] ?? '').toString() : '';
             _body = htmlToPlainText(content);
-            if (_body.isEmpty) _error = 'No terms found';
+            if (_body.isEmpty) _error = t('No terms found');
           } else {
-            _error = DioHelper.errorMessage(res) ?? 'Failed to load terms';
+            _error = DioHelper.errorMessage(res) ?? t('Failed to load terms');
           }
           break;
       }
     } catch (_) {
-      _error = 'Failed to load content';
+      _error = t('Failed to load content');
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -132,7 +133,7 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
                         SizedBox(height: 12.h),
                         TextButton(
                           onPressed: _load,
-                          child: const Text('Retry'),
+                          child: Text(t('Retry')),
                         ),
                       ],
                     ),
@@ -145,33 +146,47 @@ class _ContentPageScreenState extends State<ContentPageScreen> {
                       separatorBuilder: (_, __) => Divider(height: 24.h),
                       itemBuilder: (context, i) {
                         final f = _faqs[i];
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              f['q'] ?? '',
-                              style: _text(14, SanadColors.ink,
-                                  weight: FontWeight.w700),
-                            ),
-                            SizedBox(height: 6.h),
-                            Text(
-                              f['a'] ?? '',
-                              style: _text(14, SanadColors.muted),
-                            ),
-                          ],
+                        return Directionality(
+                          textDirection:
+                              _directionOf('${f['q'] ?? ''} ${f['a'] ?? ''}'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                f['q'] ?? '',
+                                style: _text(14, SanadColors.ink,
+                                    weight: FontWeight.w700),
+                              ),
+                              SizedBox(height: 6.h),
+                              Text(
+                                f['a'] ?? '',
+                                style: _text(14, SanadColors.muted),
+                              ),
+                            ],
+                          ),
                         );
                       },
                     )
                   : SingleChildScrollView(
                       padding: EdgeInsets.all(16.w),
-                      child: SelectableText(
-                        _body,
-                        style: _text(14, SanadColors.ink, height: 1.45),
+                      child: Directionality(
+                        textDirection: _directionOf(_body),
+                        child: SelectableText(
+                          _body,
+                          style: _text(14, SanadColors.ink, height: 1.45),
+                        ),
                       ),
                     ),
     );
   }
 }
+
+/// What the office wrote (FAQs, the policy, the terms) is laid out in the
+/// direction of its own language, not the app's: an English policy reads
+/// left to right in the Arabic app, and an Arabic one right to left in the
+/// English app.
+TextDirection _directionOf(String content) =>
+    contentIsArabic(content) ? TextDirection.rtl : TextDirection.ltr;
 
 TextStyle _text(
   double size,

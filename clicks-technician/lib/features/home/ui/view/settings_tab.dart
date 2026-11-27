@@ -3,6 +3,7 @@ import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
@@ -60,10 +61,11 @@ class _SettingsTabState extends State<SettingsTab> {
       if (profileRes.statusCode == 200 && profileRes.data is Map) {
         _profile = Map<String, dynamic>.from(profileRes.data as Map);
       } else {
-        _error = DioHelper.errorMessage(profileRes) ?? 'Failed to load profile';
+        _error =
+            DioHelper.errorMessage(profileRes) ?? t('Failed to load profile');
       }
     } catch (_) {
-      _error = 'Failed to load profile';
+      _error = t('Failed to load profile');
     }
 
     try {
@@ -73,13 +75,13 @@ class _SettingsTabState extends State<SettingsTab> {
         _vehicle = v is Map ? Map<String, dynamic>.from(v) : null;
       } else if (vehicleRes.statusCode == 404) {
         _vehicle = null;
-        _vehicleError = 'No vehicle assigned';
+        _vehicleError = t('No vehicle assigned');
       } else {
         _vehicleError =
-            DioHelper.errorMessage(vehicleRes) ?? 'Failed to load vehicle';
+            DioHelper.errorMessage(vehicleRes) ?? t('Failed to load vehicle');
       }
     } catch (_) {
-      _vehicleError = 'Failed to load vehicle';
+      _vehicleError = t('Failed to load vehicle');
     }
 
     if (mounted) setState(() => _loading = false);
@@ -110,15 +112,15 @@ class _SettingsTabState extends State<SettingsTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
+        title: Text(t('Logout')),
+        content: Text(t('Are you sure you want to logout?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(t('Cancel')),
           ),
           _DialogButton(
-            label: 'Logout',
+            label: t('Logout'),
             onPressed: () => Navigator.of(ctx).pop(true),
           ),
         ],
@@ -136,17 +138,17 @@ class _SettingsTabState extends State<SettingsTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Account'),
-        content: const Text(
-          'This will deactivate your account. This action cannot be undone.',
+        title: Text(t('Delete Account')),
+        content: Text(
+          t('This will deactivate your account. This action cannot be undone.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(t('Cancel')),
           ),
           _DialogButton(
-            label: 'Delete',
+            label: t('Delete'),
             onPressed: () => Navigator.of(ctx).pop(true),
           ),
         ],
@@ -160,15 +162,15 @@ class _SettingsTabState extends State<SettingsTab> {
         data: {},
       );
       if (res.statusCode == 200) {
-        AppSnackBars.successSnackBar('Account deactivated');
+        AppSnackBars.successSnackBar(t('Account deactivated'));
         if (mounted) await _logout();
       } else {
         AppSnackBars.errorSnackBar(
-          DioHelper.errorMessage(res) ?? 'Failed to delete account',
+          DioHelper.errorMessage(res) ?? t('Failed to delete account'),
         );
       }
     } catch (_) {
-      AppSnackBars.errorSnackBar('Failed to delete account');
+      AppSnackBars.errorSnackBar(t('Failed to delete account'));
     }
   }
 
@@ -190,7 +192,7 @@ class _SettingsTabState extends State<SettingsTab> {
         titleSpacing: SanadSizes.page.w,
         toolbarHeight: 64.h,
         title: Text(
-          'Settings',
+          t('Settings'),
           style: _text(23, SanadColors.ink, weight: FontWeight.w700),
         ),
       ),
@@ -208,7 +210,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     Text(_error!, style: _text(14, SanadColors.muted)),
                     TextButton(
                       onPressed: _load,
-                      child: const Text('Retry'),
+                      child: Text(t('Retry')),
                     ),
                     SizedBox(height: 12.h),
                   ],
@@ -245,26 +247,26 @@ class _SettingsTabState extends State<SettingsTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                name.isEmpty ? 'Technician' : name,
+                                name.isEmpty ? t('Technician') : name,
                                 style: _text(15, SanadColors.ink,
                                     weight: FontWeight.w700),
                               ),
                               if (phone.isNotEmpty) ...[
                                 SizedBox(height: 2.h),
-                                Text(phone,
+                                Text(ltrText(phone),
                                     style: _text(12, SanadColors.muted)),
                               ],
                               if (email.isNotEmpty) ...[
                                 SizedBox(height: 2.h),
                                 Text(
-                                  email,
+                                  ltrText(email),
                                   style: _text(12, SanadColors.muted),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                               SizedBox(height: 2.h),
                               Text(
-                                'Edit profile',
+                                t('Edit profile'),
                                 style: _text(12, SanadColors.red,
                                         weight: FontWeight.w600)
                                     .copyWith(
@@ -281,21 +283,21 @@ class _SettingsTabState extends State<SettingsTab> {
                     ),
                   ),
                   _Section(
-                    label: 'Vehicle Information',
+                    label: t('Vehicle Information'),
                     rows: [
                       _SettingsRow(
                         icon: Icons.directions_car_outlined,
-                        label: 'Viewing Vehicle Details',
+                        label: t('Viewing Vehicle Details'),
                         onTap: _openVehicleDetails,
                       ),
                     ],
                   ),
                   _Section(
-                    label: 'General',
+                    label: t('General'),
                     rows: [
                       _SettingsRow(
                         icon: Icons.language,
-                        label: 'Language',
+                        label: t('Language'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                               builder: (_) => const LanguageScreen()),
@@ -304,11 +306,11 @@ class _SettingsTabState extends State<SettingsTab> {
                     ],
                   ),
                   _Section(
-                    label: 'Help & Support',
+                    label: t('Help & Support'),
                     rows: [
                       _SettingsRow(
                         icon: Icons.support_agent_outlined,
-                        label: 'Contact Us',
+                        label: t('Contact Us'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                               builder: (_) => const ContactUsScreen()),
@@ -316,22 +318,22 @@ class _SettingsTabState extends State<SettingsTab> {
                       ),
                       _SettingsRow(
                         icon: Icons.help_outline,
-                        label: "FAQ's",
+                        label: t("FAQ's"),
                         onTap: () => context.toNamed(Routes.faqs),
                       ),
                     ],
                   ),
                   _Section(
-                    label: 'Legal',
+                    label: t('Legal'),
                     rows: [
                       _SettingsRow(
                         icon: Icons.privacy_tip_outlined,
-                        label: 'Privacy Policy',
+                        label: t('Privacy Policy'),
                         onTap: () => context.toNamed(Routes.privacyPolicy),
                       ),
                       _SettingsRow(
                         icon: Icons.article_outlined,
-                        label: 'Terms & Conditions',
+                        label: t('Terms & Conditions'),
                         onTap: () => context.toNamed(Routes.termsConditions),
                       ),
                     ],
@@ -341,7 +343,7 @@ class _SettingsTabState extends State<SettingsTab> {
                     rows: [
                       _SettingsRow(
                         icon: Icons.delete_outline,
-                        label: 'Delete Account',
+                        label: t('Delete Account'),
                         onTap: _confirmDeleteAccount,
                         destructive: true,
                       ),
@@ -350,7 +352,7 @@ class _SettingsTabState extends State<SettingsTab> {
                   SizedBox(height: 12.h),
                   AppButton(
                     onPressed: _confirmLogout,
-                    label: 'Logout',
+                    label: t('Logout'),
                     margin: 0,
                     width: double.infinity,
                     bgColor: SanadColors.red,

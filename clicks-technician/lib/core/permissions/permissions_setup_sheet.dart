@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/permissions/background_location_disclosure.dart';
 import 'package:clicks_technician/core/permissions/technician_permissions.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
@@ -179,7 +180,7 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
               children: [
                 Expanded(
                   child: Text(
-                    'Setup required',
+                    t('Setup required'),
                     style: _text(
                       size: 12,
                       weight: FontWeight.w700,
@@ -188,7 +189,8 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
                   ),
                 ),
                 Text(
-                  'Step ${_index + 1} of $total',
+                  t('Step {step} of {total}',
+                      {'step': _index + 1, 'total': total}),
                   style: _text(size: 12, color: SanadColors.muted),
                 ),
               ],
@@ -235,7 +237,7 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
             if (step.opensExternalSettings) ...[
               SizedBox(height: 10.h),
               Text(
-                'Return here after changing the setting — we\'ll continue automatically.',
+                t('Return here after changing the setting — we\'ll continue automatically.'),
                 textAlign: TextAlign.center,
                 style: _text(size: 12, color: SanadColors.muted, height: 1.4),
               ),
@@ -247,7 +249,7 @@ class _PermissionsSetupSheetState extends State<PermissionsSetupSheet>
                 minimumSize: Size.fromHeight(SanadSizes.buttonHeight.h),
               ),
               child: Text(
-                'Not now',
+                t('Not now'),
                 style: _text(
                   size: 15,
                   weight: FontWeight.w600,

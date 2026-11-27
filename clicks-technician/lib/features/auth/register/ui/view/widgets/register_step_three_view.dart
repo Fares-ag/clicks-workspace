@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:flutter/material.dart';
@@ -15,13 +16,13 @@ class RegisterStepThreeView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "Please enter the information below",
+          t("Please enter the information below"),
           style: AuthText.heading(size: 20),
         ),
         SizedBox(height: 14.h),
 
         AppTextFormField(
-          hintText: "First Name",
+          hintText: t("First Name"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,
@@ -33,7 +34,7 @@ class RegisterStepThreeView extends StatelessWidget {
         SizedBox(height: 12.h),
 
         AppTextFormField(
-          hintText: "Last Name",
+          hintText: t("Last Name"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,
@@ -45,7 +46,7 @@ class RegisterStepThreeView extends StatelessWidget {
         SizedBox(height: 12.h),
 
         AppTextFormField(
-          hintText: "Password",
+          hintText: t("Password"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,
@@ -60,13 +61,18 @@ class RegisterStepThreeView extends StatelessWidget {
         if (context.read<RegisterCubit>().errorStepThree != null) ...[
           SizedBox(height: 8.h),
           Text(
-            """
-*Minimum 8 characters.
-*At least one uppercase letter.
-*At least one lowercase letter.
-*At least one number.
-*At least one special character (!@#\$%^&*).
-""",
+            // One rule a line, each ending its line as before.
+            [
+              t('*Minimum 8 characters.'),
+              t('*At least one uppercase letter.'),
+              t('*At least one lowercase letter.'),
+              t('*At least one number.'),
+              t(
+                '*At least one special character ({symbols}).',
+                {'symbols': ltrText('!@#\$%^&*')},
+              ),
+              '',
+            ].join('\n'),
             style: AuthText.small,
           ),
         ],
@@ -74,7 +80,7 @@ class RegisterStepThreeView extends StatelessWidget {
         SizedBox(height: 12.h),
 
         AppTextFormField(
-          hintText: "Confirm Password",
+          hintText: t("Confirm Password"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,

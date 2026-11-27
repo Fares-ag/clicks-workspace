@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/app_text_field.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     AppSnackBars.errorSnackBar(
-      'Contact form is not available yet. Please call support.',
+      t('Contact form is not available yet. Please call support.'),
     );
   }
 
@@ -48,26 +49,26 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
     );
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Contact Us'),
+      appBar: SanadAppBar(title: t('Contact Us')),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
           children: [
             AppTextFormField(
-              nameText: 'Subject',
+              nameText: t('Subject'),
               nameTextStyle: label,
               inputTextStyle: input,
-              hintText: 'Subject',
+              hintText: t('Subject'),
               type: AppTextFieldType.text,
               controller: _subjectCtrl,
             ),
             SizedBox(height: 4.h),
             AppTextFormField(
-              nameText: 'Message',
+              nameText: t('Message'),
               nameTextStyle: label,
               inputTextStyle: input,
-              hintText: 'Message',
+              hintText: t('Message'),
               type: AppTextFieldType.any,
               maxLines: 5,
               controller: _messageCtrl,
@@ -75,7 +76,7 @@ class _ContactUsScreenState extends State<ContactUsScreen> {
             SizedBox(height: 16.h),
             AppButton(
               onPressed: _submit,
-              label: 'Coming soon',
+              label: t('Coming soon'),
               margin: 0,
               width: double.infinity,
               bgColor: SanadColors.red,

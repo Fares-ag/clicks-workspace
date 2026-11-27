@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -133,7 +134,7 @@ class AuthBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = SanadSizes.iconButton.r;
     return Tooltip(
-      message: 'Back',
+      message: t('Back'),
       child: Material(
         color: Colors.white.withValues(alpha: 0.16),
         shape: const CircleBorder(),

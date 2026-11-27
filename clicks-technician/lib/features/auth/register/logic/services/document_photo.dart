@@ -1,3 +1,5 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 /// Limits for the five document photos sent with a sign-up.
 class DocumentPhoto {
   DocumentPhoto._();
@@ -23,10 +25,12 @@ class DocumentPhoto {
     final dot = name.lastIndexOf('.');
     final type = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
     if (!_types.contains(type)) {
-      return 'This file type is not supported. Choose a JPG or PNG photo.';
+      return t('This file type is not supported. Choose a JPG or PNG photo.');
     }
     if (bytes > maxBytes) {
-      return 'This photo is too large (over 2 MB). Take it again or choose a smaller one.';
+      return t(
+        'This photo is too large (over 2 MB). Take it again or choose a smaller one.',
+      );
     }
     return null;
   }

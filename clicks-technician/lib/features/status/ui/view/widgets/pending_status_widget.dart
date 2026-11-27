@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
@@ -12,7 +13,8 @@ class PendingStatusWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<StatusCubit>();
-    final name = cubit.displayName.isNotEmpty ? cubit.displayName : 'Technician';
+    final name =
+        cubit.displayName.isNotEmpty ? cubit.displayName : t('Technician');
     final phone = cubit.displayPhone.isNotEmpty ? cubit.displayPhone : '—';
     final email = cubit.displayEmail.isNotEmpty ? cubit.displayEmail : '—';
 
@@ -24,23 +26,23 @@ class PendingStatusWidget extends StatelessWidget {
         StatusWhoRow(name: name, phone: phone),
         const StatusDivider(),
         StatusRow(
-          label: "Email",
+          label: t("Email"),
           value: Text(
-            email,
+            ltrText(email),
             textAlign: TextAlign.end,
             style: statusText(weight: FontWeight.w600),
           ),
         ),
         const StatusDivider(),
-        const StatusRow(
-          label: "Status",
-          value: SanadPill("Pending", tone: SanadTone.amber),
+        StatusRow(
+          label: t("Status"),
+          value: SanadPill(t("Pending"), tone: SanadTone.amber),
         ),
         const StatusDivider(),
         // What happens next, or why the status could not be checked.
         Text(
           cubit.checkProblem ??
-              "We are reviewing your application. This screen updates by itself.",
+              t("We are reviewing your application. This screen updates by itself."),
           style: statusText(
             color: cubit.checkProblem == null
                 ? SanadColors.muted

@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:flutter/material.dart';
@@ -13,11 +14,11 @@ class RegisterStepTwoView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("Please Enter Your Email", style: AuthText.heading()),
+        Text(t("Please Enter Your Email"), style: AuthText.heading()),
         SizedBox(height: 14.h),
 
         AppTextFormField(
-          hintText: "email address",
+          hintText: t("email address"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,
@@ -33,7 +34,7 @@ class RegisterStepTwoView extends StatelessWidget {
 
         AnimatedCrossFade(
           firstChild: Text(
-            "*Please enter valid Email Address",
+            t("*Please enter valid Email Address"),
             style: AuthText.error,
           ),
           secondChild: SizedBox(),
