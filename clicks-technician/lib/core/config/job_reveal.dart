@@ -50,6 +50,10 @@ class JobReveal {
   static String get locationHiddenText =>
       t('The location shows when you start en route.');
 
+  /// Said where the map will be, in the app's language.
+  static String get mapHiddenText =>
+      t('The map shows when you start en route.');
+
   /// Said in place of the price, in the app's language.
   static String get priceHiddenText => t('The price shows when you arrive.');
 

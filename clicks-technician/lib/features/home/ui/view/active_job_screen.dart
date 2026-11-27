@@ -231,14 +231,19 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          LiveJobMap(
-            jobId: cubit.jobId,
-            locationLabel: showLocation ? cubit.jobLocation : '',
-            hideDestination: !showLocation,
-            techLat: cubit.lastLatitude,
-            techLng: cubit.lastLongitude,
-            bottomPadding: bottomPad,
-          ),
+          // No map at all until Start En Route (owner, 27 Nov 2026): a map of
+          // the technician alone still says where they are and invites
+          // guessing. From en route on it shows the customer and the road.
+          if (showLocation)
+            LiveJobMap(
+              jobId: cubit.jobId,
+              locationLabel: cubit.jobLocation,
+              techLat: cubit.lastLatitude,
+              techLng: cubit.lastLongitude,
+              bottomPadding: bottomPad,
+            )
+          else
+            _MapHiddenPanel(bottomPadding: bottomPad),
           // Pinned to the top. Unpositioned in this Stack it filled the screen
           // and its row sat in the middle of the map.
           Positioned(
@@ -829,6 +834,56 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
   }
 }
 
+/// What stands where the map will be, before Start En Route.
+class _MapHiddenPanel extends StatelessWidget {
+  const _MapHiddenPanel({required this.bottomPadding});
+
+  /// The part of the screen the job sheet covers.
+  final double bottomPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      key: const ValueKey('map-hidden'),
+      color: const Color(0xFFE8EEF2),
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 32.w,
+          right: 32.w,
+          top: 72,
+          bottom: bottomPadding,
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72.w,
+                height: 72.w,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.map_outlined,
+                  size: 34.sp,
+                  color: SanadColors.muted,
+                ),
+              ),
+              SizedBox(height: 14.h),
+              Text(
+                JobReveal.mapHiddenText,
+                textAlign: TextAlign.center,
+                style: _sheetText(15, FontWeight.w600, SanadColors.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LocationBlock extends StatelessWidget {
   const _LocationBlock({required this.cubit});
   final HomeCubit cubit;
@@ -1112,25 +1167,10 @@ class _Actions extends StatelessWidget {
       case 'accepted':
         return AppButton(
           isLoading: cubit.isLoadingAction,
-          onPressed: cubit.isLoadingAction
-              ? null
-              : () async {
-                  // One tap: the job is en route and the drive begins. The
-                  // place is only known to the phone's maps from here on.
-                  final ok = await cubit.startEnRoute();
-                  if (!ok || cubit.jobStatus != 'en_route') return;
-                  final coords = cubit.jobLatLng();
-                  final opened = await startNavigationToJob(
-                    cubit.jobLocation,
-                    lat: coords?.lat,
-                    lng: coords?.lng,
-                  );
-                  if (!opened) {
-                    AppSnackBars.errorSnackBar(
-                      t('Could not open navigation. Use Navigate under Location.'),
-                    );
-                  }
-                },
+          // The app's own map comes up with the customer and the road. No
+          // other app is opened: Navigate, under Location, is there for a
+          // technician who wants spoken directions.
+          onPressed: cubit.isLoadingAction ? null : cubit.startEnRoute,
           label: t('Start En Route'),
           margin: 0,
           width: double.infinity,

@@ -94,6 +94,8 @@ const Map<String, String> arCore = {
   // What is held back until the job has come far enough (`JobReveal`).
   'The location shows when you start en route.':
       'يظهر الموقع عندما تبدأ الطريق.',
+  'The map shows when you start en route.':
+      'تظهر الخريطة عندما تبدأ الطريق.',
   'The price shows when you arrive.': 'يظهر السعر عند وصولك.',
   'Location not provided': 'الموقع غير محدد',
 

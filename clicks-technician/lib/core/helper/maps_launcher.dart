@@ -60,33 +60,11 @@ Future<bool> _open(Uri uri) async {
   }
 }
 
-/// Starts turn-by-turn driving directions to the job, without a second tap:
-/// Start En Route calls this (owner, 27 Nov 2026). Google Maps navigation
-/// where the phone has it, else directions in whatever maps app opens.
-Future<bool> startNavigationToJob(
-  String location, {
-  double? lat,
-  double? lng,
-}) async {
-  final place = location.trim();
-  final hasPin = lat != null && lng != null;
-  if (!hasPin && (place.isEmpty || place == 'Location not provided')) {
-    return false;
-  }
-  final destination = hasPin ? '$lat,$lng' : place;
-  final encoded = Uri.encodeComponent(destination);
-  // Android: straight into driving navigation.
-  if (await _open(Uri.parse('google.navigation:q=$encoded&mode=d'))) {
-    return true;
-  }
-  return _open(
-    Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$encoded&travelmode=driving',
-    ),
-  );
-}
-
 /// Opens the job location in a maps/navigation app (Android "Open with" chooser).
+///
+/// Only ever from the technician's own tap on Navigate. Start En Route does
+/// not call this: the owner wants the drive followed on the app's own map,
+/// with no other app opening by itself (27 Nov 2026).
 Future<bool> openJobLocationInMaps(
   String location, {
   double? lat,
@@ -99,12 +77,10 @@ Future<bool> openJobLocationInMaps(
       ? Uri.parse('geo:$lat,$lng?q=$lat,$lng(${Uri.encodeComponent(q)})')
       : Uri.parse('geo:0,0?q=${Uri.encodeComponent(q)}');
 
-  if (await canLaunchUrl(geoUri)) {
-    return launchUrl(geoUri, mode: LaunchMode.externalApplication);
-  }
+  if (await _open(geoUri)) return true;
 
   final googleUri = Uri.parse(
     'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(q)}',
   );
-  return launchUrl(googleUri, mode: LaunchMode.externalApplication);
+  return _open(googleUri);
 }

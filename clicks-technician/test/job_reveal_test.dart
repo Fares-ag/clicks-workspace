@@ -97,7 +97,7 @@ void main() {
     // Twelve minutes of driving, as the directions service would say.
     JobEta.debugSeconds = (_, __) async => 700;
     LiveJobMap.debugPlaceholder = (_) => const ColoredBox(color: Colors.grey);
-    // Start En Route opens navigation; no other app is opened in a test.
+    // No other app is opened in a test.
     debugMapsOpened.clear();
     debugMapsLauncher = (_) async => true;
   });
@@ -289,10 +289,11 @@ void main() {
       expect(_anyPlace, findsNothing);
       expect(_anyPrice, findsNothing);
 
-      // The map is given nothing of the place either.
-      final map = tester.widget<LiveJobMap>(find.byType(LiveJobMap));
-      expect(map.hideDestination, isTrue);
-      expect(map.locationLabel, isEmpty);
+      // There is no map at all yet.
+      expect(find.byType(LiveJobMap), findsNothing);
+      expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
+      expect(find.text('The map shows when you start en route.'),
+          findsOneWidget);
     });
 
     testWidgets('en route: the place and Navigate show, the price still does not',
@@ -301,8 +302,8 @@ void main() {
       await _openJob(tester, cubit);
 
       final map = tester.widget<LiveJobMap>(find.byType(LiveJobMap));
-      expect(map.hideDestination, isFalse);
       expect(map.locationLabel, isNotEmpty);
+      expect(find.byKey(const ValueKey('map-hidden')), findsNothing);
       expect(find.text('ETA 12 min'), findsNothing);
       expect(find.byKey(const ValueKey('price-hidden')), findsOneWidget);
       expect(find.byType(JobPriceField), findsNothing);
@@ -342,8 +343,8 @@ void main() {
 
       expect(api.to('/api/jobs/job-1/status'), hasLength(1));
       expect(cubit.jobStatus, 'en_route');
-      expect(tester.widget<LiveJobMap>(find.byType(LiveJobMap)).hideDestination,
-          isFalse);
+      expect(find.byType(LiveJobMap), findsOneWidget);
+      expect(find.byKey(const ValueKey('map-hidden')), findsNothing);
 
       await _toLocationCard(tester);
       expect(find.text('Navigate'), findsOneWidget);

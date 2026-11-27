@@ -121,8 +121,6 @@ const Map<String, String> arJob = {
   'Could not resume the job. Check your connection and try again.':
       'تعذّر استئناف المهمة. تحقق من الاتصال وحاول من جديد.',
   "You've arrived. Marked by GPS.": 'وصلت. سُجّل وصولك تلقائيًا من موقعك.',
-  'Could not open navigation. Use Navigate under Location.':
-      'تعذّر فتح الملاحة. استخدم زر «الملاحة» تحت «الموقع».',
   'Ready to start (GPS not required for your job)':
       'جاهز للبدء (لا يلزم تحديد الموقع لمهمتك)',
   'Waiting for GPS…': 'بانتظار تحديد الموقع…',

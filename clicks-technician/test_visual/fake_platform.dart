@@ -3,7 +3,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clicks_technician/core/theme/colors_manager.dart';
-import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,15 +134,11 @@ Future<void> loadFonts({bool arabic = false}) async {
 
 /// A flat light map: what the screen looks like around the real map.
 Widget mapStandIn(BuildContext context) {
-  // Before Start En Route the real map draws no customer pin; neither does
-  // this one.
-  final owner = context.widget;
-  final hidePin = owner is LiveJobMap && owner.hideDestination;
+  // Only drawn from Start En Route on: before that the app shows no map.
   return CustomPaint(
     painter: _MapPainter(),
     child: Stack(
       children: [
-        if (!hidePin)
         Align(
           alignment: const Alignment(0.15, -0.35),
           child: Icon(

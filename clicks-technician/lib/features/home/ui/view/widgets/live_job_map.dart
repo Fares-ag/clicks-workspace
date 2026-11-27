@@ -27,7 +27,6 @@ class LiveJobMap extends StatefulWidget {
     this.techLat,
     this.techLng,
     this.bottomPadding = 220,
-    this.hideDestination = false,
   });
 
   final String? jobId;
@@ -37,10 +36,6 @@ class LiveJobMap extends StatefulWidget {
 
   /// Logical pixels reserved for the bottom job sheet (camera padding).
   final double bottomPadding;
-
-  /// True until the technician starts en route: the map then shows only the
-  /// technician, with no customer pin and no route (see `JobReveal`).
-  final bool hideDestination;
 
   /// Tests only: when set, built instead of the Google map, which cannot
   /// render without a phone.
@@ -110,8 +105,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
   void didUpdateWidget(covariant LiveJobMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.locationLabel != widget.locationLabel ||
-        oldWidget.jobId != widget.jobId ||
-        oldWidget.hideDestination != widget.hideDestination) {
+        oldWidget.jobId != widget.jobId) {
       _geocodeDestination();
     }
     // Prefer fresh cubit GPS when local not yet ready.
@@ -239,18 +233,6 @@ class _LiveJobMapState extends State<LiveJobMap> {
   }
 
   Future<void> _geocodeDestination() async {
-    if (widget.hideDestination) {
-      // Nothing of the customer's place is drawn, looked up or kept.
-      if (mounted) {
-        setState(() {
-          _destination = null;
-          _routePoints = [];
-          _lastRouteDest = null;
-          if (_error != null && _techPos != null) _error = null;
-        });
-      }
-      return;
-    }
     final label = widget.locationLabel.trim();
     if (label.isEmpty || label == 'Location not provided') {
       if (mounted) {

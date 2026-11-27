@@ -1,6 +1,7 @@
 // Owner's requests of 27 November 2026:
 //
-//  - Start En Route opens navigation by itself (no second tap on Navigate);
+//  - Start En Route stays in the app: its own map comes up, and no other
+//    app opens by itself (the owner's correction the same evening);
 //  - arrival is marked by GPS when the phone reaches the customer's place;
 //  - the place a job is completed at is recorded, as well as where it began.
 import 'dart:convert';
@@ -111,7 +112,7 @@ void main() {
     debugMapsOpened.clear();
   });
 
-  group('Start En Route opens navigation by itself', () {
+  group('Start En Route stays in the app', () {
     Future<void> tapStart(WidgetTester tester, HomeCubit cubit) async {
       usePhoneScreen(tester);
       await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
@@ -131,67 +132,83 @@ void main() {
       await tester.pump(const Duration(seconds: 30));
     }
 
-    testWidgets('one tap: the job is en route and driving directions open',
+    testWidgets('before the tap there is no map on the screen', (tester) async {
+      for (final status in ['assigned', 'accepted']) {
+        final cubit = _cubit(_job(status));
+        usePhoneScreen(tester);
+        await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
+        await tester.pump();
+
+        expect(find.byType(LiveJobMap), findsNothing, reason: status);
+        expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget,
+            reason: status);
+        await leave(tester, cubit);
+      }
+    });
+
+    testWidgets('one tap: the job is en route, the map comes up, no other app opens',
         (tester) async {
       final cubit = _cubit(_job('accepted'));
       await tapStart(tester, cubit);
 
       expect(cubit.jobStatus, 'en_route');
-      expect(debugMapsOpened, hasLength(1));
-      final opened = debugMapsOpened.single.toString();
-      expect(opened, startsWith('google.navigation:'));
-      expect(opened, contains(Uri.encodeComponent('25.2632,51.4419')));
-      expect(opened, contains('mode=d'));
+      expect(find.byType(LiveJobMap), findsOneWidget);
+      expect(find.byKey(const ValueKey('map-hidden')), findsNothing);
+      expect(debugMapsOpened, isEmpty);
       await leave(tester, cubit);
     });
 
-    testWidgets('a phone without Google Maps navigation gets ordinary directions',
-        (tester) async {
-      debugMapsLauncher = (uri) async => uri.scheme == 'https';
-      final cubit = _cubit(_job('accepted'));
-      await tapStart(tester, cubit);
-
-      expect(debugMapsOpened, hasLength(2));
-      final second = debugMapsOpened.last;
-      expect(second.host, 'www.google.com');
-      expect(second.queryParameters['destination'], '25.2632,51.4419');
-      expect(second.queryParameters['travelmode'], 'driving');
-      expect(find.textContaining('Could not open navigation'), findsNothing);
-      await leave(tester, cubit);
-    });
-
-    testWidgets('a job with an address and no pin navigates to the address',
-        (tester) async {
-      final job = _job('accepted')..remove('locationCoordinates');
-      final cubit = _cubit(job);
-      await tapStart(tester, cubit);
-
-      expect(debugMapsOpened.single.toString(),
-          contains(Uri.encodeComponent('Villa 12, Street 840, Al Waab')));
-      await leave(tester, cubit);
-    });
-
-    testWidgets('if the server refuses, nothing opens', (tester) async {
+    testWidgets('if the server refuses, the map stays hidden', (tester) async {
       api.answer = (_) => json(400, {'error': 'Cannot start en route'});
       final cubit = _cubit(_job('accepted'));
       await tapStart(tester, cubit);
 
       expect(cubit.jobStatus, 'accepted');
+      expect(find.byType(LiveJobMap), findsNothing);
+      expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
       expect(debugMapsOpened, isEmpty);
       await leave(tester, cubit);
     });
 
-    testWidgets('if no maps app opens, the technician is told where Navigate is',
+    testWidgets('Navigate, the technician\'s own tap, is what opens a maps app',
         (tester) async {
-      debugMapsLauncher = (_) async => false;
-      final cubit = _cubit(_job('accepted'));
-      await tapStart(tester, cubit);
+      final cubit = _cubit(_job('en_route'));
+      usePhoneScreen(tester);
+      await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
+      await tester.pump();
+      expect(debugMapsOpened, isEmpty);
 
-      expect(cubit.jobStatus, 'en_route');
-      expect(
-        find.text('Could not open navigation. Use Navigate under Location.'),
-        findsOneWidget,
+      await tester.dragUntilVisible(
+        find.text('Navigate'),
+        find.byType(ListView),
+        const Offset(0, -150),
       );
+      await tester.pump(const Duration(milliseconds: 400));
+      // Pressed directly: a tap while the sheet is still settling from the
+      // drag trips an assertion inside the test framework's scrolling.
+      final navigate = tester.widget<TextButton>(find.ancestor(
+        of: find.text('Navigate'),
+        matching: find.byWidgetPredicate((w) => w is TextButton),
+      ));
+      navigate.onPressed!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(debugMapsOpened, hasLength(1));
+      final opened = debugMapsOpened.single;
+      expect(opened.scheme, 'geo');
+      expect(opened.toString(), contains('25.2632,51.4419'));
+      await leave(tester, cubit);
+    });
+
+    testWidgets('a held job that never set off still has no map', (tester) async {
+      final cubit = _cubit(_job('on_hold'));
+      usePhoneScreen(tester);
+      await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
+      await tester.pump();
+
+      expect(find.byType(LiveJobMap), findsNothing);
+      expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
       await leave(tester, cubit);
     });
   });
