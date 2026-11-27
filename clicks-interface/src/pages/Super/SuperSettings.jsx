@@ -1,32 +1,15 @@
 import React, { useState } from "react";
 import { useUpdateCountryMutation } from "../../store/countryApi";
 import { num } from "./superKit";
+import { JOB_TYPES } from "../../constants/jobTypes";
 
 /**
  * The lowest and highest price head office expects for a service in one
  * country. Nothing is refused at dispatch: a job priced outside them shows
  * under "Worth a second look" on the Operations page.
  */
-const SERVICES = [
-  "Battery Replacement",
-  "Flat Tire",
-  "Tire Change",
-  "Mechanical",
-  "Lock Out",
-  "No Start",
-  "Fuel Delivery",
-  "Towing",
-  "Battery Change",
-  "Oil Change",
-  "Tyre Change",
-  "Full Service",
-  "Car Wash - Interior",
-  "Car Wash - Exterior",
-  "Car Wash - Full",
-  "Car Wash - Full Polish",
-  "Car Tinting",
-  "Inspection",
-];
+// The same list of job types dispatch chooses from, so a limit always names a real service.
+const SERVICES = JOB_TYPES;
 
 export function PriceLimits({ country }) {
   const [updateCountry, { isLoading }] = useUpdateCountryMutation();
