@@ -1,0 +1,367 @@
+// Owner's requests of 27 November 2026:
+//
+//  - Start En Route opens navigation by itself (no second tap on Navigate);
+//  - arrival is marked by GPS when the phone reaches the customer's place;
+//  - the place a job is completed at is recorded, as well as where it began.
+import 'dart:convert';
+
+import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/helper/job_eta.dart';
+import 'package:clicks_technician/core/helper/maps_launcher.dart';
+import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/active_job_screen.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+
+import 'support/fake_api.dart';
+import 'support/test_app.dart';
+
+const _pin = (lat: 25.2632, lng: 51.4419);
+
+Map<String, dynamic> _job(String status, {Map<String, dynamic> extra = const {}}) => {
+      '_id': 'job-1',
+      'job_reference': 'JOB-1001',
+      'clientName': 'Khalid Hassan',
+      'issue': 'Flat tyre',
+      'location': 'Villa 12, Street 840, Al Waab',
+      'locationCoordinates': {
+        'type': 'Point',
+        'coordinates': [_pin.lng, _pin.lat],
+      },
+      'price': 150,
+      'job_status': status,
+      'status': status,
+      'payment_status': 'unpaid',
+      ...extra,
+    };
+
+HomeCubit _cubit(Map<String, dynamic> job) {
+  final c = HomeCubit.detached();
+  c.isOnline = true;
+  c.activeJob = Map<String, dynamic>.from(job);
+  c.activeJobs = [c.activeJob!];
+  c.lastLatitude = 25.2854;
+  c.lastLongitude = 51.5310;
+  return c;
+}
+
+/// A GPS reading. [north] metres north of the customer's pin.
+Position _fix({
+  required double north,
+  double speed = 0,
+  double accuracy = 10,
+}) =>
+    Position(
+      latitude: _pin.lat + north / 111320,
+      longitude: _pin.lng,
+      timestamp: DateTime(2026, 11, 27, 10),
+      accuracy: accuracy,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: speed,
+      speedAccuracy: 0,
+    );
+
+Object? _body(RequestOptions request) {
+  final data = request.data;
+  if (data is String && data.isNotEmpty) return jsonDecode(data);
+  return data;
+}
+
+/// Lets a request reach the scripted server and its answer come back.
+Future<void> _settle() async {
+  for (var i = 0; i < 30; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+void main() {
+  setUpAll(loadAppFont);
+
+  late FakeApi api;
+
+  setUp(() async {
+    api = FakeApi((request) {
+      if (request.path.endsWith('/arrive')) {
+        return json(200, {'message': 'Technician arrived', 'job_status': 'arrived'});
+      }
+      if (request.path.endsWith('/complete')) {
+        return json(200, {'job_status': 'completed', 'payment_status': 'paid'});
+      }
+      return json(200, {'job_status': 'en_route'});
+    });
+    await startFakeApi(api, token: 't');
+    JobEta.resetForTests();
+    JobEta.debugSeconds = (_, __) async => 700;
+    LiveJobMap.debugPlaceholder = (_) => const ColoredBox(color: Colors.grey);
+    debugMapsOpened.clear();
+    debugMapsLauncher = (_) async => true;
+  });
+
+  tearDown(() {
+    AppSnackBars.clear();
+    JobEta.resetForTests();
+    LiveJobMap.debugPlaceholder = null;
+    debugMapsLauncher = null;
+    debugMapsOpened.clear();
+  });
+
+  group('Start En Route opens navigation by itself', () {
+    Future<void> tapStart(WidgetTester tester, HomeCubit cubit) async {
+      usePhoneScreen(tester);
+      await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
+      await tester.pump();
+      await tester.tap(find.text('Start En Route'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> leave(WidgetTester tester, HomeCubit cubit) async {
+      // While the screen is still up: a message left "showing" would hold
+      // back the next test's message.
+      AppSnackBars.clear();
+      await tester.pumpWidget(const SizedBox());
+      await cubit.close();
+      await tester.pump(const Duration(seconds: 30));
+    }
+
+    testWidgets('one tap: the job is en route and driving directions open',
+        (tester) async {
+      final cubit = _cubit(_job('accepted'));
+      await tapStart(tester, cubit);
+
+      expect(cubit.jobStatus, 'en_route');
+      expect(debugMapsOpened, hasLength(1));
+      final opened = debugMapsOpened.single.toString();
+      expect(opened, startsWith('google.navigation:'));
+      expect(opened, contains(Uri.encodeComponent('25.2632,51.4419')));
+      expect(opened, contains('mode=d'));
+      await leave(tester, cubit);
+    });
+
+    testWidgets('a phone without Google Maps navigation gets ordinary directions',
+        (tester) async {
+      debugMapsLauncher = (uri) async => uri.scheme == 'https';
+      final cubit = _cubit(_job('accepted'));
+      await tapStart(tester, cubit);
+
+      expect(debugMapsOpened, hasLength(2));
+      final second = debugMapsOpened.last;
+      expect(second.host, 'www.google.com');
+      expect(second.queryParameters['destination'], '25.2632,51.4419');
+      expect(second.queryParameters['travelmode'], 'driving');
+      expect(find.textContaining('Could not open navigation'), findsNothing);
+      await leave(tester, cubit);
+    });
+
+    testWidgets('a job with an address and no pin navigates to the address',
+        (tester) async {
+      final job = _job('accepted')..remove('locationCoordinates');
+      final cubit = _cubit(job);
+      await tapStart(tester, cubit);
+
+      expect(debugMapsOpened.single.toString(),
+          contains(Uri.encodeComponent('Villa 12, Street 840, Al Waab')));
+      await leave(tester, cubit);
+    });
+
+    testWidgets('if the server refuses, nothing opens', (tester) async {
+      api.answer = (_) => json(400, {'error': 'Cannot start en route'});
+      final cubit = _cubit(_job('accepted'));
+      await tapStart(tester, cubit);
+
+      expect(cubit.jobStatus, 'accepted');
+      expect(debugMapsOpened, isEmpty);
+      await leave(tester, cubit);
+    });
+
+    testWidgets('if no maps app opens, the technician is told where Navigate is',
+        (tester) async {
+      debugMapsLauncher = (_) async => false;
+      final cubit = _cubit(_job('accepted'));
+      await tapStart(tester, cubit);
+
+      expect(cubit.jobStatus, 'en_route');
+      expect(
+        find.text('Could not open navigation. Use Navigate under Location.'),
+        findsOneWidget,
+      );
+      await leave(tester, cubit);
+    });
+  });
+
+  group('arrival is marked by GPS', () {
+    final t0 = DateTime(2026, 11, 27, 10);
+
+    test('stopped at the customer\'s place: marked, with where the phone is',
+        () async {
+      final cubit = _cubit(_job('en_route'));
+      // Driving in: 60 m away, still moving.
+      cubit.debugPosition(_fix(north: 60, speed: 8), now: t0);
+      await _settle();
+      expect(api.to('/arrive'), isEmpty);
+
+      // Parked 20 m from the pin.
+      cubit.debugPosition(_fix(north: 20, speed: 0.4),
+          now: t0.add(const Duration(seconds: 4)));
+      await _settle();
+
+      final sent = api.to('/api/jobs/job-1/arrive');
+      expect(sent, hasLength(1));
+      final body = _body(sent.single) as Map;
+      expect(body['automatic'], true);
+      expect((body['latitude'] as num).toDouble(), closeTo(_pin.lat, 0.001));
+      expect((body['longitude'] as num).toDouble(), closeTo(_pin.lng, 0.001));
+      expect(cubit.jobStatus, 'arrived');
+      expect(cubit.autoArrivedJobId, 'job-1');
+      await cubit.close();
+    });
+
+    test('driving past within 100 m does not mark it', () async {
+      final cubit = _cubit(_job('en_route'));
+      cubit.debugPosition(_fix(north: 80, speed: 14), now: t0);
+      cubit.debugPosition(_fix(north: 40, speed: 14),
+          now: t0.add(const Duration(seconds: 3)));
+      cubit.debugPosition(_fix(north: 400, speed: 14),
+          now: t0.add(const Duration(seconds: 8)));
+      await _settle();
+
+      expect(api.to('/arrive'), isEmpty);
+      expect(cubit.jobStatus, 'en_route');
+      await cubit.close();
+    });
+
+    test('crawling in traffic near the pin for 15 seconds counts as there',
+        () async {
+      final cubit = _cubit(_job('en_route'));
+      cubit.debugPosition(_fix(north: 90, speed: 5), now: t0);
+      cubit.debugPosition(_fix(north: 70, speed: 5),
+          now: t0.add(const Duration(seconds: 8)));
+      await _settle();
+      expect(api.to('/arrive'), isEmpty);
+
+      cubit.debugPosition(_fix(north: 50, speed: 5),
+          now: t0.add(const Duration(seconds: 16)));
+      await _settle();
+      expect(api.to('/arrive'), hasLength(1));
+      await cubit.close();
+    });
+
+    test('a reading too unsure of itself is not trusted', () async {
+      final cubit = _cubit(_job('en_route'));
+      cubit.debugPosition(_fix(north: 10, accuracy: 150), now: t0);
+      cubit.debugPosition(_fix(north: 10, accuracy: 150),
+          now: t0.add(const Duration(seconds: 30)));
+      await _settle();
+
+      expect(api.to('/arrive'), isEmpty);
+      await cubit.close();
+    });
+
+    test('only while en route', () async {
+      for (final status in ['accepted', 'arrived', 'in_progress', 'on_hold']) {
+        api.requests.clear();
+        final cubit = _cubit(_job(status));
+        cubit.debugPosition(_fix(north: 10), now: t0);
+        cubit.debugPosition(_fix(north: 10),
+            now: t0.add(const Duration(seconds: 30)));
+        await _settle();
+        expect(api.to('/arrive'), isEmpty, reason: status);
+        await cubit.close();
+      }
+    });
+
+    test('is asked once, not on every reading', () async {
+      final cubit = _cubit(_job('en_route'));
+      for (var i = 0; i < 5; i++) {
+        cubit.debugPosition(_fix(north: 10),
+            now: t0.add(Duration(seconds: i * 2)));
+      }
+      await _settle();
+
+      expect(api.to('/arrive'), hasLength(1));
+      await cubit.close();
+    });
+
+    testWidgets('the job screen says the arrival was marked by GPS',
+        (tester) async {
+      usePhoneScreen(tester);
+      final cubit = _cubit(_job('en_route'));
+      await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
+      await tester.pump();
+      expect(find.text("I've Arrived"), findsOneWidget);
+
+      cubit.debugPosition(_fix(north: 30, speed: 6), now: t0);
+      cubit.debugPosition(_fix(north: 15),
+          now: t0.add(const Duration(seconds: 5)));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      expect(cubit.jobStatus, 'arrived');
+      expect(find.text("You've arrived. Marked by GPS."), findsOneWidget);
+      expect(cubit.autoArrivedJobId, isNull);
+      expect(find.text('Start Job'), findsOneWidget);
+
+      AppSnackBars.clear();
+      await tester.pumpWidget(const SizedBox());
+      await cubit.close();
+      await tester.pump(const Duration(seconds: 30));
+    });
+
+    test('I\'ve Arrived by hand still works and says it was by hand', () async {
+      final cubit = _cubit(_job('en_route'));
+      expect(await cubit.markArrived(), isTrue);
+
+      final body = _body(api.to('/arrive').single) as Map;
+      expect(body.containsKey('automatic'), isFalse);
+      expect(body['latitude'], 25.2854);
+      expect(cubit.autoArrivedJobId, isNull);
+      await cubit.close();
+    });
+  });
+
+  group('where the job was completed', () {
+    test('Complete sends where the phone is', () async {
+      final cubit = _cubit(_job('in_progress', extra: {
+        'payment_status': 'paid',
+        'customerSignatureUrl': 'https://example.invalid/sig.png',
+        'customerSignedAt': '2026-11-27T11:00:00.000Z',
+      }));
+      // Delivered in Al Khor, far from where the job began.
+      cubit.lastLatitude = 25.6839;
+      cubit.lastLongitude = 51.5058;
+
+      final ok = await cubit.completeJob(jobReference: 'JOB-1001');
+      expect(ok, isTrue);
+
+      final body = _body(api.to('/api/jobs/job-1/complete').single) as Map;
+      expect(body['job_reference'], 'JOB-1001');
+      expect(body['latitude'], 25.6839);
+      expect(body['longitude'], 51.5058);
+      await cubit.close();
+    });
+
+    test('with no position known the job still completes', () async {
+      final cubit = _cubit(_job('in_progress', extra: {
+        'payment_status': 'paid',
+        'customerSignatureUrl': 'https://example.invalid/sig.png',
+        'customerSignedAt': '2026-11-27T11:00:00.000Z',
+      }));
+      cubit.lastLatitude = null;
+      cubit.lastLongitude = null;
+
+      expect(await cubit.completeJob(jobReference: 'JOB-1001'), isTrue);
+      final body = _body(api.to('/complete').single) as Map;
+      expect(body.containsKey('latitude'), isFalse);
+      expect(body.containsKey('longitude'), isFalse);
+      await cubit.close();
+    });
+  });
+}

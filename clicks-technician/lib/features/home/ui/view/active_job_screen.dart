@@ -112,6 +112,15 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  /// The app marked the arrival because the phone reached the customer's
+  /// place: say so once, so the new stage is not a surprise.
+  void _sayIfArrivedByGps() {
+    if (cubit.autoArrivedJobId == null) return;
+    if (cubit.autoArrivedJobId != _pinnedJobId) return;
+    cubit.autoArrivedJobId = null;
+    AppSnackBars.successSnackBar("You've arrived. Marked by GPS.");
+  }
+
   @override
   void initState() {
     super.initState();
@@ -178,6 +187,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
         if (state is HomeLoaded) {
           _closeIfJobGone();
           _resizeForStatus();
+          _sayIfArrivedByGps();
         }
       },
       builder: (context, _) {
@@ -1082,7 +1092,25 @@ class _Actions extends StatelessWidget {
       case 'accepted':
         return AppButton(
           isLoading: cubit.isLoadingAction,
-          onPressed: cubit.isLoadingAction ? null : cubit.startEnRoute,
+          onPressed: cubit.isLoadingAction
+              ? null
+              : () async {
+                  // One tap: the job is en route and the drive begins. The
+                  // place is only known to the phone's maps from here on.
+                  final ok = await cubit.startEnRoute();
+                  if (!ok || cubit.jobStatus != 'en_route') return;
+                  final coords = cubit.jobLatLng();
+                  final opened = await startNavigationToJob(
+                    cubit.jobLocation,
+                    lat: coords?.lat,
+                    lng: coords?.lng,
+                  );
+                  if (!opened) {
+                    AppSnackBars.errorSnackBar(
+                      'Could not open navigation. Use Navigate under Location.',
+                    );
+                  }
+                },
           label: 'Start En Route',
           margin: 0,
           width: double.infinity,

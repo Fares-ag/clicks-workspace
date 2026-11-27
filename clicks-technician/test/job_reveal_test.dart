@@ -8,6 +8,7 @@
 import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/job_eta.dart';
+import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/active_job_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_modal.dart';
@@ -96,12 +97,17 @@ void main() {
     // Twelve minutes of driving, as the directions service would say.
     JobEta.debugSeconds = (_, __) async => 700;
     LiveJobMap.debugPlaceholder = (_) => const ColoredBox(color: Colors.grey);
+    // Start En Route opens navigation; no other app is opened in a test.
+    debugMapsOpened.clear();
+    debugMapsLauncher = (_) async => true;
   });
 
   tearDown(() {
     AppSnackBars.clear();
     JobEta.resetForTests();
     LiveJobMap.debugPlaceholder = null;
+    debugMapsLauncher = null;
+    debugMapsOpened.clear();
   });
 
   group('the rule', () {

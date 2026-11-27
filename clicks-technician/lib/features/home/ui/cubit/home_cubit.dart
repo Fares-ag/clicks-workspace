@@ -1214,10 +1214,10 @@ class HomeCubit extends Cubit<HomeState> {
   /// REST-first lifecycle. Do **not** also emit startEnRoute/markArrived/startJob:
   /// REST already advances status + notifies the customer; a follow-up socket emit
   /// fails the server's status gate and surfaces a false error toast.
-  Future<void> startEnRoute() async {
+  Future<bool> startEnRoute() async {
     final id = jobId;
-    if (id == null) return;
-    await _runJobAction(
+    if (id == null) return false;
+    return _runJobAction(
       () => DioHelper.patchData(
         url: EndPoints.updateJobStatus(id),
         data: {'job_status': 'en_route'},
@@ -1230,17 +1230,105 @@ class HomeCubit extends Cubit<HomeState> {
     );
   }
 
-  Future<void> markArrived() async {
+  /// Marks arrival. [automatic] is true when the app did it because the
+  /// phone reached the customer's place (see [_checkArrival]).
+  Future<bool> markArrived({bool automatic = false}) async {
     final id = jobId;
-    if (id == null) return;
-    await _runJobAction(
-      () => DioHelper.postData(url: EndPoints.markArrived(id), data: {}),
+    if (id == null) return false;
+    final lat = lastLatitude;
+    final lng = lastLongitude;
+    final ok = await _runJobAction(
+      () => DioHelper.postData(
+        url: EndPoints.markArrived(id),
+        data: {
+          if (lat != null) 'latitude': lat,
+          if (lng != null) 'longitude': lng,
+          if (automatic) 'automatic': true,
+        },
+      ),
       optimisticStatus: 'arrived',
       onSuccess: () {
         activeJob!['job_status'] = 'arrived';
         activeJob!['status'] = 'arrived';
+        // Set before the screens are told, so the job screen can say it.
+        if (automatic) autoArrivedJobId = id;
       },
     );
+    return ok;
+  }
+
+  // ---- Arrival by GPS ------------------------------------------------------
+
+  /// Within this many metres of the customer's pin counts as there.
+  static const double autoArriveMeters = 100;
+
+  /// A fix must be at least this sure of itself to mark an arrival.
+  static const double autoArriveMaxAccuracyMeters = 60;
+
+  /// Standing or walking pace: the technician has stopped, not driven past.
+  static const double autoArriveMaxSpeed = 2.5;
+
+  /// Or they have simply stayed near for this long.
+  static const Duration autoArriveStay = Duration(seconds: 15);
+
+  /// The job the app marked as arrived by GPS; the job screen says so once
+  /// and clears it.
+  String? autoArrivedJobId;
+
+  String? _nearJobId;
+  DateTime? _nearSince;
+  bool _autoArriving = false;
+
+  /// While en route, marks the arrival once the phone is at the customer's
+  /// place and has stopped there (owner, 27 Nov 2026). "I've Arrived" stays
+  /// for when the pin is off or GPS is poor. A job the technician added
+  /// themselves has no pin worth trusting and is left to the button.
+  void _checkArrival(Position position, {DateTime? now}) {
+    final id = jobId;
+    if (id == null || jobStatus != 'en_route' || isOwnCreatedJob) {
+      _nearJobId = null;
+      _nearSince = null;
+      return;
+    }
+    if (_autoArriving || isLoadingAction) return;
+    final dest = jobLatLng();
+    if (dest == null) return;
+    if (position.accuracy > autoArriveMaxAccuracyMeters) return;
+    final meters = Geolocator.distanceBetween(
+      position.latitude,
+      position.longitude,
+      dest.lat,
+      dest.lng,
+    );
+    if (meters > autoArriveMeters) {
+      _nearJobId = null;
+      _nearSince = null;
+      return;
+    }
+    final at = now ?? DateTime.now();
+    if (_nearJobId != id) {
+      _nearJobId = id;
+      _nearSince = at;
+    }
+    final stopped = position.speed >= 0 && position.speed <= autoArriveMaxSpeed;
+    final stayed = at.difference(_nearSince ?? at) >= autoArriveStay;
+    // The first fix inside the circle is not enough on its own: a road can
+    // pass within 100 m of the pin.
+    final settled = stayed || (stopped && at != _nearSince);
+    if (!settled) return;
+    _autoArriving = true;
+    markArrived(automatic: true).whenComplete(() {
+      _autoArriving = false;
+      _nearJobId = null;
+      _nearSince = null;
+    });
+  }
+
+  @visibleForTesting
+  void debugPosition(Position position, {DateTime? now}) {
+    lastLatitude = position.latitude;
+    lastLongitude = position.longitude;
+    _checkArrival(position, now: now);
   }
 
   Future<void> startJob() async {
@@ -1705,6 +1793,10 @@ class HomeCubit extends Cubit<HomeState> {
           'completion_notes': notes,
           'job_reference': reference,
           if (photoLabels.isNotEmpty) 'completion_photos': photoLabels,
+          // Where the job was finished: it may be far from where it began
+          // (taken to a garage, delivered elsewhere). The server keeps both.
+          if (lastLatitude != null) 'latitude': lastLatitude,
+          if (lastLongitude != null) 'longitude': lastLongitude,
         },
       ),
       optimisticStatus: 'completed',
@@ -2153,6 +2245,7 @@ class HomeCubit extends Cubit<HomeState> {
     }
 
     _lastFixAt = position.timestamp;
+    _checkArrival(position);
 
     if (_shouldDispatchNewPosition(position.latitude, position.longitude)) {
       _dispatchLocation(
