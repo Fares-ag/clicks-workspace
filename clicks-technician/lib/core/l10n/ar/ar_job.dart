@@ -29,7 +29,6 @@ const Map<String, String> arJob = {
   'Failed to load session': 'تعذّر تحميل بياناتك',
   'Failed to load session. Pull to retry.':
       'تعذّر تحميل بياناتك. اسحب للأسفل للمحاولة من جديد.',
-  'Retry': 'إعادة المحاولة',
   'Something went wrong': 'حدث خطأ ما',
   'Action failed, please try again': 'تعذّر تنفيذ الإجراء، حاول من جديد',
 
@@ -89,14 +88,11 @@ const Map<String, String> arJob = {
   'Could not accept this job': 'تعذّر قبول هذه المهمة',
   'Could not accept job from notification': 'تعذّر قبول المهمة من الإشعار',
   'Job accepted — find it under Activity': 'قُبلت المهمة — تجدها في «النشاط»',
-  'Test alert only — assign a real job from admin to test Accept.':
-      'تنبيه تجريبي فقط — أسند مهمة حقيقية من لوحة الإدارة لتجربة القبول.',
 
   // The way back to a job, on Home.
   'Job in progress': 'مهمة قيد التنفيذ',
   '1 more job under Activity': 'مهمة أخرى في «النشاط»',
   '{count} more jobs under Activity': '{count} مهام أخرى في «النشاط»',
-  'Continue': 'متابعة',
 
   // A job that left the technician's list.
   'The office gave this job to another technician.':
@@ -146,10 +142,8 @@ const Map<String, String> arJob = {
   'Name: {name}': 'الاسم: {name}',
   'Phone: {phone}': 'الهاتف: {phone}',
   'Issue: {issue}': 'المشكلة: {issue}',
-  'Name': 'الاسم',
   'Phone': 'الهاتف',
   'Editable after you arrive': 'يمكن التعديل بعد وصولك',
-  'Save': 'حفظ',
   'Could not save. Check your connection and try again.':
       'تعذّر الحفظ. تحقق من الاتصال وحاول من جديد.',
   'Customer must sign again after job edits':
@@ -165,7 +159,6 @@ const Map<String, String> arJob = {
   'Plate No. {plate}': 'لوحة رقم {plate}',
   '{vehicle} (Plate No. {plate})': '{vehicle} (لوحة رقم {plate})',
   'Location': 'الموقع',
-  'Location not provided': 'الموقع غير محدّد',
   'Navigate': 'الملاحة',
   'Could not open maps': 'تعذّر فتح الخرائط',
 
@@ -181,7 +174,6 @@ const Map<String, String> arJob = {
       'مفتاح الخرائط غير موجود — أعد بناء التطبيق مع GOOGLE_MAPS_API_KEY',
 
   // The price.
-  'Price': 'السعر',
   'Adjust before collecting payment': 'عدّل السعر قبل تحصيل الدفع',
   'Not saved yet. Tap Save.': 'لم يُحفظ بعد. اضغط «حفظ».',
   'Enter the price in digits, for example 150 or 150.50':
@@ -196,7 +188,6 @@ const Map<String, String> arJob = {
   'Request hold': 'طلب تعليق',
   'Request hold again': 'طلب تعليق من جديد',
   'Why should this job be put on hold?': 'لماذا يجب تعليق هذه المهمة؟',
-  'Cancel': 'إلغاء',
   'Submit': 'إرسال',
   'Hold request sent to dispatch': 'أُرسل طلب التعليق إلى غرفة العمليات',
   'Could not submit hold request': 'تعذّر إرسال طلب التعليق',
@@ -215,11 +206,9 @@ const Map<String, String> arJob = {
 
   // ── Payment ────────────────────────────────────────────────────────────
   'Collect your Payment': 'حصّل المبلغ',
-  'Amount': 'المبلغ',
   'Cash': 'نقدًا',
   'Card': 'بطاقة',
   'Wallet': 'محفظة',
-  'Fawran': 'فورا',
   'Re-check card payment': 'إعادة التحقق من الدفع بالبطاقة',
   'Customer paid by card in the app': 'دفع العميل بالبطاقة من التطبيق',
   'Cancel card payment, take cash': 'إلغاء الدفع بالبطاقة والتحصيل نقدًا',
@@ -232,7 +221,6 @@ const Map<String, String> arJob = {
       'يُلغى أولًا دفع العميل بالبطاقة.',
   'After you confirm, the price and the payment method cannot be changed.':
       'بعد التأكيد لا يمكن تغيير السعر ولا طريقة الدفع.',
-  'Back': 'رجوع',
   'Confirm': 'تأكيد',
   'Confirm {amount}': 'تأكيد {amount}',
   'Card payment not received yet': 'لم يصل الدفع بالبطاقة بعد',
@@ -240,11 +228,6 @@ const Map<String, String> arJob = {
   'This job was already paid by {method}. Do not collect it again.':
       'هذه المهمة مدفوعة من قبل، وطريقة الدفع: {method}. لا تحصّل المبلغ مرة أخرى.',
   // The method on record, as `PaymentReply.label` names it.
-  'cash': 'نقدًا',
-  'card': 'بطاقة',
-  'wallet': 'محفظة',
-  'membership': 'اشتراك',
-  'another method': 'طريقة أخرى',
 
   // ── Complete and signature ─────────────────────────────────────────────
   'Before you can complete': 'قبل الإنهاء',
@@ -253,9 +236,6 @@ const Map<String, String> arJob = {
   'Enter the Job ID': 'أدخل رقم المهمة',
   'Job ID is required': 'رقم المهمة مطلوب',
   'Enter the Job ID before completing': 'أدخل رقم المهمة قبل الإنهاء',
-  'Enter the Job ID before completing.': 'أدخل رقم المهمة قبل الإنهاء.',
-  'Job ID is too long (max 64 characters).':
-      'رقم المهمة طويل جدًا (64 حرفًا على الأكثر).',
   'Notes': 'ملاحظات',
   'Add notes…': 'أضف ملاحظات…',
   'Job details changed — customer must sign again.':
@@ -265,16 +245,12 @@ const Map<String, String> arJob = {
   'Save Progress': 'حفظ التقدّم',
   'Progress saved': 'تم حفظ التقدّم',
   'Could not complete the job. Try again.': 'تعذّر إنهاء المهمة. حاول من جديد.',
-  'Job not found. Go back and reopen it from Activity.':
-      'المهمة غير موجودة. ارجع وافتحها من «النشاط».',
   'Please wait — another action is still in progress.':
       'انتظر قليلًا — هناك إجراء آخر لم ينتهِ بعد.',
   'Job completed successfully': 'اكتملت المهمة بنجاح',
-  'Done': 'تم',
   'Customer signature': 'توقيع العميل',
   'Ask the customer to sign below before completing the job.':
       'اطلب من العميل التوقيع أدناه قبل إنهاء المهمة.',
-  'Clear': 'مسح',
   'Save signature': 'حفظ التوقيع',
   'Please provide a signature': 'يُرجى التوقيع أولًا',
   'Failed to save signature': 'تعذّر حفظ التوقيع',

@@ -91,10 +91,27 @@ void mockPluginChannels() {
 
 /// The app's own font, Roboto (the phone's system font, used where the app
 /// names no font) and the Material icons. Without them every letter is a box.
-Future<void> loadFonts() async {
+Future<void> loadFonts({bool arabic = false}) async {
+  // Poppins has no Arabic letters. On a phone the system's Arabic font fills
+  // in; a test has no such fallback and drew every Arabic word as a row of
+  // boxes. For Arabic pictures a Windows font that has both scripts stands
+  // in for Poppins, so the words can be read. Letter shapes on a phone will
+  // differ a little; layout and wording are what these pictures show.
+  const windowsFonts = r'C:\Windows\Fonts';
+  final standIn = arabic &&
+      File('$windowsFonts\\segoeui.ttf').existsSync() &&
+      File('$windowsFonts\\segoeuib.ttf').existsSync();
   final poppins = FontLoader('Poppins');
-  for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-    poppins.addFont(rootBundle.load('assets/fonts/Poppins-$weight.ttf'));
+  if (standIn) {
+    Future<ByteData> windows(String name) async => ByteData.sublistView(
+        File('$windowsFonts\\$name').readAsBytesSync());
+    poppins
+      ..addFont(windows('segoeui.ttf'))
+      ..addFont(windows('segoeuib.ttf'));
+  } else {
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      poppins.addFont(rootBundle.load('assets/fonts/Poppins-$weight.ttf'));
+    }
   }
   await poppins.load();
 

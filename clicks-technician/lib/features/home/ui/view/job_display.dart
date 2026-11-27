@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
+import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -39,10 +40,11 @@ class JobDisplay {
     'Location not provided',
   };
 
-  /// [value] as shown: a stand-in is written in the app's language, and
-  /// anything that came from the job is left as it is.
+  /// [value] as shown: a stand-in is written in the app's language, and so
+  /// is the name of a job type the app knows ("Flat Tire"); anything else
+  /// that came from the job (a name, a typed issue) is left as it is.
   static String shown(String value) =>
-      _standIns.contains(value) ? t(value) : value;
+      _standIns.contains(value) ? t(value) : jobTypeLabel(value);
 
   static final _latLng = RegExp(
     r'^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$',
@@ -95,9 +97,11 @@ class JobDisplay {
 
     final issue = (job['issue'] ?? '').toString();
     final type = (job['jobType'] ?? '').toString();
-    if (issue.isNotEmpty && type.isNotEmpty) return '$type · $issue';
-    if (issue.isNotEmpty) return issue;
-    if (type.isNotEmpty) return type;
+    if (issue.isNotEmpty && type.isNotEmpty) {
+      return '${jobTypeLabel(type)} · ${shown(issue)}';
+    }
+    if (issue.isNotEmpty) return shown(issue);
+    if (type.isNotEmpty) return jobTypeLabel(type);
     return t('Vehicle details unavailable');
   }
 

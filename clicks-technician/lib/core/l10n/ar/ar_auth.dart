@@ -23,11 +23,9 @@ const Map<String, String> arAuth = {
   'Could not sign in. Try again.': 'تعذّر تسجيل الدخول. حاول مرة أخرى.',
 
   // ---- Shared by sign-up and password reset ----
-  'Back': 'رجوع',
   'Next': 'التالي',
   'Submit': 'إرسال',
   'Confirm': 'تأكيد',
-  'Cancel': 'إلغاء',
   'Enter OTP': 'أدخل رمز التحقق',
   'Your OTP code was sent to:': 'أرسلنا رمز التحقق إلى:',
   'A new code was sent': 'تم إرسال رمز جديد',
@@ -126,7 +124,6 @@ const Map<String, String> arAuth = {
   'Email': 'البريد الإلكتروني',
   'Status': 'الحالة',
   // The same word is a job's status elsewhere, so it has one Arabic.
-  'Pending': 'قيد الانتظار',
   'Approved': 'مقبول',
   'Rejected': 'مرفوض',
   'Reason': 'السبب',
@@ -147,7 +144,6 @@ const Map<String, String> arAuth = {
   'Activity': 'النشاط',
   'Earnings': 'الأرباح',
   'Settings': 'الإعدادات',
-  'OK': 'موافق',
 
   // ---- Settings ----
   'Edit profile': 'تعديل الملف الشخصي',
@@ -171,7 +167,6 @@ const Map<String, String> arAuth = {
   'Failed to delete account': 'تعذّر حذف الحساب',
   'Failed to load profile': 'تعذّر تحميل الملف الشخصي',
   'Failed to load vehicle': 'تعذّر تحميل بيانات المركبة',
-  'Retry': 'إعادة المحاولة',
 
   // ---- Settings: language ----
   'Changing the language takes you back to Home.':
@@ -184,7 +179,6 @@ const Map<String, String> arAuth = {
   'Phone': 'الهاتف',
   'To change your phone number, contact the office.':
       'لتغيير رقم هاتفك، تواصل مع المكتب.',
-  'Save': 'حفظ',
   'Saving…': 'جارٍ الحفظ…',
   'Profile updated': 'تم تحديث الملف الشخصي',
   'Failed to update profile': 'تعذّر تحديث الملف الشخصي',
@@ -192,7 +186,6 @@ const Map<String, String> arAuth = {
   // ---- Settings: vehicle ----
   'Vehicle Details': 'بيانات المركبة',
   'No vehicle assigned': 'لا توجد مركبة مخصّصة لك',
-  'Name': 'الاسم',
   'Year': 'سنة الصنع',
   'Plate number': 'رقم اللوحة',
   'Color': 'اللون',
@@ -217,7 +210,6 @@ const Map<String, String> arAuth = {
   "Return here after changing the setting — we'll continue automatically.":
       'ارجع إلى هنا بعد تغيير الإعداد وسنكمل تلقائيًا.',
   'Not now': 'ليس الآن',
-  'Continue': 'متابعة',
   'Open settings': 'فتح الإعدادات',
   'Allow unrestricted': 'السماح بلا قيود',
   'Allow notifications': 'السماح بالإشعارات',

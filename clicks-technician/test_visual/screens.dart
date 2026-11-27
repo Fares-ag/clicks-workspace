@@ -5,6 +5,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
 import 'dart:io';
 
+import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_context.dart';
@@ -336,14 +337,15 @@ final List<ShotScreen> screens = [
     await s.tap(find
         .descendant(
           of: find.byType(IncomingJobTopBanner),
-          matching: find.text(Sample.jobType),
+          // The banner writes a known job type in the app's language.
+          matching: find.text(jobTypeLabel(Sample.jobType)),
         )
         .first);
   }),
   ShotScreen('waiting-jobs', (s) async {
     final job = _job('assigned');
     await s.openShell(s.home(job: job, queue: [job, _secondJob]));
-    await s.tap(find.textContaining('View all').first);
+    await s.tap(find.text(t('+1 more job waiting · View all')).first);
   }),
   ShotScreen('home-job-in-progress', (s) {
     final job = _job('en_route');
@@ -411,7 +413,7 @@ final List<ShotScreen> screens = [
   ShotScreen('job-details', (s) async {
     final job = _job('in_progress');
     await s.openJob(s.home(job: job, queue: [job]));
-    await s.tester.drag(find.text('Collect Payment').first, const Offset(0, -500));
+    await s.tester.drag(find.text(t('Collect Payment')).first, const Offset(0, -500));
     await s.settle(s.tester);
   }),
   ShotScreen('collect-payment', (s) async {
@@ -506,7 +508,7 @@ final List<ShotScreen> screens = [
   ShotScreen('settings', _openSettings),
   ShotScreen('settings-end', (s) async {
     await _openSettings(s);
-    await s.tester.drag(find.text('General').first, const Offset(0, -1200));
+    await s.tester.drag(find.text(t('General')).first, const Offset(0, -1200));
     await s.settle(s.tester);
   }),
   ShotScreen('edit-profile', (s) async {

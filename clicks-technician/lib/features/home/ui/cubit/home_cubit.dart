@@ -194,7 +194,7 @@ class HomeCubit extends Cubit<HomeState> {
     if (failedMsg != null && failedMsg.isNotEmpty) {
       await CacheHelper.remove(kAcceptNotifFailedKey);
       if (isClosed) return;
-      emit(HomeActionError(failedMsg));
+      emit(HomeActionError(t(failedMsg)));
       _emitLoaded();
     }
 

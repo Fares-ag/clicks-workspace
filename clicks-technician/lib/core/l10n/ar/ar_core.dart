@@ -74,7 +74,7 @@ const Map<String, String> arCore = {
   'Tire Change (legacy)': 'تغيير الإطار (قديم)',
 
   // How a job was paid, inside a sentence (`PaymentReply.label`).
-  'Fawran': 'فوراً',
+  'Fawran': 'فورا',
   'cash': 'نقداً',
   'card': 'بطاقة',
   'wallet': 'محفظة',
@@ -125,7 +125,7 @@ const Map<String, String> arCore = {
       'أكمل مهامك الجارية أو اقبل المهام المنتظرة قبل أن تصبح غير متصل.',
   'This job cannot be put on hold from "{status}".':
       'لا يمكن تعليق هذه المهمة وهي «{status}».',
-  'Enter the Job ID before completing.': 'أدخل رقم المهمة قبل الإكمال.',
+  'Enter the Job ID before completing.': 'أدخل رقم المهمة قبل الإنهاء.',
   'Job ID is too long (max 64 characters).':
       'رقم المهمة طويل جداً (64 حرفاً كحد أقصى).',
   'This job is no longer available. Pull to refresh or reopen the job from Activity.':
@@ -144,7 +144,7 @@ const Map<String, String> arCore = {
   'Action failed. Check your connection and try again.':
       'لم يتم الإجراء. تحقق من الاتصال وحاول مرة أخرى.',
   'Job not found. Go back and reopen it from Activity.':
-      'المهمة غير موجودة. ارجع وافتحها من النشاط.',
+      'المهمة غير موجودة. ارجع وافتحها من «النشاط».',
   'Job status is unknown. Go back and tap Start Job first.':
       'حالة المهمة غير معروفة. ارجع واضغط «بدء المهمة» أولاً.',
   'Job must be In progress before completing (currently {status}). Go back and tap Start Job.':

@@ -4,6 +4,7 @@ import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:flutter/material.dart';
@@ -213,7 +214,7 @@ class _PendingJobRow extends StatelessWidget {
             (live is Map ? live['name'] : null) ??
             t('Customer'))
         .toString();
-    final issue = (job['issue'] ?? '').toString();
+    final issue = JobDisplay.shown((job['issue'] ?? '').toString());
 
     return SanadCard(
       padding: EdgeInsets.all(14.w),

@@ -124,7 +124,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     mockPluginChannels();
     GeolocatorPlatform.instance = geo;
-    await loadFonts();
+    await loadFonts(arabic: arabic);
     await CacheHelper.init();
     EasyLocalization.logger.enableBuildModes = [];
     await EasyLocalization.ensureInitialized();
