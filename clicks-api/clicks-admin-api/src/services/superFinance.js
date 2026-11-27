@@ -190,9 +190,11 @@ async function financials(country, month) {
   const { start, end } = monthBounds(country, month);
   const prev = monthBounds(country, shiftMonth(month, -1));
   const now = new Date();
-  const [jobs, before, settled, overheads, cash, unpaid, hours] = await Promise.all([
+  const lastYear = monthBounds(country, shiftMonth(month, -12));
+  const [jobs, before, yearAgo, settled, overheads, cash, unpaid, hours] = await Promise.all([
     jobMoney(start, end),
     jobMoney(prev.start, prev.end),
+    jobMoney(lastYear.start, lastYear.end),
     settlementsIn(start, end),
     // Rent, salaries and the like, written by head office for this month.
     require("./superPeople").costTotal(month),
@@ -239,6 +241,30 @@ async function financials(country, month) {
     field_costs: m(settled.running_costs),
     overheads: m(overheads),
     profit: m(profit),
+    // The same month last year, at that month's own dollar rate.
+    year_ago: {
+      month: shiftMonth(month, -12),
+      jobs: yearAgo.jobs,
+      revenue: money(yearAgo.revenue, countryInMonth(country, shiftMonth(month, -12))),
+      revenue_change: yearAgo.revenue ? change(jobs.revenue, yearAgo.revenue) : null,
+      jobs_change: yearAgo.jobs ? change(jobs.jobs, yearAgo.jobs) : null,
+    },
+    // What the country owes head office for the month, when a fee is set.
+    head_office_fee:
+      country.headOfficeFeePercent != null
+        ? { percent: country.headOfficeFeePercent, due: m((jobs.revenue * country.headOfficeFeePercent) / 100) }
+        : null,
+    // Prices include the tax: this is the part of revenue that is tax.
+    tax:
+      country.tax?.ratePercent != null && country.tax.ratePercent > 0
+        ? {
+            name: country.tax.name || "VAT",
+            percent: country.tax.ratePercent,
+            registration_number: country.tax.registrationNumber || "",
+            within_revenue: m(jobs.revenue - jobs.revenue / (1 + country.tax.ratePercent / 100)),
+            revenue_before_tax: m(jobs.revenue / (1 + country.tax.ratePercent / 100)),
+          }
+        : null,
     previous: {
       month: shiftMonth(month, -1),
       jobs: before.jobs,
@@ -611,6 +637,71 @@ async function boardPack(query = {}) {
       ]),
     ],
   };
+  // The budget, running costs, prices and marketing, as their pages show them.
+  const extras = require("./superExtras");
+  const span = { from: `${month}-01`, to: monthEnd(month), countries: query.countries };
+  const [prices, marketing, costs] = await Promise.all([
+    extras.pricesAnswer(span),
+    extras.marketingAnswer(span),
+    require("./superPeople").costs({ month, countries: query.countries }),
+  ]);
+  const b = finance.budget;
+  sheets.Budget = [
+    ["Group budget, US dollars", month],
+    [],
+    ["", "Budget", "Actual", "Reached %", "Heading for", "Heading for %"],
+    ...[
+      ["Revenue", b?.revenue],
+      ["Profit after running costs", b?.profit],
+      ["Completed jobs", b?.jobs],
+    ].map(([label, line]) =>
+      line ? [label, line.target, line.actual, line.reached, line.forecast, line.forecast_reached] : [label, "No budget set"]
+    ),
+    [],
+    ["Country", "Head-office fee %", "Fee due", "Fee due, USD", "Tax", "Tax %", "Tax inside revenue", "Tax inside revenue, USD", "Revenue, same month last year", "Change %"],
+    ...finance.countries.map((c) => [
+      c.name,
+      c.head_office_fee ? c.head_office_fee.percent : "",
+      c.head_office_fee ? c.head_office_fee.due.amount : "",
+      c.head_office_fee ? usd(c.head_office_fee.due.usd) : "",
+      c.tax ? c.tax.name : "",
+      c.tax ? c.tax.percent : "",
+      c.tax ? c.tax.within_revenue.amount : "",
+      c.tax ? usd(c.tax.within_revenue.usd) : "",
+      c.year_ago.revenue.amount,
+      c.year_ago.revenue_change == null ? "" : c.year_ago.revenue_change,
+    ]),
+  ];
+  sheets["Running costs"] = [
+    ["Running costs written by head office", month],
+    [],
+    ["Country", "What for", "Amount", "Currency", "USD", "Note", "Added by"],
+    ...costs.countries.flatMap((c) => c.rows.map((r) => [c.name, r.category, r.amount.amount, r.amount.currency, usd(r.amount.usd), r.note, r.added_by])),
+  ];
+  sheets.Prices = [
+    ["What customers paid per service, on average", month],
+    [],
+    ["Service", "Jobs", ...prices.countries.flatMap((c) => [`${c.name}, ${c.currency}`, `${c.name}, USD`, `${c.name}, jobs`]), "Gap between countries, USD"],
+    ...prices.services.map((s) => [
+      s.service,
+      s.jobs,
+      ...prices.countries.flatMap((c) => {
+        const cell = s.cells[c.code];
+        return cell ? [cell.average.amount, usd(cell.average.usd), cell.jobs] : ["", "", ""];
+      }),
+      s.spread_usd == null ? "" : s.spread_usd,
+    ]),
+  ];
+  sheets.Marketing = [
+    ["Marketing: leads, jobs won and revenue per source", month],
+    [],
+    ["Country", "Source", "Leads", "Became jobs", "Became jobs %", "Lost", "Revenue", "Currency", "Revenue, USD"],
+    ...marketing.countries.flatMap((c) => [
+      ...c.sources.map((s) => [c.name, s.source, s.leads, s.converted, s.conversion, s.lost, s.revenue.amount, s.revenue.currency, usd(s.revenue.usd)]),
+      [c.name, "All sources", c.leads, c.converted, c.conversion, "", c.revenue.amount, c.revenue.currency, usd(c.revenue.usd)],
+      [c.name, "Marketing cost", "", "", "", "", c.spend.amount, c.spend.currency, usd(c.spend.usd)],
+    ]),
+  ];
   return { month, sheets };
 }
 

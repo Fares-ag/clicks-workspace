@@ -45,6 +45,13 @@ function serialize(country) {
     supportPhone: country.supportPhone || "",
     // Dollars: the rate head office set, and the one in force (a peg when none is set).
     usdRate: country.usdRate ?? null,
+    priceLimits: (country.priceLimits || []).map((l) => ({ service: l.service, min: l.min ?? null, max: l.max ?? null })),
+    headOfficeFeePercent: country.headOfficeFeePercent ?? null,
+    tax: {
+      name: country.tax?.name || "VAT",
+      ratePercent: country.tax?.ratePercent ?? null,
+      registrationNumber: country.tax?.registrationNumber || "",
+    },
     usdRateInForce: usdRateOf(country),
     // Earlier rates, newest first; "0000-00" means "before the first change".
     usdRateHistory: (country.usdRateHistory || [])
@@ -157,6 +164,36 @@ function readFields(body, { code }) {
       return { error: "targets must be { monthlyRevenue, monthlyJobs, assignMinutes, arriveMinutes }, zero or more" };
     }
     out.targets = { monthlyRevenue, monthlyJobs, assignMinutes, arriveMinutes };
+  }
+  if (body.priceLimits !== undefined) {
+    if (!Array.isArray(body.priceLimits) || body.priceLimits.length > 60) return { error: "priceLimits must be a list" };
+    const limits = [];
+    for (const row of body.priceLimits) {
+      const service = String(row?.service || "").trim().slice(0, 80);
+      const read = (v) => (v === null || v === "" || v === undefined ? null : Number(v));
+      const min = read(row?.min);
+      const max = read(row?.max);
+      if (!service) return { error: "Each price limit names its service" };
+      if ([min, max].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) return { error: "A price limit must be a number, zero or more" };
+      if (min !== null && max !== null && min > max) return { error: `${service}: the lowest price is above the highest` };
+      if (min === null && max === null) continue;
+      limits.push({ service, min, max });
+    }
+    out.priceLimits = limits;
+  }
+  if (body.headOfficeFeePercent !== undefined) {
+    const fee = body.headOfficeFeePercent === null || body.headOfficeFeePercent === "" ? null : Number(body.headOfficeFeePercent);
+    if (fee !== null && (!Number.isFinite(fee) || fee < 0 || fee > 100)) return { error: "The head-office fee is a percent between 0 and 100" };
+    out.headOfficeFeePercent = fee;
+  }
+  if (body.tax !== undefined) {
+    const rate = body.tax?.ratePercent === null || body.tax?.ratePercent === "" || body.tax?.ratePercent === undefined ? null : Number(body.tax.ratePercent);
+    if (rate !== null && (!Number.isFinite(rate) || rate < 0 || rate > 50)) return { error: "The tax rate is a percent between 0 and 50" };
+    out.tax = {
+      name: String(body.tax?.name || "VAT").trim().slice(0, 20) || "VAT",
+      ratePercent: rate,
+      registrationNumber: String(body.tax?.registrationNumber || "").trim().slice(0, 40),
+    };
   }
   if (body.paymentAdapter !== undefined) {
     const adapter = String(body.paymentAdapter || "").trim();

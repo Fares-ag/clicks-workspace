@@ -410,7 +410,62 @@ async function sendDigestIfDue(now = new Date(), send = sendDigest) {
   return { due: true, ...result };
 }
 
+/** The email for one or more urgent alerts. */
+function urgentMail(alerts) {
+  const lines = alerts.map((a) => `${a.country_name}: ${a.title}${a.detail ? ` (${a.detail})` : ""}`);
+  const subject = alerts.length === 1 ? `Sanad RSA, urgent: ${lines[0]}` : `Sanad RSA: ${alerts.length} urgent alerts`;
+  const text = `${lines.join("\n")}\n\nOpen head office: Alerts.`;
+  const html = `<ul>${lines.map((l) => `<li>${l.replace(/[<>&]/g, "")}</li>`).join("")}</ul><p>Open head office: Alerts.</p>`;
+  return { subject, text, html };
+}
+
+/** Sends a ready-made email. Answers `{ sent }` or `{ error }`; never throws. */
+async function sendMail(to, mail) {
+  try {
+    if (!to?.length) return { error: "Nobody to send it to" };
+    if (!mailReady()) return { error: "The server has no mail account set up" };
+    const { EmailClient } = require("@azure/communication-email");
+    const client = new EmailClient(process.env.AZURE_COMMUNICATION_CONNECTION_STRING);
+    const poller = await client.beginSend({
+      senderAddress: process.env.AZURE_EMAIL_FROM,
+      content: { subject: mail.subject, plainText: mail.text, html: mail.html },
+      recipients: { to: to.map((address) => ({ address })) },
+    });
+    await poller.pollUntilDone();
+    return { sent: to.length };
+  } catch (err) {
+    return { error: String(err?.message || err).slice(0, 200) };
+  }
+}
+
+/**
+ * Emails urgent alerts that have not been emailed today, to the people who
+ * get the daily summary. Each alert is claimed in one atomic write, so with
+ * several server instances it still goes out once.
+ */
+async function sendUrgentIfNew(now = new Date(), send = sendMail) {
+  const row = await settingRow();
+  const digest = row.digest || {};
+  if (!digest.enabled || digest.urgentToo === false || !(digest.to || []).length) return { sent: 0 };
+  const today = qatarNow(now).toISOString().slice(0, 10);
+  const { alerts } = await require("./superFinance").alertsAnswer({});
+  const fresh = [];
+  for (const alert of alerts.filter((a) => a.severity === "urgent")) {
+    const key = `${today}|${alert.country}|${alert.kind}`;
+    const claimed = await HeadOfficeSetting.findOneAndUpdate(
+      { key: KEY, "digest.urgentSent": { $ne: key } },
+      { $push: { "digest.urgentSent": { $each: [key], $slice: -200 } } }
+    );
+    if (claimed) fresh.push(alert);
+  }
+  if (!fresh.length) return { sent: 0 };
+  const result = await send(digest.to, urgentMail(fresh));
+  if (result.error) await HeadOfficeSetting.updateOne({ key: KEY }, { $set: { "digest.lastError": result.error } });
+  return { sent: result.sent ? fresh.length : 0, alerts: fresh.map((a) => a.kind), error: result.error };
+}
+
 module.exports = {
+  sendUrgentIfNew,
   pricesAnswer,
   marketingAnswer,
   currentAnnouncements,

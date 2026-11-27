@@ -24,6 +24,10 @@ const HeadOfficeSettingSchema = new mongoose.Schema(
       lastSentDay: { type: String, default: null },
       lastSentAt: { type: Date, default: null },
       lastError: { type: String, default: "" },
+      /** Also email an urgent alert when it first appears (once a day per alert). */
+      urgentToo: { type: Boolean, default: true },
+      /** Urgent alerts already emailed: "2026-11-27|QA|sos_waiting". */
+      urgentSent: { type: [String], default: [] },
     },
     updated_by_name: { type: String, default: "" },
   },

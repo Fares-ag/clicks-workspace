@@ -115,6 +115,27 @@ const CountrySchema = new mongoose.Schema(
       assignMinutes: { type: Number, default: null, min: 0 },
       arriveMinutes: { type: Number, default: null, min: 0 },
     },
+    /**
+     * The lowest and highest price head office expects for a service here, in
+     * the country's own currency. Nothing is refused: a job priced outside
+     * them is listed for head office to look at.
+     */
+    priceLimits: {
+      type: [{ _id: false, service: { type: String, required: true }, min: { type: Number, default: null }, max: { type: Number, default: null } }],
+      default: undefined,
+    },
+    /** What the country owes head office each month, as a share of its revenue (percent). */
+    headOfficeFeePercent: { type: Number, default: null, min: 0, max: 100 },
+    /**
+     * Sales tax (VAT). Prices are taken to include it. Head office reports the
+     * tax inside the month's revenue; the line on receipts comes with the
+     * customer server's next release.
+     */
+    tax: {
+      name: { type: String, default: "VAT", trim: true, maxlength: 20 },
+      ratePercent: { type: Number, default: null, min: 0, max: 50 },
+      registrationNumber: { type: String, default: "", trim: true, maxlength: 40 },
+    },
     paymentAdapter: { type: String, enum: PAYMENT_ADAPTERS, default: "cash_only" },
     /** Operating zones. Customer coverage uses the published shapes only. */
     zones: { type: [CountryZoneSchema], default: undefined },

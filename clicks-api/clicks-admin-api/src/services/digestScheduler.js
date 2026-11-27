@@ -15,6 +15,13 @@ function startDigestScheduler() {
         if (out.due) console.log(out.sent ? `daily summary sent to ${out.sent}` : `daily summary not sent: ${out.error}`);
       })
       .catch((err) => console.error("daily summary check failed:", err.message));
+    // Urgent alerts go to the same people as soon as they appear.
+    require("./superExtras")
+      .sendUrgentIfNew()
+      .then((out) => {
+        if (out.sent) console.log(`urgent alerts emailed: ${out.alerts.join(", ")}`);
+      })
+      .catch((err) => console.error("urgent alert check failed:", err.message));
   };
   const handle = setInterval(tick, CHECK_EVERY_MS);
   // Never keeps the process alive on its own.

@@ -52,6 +52,28 @@ router.get("/settings", ...hq, extras.settings);
 router.put("/settings/budget", ...hq, extras.setBudget);
 router.put("/settings/digest", ...hq, extras.setDigest);
 router.post("/settings/digest/send-now", ...hq, extras.sendDigestNow);
+
+// Things to keep an eye on, and things head office can do.
+const watch = require("../controllers/superWatchController");
+router.get("/insights/care", ...hq, watch.care);
+router.get("/insights/health", ...hq, watch.health);
+router.get("/insights/oddities", ...hq, watch.oddities);
+router.get("/insights/zones", ...hq, watch.zones);
+router.get("/insights/workforce", ...hq, watch.workforce);
+router.get("/insights/dispatchers", ...hq, watch.dispatchers);
+router.get("/insights/business", ...hq, watch.business);
+router.get("/insights/win-back", ...hq, watch.winBack);
+router.post("/people/:id/active", ...hq, watch.setAccountActive);
+router.post("/costs/repeat", ...hq, watch.repeatCosts);
+router.get("/countries/:code/stale-jobs", ...hq, watch.staleCount);
+router.post("/countries/:code/stale-jobs/close", ...hq, watch.closeStaleJobs);
+router.get("/tasks", ...hq, watch.listTasks);
+router.post("/tasks", ...hq, watch.createTask);
+router.patch("/tasks/:id", ...hq, watch.updateTask);
+router.delete("/tasks/:id", ...hq, watch.removeTask);
+router.get("/notes", ...hq, watch.listNotes);
+router.post("/notes", ...hq, watch.createNote);
+router.delete("/notes/:id", ...hq, watch.removeNote);
 router.get("/insights/board-pack.xlsx", ...hq, insights.boardPack);
 router.get("/series", ...hq, ctrl.series);
 router.post("/enter-country", ...hq, ctrl.enterCountry);

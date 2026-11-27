@@ -511,7 +511,7 @@ describe("Head office analytics", () => {
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toContain(`sanad-rsa-board-pack-${thisMonth()}.xlsx`);
     const book = xlsx.read(res.body, { type: "buffer" });
-    expect(book.SheetNames).toEqual(["Summary", "Profit and loss", "Cash and unpaid", "Targets", "Operations", "Customers"]);
+    expect(book.SheetNames).toEqual(["Summary", "Profit and loss", "Cash and unpaid", "Targets", "Operations", "Customers", "Budget", "Running costs", "Prices", "Marketing"]);
     const rows = xlsx.utils.sheet_to_json(book.Sheets["Profit and loss"], { header: 1 });
     expect(rows[0].slice(0, 6)).toEqual(["Country", "Currency", "USD rate", "Jobs", "Revenue", "Revenue USD"]);
     const egypt = rows.find((r) => r[0] === "Egypt");

@@ -18,6 +18,8 @@ module.exports = {
   CountryCost: require("./CountryCost"),
   HeadOfficeSetting: require("./HeadOfficeSetting"),
   Announcement: require("./Announcement"),
+  HeadOfficeTask: require("./HeadOfficeTask"),
+  ChartNote: require("./ChartNote"),
   CoverageMiss: require("./CoverageMiss"),
   Customer: require("./Customer"),
   CustomerOnboarding: require("./CustomerOnboarding"),
