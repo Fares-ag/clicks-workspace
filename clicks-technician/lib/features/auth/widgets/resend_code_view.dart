@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -76,7 +77,9 @@ class _ResendCodeViewState extends State<ResendCodeView> {
         children: [
           Text(
             _left > 0
-                ? "$_left ${_left == 1 ? 'second' : 'seconds'} remaining.."
+                ? (_left == 1
+                    ? t('{count} second remaining..', {'count': _left})
+                    : t('{count} seconds remaining..', {'count': _left}))
                 : "",
             style: note,
           ),
@@ -85,14 +88,14 @@ class _ResendCodeViewState extends State<ResendCodeView> {
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text("Didn't receive a code? ", style: note),
+              Text(t("Didn't receive a code? "), style: note),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: canResend ? _resend : null,
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8.h),
                   child: Text(
-                    _sending ? "Sending.." : "Send Again.",
+                    _sending ? t("Sending..") : t("Send Again."),
                     style: TextStyles.font14Regular.copyWith(
                       fontWeight: FontWeight.w700,
                       decoration: TextDecoration.underline,

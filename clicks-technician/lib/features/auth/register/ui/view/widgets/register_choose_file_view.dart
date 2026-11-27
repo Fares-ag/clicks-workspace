@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/register/logic/services/document_photo.dart';
 import 'package:flutter/material.dart';
@@ -203,7 +204,7 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
                 ),
                 SizedBox(height: 15.h),
                 Text(
-                  'Upload File',
+                  t('Upload File'),
                   style: TextStyles.font14Medium.copyWith(
                     color: SanadColors.ink,
                     fontWeight: FontWeight.w700,
@@ -211,7 +212,7 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
                 ),
                 SizedBox(height: 7.h),
                 Text(
-                  'Take a photo or browse file',
+                  t('Take a photo or browse file'),
                   style: TextStyles.font12RegularBlack.copyWith(
                     color: SanadColors.muted,
                   ),
@@ -234,7 +235,7 @@ class _RegisterChooseFileViewState extends State<RegisterChooseFileView> {
                       ),
                     ),
                     child: Text(
-                      'Take Photo',
+                      t('Take Photo'),
                       style: TextStyles.font12SemiBoldMainColor.copyWith(
                         color: SanadColors.red,
                       ),

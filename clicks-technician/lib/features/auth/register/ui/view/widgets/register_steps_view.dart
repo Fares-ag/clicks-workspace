@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +23,7 @@ class RegisterStepsView extends StatelessWidget {
           backgroundColor: Colors.white.withValues(alpha: 0.4),
         ),
         SizedBox(height: 14.h),
-        AuthTopBar(title: "Sign Up", onBack: () => goBack(context)),
+        AuthTopBar(title: t("Sign Up"), onBack: () => goBack(context)),
       ],
     );
   }
@@ -82,7 +83,7 @@ class RegisterStepsView extends StatelessWidget {
                 ),
                 SizedBox(height: 15),
                 Text(
-                  'Close Registeration Process',
+                  t('Close Registeration Process'),
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.w700,
@@ -93,7 +94,7 @@ class RegisterStepsView extends StatelessWidget {
               ],
             ),
             content: Text(
-              'Are you sure you want to leave?\nYour progress won\'t be saved.',
+              t('Are you sure you want to leave?\nYour progress won\'t be saved.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Poppins',
@@ -119,7 +120,7 @@ class RegisterStepsView extends StatelessWidget {
                         Navigator.of(context).pop(false);
                       },
                       child: Text(
-                        'No, Stay',
+                        t('No, Stay'),
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           color: SanadColors.red,
@@ -146,7 +147,7 @@ class RegisterStepsView extends StatelessWidget {
                         Navigator.of(context).pop(true);
                       },
                       child: Text(
-                        'Sure, Exit',
+                        t('Sure, Exit'),
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 15,

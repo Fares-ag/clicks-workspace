@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/auth/forget_password/ui/cubit/forget_password_cubit.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
@@ -11,7 +12,10 @@ class ForgetPasswordStepsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AuthTopBar(title: "Forgot Password", onBack: () => goBack(context));
+    return AuthTopBar(
+      title: t("Forgot Password"),
+      onBack: () => goBack(context),
+    );
   }
 
   /// What Back does at each step, for the arrow on screen and the phone's
@@ -69,7 +73,7 @@ class ForgetPasswordStepsView extends StatelessWidget {
                 ),
                 SizedBox(height: 15),
                 Text(
-                  'Close Forget Password',
+                  t('Close Forget Password'),
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontWeight: FontWeight.w700,
@@ -80,7 +84,7 @@ class ForgetPasswordStepsView extends StatelessWidget {
               ],
             ),
             content: Text(
-              'Are you sure you want to leave?\nYour progress won\'t be saved.',
+              t('Are you sure you want to leave?\nYour progress won\'t be saved.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Poppins',
@@ -106,7 +110,7 @@ class ForgetPasswordStepsView extends StatelessWidget {
                         Navigator.of(context).pop(false);
                       },
                       child: Text(
-                        'No, Stay',
+                        t('No, Stay'),
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           color: SanadColors.red,
@@ -133,7 +137,7 @@ class ForgetPasswordStepsView extends StatelessWidget {
                         Navigator.of(context).pop(true);
                       },
                       child: Text(
-                        'Sure, Exit',
+                        t('Sure, Exit'),
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 15,

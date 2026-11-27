@@ -4,6 +4,7 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/app_text_field.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -37,9 +38,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         TextEditingController(text: widget.profile['lastName']?.toString() ?? '');
     _emailCtrl =
         TextEditingController(text: widget.profile['email']?.toString() ?? '');
-    // Shown as the account holds it; it cannot be edited here.
-    _phoneCtrl =
-        TextEditingController(text: widget.profile['phone']?.toString() ?? '');
+    // Shown as the account holds it; it cannot be edited here and is never
+    // sent, so it is written for reading: left to right in Arabic too.
+    _phoneCtrl = TextEditingController(
+      text: ltrText(widget.profile['phone']?.toString() ?? ''),
+    );
   }
 
   @override
@@ -64,15 +67,15 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         },
       );
       if (res.statusCode == 200) {
-        AppSnackBars.successSnackBar('Profile updated');
+        AppSnackBars.successSnackBar(t('Profile updated'));
         if (mounted) context.pop(true);
       } else {
         AppSnackBars.errorSnackBar(
-          DioHelper.errorMessage(res) ?? 'Failed to update profile',
+          DioHelper.errorMessage(res) ?? t('Failed to update profile'),
         );
       }
     } catch (_) {
-      AppSnackBars.errorSnackBar('Failed to update profile');
+      AppSnackBars.errorSnackBar(t('Failed to update profile'));
     }
     if (mounted) setState(() => _saving = false);
   }
@@ -92,35 +95,35 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Edit Profile'),
+      appBar: SanadAppBar(title: t('Edit Profile')),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 24.h),
           children: [
             AppTextFormField(
-              nameText: 'First name',
+              nameText: t('First name'),
               nameTextStyle: label,
               inputTextStyle: input,
-              hintText: 'First name',
+              hintText: t('First name'),
               type: AppTextFieldType.name,
               controller: _firstNameCtrl,
             ),
             SizedBox(height: 4.h),
             AppTextFormField(
-              nameText: 'Last name',
+              nameText: t('Last name'),
               nameTextStyle: label,
               inputTextStyle: input,
-              hintText: 'Last name',
+              hintText: t('Last name'),
               type: AppTextFieldType.name,
               controller: _lastNameCtrl,
             ),
             SizedBox(height: 4.h),
             AppTextFormField(
-              nameText: 'Email',
+              nameText: t('Email'),
               nameTextStyle: label,
               inputTextStyle: input,
-              hintText: 'Email',
+              hintText: t('Email'),
               type: AppTextFieldType.email,
               controller: _emailCtrl,
             ),
@@ -129,9 +132,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             // so the server does not let this screen change it. It used to
             // be editable here and "Profile updated" was shown regardless.
             AppTextFormField(
-              nameText: 'Phone',
+              nameText: t('Phone'),
               nameTextStyle: label,
-              hintText: 'Phone',
+              hintText: t('Phone'),
               type: AppTextFieldType.phone,
               controller: _phoneCtrl,
               enabled: false,
@@ -141,7 +144,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             ),
             SizedBox(height: 6.h),
             Text(
-              'To change your phone number, contact the office.',
+              t('To change your phone number, contact the office.'),
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12.sp,
@@ -151,7 +154,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             SizedBox(height: 24.h),
             AppButton(
               onPressed: _saving ? null : _save,
-              label: _saving ? 'Saving…' : 'Save',
+              label: _saving ? t('Saving…') : t('Save'),
               isLoading: _saving,
               margin: 0,
               width: double.infinity,

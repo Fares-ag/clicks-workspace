@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/components/app_text_field.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/auth/forget_password/ui/cubit/forget_password_cubit.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:flutter/material.dart';
@@ -14,13 +15,13 @@ class ForgetPasswordStepTwoView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text("Reset your password", style: AuthText.heading()),
+        Text(t("Reset your password"), style: AuthText.heading()),
         SizedBox(height: 6.h),
-        Text("Please enter a new password.", style: AuthText.note),
+        Text(t("Please enter a new password."), style: AuthText.note),
         SizedBox(height: 14.h),
 
         AppTextFormField(
-          hintText: "Enter new Password",
+          hintText: t("Enter new Password"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,
@@ -35,13 +36,18 @@ class ForgetPasswordStepTwoView extends StatelessWidget {
         if (context.read<ForgetPasswordCubit>().errorStepTwo != null) ...[
           SizedBox(height: 8.h),
           Text(
-            """
-*Minimum 8 characters.
-*At least one uppercase letter.
-*At least one lowercase letter.
-*At least one number.
-*At least one special character (!@#\$%^&*).
-""",
+            // One rule a line, each ending its line as before.
+            [
+              t('*Minimum 8 characters.'),
+              t('*At least one uppercase letter.'),
+              t('*At least one lowercase letter.'),
+              t('*At least one number.'),
+              t(
+                '*At least one special character ({symbols}).',
+                {'symbols': ltrText('!@#\$%^&*')},
+              ),
+              '',
+            ].join('\n'),
             style: AuthText.small,
           ),
         ],
@@ -49,7 +55,7 @@ class ForgetPasswordStepTwoView extends StatelessWidget {
         SizedBox(height: 12.h),
 
         AppTextFormField(
-          hintText: "Confirm new password",
+          hintText: t("Confirm new password"),
           hintStyle: AuthText.fieldHint,
           inputTextStyle: AuthText.field,
           contentPadding: AuthText.fieldPadding,

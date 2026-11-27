@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
@@ -59,7 +60,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
     return AlertDialog(
       scrollable: true,
       title: Text(
-        'Background location access',
+        t('Background location access'),
         style: TextStyles.font16RegularBlack.copyWith(
           fontWeight: FontWeight.w700,
           fontSize: 17.sp,
@@ -71,9 +72,9 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Sanad Technician collects your device\'s precise location, '
-            'including when the app is closed or not in use, while your status '
-            'is Online or you have an active job.',
+            t('Sanad Technician collects your device\'s precise location, '
+                'including when the app is closed or not in use, while your status '
+                'is Online or you have an active job.'),
             style: TextStyles.font14RegularGrey.copyWith(
               color: SanadColors.ink,
               height: 1.45,
@@ -81,7 +82,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Text(
-            'We use location data to:',
+            t('We use location data to:'),
             style: TextStyles.font14RegularGrey.copyWith(
               color: SanadColors.ink,
               fontWeight: FontWeight.w600,
@@ -89,9 +90,9 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           ),
           SizedBox(height: 6.h),
           ...[
-            'Show your position on the dispatch Live Map',
-            'Assign and route you to nearby jobs',
-            'Confirm arrival and job start when required',
+            t('Show your position on the dispatch Live Map'),
+            t('Assign and route you to nearby jobs'),
+            t('Confirm arrival and job start when required'),
           ].map(
             (line) => Padding(
               padding: EdgeInsets.only(bottom: 4.h),
@@ -114,9 +115,9 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Text(
-            'Your live location is shared with Sanad RSA operations staff and, '
-            'during an active job, with the customer for that job. We do not sell '
-            'your location data.',
+            t('Your live location is shared with Sanad RSA operations staff and, '
+                'during an active job, with the customer for that job. We do not sell '
+                'your location data.'),
             style: TextStyles.font14RegularGrey.copyWith(
               color: SanadColors.ink,
               height: 1.45,
@@ -124,8 +125,8 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Text(
-            'You can stop background collection at any time by going Offline or '
-            'revoking location permission in your device Settings.',
+            t('You can stop background collection at any time by going Offline or '
+                'revoking location permission in your device Settings.'),
             style: TextStyles.font14RegularGrey.copyWith(
               color: SanadColors.ink,
               height: 1.45,
@@ -133,7 +134,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           ),
           SizedBox(height: 8.h),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: () {
                 Navigator.of(context).pop(false);
@@ -145,7 +146,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(
-                'View Privacy Policy',
+                t('View Privacy Policy'),
                 style: TextStyles.font14RegularGrey.copyWith(
                   color: SanadColors.red,
                   decoration: TextDecoration.underline,
@@ -159,7 +160,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           style: TextButton.styleFrom(foregroundColor: SanadColors.muted),
-          child: const Text('Not now'),
+          child: Text(t('Not now')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
@@ -170,7 +171,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
               borderRadius: BorderRadius.circular(SanadRadius.button.r),
             ),
           ),
-          child: const Text('Agree'),
+          child: Text(t('Agree')),
         ),
       ],
     );

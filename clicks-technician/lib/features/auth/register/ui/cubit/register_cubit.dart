@@ -4,6 +4,7 @@ import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/account_errors.dart';
 import 'package:clicks_technician/core/helper/password_validator.dart';
 import 'package:clicks_technician/core/helper/phone_input.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/auth/register/logic/services/phone_validation_service.dart';
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
@@ -67,7 +68,7 @@ class RegisterCubit extends Cubit<RegisterState> {
   Future<bool> sendOtp() async {
     validateStepOne();
     if (!stepOneValid) {
-      emit(RegisterError("Please enter a valid phone number"));
+      emit(RegisterError(t("Please enter a valid phone number")));
       return false;
     }
     isLoading = true;
@@ -90,7 +91,7 @@ class RegisterCubit extends Cubit<RegisterState> {
       }
       emit(RegisterError(AccountErrors.fromResponse(
         res,
-        fallback: "Could not send the code. Try again.",
+        fallback: t("Could not send the code. Try again."),
       )));
     } catch (e) {
       isLoading = false;
@@ -114,7 +115,7 @@ class RegisterCubit extends Cubit<RegisterState> {
   Future<void> verifyOtp() async {
     validateOTP();
     if (!stepOTPValid) {
-      emit(RegisterError("Please enter the 6-digit OTP"));
+      emit(RegisterError(t("Please enter the 6-digit OTP")));
       return;
     }
     isLoading = true;
@@ -165,12 +166,12 @@ class RegisterCubit extends Cubit<RegisterState> {
     stepThreeValid = false;
 
     if (firstNameController.text.isEmpty) {
-      errorStepThree = "*First Name is Required";
+      errorStepThree = t("*First Name is Required");
       emit(EndValidationsRegisterSteps());
       return;
     }
     if (lastNameController.text.isEmpty) {
-      errorStepThree = "*Last Name is Required";
+      errorStepThree = t("*Last Name is Required");
       emit(EndValidationsRegisterSteps());
       return;
     }
@@ -180,7 +181,7 @@ class RegisterCubit extends Cubit<RegisterState> {
       return;
     }
     if (passwordController.text != confirmPasswordController.text) {
-      errorStepThree = "*Password does not match";
+      errorStepThree = t("*Password does not match");
       emit(EndValidationsRegisterSteps());
       return;
     }
@@ -226,7 +227,7 @@ class RegisterCubit extends Cubit<RegisterState> {
   Future<void> submitRegistration() async {
     validateStepFour();
     if (!stepFourValid) {
-      emit(RegisterError("Upload all required images"));
+      emit(RegisterError(t("Upload all required images")));
       return;
     }
     isLoading = true;
@@ -271,14 +272,18 @@ class RegisterCubit extends Cubit<RegisterState> {
     final text =
         data is Map ? (data['error']?.toString().toLowerCase() ?? '') : '';
     if (res.statusCode == 413 || text.contains('file too large')) {
-      return "A photo is too large. Take it again and send the application once more.";
+      return t(
+        "A photo is too large. Take it again and send the application once more.",
+      );
     }
     if (text.contains('unsupported file type')) {
-      return "A photo is in a file type that is not supported. Use JPG or PNG photos.";
+      return t(
+        "A photo is in a file type that is not supported. Use JPG or PNG photos.",
+      );
     }
     return AccountErrors.fromResponse(
       res,
-      fallback: "Could not send your application. Try again.",
+      fallback: t("Could not send your application. Try again."),
     );
   }
 }

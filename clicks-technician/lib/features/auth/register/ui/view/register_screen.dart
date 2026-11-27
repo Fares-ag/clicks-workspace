@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
@@ -88,28 +89,30 @@ class RegisterScreen extends StatelessWidget {
         if (cubit.showOTPView) {
           final valid = cubit.stepOTPValid;
           return AuthStepButton(
-            label: "Confirm",
+            label: t("Confirm"),
             valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
                 cubit.verifyOtp();
               } else {
-                AppSnackBars.errorSnackBar("Please Enter Valid OTP");
+                AppSnackBars.errorSnackBar(t("Please Enter Valid OTP"));
               }
             },
           );
         } else {
           final valid = cubit.stepOneValid;
           return AuthStepButton(
-            label: "Send OTP",
+            label: t("Send OTP"),
             valid: valid,
             isLoading: loading,
             onPressed: () {
               if (valid) {
                 cubit.sendOtp();
               } else {
-                AppSnackBars.errorSnackBar("Please Enter Valid Phone Number");
+                AppSnackBars.errorSnackBar(
+                  t("Please Enter Valid Phone Number"),
+                );
               }
             },
           );
@@ -118,27 +121,29 @@ class RegisterScreen extends StatelessWidget {
       case 2:
         final valid = cubit.stepTwoValid;
         return AuthStepButton(
-          label: "Next",
-          valid: valid,
-          onPressed: () {
-            if (valid) {
-              cubit.nextStep();
-            } else {
-              AppSnackBars.errorSnackBar("Please Enter Valid Email Address");
-            }
-          },
-        );
-      case 3:
-        final valid = cubit.stepThreeValid;
-        return AuthStepButton(
-          label: "Next",
+          label: t("Next"),
           valid: valid,
           onPressed: () {
             if (valid) {
               cubit.nextStep();
             } else {
               AppSnackBars.errorSnackBar(
-                cubit.errorStepThree ?? "Please Enter all data required",
+                t("Please Enter Valid Email Address"),
+              );
+            }
+          },
+        );
+      case 3:
+        final valid = cubit.stepThreeValid;
+        return AuthStepButton(
+          label: t("Next"),
+          valid: valid,
+          onPressed: () {
+            if (valid) {
+              cubit.nextStep();
+            } else {
+              AppSnackBars.errorSnackBar(
+                cubit.errorStepThree ?? t("Please Enter all data required"),
               );
             }
           },
@@ -146,14 +151,14 @@ class RegisterScreen extends StatelessWidget {
       case 4:
         final valid = cubit.stepFourValid;
         return AuthStepButton(
-          label: "Submit",
+          label: t("Submit"),
           valid: valid,
           isLoading: loading,
           onPressed: () {
             if (valid) {
               cubit.submitRegistration();
             } else {
-              AppSnackBars.errorSnackBar("Upload All Images Required");
+              AppSnackBars.errorSnackBar(t("Upload All Images Required"));
             }
           },
         );

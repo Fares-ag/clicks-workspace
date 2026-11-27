@@ -2,6 +2,7 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/welcome/ui/cubit/welcome_cubit.dart';
@@ -39,7 +40,7 @@ class WelcomeScreen extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  "Assisted Anytime, Anywhere, Just a Click Away",
+                  t("Assisted Anytime, Anywhere, Just a Click Away"),
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 40.sp,
@@ -68,7 +69,7 @@ class WelcomeScreen extends StatelessWidget {
                       onPressed: () {
                         context.read<WelcomeCubit>().getPosition();
                       },
-                      label: "Get Started",
+                      label: t("Get Started"),
                     );
                   },
                 ),

@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
@@ -13,12 +14,13 @@ class RejectedStatusWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.watch<StatusCubit>();
-    final name = cubit.displayName.isNotEmpty ? cubit.displayName : 'Technician';
+    final name =
+        cubit.displayName.isNotEmpty ? cubit.displayName : t('Technician');
     final phone = cubit.displayPhone.isNotEmpty ? cubit.displayPhone : '—';
     final email = cubit.displayEmail.isNotEmpty ? cubit.displayEmail : '—';
     final reason = cubit.rejectionReason.isNotEmpty
         ? cubit.rejectionReason
-        : 'Application rejected';
+        : t('Application rejected');
 
     // As tall as its content, so a reason of several lines is shown whole.
     return StatusCard(
@@ -28,35 +30,43 @@ class RejectedStatusWidget extends StatelessWidget {
           spacing: 2.h,
           children: [
             const StatusTitle(),
-            const SanadLabel("Details"),
+            SanadLabel(t("Details")),
           ],
         ),
         StatusWhoRow(name: name, phone: phone),
         const StatusDivider(),
         StatusRow(
-          label: "Email",
+          label: t("Email"),
           value: Text(
-            email,
+            ltrText(email),
             textAlign: TextAlign.end,
             style: statusText(weight: FontWeight.w600),
           ),
         ),
         const StatusDivider(),
-        const StatusRow(
-          label: "Status",
-          value: SanadPill("Rejected", tone: SanadTone.danger),
+        StatusRow(
+          label: t("Status"),
+          value: SanadPill(t("Rejected"), tone: SanadTone.danger),
         ),
         const StatusDivider(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text("Reason", style: statusText(color: SanadColors.muted)),
+            Text(t("Reason"), style: statusText(color: SanadColors.muted)),
             SizedBox(width: 12.w),
             Expanded(
+              // The office wrote the reason: it reads in the direction of
+              // its own language (English left to right in the Arabic app),
+              // and stays at the end of the row.
               child: Text(
                 reason,
                 style: statusText(weight: FontWeight.w600),
-                textAlign: TextAlign.end,
+                textDirection: contentIsArabic(reason)
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                textAlign: Directionality.of(context) == TextDirection.rtl
+                    ? TextAlign.left
+                    : TextAlign.right,
               ),
             ),
           ],
@@ -64,7 +74,7 @@ class RejectedStatusWidget extends StatelessWidget {
         const StatusDivider(),
         // The app shows no support number anywhere, so none is given here.
         Text(
-          "Please contact Sanad RSA support about your application.",
+          t("Please contact Sanad RSA support about your application."),
           style: statusText(color: SanadColors.muted),
         ),
         const StatusSignOutButton(),

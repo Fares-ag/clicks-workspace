@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/components/app_button.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ class _StatusSignOutButtonState extends State<StatusSignOutButton> {
     return AppButton(
       onPressed: _signOut,
       isLoading: _busy,
-      label: "Sign out",
+      label: t("Sign out"),
       width: double.infinity,
       margin: 0,
       // Version 2 secondary button: outlined in red on the card.

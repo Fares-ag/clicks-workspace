@@ -7,6 +7,7 @@ import '../../../../../core/api/end_points/end_points.dart';
 import '../../../../../core/helper/account_errors.dart';
 import '../../../../../core/helper/password_validator.dart';
 import '../../../../../core/helper/phone_input.dart';
+import '../../../../../core/l10n/tr.dart';
 import '../../../register/logic/services/phone_validation_service.dart';
 
 part 'forget_password_state.dart';
@@ -64,7 +65,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
   Future<bool> sendResetOtp() async {
     validateStepOne();
     if (!stepOneValid) {
-      emit(ForgetPasswordError("Please enter a valid phone number"));
+      emit(ForgetPasswordError(t("Please enter a valid phone number")));
       return false;
     }
     isLoading = true;
@@ -90,7 +91,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       }
       emit(ForgetPasswordError(AccountErrors.fromResponse(
         res,
-        fallback: "Could not send the code. Try again.",
+        fallback: t("Could not send the code. Try again."),
       )));
     } catch (e) {
       isLoading = false;
@@ -114,7 +115,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
   Future<void> verifyResetOtp() async {
     validateOTP();
     if (!stepOTPValid) {
-      emit(ForgetPasswordError("Please enter the 6-digit OTP"));
+      emit(ForgetPasswordError(t("Please enter the 6-digit OTP")));
       return;
     }
     isLoading = true;
@@ -155,7 +156,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       return;
     }
     if (passwordController.text != confirmPasswordController.text) {
-      errorStepTwo = "*Password does not match";
+      errorStepTwo = t("*Password does not match");
       emit(EndValidationsForgetPasswordSteps());
       return;
     }
@@ -167,7 +168,9 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
   Future<void> resetPassword() async {
     validateStepTwo();
     if (!stepTwoValid) {
-      emit(ForgetPasswordError(errorStepTwo ?? "Please enter a valid password"));
+      emit(ForgetPasswordError(
+        errorStepTwo ?? t("Please enter a valid password"),
+      ));
       return;
     }
     isLoading = true;
@@ -193,7 +196,7 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       } else {
         emit(ForgetPasswordError(AccountErrors.fromResponse(
           res,
-          fallback: "Could not change the password. Try again.",
+          fallback: t("Could not change the password. Try again."),
         )));
       }
     } catch (e) {

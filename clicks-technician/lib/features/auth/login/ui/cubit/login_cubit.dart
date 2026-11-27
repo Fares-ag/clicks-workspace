@@ -6,6 +6,7 @@ import '../../../../../core/api/end_points/end_points.dart';
 import '../../../../../core/helper/account_errors.dart';
 import '../../../../../core/helper/cache_helper.dart';
 import '../../../../../core/helper/phone_input.dart';
+import '../../../../../core/l10n/tr.dart';
 import '../../../../../core/sos_services/technician_socket_service.dart';
 import '../../../../../core/config/tech_market.dart';
 
@@ -73,13 +74,13 @@ class LoginCubit extends Cubit<LoginState> {
 
         emit(LoginSuccess(applicationStatus));
       } else if (response.statusCode == 401) {
-        emit(LoginError("Wrong phone number or password."));
+        emit(LoginError(t("Wrong phone number or password.")));
       } else {
         // Anything else is not about the password: a deactivated account,
         // too many tries, or the server being down.
         emit(LoginError(AccountErrors.fromResponse(
           response,
-          fallback: "Could not sign in. Try again.",
+          fallback: t("Could not sign in. Try again."),
         )));
       }
     } catch (e) {

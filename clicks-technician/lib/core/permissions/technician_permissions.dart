@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -235,49 +236,49 @@ extension PermissionSetupStepCopy on PermissionSetupStep {
   String get title {
     switch (this) {
       case PermissionSetupStep.notifications:
-        return 'Allow notifications';
+        return t('Allow notifications');
       case PermissionSetupStep.locationAlways:
-        return 'Allow location all the time';
+        return t('Allow location all the time');
       case PermissionSetupStep.doNotDisturb:
-        return 'Allow urgent alerts in Do Not Disturb';
+        return t('Allow urgent alerts in Do Not Disturb');
       case PermissionSetupStep.fullScreenAlerts:
-        return 'Allow full-screen job alerts';
+        return t('Allow full-screen job alerts');
       case PermissionSetupStep.battery:
-        return 'Keep app running in background';
+        return t('Keep app running in background');
     }
   }
 
   String get body {
     switch (this) {
       case PermissionSetupStep.notifications:
-        return 'So you never miss a new job assignment, even when the app is closed.';
+        return t('So you never miss a new job assignment, even when the app is closed.');
       case PermissionSetupStep.locationAlways:
-        return 'Dispatch needs your location on the Live Map while you are Online, even when the screen is off.\n\n'
-            'On the next screen: tap Permissions → Location → Allow all the time.';
+        return t('Dispatch needs your location on the Live Map while you are Online, even when the screen is off.\n\n'
+            'On the next screen: tap Permissions → Location → Allow all the time.');
       case PermissionSetupStep.doNotDisturb:
-        return 'Urgent job alarms should ring even when Do Not Disturb is on.\n\n'
-            'On the next screen: turn on access for Sanad Technician.';
+        return t('Urgent job alarms should ring even when Do Not Disturb is on.\n\n'
+            'On the next screen: turn on access for Sanad Technician.');
       case PermissionSetupStep.fullScreenAlerts:
-        return 'New jobs can pop up over the lock screen so you see them immediately.\n\n'
-            'On the next screen: allow full-screen notifications for this app.';
+        return t('New jobs can pop up over the lock screen so you see them immediately.\n\n'
+            'On the next screen: allow full-screen notifications for this app.');
       case PermissionSetupStep.battery:
-        return 'Some phones stop background apps and hide alerts. Unrestricted battery lets the app stay online reliably.\n\n'
-            'On the next screen: tap Allow or Unrestricted.';
+        return t('Some phones stop background apps and hide alerts. Unrestricted battery lets the app stay online reliably.\n\n'
+            'On the next screen: tap Allow or Unrestricted.');
     }
   }
 
   String get actionLabel {
     switch (this) {
       case PermissionSetupStep.notifications:
-        return 'Allow notifications';
+        return t('Allow notifications');
       case PermissionSetupStep.locationAlways:
-        return 'Continue';
+        return t('Continue');
       case PermissionSetupStep.doNotDisturb:
-        return 'Open settings';
+        return t('Open settings');
       case PermissionSetupStep.fullScreenAlerts:
-        return 'Continue';
+        return t('Continue');
       case PermissionSetupStep.battery:
-        return 'Allow unrestricted';
+        return t('Allow unrestricted');
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/helper/assets_manager.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -28,13 +29,13 @@ class StatusTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      "Your Application",
+      t("Your Application"),
       style: statusText(size: 17, weight: FontWeight.w700),
     );
   }
 }
 
-/// The applicant's name on the left and phone number on the right.
+/// The applicant's name at the start of the row and phone number at its end.
 class StatusWhoRow extends StatelessWidget {
   const StatusWhoRow({super.key, required this.name, required this.phone});
 
@@ -74,7 +75,7 @@ class StatusWhoRow extends StatelessWidget {
           spacing: 7.w,
           children: [
             _icon(AssetsManager.phoneSvg),
-            Text(phone, style: statusText()),
+            Text(ltrText(phone), style: statusText()),
           ],
         ),
       ],
@@ -99,7 +100,10 @@ class StatusRow extends StatelessWidget {
           Text(label, style: statusText(color: SanadColors.muted)),
           SizedBox(width: 12.w),
           Expanded(
-            child: Align(alignment: Alignment.centerRight, child: value),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: value,
+            ),
           ),
         ],
       ),

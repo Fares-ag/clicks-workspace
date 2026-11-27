@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clicks_technician/core/components/app_button.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/auth/widgets/auth_photo_page.dart';
 import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit.dart';
@@ -41,7 +42,7 @@ class RegisterStepFourView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Check your uploaded documents",
+            t("Check your uploaded documents"),
             style: AuthText.heading(size: 20),
           ),
           SizedBox(height: 14.h),
@@ -105,7 +106,7 @@ class RegisterStepFourView extends StatelessWidget {
                             default:
                           }
                         },
-                        label: "Retake",
+                        label: t("Retake"),
                         bgColor: SanadColors.card,
                         margin: 0,
                         borderColor: SanadColors.red,
@@ -119,7 +120,7 @@ class RegisterStepFourView extends StatelessWidget {
                         onPressed: () {
                           context.read<RegisterCubit>().startChooseFile(0);
                         },
-                        label: "Confirm",
+                        label: t("Confirm"),
                         bgColor: SanadColors.red,
                         textColor: Colors.white,
                         margin: 0,
@@ -141,13 +142,13 @@ class RegisterStepFourView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "Final Step! Upload your documents to complete your registration",
+          t("Final Step! Upload your documents to complete your registration"),
           style: AuthText.heading(size: 20),
         ),
         SizedBox(height: 14.h),
 
         RegisterChooseFileView(
-          label: "Profile Picture",
+          label: t("Profile Picture"),
           chosenFile: context.read<RegisterCubit>().profilePicture,
           chooseFile: (XFile? fileChosen) {
             if (fileChosen != null) {
@@ -159,7 +160,7 @@ class RegisterStepFourView extends StatelessWidget {
         ),
         SizedBox(height: 10.h),
         RegisterChooseFileView(
-          label: "Driver License (Front)",
+          label: t("Driver License (Front)"),
           chosenFile: context.read<RegisterCubit>().drivingLicenseFront,
 
           chooseFile: (XFile? fileChosen) {
@@ -172,7 +173,7 @@ class RegisterStepFourView extends StatelessWidget {
         ),
         SizedBox(height: 10.h),
         RegisterChooseFileView(
-          label: "Driver License (Back)",
+          label: t("Driver License (Back)"),
           chosenFile: context.read<RegisterCubit>().drivingLicenseBack,
 
           chooseFile: (XFile? fileChosen) {
@@ -185,7 +186,7 @@ class RegisterStepFourView extends StatelessWidget {
         ),
         SizedBox(height: 10.h),
         RegisterChooseFileView(
-          label: "Work Permit (Front)",
+          label: t("Work Permit (Front)"),
           chosenFile: context.read<RegisterCubit>().workPermitFront,
 
           chooseFile: (XFile? fileChosen) {
@@ -198,7 +199,7 @@ class RegisterStepFourView extends StatelessWidget {
         ),
         SizedBox(height: 10.h),
         RegisterChooseFileView(
-          label: "Work Permit (Back)",
+          label: t("Work Permit (Back)"),
           chosenFile: context.read<RegisterCubit>().workPermitBack,
 
           chooseFile: (XFile? fileChosen) {
