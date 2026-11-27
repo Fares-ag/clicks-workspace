@@ -431,3 +431,61 @@ describe("Urgent alerts by email", () => {
     expect(row.digest.urgentSent.some((k) => k.endsWith("|QA|sos_waiting"))).toBe(true);
   });
 });
+
+describe("What the audit of 27 Nov 2026 found, kept right", () => {
+  test("a chart's days add up to the total beside it, even when a job is finished on a later day", async () => {
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    // Made three days ago, finished yesterday.
+    const made = new Date(Date.now() - 3 * DAY);
+    await job("QA", { customer, source, price: 364, at: made, extra: { completed_at: new Date(Date.now() - DAY), paid_at: new Date(Date.now() - DAY) } });
+    await job("QA", { customer, source, price: 100 });
+    const qa = of((await get("/api/super/insights/overview")).body, "QA");
+    const days = qa.series.reduce((n, d) => n + d.revenue, 0);
+    expect(qa.revenue.amount).toBe(464);
+    expect(Math.round(days * 100) / 100).toBe(464);
+    expect(qa.series.reduce((n, d) => n + d.jobs, 0)).toBe(qa.jobs);
+  });
+
+  test("'where jobs are lost' only narrows: paid means completed and paid", async () => {
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    await job("QA", { customer, source });
+    // Paid in advance, then cancelled: not a completed, paid job.
+    await job("QA", { customer, source, extra: { job_status: "cancelled", payment_status: "paid" } });
+    const qa = of((await get("/api/super/insights/operations")).body, "QA");
+    const stages = Object.fromEntries(qa.funnel.stages.map((s) => [s.key, s.value]));
+    expect(stages).toMatchObject({ jobs: 2, completed: 1, paid: 1 });
+    const values = qa.funnel.stages.map((s) => s.value);
+    expect(values.every((n, i) => i === 0 || n <= values[i - 1])).toBe(true);
+  });
+
+  test("time to assign and to arrive: one rule on every page, bookings for later left out", async () => {
+    const customer = await seedCustomer();
+    const source = await seedSource();
+    const tech = await seedTechnician({ countryCode: "QA", email: "qa-rule@test.local" });
+    const at = new Date(Date.now() - 2 * 3600 * 1000);
+    const timed = (assign, arrive) => ({ assigned_at: new Date(at.getTime() + assign * 60000), arrived_at: new Date(at.getTime() + arrive * 60000) });
+    // Waited 10 minutes for a technician, who took 20 to arrive.
+    await job("QA", { customer, source, technician: tech, at, extra: timed(10, 30) });
+    // Made with its technician already chosen: no wait; 40 minutes to arrive.
+    await job("QA", { customer, source, technician: tech, at, extra: timed(0, 40) });
+    // A booking for next week: assigned and reached days later. Not a wait.
+    await job("QA", { customer, source, technician: tech, at, extra: timed(3 * 24 * 60, 3 * 24 * 60 + 15) });
+    // And one whose technician was assigned in time but arrived a day late.
+    await job("QA", { customer, source, technician: tech, at, extra: timed(20, 24 * 60) });
+
+    const overview = of((await get("/api/super/insights/overview")).body, "QA");
+    // Assign: 10 and 20 minutes (the zero wait and the booking are not waits).
+    expect(overview.minutes_to_assign).toBe(15);
+    // Arrive: 20, 40 and 15 minutes after being assigned (the day-late one is left out).
+    expect(overview.minutes_to_arrive).toBe(25);
+    const league = (await get("/api/super/insights/league")).body.rows[0];
+    expect(league.minutes_to_arrive).toBe(25);
+    const cover = of((await get("/api/super/insights/shift-cover")).body, "QA");
+    expect(cover.overall_minutes).toBe(15);
+    expect(cover.overall_arrive_minutes).toBe(25);
+    expect(cover.timed_jobs).toBe(2);
+    expect(cover.arrived_jobs).toBe(3);
+  });
+});
