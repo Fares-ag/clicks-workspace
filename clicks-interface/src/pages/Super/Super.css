@@ -2351,3 +2351,148 @@
   font-weight: 400;
 }
 
+/* Lists to watch, tasks, the country page, how it is counted */
+.super-sub {
+  margin: 18px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-ink, #101828);
+}
+
+.super-close-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+
+.super-close-stale label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand-ink-2, #344054);
+}
+
+.super-close-stale select,
+.super-limits select,
+.super-limits input {
+  padding: 7px 10px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+
+.super-notes {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.super-notes li {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 14px;
+}
+
+.super-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  margin: 8px 0 0;
+}
+
+.super-facts dt {
+  color: var(--brand-ink-2, #344054);
+}
+
+.super-facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.super-counted {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) 1fr;
+  gap: 10px 20px;
+  margin: 12px 0 0;
+}
+
+.super-counted dt {
+  font-weight: 600;
+}
+
+.super-counted dd {
+  margin: 0;
+  color: var(--brand-ink-2, #344054);
+  max-width: 78ch;
+}
+
+.super-table tr.is-done th,
+.super-table tr.is-done td {
+  color: var(--brand-ink-3, #667085);
+}
+
+.super-download {
+  height: 44px;
+  margin-right: 16px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border, #e4e7ec);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--brand-ink-2, #344054);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.super-download:hover {
+  border-color: var(--brand, #981f1f);
+  color: var(--brand, #981f1f);
+}
+
+.super-limits {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.super-limits-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.super-limits-row input {
+  width: 120px;
+}
+
+.super-cost-repeat {
+  margin: 0 0 12px;
+}
+
+.super-card h2 .super-link {
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .super-download {
+    display: none;
+  }
+
+  .super-counted,
+  .super-notes li {
+    grid-template-columns: 1fr;
+  }
+}

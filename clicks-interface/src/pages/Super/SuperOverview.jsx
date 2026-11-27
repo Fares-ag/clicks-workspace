@@ -23,6 +23,8 @@ import {
  * group, in US dollars; each country below is in its own currency with
  * dollars beside it. Changes are against the same number of days before.
  */
+import { ChartNotes } from "./SuperWatch";
+
 function SuperOverview({ wall = false }) {
   const periodState = usePeriod(wall ? "today" : "30");
   const { period } = periodState;
@@ -256,6 +258,8 @@ function SuperOverview({ wall = false }) {
               in US dollars at each country's rate (set on the Countries page).
             </p>
           </section>
+
+          <ChartNotes period={period} />
         </>
       )}
     </div>

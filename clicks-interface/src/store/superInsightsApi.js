@@ -58,6 +58,82 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
       providesTags: ["Country"],
     }),
+    getSuperCare: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/care", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperHealth: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/health", params || {}), method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    getSuperOddities: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/oddities", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperZones: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/zones", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperWorkforce: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/workforce", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperDispatchers: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/dispatchers", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperBusiness: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/business", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperWinBack: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/win-back", params || {}), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    getSuperTasks: builder.query({
+      query: (params) => ({ url: withQuery("/super/tasks", params || {}), method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    getSuperNotes: builder.query({
+      query: (params) => ({ url: withQuery("/super/notes", params || {}), method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    getStaleCount: builder.query({
+      query: ({ code, days }) => ({ url: withQuery(`/super/countries/${code}/stale-jobs`, { days }), method: "GET" }),
+      providesTags: ["Comparison"],
+    }),
+    closeStaleJobs: builder.mutation({
+      query: ({ code, ...body }) => ({ url: `/super/countries/${code}/stale-jobs/close`, method: "POST", body }),
+      invalidatesTags: ["Comparison"],
+    }),
+    setAccountActive: builder.mutation({
+      query: ({ id, on }) => ({ url: `/super/people/${id}/active`, method: "POST", body: { on } }),
+      invalidatesTags: ["Country"],
+    }),
+    repeatCosts: builder.mutation({
+      query: (body) => ({ url: "/super/costs/repeat", method: "POST", body }),
+      invalidatesTags: ["Comparison"],
+    }),
+    createTask: builder.mutation({
+      query: (body) => ({ url: "/super/tasks", method: "POST", body }),
+      invalidatesTags: ["Country"],
+    }),
+    updateTask: builder.mutation({
+      query: ({ id, ...body }) => ({ url: `/super/tasks/${id}`, method: "PATCH", body }),
+      invalidatesTags: ["Country"],
+    }),
+    removeTask: builder.mutation({
+      query: (id) => ({ url: `/super/tasks/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Country"],
+    }),
+    createNote: builder.mutation({
+      query: (body) => ({ url: "/super/notes", method: "POST", body }),
+      invalidatesTags: ["Country"],
+    }),
+    removeNote: builder.mutation({
+      query: (id) => ({ url: `/super/notes/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Country"],
+    }),
     getSuperPrices: builder.query({
       query: (params) => ({ url: withQuery("/super/insights/prices", params), method: "GET" }),
       providesTags: ["Comparison"],
@@ -172,6 +248,25 @@ export const {
   useGetSuperStaleJobsQuery,
   useGetSuperCashChaseQuery,
   useGetSuperLaunchQuery,
+  useGetSuperCareQuery,
+  useGetSuperHealthQuery,
+  useGetSuperOdditiesQuery,
+  useGetSuperZonesQuery,
+  useGetSuperWorkforceQuery,
+  useGetSuperDispatchersQuery,
+  useGetSuperBusinessQuery,
+  useGetSuperWinBackQuery,
+  useGetSuperTasksQuery,
+  useGetSuperNotesQuery,
+  useGetStaleCountQuery,
+  useCloseStaleJobsMutation,
+  useSetAccountActiveMutation,
+  useRepeatCostsMutation,
+  useCreateTaskMutation,
+  useUpdateTaskMutation,
+  useRemoveTaskMutation,
+  useCreateNoteMutation,
+  useRemoveNoteMutation,
   useGetSuperPricesQuery,
   useGetSuperMarketingQuery,
   useGetSuperSettingsQuery,

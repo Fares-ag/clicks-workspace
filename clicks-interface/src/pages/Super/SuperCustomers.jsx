@@ -24,6 +24,7 @@ import {
  * anyone a country served in the period.
  */
 import { MarketingCard } from "./SuperExtras";
+import { BusinessCard, CareCard, WinBackCard } from "./SuperWatch";
 
 function SuperCustomers() {
   const periodState = usePeriod("30");
@@ -260,6 +261,12 @@ function SuperCustomers() {
           </section>
 
           <MarketingCard period={periodState.period} />
+
+          <CareCard period={periodState.period} />
+
+          <BusinessCard period={periodState.period} />
+
+          <WinBackCard />
         </>
       )}
     </div>

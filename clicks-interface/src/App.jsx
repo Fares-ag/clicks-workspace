@@ -24,6 +24,10 @@ const SuperWall = lazyPage(() => import("./pages/Super/SuperWall.jsx"));
 const SuperCountries = lazyPage(() => import("./pages/Super/SuperCountries.jsx"));
 const SuperZones = lazyPage(() => import("./pages/Super/SuperZones.jsx"));
 const SuperActivity = lazyPage(() => import("./pages/Super/SuperActivity.jsx"));
+const SuperHealth = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperHealth })));
+const SuperTasks = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperTasks })));
+const SuperHelp = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperHelp })));
+const SuperCountryPage = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperCountryPage })));
 const SuperAnnouncements = lazyPage(() => import("./pages/Super/SuperExtras.jsx"));
 const SuperSearch = lazyPage(() => import("./pages/Super/SuperPeople.jsx").then((m) => ({ default: m.SuperSearch })));
 const SuperAccess = lazyPage(() => import("./pages/Super/SuperPeople.jsx").then((m) => ({ default: m.SuperAccess })));
@@ -132,6 +136,10 @@ function SuperApp({ token, location }) {
         <Route path="/activity" element={<SuperActivity />} />
         <Route path="/search" element={<SuperSearch />} />
         <Route path="/announcements" element={<SuperAnnouncements />} />
+        <Route path="/health" element={<SuperHealth />} />
+        <Route path="/tasks" element={<SuperTasks />} />
+        <Route path="/help" element={<SuperHelp />} />
+        <Route path="/country/:code" element={<SuperCountryPage />} />
         <Route path="/people" element={<SuperAccess />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

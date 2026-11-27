@@ -5,6 +5,7 @@ import { useGetSuperFinancialsQuery, useGetSuperFinanceTrendQuery } from "../../
 import { CashChaseCard } from "./SuperLists";
 import { RunningCostsCard } from "./SuperPeople";
 import { BudgetCard, PricesCard } from "./SuperExtras";
+import { FeesTaxCard } from "./SuperWatch";
 import {
   BarRows,
   Change,
@@ -453,6 +454,8 @@ function SuperFinancials() {
               </div>
             </section>
           </div>
+
+          <FeesTaxCard countries={countries} month={monthLabel(month)} />
 
           <PricesCard month={month} />
 

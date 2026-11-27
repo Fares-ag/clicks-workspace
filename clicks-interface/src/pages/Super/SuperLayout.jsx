@@ -42,6 +42,7 @@ const SECTIONS = [
     items: [
       { label: "Alerts", icon: "/icons/warning.svg", to: "/alerts", badge: true },
       { label: "Today", icon: "/icons/calendar.svg", to: "/today" },
+      { label: "Tasks", icon: "/icons/li-check-check.svg", to: "/tasks" },
       { label: "Announcements", icon: "/icons/li-newspaper.svg", to: "/announcements" },
       { label: "Wall screen", icon: "/icons/eye.svg", to: "/wall" },
     ],
@@ -54,6 +55,8 @@ const SECTIONS = [
       { label: "Zones", icon: "/icons/map.svg", to: "/zones" },
       { label: "People", icon: "/icons/admin.svg", to: "/people" },
       { label: "Activity", icon: "/icons/li-newspaper.svg", to: "/activity" },
+      { label: "System health", icon: "/icons/performance.svg", to: "/health" },
+      { label: "How it is counted", icon: "/icons/info.svg", to: "/help" },
     ],
   },
 ];
@@ -74,6 +77,33 @@ function BellIcon() {
 
 const isNarrow = () => typeof window !== "undefined" && window.innerWidth <= 900;
 
+/**
+ * Every table on the page as one file a spreadsheet opens. Each table is
+ * headed by the title of the card it sits in.
+ */
+function downloadTables() {
+  const cell = (text) => `"${String(text).replace(/\s+/g, " ").trim().replace(/"/g, '""')}"`;
+  const blocks = [];
+  document.querySelectorAll(".super-main table").forEach((table) => {
+    const title = table.closest("section")?.querySelector("h2")?.textContent || "";
+    const part = table.closest("div[class]")?.parentElement?.querySelector("h3")?.textContent || "";
+    const rows = [...table.querySelectorAll("tr")].map((tr) => [...tr.children].map((td) => cell(td.textContent)).join(","));
+    if (rows.length) blocks.push([cell([title, part].filter(Boolean).join(": ")), ...rows].join("\r\n"));
+  });
+  if (!blocks.length) return false;
+  const page = (document.querySelector(".super-title h1")?.textContent || "head-office").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  // The mark at the start tells Excel the file is UTF-8, so Arabic names read right.
+  const file = new Blob(["\ufeff" + blocks.join("\r\n\r\n")], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `sanad-rsa-${page}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  return true;
+}
+
 function SuperLayout() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -85,6 +115,24 @@ function SuperLayout() {
   const { data: alerts } = useGetSuperAlertsQuery(undefined, { skip: !token || !allowed, pollingInterval: 60000 });
   const pressing = (alerts?.counts?.urgent || 0) + (alerts?.counts?.warning || 0);
   const [find, setFind] = useState("");
+  const [noTables, setNoTables] = useState(false);
+  const urgent = alerts?.counts?.urgent || 0;
+  const firstUrgent = (alerts?.alerts || []).find((a) => a.severity === "urgent");
+  // A new urgent alert is also shown by the computer itself, when the person
+  // has allowed that on the Alerts page. Only while head office is open.
+  const urgentSeen = React.useRef(null);
+  useEffect(() => {
+    if (urgentSeen.current !== null && urgent > urgentSeen.current && firstUrgent) {
+      try {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification("Sanad RSA: urgent", { body: `${firstUrgent.country_name}: ${firstUrgent.title}`, tag: "sanad-urgent" });
+        }
+      } catch {
+        /* the bell and the page still show it */
+      }
+    }
+    urgentSeen.current = urgent;
+  }, [urgent, firstUrgent]);
   const [menuOpen, setMenuOpen] = useState(() => !isNarrow());
   const [narrow, setNarrow] = useState(isNarrow);
 
@@ -209,6 +257,17 @@ function SuperLayout() {
             </form>
           </div>
           <div className="topbar-right">
+            <button
+              type="button"
+              className="super-download"
+              title="Every table on this page, as one file for Excel"
+              onClick={() => {
+                setNoTables(!downloadTables());
+                setTimeout(() => setNoTables(false), 2500);
+              }}
+            >
+              {noTables ? "No tables on this page" : "Download tables"}
+            </button>
             <div className="admin-notification-bell">
               <Link
                 to="/alerts"

@@ -8,6 +8,7 @@ import {
   useGetSuperShiftCoverQuery,
   useGetSuperStaleJobsQuery,
 } from "../../store/superInsightsApi";
+import { CloseStaleJobs } from "./SuperWatch";
 import { BarRows, HEAT_RAMP, Money, colourOf, minutes, num, percent, usd, useOpenCountry } from "./superKit";
 
 /**
@@ -54,6 +55,7 @@ function StaleCountry({ country, open }) {
           Open in {country.name}
         </button>
       </div>
+      <CloseStaleJobs code={country.code} name={country.name} />
       <BarRows rows={country.by_age.map((b) => ({ label: b.label, value: b.jobs }))} colour={colourOf(country.code)} />
       <div className="super-table-wrap">
         <table className="super-table super-table--plain super-table--tight">

@@ -13,6 +13,21 @@ const LEVEL = {
 };
 
 import { DigestCard } from "./SuperExtras";
+import { MakeTask } from "./SuperWatch";
+
+/** Lets this computer show an urgent alert by itself, while head office is open in a tab. */
+function TellMe() {
+  const supported = typeof Notification !== "undefined";
+  const [state, setState] = React.useState(supported ? Notification.permission : "unsupported");
+  if (!supported) return null;
+  if (state === "granted") return <span className="super-dim">This computer shows urgent alerts while head office is open.</span>;
+  if (state === "denied") return <span className="super-dim">This browser has blocked notifications for head office.</span>;
+  return (
+    <button type="button" className="super-link" onClick={() => Notification.requestPermission().then(setState)}>
+      Show urgent alerts on this computer
+    </button>
+  );
+}
 
 function SuperAlerts() {
   const { data, isLoading, isError, isFetching, refetch } = useGetSuperAlertsQuery(undefined, {
@@ -32,6 +47,7 @@ function SuperAlerts() {
           {isFetching ? "Checking…" : "Check now"}
         </button>
       </div>
+      <TellMe />
       {isError && <p className="super-error">The alerts could not be loaded. Try again.</p>}
       {openError && <p className="super-error">{openError}</p>}
       {isLoading && <p className="super-dim">Loading…</p>}
@@ -70,11 +86,14 @@ function SuperAlerts() {
                   </div>
                   <div className="super-dim">{a.detail}</div>
                 </div>
-                {a.open && (
-                  <button type="button" className="super-link" onClick={() => open(a.country, a.open)}>
-                    Open in {a.country_name}
-                  </button>
-                )}
+                <span className="super-people-acts">
+                  <MakeTask alert={a} />
+                  {a.open && (
+                    <button type="button" className="super-link" onClick={() => open(a.country, a.open)}>
+                      Open in {a.country_name}
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

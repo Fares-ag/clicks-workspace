@@ -9,6 +9,8 @@ import { useCreateAdminMutation } from "../../store/adminApi";
 import { useCreateFinanceUserMutation } from "../../store/financeApi";
 import { countryName } from "../../utils/market";
 import { LaunchChecklist } from "./SuperLists";
+import { Link } from "react-router-dom";
+import { PriceLimits } from "./SuperSettings";
 
 /**
  * Each country's settings, for head office: open or pause it, what it offers,
@@ -53,6 +55,9 @@ function CountryCard({ country, staff }) {
     monthlyJobs: country.targets?.monthlyJobs ?? "",
     assignMinutes: country.targets?.assignMinutes ?? "",
     arriveMinutes: country.targets?.arriveMinutes ?? "",
+    headOfficeFeePercent: country.headOfficeFeePercent ?? "",
+    taxRate: country.tax?.ratePercent ?? "",
+    taxNumber: country.tax?.registrationNumber || "",
   });
   // The person being added, and as what: "Country GM", "Admin" or "Finance".
   const [gm, setGm] = useState(null);
@@ -106,7 +111,12 @@ function CountryCard({ country, staff }) {
     <section className="super-card super-country-card">
       <header>
         <div>
-          <h2>{countryName(country)}</h2>
+          <h2>
+            {countryName(country)}{" "}
+            <Link className="super-link" to={`/country/${country.code}`}>
+              Its own page
+            </Link>
+          </h2>
           <p className="super-dim">
             {country.code} · {country.currency} · {country.timezone} · {country.callingCode} ·{" "}
             {cashOnly ? "cash only" : "cash and card"}
@@ -196,7 +206,7 @@ function CountryCard({ country, staff }) {
         were issued under.
       </p>
 
-      <h3>Dollars, targets and service times</h3>
+      <h3>Dollars, targets, service times, fee and tax</h3>
       <form
         className="super-form"
         onSubmit={(e) => {
@@ -204,6 +214,12 @@ function CountryCard({ country, staff }) {
           change(
             {
               usdRate: moneySettings.usdRate === "" ? null : Number(moneySettings.usdRate),
+              headOfficeFeePercent: moneySettings.headOfficeFeePercent === "" ? null : Number(moneySettings.headOfficeFeePercent),
+              tax: {
+                name: country.tax?.name || "VAT",
+                ratePercent: moneySettings.taxRate === "" ? null : Number(moneySettings.taxRate),
+                registrationNumber: moneySettings.taxNumber,
+              },
               targets: {
                 monthlyRevenue: moneySettings.monthlyRevenue === "" ? null : Number(moneySettings.monthlyRevenue),
                 monthlyJobs: moneySettings.monthlyJobs === "" ? null : Number(moneySettings.monthlyJobs),
@@ -270,6 +286,39 @@ function CountryCard({ country, staff }) {
             onChange={(e) => setMoneySettings({ ...moneySettings, arriveMinutes: e.target.value })}
           />
         </label>
+        <label>
+          Head-office fee, percent of revenue
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="any"
+            value={moneySettings.headOfficeFeePercent}
+            placeholder="No fee"
+            onChange={(e) => setMoneySettings({ ...moneySettings, headOfficeFeePercent: e.target.value })}
+          />
+        </label>
+        <label>
+          Tax (VAT) rate, percent
+          <input
+            type="number"
+            min="0"
+            max="50"
+            step="any"
+            value={moneySettings.taxRate}
+            placeholder="No tax"
+            onChange={(e) => setMoneySettings({ ...moneySettings, taxRate: e.target.value })}
+          />
+        </label>
+        <label>
+          Tax registration number
+          <input
+            value={moneySettings.taxNumber}
+            maxLength={40}
+            placeholder="If there is one"
+            onChange={(e) => setMoneySettings({ ...moneySettings, taxNumber: e.target.value })}
+          />
+        </label>
         <button type="submit" className="super-button" disabled={isLoading}>
           Save
         </button>
@@ -287,6 +336,8 @@ function CountryCard({ country, staff }) {
             .map((h) => `${h.rate} ${h.from === "0000-00" ? "before that" : `from ${h.from}`}`)
             .join(", ")}.`}
       </p>
+
+      <PriceLimits country={country} />
 
       <h3>People</h3>
       <p className="super-note">

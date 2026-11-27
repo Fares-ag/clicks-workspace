@@ -3,6 +3,8 @@ import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { QRCode } from "antd";
 import {
+  useRepeatCostsMutation,
+  useSetAccountActiveMutation,
   useAskNewPasswordMutation,
   useAskSetUpAccountsMutation,
   useConfirmTwoStepMutation,
@@ -329,6 +331,8 @@ function TwoStepCard() {
 function PeopleTable({ people, me }) {
   const [askNewPassword] = useAskNewPasswordMutation();
   const [resetTwoStep] = useResetTwoStepMutation();
+  const [setAccountActive] = useSetAccountActiveMutation();
+  const [refused, setRefused] = useState("");
   if (!people.length) return <p className="super-dim">Nobody yet.</p>;
   return (
     <div className="super-table-wrap">
@@ -369,6 +373,24 @@ function PeopleTable({ people, me }) {
                         {p.new_password_asked ? "Take the request back" : "Ask for a new password"}
                       </button>
                     )}
+                    {p.id !== me && (
+                      <button
+                        type="button"
+                        className="super-link"
+                        onClick={async () => {
+                          setRefused("");
+                          if (p.active && !window.confirm(`Switch ${p.name}'s account off? They are signed out at once and cannot sign in until it is switched on again.`)) return;
+                          try {
+                            await setAccountActive({ id: p.id, on: !p.active }).unwrap();
+                          } catch (err) {
+                            setRefused(err?.data?.message || "That could not be changed.");
+                          }
+                        }}
+                      >
+                        {p.active ? "Switch off" : "Switch on"}
+                      </button>
+                    )}
+                    {refused && <span className="super-error">{refused}</span>}
                     {p.two_step && p.id !== me && (
                       <button
                         type="button"
@@ -491,6 +513,8 @@ export function RunningCostsCard({ month }) {
   const { data, isLoading, isError } = useGetSuperCostsQuery({ month });
   const [addCost, { isLoading: adding }] = useAddSuperCostMutation();
   const [removeCost] = useRemoveSuperCostMutation();
+  const [repeatCosts, { isLoading: repeating }] = useRepeatCostsMutation();
+  const [repeated, setRepeated] = useState("");
   const [form, setForm] = useState({ code: "", category: "rent", amount: "", note: "" });
   const [error, setError] = useState("");
   const countries = data?.countries || [];
@@ -558,6 +582,30 @@ export function RunningCostsCard({ month }) {
               Add cost
             </button>
           </form>
+          <p className="super-cost-repeat">
+            <button
+              type="button"
+              className="super-link"
+              disabled={repeating}
+              onClick={async () => {
+                setError("");
+                setRepeated("");
+                try {
+                  const out = await repeatCosts({ month }).unwrap();
+                  setRepeated(
+                    out.copied
+                      ? `${num(out.copied)} ${out.copied === 1 ? "cost" : "costs"} copied from ${out.from}. Countries that already had costs this month were left as they are.`
+                      : `Nothing was copied: either ${out.from} has no costs, or this month already has some.`
+                  );
+                } catch (err) {
+                  setError(err?.data?.message || "The costs were not copied. Try again.");
+                }
+              }}
+            >
+              Repeat last month's costs
+            </button>
+            {repeated && <span className="super-dim"> {repeated}</span>}
+          </p>
           {countries.every((c) => c.rows.length === 0) ? (
             <p className="super-dim">No running costs written for this month yet.</p>
           ) : (
