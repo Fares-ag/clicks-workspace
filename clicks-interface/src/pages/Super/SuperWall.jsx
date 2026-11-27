@@ -1,33 +1,31 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { GoogleMap, OverlayView, OverlayViewF, useJsApiLoader } from "@react-google-maps/api";
-import { googleMapsLoaderOptions, GOOGLE_MAPS_API_KEY } from "../../config/googleMapsLoader";
 import {
   useGetSuperAlertsQuery,
+  useGetSuperHeatMapQuery,
   useGetSuperLaunchQuery,
   useGetSuperLiveMapQuery,
   useGetSuperOverviewQuery,
 } from "../../store/superInsightsApi";
-import { colourOf, local, num, percent, usd } from "./superKit";
-import WallScene from "./WallScene";
+import { local, num, percent, usd } from "./superKit";
+import WallCosmos from "./WallCosmos";
 
 /**
- * A screen for the wall: today in every country, big enough to read across a
- * room, refreshing by itself. No menus and nothing to click but the way out.
+ * A screen to leave on the wall: today in every country, over a room of light.
+ * No menus and nothing to click but the way out.
  *
- * It is the admin's own light look and the Sanad red, made into a room. Behind
- * everything is the city at the hour it really is there (WallScene): the sky
- * follows the country's clock, every truck on the road is a technician online,
- * every lit window a job completed today. The figures sit on paper-white glass
- * over it. The day's counts turn over like a station board, each country keeps
- * its own wall clock with a sweeping second hand, and the live map sits in a
- * frame at the side. With several countries open, each gets a card with its
- * own map. Countries not open yet wait at the side.
+ * Behind everything the country is drawn as a galaxy (WallCosmos): every star
+ * a job from the last year where it happened, red veins joining the busiest
+ * places, a bright light for each technician online now. It is the one screen
+ * in head office that is dark, by the owner's wish for a piece to keep on
+ * display; the colour of the veins is the Sanad red, lit.
  *
- * Every figure is the same one the other head-office pages show, and the
- * picture is drawn from those same figures.
+ * The figures over it are few and large, and they are the same ones the other
+ * head-office pages show: jobs today, revenue, completed, cancelled,
+ * technicians online, SOS waiting, each country's own clock, and what needs
+ * attention, one line at a time.
  */
-const today = () => new Date().toISOString().slice(0, 10);
+const dayOf = (date) => date.toISOString().slice(0, 10);
 
 function useNow(everyMs = 20000) {
   const [now, setNow] = useState(new Date());
@@ -36,6 +34,26 @@ function useNow(everyMs = 20000) {
     return () => clearInterval(timer);
   }, [everyMs]);
   return now;
+}
+
+/** A number that climbs to its new value instead of jumping. */
+function useClimb(target) {
+  const [shown, setShown] = useState(target);
+  useEffect(() => {
+    if (target == null) return undefined;
+    let frame = 0;
+    const from = shown ?? 0;
+    const began = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - began) / 1400);
+      setShown(Math.round(from + (target - from) * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
+  return shown;
 }
 
 const timeIn = (now, timezone) => now.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", timeZone: timezone });
@@ -48,276 +66,182 @@ function clockIn(now, timezone) {
 
 const TICKS = Array.from({ length: 12 }, (_, i) => i);
 
-/** A wall clock in the country's own time. The second hand sweeps by itself. */
+/** A clock in the country's own time, drawn in light. The second hand sweeps by itself. */
 function Clock({ now, timezone }) {
   const { hour, minute, second } = clockIn(now, timezone);
-  // Where the second hand stands when the clock is hung; from then on it runs.
   const [startedAt] = useState(() => {
     const d = new Date();
     return d.getSeconds() + d.getMilliseconds() / 1000;
   });
   return (
-    <span className="wall-clock">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle className="wall-clock-face" cx="50" cy="50" r="46" />
-        {TICKS.map((i) => (
-          <line key={i} className={`wall-clock-tick${i % 3 === 0 ? " is-quarter" : ""}`} x1="50" y1="9" x2="50" y2={i % 3 === 0 ? 17 : 14} transform={`rotate(${i * 30} 50 50)`} />
-        ))}
-        <line className="wall-clock-hour" x1="50" y1="53" x2="50" y2="28" transform={`rotate(${(hour % 12) * 30 + minute * 0.5} 50 50)`} />
-        <line className="wall-clock-minute" x1="50" y1="54" x2="50" y2="15" transform={`rotate(${minute * 6 + second * 0.1} 50 50)`} />
-        <g className="wall-clock-second" style={{ animationDelay: `-${startedAt}s` }}>
-          <line x1="50" y1="61" x2="50" y2="12" />
-          <circle cx="50" cy="50" r="2.8" />
-        </g>
-      </svg>
-      <span className="wall-clock-time">{timeIn(now, timezone)}</span>
-    </span>
+    <svg className="wall-clock" viewBox="0 0 100 100" aria-hidden="true">
+      <circle className="wall-clock-face" cx="50" cy="50" r="46" />
+      {TICKS.map((i) => (
+        <line key={i} className="wall-clock-tick" x1="50" y1="9" x2="50" y2={i % 3 === 0 ? 17 : 13} transform={`rotate(${i * 30} 50 50)`} />
+      ))}
+      <line className="wall-clock-hour" x1="50" y1="52" x2="50" y2="29" transform={`rotate(${(hour % 12) * 30 + minute * 0.5} 50 50)`} />
+      <line className="wall-clock-minute" x1="50" y1="53" x2="50" y2="16" transform={`rotate(${minute * 6 + second * 0.1} 50 50)`} />
+      <g className="wall-clock-second" style={{ animationDelay: `-${startedAt}s` }}>
+        <line x1="50" y1="60" x2="50" y2="12" />
+        <circle cx="50" cy="50" r="2.4" />
+      </g>
+    </svg>
   );
 }
 
-/**
- * A number on flaps, like a station board. A flap turns over only when its
- * own digit changes; signs and commas sit between the flaps.
- */
-function Flip({ value }) {
-  const text = String(value);
-  const chars = [...text];
+function CountryClock({ country, launch, now, showing }) {
+  const done = launch?.done ?? 0;
+  const total = launch?.total ?? 1;
   return (
-    <span className="wall-flip" role="img" aria-label={text}>
-      {chars.map((ch, i) => {
-        const place = chars.length - i;
-        return /\d/.test(ch) ? (
-          <span key={`${place}-${ch}`} className="wall-flap" style={{ "--place": place }} aria-hidden="true">
-            {ch}
-          </span>
-        ) : (
-          <span key={`${place}-mark`} className="wall-flip-mark" aria-hidden="true">
-            {ch}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-function Figure({ label, value, sub, hot = false, lead = false, flip = false }) {
-  return (
-    <div className={`wall-figure${hot ? " is-hot" : ""}${lead ? " is-lead" : ""}`}>
-      <div className="wall-figure-value">{flip && value !== "–" ? <Flip value={value} /> : value}</div>
-      <div className="wall-figure-label">{label}</div>
-      {sub && <div className="wall-figure-sub">{sub}</div>}
+    <div className={`wall-place${country.active ? " is-open" : ""}${showing ? " is-showing" : ""}`}>
+      <Clock now={now} timezone={country.timezone} />
+      <div className="wall-place-text">
+        <div className="wall-place-name">{country.name}</div>
+        <div className="wall-place-time">{timeIn(now, country.timezone)}</div>
+        {!country.active && (
+          <>
+            <div className="wall-place-bar" role="img" aria-label={`${done} of ${total} steps done`}>
+              <span style={{ width: `${(done / total) * 100}%` }} />
+            </div>
+            <div className="wall-place-note">Not open yet{launch ? ` · ${done} of ${total} steps` : ""}</div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
 
-// The same map the admin's own Live Map shows, in its own colours.
-const MAP_OPTIONS = { disableDefaultUI: true, gestureHandling: "none", clickableIcons: false };
-const FILL = { width: "100%", height: "100%" };
-const CENTRED = (width, height) => ({ x: -(width / 2), y: -(height / 2) });
-
-function Pin({ position, kind, order }) {
+function Stat({ label, value, sub, hot = false }) {
   return (
-    <OverlayViewF position={position} mapPaneName={OverlayView.OVERLAY_LAYER} getPixelPositionOffset={CENTRED}>
-      <span className={`wall-pin wall-pin--${kind}`} style={{ "--wait": `${(order % 9) * 0.4}s` }}>
-        <i />
-      </span>
-    </OverlayViewF>
-  );
-}
-
-function LiveMap({ live, mapReady }) {
-  const centre = useMemo(
-    () => (live ? { lat: live.center.lat, lng: live.center.lng } : null),
-    [live?.center.lat, live?.center.lng]
-  );
-  if (!mapReady || !centre) return null;
-  return (
-    <GoogleMap mapContainerStyle={FILL} center={centre} zoom={10} options={MAP_OPTIONS}>
-      {live.technicians.map((t, i) => (
-        <Pin key={t.id} position={{ lat: t.lat, lng: t.lng }} kind={t.status === "On Job" ? "job" : "free"} order={i} />
-      ))}
-      {live.sos.map((s, i) => (
-        <Pin key={s.id} position={{ lat: s.lat, lng: s.lng }} kind="sos" order={i} />
-      ))}
-    </GoogleMap>
-  );
-}
-
-function MapKey({ inline = false }) {
-  return (
-    <ul className={`wall-map-key${inline ? " is-inline" : ""}`}>
-      <li>
-        <i className="wall-key-dot" /> Free
-      </li>
-      <li>
-        <i className="wall-key-square" /> On a job
-      </li>
-      <li>
-        <i className="wall-key-triangle" /> SOS waiting
-      </li>
-    </ul>
-  );
-}
-
-function OpenCountry({ country, live, now, mapReady, solo }) {
-  const online = live ? live.counts.online + live.counts.on_job : null;
-  const sos = live?.counts.sos_waiting || 0;
-  return (
-    <section className="wall-card" style={{ "--wall-colour": colourOf(country.code) }}>
-      <header className="wall-card-head">
-        <h2>{country.name}</h2>
-        <Clock now={now} timezone={country.timezone} />
-      </header>
-      <div className="wall-main">
-        <div className="wall-jobs">
-          <span className="wall-jobs-number">
-            <Flip value={num(country.jobs)} />
-          </span>
-          <span className="wall-jobs-label">jobs today</span>
-        </div>
-        <div className="wall-revenue">
-          <span className="wall-revenue-main">{local(country.revenue)}</span>
-          <span className="wall-revenue-usd">{usd(country.revenue.usd)}</span>
-        </div>
-      </div>
-      <div className="wall-figures">
-        <Figure label="Completed" value={num(country.completed)} />
-        <Figure label="Cancelled" value={country.jobs ? percent(country.cancel_rate) : "–"} />
-        <Figure label="Technicians online" value={online === null ? "–" : num(online)} sub={live ? `${num(live.counts.on_job)} on a job` : null} />
-        <Figure label="SOS waiting" value={live ? num(sos) : "–"} hot={sos > 0} />
-      </div>
-      {!solo && (
-        <div className="wall-map">
-          <LiveMap live={live} mapReady={mapReady} />
-          <MapKey />
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ClosedCountry({ country, launch, now }) {
-  const done = launch?.done ?? 0;
-  const total = launch?.total ?? 1;
-  return (
-    <section className="wall-next" style={{ "--wall-colour": colourOf(country.code) }}>
-      <header className="wall-card-head">
-        <div>
-          <h3>{country.name}</h3>
-          <div className="wall-next-state">Not open yet</div>
-        </div>
-        <Clock now={now} timezone={country.timezone} />
-      </header>
-      {launch && (
-        <>
-          <div className="wall-next-bar" role="img" aria-label={`${done} of ${total} steps done`}>
-            <span style={{ width: `${(done / total) * 100}%` }} />
-          </div>
-          <div className="wall-next-steps">
-            {done} of {total} steps done{launch.next ? `. Next: ${launch.next.charAt(0).toLowerCase()}${launch.next.slice(1)}.` : "."}
-          </div>
-        </>
-      )}
-    </section>
+    <div className={`wall-stat${hot ? " is-hot" : ""}`}>
+      <div className="wall-stat-value">{value}</div>
+      <div className="wall-stat-label">{label}</div>
+      {sub && <div className="wall-stat-sub">{sub}</div>}
+    </div>
   );
 }
 
 function SuperWall() {
-  const day = today();
+  const now = useNow();
+  const day = dayOf(now);
+  const yearAgo = useMemo(() => dayOf(new Date(Date.parse(day) - 365 * 86400000)), [day]);
   const { data } = useGetSuperOverviewQuery({ from: day, to: day }, { pollingInterval: 30000 });
   const { data: live } = useGetSuperLiveMapQuery(undefined, { pollingInterval: 15000 });
   const { data: alerts } = useGetSuperAlertsQuery(undefined, { pollingInterval: 30000 });
   const { data: launch } = useGetSuperLaunchQuery({}, { pollingInterval: 120000 });
-  const { isLoaded } = useJsApiLoader(googleMapsLoaderOptions);
-  const now = useNow();
+  // Where the jobs of the last year happened: the stars. It changes slowly, so it is asked for rarely.
+  const { data: heat } = useGetSuperHeatMapQuery({ from: yearAgo, to: day }, { pollingInterval: 1800000 });
+  const [showing, setShowing] = useState(null);
+  const [line, setLine] = useState(0);
+
   const countries = data?.countries || [];
-  // Busiest open country first; the ones not open yet wait at the side.
+  // Busiest open country first; the ones not open yet follow.
   const open = countries.filter((c) => c.active).sort((a, b) => b.jobs - a.jobs);
   const closed = countries.filter((c) => !c.active);
-  const liveOf = (code) => live?.countries.find((c) => c.code === code);
-  const launchOf = (code) => launch?.countries?.find((c) => c.code === code);
-  const pressing = (alerts?.alerts || []).filter((a) => a.severity !== "note").slice(0, 4);
-  const mapReady = isLoaded && Boolean(GOOGLE_MAPS_API_KEY.trim());
   const several = countries.length > 1;
-  // One open country: its figures stand at the left and its map hangs at the side.
-  const solo = open.length === 1;
-  // The sky wears the hour of the busiest open country.
-  const lead = open[0] || countries[0];
-  const clock = lead ? clockIn(now, lead.timezone) : { hour: now.getHours(), minute: now.getMinutes() };
+  const one = open.length === 1 ? open[0] : null;
+  const launchOf = (code) => launch?.countries?.find((c) => c.code === code);
+  const pressing = (alerts?.alerts || []).filter((a) => a.severity !== "note").slice(0, 6);
+  const sos = live?.total.sos_waiting || 0;
+  const jobs = useClimb(data ? data.total.jobs : null);
+
+  const openCodes = open.map((c) => c.code).join(",");
+  const places = useMemo(
+    () =>
+      openCodes
+        .split(",")
+        .filter(Boolean)
+        .map((code) => {
+          const drawn = heat?.countries.find((c) => c.code === code);
+          const here = live?.countries.find((c) => c.code === code);
+          return drawn ? { code, center: drawn.center, points: drawn.points, zone: drawn.zones?.[0]?.shape, technicians: here?.technicians || [], sos: here?.sos || [] } : null;
+        })
+        .filter(Boolean),
+    [openCodes, heat, live]
+  );
+
+  // What needs attention, one line at a time.
+  useEffect(() => {
+    if (pressing.length < 2) return undefined;
+    const timer = setInterval(() => setLine((n) => n + 1), 9000);
+    return () => clearInterval(timer);
+  }, [pressing.length]);
+  const alert = pressing.length ? pressing[line % pressing.length] : null;
 
   return (
-    <div className={`wall${solo ? " is-solo" : ""}`}>
-      <WallScene
-        hour={clock.hour + clock.minute / 60}
-        free={live?.total.online || 0}
-        onJob={live?.total.on_job || 0}
-        sos={live?.total.sos_waiting || 0}
-        completed={data?.total.completed || 0}
-      />
+    <div className="wall">
+      <WallCosmos places={places} onShow={setShowing} />
+      <div className="wall-haze" aria-hidden="true" />
 
-      <header className="wall-head">
+      <header className="wall-top">
         <div className="wall-brand">
-          <span className="wall-logo">
-            <img src="/logo/sanad-rsa.png" alt="Sanad RSA" />
-          </span>
-          <span className="wall-leaf" aria-hidden="true">
-            <span className="wall-leaf-month">{now.toLocaleDateString("en-GB", { month: "short" })}</span>
-            <span className="wall-leaf-day">{now.getDate()}</span>
-          </span>
+          <img src="/logo/sanad-rsa.png" alt="Sanad RSA" />
           <div>
             <h1>Today{several ? ", every country" : ""}</h1>
             <p>{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
           </div>
         </div>
-        <div className="wall-totals">
-          <Figure flip lead label="Jobs today" value={data ? num(data.total.jobs) : "–"} />
-          <Figure flip label={several ? "Revenue, all countries" : "Revenue"} value={data ? usd(data.total.revenue_usd) : "–"} />
-          <Figure flip label="Technicians online" value={live ? num(live.total.online + live.total.on_job) : "–"} />
-          <Figure flip label="SOS waiting" value={live ? num(live.total.sos_waiting) : "–"} hot={(live?.total.sos_waiting || 0) > 0} />
+        <div className="wall-places">
+          {[...open, ...closed].map((c) => (
+            <CountryClock key={c.code} country={c} launch={launchOf(c.code)} now={now} showing={open.length > 1 && showing === c.code} />
+          ))}
         </div>
         <Link className="wall-leave" to="/">
           Leave
         </Link>
       </header>
 
-      <div className={`wall-body${closed.length || solo ? " has-side" : ""}`}>
-        <div className="wall-open" style={{ "--wall-columns": Math.min(3, Math.max(1, open.length)) }}>
-          {open.map((c) => (
-            <OpenCountry key={c.code} country={c} live={liveOf(c.code)} now={now} mapReady={mapReady} solo={solo} />
-          ))}
-          {data && open.length === 0 && <p className="wall-empty">No country is open.</p>}
-        </div>
-        {(closed.length > 0 || solo) && (
-          <aside className="wall-side">
-            {solo && mapReady && (
-              <section className="wall-mapcard" style={{ "--wall-colour": colourOf(open[0].code) }}>
-                <div className="wall-map">
-                  <LiveMap live={liveOf(open[0].code)} mapReady={mapReady} />
-                </div>
-                <MapKey inline />
-              </section>
+      <div className="wall-floor">
+        <div className="wall-hero">
+          <div className="wall-hero-number">{jobs == null ? "–" : num(jobs)}</div>
+          <div className="wall-hero-words">
+            <div className="wall-hero-label">jobs today{open.length > 1 ? ", all countries" : one ? ` in ${one.name}` : ""}</div>
+            {data && (
+              <div className="wall-hero-money">
+                {one ? local(one.revenue) : usd(data.total.revenue_usd)}
+                {one && one.revenue.usd != null && <span>{usd(one.revenue.usd)}</span>}
+              </div>
             )}
-            {closed.length > 0 && <div className="wall-side-title">Opening next</div>}
-            {closed.map((c) => (
-              <ClosedCountry key={c.code} country={c} launch={launchOf(c.code)} now={now} />
-            ))}
-          </aside>
-        )}
+          </div>
+        </div>
+        <div className="wall-stats">
+          <Stat label="Completed" value={data ? num(data.total.completed) : "–"} />
+          <Stat label="Cancelled" value={data && data.total.jobs ? percent(data.total.cancel_rate) : "–"} />
+          <Stat label="Technicians online" value={live ? num(live.total.online + live.total.on_job) : "–"} sub={live ? `${num(live.total.on_job)} on a job` : null} />
+          <Stat label="SOS waiting" value={live ? num(sos) : "–"} hot={sos > 0} />
+        </div>
       </div>
 
+      {open.length > 1 && (
+        <div className="wall-each">
+          {open.map((c) => (
+            <div key={c.code} className={`wall-each-row${showing === c.code ? " is-showing" : ""}`}>
+              <strong>{c.name}</strong>
+              <span>{num(c.jobs)} jobs</span>
+              <span>{local(c.revenue)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <footer className="wall-foot">
-        {pressing.length === 0 ? (
-          <span className="wall-calm">Nothing needs attention.</span>
+        {alert ? (
+          <div key={`${line}-${alert.title}`} className={`wall-line wall-line--${alert.severity}`}>
+            <i />
+            <strong>{alert.country_name}</strong> {alert.title}
+            {pressing.length > 1 && (
+              <em>
+                {(line % pressing.length) + 1} of {pressing.length}
+              </em>
+            )}
+          </div>
         ) : (
-          pressing.map((a, i) => (
-            <span key={i} className={`wall-alert wall-alert--${a.severity}`}>
-              <strong>{a.country_name}</strong> {a.title}
-            </span>
-          ))
+          <div className="wall-line wall-line--calm">Nothing needs attention.</div>
         )}
-        <span className="wall-caption">
-          <b>Each truck</b> is a technician online · <b>each lit window</b> a job completed today · the sky is {lead ? lead.name : "local"} time
-        </span>
+        <div className="wall-caption">
+          Every star is a job from the last year, where it happened · the red veins join the busiest places ·
+          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job <i className="wall-key wall-key--sos" /> SOS waiting
+        </div>
       </footer>
     </div>
   );
