@@ -412,6 +412,11 @@ class HomeCubit extends Cubit<HomeState> {
       _emitLoaded();
       _syncLocationTracking();
       _syncSessionPoll();
+      // The news of a job is short: an address, no pin, few details. Read
+      // the job in full now. Left to the 45-second refresh, a technician who
+      // accepted and set off at once had no pin: the map could not place
+      // the customer and arrival could not be marked by GPS.
+      fetchSession();
     };
 
     _socketService.onEnRouteConfirmed = (data) => _mergeJobStatus(data);
@@ -1224,6 +1229,8 @@ class HomeCubit extends Cubit<HomeState> {
     );
     // Another job may still be waiting, or this accept failed.
     _ringForWaitingJob();
+    // Accepted before the full job had been read (see onNewJobAssigned).
+    if (ok && jobId == id && jobLatLng() == null && !isClosed) fetchSession();
     return ok;
   }
 

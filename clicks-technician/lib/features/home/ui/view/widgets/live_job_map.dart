@@ -404,14 +404,12 @@ class _LiveJobMapState extends State<LiveJobMap> {
     } catch (_) {}
   }
 
+  /// Brings the technician and the customer into view together.
   Future<void> _fitBounds() async {
     final c = _controller;
     if (c == null) return;
     final tech = _techPos;
     final dest = _destination;
-    final padTop = 80.0;
-    final padBottom = widget.bottomPadding + 24;
-    final padSide = 48.0;
 
     if (tech != null && dest != null) {
       final sw = LatLng(
@@ -428,26 +426,27 @@ class _LiveJobMapState extends State<LiveJobMap> {
         await c.animateCamera(CameraUpdate.newLatLngZoom(tech, 15));
         return;
       }
+      // ONE move. Three used to be sent in a row here (fit, fit again with
+      // a margin, then a small nudge). A camera move answers before it has
+      // finished, so each cut the one before short and the map ended where
+      // the last small nudge left it: on the technician, with the customer
+      // off the screen. The map's own padding (see `padding:` below) already
+      // keeps both ends clear of the job sheet and the buttons at the top.
+      final update = CameraUpdate.newLatLngBounds(
+        LatLngBounds(southwest: sw, northeast: ne),
+        56,
+      );
       try {
-        await c.animateCamera(
-          CameraUpdate.newLatLngBounds(
-            LatLngBounds(southwest: sw, northeast: ne),
-            0,
-          ),
-        );
-        // Apply asymmetric padding so markers sit above the bottom sheet.
-        await c.animateCamera(
-          CameraUpdate.newLatLngBounds(
-            LatLngBounds(southwest: sw, northeast: ne),
-            padSide,
-          ),
-        );
-        // Extra nudge: move camera center slightly up via scroll.
-        await c.animateCamera(
-          CameraUpdate.scrollBy(0, -(padBottom - padTop) / 4),
-        );
+        await c.animateCamera(update);
       } catch (_) {
-        await c.animateCamera(CameraUpdate.newLatLngZoom(tech, 13));
+        // The map has no size yet: once more when it has been laid out.
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (!mounted || !identical(_controller, c)) return;
+        try {
+          await c.animateCamera(update);
+        } catch (_) {
+          await c.animateCamera(CameraUpdate.newLatLngZoom(tech, 13));
+        }
       }
     } else if (tech != null) {
       await c.animateCamera(CameraUpdate.newLatLngZoom(tech, 15));
@@ -543,7 +542,14 @@ class _LiveJobMapState extends State<LiveJobMap> {
           zoomControlsEnabled: false,
           mapToolbarEnabled: false,
           compassEnabled: false,
-          padding: EdgeInsets.only(bottom: bottomPad, top: 72),
+          // Clear of the job sheet, the buttons at the top and the two
+          // round buttons at the side: a pin fitted to the edge sat under
+          // them.
+          padding: EdgeInsetsDirectional.only(
+            bottom: bottomPad,
+            top: 72,
+            end: 56,
+          ).resolve(Directionality.of(context)),
           style: DeviceCapability.isLowEnd ? null : kMapStyle,
           onMapCreated: (controller) async {
             _controller = controller;
