@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -20,7 +21,42 @@ class JobDisplay {
         ? raw
         : DateTime.tryParse(raw?.toString() ?? '');
     if (dt == null) return '—';
-    return DateFormat('MMM d, yyyy - h:mm a').format(dt.toLocal());
+    final when = dt.toLocal();
+    if (appIsArabic) {
+      // Day before month, as Arabic writes a date, in Arabic digits.
+      return localDigits(DateFormat('d MMM yyyy - h:mm a').format(when));
+    }
+    return DateFormat('MMM d, yyyy - h:mm a').format(when);
+  }
+
+  /// The words the app writes itself when a job has no customer name, no
+  /// issue or no place. `HomeCubit` keeps them in English, because the
+  /// same values fill the edit boxes, go to the server and the maps app,
+  /// and are compared by the map. On screen they go through here.
+  static const _standIns = {
+    'Customer',
+    'Roadside assistance',
+    'Location not provided',
+  };
+
+  /// [value] as shown: a stand-in is written in the app's language, and
+  /// anything that came from the job is left as it is.
+  static String shown(String value) =>
+      _standIns.contains(value) ? t(value) : value;
+
+  static final _latLng = RegExp(
+    r'^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$',
+  );
+
+  /// A job's place as shown. A bare "25.2854, 51.5310" is kept in that
+  /// order inside Arabic: a right-to-left line would draw the second
+  /// number first. For display only.
+  static String place(String location) {
+    if (appIsArabic && _latLng.hasMatch(location)) {
+      return '${String.fromCharCode(0x2066)}${location.trim()}'
+          '${String.fromCharCode(0x2069)}';
+    }
+    return shown(location);
   }
 
   static String vehicleLine(Map<String, dynamic> job) {
@@ -62,7 +98,7 @@ class JobDisplay {
     if (issue.isNotEmpty && type.isNotEmpty) return '$type · $issue';
     if (issue.isNotEmpty) return issue;
     if (type.isNotEmpty) return type;
-    return 'Vehicle details unavailable';
+    return t('Vehicle details unavailable');
   }
 
   static String _formatVehicleBits({
@@ -82,10 +118,12 @@ class JobDisplay {
     }
     if (plate.isNotEmpty) {
       line = line.isEmpty
-          ? 'Plate No. $plate'
-          : '$line (Plate No. $plate)';
+          ? t('Plate No. {plate}', {'plate': ltrText(plate)})
+          : t('{vehicle} (Plate No. {plate})',
+              {'vehicle': line, 'plate': ltrText(plate)});
     }
-    return line;
+    // A year reads in the app's digits with or without a plate after it.
+    return localDigits(line);
   }
 
   static String statusLabel(String status) => JobStatusLabels.labelFor(status);

@@ -5,6 +5,7 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -82,20 +83,24 @@ class _AddJobScreenState extends State<AddJobScreen> {
       } catch (_) {}
       _location.text = label;
       if (mounted) {
-        AppSnackBars.successSnackBar('Current location added');
+        AppSnackBars.successSnackBar(t('Current location added'));
       }
     } catch (e) {
       if (!mounted) return;
       final message = e.toString().replaceFirst('Exception: ', '');
       if (message.contains('Location services are disabled')) {
-        AppSnackBars.errorSnackBar('Turn on location services to use GPS');
+        AppSnackBars.errorSnackBar(
+          t('Turn on location services to use GPS'),
+        );
         await Geolocator.openLocationSettings();
       } else if (message.contains('permanently denied')) {
-        AppSnackBars.errorSnackBar('Allow location in Settings to use GPS');
+        AppSnackBars.errorSnackBar(
+          t('Allow location in Settings to use GPS'),
+        );
         await Geolocator.openAppSettings();
       } else {
         AppSnackBars.errorSnackBar(
-          message.isNotEmpty ? message : 'Could not get current location',
+          message.isNotEmpty ? message : t('Could not get current location'),
         );
       }
     } finally {
@@ -118,14 +123,16 @@ class _AddJobScreenState extends State<AddJobScreen> {
         _issue.text.trim().isEmpty ||
         _location.text.trim().isEmpty ||
         _price.text.trim().isEmpty) {
-      AppSnackBars.errorSnackBar('Fill required fields (phone = 8 digits)');
+      AppSnackBars.errorSnackBar(
+        t('Fill required fields (phone = 8 digits)'),
+      );
       return;
     }
     // A price that could not be read used to be sent as 0.
     final price = PriceInput.parse(_price.text);
     if (price == null) {
       AppSnackBars.errorSnackBar(
-        'Enter the price in digits, for example 150 or 150.50',
+        t('Enter the price in digits, for example 150 or 150.50'),
       );
       return;
     }
@@ -150,12 +157,12 @@ class _AddJobScreenState extends State<AddJobScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
-      AppSnackBars.successSnackBar('Job created — you can start now');
+      AppSnackBars.successSnackBar(t('Job created — you can start now'));
       Navigator.pop(context);
       await openActiveJobScreen(context, widget.cubit);
     } else {
       AppSnackBars.errorSnackBar(
-        widget.cubit.lastActionError ?? 'Failed to create job',
+        widget.cubit.lastActionError ?? t('Failed to create job'),
       );
     }
   }
@@ -219,11 +226,11 @@ class _AddJobScreenState extends State<AddJobScreen> {
             controller: _location,
             maxLines: 2,
             style: _text(15, SanadColors.ink),
-            decoration: _inputDeco('Location *').copyWith(
-              hintText: 'Address, lat/lng, or Google Maps / Waze link',
+            decoration: _inputDeco(t('Location *')).copyWith(
+              hintText: t('Address, lat/lng, or Google Maps / Waze link'),
               hintStyle: _text(13, SanadColors.faint),
               suffixIcon: IconButton(
-                tooltip: 'Use current location',
+                tooltip: t('Use current location'),
                 onPressed:
                     _fetchingLocation || _saving ? null : _useCurrentLocation,
                 icon: _fetchingLocation
@@ -253,7 +260,9 @@ class _AddJobScreenState extends State<AddJobScreen> {
                   )
                 : Icon(Icons.my_location, size: 18.sp, color: SanadColors.red),
             label: Text(
-              _fetchingLocation ? 'Getting location…' : 'Use current location',
+              _fetchingLocation
+                  ? t('Getting location…')
+                  : t('Use current location'),
               style: _text(14, SanadColors.ink, weight: FontWeight.w600),
             ),
             style: OutlinedButton.styleFrom(
@@ -276,12 +285,12 @@ class _AddJobScreenState extends State<AddJobScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Add job'),
+      appBar: SanadAppBar(title: t('Add job')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
         children: [
-          _field('Customer name *', _name),
-          _field('Phone (8 digits) *', _phone, type: TextInputType.phone),
+          _field(t('Customer name *'), _name),
+          _field(t('Phone (8 digits) *'), _phone, type: TextInputType.phone),
           VehicleMakeModelFields(
             key: _vehicleKey,
             onCatalogReady: (ok) => setState(() => _useCatalog = ok),
@@ -291,12 +300,12 @@ class _AddJobScreenState extends State<AddJobScreen> {
               makeController: _make,
               modelController: _model,
             ),
-          _field('Year', _year, type: TextInputType.number),
-          _field('Plate', _plate),
-          _field('VIN', _vin),
+          _field(t('Year'), _year, type: TextInputType.number),
+          _field(t('Plate'), _plate),
+          _field(t('VIN'), _vin),
           _locationField(),
-          _field('Issue *', _issue, maxLines: 3),
-          _field('Price *', _price, type: TextInputType.number),
+          _field(t('Issue *'), _issue, maxLines: 3),
+          _field(t('Price *'), _price, type: TextInputType.number),
           DropdownButtonFormField<String>(
             value: _jobType,
             dropdownColor: SanadColors.ground,
@@ -306,12 +315,12 @@ class _AddJobScreenState extends State<AddJobScreen> {
               color: SanadColors.muted,
             ),
             style: _text(15, SanadColors.ink),
-            decoration: _inputDeco('Job type'),
+            decoration: _inputDeco(t('Job type')),
             items: kJobTypes
                 .map(
-                  (t) => DropdownMenuItem(
-                    value: t.value,
-                    child: Text(t.label),
+                  (type) => DropdownMenuItem(
+                    value: type.value,
+                    child: Text(type.label),
                   ),
                 )
                 .toList(),
@@ -332,7 +341,7 @@ class _AddJobScreenState extends State<AddJobScreen> {
           child: AppButton(
             isLoading: _saving,
             onPressed: _saving ? null : _submit,
-            label: 'Create job',
+            label: t('Create job'),
             width: double.infinity,
             margin: 0,
             bgColor: SanadColors.red,

@@ -7,6 +7,7 @@ import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -90,7 +91,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final ok = await cubit.updateJobDetails({'price': price});
     if (ok) return null;
     return cubit.lastActionError ??
-        'Could not update the price. Check your connection and try again.';
+        t('Could not update the price. Check your connection and try again.');
   }
 
   /// The job this screen was opened for. If that job leaves the technician's
@@ -118,7 +119,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     if (cubit.autoArrivedJobId == null) return;
     if (cubit.autoArrivedJobId != _pinnedJobId) return;
     cubit.autoArrivedJobId = null;
-    AppSnackBars.successSnackBar("You've arrived. Marked by GPS.");
+    AppSnackBars.successSnackBar(t("You've arrived. Marked by GPS."));
   }
 
   @override
@@ -209,11 +210,11 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final status = cubit.jobStatus;
     final unpaid = cubit.activeJob?['payment_status'] != 'paid';
     final title = switch (status) {
-      'arrived' => 'You have Arrived!',
-      'in_progress' => unpaid ? 'Collect Payment' : 'Job In Progress',
-      'completed' => unpaid ? 'Collect Payment' : 'Job Completed',
+      'arrived' => t('You have Arrived!'),
+      'in_progress' => unpaid ? t('Collect Payment') : t('Job In Progress'),
+      'completed' => unpaid ? t('Collect Payment') : t('Job Completed'),
       'en_route' => JobStatusLabels.labelFor('en_route'),
-      _ => 'Active Job',
+      _ => t('Active Job'),
     };
     final media = MediaQuery.of(context);
     final sizes = _sizesFor(context, status);
@@ -322,13 +323,13 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     ),
                     SizedBox(height: 3.h),
                     Text(
-                      cubit.customerName,
+                      JobDisplay.shown(cubit.customerName),
                       style: _sheetText(14, FontWeight.w700, SanadColors.ink),
                     ),
                     if (cubit.customerPhone.isNotEmpty) ...[
                       SizedBox(height: 2.h),
                       Text(
-                        cubit.customerPhone,
+                        ltrText(cubit.customerPhone),
                         style:
                             _sheetText(12, FontWeight.w400, SanadColors.muted),
                       ),
@@ -379,7 +380,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     if (compactEnRoute) ...[
                       SizedBox(height: 12.h),
                       Text(
-                        'Swipe up for job details',
+                        t('Swipe up for job details'),
                         textAlign: TextAlign.center,
                         style:
                             _sheetText(12, FontWeight.w400, SanadColors.muted),
@@ -387,7 +388,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     ],
                     SizedBox(height: 20.h),
                     Text(
-                      'Job details',
+                      t('Job details'),
                       style: _sheetText(12, FontWeight.w700, SanadColors.muted),
                     ),
                     SizedBox(height: 10.h),
@@ -492,12 +493,12 @@ class _ClientBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _InfoCard(
-      title: 'Client',
+      title: t('Client'),
       onEdit: () => _showClientSheet(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(cubit.customerName,
+          Text(JobDisplay.shown(cubit.customerName),
               style: _sheetText(16, FontWeight.w700, SanadColors.ink)),
           if (cubit.customerPhone.isNotEmpty) ...[
             SizedBox(height: 4.h),
@@ -505,7 +506,7 @@ class _ClientBlock extends StatelessWidget {
               onTap: () async {
                 final ok = await launchTel(cubit.customerPhone);
                 if (!ok) {
-                  AppSnackBars.errorSnackBar('Could not open dialer');
+                  AppSnackBars.errorSnackBar(t('Could not open dialer'));
                 }
               },
               child: Row(
@@ -514,7 +515,7 @@ class _ClientBlock extends StatelessWidget {
                       size: 16.sp, color: SanadColors.red),
                   SizedBox(width: 6.w),
                   Text(
-                    cubit.customerPhone,
+                    ltrText(cubit.customerPhone),
                     style: _sheetText(14, FontWeight.w600, SanadColors.red)
                         .copyWith(
                       decoration: TextDecoration.underline,
@@ -552,32 +553,44 @@ class _ClientBlock extends StatelessWidget {
             children: [
               const SanadSheetHandle(),
               SizedBox(height: 4.h),
-              Text('Client details',
+              Text(t('Client details'),
                   style: _sheetText(17, FontWeight.w700, SanadColors.ink)),
               SizedBox(height: 16.h),
               if (!canEdit) ...[
-                Text('Name: ${cubit.customerName}', style: body),
+                Text(
+                  t('Name: {name}',
+                      {'name': JobDisplay.shown(cubit.customerName)}),
+                  style: body,
+                ),
                 SizedBox(height: 8.h),
-                Text('Phone: ${cubit.customerPhone}', style: body),
+                Text(
+                  t('Phone: {phone}',
+                      {'phone': ltrText(cubit.customerPhone)}),
+                  style: body,
+                ),
                 SizedBox(height: 8.h),
-                Text('Issue: ${cubit.jobIssue}', style: body),
+                Text(
+                  t('Issue: {issue}',
+                      {'issue': JobDisplay.shown(cubit.jobIssue)}),
+                  style: body,
+                ),
                 SizedBox(height: 12.h),
-                Text('Editable after you arrive',
+                Text(t('Editable after you arrive'),
                     style: _sheetText(12, FontWeight.w400, SanadColors.muted)),
               ] else ...[
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: InputDecoration(labelText: t('Name')),
                 ),
                 SizedBox(height: 8.h),
                 TextField(
                   controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Phone'),
+                  decoration: InputDecoration(labelText: t('Phone')),
                 ),
                 SizedBox(height: 8.h),
                 TextField(
                   controller: issueCtrl,
-                  decoration: const InputDecoration(labelText: 'Issue'),
+                  decoration: InputDecoration(labelText: t('Issue')),
                   maxLines: 2,
                 ),
                 SizedBox(height: 12.h),
@@ -592,7 +605,7 @@ class _ClientBlock extends StatelessWidget {
                       // Stay open: closing here threw away what was typed.
                       AppSnackBars.errorSnackBar(
                         cubit.lastActionError ??
-                            'Could not save. Check your connection and try again.',
+                            t('Could not save. Check your connection and try again.'),
                       );
                       return;
                     }
@@ -600,15 +613,15 @@ class _ClientBlock extends StatelessWidget {
                     if (cubit.signatureClearedBanner) {
                       // ignore: use_build_context_synchronously
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                           content: Text(
-                            'Customer must sign again after job edits',
+                            t('Customer must sign again after job edits'),
                           ),
                         ),
                       );
                     }
                   },
-                  label: 'Save',
+                  label: t('Save'),
                   margin: 0,
                   width: double.infinity,
                   bgColor: SanadColors.red,
@@ -632,7 +645,7 @@ class _VehicleBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final job = cubit.activeJob ?? <String, dynamic>{};
     return _InfoCard(
-      title: 'Vehicle',
+      title: t('Vehicle'),
       onEdit: () => _showVehicleSheet(context, job),
       child: Text(
         JobDisplay.vehicleLine(job),
@@ -710,7 +723,7 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
     final make = _useCatalog && vs != null ? vs.make : _makeCtrl.text.trim();
     final model = _useCatalog && vs != null ? vs.model : _modelCtrl.text.trim();
     if (make.isEmpty || model.isEmpty) {
-      AppSnackBars.errorSnackBar('Select make and model');
+      AppSnackBars.errorSnackBar(t('Select make and model'));
       return;
     }
 
@@ -727,14 +740,16 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
       // Stay open: closing here threw away what was typed.
       AppSnackBars.errorSnackBar(
         widget.cubit.lastActionError ??
-            'Could not save. Check your connection and try again.',
+            t('Could not save. Check your connection and try again.'),
       );
       return;
     }
     Navigator.pop(context);
     if (widget.cubit.signatureClearedBanner) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Customer must sign again after job edits')),
+        SnackBar(
+          content: Text(t('Customer must sign again after job edits')),
+        ),
       );
     }
   }
@@ -757,7 +772,7 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
             const SanadSheetHandle(),
             SizedBox(height: 4.h),
             Text(
-              'Vehicle details',
+              t('Vehicle details'),
               style: _sheetText(17, FontWeight.w700, SanadColors.ink),
             ),
             SizedBox(height: 16.h),
@@ -767,7 +782,7 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
                 style: _sheetText(14, FontWeight.w400, SanadColors.ink),
               ),
               SizedBox(height: 12.h),
-              Text('Editable after you arrive',
+              Text(t('Editable after you arrive'),
                   style: _sheetText(12, FontWeight.w400, SanadColors.muted)),
             ] else ...[
               VehicleMakeModelFields(
@@ -783,23 +798,23 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
                 ),
               TextField(
                 controller: _yearCtrl,
-                decoration: _deco('Year'),
+                decoration: _deco(t('Year')),
                 keyboardType: TextInputType.number,
               ),
               SizedBox(height: 12.h),
               TextField(
                 controller: _plateCtrl,
-                decoration: _deco('Plate'),
+                decoration: _deco(t('Plate')),
               ),
               SizedBox(height: 12.h),
               TextField(
                 controller: _vinCtrl,
-                decoration: _deco('VIN'),
+                decoration: _deco(t('VIN')),
               ),
               SizedBox(height: 12.h),
               AppButton(
                 onPressed: _save,
-                label: 'Save',
+                label: t('Save'),
                 margin: 0,
                 width: double.infinity,
                 bgColor: SanadColors.red,
@@ -823,7 +838,7 @@ class _LocationBlock extends StatelessWidget {
     if (!cubit.locationVisibleFor()) {
       // Before Start En Route: no address, no Navigate.
       return _InfoCard(
-        title: 'Location',
+        title: t('Location'),
         child: Text(
           JobReveal.locationHiddenText,
           key: const ValueKey('location-hidden'),
@@ -832,7 +847,7 @@ class _LocationBlock extends StatelessWidget {
       );
     }
     return _InfoCard(
-      title: 'Location',
+      title: t('Location'),
       trailing: TextButton.icon(
         onPressed: () async {
           final coords = cubit.jobLatLng();
@@ -841,7 +856,7 @@ class _LocationBlock extends StatelessWidget {
             lat: coords?.lat,
             lng: coords?.lng,
           );
-          if (!ok) AppSnackBars.errorSnackBar('Could not open maps');
+          if (!ok) AppSnackBars.errorSnackBar(t('Could not open maps'));
         },
         style: TextButton.styleFrom(
           minimumSize: Size.zero,
@@ -850,11 +865,11 @@ class _LocationBlock extends StatelessWidget {
         ),
         icon: Icon(Icons.navigation_outlined,
             size: 16.sp, color: SanadColors.red),
-        label: Text('Navigate',
+        label: Text(t('Navigate'),
             style: _sheetText(14, FontWeight.w700, SanadColors.red)),
       ),
       child: Text(
-        cubit.jobLocation,
+        JobDisplay.place(cubit.jobLocation),
         style: _sheetText(14, FontWeight.w700, SanadColors.ink),
       ),
     );
@@ -887,10 +902,10 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
     if (!mounted) return;
     setState(() => _submitting = false);
     if (ok) {
-      AppSnackBars.successSnackBar('Hold request sent to dispatch');
+      AppSnackBars.successSnackBar(t('Hold request sent to dispatch'));
     } else {
       AppSnackBars.errorSnackBar(
-        cubit.lastActionError ?? 'Could not submit hold request',
+        cubit.lastActionError ?? t('Could not submit hold request'),
       );
     }
   }
@@ -901,10 +916,10 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
     if (!mounted) return;
     setState(() => _submitting = false);
     if (ok) {
-      AppSnackBars.successSnackBar('Hold request cancelled');
+      AppSnackBars.successSnackBar(t('Hold request cancelled'));
     } else {
       AppSnackBars.errorSnackBar(
-        cubit.lastActionError ?? 'Could not cancel hold request',
+        cubit.lastActionError ?? t('Could not cancel hold request'),
       );
     }
   }
@@ -917,8 +932,8 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
         tone: SanadTone.amber,
         child: Text(
           reason.isEmpty
-              ? 'This job is on hold. Tap Resume Job when you carry on.'
-              : 'On hold: $reason',
+              ? t('This job is on hold. Tap Resume Job when you carry on.')
+              : t('On hold: {reason}', {'reason': reason}),
           style: _sheetText(13, FontWeight.w400, SanadColors.amber),
         ),
       );
@@ -933,20 +948,25 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Hold requested — waiting for dispatch approval',
+              t('Hold requested — waiting for dispatch approval'),
               style: _sheetText(13, FontWeight.w700, SanadColors.blue),
             ),
             if (reason.isNotEmpty) ...[
               SizedBox(height: 6.h),
+              // Typed by the technician: laid out in the language it was
+              // written in, whatever the app's language.
               Text(
                 reason,
+                textDirection: contentIsArabic(reason)
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
                 style: _sheetText(13, FontWeight.w400, SanadColors.ink),
               ),
             ],
             SizedBox(height: 8.h),
             TextButton(
               onPressed: _submitting ? null : _cancelRequest,
-              child: const Text('Cancel request'),
+              child: Text(t('Cancel request')),
             ),
           ],
         ),
@@ -962,14 +982,14 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
             tone: SanadTone.danger,
             child: Text(
               note.isEmpty
-                  ? 'Dispatch declined your hold request.'
-                  : 'Hold request declined: $note',
+                  ? t('Dispatch declined your hold request.')
+                  : t('Hold request declined: {note}', {'note': note}),
               style: _sheetText(13, FontWeight.w400, SanadColors.danger),
             ),
           ),
           if (cubit.canRequestHold) ...[
             SizedBox(height: 12.h),
-            _outlinedRed(label: 'Request hold again'),
+            _outlinedRed(label: t('Request hold again')),
           ],
         ],
       );
@@ -977,7 +997,7 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
 
     if (!cubit.canRequestHold) return const SizedBox.shrink();
 
-    return _outlinedRed(label: 'Request hold');
+    return _outlinedRed(label: t('Request hold'));
   }
 
   Widget _outlinedRed({required String label}) {
@@ -1034,7 +1054,7 @@ class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SanadCard(
-      padding: EdgeInsets.fromLTRB(16.w, 14.h, 14.w, 16.h),
+      padding: EdgeInsetsDirectional.fromSTEB(16.w, 14.h, 14.w, 16.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1082,7 +1102,7 @@ class _Actions extends StatelessWidget {
         return AppButton(
           isLoading: cubit.isLoadingAction,
           onPressed: cubit.isLoadingAction ? null : cubit.acceptJob,
-          label: 'Accept Job',
+          label: t('Accept Job'),
           margin: 0,
           width: double.infinity,
           bgColor: SanadColors.red,
@@ -1107,11 +1127,11 @@ class _Actions extends StatelessWidget {
                   );
                   if (!opened) {
                     AppSnackBars.errorSnackBar(
-                      'Could not open navigation. Use Navigate under Location.',
+                      t('Could not open navigation. Use Navigate under Location.'),
                     );
                   }
                 },
-          label: 'Start En Route',
+          label: t('Start En Route'),
           margin: 0,
           width: double.infinity,
           bgColor: SanadColors.red,
@@ -1122,7 +1142,7 @@ class _Actions extends StatelessWidget {
         return AppButton(
           isLoading: cubit.isLoadingAction,
           onPressed: cubit.isLoadingAction ? null : cubit.markArrived,
-          label: "I've Arrived",
+          label: t("I've Arrived"),
           margin: 0,
           width: double.infinity,
           bgColor: SanadColors.red,
@@ -1134,12 +1154,15 @@ class _Actions extends StatelessWidget {
         final ownJob = cubit.isOwnCreatedJob;
         final dist = cubit.distanceToJobMeters;
         final distLabel = ownJob
-            ? 'Ready to start (GPS not required for your job)'
+            ? t('Ready to start (GPS not required for your job)')
             : dist == null
-                ? 'Waiting for GPS…'
+                ? t('Waiting for GPS…')
                 : near
-                    ? 'You are near the job location'
-                    : 'Move within ${HomeCubit.startMaxMeters.toInt()}m to start (${dist.round()}m away)';
+                    ? t('You are near the job location')
+                    : t('Move within {max}m to start ({away}m away)', {
+                        'max': HomeCubit.startMaxMeters.toInt(),
+                        'away': dist.round(),
+                      });
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1166,7 +1189,7 @@ class _Actions extends StatelessWidget {
                         AppSnackBars.errorSnackBar(cubit.lastActionError!);
                       }
                     },
-              label: 'Start Job',
+              label: t('Start Job'),
               margin: 0,
               width: double.infinity,
               bgColor: SanadColors.red,
@@ -1188,7 +1211,7 @@ class _Actions extends StatelessWidget {
                     if (!context.mounted) return;
                     _showPayment(context);
                   },
-            label: 'Collect Payment',
+            label: t('Collect Payment'),
             margin: 0,
             width: double.infinity,
             bgColor: SanadColors.red,
@@ -1201,7 +1224,7 @@ class _Actions extends StatelessWidget {
           onPressed: cubit.isLoadingAction
               ? null
               : () => _openComplete(context),
-          label: 'Complete Job',
+          label: t('Complete Job'),
           margin: 0,
           width: double.infinity,
           bgColor: SanadColors.red,
@@ -1217,7 +1240,7 @@ class _Actions extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'The office closed this job. Record the payment to finish it.',
+                t('The office closed this job. Record the payment to finish it.'),
                 textAlign: TextAlign.center,
                 style: _sheetText(12, FontWeight.w400, SanadColors.muted),
               ),
@@ -1226,7 +1249,7 @@ class _Actions extends StatelessWidget {
                 isLoading: cubit.isLoadingAction,
                 onPressed:
                     cubit.isLoadingAction ? null : () => _showPayment(context),
-                label: 'Collect Payment',
+                label: t('Collect Payment'),
                 margin: 0,
                 width: double.infinity,
                 bgColor: SanadColors.red,
@@ -1237,7 +1260,7 @@ class _Actions extends StatelessWidget {
           );
         }
         return Text(
-          'Job completed',
+          t('Job completed'),
           style: _sheetText(14, FontWeight.w400, SanadColors.muted),
           textAlign: TextAlign.center,
         );
@@ -1252,14 +1275,14 @@ class _Actions extends StatelessWidget {
               : () async {
                   final ok = await cubit.resumeHeldJob();
                   if (ok) {
-                    AppSnackBars.successSnackBar('Job resumed');
+                    AppSnackBars.successSnackBar(t('Job resumed'));
                   } else {
                     AppSnackBars.errorSnackBar(
-                      cubit.lastActionError ?? 'Could not resume the job',
+                      cubit.lastActionError ?? t('Could not resume the job'),
                     );
                   }
                 },
-          label: 'Resume Job',
+          label: t('Resume Job'),
           margin: 0,
           width: double.infinity,
           bgColor: SanadColors.red,
@@ -1274,7 +1297,7 @@ class _Actions extends StatelessWidget {
   void _openComplete(BuildContext context) {
     if (cubit.activeJob?['payment_status']?.toString() != 'paid') {
       AppSnackBars.errorSnackBar(
-        'Collect payment before completing the job',
+        t('Collect payment before completing the job'),
       );
       return;
     }
@@ -1330,13 +1353,13 @@ class _HoldReasonDialogState extends State<HoldReasonDialog> {
       borderSide: const BorderSide(color: SanadColors.fieldLine),
     );
     return AlertDialog(
-      title: const Text('Request hold'),
+      title: Text(t('Request hold')),
       content: TextField(
         controller: _reason,
         maxLines: 4,
         style: TextStyle(fontFamily: 'Poppins', fontSize: 14.sp),
         decoration: InputDecoration(
-          hintText: 'Why should this job be put on hold?',
+          hintText: t('Why should this job be put on hold?'),
           hintStyle: TextStyle(
             fontFamily: 'Poppins',
             fontSize: 14.sp,
@@ -1352,7 +1375,7 @@ class _HoldReasonDialogState extends State<HoldReasonDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(t('Cancel')),
         ),
         FilledButton(
           onPressed: () {
@@ -1360,7 +1383,7 @@ class _HoldReasonDialogState extends State<HoldReasonDialog> {
             if (text.isEmpty) return;
             Navigator.pop(context, text);
           },
-          child: const Text('Submit'),
+          child: Text(t('Submit')),
         ),
       ],
     );

@@ -1,7 +1,11 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 
 /// The “Switch To Offline / Online” slider: drag the red knob across.
+///
+/// It slides the way the language reads: left to right in English, right
+/// to left in Arabic, where the knob starts on the right.
 class SlideStatusToggle extends StatefulWidget {
   const SlideStatusToggle({
     super.key,
@@ -38,7 +42,9 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
 
   @override
   Widget build(BuildContext context) {
-    final label = widget.isOnline ? widget.onlineLabel : widget.offlineLabel;
+    final label =
+        t(widget.isOnline ? widget.onlineLabel : widget.offlineLabel);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return LayoutBuilder(
       builder: (context, constraints) {
         // The track fills the width it is given. It used to shrink to its
@@ -51,7 +57,8 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
 
         void onUpdate(DragUpdateDetails d) {
           if (!widget.enabled || widget.loading) return;
-          setState(() => _drag = (_drag + d.delta.dx).clamp(0.0, maxDrag));
+          final moved = rtl ? -d.delta.dx : d.delta.dx;
+          setState(() => _drag = (_drag + moved).clamp(0.0, maxDrag));
         }
 
         void onEnd(DragEndDetails _) {
@@ -74,12 +81,12 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
                 border: Border.all(color: SanadColors.line),
               ),
               child: Stack(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(
-                      left: pad + knob + 12,
-                      right: 44,
+                    padding: const EdgeInsetsDirectional.only(
+                      start: pad + knob + 12,
+                      end: 44,
                     ),
                     child: Text(
                       label,
@@ -94,8 +101,8 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
                     ),
                   ),
                   if (widget.loading)
-                    const Positioned(
-                      right: 16,
+                    const PositionedDirectional(
+                      end: 16,
                       child: SizedBox(
                         width: 22,
                         height: 22,
@@ -105,8 +112,8 @@ class _SlideStatusToggleState extends State<SlideStatusToggle> {
                         ),
                       ),
                     ),
-                  Positioned(
-                    left: pad + _drag,
+                  PositionedDirectional(
+                    start: pad + _drag,
                     child: Container(
                       width: knob,
                       height: knob,

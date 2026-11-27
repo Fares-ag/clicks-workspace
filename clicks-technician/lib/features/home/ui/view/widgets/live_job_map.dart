@@ -6,8 +6,10 @@ import 'package:clicks_technician/core/config/device_capability.dart';
 import 'package:clicks_technician/core/constants/map_style.dart';
 import 'package:clicks_technician/core/helper/maps_api_key.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:clicks_technician/core/theme/text_styles.dart';
+import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
@@ -163,7 +165,9 @@ class _LiveJobMapState extends State<LiveJobMap> {
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         if (mounted && _techPos == null) {
-          setState(() => _error = 'Enable location to see yourself on the map');
+          setState(
+            () => _error = t('Enable location to see yourself on the map'),
+          );
         }
         return;
       }
@@ -182,7 +186,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
       await _fitBounds();
     } catch (_) {
       if (mounted && _techPos == null) {
-        setState(() => _error = 'Could not get your GPS position');
+        setState(() => _error = t('Could not get your GPS position'));
       }
     }
   }
@@ -250,7 +254,9 @@ class _LiveJobMapState extends State<LiveJobMap> {
     final label = widget.locationLabel.trim();
     if (label.isEmpty || label == 'Location not provided') {
       if (mounted) {
-        setState(() => _error = 'Customer location missing on this job');
+        setState(
+          () => _error = t('Customer location missing on this job'),
+        );
       }
       return;
     }
@@ -290,9 +296,9 @@ class _LiveJobMapState extends State<LiveJobMap> {
           }
         }
       }
-      if (mounted) setState(() => _error = 'Could not locate customer');
+      if (mounted) setState(() => _error = t('Could not locate customer'));
     } catch (_) {
-      if (mounted) setState(() => _error = 'Map geocode failed');
+      if (mounted) setState(() => _error = t('Map geocode failed'));
     } finally {
       _geocoding = false;
     }
@@ -475,7 +481,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
           markerId: const MarkerId('destination'),
           position: dest,
           icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
-          infoWindow: const InfoWindow(title: 'Customer'),
+          infoWindow: InfoWindow(title: t('Customer')),
           zIndexInt: 1,
         ),
       );
@@ -489,7 +495,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
           icon: _vanIcon ??
               BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
           anchor: const Offset(0.5, 0.5),
-          infoWindow: const InfoWindow(title: 'You'),
+          infoWindow: InfoWindow(title: t('You')),
           zIndexInt: 2,
         ),
       );
@@ -533,7 +539,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
     if (!_hasKey) {
       return _FallbackMap(
         location: widget.locationLabel,
-        message: 'Maps key missing — rebuild with GOOGLE_MAPS_API_KEY',
+        message: t('Maps key missing — rebuild with GOOGLE_MAPS_API_KEY'),
       );
     }
 
@@ -573,8 +579,10 @@ class _LiveJobMapState extends State<LiveJobMap> {
             color: Color(0xFFE8EEF2),
             child: Center(child: CircularProgressIndicator()),
           ),
-        Positioned(
-          right: 12.w,
+        // The two round buttons sit on the far side from where the language
+        // starts; the map itself is never mirrored.
+        PositionedDirectional(
+          end: 12.w,
           bottom: bottomPad + 12,
           child: Column(
             children: [
@@ -666,7 +674,7 @@ class _FallbackMap extends StatelessWidget {
                   size: 56.sp, color: ColorsManager.mainColor),
               SizedBox(height: 8.h),
               Text(
-                location,
+                JobDisplay.place(location),
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,

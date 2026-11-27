@@ -19,6 +19,7 @@ import '../../../../core/api/end_points/end_points.dart';
 import '../../../../core/helper/action_errors.dart';
 import '../../../../core/helper/cache_helper.dart';
 import '../../../../core/helper/payment_reply.dart';
+import '../../../../core/l10n/tr.dart';
 import '../../../../core/notifications/job_notification_service.dart';
 import '../../../../core/monitoring/sentry_config.dart';
 import '../../../../core/sos_services/technician_socket_service.dart';
@@ -216,7 +217,7 @@ class HomeCubit extends Cubit<HomeState> {
       if (failedMsg == null || failedMsg.isEmpty) {
         if (isClosed) return;
         emit(HomeActionError(
-          'Test alert only — assign a real job from admin to test Accept.',
+          t('Test alert only — assign a real job from admin to test Accept.'),
         ));
         _emitLoaded();
       }
@@ -266,7 +267,9 @@ class HomeCubit extends Cubit<HomeState> {
     };
     notif.onJobAcceptFromNotificationFailed = (_, message) {
       if (isClosed) return;
-      emit(HomeActionError(message ?? 'Could not accept job from notification'));
+      emit(HomeActionError(
+        message ?? t('Could not accept job from notification'),
+      ));
       _emitLoaded();
     };
   }
@@ -448,7 +451,7 @@ class HomeCubit extends Cubit<HomeState> {
     _socketService.onError = (data) {
       final message =
           (data is Map ? data['message'] : null)?.toString() ??
-              'Something went wrong';
+              t('Something went wrong');
       if (isClosed) return;
       emit(HomeActionError(message));
       _emitLoaded();
@@ -478,16 +481,16 @@ class HomeCubit extends Cubit<HomeState> {
     final String notice;
     if (onScreen) {
       notice = reassigned
-          ? 'The office gave this job to another technician.'
+          ? t('The office gave this job to another technician.')
           : byCustomer
-              ? 'The customer cancelled this job.'
-              : 'This job was cancelled.';
+              ? t('The customer cancelled this job.')
+              : t('This job was cancelled.');
       activeJob = null;
       _focusedJobId = null;
     } else {
       notice = reassigned
-          ? 'Another of your jobs was given to another technician.'
-          : 'Another of your jobs was cancelled.';
+          ? t('Another of your jobs was given to another technician.')
+          : t('Another of your jobs was cancelled.');
     }
     _jobNotices.add(notice);
 
@@ -606,13 +609,13 @@ class HomeCubit extends Cubit<HomeState> {
         sessionLoadFailed = true;
         final err = DioHelper.errorMessage(response);
         if (isClosed) return;
-        emit(HomeActionError(err ?? 'Failed to load session'));
+        emit(HomeActionError(err ?? t('Failed to load session')));
       }
     } catch (_) {
       if (token != _sessionRequestToken || isClosed) return;
       sessionLoadFailed = true;
       if (activeJob == null && activeJobs.isEmpty) {
-        emit(HomeActionError('Failed to load session. Pull to retry.'));
+        emit(HomeActionError(t('Failed to load session. Pull to retry.')));
       }
     }
     if (token != _sessionRequestToken || isClosed) return;
@@ -847,12 +850,14 @@ class HomeCubit extends Cubit<HomeState> {
   Future<void> toggleOnlineStatus() async {
     if (hasIncomingAssignedJob) {
       emit(HomeActionError(
-        'Accept pending job assignments before going Offline',
+        t('Accept pending job assignments before going Offline'),
       ));
       return;
     }
     if (hasBlockingFulfillJob) {
-      emit(HomeActionError('Finish your active job before going Offline'));
+      emit(HomeActionError(
+        t('Finish your active job before going Offline'),
+      ));
       return;
     }
 
@@ -873,12 +878,12 @@ class HomeCubit extends Cubit<HomeState> {
           if (isClosed) return;
           emit(HomeActionError(
             preciseLocationOff
-                ? 'Turn on "Use precise location" for this app, then slide to go Online again.'
+                ? t('Turn on "Use precise location" for this app, then slide to go Online again.')
                 : !kIsWeb && Platform.isIOS
-                ? 'On iPhone, location must be set to Always so dispatch can see you on the Live Map when the app is in the background.'
+                ? t('On iPhone, location must be set to Always so dispatch can see you on the Live Map when the app is in the background.')
                 : !kIsWeb && Platform.isAndroid
-                    ? 'On Android, location must be set to Allow all the time so dispatch can see you on the Live Map when the app is in the background.'
-                    : 'Location must be allowed to go Online. Enable GPS and set location to Always / Allow all the time.',
+                    ? t('On Android, location must be set to Allow all the time so dispatch can see you on the Live Map when the app is in the background.')
+                    : t('Location must be allowed to go Online. Enable GPS and set location to Always / Allow all the time.'),
           ));
           _emitLoaded();
           return;
@@ -899,11 +904,11 @@ class HomeCubit extends Cubit<HomeState> {
       } else {
         final err = DioHelper.errorMessage(response);
         if (isClosed) return;
-        emit(HomeActionError(err ?? 'Failed to update status'));
+        emit(HomeActionError(err ?? t('Failed to update status')));
       }
     } catch (_) {
       if (isClosed) return;
-      emit(HomeActionError('Failed to update status'));
+      emit(HomeActionError(t('Failed to update status')));
     }
 
     isLoadingStatus = false;
@@ -1005,10 +1010,10 @@ class HomeCubit extends Cubit<HomeState> {
   String? get offlineToggleBlockedReason {
     if (canToggleOnlineStatus) return null;
     if (hasIncomingAssignedJob) {
-      return 'Accept pending job assignments before going offline';
+      return t('Accept pending job assignments before going offline');
     }
     if (hasBlockingFulfillJob) {
-      return 'Finish your active job before going offline';
+      return t('Finish your active job before going offline');
     }
     return null;
   }
@@ -1532,9 +1537,10 @@ class HomeCubit extends Cubit<HomeState> {
         _emitLoaded();
         return true;
       }
-      lastActionError = DioHelper.errorMessage(res) ?? 'Failed to create job';
+      lastActionError =
+          DioHelper.errorMessage(res) ?? t('Failed to create job');
     } catch (e) {
-      var msg = 'Failed to create job';
+      var msg = t('Failed to create job');
       if (e is DioException && e.response != null) {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
       } else {
@@ -1589,9 +1595,9 @@ class HomeCubit extends Cubit<HomeState> {
         return true;
       }
       lastActionError =
-          DioHelper.errorMessage(res) ?? 'Failed to submit hold request';
+          DioHelper.errorMessage(res) ?? t('Failed to submit hold request');
     } catch (e) {
-      var msg = 'Failed to submit hold request';
+      var msg = t('Failed to submit hold request');
       if (e is DioException && e.response != null) {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
       }
@@ -1619,9 +1625,11 @@ class HomeCubit extends Cubit<HomeState> {
         }
         return true;
       }
-      lastActionError = DioHelper.errorMessage(res) ?? 'Could not resume the job';
+      lastActionError =
+          DioHelper.errorMessage(res) ?? t('Could not resume the job');
     } catch (e) {
-      var msg = 'Could not resume the job. Check your connection and try again.';
+      var msg =
+          t('Could not resume the job. Check your connection and try again.');
       if (e is DioException && e.response != null) {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
       }
@@ -1645,9 +1653,9 @@ class HomeCubit extends Cubit<HomeState> {
         return true;
       }
       lastActionError =
-          DioHelper.errorMessage(res) ?? 'Failed to cancel hold request';
+          DioHelper.errorMessage(res) ?? t('Failed to cancel hold request');
     } catch (e) {
-      var msg = 'Failed to cancel hold request';
+      var msg = t('Failed to cancel hold request');
       if (e is DioException && e.response != null) {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
       }
@@ -1694,7 +1702,7 @@ class HomeCubit extends Cubit<HomeState> {
     try {
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) {
-        lastActionError = 'Selected image is empty';
+        lastActionError = t('Selected image is empty');
         return false;
       }
       final filename = _heroFilename(file);
@@ -1726,14 +1734,14 @@ class HomeCubit extends Cubit<HomeState> {
         _emitLoaded();
         return true;
       }
-      lastActionError = DioHelper.errorMessage(res) ?? 'Upload failed';
+      lastActionError = DioHelper.errorMessage(res) ?? t('Upload failed');
     } on DioException catch (e) {
       lastActionError = e.response != null
           ? DioHelper.errorMessage(e.response!)
-          : 'Upload failed — check network';
+          : t('Upload failed — check network');
       debugPrint('[HomeCubit] uploadHomeHero failed: $e');
     } catch (e) {
-      lastActionError = 'Could not read selected image';
+      lastActionError = t('Could not read selected image');
       debugPrint('[HomeCubit] uploadHomeHero failed: $e');
     }
     return false;
@@ -1761,22 +1769,24 @@ class HomeCubit extends Cubit<HomeState> {
     // complete sheet is open, which would post the typed Job ID to another job.
     final id = jobId ?? this.jobId;
     if (id == null) {
-      lastActionError = 'Job not found. Go back and reopen it from Activity.';
+      lastActionError =
+          t('Job not found. Go back and reopen it from Activity.');
       return false;
     }
     if (isLoadingAction) {
-      lastActionError = 'Please wait — another action is still in progress.';
+      lastActionError =
+          t('Please wait — another action is still in progress.');
       return false;
     }
     lastActionError = null;
     // Server requires the technician-entered Job ID before it will complete.
     final reference = jobReference.trim();
     if (reference.isEmpty) {
-      lastActionError = 'Enter the Job ID before completing.';
+      lastActionError = t('Enter the Job ID before completing.');
       return false;
     }
     if (reference.length > 64) {
-      lastActionError = 'Job ID is too long (max 64 characters).';
+      lastActionError = t('Job ID is too long (max 64 characters).');
       return false;
     }
     // Use the local job snapshot. A session refresh here can return a stale
@@ -1896,14 +1906,19 @@ class HomeCubit extends Cubit<HomeState> {
           activeJob!['payment_method'] = method;
         }
         if (reply.paidAnotherWay) {
+          // The method's name is written by PaymentReply; the sentence
+          // around it is in the app's language.
           _jobNotices.add(
-            'This job was already paid by ${PaymentReply.label(method)}. '
-            'Do not collect it again.',
+            t(
+              'This job was already paid by {method}. '
+              'Do not collect it again.',
+              {'method': t(PaymentReply.label(method))},
+            ),
           );
         }
         if (reply.jobClosed) {
           // A job the office had already completed: paying it finishes it.
-          _jobNotices.add('Payment recorded. The job is closed.');
+          _jobNotices.add(t('Payment recorded. The job is closed.'));
           activeJob = null;
           _focusedJobId = null;
           fetchHistory();
@@ -1934,7 +1949,7 @@ class HomeCubit extends Cubit<HomeState> {
           activeJob!['payment_status'] = 'paid';
           activeJob!['payment_method'] = body['payment_method'] ?? 'card';
         } else {
-          lastActionError = 'Card payment not received yet';
+          lastActionError = t('Card payment not received yet');
           if (!isClosed) emit(HomeActionError(lastActionError!));
         }
         fetchHomeMeta();
@@ -1984,7 +1999,7 @@ class HomeCubit extends Cubit<HomeState> {
         activeJob!['job_status'] = previousStatus;
         activeJob!['status'] = previousStatus;
       }
-      var msg = 'Action failed, please try again';
+      var msg = t('Action failed, please try again');
       if (e is DioException && e.response != null) {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
       }
@@ -2068,12 +2083,13 @@ class HomeCubit extends Cubit<HomeState> {
         distanceFilter: distanceFilter,
         intervalDuration: interval,
         // Foreground service keeps the process alive when the app is backgrounded.
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Sanad Technician: you are online',
-          notificationText: 'Your location is being shared with dispatch.',
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle: t('Sanad Technician: you are online'),
+          notificationText:
+              t('Your location is being shared with dispatch.'),
           enableWakeLock: true,
           enableWifiLock: true,
-          notificationIcon: AndroidResource(
+          notificationIcon: const AndroidResource(
             name: 'ic_launcher',
             defType: 'mipmap',
           ),
@@ -2450,15 +2466,21 @@ class HomeCubit extends Cubit<HomeState> {
   /// One line for the Home banner saying what is wrong with location.
   String get locationWarningText {
     if (preciseLocationOff) {
-      return 'Precise location is off, so dispatch cannot see you. '
-          'Tap, open Permissions > Location and turn on "Use precise location".';
+      return t(
+        'Precise location is off, so dispatch cannot see you. '
+        'Tap, open Permissions > Location and turn on "Use precise location".',
+      );
     }
     if (weakGps) {
-      return 'No accurate GPS position yet. Move to open sky; '
-          'dispatch cannot see you until it arrives.';
+      return t(
+        'No accurate GPS position yet. Move to open sky; '
+        'dispatch cannot see you until it arrives.',
+      );
     }
-    return 'Location or alerts need setup — tap to fix permissions '
-        '(Allow all the time + notifications).';
+    return t(
+      'Location or alerts need setup — tap to fix permissions '
+      '(Allow all the time + notifications).',
+    );
   }
 
   // Called by the home shell's WidgetsBindingObserver when app is resumed.

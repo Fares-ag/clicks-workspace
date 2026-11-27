@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/helper/job_eta.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:flutter/material.dart';
 
@@ -26,7 +27,7 @@ class JobEtaLine extends StatefulWidget {
   /// in two columns.
   static String words(int? minutes, {required bool loading}) {
     if (minutes != null) return JobEta.label(minutes);
-    return loading ? 'Working it out…' : 'Not available';
+    return loading ? t('Working it out…') : t('Not available');
   }
 
   @override
@@ -83,9 +84,19 @@ class _JobEtaLineState extends State<JobEtaLine> {
 
   @override
   Widget build(BuildContext context) {
-    final words = JobEtaLine.words(_minutes, loading: _loading);
+    final minutes = _minutes;
+    // With the label, each answer is a sentence of its own, so Arabic can
+    // word "not available" differently from "in 12 min".
+    final String words;
+    if (!widget.showLabel) {
+      words = JobEtaLine.words(minutes, loading: _loading);
+    } else if (minutes != null) {
+      words = t('ETA {time}', {'time': JobEta.label(minutes)});
+    } else {
+      words = _loading ? t('ETA Working it out…') : t('ETA Not available');
+    }
     return Text(
-      widget.showLabel ? 'ETA $words' : words,
+      words,
       style: widget.style,
       textAlign: widget.textAlign,
       maxLines: 1,

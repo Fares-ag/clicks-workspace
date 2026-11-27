@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
@@ -40,7 +41,7 @@ class ContinueJobCard extends StatelessWidget {
         borderRadius: radius,
         onTap: id.isEmpty ? null : () => _open(context, id),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(14.w, 12.h, 12.w, 12.h),
+          padding: EdgeInsetsDirectional.fromSTEB(14.w, 12.h, 12.w, 12.h),
           child: Row(
             children: [
               Expanded(
@@ -49,7 +50,7 @@ class ContinueJobCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Job in progress',
+                      t('Job in progress'),
                       style: _style(12, FontWeight.w700, SanadColors.red),
                     ),
                     SizedBox(height: 2.h),
@@ -65,8 +66,9 @@ class ContinueJobCard extends StatelessWidget {
                       SizedBox(height: 2.h),
                       Text(
                         more == 1
-                            ? '1 more job under Activity'
-                            : '$more more jobs under Activity',
+                            ? t('1 more job under Activity')
+                            : t('{count} more jobs under Activity',
+                                {'count': more}),
                         style: _style(12, FontWeight.w400, SanadColors.muted),
                       ),
                     ],
@@ -83,7 +85,7 @@ class ContinueJobCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(SanadRadius.button.r),
                 ),
                 child: Text(
-                  'Continue',
+                  t('Continue'),
                   style: _style(14, FontWeight.w600, Colors.white),
                 ),
               ),

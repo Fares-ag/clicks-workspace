@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -26,7 +27,7 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
 
   Future<void> _save() async {
     if (_points.whereType<Offset>().length < 5) {
-      AppSnackBars.errorSnackBar('Please provide a signature');
+      AppSnackBars.errorSnackBar(t('Please provide a signature'));
       return;
     }
     setState(() => _saving = true);
@@ -36,7 +37,7 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
       final image = await boundary.toImage(pixelRatio: 2);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) {
-        AppSnackBars.errorSnackBar('Failed to save signature');
+        AppSnackBars.errorSnackBar(t('Failed to save signature'));
         return;
       }
       final ok = await widget.cubit.uploadCustomerSignatureBytes(
@@ -47,11 +48,11 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
         Navigator.pop(context, true);
       } else {
         AppSnackBars.errorSnackBar(
-          widget.cubit.lastActionError ?? 'Failed to upload signature',
+          widget.cubit.lastActionError ?? t('Failed to upload signature'),
         );
       }
     } catch (_) {
-      AppSnackBars.errorSnackBar('Failed to save signature');
+      AppSnackBars.errorSnackBar(t('Failed to save signature'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -76,12 +77,12 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
             const SanadSheetHandle(),
             SizedBox(height: 4.h),
             Text(
-              'Customer signature',
+              t('Customer signature'),
               style: text(17, FontWeight.w700, SanadColors.ink),
             ),
             SizedBox(height: 2.h),
             Text(
-              'Ask the customer to sign below before completing the job.',
+              t('Ask the customer to sign below before completing the job.'),
               style: text(14, FontWeight.w400, SanadColors.muted),
             ),
             SizedBox(height: 14.h),
@@ -123,7 +124,7 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
                     style: OutlinedButton.styleFrom(
                       minimumSize: Size(0, SanadSizes.buttonHeight.h),
                     ),
-                    child: const Text('Clear'),
+                    child: Text(t('Clear')),
                   ),
                 ),
                 SizedBox(width: 10.w),
@@ -132,7 +133,7 @@ class _SignaturePadSheetState extends State<SignaturePadSheet> {
                   child: AppButton(
                     isLoading: _saving,
                     onPressed: _saving ? null : _save,
-                    label: 'Save signature',
+                    label: t('Save signature'),
                     margin: 0,
                     height: SanadSizes.buttonHeight.h,
                     bgColor: SanadColors.red,

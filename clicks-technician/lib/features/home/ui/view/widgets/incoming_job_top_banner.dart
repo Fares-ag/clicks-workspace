@@ -1,6 +1,8 @@
 import 'package:clicks_technician/core/components/app_button.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -37,8 +39,9 @@ class IncomingJobTopBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final issue =
-        cubit.jobIssue.trim().isEmpty ? 'New assignment' : cubit.jobIssue;
+    final issue = cubit.jobIssue.trim().isEmpty
+        ? t('New assignment')
+        : JobDisplay.shown(cubit.jobIssue);
     final job = cubit.activeJob ?? <String, dynamic>{};
     final radius = BorderRadius.circular(SanadRadius.card.r);
 
@@ -133,8 +136,11 @@ class IncomingJobTopBanner extends StatelessWidget {
                                 padding: EdgeInsets.only(top: 8.h, bottom: 2.h),
                                 child: Text(
                                   moreWaiting == 1
-                                      ? '+1 more job waiting · View all'
-                                      : '+$moreWaiting more jobs waiting · View all',
+                                      ? t('+1 more job waiting · View all')
+                                      : t(
+                                          '+{count} more jobs waiting · View all',
+                                          {'count': moreWaiting},
+                                        ),
                                   style: _text(12, FontWeight.w500).copyWith(
                                     decoration: TextDecoration.underline,
                                     decorationColor: Colors.white,
