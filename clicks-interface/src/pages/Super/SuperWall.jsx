@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   useGetSuperAlertsQuery,
@@ -9,6 +9,7 @@ import {
 } from "../../store/superInsightsApi";
 import { local, num, percent, usd } from "./superKit";
 import WallCosmos from "./WallCosmos";
+import { createWallSound } from "./WallSound";
 
 /**
  * A screen to leave on the wall: today in every country, over a room of light.
@@ -24,6 +25,10 @@ import WallCosmos from "./WallCosmos";
  * head-office pages show: jobs today, revenue, completed, cancelled,
  * technicians online, SOS waiting, each country's own clock, and what needs
  * attention, one line at a time.
+ *
+ * It has its own slow music (WallSound), made by the page as it plays, and a
+ * bell for each new job. A browser lets a page sound only after a click or a
+ * key, so opened cold it waits for one. The button by "Leave" turns it off.
  */
 const dayOf = (date) => date.toISOString().slice(0, 10);
 
@@ -133,6 +138,45 @@ function SuperWall() {
   const { data: heat } = useGetSuperHeatMapQuery({ from: yearAgo, to: day }, { pollingInterval: 1800000 });
   const [showing, setShowing] = useState(null);
   const [line, setLine] = useState(0);
+  // Sound is wanted unless it was turned off here before; whether it is heard is the browser's say.
+  const [wanted, setWanted] = useState(() => {
+    try {
+      return window.localStorage.getItem("wall-sound") !== "off";
+    } catch (e) {
+      return true;
+    }
+  });
+  const [heard, setHeard] = useState(false);
+  const sound = useRef(null);
+  const lastJobs = useRef(null);
+
+  useEffect(() => {
+    if (!wanted) return undefined;
+    const made = createWallSound({ onChange: setHeard });
+    if (!made) return undefined;
+    sound.current = made;
+    const begin = () => made.start();
+    begin();
+    window.addEventListener("pointerdown", begin);
+    window.addEventListener("keydown", begin);
+    return () => {
+      window.removeEventListener("pointerdown", begin);
+      window.removeEventListener("keydown", begin);
+      made.close();
+      sound.current = null;
+      setHeard(false);
+    };
+  }, [wanted]);
+
+  const turnSound = () => {
+    const next = !wanted;
+    try {
+      window.localStorage.setItem("wall-sound", next ? "on" : "off");
+    } catch (e) {
+      /* the choice just is not remembered */
+    }
+    setWanted(next);
+  };
 
   const countries = data?.countries || [];
   // Busiest open country first; the ones not open yet follow.
@@ -144,6 +188,14 @@ function SuperWall() {
   const pressing = (alerts?.alerts || []).filter((a) => a.severity !== "note").slice(0, 6);
   const sos = live?.total.sos_waiting || 0;
   const jobs = useClimb(data ? data.total.jobs : null);
+
+  // A bell for each new job, after the first count is in.
+  const jobsNow = data ? data.total.jobs : null;
+  useEffect(() => {
+    if (jobsNow == null) return;
+    if (lastJobs.current != null && jobsNow > lastJobs.current) sound.current?.bell();
+    lastJobs.current = jobsNow;
+  }, [jobsNow]);
 
   const openCodes = open.map((c) => c.code).join(",");
   const places = useMemo(
@@ -186,9 +238,19 @@ function SuperWall() {
             <CountryClock key={c.code} country={c} launch={launchOf(c.code)} now={now} showing={open.length > 1 && showing === c.code} />
           ))}
         </div>
-        <Link className="wall-leave" to="/">
-          Leave
-        </Link>
+        <div className="wall-buttons">
+          <button type="button" className={`wall-leave wall-sound${heard ? " is-on" : ""}`} onClick={turnSound} aria-pressed={wanted}>
+            <span className="wall-sound-bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            {!wanted ? "Sound off" : heard ? "Sound on" : "Click anywhere for sound"}
+          </button>
+          <Link className="wall-leave" to="/">
+            Leave
+          </Link>
+        </div>
       </header>
 
       <div className="wall-floor">
@@ -240,7 +302,7 @@ function SuperWall() {
         )}
         <div className="wall-caption">
           Every star is a job from the last year, where it happened · the red veins join the busiest places ·
-          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job <i className="wall-key wall-key--sos" /> SOS waiting
+          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job <i className="wall-key wall-key--sos" /> SOS waiting{heard ? " · a bell rings for each new job" : ""}
         </div>
       </footer>
     </div>
