@@ -1708,24 +1708,49 @@
   font-weight: 500;
 }
 
-/* ==== Wall screen: the admin's look, sized for a wall ==== */
+/* ==== Wall screen: the admin's light look, made into a room ====
+   With one country open its live map is the whole screen and everything else
+   sits on paper-white glass over it. Counts turn over on flaps like a station
+   board, each country keeps a wall clock, technicians on the map breathe. */
 .wall {
+  --wall-glass: rgba(255, 253, 250, 0.9);
+  --wall-edge: rgba(231, 223, 211, 0.95);
+  --wall-lift: 0 18px 40px -22px rgba(64, 20, 20, 0.45), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --wall-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 24px 28px 20px;
+  gap: 18px;
+  padding: 22px 28px 18px;
   box-sizing: border-box;
   color: var(--brand-ink, #101828);
-  background: var(--color-bg-page, #f9fafb);
+  background: var(--wall-grain), radial-gradient(120% 90% at 0% 0%, #fff6ef 0%, rgba(255, 246, 239, 0) 60%), #faf8f5;
   overflow: hidden;
+}
+
+.wall > * {
+  position: relative;
+  z-index: 1;
 }
 
 .wall-head {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 26px;
+  animation: wall-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.wall > .wall-head {
+  padding: 12px 16px 12px 20px;
+  border: 1px solid var(--wall-edge);
+  border-radius: 20px;
+  background: var(--wall-grain), var(--wall-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--wall-lift);
 }
 
 .wall-brand {
@@ -1739,6 +1764,38 @@
   display: block;
   height: 34px;
   width: auto;
+}
+
+/* The date as a leaf of a tear-off calendar. */
+.wall-leaf {
+  flex: none;
+  width: 56px;
+  border: 1px solid var(--wall-edge);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 16px -10px rgba(16, 24, 40, 0.35);
+  overflow: hidden;
+  text-align: center;
+}
+
+.wall-leaf-month {
+  display: block;
+  padding: 3px 0 2px;
+  background: var(--brand, #981f1f);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.wall-leaf-day {
+  display: block;
+  padding: 2px 0 4px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .wall-brand h1 {
@@ -1779,7 +1836,7 @@
 }
 
 .wall-figure-label {
-  margin-top: 4px;
+  margin-top: 5px;
   color: var(--brand-ink-3, #667085);
   font-size: 15px;
 }
@@ -1808,6 +1865,77 @@
 
 .wall-figure.is-hot .wall-figure-value {
   color: #b42318;
+}
+
+/* Numbers on flaps. A flap turns over when its digit changes. */
+.wall-flip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.05em;
+  font-variant-numeric: tabular-nums;
+  perspective: 600px;
+}
+
+.wall-flap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.74em;
+  height: 1.24em;
+  border: 1px solid var(--wall-edge);
+  border-radius: 0.12em;
+  background: linear-gradient(180deg, #ffffff 0%, #fffdfa 49.5%, #f3ede4 50.5%, #faf6f0 100%);
+  box-shadow: 0 0.09em 0.2em -0.08em rgba(64, 20, 20, 0.35), inset 0 1px 0 #fff;
+  line-height: 1;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  animation: wall-flap 0.72s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--place, 1) * 70ms);
+}
+
+/* The hinge across the middle of a flap. */
+.wall-flap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(16, 24, 40, 0.16);
+}
+
+.wall-flip-mark {
+  margin: 0 -0.02em;
+}
+
+.wall-figure.is-lead .wall-flap {
+  border-color: rgba(255, 255, 255, 0.26);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.16) 49.5%, rgba(255, 255, 255, 0.07) 50.5%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow: none;
+}
+
+.wall-figure.is-lead .wall-flap::after {
+  background: rgba(40, 6, 6, 0.4);
+}
+
+.wall-figure.is-hot .wall-flap {
+  border-color: #fecdca;
+}
+
+@keyframes wall-flap {
+  0% {
+    transform: rotateX(-92deg);
+    opacity: 0;
+  }
+  55% {
+    transform: rotateX(14deg);
+    opacity: 1;
+  }
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
 }
 
 .wall-leave {
@@ -1853,6 +1981,19 @@
   border-radius: 16px;
   background: #fff;
   box-shadow: var(--brand-shadow-card, 0 1px 3px rgba(16, 24, 40, 0.06));
+  animation: wall-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
+}
+
+.wall-next:nth-of-type(1) {
+  animation-delay: 0.24s;
+}
+
+.wall-next:nth-of-type(2) {
+  animation-delay: 0.34s;
+}
+
+.wall-next:nth-of-type(n + 3) {
+  animation-delay: 0.44s;
 }
 
 .wall-card {
@@ -1865,15 +2006,16 @@
 
 .wall-card-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
 
 .wall-card-head h2 {
   margin: 0;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .wall-card-head h3 {
@@ -1882,11 +2024,85 @@
   font-weight: 600;
 }
 
-.wall-time {
+/* A wall clock in the country's own time. */
+.wall-clock {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  --wall-clock: 78px;
+}
+
+.wall-next .wall-clock {
+  --wall-clock: 58px;
+}
+
+.wall-clock svg {
+  display: block;
+  width: var(--wall-clock);
+  height: var(--wall-clock);
+  filter: drop-shadow(0 6px 10px rgba(16, 24, 40, 0.14));
+}
+
+.wall-clock-face {
+  fill: #fffdfa;
+  stroke: var(--wall-colour, #981f1f);
+  stroke-width: 3;
+}
+
+.wall-clock-tick {
+  stroke: #98a2b3;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.wall-clock-tick.is-quarter {
+  stroke: #344054;
+  stroke-width: 2.6;
+}
+
+.wall-clock-hour,
+.wall-clock-minute {
+  stroke: #101828;
+  stroke-linecap: round;
+}
+
+.wall-clock-hour {
+  stroke-width: 4.6;
+}
+
+.wall-clock-minute {
+  stroke-width: 3;
+}
+
+.wall-clock-second {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: wall-sweep 60s linear infinite;
+}
+
+.wall-clock-second line {
+  stroke: #981f1f;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.wall-clock-second circle {
+  fill: #981f1f;
+}
+
+.wall-clock-time {
   color: var(--brand-ink-3, #667085);
-  font-size: 18px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+@keyframes wall-sweep {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .wall-main {
@@ -1899,20 +2115,21 @@
 
 .wall-jobs {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   gap: 14px;
 }
 
 .wall-jobs-number {
   color: var(--brand, #981f1f);
-  font-size: 96px;
+  font-size: 88px;
   font-weight: 700;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
+  line-height: 1;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
 .wall-jobs-label {
+  padding-bottom: 8px;
   color: var(--brand-ink-3, #667085);
   font-size: 22px;
 }
@@ -1962,6 +2179,84 @@
   inset: 0;
 }
 
+/* Technicians and SOS on the map. Shape tells them apart as well as colour. */
+.wall-pin {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+  --wall-pin: #12b76a;
+}
+
+.wall-pin i {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--wall-pin);
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.4);
+}
+
+.wall-pin::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--wall-pin);
+  opacity: 0;
+  animation: wall-breathe 3.6s ease-out infinite;
+  animation-delay: var(--wait, 0s);
+}
+
+.wall-pin--job {
+  --wall-pin: #2563eb;
+}
+
+.wall-pin--job i,
+.wall-pin--job::after {
+  border-radius: 4px;
+}
+
+.wall-pin--sos {
+  width: 28px;
+  height: 28px;
+  --wall-pin: #d92d20;
+}
+
+.wall-pin--sos::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: 1;
+  background: #fff;
+  clip-path: polygon(50% 2%, 98% 92%, 2% 92%);
+}
+
+.wall-pin--sos i {
+  z-index: 2;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: polygon(50% 6%, 95% 90%, 5% 90%);
+}
+
+.wall-pin--sos::after {
+  animation-duration: 1.7s;
+}
+
+@keyframes wall-breathe {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  75%,
+  100% {
+    transform: scale(3.6);
+    opacity: 0;
+  }
+}
+
 .wall-map-key {
   position: absolute;
   left: 12px;
@@ -1976,6 +2271,16 @@
   color: var(--brand-ink-2, #344054);
   font-size: 13px;
   list-style: none;
+}
+
+.wall-map-key.is-inline {
+  position: static;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--wall-edge);
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
 }
 
 .wall-map-key li {
@@ -2028,14 +2333,14 @@
 }
 
 .wall-next-state {
-  margin-top: 6px;
+  margin-top: 4px;
   color: var(--brand-ink-3, #667085);
   font-size: 16px;
 }
 
 .wall-next-bar {
   height: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
   border-radius: 999px;
   background: #eef0f3;
   overflow: hidden;
@@ -2067,6 +2372,7 @@
   gap: 12px;
   min-height: 46px;
   align-items: center;
+  animation: wall-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.5s both;
 }
 
 .wall-alert {
@@ -2095,10 +2401,537 @@
   color: #b42318;
 }
 
+@keyframes wall-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* One country open: its map is the room, and the rest is glass over it. */
+.wall.is-solo .wall-body {
+  align-items: start;
+}
+
+.wall.is-solo .wall-open {
+  display: block;
+}
+
+.wall .wall-card,
+.wall .wall-next,
+.wall .wall-mapcard,
+.wall .wall-calm {
+  border-color: var(--wall-edge);
+  border-top-color: var(--wall-colour, #981f1f);
+  background: var(--wall-grain), var(--wall-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: var(--wall-lift);
+}
+
+.wall.is-solo .wall-card {
+  position: relative;
+  width: min(430px, 100%);
+  gap: 18px;
+}
+
+/* The clock hangs in the corner, so the count sits right under the name. */
+.wall.is-solo .wall-card .wall-clock {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  --wall-clock: 92px;
+}
+
+.wall.is-solo .wall-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.wall.is-solo .wall-revenue {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.wall.is-solo .wall-figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wall .wall-figures .wall-figure {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.wall .wall-side-title {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--wall-glass);
+  color: var(--brand-ink-2, #344054);
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08);
+}
+
+.wall .wall-side {
+  overflow: visible;
+}
+
+.wall .wall-calm {
+  padding: 10px 16px;
+  border: 1px solid var(--wall-edge);
+  border-radius: 8px;
+}
+
+.wall .wall-alert {
+  box-shadow: 0 10px 22px -14px rgba(64, 20, 20, 0.5);
+}
+
+/* ---- The room: the city at its own hour, with the business moving in it ---- */
+.wall > .wall-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--scene-top) 0%, var(--scene-mid) 38%, var(--scene-low) 64%);
+  transition: background 4s ease;
+  /* Day */
+  --scene-top: #a9d6ea;
+  --scene-mid: #d9eef0;
+  --scene-low: #fdf3e2;
+  --scene-orb: #fff3c4;
+  --scene-city: #c79f9a;
+  --scene-window: #fff6dc;
+  --scene-far: #f1d9b5;
+  --scene-mid-dune: #e6c392;
+  --scene-near: #d8ad76;
+  --scene-road: #8d7669;
+  --scene-palm: #5b3f3a;
+  --scene-cloud: #ffffff;
+  --scene-stars: 0;
+  --scene-beam: 0;
+  --scene-glow: 0;
+  --scene-mote: rgba(255, 255, 255, 0.9);
+}
+
+.wall-scene[data-phase="dawn"] {
+  --scene-top: #f3b9a8;
+  --scene-mid: #f9d8c2;
+  --scene-low: #fff1df;
+  --scene-orb: #ffb56e;
+  --scene-city: #b98682;
+  --scene-window: #ffe2a6;
+  --scene-far: #eccaa4;
+  --scene-mid-dune: #e0b68a;
+  --scene-near: #cf9f72;
+  --scene-road: #86695f;
+  --scene-palm: #5a3836;
+  --scene-cloud: #fff1e6;
+  --scene-stars: 0.25;
+  --scene-beam: 0.35;
+  --scene-glow: 0.5;
+}
+
+.wall-scene[data-phase="golden"] {
+  --scene-top: #f0a271;
+  --scene-mid: #f7c698;
+  --scene-low: #fde8cc;
+  --scene-orb: #ff8d4f;
+  --scene-city: #a55f58;
+  --scene-window: #ffe09a;
+  --scene-far: #e8b983;
+  --scene-mid-dune: #d9a269;
+  --scene-near: #c78b54;
+  --scene-road: #7c5d50;
+  --scene-palm: #4f2b28;
+  --scene-cloud: #ffe3cc;
+  --scene-beam: 0.3;
+  --scene-glow: 0.5;
+}
+
+.wall-scene[data-phase="dusk"] {
+  --scene-top: #b98cb6;
+  --scene-mid: #ecb2a4;
+  --scene-low: #fbdabb;
+  --scene-orb: #ff7a59;
+  --scene-city: #86475a;
+  --scene-window: #ffd98a;
+  --scene-far: #d9a888;
+  --scene-mid-dune: #c68e70;
+  --scene-near: #b1775c;
+  --scene-road: #6f5360;
+  --scene-palm: #43253a;
+  --scene-cloud: #f9d2cf;
+  --scene-stars: 0.5;
+  --scene-beam: 0.6;
+  --scene-glow: 0.85;
+}
+
+/* The blue hour, not a dark screen: lavender over rose, the city lit. */
+.wall-scene[data-phase="night"] {
+  --scene-top: #8d8ec9;
+  --scene-mid: #c4acd6;
+  --scene-low: #f6d6c6;
+  --scene-orb: #fffaf0;
+  --scene-city: #66508a;
+  --scene-window: #ffd884;
+  --scene-far: #d3b3bb;
+  --scene-mid-dune: #bf9aa8;
+  --scene-near: #a88296;
+  --scene-road: #675470;
+  --scene-palm: #3c2a52;
+  --scene-cloud: #efe2f3;
+  --scene-stars: 1;
+  --scene-beam: 0.75;
+  --scene-glow: 1;
+  --scene-mote: rgba(255, 226, 150, 0.95);
+}
+
+.wall-scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Paper grain and a warm edge, like a printed poster. */
+.wall-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--wall-grain), radial-gradient(120% 90% at 50% 45%, rgba(255, 244, 228, 0) 55%, rgba(120, 52, 40, 0.16) 100%);
+  mix-blend-mode: multiply;
+}
+
+.wall-stars circle {
+  fill: #fff;
+  opacity: var(--scene-stars);
+  animation: wall-twinkle 5s ease-in-out infinite;
+  transition: opacity 4s ease;
+}
+
+.wall-orb {
+  transition: transform 20s linear;
+}
+
+.wall-orb-disc {
+  fill: var(--scene-orb);
+  transition: fill 4s ease;
+}
+
+.wall-orb-glow {
+  animation: wall-glow 9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.wall-cloud {
+  fill: var(--scene-cloud);
+  animation: wall-cloud 240s linear infinite;
+}
+
+.wall-city {
+  fill: var(--scene-city);
+  transition: fill 4s ease;
+}
+
+.wall-windows rect {
+  fill: var(--scene-window);
+  filter: drop-shadow(0 0 calc(var(--scene-glow) * 3px) var(--scene-window));
+}
+
+.wall-windows rect.is-flicker {
+  animation: wall-window 7s ease-in-out infinite;
+}
+
+.wall-dune {
+  transition: fill 4s ease;
+}
+
+.wall-dune--far {
+  fill: var(--scene-far);
+}
+
+.wall-dune--mid {
+  fill: var(--scene-mid-dune);
+}
+
+.wall-dune--near {
+  fill: var(--scene-near);
+}
+
+.wall-road {
+  fill: var(--scene-road);
+  transition: fill 4s ease;
+}
+
+.wall-road-edge {
+  stroke: rgba(255, 247, 232, 0.55);
+  stroke-width: 2;
+}
+
+.wall-road-line {
+  stroke: #fff4dc;
+  stroke-width: 3;
+  stroke-dasharray: 46 34;
+  opacity: 0.85;
+}
+
+/* A technician online: a Sanad truck on the road. */
+.wall-truck {
+  animation: wall-drive 60s linear infinite;
+}
+
+.wall-truck.is-far {
+  animation-direction: reverse;
+}
+
+.wall-truck-body {
+  fill: #981f1f;
+}
+
+.wall-truck-stripe {
+  fill: #fdf3e2;
+}
+
+.wall-truck-glass {
+  fill: #fdf3e2;
+  opacity: 0.92;
+}
+
+.wall-truck-tyre {
+  fill: #2a2030;
+}
+
+.wall-truck-hub {
+  fill: #e9dccb;
+}
+
+.wall-truck-lamp {
+  fill: #12b76a;
+  filter: drop-shadow(0 0 4px #12b76a);
+}
+
+.wall-truck-lamp.is-job {
+  fill: #2563eb;
+  filter: drop-shadow(0 0 5px #2563eb);
+  animation: wall-beacon 1.1s steps(2, jump-none) infinite;
+}
+
+.wall-truck-load path {
+  fill: #f6efe3;
+  stroke: rgba(42, 32, 48, 0.35);
+  stroke-width: 1;
+}
+
+.wall-truck-load circle {
+  fill: #2a2030;
+}
+
+.wall-truck-beam {
+  fill: url(#wall-beam);
+  opacity: var(--scene-beam);
+  transition: opacity 4s ease;
+}
+
+/* An SOS waiting: a car stopped at the roadside. */
+.wall-stranded-car {
+  fill: #f6efe3;
+  stroke: rgba(42, 32, 48, 0.4);
+  stroke-width: 1;
+}
+
+.wall-stranded-blink {
+  fill: #f79009;
+  animation: wall-beacon 0.9s steps(2, jump-none) infinite;
+}
+
+.wall-stranded-sign {
+  fill: #d92d20;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.wall-stranded-flare {
+  fill: #d92d20;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: wall-breathe 1.7s ease-out infinite;
+  animation-delay: var(--wait, 0s);
+}
+
+.wall-palm {
+  animation: wall-sway 9s ease-in-out infinite alternate;
+}
+
+.wall-palm-trunk {
+  fill: var(--scene-palm);
+  transition: fill 4s ease;
+}
+
+.wall-palm-fronds path {
+  fill: none;
+  stroke: var(--scene-palm);
+  stroke-width: 9;
+  stroke-linecap: round;
+  transition: stroke 4s ease;
+}
+
+.wall-motes circle {
+  fill: var(--scene-mote);
+  opacity: 0;
+  animation: wall-float 10s ease-in-out infinite;
+}
+
+@keyframes wall-twinkle {
+  0%,
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(0.45);
+  }
+}
+
+@keyframes wall-glow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes wall-cloud {
+  from {
+    transform: translateX(-420px);
+  }
+  to {
+    transform: translateX(2340px);
+  }
+}
+
+@keyframes wall-window {
+  0%,
+  86%,
+  100% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes wall-drive {
+  from {
+    transform: translateX(-260px);
+  }
+  to {
+    transform: translateX(2180px);
+  }
+}
+
+@keyframes wall-beacon {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes wall-sway {
+  from {
+    transform: rotate(-1.4deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes wall-float {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(26px, -90px);
+    opacity: 0;
+  }
+}
+
+/* The live map, kept in a frame at the side. */
+.wall-mapcard {
+  padding: 10px 10px 12px;
+  border: 1px solid var(--wall-edge);
+  border-top: 4px solid var(--wall-colour, #981f1f);
+  border-radius: 16px;
+  animation: wall-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
+}
+
+.wall-mapcard .wall-map {
+  flex: none;
+  height: clamp(150px, 24vh, 250px);
+  min-height: 0;
+  border-radius: 10px;
+}
+
+.wall-mapcard .wall-map-key.is-inline {
+  justify-content: center;
+  padding-top: 10px;
+  border-top: 0;
+}
+
+/* What the picture means, said on the screen. */
+.wall-caption {
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--wall-edge);
+  border-radius: 999px;
+  background: var(--wall-glass);
+  color: var(--brand-ink-2, #344054);
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(16, 24, 40, 0.08);
+}
+
+.wall-caption b {
+  color: var(--brand, #981f1f);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall *,
+  .wall *::before,
+  .wall *::after {
+    animation: none !important;
+  }
+}
+
 @media (max-width: 1100px) {
   .wall {
     height: auto;
     overflow: visible;
+  }
+
+  .wall > .wall-scene {
+    position: fixed;
+  }
+
+  .wall-caption {
+    white-space: normal;
   }
 
   .wall-head {
@@ -2122,12 +2955,16 @@
   }
 
   .wall-jobs-number {
-    font-size: 72px;
+    font-size: 64px;
   }
 
   .wall-map {
     min-height: 280px;
     flex: none;
+  }
+
+  .wall.is-solo .wall-card {
+    width: 100%;
   }
 }
 
