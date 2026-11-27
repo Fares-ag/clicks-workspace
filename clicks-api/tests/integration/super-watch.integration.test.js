@@ -206,7 +206,8 @@ describe("Zones, hiring, skills, papers and dispatchers", () => {
     await job("EG", { customer, source, price: 1000, extra: { locationCoordinates: { type: "Point", coordinates: [29.9, 31.2] } } });
     const eg = of((await get("/api/super/insights/zones")).body, "EG");
     expect(eg.zones).toHaveLength(1);
-    expect(eg.zones[0]).toMatchObject({ name: "New Cairo", jobs: 2, completed: 1, cancel_rate: 50, minutes_to_arrive: 25 });
+    // Assigned 5 minutes after it was made, arrived at 25: 20 minutes to arrive.
+    expect(eg.zones[0]).toMatchObject({ name: "New Cairo", jobs: 2, completed: 1, cancel_rate: 50, minutes_to_arrive: 20 });
     expect(eg.zones[0].revenue).toMatchObject({ amount: 5000, usd: 100 });
     expect(eg.jobs).toBe(3);
     expect(eg.outside_or_unplaced).toBe(1);

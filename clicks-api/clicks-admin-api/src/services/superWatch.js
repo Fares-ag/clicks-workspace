@@ -31,7 +31,7 @@ const OtpSendLog = require("../../../clicks-shared/models/OtpSendLog");
 const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
 const { money, sumUsd } = require("../../../clicks-shared/services/currencyUsd");
 const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
-const { eachCountry, parseOnly, parsePeriod, boundsFor, head, pct } = require("./superInsights");
+const { eachCountry, parseOnly, parsePeriod, boundsFor, head, pct, arrivedAfterAssigned } = require("./superInsights");
 
 const MINUTE_MS = 60 * 1000;
 const nameOf = (first, last) => `${first || ""} ${last || ""}`.trim();
@@ -332,8 +332,9 @@ async function zonesOf(country, period) {
           completed: { $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, 1, 0] } },
           cancelled: { $sum: { $cond: [{ $eq: ["$job_status", "cancelled"] }, 1, 0] } },
           revenue: { $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, { $ifNull: ["$price", 0] }, 0] } },
-          arrivals: { $sum: { $cond: [{ $gt: ["$arrived_at", "$createdAt"] }, 1, 0] } },
-          arriveMs: { $sum: { $cond: [{ $gt: ["$arrived_at", "$createdAt"] }, { $min: [{ $subtract: ["$arrived_at", "$createdAt"] }, 6 * 3600 * 1000] }, 0] } },
+          // The same rule as every page: assigned to arrived, bookings left out.
+          arrivals: { $sum: { $cond: [arrivedAfterAssigned, 1, 0] } },
+          arriveMs: { $sum: { $cond: [arrivedAfterAssigned, { $subtract: ["$arrived_at", "$assigned_at"] }, 0] } },
         },
       },
     ]).catch(() => [{ error: true }]);

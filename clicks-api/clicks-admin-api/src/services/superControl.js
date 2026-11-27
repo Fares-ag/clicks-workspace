@@ -25,7 +25,16 @@ const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
 const { countryMatch, listCountries } = require("../../../clicks-shared/services/countryRegistry");
 const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { money, usdRateOf, usdRateSource } = require("../../../clicks-shared/services/currencyUsd");
-const { eachCountry, parseOnly, head, parsePeriod, boundsFor } = require("./superInsights");
+const {
+  eachCountry,
+  parseOnly,
+  head,
+  parsePeriod,
+  boundsFor,
+  TIMING_CAP_MS,
+  assignedAfterMade,
+  arrivedAfterAssigned,
+} = require("./superInsights");
 const { sumUsd } = require("../../../clicks-shared/services/currencyUsd");
 
 const OPEN_JOB_STATUSES = ["assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
@@ -336,11 +345,9 @@ async function leagueOf(country, period) {
         revenue: { $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, { $ifNull: ["$price", 0] }, 0] } },
         rated: { $sum: { $cond: [{ $gt: ["$rating", 0] }, 1, 0] } },
         ratingSum: { $sum: { $ifNull: ["$rating", 0] } },
-        // Only timings in a possible order count (arrived after assigned).
-        arrivals: { $sum: { $cond: [{ $gt: ["$arrived_at", "$assigned_at"] }, 1, 0] } },
-        arriveMs: {
-          $sum: { $cond: [{ $gt: ["$arrived_at", "$assigned_at"] }, { $subtract: ["$arrived_at", "$assigned_at"] }, 0] },
-        },
+        // The same rule as every page (superInsights: arrivedAfterAssigned).
+        arrivals: { $sum: { $cond: [arrivedAfterAssigned, 1, 0] } },
+        arriveMs: { $sum: { $cond: [arrivedAfterAssigned, { $subtract: ["$arrived_at", "$assigned_at"] }, 0] } },
       },
     },
   ]);
@@ -525,19 +532,18 @@ async function sensitiveAnswer(query = {}) {
 // Shift cover
 // ---------------------------------------------------------------------------
 
-// A booking made now for next week is assigned next week: those are left out
-// of "how long it takes to assign", or every quiet hour would look slow.
-const ASSIGN_CAP_MS = 6 * HOUR_MS;
+// The same rule and the same six-hour limit as every other page.
+const ASSIGN_CAP_MS = TIMING_CAP_MS;
 
 /** By weekday and hour of the country's own clock: jobs, minutes to assign, technicians used. */
 async function shiftCover(country, period) {
   const { start, end } = boundsFor(country, period);
   const waited = { $subtract: ["$assigned_at", "$createdAt"] };
-  const timed = { $and: [{ $gt: ["$assigned_at", "$createdAt"] }, { $lte: [waited, ASSIGN_CAP_MS] }] };
-  // From made to the technician arriving: nearly every job has both times,
-  // also the ones dispatch makes with a technician already chosen.
-  const reached = { $subtract: ["$arrived_at", "$createdAt"] };
-  const arrived = { $and: [{ $gt: ["$arrived_at", "$createdAt"] }, { $lte: [reached, ASSIGN_CAP_MS] }] };
+  const timed = assignedAfterMade;
+  // From assigned to arrived: nearly every job has both times, also the
+  // ones dispatch makes with a technician already chosen.
+  const reached = { $subtract: ["$arrived_at", "$assigned_at"] };
+  const arrived = arrivedAfterAssigned;
   const rows = await Job.aggregate([
     { $match: { createdAt: { $gte: start, $lt: end } } },
     {

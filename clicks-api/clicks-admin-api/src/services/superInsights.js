@@ -121,16 +121,31 @@ const minutesBetween = (later, earlier) => ({
   $divide: [{ $subtract: [later, earlier] }, 60000],
 });
 
-// A time is only counted when both ends exist and are in order: jobs typed in
-// afterwards, or imported, can carry an "assigned" time before they were made.
+// ONE rule for the two timings, used by every head-office page:
+//
+//   time to assign   from the job being made to a technician being assigned
+//   time to arrive   from the technician being assigned to arriving
+//
+// A time is only counted when both ends exist and the second comes after the
+// first: jobs typed in afterwards, or imported, can carry an "assigned" time
+// before they were made, and a job made with its technician already chosen
+// had no wait at all. Anything over six hours is a booking for later, not a
+// wait, and is left out, or one booking made a week ahead would turn a
+// 15-minute average into hours.
+const TIMING_CAP_MS = 6 * 60 * 60 * 1000;
 const assignedAfterMade = {
-  $and: [{ $ifNull: ["$assigned_at", false] }, { $gte: ["$assigned_at", "$createdAt"] }],
+  $and: [
+    { $ifNull: ["$assigned_at", false] },
+    { $gt: ["$assigned_at", "$createdAt"] },
+    { $lte: [{ $subtract: ["$assigned_at", "$createdAt"] }, TIMING_CAP_MS] },
+  ],
 };
 const arrivedAfterAssigned = {
   $and: [
     { $ifNull: ["$arrived_at", false] },
     { $ifNull: ["$assigned_at", false] },
-    { $gte: ["$arrived_at", "$assigned_at"] },
+    { $gt: ["$arrived_at", "$assigned_at"] },
+    { $lte: [{ $subtract: ["$arrived_at", "$assigned_at"] }, TIMING_CAP_MS] },
   ],
 };
 
@@ -160,8 +175,16 @@ async function opsTotals(country, period) {
         cancelled: { $sum: { $cond: [{ $eq: ["$job_status", "cancelled"] }, 1, 0] } },
         assigned: { $sum: { $cond: [{ $ifNull: ["$assigned_at", false] }, 1, 0] } },
         arrived: { $sum: { $cond: [{ $ifNull: ["$arrived_at", false] }, 1, 0] } },
+        // Completed and paid: the last step of "where jobs are lost". A job
+        // paid in advance and then cancelled is not a completed, paid job.
         paid: {
-          $sum: { $cond: [{ $in: ["$payment_status", ["paid", "partially_refunded"]] }, 1, 0] },
+          $sum: {
+            $cond: [
+              { $and: [{ $eq: ["$job_status", "completed"] }, { $in: ["$payment_status", ["paid", "partially_refunded"]] }] },
+              1,
+              0,
+            ],
+          },
         },
         revenue: {
           $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, { $ifNull: ["$price", 0] }, 0] },
@@ -258,20 +281,14 @@ async function dailySeries(country, period) {
         },
       },
     ]),
-    // Money and ratings belong to the day the work was finished.
+    // Money and ratings are counted with the job, on the day it was made:
+    // the same rule as the period's own totals (opsTotals), so the days of a
+    // chart always add up to the figure shown beside it.
     Job.aggregate([
-      {
-        $match: {
-          job_status: "completed",
-          $or: [
-            { completed_at: { $gte: start, $lt: end } },
-            { completed_at: null, createdAt: { $gte: start, $lt: end } },
-          ],
-        },
-      },
+      { $match: { job_status: "completed", createdAt: { $gte: start, $lt: end } } },
       {
         $group: {
-          _id: day({ $ifNull: ["$completed_at", "$createdAt"] }),
+          _id: day("$createdAt"),
           completed: { $sum: 1 },
           revenue: { $sum: { $ifNull: ["$price", 0] } },
           rated: { $sum: { $cond: [{ $gt: ["$rating", 0] }, 1, 0] } },
@@ -837,8 +854,8 @@ async function heatMap(country, period, { layer = "demand", service = null, hour
     match.arrived_at = { $ne: null };
   }
   const pipeline = [{ $match: match }];
-  if (layer === "response") pipeline.push({ $match: { $expr: { $gte: ["$assigned_at", "$createdAt"] } } });
-  if (layer === "arrival") pipeline.push({ $match: { $expr: { $gte: ["$arrived_at", "$assigned_at"] } } });
+  if (layer === "response") pipeline.push({ $match: { $expr: assignedAfterMade } });
+  if (layer === "arrival") pipeline.push({ $match: { $expr: arrivedAfterAssigned } });
   const from = Number(hourFrom);
   const to = Number(hourTo);
   if (hourFrom !== null && hourTo !== null && Number.isInteger(from) && Number.isInteger(to)) {
@@ -1109,6 +1126,10 @@ async function heatMapAnswer(query = {}) {
 }
 
 module.exports = {
+  // the one rule for timings
+  TIMING_CAP_MS,
+  assignedAfterMade,
+  arrivedAfterAssigned,
   // helpers shared with the finance side
   eachCountry,
   parseOnly,

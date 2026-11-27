@@ -450,10 +450,12 @@ export function ShiftCoverCard({ period }) {
         <div>
           <h2>Shift cover</h2>
           <p className="super-dim">
-            How long it took from a job being made {arrive ? "to the technician arriving" : "to a technician being assigned"},
-            by the day and hour it was made, in each country's own time. The slowest hours are where more
-            technicians are needed. Jobs that took more than {data ? num(data.cap_hours) : 6} hours are bookings for
-            later and are left out.
+            {arrive
+              ? "How long a technician took to arrive once assigned"
+              : "How long a job waited for a technician to be assigned"}
+            , by the day and hour the job was made, in each country's own time. The slowest hours are where more
+            technicians are needed. Anything over {data ? num(data.cap_hours) : 6} hours is a booking for later and is
+            left out.
           </p>
         </div>
         <div className="super-actions">
