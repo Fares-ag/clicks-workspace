@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/view/notifications_screen.dart';
@@ -77,14 +78,14 @@ class _NotificationsPopupState extends State<_NotificationsPopup> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Notifications',
+                      t('Notifications'),
                       style: notificationText(17, SanadColors.ink,
                           weight: FontWeight.w700),
                     ),
                   ),
                   SanadIconButton(
                     icon: Icons.close,
-                    tooltip: 'Close',
+                    tooltip: t('Close'),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -123,7 +124,8 @@ class _NotificationsPopupState extends State<_NotificationsPopup> {
                         builder: (_) => const NotificationsScreen()),
                   );
                 },
-                child: const Text('See all'),
+                child: Text(t('See all')),
+
               ),
             ],
           ),

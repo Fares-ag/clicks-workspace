@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -76,13 +77,16 @@ class JobEta {
   /// Whole minutes, rounded up: nine minutes and a few seconds is ten.
   static int roundUp(int seconds) => (seconds / 60).ceil();
 
-  /// "12 min", "1 hr 5 min".
+  /// "12 min", "1 hr 5 min"; in Arabic "١٢ د", "١ س ٥ د".
   static String label(int minutes) {
-    if (minutes < 60) return '$minutes min';
+    if (minutes < 60) return t('{minutes} min', {'minutes': minutes});
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
-    return rest == 0 ? '$hours hr' : '$hours hr $rest min';
+    return rest == 0
+        ? t('{hours} hr', {'hours': hours})
+        : t('{hours} hr {minutes} min', {'hours': hours, 'minutes': rest});
   }
+
 
   static Future<int?> _drivingSeconds(String origin, String destination) async {
     final res = await DioHelper.getData(

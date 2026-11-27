@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/activity_details_screen.dart';
@@ -133,12 +134,12 @@ class _ActivityTabState extends State<ActivityTab> {
 
   String _emptyStatusLabel() {
     if (_statusFilter == _ActivityStatusFilter.all) {
-      return 'No jobs in this period.';
+      return t('No jobs in this period.');
     }
     if (_statusFilter == _ActivityStatusFilter.active) {
-      return 'No active jobs right now.';
+      return t('No active jobs right now.');
     }
-    return 'No ${_statusFilter.label.toLowerCase()} jobs.';
+    return t('No {status} jobs.', {'status': _statusFilter.label.toLowerCase()});
   }
 
   List<Map<String, dynamic>> _filterByStatus(
@@ -231,16 +232,20 @@ class _ActivityTabState extends State<ActivityTab> {
             }
 
             final emptyLabel = cubit.historyLoadFailed && jobs.isEmpty
-                ? 'Could not load your jobs. Check your connection, then open this tab again.'
+                ? t('Could not load your jobs. Check your connection, then open this tab again.')
                 : (wantsOlder || cubit.historyLoadingMore) && jobs.isEmpty
-                    ? 'Loading older jobs…'
+                    ? t('Loading older jobs…')
                     : allJobs.isEmpty
-                ? 'No activities yet.'
+                ? t('No activities yet.')
                 : statusFilteredJobs.isEmpty
                     ? _emptyStatusLabel()
                     : _filterDay != null
-                        ? 'No jobs on ${DateFormat('d MMM').format(_filterDay!)}'
-                        : 'No jobs in ${DateFormat('MMMM yyyy').format(_month)}';
+                        ? t('No jobs on {date}', {
+                            'date': DateFormat('d MMM').format(_filterDay!),
+                          })
+                        : t('No jobs in {month}', {
+                            'month': DateFormat('MMMM yyyy').format(_month),
+                          });
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,7 +256,7 @@ class _ActivityTabState extends State<ActivityTab> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Activities',
+                          t('Activities'),
                           style: TextStyle(
                             fontFamily: 'Poppins',
                             fontWeight: FontWeight.w700,
@@ -282,9 +287,14 @@ class _ActivityTabState extends State<ActivityTab> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 8.h),
                     child: Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        DateFormat('EEE, d MMM yyyy').format(_filterDay!),
+                        localDigits(
+                          // Arabic separates with its own comma.
+                          DateFormat(
+                            appIsArabic ? 'EEE، d MMM yyyy' : 'EEE, d MMM yyyy',
+                          ).format(_filterDay!),
+                        ),
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 12.sp,
@@ -384,9 +394,9 @@ enum _ActivityStatusFilter {
   String get label {
     switch (this) {
       case _ActivityStatusFilter.all:
-        return 'All';
+        return t('All');
       case _ActivityStatusFilter.active:
-        return 'Active';
+        return t('Active');
       case _ActivityStatusFilter.pending:
         return JobStatusLabels.labelFor('pending');
       case _ActivityStatusFilter.assigned:
@@ -559,7 +569,7 @@ class _ActivityPagination extends StatelessWidget {
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 14.w),
           child: Text(
-            'Page ${page + 1} of $pageCount',
+            t('Page {page} of {count}', {'page': page + 1, 'count': pageCount}),
             style: TextStyle(
               fontFamily: 'Poppins',
               color: SanadColors.muted,
@@ -605,7 +615,10 @@ class _PaginationArrow extends StatelessWidget {
             width: size,
             height: size,
             child: Icon(
+              // Both turn round by themselves in Arabic, where "next" is on
+              // the left.
               forward ? Icons.chevron_right : Icons.chevron_left,
+
               size: 22.r,
               color: SanadColors.ink,
             ),

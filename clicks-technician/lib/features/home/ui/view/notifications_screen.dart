@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/helper/notification_time.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -45,10 +46,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           data: {},
         );
       } else {
-        _error = DioHelper.errorMessage(res) ?? 'Failed to load notifications';
+        _error =
+            DioHelper.errorMessage(res) ?? t('Failed to load notifications');
       }
     } catch (_) {
-      _error = 'Failed to load notifications';
+      _error = t('Failed to load notifications');
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -57,7 +59,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Notifications'),
+      appBar: SanadAppBar(title: t('Notifications')),
       body: RefreshIndicator(
         color: SanadColors.red,
         onRefresh: _load,
@@ -81,7 +83,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           style: notificationText(14, SanadColors.muted)),
                       TextButton(
                         onPressed: _load,
-                        child: const Text('Retry'),
+                        child: Text(t('Retry')),
                       ),
                     ],
                   )
@@ -152,9 +154,13 @@ class _NotificationRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = item['title']?.toString() ?? 'Notification';
+    // The title and the message are the server's words: each reads in its
+    // own language's direction, lined up with the rest of the row.
+    final title = item['title']?.toString() ?? t('Notification');
     final body = item['body']?.toString() ?? '';
     final when = notificationWhen(item['createdAt']);
+    final titleLayout = contentLayout(title);
+    final bodyLayout = contentLayout(body);
     return Container(
       padding: EdgeInsets.symmetric(vertical: 12.h),
       decoration: BoxDecoration(
@@ -163,10 +169,12 @@ class _NotificationRow extends StatelessWidget {
             : const Border(bottom: BorderSide(color: SanadColors.line)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             title,
+            textDirection: titleLayout.direction,
+            textAlign: titleLayout.align,
             style: notificationText(14, SanadColors.ink,
                 weight: FontWeight.w700),
           ),
@@ -174,6 +182,8 @@ class _NotificationRow extends StatelessWidget {
             SizedBox(height: 2.h),
             Text(
               body,
+              textDirection: bodyLayout.direction,
+              textAlign: bodyLayout.align,
               maxLines: bodyMaxLines,
               overflow: bodyMaxLines == null ? null : TextOverflow.ellipsis,
               style: notificationText(12, SanadColors.muted),
@@ -205,7 +215,7 @@ class NotificationsEmpty extends StatelessWidget {
               size: 44.r, color: SanadColors.faint),
           SizedBox(height: 10.h),
           Text(
-            'No in-app history yet',
+            t('No in-app history yet'),
             textAlign: TextAlign.center,
             style: notificationText(14, SanadColors.ink,
                 weight: FontWeight.w600),
@@ -214,7 +224,8 @@ class NotificationsEmpty extends StatelessWidget {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 16.w),
             child: Text(
-              'New job assignments are delivered via push notifications.',
+              t('New job assignments are delivered via push notifications.'),
+
               textAlign: TextAlign.center,
               style: notificationText(12, SanadColors.muted),
             ),

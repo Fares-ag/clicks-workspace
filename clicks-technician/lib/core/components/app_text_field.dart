@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../helper/phone_input.dart';
 import '../helper/validation_helper.dart';
+import '../l10n/tr.dart';
 import '../theme/colors_manager.dart';
 import '../theme/sanad_tokens.dart';
 import '../theme/text_styles.dart';
@@ -249,17 +250,24 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                   ? (value) {
                     if (value == null || value.trim().isEmpty) {
                       // return "${LocaleKeys.pleaseEnterAValue.tr()} ${nameText?.tr() ?? hintText.tr()}";
-                      return "Please enter ${widget.nameText ?? widget.hintText}";
+                      // The field's own name is already in the app's
+                      // language: the screen that owns it translated it.
+                      return t('Please enter {field}', {
+                        'field': widget.nameText ?? widget.hintText,
+                      });
                     } else if (!ValidationHelper.validate(
                       value.trim(),
                       widget.type,
                     )) {
                       if (widget.type == AppTextFieldType.password) {
                         // uppercase, lowercase, number, symbol , 8
-                        return "Password must contain at least 8 characters,\n one uppercase letter, one lowercase letter,\n one number, and one special character";
+                        return t("Password must contain at least 8 characters,\n one uppercase letter, one lowercase letter,\n one number, and one special character");
                       }
                       // return " ${LocaleKeys.pleaseEnter.tr()} ${nameText?.tr() ?? hintText.tr()} ${LocaleKeys.Valid.tr()}";
-                      return "Please enter a valid ${widget.nameText ?? widget.hintText}";
+                      return t('Please enter a valid {field}', {
+                        'field': widget.nameText ?? widget.hintText,
+                      });
+
                     }
 
                     return widget.validator?.call(value.trim());

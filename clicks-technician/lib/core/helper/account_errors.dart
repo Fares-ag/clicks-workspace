@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:dio/dio.dart';
 
 /// Plain words for what went wrong on the sign-in, sign-up, password and
@@ -5,14 +6,19 @@ import 'package:dio/dio.dart';
 class AccountErrors {
   AccountErrors._();
 
-  static const noConnection =
-      'No internet connection. Check your network and try again.';
-  static const slowConnection = 'The connection is too slow. Try again.';
-  static const serverProblem = 'Server problem. Try again in a few minutes.';
-  static const tooManyTries = 'Too many tries. Wait 15 minutes and try again.';
-  static const unknown = 'Something went wrong. Try again.';
-  static const wrongCode =
-      'Wrong or expired code. Check it, or tap Send again.';
+  // Read each time, so they follow the app's language.
+  static String get noConnection =>
+      t('No internet connection. Check your network and try again.');
+  static String get slowConnection =>
+      t('The connection is too slow. Try again.');
+  static String get serverProblem =>
+      t('Server problem. Try again in a few minutes.');
+  static String get tooManyTries =>
+      t('Too many tries. Wait 15 minutes and try again.');
+  static String get unknown => t('Something went wrong. Try again.');
+  static String get wrongCode =>
+      t('Wrong or expired code. Check it, or tap Send again.');
+
 
   /// For a request that failed before the server answered.
   static String fromException(Object error) {

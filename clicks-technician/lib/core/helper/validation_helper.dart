@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../components/app_text_field.dart';
+import '../l10n/tr.dart';
 
 /// A helper class for validating various types of input.
 class ValidationHelper {
@@ -36,7 +37,7 @@ class ValidationHelper {
   /// Sign-in only asks that something was typed. The strength rule below is
   /// for choosing a new password; the server decides whether this one is right.
   static String? signInPassword(String? value) {
-    return (value == null || value.isEmpty) ? 'Please enter Password' : null;
+    return (value == null || value.isEmpty) ? t('Please enter Password') : null;
   }
 
   static bool isPassword(String password) {
@@ -105,29 +106,30 @@ class ValidationHelper {
   static String? isValidCardName(String? cardName) {
     /// Check for empty value
     if (cardName == null || cardName.isEmpty) {
-      return "Name is required";
+      return t("Name is required");
     }
 
     /// Check for uppercase
     if (cardName != cardName.toUpperCase()) {
-      return "Name must be in uppercase";
+      return t("Name must be in uppercase");
     }
 
     /// Check minimum and maximum length
     if (cardName.length < 3 || cardName.length > 50) {
-      return "Name must be between 3 and 50 characters";
+      return t("Name must be between 3 and 50 characters");
     }
 
     /// Check for consecutive spaces, hyphens, or apostrophes
     final consecutiveSpecialCharsRegex = RegExp(r"[\s'-]{2,}");
     if (consecutiveSpecialCharsRegex.hasMatch(cardName)) {
-      return "Name cannot contain consecutive special characters";
+      return t("Name cannot contain consecutive special characters");
     }
 
     /// Check for valid characters (alphabetic, spaces, hyphens, apostrophes)
     final validCharactersRegex = RegExp(r"^[A-Za-z\s'-]+$");
     if (!validCharactersRegex.hasMatch(cardName)) {
-      return "Name can only contain letters, spaces, apostrophes, and hyphens";
+      return t("Name can only contain letters, spaces, apostrophes, and hyphens");
+
     }
 
     return null;

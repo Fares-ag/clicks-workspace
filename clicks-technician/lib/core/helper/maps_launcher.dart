@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Parse job lat/lng from locationCoordinates or location string.
@@ -32,6 +33,15 @@ String formatJobLocationDisplayFromMap(Map<String, dynamic> job) {
   final raw = (job['location'] ?? '').toString().trim();
   return raw.isEmpty ? 'Location not provided' : raw;
 }
+
+/// A job's place as the technician reads it. "Location not provided" is
+/// also the value the code compares a place against (here, in the map and
+/// in the job's state), so it stays English there and is put in the app's
+/// language only where it is shown, through this. A real address or a pin
+/// is returned as it is.
+String jobLocationLabel(String location) =>
+    location == 'Location not provided' ? t(location) : location;
+
 
 /// Tests only: stands in for opening another app. Returns whether it opened.
 Future<bool> Function(Uri uri)? debugMapsLauncher;

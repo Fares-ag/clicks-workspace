@@ -1,3 +1,5 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 /// What the server answered when the technician confirmed a payment.
 ///
 /// It answers 200 both for a new payment and for a job that was already paid,
@@ -32,17 +34,21 @@ class PaymentReply {
   bool get jobClosed =>
       (_body['job_status'] ?? _statusBefore).toString() == 'completed';
 
+  /// The method as it is said inside a sentence, in the app's language
+  /// ("already paid by cash"). [method] is the server's value; one this
+  /// list does not know is shown as it came.
   static String label(String method) {
     switch (method) {
       case 'fawran':
-        return 'Fawran';
+        return t('Fawran');
       case 'cash':
       case 'card':
       case 'wallet':
       case 'membership':
-        return method;
+        return t(method);
       default:
-        return method.isEmpty ? 'another method' : method;
+        return method.isEmpty ? t('another method') : method;
     }
   }
+
 }
