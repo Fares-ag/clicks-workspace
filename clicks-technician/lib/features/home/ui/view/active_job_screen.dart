@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/config/job_fulfill_status.dart';
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
@@ -12,6 +13,7 @@ import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/complete_job_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/collect_payment_sheet.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
@@ -209,6 +211,9 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final enRouteMid = (sizes.initial + 0.06).clamp(sizes.initial, sizes.max);
     final bottomPad = (media.size.height * sizes.initial).clamp(140.0, 280.0);
     final compactEnRoute = status == 'en_route';
+    // The place shows from Start En Route on, the price from arrival on.
+    final showLocation = cubit.locationVisibleFor();
+    final showPrice = cubit.priceVisibleFor();
 
     return Scaffold(
       backgroundColor: const Color(0xFFE8EEF2),
@@ -217,7 +222,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
         children: [
           LiveJobMap(
             jobId: cubit.jobId,
-            locationLabel: cubit.jobLocation,
+            locationLabel: showLocation ? cubit.jobLocation : '',
+            hideDestination: !showLocation,
             techLat: cubit.lastLatitude,
             techLng: cubit.lastLongitude,
             bottomPadding: bottomPad,
@@ -317,18 +323,45 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                             _sheetText(12, FontWeight.w400, SanadColors.muted),
                       ),
                     ],
+                    if (!showLocation) ...[
+                      SizedBox(height: 10.h),
+                      Row(
+                        children: [
+                          Icon(Icons.schedule_rounded,
+                              size: 18.sp, color: SanadColors.ink),
+                          SizedBox(width: 6.w),
+                          Expanded(
+                            child: JobEtaLine(
+                              key: ValueKey('eta-${cubit.jobId}'),
+                              cubit: cubit,
+                              job: cubit.activeJob ?? const <String, dynamic>{},
+                              style: _sheetText(
+                                  15, FontWeight.w700, SanadColors.ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     SizedBox(height: 14.h),
-                    JobPriceField(
-                      // One box per job: a draft never carries to another job.
-                      key: ValueKey('price-${cubit.jobId}'),
-                      savedPrice: cubit.jobPrice,
-                      canEdit: _canEditPrice,
-                      draft: _priceDraft,
-                      onSave: _savePrice,
-                      onNotice: (message, {required isError}) => isError
-                          ? AppSnackBars.errorSnackBar(message)
-                          : AppSnackBars.successSnackBar(message),
-                    ),
+                    if (showPrice)
+                      JobPriceField(
+                        // One box per job: a draft never carries to another job.
+                        key: ValueKey('price-${cubit.jobId}'),
+                        savedPrice: cubit.jobPrice,
+                        canEdit: _canEditPrice,
+                        draft: _priceDraft,
+                        onSave: _savePrice,
+                        onNotice: (message, {required isError}) => isError
+                            ? AppSnackBars.errorSnackBar(message)
+                            : AppSnackBars.successSnackBar(message),
+                      )
+                    else
+                      Text(
+                        JobReveal.priceHiddenText,
+                        key: const ValueKey('price-hidden'),
+                        style:
+                            _sheetText(12, FontWeight.w400, SanadColors.muted),
+                      ),
                     SizedBox(height: 14.h),
                     _Actions(cubit: cubit, priceDraft: _priceDraft),
                     SizedBox(height: 12.h),
@@ -777,6 +810,17 @@ class _LocationBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!cubit.locationVisibleFor()) {
+      // Before Start En Route: no address, no Navigate.
+      return _InfoCard(
+        title: 'Location',
+        child: Text(
+          JobReveal.locationHiddenText,
+          key: const ValueKey('location-hidden'),
+          style: _sheetText(14, FontWeight.w400, SanadColors.muted),
+        ),
+      );
+    }
     return _InfoCard(
       title: 'Location',
       trailing: TextButton.icon(
@@ -863,7 +907,7 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
         tone: SanadTone.amber,
         child: Text(
           reason.isEmpty
-              ? 'This job is on hold. Contact dispatch to resume.'
+              ? 'This job is on hold. Tap Resume Job when you carry on.'
               : 'On hold: $reason',
           style: _sheetText(13, FontWeight.w400, SanadColors.amber),
         ),
@@ -1170,10 +1214,29 @@ class _Actions extends StatelessWidget {
           textAlign: TextAlign.center,
         );
       case 'on_hold':
-        return Text(
-          'On hold — contact dispatch to resume',
-          style: _sheetText(14, FontWeight.w400, SanadColors.muted),
-          textAlign: TextAlign.center,
+        // The technician takes the job off hold themselves; it goes back to
+        // the stage it was held at (in progress, if it was in progress).
+        return AppButton(
+          key: const ValueKey('resume-job'),
+          isLoading: cubit.isLoadingAction,
+          onPressed: cubit.isLoadingAction
+              ? null
+              : () async {
+                  final ok = await cubit.resumeHeldJob();
+                  if (ok) {
+                    AppSnackBars.successSnackBar('Job resumed');
+                  } else {
+                    AppSnackBars.errorSnackBar(
+                      cubit.lastActionError ?? 'Could not resume the job',
+                    );
+                  }
+                },
+          label: 'Resume Job',
+          margin: 0,
+          width: double.infinity,
+          bgColor: SanadColors.red,
+          textColor: Colors.white,
+          height: SanadSizes.buttonHeight.h,
         );
       default:
         return const SizedBox.shrink();

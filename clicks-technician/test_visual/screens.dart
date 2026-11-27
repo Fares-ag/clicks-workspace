@@ -75,6 +75,9 @@ class Shot {
     c.unreadNotifications = 2;
     c.activeJob = job == null ? null : Map<String, dynamic>.from(job);
     c.activeJobs = [for (final j in queue) Map<String, dynamic>.from(j)];
+    // Where the phone is: the drive time to a job is worked out from it.
+    c.lastLatitude = geo.lat;
+    c.lastLongitude = geo.lng;
     server.session = {
       ...FakeServer.emptySession(status: online ? 'Online' : 'Offline'),
       'active_job': job,
@@ -383,6 +386,17 @@ final List<ShotScreen> screens = [
       'Customer asked to come back after 6 pm.',
     );
     await s.settle(s.tester);
+  }),
+  // Held while the work was under way: the technician resumes it.
+  ShotScreen('job-on-hold', (s) {
+    final job = {
+      ..._job('on_hold'),
+      'hold_reason': 'Waiting for a part',
+      'status_before_hold': 'in_progress',
+      'en_route_at': '2026-11-27T10:00:00.000Z',
+      'arrived_at': '2026-11-27T10:20:00.000Z',
+    };
+    return s.openJob(s.home(job: job, queue: [job]));
   }),
   ShotScreen('job-in-progress', (s) {
     final job = _job('in_progress');

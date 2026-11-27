@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/config/device_capability.dart';
 import '../../../../core/config/job_fulfill_status.dart';
+import '../../../../core/config/job_reveal.dart';
 import '../../../../core/config/location_tracking.dart';
 import '../../../../core/api/dio_helper.dart';
 import '../../../../core/api/end_points/end_points.dart';
@@ -705,8 +706,23 @@ class HomeCubit extends Cubit<HomeState> {
   }
 
   /// True when this tech created the active job (GPS start gate skipped).
-  bool get isOwnCreatedJob {
-    final job = activeJob;
+  bool get isOwnCreatedJob => isOwnCreated(activeJob);
+
+  /// Whether the customer's place may show for [job] (the active job when
+  /// left out): from Start En Route on. See [JobReveal].
+  bool locationVisibleFor([Map<String, dynamic>? job]) {
+    final j = job ?? activeJob;
+    return JobReveal.locationVisible(j, ownJob: isOwnCreated(j));
+  }
+
+  /// Whether the price may show for [job]: from arrival on.
+  bool priceVisibleFor([Map<String, dynamic>? job]) {
+    final j = job ?? activeJob;
+    return JobReveal.priceVisible(j, ownJob: isOwnCreated(j));
+  }
+
+  /// True when this tech created [job] themselves (Add job).
+  bool isOwnCreated(Map<String, dynamic>? job) {
     if (job == null) return false;
     final creator = job['created_by_technician'];
     final creatorId = creator is Map
@@ -1492,6 +1508,39 @@ class HomeCubit extends Cubit<HomeState> {
         msg = DioHelper.errorMessage(e.response!) ?? msg;
       }
       lastActionError = msg;
+    }
+    return false;
+  }
+
+  /// Takes the active job off hold. It returns to the stage it was held
+  /// at: a job held while in progress is in progress again.
+  Future<bool> resumeHeldJob() async {
+    final id = jobId;
+    if (id == null || isLoadingAction) return false;
+    lastActionError = null;
+    isLoadingAction = true;
+    _emitLoaded();
+    try {
+      final res = await DioHelper.postData(url: EndPoints.resumeJob(id), data: {});
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        _mergeJobFromResponse(res.data);
+        final status = res.data is Map ? res.data['job_status']?.toString() : null;
+        if (status != null && status.isNotEmpty && activeJob != null) {
+          activeJob!['job_status'] = status;
+          activeJob!['status'] = status;
+        }
+        return true;
+      }
+      lastActionError = DioHelper.errorMessage(res) ?? 'Could not resume the job';
+    } catch (e) {
+      var msg = 'Could not resume the job. Check your connection and try again.';
+      if (e is DioException && e.response != null) {
+        msg = DioHelper.errorMessage(e.response!) ?? msg;
+      }
+      lastActionError = msg;
+    } finally {
+      isLoadingAction = false;
+      _emitLoaded();
     }
     return false;
   }

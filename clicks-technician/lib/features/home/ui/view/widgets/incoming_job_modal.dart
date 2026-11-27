@@ -4,11 +4,11 @@ import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import '../../../../../core/config/tech_market.dart';
 
 /// Incoming Job overlay, shown globally over any tab.
 class IncomingJobModal extends StatelessWidget {
@@ -43,7 +43,6 @@ class IncomingJobModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final price = cubit.jobPrice;
     final job = cubit.activeJob ?? <String, dynamic>{};
     final phone = _localPhone(cubit.customerPhone);
     const iconColor = ColorFilter.mode(SanadColors.ink, BlendMode.srcIn);
@@ -112,23 +111,24 @@ class IncomingJobModal extends StatelessWidget {
                     ),
                   ],
                   SizedBox(height: 10.h),
-                  SanadKeyValue('Location', cubit.jobLocation),
+                  // Where the customer is shows after Start En Route,
+                  // and the price on arrival: here only the drive time.
+                  SanadKeyValue(
+                    'ETA',
+                    '',
+                    valueWidget: JobEtaLine(
+                      cubit: cubit,
+                      job: job,
+                      showLabel: false,
+                      style: _text(14, FontWeight.w700, SanadColors.ink),
+                    ),
+                  ),
                   SanadKeyValue('Issue', cubit.jobIssue),
                   SanadKeyValue(
                     'Vehicle',
                     JobDisplay.vehicleLine(job),
-                    last: price == null,
+                    last: true,
                   ),
-                  if (price != null)
-                    SanadKeyValue(
-                      'Price',
-                      '',
-                      last: true,
-                      valueWidget: SanadPill(
-                        '${TechMarket.currency} ${price.toStringAsFixed(0)}',
-                        tone: SanadTone.green,
-                      ),
-                    ),
                   SizedBox(height: 16.h),
                   AppButton(
                     isLoading: cubit.isLoadingAction,

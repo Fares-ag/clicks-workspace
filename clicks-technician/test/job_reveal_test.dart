@@ -1,0 +1,424 @@
+// Owner's rules of 27 November 2026 for a job a technician is given:
+//
+//  - the price is not shown until they arrive;
+//  - the place is not shown until they tap Start En Route. Before that the
+//    app shows only how long the drive is (the ETA);
+//  - a job on hold is taken off hold by the technician, and is in progress
+//    again.
+import 'package:clicks_technician/core/config/job_reveal.dart';
+import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/helper/job_eta.dart';
+import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/active_job_screen.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_modal.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_api.dart';
+import 'support/test_app.dart';
+
+const _address = 'Villa 12, Street 840, Al Waab';
+const _pin = (lat: 25.2632, lng: 51.4419);
+
+/// A job as dispatch assigns it: a place, a pin and a price.
+Map<String, dynamic> _job(String status, {Map<String, dynamic> extra = const {}}) => {
+      '_id': 'job-1',
+      'job_reference': 'JOB-1001',
+      'clientName': 'Khalid Hassan',
+      'clientMobileNumber': '+97455512345',
+      'issue': 'Flat tyre',
+      'jobType': 'Flat Tire',
+      'location': _address,
+      'locationCoordinates': {
+        'type': 'Point',
+        'coordinates': [_pin.lng, _pin.lat],
+      },
+      'price': 150,
+      'job_status': status,
+      'status': status,
+      'payment_status': 'unpaid',
+      ...extra,
+    };
+
+HomeCubit _cubit(Map<String, dynamic> job) {
+  final c = HomeCubit.detached();
+  c.isOnline = true;
+  c.activeJob = Map<String, dynamic>.from(job);
+  c.activeJobs = [c.activeJob!];
+  // Doha, a few kilometres from the job.
+  c.lastLatitude = 25.2854;
+  c.lastLongitude = 51.5310;
+  return c;
+}
+
+Future<void> _openJob(WidgetTester tester, HomeCubit cubit) async {
+  usePhoneScreen(tester);
+  await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+/// Pulls the job sheet up until its last card, Location, is on screen. The
+/// sheet builds only the rows in view.
+Future<void> _toLocationCard(WidgetTester tester) async {
+  await tester.dragUntilVisible(
+    find.text('Location'),
+    find.byType(ListView),
+    const Offset(0, -150),
+  );
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Text anywhere on screen that gives the place away.
+Finder get _anyPlace => find.byWidgetPredicate((w) {
+      if (w is! Text) return false;
+      final t = w.data ?? '';
+      return t.contains('Al Waab') ||
+          t.contains('Street 840') ||
+          t.contains('25.2632') ||
+          t.contains('51.4419');
+    });
+
+Finder get _anyPrice => find.byWidgetPredicate((w) {
+      if (w is Text) return (w.data ?? '').contains('150');
+      if (w is EditableText) return w.controller.text.contains('150');
+      return false;
+    });
+
+void main() {
+  setUpAll(loadAppFont);
+
+  setUp(() async {
+    await startFakeApi(FakeApi((_) => json(200, {})), token: 't');
+    JobEta.resetForTests();
+    // Twelve minutes of driving, as the directions service would say.
+    JobEta.debugSeconds = (_, __) async => 700;
+    LiveJobMap.debugPlaceholder = (_) => const ColoredBox(color: Colors.grey);
+  });
+
+  tearDown(() {
+    AppSnackBars.clear();
+    JobEta.resetForTests();
+    LiveJobMap.debugPlaceholder = null;
+  });
+
+  group('the rule', () {
+    test('the place shows from Start En Route on', () {
+      for (final status in ['assigned', 'accepted']) {
+        expect(JobReveal.locationVisible(_job(status)), isFalse, reason: status);
+      }
+      for (final status in ['en_route', 'arrived', 'in_progress', 'completed']) {
+        expect(JobReveal.locationVisible(_job(status)), isTrue, reason: status);
+      }
+    });
+
+    test('the price shows from arrival on', () {
+      for (final status in ['assigned', 'accepted', 'en_route']) {
+        expect(JobReveal.priceVisible(_job(status)), isFalse, reason: status);
+      }
+      for (final status in ['arrived', 'in_progress', 'completed']) {
+        expect(JobReveal.priceVisible(_job(status)), isTrue, reason: status);
+      }
+    });
+
+    test('a job on hold keeps showing what had already been shown', () {
+      final heldEarly = _job('on_hold');
+      expect(JobReveal.locationVisible(heldEarly), isFalse);
+      expect(JobReveal.priceVisible(heldEarly), isFalse);
+
+      final heldOnTheWay = _job('on_hold', extra: {
+        'en_route_at': '2026-11-27T10:00:00.000Z',
+      });
+      expect(JobReveal.locationVisible(heldOnTheWay), isTrue);
+      expect(JobReveal.priceVisible(heldOnTheWay), isFalse);
+
+      final heldAtWork = _job('on_hold', extra: {
+        'en_route_at': '2026-11-27T10:00:00.000Z',
+        'arrived_at': '2026-11-27T10:20:00.000Z',
+      });
+      expect(JobReveal.locationVisible(heldAtWork), isTrue);
+      expect(JobReveal.priceVisible(heldAtWork), isTrue);
+    });
+
+    test('a job the technician added themselves hides nothing', () {
+      expect(JobReveal.locationVisible(_job('accepted'), ownJob: true), isTrue);
+      expect(JobReveal.priceVisible(_job('accepted'), ownJob: true), isTrue);
+    });
+
+    test('no job, nothing to show', () {
+      expect(JobReveal.locationVisible(null), isFalse);
+      expect(JobReveal.priceVisible(null), isFalse);
+    });
+  });
+
+  group('the drive time', () {
+    test('is whole minutes, rounded up', () {
+      expect(JobEta.roundUp(700), 12);
+      expect(JobEta.roundUp(60), 1);
+      expect(JobEta.roundUp(61), 2);
+      expect(JobEta.label(12), '12 min');
+      expect(JobEta.label(60), '1 hr');
+      expect(JobEta.label(65), '1 hr 5 min');
+    });
+
+    test('comes from the directions service, asked with the pin', () async {
+      String? askedFrom, askedTo;
+      JobEta.debugSeconds = (origin, destination) async {
+        askedFrom = origin;
+        askedTo = destination;
+        return 700;
+      };
+      final minutes = await JobEta.minutes(
+        jobId: 'job-1',
+        techLat: 25.2854,
+        techLng: 51.531,
+        pin: _pin,
+        address: _address,
+      );
+      expect(minutes, 12);
+      expect(askedFrom, '25.2854,51.531');
+      expect(askedTo, '25.2632,51.4419');
+    });
+
+    test('a job with an address and no pin is asked by its address', () async {
+      String? askedTo;
+      JobEta.debugSeconds = (_, destination) async {
+        askedTo = destination;
+        return 300;
+      };
+      final minutes = await JobEta.minutes(
+        jobId: 'job-2',
+        techLat: 25.2854,
+        techLng: 51.531,
+        address: _address,
+      );
+      expect(minutes, 5);
+      expect(askedTo, _address);
+    });
+
+    test('is worked out from the distance when the service cannot be reached',
+        () async {
+      JobEta.debugSeconds = (_, __) async => throw Exception('offline');
+      final minutes = await JobEta.minutes(
+        jobId: 'job-3',
+        techLat: 25.2854,
+        techLng: 51.531,
+        pin: _pin,
+      );
+      // About 9.3 km in a straight line: a quarter of an hour or so by road.
+      expect(minutes, inInclusiveRange(15, 30));
+    });
+
+    test('is not asked again while the technician has not moved', () async {
+      var asked = 0;
+      JobEta.debugSeconds = (_, __) async {
+        asked++;
+        return 700;
+      };
+      Future<int?> ask(double lat) => JobEta.minutes(
+            jobId: 'job-4',
+            techLat: lat,
+            techLng: 51.531,
+            pin: _pin,
+          );
+      await ask(25.2854);
+      await ask(25.2855);
+      expect(asked, 1);
+      // Two kilometres on: ask again.
+      await ask(25.3054);
+      expect(asked, 2);
+    });
+
+    test('cannot be told without the phone knowing where it is', () async {
+      final minutes = await JobEta.minutes(
+        jobId: 'job-5',
+        techLat: null,
+        techLng: null,
+        pin: _pin,
+      );
+      expect(minutes, isNull);
+    });
+  });
+
+  group('a new job on the phone', () {
+    testWidgets('the popup shows the drive time: no place and no price',
+        (tester) async {
+      usePhoneScreen(tester);
+      final cubit = _cubit(_job('assigned'));
+      await tester.pumpWidget(
+        testApp(home: Scaffold(body: IncomingJobModal(cubit: cubit))),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('ETA'), findsOneWidget);
+      expect(find.text('12 min'), findsOneWidget);
+      expect(find.text('Flat tyre'), findsOneWidget);
+      expect(find.text('Khalid Hassan'), findsOneWidget);
+      expect(find.text('Location'), findsNothing);
+      expect(find.text('Price'), findsNothing);
+      expect(_anyPlace, findsNothing);
+      expect(_anyPrice, findsNothing);
+    });
+  });
+
+  group('the job screen', () {
+    testWidgets('accepted: drive time only, no place, no Navigate, no price',
+        (tester) async {
+      final cubit = _cubit(_job('accepted'));
+      await _openJob(tester, cubit);
+
+      expect(find.text('ETA 12 min'), findsOneWidget);
+      expect(find.byKey(const ValueKey('price-hidden')), findsOneWidget);
+      expect(find.byType(JobPriceField), findsNothing);
+      expect(find.text('Start En Route'), findsOneWidget);
+      expect(_anyPlace, findsNothing);
+      expect(_anyPrice, findsNothing);
+
+      await _toLocationCard(tester);
+      expect(find.byKey(const ValueKey('location-hidden')), findsOneWidget);
+      expect(find.text('Navigate'), findsNothing);
+      expect(_anyPlace, findsNothing);
+      expect(_anyPrice, findsNothing);
+
+      // The map is given nothing of the place either.
+      final map = tester.widget<LiveJobMap>(find.byType(LiveJobMap));
+      expect(map.hideDestination, isTrue);
+      expect(map.locationLabel, isEmpty);
+    });
+
+    testWidgets('en route: the place and Navigate show, the price still does not',
+        (tester) async {
+      final cubit = _cubit(_job('en_route'));
+      await _openJob(tester, cubit);
+
+      final map = tester.widget<LiveJobMap>(find.byType(LiveJobMap));
+      expect(map.hideDestination, isFalse);
+      expect(map.locationLabel, isNotEmpty);
+      expect(find.text('ETA 12 min'), findsNothing);
+      expect(find.byKey(const ValueKey('price-hidden')), findsOneWidget);
+      expect(find.byType(JobPriceField), findsNothing);
+      expect(_anyPrice, findsNothing);
+
+      await _toLocationCard(tester);
+      expect(find.byKey(const ValueKey('location-hidden')), findsNothing);
+      expect(find.text('Navigate'), findsOneWidget);
+      expect(_anyPlace, findsWidgets);
+      expect(_anyPrice, findsNothing);
+    });
+
+    testWidgets('arrived: the price shows', (tester) async {
+      final cubit = _cubit(_job('arrived'));
+      await _openJob(tester, cubit);
+
+      expect(find.byKey(const ValueKey('price-hidden')), findsNothing);
+      expect(find.byType(JobPriceField), findsOneWidget);
+      expect(_anyPrice, findsWidgets);
+
+      await _toLocationCard(tester);
+      expect(find.text('Navigate'), findsOneWidget);
+    });
+
+    testWidgets('tapping Start En Route is what brings the place up',
+        (tester) async {
+      final api = FakeApi((_) => json(200, {'job_status': 'en_route'}));
+      await startFakeApi(api, token: 't');
+      final cubit = _cubit(_job('accepted'));
+      await _openJob(tester, cubit);
+      expect(_anyPlace, findsNothing);
+
+      await tester.tap(find.text('Start En Route'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(api.to('/api/jobs/job-1/status'), hasLength(1));
+      expect(cubit.jobStatus, 'en_route');
+      expect(tester.widget<LiveJobMap>(find.byType(LiveJobMap)).hideDestination,
+          isFalse);
+
+      await _toLocationCard(tester);
+      expect(find.text('Navigate'), findsOneWidget);
+      expect(_anyPlace, findsWidgets);
+      expect(_anyPrice, findsNothing);
+
+      // The action leaves short follow-up work behind; let it finish.
+      await tester.pumpWidget(const SizedBox());
+      await cubit.close();
+      await tester.pump(const Duration(seconds: 30));
+    });
+  });
+
+  group('a job on hold', () {
+    Map<String, dynamic> held() => _job('on_hold', extra: {
+          'hold_reason': 'Waiting for a part',
+          'status_before_hold': 'in_progress',
+          'en_route_at': '2026-11-27T10:00:00.000Z',
+          'arrived_at': '2026-11-27T10:20:00.000Z',
+        });
+
+    testWidgets('offers Resume Job, and says why it is held', (tester) async {
+      final cubit = _cubit(held());
+      await _openJob(tester, cubit);
+
+      expect(find.byKey(const ValueKey('resume-job')), findsOneWidget);
+      expect(find.text('Resume Job'), findsOneWidget);
+      expect(find.text('On hold: Waiting for a part'), findsOneWidget);
+      expect(find.textContaining('contact dispatch to resume'), findsNothing);
+      expect(find.textContaining('Contact dispatch to resume'), findsNothing);
+    });
+
+    testWidgets('Resume Job puts it in progress again', (tester) async {
+      final api = FakeApi((request) {
+        if (request.path.endsWith('/api/jobs/job-1/resume')) {
+          return json(200, {
+            'message': 'Job resumed',
+            'job_status': 'in_progress',
+            'job': {...held(), 'job_status': 'in_progress', 'status': 'in_progress'},
+          });
+        }
+        return json(200, {});
+      });
+      await startFakeApi(api, token: 't');
+      final cubit = _cubit(held());
+      await _openJob(tester, cubit);
+
+      await tester.tap(find.byKey(const ValueKey('resume-job')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final sent = api.to('/api/jobs/job-1/resume');
+      expect(sent, hasLength(1));
+      expect(sent.single.method, 'POST');
+      expect(cubit.jobStatus, 'in_progress');
+      expect(find.byKey(const ValueKey('resume-job')), findsNothing);
+      expect(find.text('Collect Payment'), findsWidgets);
+    });
+
+    testWidgets('a refusal is shown and the job stays on hold', (tester) async {
+      final api = FakeApi((request) {
+        if (request.path.endsWith('/resume')) {
+          return json(409, {
+            'error': 'Finish job JOB-1002 first, then resume this one',
+            'code': 'TECHNICIAN_BUSY',
+          });
+        }
+        return json(200, {});
+      });
+      await startFakeApi(api, token: 't');
+      final cubit = _cubit(held());
+      await _openJob(tester, cubit);
+
+      await tester.tap(find.byKey(const ValueKey('resume-job')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(cubit.jobStatus, 'on_hold');
+      expect(cubit.lastActionError, 'Finish job JOB-1002 first, then resume this one');
+      expect(find.byKey(const ValueKey('resume-job')), findsOneWidget);
+    });
+  });
+}

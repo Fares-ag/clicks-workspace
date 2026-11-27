@@ -757,11 +757,14 @@ class JobNotificationService {
     final isAr = locale.languageCode.toLowerCase().startsWith('ar');
     final strings = _localized(isAr);
 
+    // The alert names the work only. The place shows in the app after
+    // Start En Route, so it is not written on the lock screen either.
     final issue = data['issue']?.toString() ?? '';
-    final location = data['location']?.toString() ?? '';
-    final body = (strings['body'] ?? '{issue} — {location}')
+    final body = (strings['body'] ?? '{issue}')
         .replaceAll('{issue}', issue.isEmpty ? '—' : issue)
-        .replaceAll('{location}', location.isEmpty ? '—' : location);
+        .replaceAll(' — {location}', '')
+        .replaceAll('{location}', '')
+        .trim();
 
     final payload = jsonEncode({
       'type': 'job_assigned',
@@ -1047,13 +1050,13 @@ class JobNotificationService {
     if (isAr) {
       return {
         'title': 'مهمة جديدة',
-        'body': '{issue} — {location}',
+        'body': '{issue}',
         'accept': 'قبول المهمة',
       };
     }
     return {
       'title': 'New job assigned',
-      'body': '{issue} — {location}',
+      'body': '{issue}',
       'accept': 'Accept Job',
     };
   }

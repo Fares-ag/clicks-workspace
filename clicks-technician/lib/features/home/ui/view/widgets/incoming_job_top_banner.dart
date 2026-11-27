@@ -1,10 +1,10 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../../../core/config/tech_market.dart';
 
 /// Urgent incoming-job alert: a dark red card across the top, under the
 /// balance row, so the balance and the bell stay in view.
@@ -39,8 +39,7 @@ class IncomingJobTopBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final issue =
         cubit.jobIssue.trim().isEmpty ? 'New assignment' : cubit.jobIssue;
-    final location = cubit.jobLocation;
-    final price = cubit.jobPrice;
+    final job = cubit.activeJob ?? <String, dynamic>{};
     final radius = BorderRadius.circular(SanadRadius.card.r);
 
     return SafeArea(
@@ -89,11 +88,6 @@ class IncomingJobTopBanner extends StatelessWidget {
                                 style: _text(14, FontWeight.w700),
                               ),
                             ),
-                            if (price != null)
-                              Text(
-                                '${TechMarket.currency} ${price.toStringAsFixed(0)}',
-                                style: _text(14, FontWeight.w700),
-                              ),
                           ],
                         ),
                         SizedBox(height: 8.h),
@@ -103,10 +97,11 @@ class IncomingJobTopBanner extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: _text(17, FontWeight.w700),
                         ),
-                        Text(
-                          location,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        // The drive time; the place shows after Start
+                        // En Route.
+                        JobEtaLine(
+                          cubit: cubit,
+                          job: job,
                           style: _text(12, FontWeight.w400, alpha: 0.88),
                         ),
                         SizedBox(height: 10.h),

@@ -4,10 +4,10 @@ import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../../../core/config/tech_market.dart';
 
 /// Compact "N job(s) waiting for accept" banner shown on Home when dispatch
 /// assigns more jobs while the technician is busy on another one.
@@ -170,6 +170,7 @@ class _PendingAssignmentsSheet extends StatelessWidget {
                       itemCount: jobs.length,
                       separatorBuilder: (_, __) => SizedBox(height: 8.h),
                       itemBuilder: (context, i) => _PendingJobRow(
+                        cubit: cubit,
                         job: jobs[i],
                         busy: cubit.isLoadingAction,
                         onAccept: () => _accept(context, jobs[i]),
@@ -187,11 +188,13 @@ class _PendingAssignmentsSheet extends StatelessWidget {
 
 class _PendingJobRow extends StatelessWidget {
   const _PendingJobRow({
+    required this.cubit,
     required this.job,
     required this.busy,
     required this.onAccept,
   });
 
+  final HomeCubit cubit;
   final Map<String, dynamic> job;
   final bool busy;
   final Future<void> Function() onAccept;
@@ -206,9 +209,7 @@ class _PendingJobRow extends StatelessWidget {
             (live is Map ? live['name'] : null) ??
             'Customer')
         .toString();
-    final location = (job['location'] ?? '').toString();
     final issue = (job['issue'] ?? '').toString();
-    final price = double.tryParse((job['price'] ?? '').toString());
 
     return SanadCard(
       padding: EdgeInsets.all(14.w),
@@ -228,11 +229,6 @@ class _PendingJobRow extends StatelessWidget {
                         style: _text(14, FontWeight.w700, SanadColors.ink),
                       ),
                     ),
-                    if (price != null)
-                      Text(
-                        '${TechMarket.currency} ${price.toStringAsFixed(0)}',
-                        style: _text(14, FontWeight.w700, SanadColors.ink),
-                      ),
                   ],
                 ),
                 if (issue.isNotEmpty) ...[
@@ -244,15 +240,13 @@ class _PendingJobRow extends StatelessWidget {
                     style: _text(12, FontWeight.w400, SanadColors.muted),
                   ),
                 ],
-                if (location.isNotEmpty) ...[
-                  SizedBox(height: 2.h),
-                  Text(
-                    location,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _text(12, FontWeight.w400, SanadColors.muted),
-                  ),
-                ],
+                // The drive time; the place shows after Start En Route.
+                SizedBox(height: 2.h),
+                JobEtaLine(
+                  cubit: cubit,
+                  job: job,
+                  style: _text(12, FontWeight.w400, SanadColors.muted),
+                ),
               ],
             ),
           ),

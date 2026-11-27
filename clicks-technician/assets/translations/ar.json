@@ -3,7 +3,7 @@
   "notif": {
     "job_assigned": {
       "title": "مهمة جديدة",
-      "body": "{issue} — {location}",
+      "body": "{issue}",
       "accept": "قبول المهمة"
     }
   }

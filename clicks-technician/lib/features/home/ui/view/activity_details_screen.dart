@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/phone_launcher.dart';
@@ -18,6 +19,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/config/tech_market.dart';
 
 /// Read-only Activity Details — Figma-style sections + Continue / View Receipt.
+// The place and the price follow the same rule as the live job screen:
+// see `JobReveal`.
 class ActivityDetailsScreen extends StatefulWidget {
   const ActivityDetailsScreen({
     super.key,
@@ -242,7 +245,12 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                                   : null,
                             ),
                             SizedBox(height: 12.h),
-                            _ClientCard(job: job),
+                            _ClientCard(
+                              job: job,
+                              showLocation: widget.cubit != null
+                                  ? widget.cubit!.locationVisibleFor(job)
+                                  : JobReveal.locationVisible(job),
+                            ),
                             SizedBox(height: 12.h),
                             _SectionCard(
                               icon: Icons.directions_car_outlined,
@@ -272,11 +280,23 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               onViewReceipt: _openReceiptImage,
                             ),
                             SizedBox(height: 12.h),
-                            _SummaryCard(
-                              pricing: _pricing,
-                              jobPrice: job['price'],
-                              formatMoney: _fmtMoney,
-                            ),
+                            if (widget.cubit != null
+                                ? widget.cubit!.priceVisibleFor(job)
+                                : JobReveal.priceVisible(job))
+                              _SummaryCard(
+                                pricing: _pricing,
+                                jobPrice: job['price'],
+                                formatMoney: _fmtMoney,
+                              )
+                            else
+                              _SectionCard(
+                                icon: Icons.payments_outlined,
+                                title: 'Price:',
+                                child: Text(
+                                  JobReveal.priceHiddenText,
+                                  style: _text(14, SanadColors.muted),
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -387,7 +407,10 @@ class _JobStatusCard extends StatelessWidget {
 }
 
 class _ClientCard extends StatelessWidget {
-  const _ClientCard({required this.job});
+  const _ClientCard({required this.job, required this.showLocation});
+
+  /// False before Start En Route: the address is not written or opened.
+  final bool showLocation;
 
   final Map<String, dynamic> job;
 
@@ -433,6 +456,12 @@ class _ClientCard extends StatelessWidget {
             ),
           ],
           SizedBox(height: 6.h),
+          if (!showLocation)
+            Text(
+              JobReveal.locationHiddenText,
+              style: _text(14, SanadColors.muted),
+            )
+          else
           InkWell(
             onTap: location == '—'
                 ? null
