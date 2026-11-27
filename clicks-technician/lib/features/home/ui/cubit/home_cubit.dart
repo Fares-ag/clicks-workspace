@@ -445,6 +445,11 @@ class HomeCubit extends Cubit<HomeState> {
     _socketService.onJobCancelled =
         (data) => _onJobTakenAway(data, reassigned: false);
 
+    // A hold approved or refused, a job taken off hold by the office: the
+    // technician used to find out at the next 45-second refresh.
+    _socketService.onJobUpdated = (_) {
+      if (!isClosed) fetchSession();
+    };
     _socketService.onJobReassigned =
         (data) => _onJobTakenAway(data, reassigned: true);
 

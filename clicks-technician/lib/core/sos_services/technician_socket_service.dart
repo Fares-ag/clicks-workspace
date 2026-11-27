@@ -39,6 +39,10 @@ class TechnicianSocketService {
   void Function(dynamic)? onPaymentConfirmed;
   void Function(dynamic)? onJobCancelled;
   void Function(dynamic)? onJobReassigned;
+
+  /// The office changed a job this technician holds (a hold approved or
+  /// refused, a job taken off hold): read the jobs again now.
+  void Function(dynamic)? onJobUpdated;
   void Function(dynamic)? onError;
   void Function()? onConnected;
   void Function()? onDisconnected;
@@ -187,6 +191,11 @@ class TechnicianSocketService {
       onJobReassigned?.call(data);
     });
 
+    _socket!.on('jobUpdated', (data) {
+      logJobEvent('📝 Job Updated', data);
+      onJobUpdated?.call(data);
+    });
+
     _socket!.on('error', (data) {
       final message =
           (data is Map ? data['message'] : null)?.toString() ?? 'Socket error';
@@ -287,6 +296,7 @@ class TechnicianSocketService {
     onPaymentConfirmed = null;
     onJobCancelled = null;
     onJobReassigned = null;
+    onJobUpdated = null;
     onError = null;
     onConnected = null;
     onDisconnected = null;
