@@ -123,6 +123,14 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   } catch (e) {
     _log('background Firebase init failed (continuing with local notif): $e');
   }
+  final type = message.data['type']?.toString() ?? '';
+  if (type == 'job_reassigned' || type == 'job_cancelled') {
+    // The job is no longer this technician's. With the app closed its alert
+    // stayed up, still offering Accept for a job that had gone elsewhere.
+    await JobNotificationService.instance
+        .clearAlertIfFor(message.data['job_id']?.toString() ?? '');
+    return;
+  }
   await JobNotificationService.showUrgentJobFromBackground(message.data);
 }
 
@@ -754,8 +762,15 @@ class JobNotificationService {
     final previousJobId = CacheHelper.get(kPendingJobIdKey)?.toString() ?? '';
     await CacheHelper.save(kPendingJobIdKey, jobId);
 
-    final locale = PlatformDispatcher.instance.locale;
-    final isAr = locale.languageCode.toLowerCase().startsWith('ar');
+    // The language chosen in the app, which the language package keeps on
+    // the phone; the phone's own language only when none was chosen. With
+    // the app closed this isolate knows nothing else, and the alert used to
+    // follow the phone while the app followed its own setting.
+    final chosen = CacheHelper.get('locale')?.toString() ?? '';
+    final language = chosen.isNotEmpty
+        ? chosen
+        : PlatformDispatcher.instance.locale.languageCode;
+    final isAr = language.toLowerCase().startsWith('ar');
     final strings = _localized(isAr);
 
     // The alert names the work only. The place shows in the app after
@@ -895,6 +910,18 @@ class JobNotificationService {
       await _local.cancel(kJobAssignedNotifId);
     } catch (_) {}
     await _clearPushCopies();
+  }
+
+  /// Takes the new-job alert down if it is the one for [jobId] (the job was
+  /// given to someone else or cancelled). An alert for another job stays.
+  Future<void> clearAlertIfFor(String jobId) async {
+    if (jobId.isEmpty) return;
+    try {
+      await CacheHelper.init();
+    } catch (_) {}
+    final pending = CacheHelper.get(kPendingJobIdKey)?.toString() ?? '';
+    if (pending != jobId) return;
+    await cancelUrgentJobNotification(jobId: jobId);
   }
 
   Future<void> _handleLaunchNotificationAction() async {

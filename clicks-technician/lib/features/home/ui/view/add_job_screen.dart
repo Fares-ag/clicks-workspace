@@ -209,14 +209,18 @@ class _AddJobScreenState extends State<AddJobScreen> {
     );
   }
 
+  /// [code]: a number or a code (phone, year, plate, VIN, price). It is
+  /// typed and read left to right in Arabic too: "1234-A" was drawn as
+  /// "A-1234" while typing.
   Widget _field(String label, TextEditingController c,
-      {TextInputType? type, int maxLines = 1}) {
+      {TextInputType? type, int maxLines = 1, bool code = false}) {
     return Padding(
       padding: EdgeInsets.only(bottom: 12.h),
       child: TextField(
         controller: c,
         keyboardType: type,
         maxLines: maxLines,
+        textDirection: code ? TextDirection.ltr : null,
         style: _text(15, SanadColors.ink),
         decoration: _inputDeco(label),
       ),
@@ -297,7 +301,8 @@ class _AddJobScreenState extends State<AddJobScreen> {
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
         children: [
           _field(t('Customer name *'), _name),
-          _field(t('Phone (8 digits) *'), _phone, type: TextInputType.phone),
+          _field(t('Phone (8 digits) *'), _phone,
+              type: TextInputType.phone, code: true),
           VehicleMakeModelFields(
             key: _vehicleKey,
             onCatalogReady: (ok) => setState(() => _useCatalog = ok),
@@ -307,12 +312,13 @@ class _AddJobScreenState extends State<AddJobScreen> {
               makeController: _make,
               modelController: _model,
             ),
-          _field(t('Year'), _year, type: TextInputType.number),
-          _field(t('Plate'), _plate),
-          _field(t('VIN'), _vin),
+          _field(t('Year'), _year, type: TextInputType.number, code: true),
+          _field(t('Plate'), _plate, code: true),
+          _field(t('VIN'), _vin, code: true),
           _locationField(),
           _field(t('Issue *'), _issue, maxLines: 3),
-          _field(t('Price *'), _price, type: TextInputType.number),
+          _field(t('Price *'), _price,
+              type: TextInputType.number, code: true),
           DropdownButtonFormField<String>(
             value: _jobType,
             dropdownColor: SanadColors.ground,
