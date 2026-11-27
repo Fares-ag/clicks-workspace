@@ -4,9 +4,11 @@ import 'package:clicks_technician/core/constants/job_status_labels.dart';
 import 'package:clicks_technician/core/helper/action_errors.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/signature_pad_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
 import 'package:flutter/material.dart';
@@ -75,7 +77,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
       if (!mounted) return;
       if (!_isPaid) {
         AppSnackBars.errorSnackBar(
-          'Collect payment before completing the job',
+          t('Collect payment before completing the job'),
         );
         Navigator.of(context).pop();
       }
@@ -105,7 +107,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     await CacheHelper.save(_draftKey, _notesCtrl.text.trim());
     await CacheHelper.save(_jobRefDraftKey, _jobRefCtrl.text.trim());
     if (mounted) {
-      AppSnackBars.successSnackBar('Progress saved');
+      AppSnackBars.successSnackBar(t('Progress saved'));
     }
   }
 
@@ -146,7 +148,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
             ),
             SizedBox(height: 16.h),
             Text(
-              'Job completed successfully',
+              t('Job completed successfully'),
               style: _text(17, FontWeight.w700, SanadColors.ink),
               textAlign: TextAlign.center,
             ),
@@ -166,7 +168,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
           SizedBox(
             width: double.infinity,
             child: AppButton(
-              label: 'Done',
+              label: t('Done'),
               onPressed: () => Navigator.of(ctx).pop(),
               bgColor: SanadColors.red,
               textColor: Colors.white,
@@ -182,8 +184,8 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
   Future<void> _complete() async {
     final jobReference = _jobRefCtrl.text.trim();
     if (jobReference.isEmpty) {
-      setState(() => _jobRefError = 'Job ID is required');
-      AppSnackBars.errorSnackBar('Enter the Job ID before completing');
+      setState(() => _jobRefError = t('Job ID is required'));
+      AppSnackBars.errorSnackBar(t('Enter the Job ID before completing'));
       return;
     }
     if (_jobRefError != null) {
@@ -192,7 +194,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     if (ProductRules.requireSignatureBeforeComplete) {
       var hasSig = _hasValidSignature();
       if (!hasSig) {
-        AppSnackBars.errorSnackBar('Customer signature is required');
+        AppSnackBars.errorSnackBar(t('Customer signature is required'));
         await _collectSignature();
         hasSig = _hasValidSignature();
         if (!hasSig) return;
@@ -202,7 +204,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     if (!_isPaid) {
       setState(() => _submitting = false);
       AppSnackBars.errorSnackBar(
-        'Collect payment before completing the job',
+        t('Collect payment before completing the job'),
       );
       if (mounted) Navigator.pop(context);
       return;
@@ -211,8 +213,9 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     // still resolve to this job's entries afterwards.
     final draftKey = _draftKey;
     final jobRefDraftKey = _jobRefDraftKey;
-    final issueLabel =
-        (_job?['issue'] ?? widget.cubit.jobIssue).toString().trim();
+    final issueLabel = JobDisplay.shown(
+      (_job?['issue'] ?? widget.cubit.jobIssue).toString().trim(),
+    );
     final ok = await widget.cubit.completeJob(
       notes: _notesCtrl.text.trim(),
       jobReference: jobReference,
@@ -222,7 +225,8 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     setState(() => _submitting = false);
     if (!ok) {
       AppSnackBars.errorSnackBar(
-        widget.cubit.lastActionError ?? 'Could not complete the job. Try again.',
+        widget.cubit.lastActionError ??
+            t('Could not complete the job. Try again.'),
       );
       setState(() {});
       return;
@@ -259,7 +263,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Complete Job'),
+      appBar: SanadAppBar(title: t('Complete Job')),
       body: ListView(
         // Complete Job is the last row: keep it above the gesture bar.
         padding: EdgeInsets.fromLTRB(
@@ -272,7 +276,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
           WaitingJobStrip(cubit: widget.cubit),
           SizedBox(height: 4.h),
           Text(
-            widget.cubit.jobIssue,
+            JobDisplay.shown(widget.cubit.jobIssue),
             style: _text(23, FontWeight.w700, SanadColors.ink)
                 .copyWith(height: 1.2, letterSpacing: -0.2),
           ),
@@ -290,7 +294,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Before you can complete',
+                    t('Before you can complete'),
                     style: _text(13, FontWeight.w700, SanadColors.danger),
                   ),
                   SizedBox(height: 2.h),
@@ -305,13 +309,14 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
           ],
           if (_jobStatus.isNotEmpty && !_isInProgress) ...[
             Text(
-              'Current status: ${JobStatusLabels.labelFor(_jobStatus)}',
+              t('Current status: {status}',
+                  {'status': JobStatusLabels.labelFor(_jobStatus)}),
               style: _text(12, FontWeight.w600, SanadColors.amber),
             ),
             SizedBox(height: 12.h),
           ],
           SizedBox(height: 4.h),
-          const SanadLabel('Job ID'),
+          SanadLabel(t('Job ID')),
           SizedBox(height: 6.h),
           TextField(
             controller: _jobRefCtrl,
@@ -326,20 +331,20 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
               }
             },
             style: _text(15, FontWeight.w400, SanadColors.ink),
-            decoration: _fieldDeco('Enter the Job ID').copyWith(
+            decoration: _fieldDeco(t('Enter the Job ID')).copyWith(
               errorText: _jobRefError,
               counterText: '',
             ),
           ),
           SizedBox(height: 14.h),
-          const SanadLabel('Notes'),
+          SanadLabel(t('Notes')),
           SizedBox(height: 6.h),
           TextField(
             controller: _notesCtrl,
             minLines: 5,
             maxLines: 5,
             style: _text(15, FontWeight.w400, SanadColors.ink),
-            decoration: _fieldDeco('Add notes…'),
+            decoration: _fieldDeco(t('Add notes…')),
           ),
           SizedBox(height: 20.h),
           if (widget.cubit.signatureClearedBanner)
@@ -355,19 +360,19 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
                 ),
               ),
               child: Text(
-                'Job details changed — customer must sign again.',
+                t('Job details changed — customer must sign again.'),
                 style: _text(13, FontWeight.w400, SanadColors.amber),
               ),
             ),
           if (!_hasValidSignature()) ...[
             _GreyButton(
-              label: 'Collect customer signature',
+              label: t('Collect customer signature'),
               onPressed: _submitting ? null : _collectSignature,
             ),
             SizedBox(height: SanadSizes.gap.h),
           ],
           _GreyButton(
-            label: 'Save Progress',
+            label: t('Save Progress'),
             onPressed: _submitting ? null : _saveDraft,
           ),
           SizedBox(height: SanadSizes.gap.h),
@@ -385,7 +390,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
                       _readinessMessage != null)
                   ? null
                   : _complete,
-              label: 'Complete Job',
+              label: t('Complete Job'),
               margin: 0,
               width: double.infinity,
               bgColor: SanadColors.red,

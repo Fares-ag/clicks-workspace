@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -65,12 +66,12 @@ class IncomingJobModal extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Incoming Job',
+                    t('Incoming Job'),
                     style: _text(17, FontWeight.w700, SanadColors.ink),
                   ),
                   SizedBox(height: 2.h),
                   Text(
-                    'Customer Details',
+                    t('Customer Details'),
                     style: _text(14, FontWeight.w400, SanadColors.muted),
                   ),
                   SizedBox(height: 12.h),
@@ -86,7 +87,7 @@ class IncomingJobModal extends StatelessWidget {
                       SizedBox(width: 10.w),
                       Expanded(
                         child: Text(
-                          cubit.customerName,
+                          JobDisplay.shown(cubit.customerName),
                           style: _text(14, FontWeight.w700, SanadColors.ink),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -104,7 +105,7 @@ class IncomingJobModal extends StatelessWidget {
                         ),
                         SizedBox(width: 10.w),
                         Text(
-                          phone,
+                          ltrText(phone),
                           style: _text(14, FontWeight.w400, SanadColors.ink),
                         ),
                       ],
@@ -114,7 +115,7 @@ class IncomingJobModal extends StatelessWidget {
                   // Where the customer is shows after Start En Route,
                   // and the price on arrival: here only the drive time.
                   SanadKeyValue(
-                    'ETA',
+                    t('ETA'),
                     '',
                     valueWidget: JobEtaLine(
                       cubit: cubit,
@@ -123,9 +124,9 @@ class IncomingJobModal extends StatelessWidget {
                       style: _text(14, FontWeight.w700, SanadColors.ink),
                     ),
                   ),
-                  SanadKeyValue('Issue', cubit.jobIssue),
+                  SanadKeyValue(t('Issue'), JobDisplay.shown(cubit.jobIssue)),
                   SanadKeyValue(
-                    'Vehicle',
+                    t('Vehicle'),
                     JobDisplay.vehicleLine(job),
                     last: true,
                   ),

@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/helper/price_input.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -126,7 +127,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
     final parsed = PriceInput.parse(_ctrl.text);
     if (parsed == null) {
       widget.onNotice(
-        'Enter the price in digits, for example 150 or 150.50',
+        t('Enter the price in digits, for example 150 or 150.50'),
         isError: true,
       );
       _focus.requestFocus();
@@ -134,7 +135,8 @@ class _JobPriceFieldState extends State<JobPriceField> {
     }
     if (parsed > PriceInput.max) {
       widget.onNotice(
-        'Price cannot be more than ${TechMarket.currency} ${PriceInput.format(PriceInput.max)}',
+        t('Price cannot be more than {amount}',
+            {'amount': money(PriceInput.format(PriceInput.max))}),
         isError: true,
       );
       _focus.requestFocus();
@@ -145,7 +147,12 @@ class _JobPriceFieldState extends State<JobPriceField> {
       _ctrl.text = text;
       _synced = text;
       _focus.unfocus();
-      if (asked) widget.onNotice('Price is already ${TechMarket.currency} $text', isError: false);
+      if (asked) {
+        widget.onNotice(
+          t('Price is already {amount}', {'amount': money(text)}),
+          isError: false,
+        );
+      }
       return true;
     }
     setState(() => _saving = true);
@@ -160,7 +167,10 @@ class _JobPriceFieldState extends State<JobPriceField> {
     _ctrl.text = text;
     _synced = text;
     _focus.unfocus();
-    widget.onNotice('Price updated to ${TechMarket.currency} $text', isError: false);
+    widget.onNotice(
+      t('Price updated to {amount}', {'amount': money(text)}),
+      isError: false,
+    );
     return true;
   }
 
@@ -186,7 +196,7 @@ class _JobPriceFieldState extends State<JobPriceField> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Price', style: text(12, FontWeight.w700, SanadColors.muted)),
+        Text(t('Price'), style: text(12, FontWeight.w700, SanadColors.muted)),
         SizedBox(height: 6.h),
         if (widget.canEdit)
           Row(
@@ -203,8 +213,14 @@ class _JobPriceFieldState extends State<JobPriceField> {
                   onSubmitted: (_) => _save(asked: true),
                   style: boxStyle,
                   decoration: InputDecoration(
-                    prefixText: '${TechMarket.currency} ',
+                    // The currency stands before the number in English
+                    // ("QAR 150") and after it in Arabic ("150 ر.ق").
+                    prefixText: appIsArabic ? null : '${TechMarket.currency} ',
                     prefixStyle: boxStyle.copyWith(color: SanadColors.red),
+                    suffixText: appIsArabic
+                        ? arabicCurrency(TechMarket.currency)
+                        : null,
+                    suffixStyle: boxStyle.copyWith(color: SanadColors.red),
                     isDense: true,
                     contentPadding:
                         EdgeInsets.symmetric(horizontal: 14.w, vertical: 11.h),
@@ -247,20 +263,20 @@ class _JobPriceFieldState extends State<JobPriceField> {
                         ),
                       )
                     : Text(
-                        'Save',
+                        t('Save'),
                         style: text(15, FontWeight.w700, SanadColors.red),
                       ),
               ),
             ],
           )
         else if (price != null)
-          Text('${TechMarket.currency} ${PriceInput.format(price)}', style: priceStyle),
+          Text(money(PriceInput.format(price)), style: priceStyle),
         if (widget.canEdit) ...[
           SizedBox(height: 6.h),
           Text(
             unsaved
-                ? 'Not saved yet. Tap Save.'
-                : 'Adjust before collecting payment',
+                ? t('Not saved yet. Tap Save.')
+                : t('Adjust before collecting payment'),
             style: text(
               12,
               unsaved ? FontWeight.w600 : FontWeight.w400,

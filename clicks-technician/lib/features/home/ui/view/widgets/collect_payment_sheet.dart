@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../../core/config/tech_market.dart';
 
 /// Ways a technician can record a payment, in the order they are listed.
+/// The first of each pair goes to the server; the second is the English
+/// name, shown through `t()`.
 const List<(String, String)> technicianPaymentMethods = [
   ('cash', 'Cash'),
   ('card', 'Card'),
@@ -94,7 +97,7 @@ class CollectPaymentSheet extends StatelessWidget {
             const SanadSheetHandle(),
             SizedBox(height: 4.h),
             Text(
-              'Collect your Payment',
+              t('Collect your Payment'),
               style: _text(17, FontWeight.w700, SanadColors.ink),
             ),
             FutureBuilder<double?>(
@@ -120,12 +123,15 @@ class CollectPaymentSheet extends StatelessWidget {
                     if (amount != null) ...[
                       SizedBox(height: 12.h),
                       Text(
-                        'Amount',
+                        t('Amount'),
                         style: _text(12, FontWeight.w700, SanadColors.muted),
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        '${amount.toStringAsFixed(2)} ${TechMarket.currency}',
+                        // English has always put the currency last here.
+                        appIsArabic
+                            ? money(amount.toStringAsFixed(2))
+                            : '${amount.toStringAsFixed(2)} ${TechMarket.currency}',
                         style: _text(32, FontWeight.w800, SanadColors.red)
                             .copyWith(height: 1.15, letterSpacing: -0.3),
                       ),
@@ -139,7 +145,7 @@ class CollectPaymentSheet extends StatelessWidget {
                           icon: method.$1 == 'cash'
                               ? Icons.payments_outlined
                               : Icons.credit_card,
-                          title: method.$2,
+                          title: t(method.$2),
                           last: TechMarket.cashOnly,
                           onTap: () => _choose(
                             context,
@@ -152,8 +158,8 @@ class CollectPaymentSheet extends StatelessWidget {
                     if (!TechMarket.cashOnly) ...[
                       _PayRow(
                         icon: Icons.sync,
-                        title: 'Re-check card payment',
-                        subtitle: 'Customer paid by card in the app',
+                        title: t('Re-check card payment'),
+                        subtitle: t('Customer paid by card in the app'),
                         onTap: () {
                           Navigator.pop(context);
                           onRecheck();
@@ -161,8 +167,8 @@ class CollectPaymentSheet extends StatelessWidget {
                       ),
                       _PayRow(
                         icon: Icons.credit_card_off_outlined,
-                        title: 'Cancel card payment, take cash',
-                        subtitle: 'Checks SkipCash first',
+                        title: t('Cancel card payment, take cash'),
+                        subtitle: t('Checks SkipCash first'),
                         last: true,
                         onTap: () => _choose(
                           context,
@@ -239,6 +245,7 @@ class _PayRow extends StatelessWidget {
 }
 
 /// Last look before a payment is recorded: it locks the price and the method.
+/// [methodLabel] is the method's English name; it is shown through `t()`.
 Future<bool> confirmPaymentDialog(
   BuildContext context, {
   required double? amount,
@@ -256,7 +263,7 @@ Future<bool> confirmPaymentDialog(
       contentPadding: EdgeInsets.fromLTRB(22.w, 10.h, 22.w, 4.h),
       actionsPadding: EdgeInsets.fromLTRB(22.w, 12.h, 22.w, 22.h),
       title: Text(
-        'Confirm payment',
+        t('Confirm payment'),
         style: _text(17, FontWeight.w700, SanadColors.ink),
       ),
       content: SingleChildScrollView(
@@ -266,13 +273,13 @@ Future<bool> confirmPaymentDialog(
           children: [
             if (amount != null)
               Text(
-                '${TechMarket.currency} ${amount.toStringAsFixed(2)}',
+                money(amount.toStringAsFixed(2)),
                 style: _text(32, FontWeight.w800, SanadColors.red)
                     .copyWith(height: 1.15, letterSpacing: -0.3),
               ),
             SizedBox(height: 2.h),
             Text(
-              'by $methodLabel',
+              t('by {method}', {'method': t(methodLabel)}),
               style: _text(14, FontWeight.w700, SanadColors.ink),
             ),
             if (isZero) ...[
@@ -286,8 +293,11 @@ Future<bool> confirmPaymentDialog(
                   border: Border.all(color: SanadColors.redLine),
                 ),
                 child: Text(
-                  'The price is ${TechMarket.currency} 0. If the customer is paying, go back '
-                  'and set the price first.',
+                  t(
+                    'The price is {amount}. If the customer is paying, go back '
+                    'and set the price first.',
+                    {'amount': money('0')},
+                  ),
                   style: _text(13, FontWeight.w500, SanadColors.danger),
                 ),
               ),
@@ -295,14 +305,14 @@ Future<bool> confirmPaymentDialog(
             if (cancelCard) ...[
               SizedBox(height: 12.h),
               Text(
-                "The customer's card payment is cancelled first.",
+                t("The customer's card payment is cancelled first."),
                 style: _text(13, FontWeight.w600, SanadColors.ink),
               ),
             ],
             SizedBox(height: 12.h),
             Text(
-              'After you confirm, the price and the payment method cannot '
-              'be changed.',
+              t('After you confirm, the price and the payment method cannot '
+                  'be changed.'),
               style: _text(14, FontWeight.w400, SanadColors.muted)
                   .copyWith(height: 1.4),
             ),
@@ -317,7 +327,7 @@ Future<bool> confirmPaymentDialog(
             padding: EdgeInsets.symmetric(horizontal: 16.w),
           ),
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Back'),
+          child: Text(t('Back')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -326,7 +336,11 @@ Future<bool> confirmPaymentDialog(
             padding: EdgeInsets.symmetric(horizontal: 18.w),
           ),
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(isZero ? 'Confirm ${TechMarket.currency} 0' : 'Confirm'),
+          child: Text(
+            isZero
+                ? t('Confirm {amount}', {'amount': money('0')})
+                : t('Confirm'),
+          ),
         ),
       ],
     ),

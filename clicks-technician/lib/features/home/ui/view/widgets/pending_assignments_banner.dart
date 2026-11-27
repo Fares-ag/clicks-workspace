@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/config/job_fulfill_status.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
@@ -26,8 +27,9 @@ class PendingAssignmentsBanner extends StatelessWidget {
     if (count == 0 || !cubit.hasIncomingAssignedJob) {
       return const SizedBox.shrink();
     }
-    final label =
-        count == 1 ? '1 job waiting for accept' : '$count jobs waiting for accept';
+    final label = count == 1
+        ? t('1 job waiting for accept')
+        : t('{count} jobs waiting for accept', {'count': count});
 
     final radius = BorderRadius.circular(SanadRadius.button.r);
     return Material(
@@ -54,7 +56,7 @@ class PendingAssignmentsBanner extends StatelessWidget {
                   style: _text(14, FontWeight.w700, Colors.white),
                 ),
               ),
-              Text('View', style: _text(14, FontWeight.w700, Colors.white)),
+              Text(t('View'), style: _text(14, FontWeight.w700, Colors.white)),
               Icon(Icons.chevron_right, color: Colors.white, size: 20.sp),
             ],
           ),
@@ -115,7 +117,7 @@ class _PendingAssignmentsSheet extends StatelessWidget {
     if (!context.mounted) return;
     if (!ok) {
       AppSnackBars.errorSnackBar(
-        cubit.lastActionError ?? 'Could not accept this job',
+        cubit.lastActionError ?? t('Could not accept this job'),
       );
       return;
     }
@@ -123,7 +125,9 @@ class _PendingAssignmentsSheet extends StatelessWidget {
     if (busyElsewhere) {
       // Keep working the current job; the accepted one is reachable from
       // Activity → Continue job.
-      AppSnackBars.successSnackBar('Job accepted — find it under Activity');
+      AppSnackBars.successSnackBar(
+        t('Job accepted — find it under Activity'),
+      );
       return;
     }
     await cubit.focusJob(id);
@@ -149,8 +153,8 @@ class _PendingAssignmentsSheet extends StatelessWidget {
                 SizedBox(height: 4.h),
                 Text(
                   jobs.isEmpty
-                      ? 'No jobs waiting for accept'
-                      : 'Jobs waiting for accept',
+                      ? t('No jobs waiting for accept')
+                      : t('Jobs waiting for accept'),
                   style: _text(17, FontWeight.w700, SanadColors.ink),
                 ),
                 SizedBox(height: 12.h),
@@ -158,7 +162,7 @@ class _PendingAssignmentsSheet extends StatelessWidget {
                   Padding(
                     padding: EdgeInsets.symmetric(vertical: 12.h),
                     child: Text(
-                      'Every assignment has been accepted.',
+                      t('Every assignment has been accepted.'),
                       style: _text(14, FontWeight.w400, SanadColors.muted),
                     ),
                   )
@@ -207,7 +211,7 @@ class _PendingJobRow extends StatelessWidget {
     final customer = (job['clientName'] ??
             job['customerName'] ??
             (live is Map ? live['name'] : null) ??
-            'Customer')
+            t('Customer'))
         .toString();
     final issue = (job['issue'] ?? '').toString();
 
@@ -266,7 +270,7 @@ class _PendingJobRow extends StatelessWidget {
                 ),
               ),
               child: Text(
-                'Accept',
+                t('Accept'),
                 style: _text(14, FontWeight.w600, Colors.white),
               ),
             ),

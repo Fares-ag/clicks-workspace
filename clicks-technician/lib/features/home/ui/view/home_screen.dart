@@ -1,5 +1,6 @@
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/permissions/background_location_disclosure.dart';
 import 'package:clicks_technician/core/permissions/permissions_setup_sheet.dart';
 import 'package:clicks_technician/core/permissions/technician_permissions.dart';
@@ -16,7 +17,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
-import '../../../../core/config/tech_market.dart';
 
 /// Home tab — Figma full-bleed idle + active job map UI.
 /// Incoming Job modal is hosted globally in [MainShell].
@@ -72,9 +72,11 @@ class _IdleHeroHome extends StatelessWidget {
 
   String _balanceLabel() {
     final v = cubit.balanceQar;
-    if (v == null) return '${TechMarket.currency} —';
-    final formatted = NumberFormat('#,##0.00').format(v);
-    return '${TechMarket.currency} $formatted';
+    if (v == null) return money('—');
+    // Western digits and separators whatever the language; [money] then
+    // writes the amount the way the app's language does.
+    final formatted = NumberFormat('#,##0.00', 'en_US').format(v);
+    return money(formatted);
   }
 
   Future<void> _onSlideComplete(BuildContext context) async {
@@ -95,12 +97,12 @@ class _IdleHeroHome extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
+              title: Text(t('Choose from gallery')),
               onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take photo'),
+              title: Text(t('Take photo')),
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
           ],
@@ -131,10 +133,10 @@ class _IdleHeroHome extends StatelessWidget {
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         if (ok) {
-          AppSnackBars.successSnackBar('Home image updated');
+          AppSnackBars.successSnackBar(t('Home image updated'));
         } else {
           AppSnackBars.errorSnackBar(
-            cubit.lastActionError ?? 'Upload failed',
+            cubit.lastActionError ?? t('Upload failed'),
           );
         }
       }
@@ -143,7 +145,7 @@ class _IdleHeroHome extends StatelessWidget {
         if (Navigator.of(context, rootNavigator: true).canPop()) {
           Navigator.of(context, rootNavigator: true).pop();
         }
-        AppSnackBars.errorSnackBar('Could not open image picker');
+        AppSnackBars.errorSnackBar(t('Could not open image picker'));
       }
     }
   }
@@ -211,7 +213,7 @@ class _IdleHeroHome extends StatelessWidget {
                           // and was cut to "QAR 2,950.…".
                           Expanded(
                             child: Align(
-                              alignment: Alignment.centerLeft,
+                              alignment: AlignmentDirectional.centerStart,
                               child: _BalancePill(
                                 label: _balanceLabel(),
                                 online: cubit.isOnline,
@@ -277,7 +279,7 @@ class _IdleHeroHome extends StatelessWidget {
                           const Spacer(),
                           _PhotoIconButton(
                             icon: Icons.photo_camera_outlined,
-                            tooltip: 'Change home image',
+                            tooltip: t('Change home image'),
                             color: Colors.black.withValues(alpha: 0.45),
                             iconColor: Colors.white,
                             onPressed: () => _onChangeHomeImage(context),
@@ -314,11 +316,11 @@ class _IdleHeroHome extends StatelessWidget {
                     Text(
                       cubit.socketConnected
                           ? (cubit.jobsInProgress.isNotEmpty
-                              ? 'On a job'
+                              ? t('On a job')
                               : cubit.isOnline
-                                  ? 'Online — waiting for jobs'
-                                  : 'Offline')
-                          : 'Reconnecting…',
+                                  ? t('Online — waiting for jobs')
+                                  : t('Offline'))
+                          : t('Reconnecting…'),
                       style: _onPhotoSmall(
                         weight: cubit.jobsInProgress.isNotEmpty
                             ? FontWeight.w700
@@ -346,7 +348,8 @@ TextStyle _onPhotoSmall({FontWeight weight = FontWeight.w500}) => TextStyle(
       height: 1.35,
     );
 
-/// The technician's balance, top left over the photo.
+/// The technician's balance, at the top of the photo on the side the
+/// language starts from.
 class _BalancePill extends StatelessWidget {
   const _BalancePill({required this.label, required this.online});
 
@@ -394,7 +397,8 @@ class _BalancePill extends StatelessWidget {
   }
 }
 
-/// "+ Add job", bottom left over the photo.
+/// "+ Add job", at the bottom of the photo on the side the language
+/// starts from.
 class _AddJobPill extends StatelessWidget {
   const _AddJobPill({required this.onTap});
 
@@ -418,7 +422,7 @@ class _AddJobPill extends StatelessWidget {
               Icon(Icons.add, color: Colors.white, size: 18.r),
               SizedBox(width: 6.w),
               Text(
-                'Add job',
+                t('Add job'),
                 style: TextStyle(
                   fontFamily: 'Poppins',
                   color: Colors.white,
@@ -452,7 +456,7 @@ class _PhotoIconButton extends StatelessWidget {
   final String? tooltip;
   final VoidCallback onPressed;
 
-  /// A small red dot at the top right (unread notifications).
+  /// A small red dot at the top outer corner (unread notifications).
   final bool badge;
 
   @override
@@ -476,9 +480,9 @@ class _PhotoIconButton extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           button,
-          Positioned(
+          PositionedDirectional(
             top: 2.r,
-            right: 2.r,
+            end: 2.r,
             child: Container(
               width: 9.r,
               height: 9.r,
@@ -531,7 +535,7 @@ Widget _sessionBanner(HomeCubit cubit) {
       children: [
         Expanded(
           child: Text(
-            "Couldn’t load session. Pull to refresh or retry.",
+            t("Couldn’t load session. Pull to refresh or retry."),
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 12.sp,
@@ -541,7 +545,7 @@ Widget _sessionBanner(HomeCubit cubit) {
         ),
         TextButton(
           onPressed: cubit.fetchSession,
-          child: Text('Retry', style: TextStyle(color: SanadColors.red)),
+          child: Text(t('Retry'), style: TextStyle(color: SanadColors.red)),
         ),
       ],
     ),

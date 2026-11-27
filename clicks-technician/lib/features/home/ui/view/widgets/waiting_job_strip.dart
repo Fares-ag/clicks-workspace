@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/pending_assignments_banner.dart';
@@ -52,14 +53,15 @@ class WaitingJobStrip extends StatelessWidget {
                   Expanded(
                     child: Text(
                       count == 1
-                          ? 'New job waiting for you'
-                          : '$count new jobs waiting for you',
+                          ? t('New job waiting for you')
+                          : t('{count} new jobs waiting for you',
+                              {'count': count}),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text,
                     ),
                   ),
-                  Text('View', style: text),
+                  Text(t('View'), style: text),
                   Icon(Icons.chevron_right, color: Colors.white, size: 20.sp),
                 ],
               ),
