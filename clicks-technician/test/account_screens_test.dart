@@ -71,13 +71,18 @@ void main() {
     });
   });
 
-  testWidgets('the Language screen lists English only', (tester) async {
+  testWidgets('the Language screen offers English and Arabic, each in itself',
+      (tester) async {
     await open(tester, const LanguageScreen());
 
     expect(find.text('English'), findsOneWidget);
-    expect(find.text('Arabic'), findsNothing);
+    expect(find.text('العربية'), findsOneWidget);
+    // Hindi was once listed and did nothing; a language is listed only when
+    // the screens are written in it.
     expect(find.text('Hindi'), findsNothing);
-    expect(find.text('The app is in English only for now.'), findsOneWidget);
+    expect(find.text('The app is in English only for now.'), findsNothing);
+    // The one the app is in is ticked.
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
   });
 
   testWidgets('the start screen moves on at once, with no fixed wait', (tester) async {

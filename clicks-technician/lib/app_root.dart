@@ -10,22 +10,31 @@ import 'core/theme/colors_manager.dart';
 import 'core/theme/sanad_theme.dart';
 import 'core/theme/text_styles.dart';
 
-/// Every screen is written in English, so the app runs in English, left to
-/// right, whatever the phone language is. With Arabic in this list an Arabic
-/// phone got a right-to-left layout under English text and Arabic dates.
-const List<Locale> appLocales = [Locale('en')];
+/// The app runs in English and in Arabic (owner, 27 Nov 2026). The words
+/// are in the code in English and `t()` (lib/core/l10n/tr.dart) gives their
+/// Arabic; in Arabic the layout is right to left and digits are Arabic.
+/// English was the only entry here while the screens had no Arabic: an
+/// Arabic phone then got a right-to-left layout under English text.
+const List<Locale> appLocales = [Locale('en'), Locale('ar')];
 
 class AppRoot extends StatelessWidget {
   const AppRoot({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // What `t()`, dates and digits read: the app's language, not the phone's.
+    final language = context.locale.languageCode;
+    Intl.defaultLocale = language;
     return ScreenUtilInit(
       /// Sets the design size for screens util.
       designSize: const Size(375, 812),
       builder:
           (context, child) => NotificationLifecycleObserver(
             child: MaterialApp(
+            // A change of language starts the app's screens again from the
+            // top, so every one of them is written in the new language.
+            key: ValueKey('app-$language'),
+
             /// Sets the navigator key for the application.
             navigatorKey: AppContext.navigatorKey,
 

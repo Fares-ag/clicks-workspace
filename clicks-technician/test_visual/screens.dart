@@ -5,6 +5,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
 import 'dart:io';
 
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_context.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
@@ -113,11 +114,16 @@ class Shot {
     await settle(tester);
   }
 
-  Future<void> tapText(String text) => tap(find.text(text).first);
+  /// The steps below name what to tap by its English words. In the Arabic
+  /// app the same thing carries its Arabic words, so each lookup goes
+  /// through `t()`; where a word has no Arabic yet, `t()` gives the English.
+  Future<void> tapText(String text) => tap(find.text(t(text)).first);
 
   /// The app's own button with [label] (a title can carry the same words).
   Future<void> tapButton(String label) => tap(
-        find.ancestor(of: find.text(label), matching: find.byType(AppButton)).first,
+        find
+            .ancestor(of: find.text(t(label)), matching: find.byType(AppButton))
+            .first,
       );
 
   T read<T>(Type screen) =>

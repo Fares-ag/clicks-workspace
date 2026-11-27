@@ -14,6 +14,10 @@
 // Environment:
 //   SHOT_LABEL   output folder name, default "before"
 //   SHOT_ONLY    comma-separated screen ids to render, default all
+//   SHOT_LANG    "ar" renders the app in Arabic (right to left). Each screen
+//                then also lists the words still shown in Latin letters
+//                (LATIN <id>: ...): English that has no Arabic yet, next to
+//                names, plates and codes that are meant to stay as they are.
 //
 // The app runs as on a phone: the real AppRoot (theme, routes, navigator),
 // the real screens and cubits. The server is FakeServer (sample JSON), GPS is
@@ -30,6 +34,7 @@ import 'package:clicks_technician/core/di/di.dart';
 import 'package:clicks_technician/core/helper/app_context.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/cache_helper.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/permissions/technician_permissions.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -68,6 +73,30 @@ Future<void> shoot(WidgetTester tester, Directory dir, String id) async {
   });
 }
 
+/// The texts on screen that hold Latin letters, once each, in the order
+/// they are drawn. In the Arabic app these are either English left
+/// untranslated or things that stay Latin on purpose (a name from the
+/// server, a plate, an email).
+List<String> latinOnScreen(WidgetTester tester) {
+  final latin = RegExp(r'[A-Za-z]{2,}');
+  final seen = <String>{};
+  final out = <String>[];
+  void take(String? text) {
+    final t = (text ?? '').trim();
+    if (t.isEmpty || !latin.hasMatch(t) || !seen.add(t)) return;
+    out.add(t.length > 70 ? '${t.substring(0, 70)}…' : t);
+  }
+
+  for (final element in find.byType(Text).evaluate()) {
+    final widget = element.widget as Text;
+    take(widget.data ?? widget.textSpan?.toPlainText());
+  }
+  for (final element in find.byType(EditableText).evaluate()) {
+    take((element.widget as EditableText).controller.text);
+  }
+  return out;
+}
+
 void main() {
   final label = (Platform.environment['SHOT_LABEL'] ?? '').trim();
   final outDir = Directory('build/screens/${label.isEmpty ? 'before' : label}');
@@ -76,6 +105,9 @@ void main() {
       .map((s) => s.trim())
       .where((s) => s.isNotEmpty)
       .toSet();
+
+  final arabic =
+      (Platform.environment['SHOT_LANG'] ?? '').trim().toLowerCase() == 'ar';
 
   final server = FakeServer();
   final geo = FakeGeolocator();
@@ -134,6 +166,7 @@ void main() {
             supportedLocales: appLocales,
             path: 'assets/translations',
             fallbackLocale: appLocales.first,
+            startLocale: arabic ? const Locale('ar') : const Locale('en'),
             saveLocale: false,
             child: const AppRoot(),
           ),
@@ -166,6 +199,13 @@ void main() {
         await screen.run(shot);
         await settle(tester, rounds: 4);
         await shoot(tester, outDir, screen.id);
+        if (arabic) {
+          final latin = latinOnScreen(tester);
+          if (latin.isNotEmpty) {
+            // ignore: avoid_print
+            print('LATIN ${screen.id}: ${latin.map((t) => '"$t"').join(' | ')}');
+          }
+        }
       } catch (e) {
         problems.add('HARNESS: ${e.toString().split('\n').first}');
       }
@@ -189,6 +229,14 @@ void main() {
       }
     }
 
+    if (arabic && missingArabic.isNotEmpty) {
+      // ignore: avoid_print
+      print('\n==== Asked for in Arabic, with none yet (${missingArabic.length}) ====');
+      for (final sentence in missingArabic.toList()..sort()) {
+        // ignore: avoid_print
+        print('MISSING: $sentence');
+      }
+    }
     // ignore: avoid_print
     print('\n==== Layout and other errors per screen ====');
     report.forEach((id, list) {

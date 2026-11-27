@@ -1,0 +1,191 @@
+// The app runs in English and in Arabic (owner, 27 Nov 2026). In Arabic it
+// is laid out right to left, its words come from the Arabic tables through
+// `t()`, and its digits are Arabic.
+import 'dart:ui' as ui;
+
+import 'package:clicks_technician/app_root.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Builds the language set-up as main.dart builds it and returns a context
+/// inside it.
+Future<BuildContext> _start(WidgetTester tester) async {
+  late BuildContext page;
+  await tester.runAsync(() async {
+    await EasyLocalization.ensureInitialized();
+    await tester.pumpWidget(
+      EasyLocalization(
+        key: UniqueKey(),
+        supportedLocales: appLocales,
+        path: 'assets/translations',
+        fallbackLocale: appLocales.first,
+        child: Builder(
+          builder: (context) {
+            // As AppRoot does on every build.
+            Intl.defaultLocale = context.locale.languageCode;
+            return MaterialApp(
+              key: ValueKey('app-${context.locale.languageCode}'),
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: Builder(
+                builder: (context) {
+                  page = context;
+                  return Text(t('Language'));
+                },
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    // The translation file is read from disk.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await tester.pump();
+  });
+  await tester.pump();
+  return page;
+}
+
+void _phoneIn(WidgetTester tester, Locale locale) {
+  tester.platformDispatcher.localesTestValue = [locale];
+  tester.platformDispatcher.localeTestValue = locale;
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+  addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+}
+
+void main() {
+  tearDown(() => debugSetAppLanguage(null));
+
+  test('the app has two languages: English and Arabic', () {
+    expect(appLocales, const [Locale('en'), Locale('ar')]);
+  });
+
+  testWidgets('an English phone: English, left to right, Western digits',
+      (tester) async {
+    _phoneIn(tester, const Locale('en', 'QA'));
+    SharedPreferences.setMockInitialValues({});
+    final page = await _start(tester);
+
+    expect(Directionality.of(page), ui.TextDirection.ltr);
+    expect(Localizations.localeOf(page).languageCode, 'en');
+    expect(appIsArabic, isFalse);
+    expect(find.text('Language'), findsOneWidget);
+    expect(localDigits('QAR 150'), 'QAR 150');
+  });
+
+  // Which language a phone with no choice saved starts in is decided by the
+  // language package from the phone's own setting, which a test on a
+  // computer cannot stand in for. What is checked here is the saved choice.
+  testWidgets('Arabic chosen: Arabic, right to left', (tester) async {
+    _phoneIn(tester, const Locale('en', 'QA'));
+    SharedPreferences.setMockInitialValues({'locale': 'ar'});
+    final page = await _start(tester);
+
+    expect(Directionality.of(page), ui.TextDirection.rtl);
+    expect(Localizations.localeOf(page).languageCode, 'ar');
+    expect(appIsArabic, isTrue);
+  });
+
+  testWidgets('English chosen stays English on an Arabic phone',
+      (tester) async {
+    _phoneIn(tester, const Locale('ar', 'QA'));
+    SharedPreferences.setMockInitialValues({'locale': 'en'});
+    final page = await _start(tester);
+
+    expect(Directionality.of(page), ui.TextDirection.ltr);
+    expect(appIsArabic, isFalse);
+  });
+
+  testWidgets('choosing Arabic turns the app over, and it is remembered',
+      (tester) async {
+    _phoneIn(tester, const Locale('en', 'QA'));
+    SharedPreferences.setMockInitialValues({});
+    var page = await _start(tester);
+    expect(Directionality.of(page), ui.TextDirection.ltr);
+
+    await tester.runAsync(() async {
+      await EasyLocalization.of(page)!.setLocale(const Locale('ar'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    await tester.pump();
+
+    page = tester.element(find.byType(Text).first);
+    expect(Directionality.of(page), ui.TextDirection.rtl);
+    expect(appIsArabic, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('locale'), 'ar');
+  });
+
+  group('the words', () {
+    test('in English a sentence comes back as written, values filled in', () {
+      debugSetAppLanguage('en');
+      expect(t('Start En Route'), 'Start En Route');
+      expect(
+        t('Move within {max}m to start ({away}m away)', {'max': 200, 'away': 340}),
+        'Move within 200m to start (340m away)',
+      );
+    });
+
+    test('in Arabic a sentence with no Arabic yet stays English, and is noted',
+        () {
+      debugSetAppLanguage('ar');
+      missingArabic.clear();
+      const sentence = 'A sentence nobody has translated';
+      expect(t(sentence), sentence);
+      expect(missingArabic, contains(sentence));
+    });
+
+    test('every Arabic sentence keeps the values its English one names', () {
+      final braces = RegExp(r'\{[a-zA-Z_]+\}');
+      arabicStrings.forEach((english, arabic) {
+        final wanted = braces.allMatches(english).map((m) => m[0]).toSet();
+        final got = braces.allMatches(arabic).map((m) => m[0]).toSet();
+        expect(got, wanted, reason: 'values differ in: $english');
+        expect(arabic.trim(), isNotEmpty, reason: 'empty Arabic for: $english');
+      });
+    });
+
+    test('the brand is written in Arabic letters, never in Latin ones', () {
+      arabicStrings.forEach((english, arabic) {
+        expect(arabic.toLowerCase().contains('sanad'), isFalse,
+            reason: 'Latin brand name in the Arabic for: $english');
+      });
+    });
+  });
+
+  group('digits', () {
+    test('Arabic text uses Arabic digits', () {
+      debugSetAppLanguage('ar');
+      expect(localDigits('12 دقيقة'), '١٢ دقيقة');
+      expect(localDigits('150'), '١٥٠');
+    });
+
+    test('codes keep their own digits', () {
+      debugSetAppLanguage('ar');
+      expect(localDigits('JOB-1001'), 'JOB-1001');
+      expect(localDigits('#288a27'), '#288a27');
+      expect(localDigits('ali7@example.com'), 'ali7@example.com');
+    });
+
+    test('a phone number stays in reading order', () {
+      debugSetAppLanguage('ar');
+      final shown = ltrText('+974 5512 3456');
+      // Left-to-right isolate at both ends, groups in the same order.
+      expect(shown.codeUnitAt(0), 0x2066);
+      expect(shown.codeUnitAt(shown.length - 1), 0x2069);
+      expect(shown.indexOf('٩٧٤'), lessThan(shown.indexOf('٥٥١٢')));
+      expect(shown.indexOf('٥٥١٢'), lessThan(shown.indexOf('٣٤٥٦')));
+    });
+
+    test('English is left as it is', () {
+      debugSetAppLanguage('en');
+      expect(ltrText('+974 5512 3456'), '+974 5512 3456');
+      expect(localDigits('12 min'), '12 min');
+    });
+  });
+}

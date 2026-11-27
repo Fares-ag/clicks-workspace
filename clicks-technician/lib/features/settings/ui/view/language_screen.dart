@@ -1,45 +1,73 @@
+import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// Shows the language the app is in. Every screen is written in English, so
-/// English is the only entry; the Arabic and Hindi choices that used to be
-/// here saved a preference and changed nothing.
+/// Chooses the language the app is in: English or Arabic. The choice is
+/// kept on the phone; in Arabic the app is laid out right to left.
 class LanguageScreen extends StatelessWidget {
   const LanguageScreen({super.key});
 
+  /// Each language is named in itself, whatever the app is showing.
+  static const _languages = [
+    (code: 'en', name: 'English'),
+    (code: 'ar', name: 'العربية'),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    // Read without `context.locale`, which needs the app's language holder
+    // above it and throws where there is none (a screen opened on its own).
+    final holder = EasyLocalization.of(context);
+    final current =
+        holder?.locale.languageCode ?? (appIsArabic ? 'ar' : 'en');
     return Scaffold(
       backgroundColor: SanadColors.ground,
-      appBar: const SanadAppBar(title: 'Language'),
+      appBar: SanadAppBar(title: t('Language')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
         children: [
-          SanadCard(
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'English',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w700,
-                      color: SanadColors.ink,
-                    ),
+          for (final language in _languages) ...[
+            SanadCard(
+              padding: EdgeInsets.zero,
+              child: InkWell(
+                key: ValueKey('language-${language.code}'),
+                borderRadius: BorderRadius.circular(SanadRadius.card.r),
+                onTap: language.code == current
+                    ? null
+                    : () => holder?.setLocale(Locale(language.code)),
+                child: Padding(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          language.name,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w700,
+                            color: SanadColors.ink,
+                          ),
+                        ),
+                      ),
+                      if (language.code == current)
+                        Icon(Icons.check_circle,
+                            size: 22.r, color: SanadColors.red),
+                    ],
                   ),
                 ),
-                Icon(Icons.check_circle, size: 22.r, color: SanadColors.red),
-              ],
+              ),
             ),
-          ),
+            SizedBox(height: 8.h),
+          ],
           Padding(
-            padding: EdgeInsets.fromLTRB(2.w, 12.h, 2.w, 0),
+            padding: EdgeInsets.fromLTRB(2.w, 4.h, 2.w, 0),
             child: Text(
-              'The app is in English only for now.',
+              t('Changing the language takes you back to Home.'),
               style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 12.sp,
