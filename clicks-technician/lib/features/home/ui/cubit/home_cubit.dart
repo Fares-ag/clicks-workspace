@@ -819,13 +819,26 @@ class HomeCubit extends Cubit<HomeState> {
 
   /// Activity tab: paginated assigned jobs, newest first.
   /// Returns true only when a page was actually applied to [jobHistory].
+  /// Reloads of the list that have not answered yet.
+  int _historyReloadsOut = 0;
+
   Future<bool> fetchHistory({bool reset = true}) async {
+    // "Older jobs" waits for a reload that is out. Asked for in the same
+    // moment (opening Activity does both) it became the newest request, the
+    // reload's answer was thrown away as out of date, and the list kept its
+    // old statuses: a job just completed still read "In progress".
+    if (!reset && _historyReloadsOut > 0) {
+      historyLoadingMore = false;
+      return false;
+    }
     final token = ++_historyRequestToken;
     if (reset) {
       historyPage = 1;
-      historyHasMore = true;
+      _historyReloadsOut++;
       // Keep the last list visible until the new page lands — clearing here
-      // made Activity flash empty whenever the tab refreshed.
+      // made Activity flash empty whenever the tab refreshed. Whether there
+      // are older jobs is for the answer to say; saying "yes" here is what
+      // set the request for older jobs off.
     }
     var ok = false;
     try {
@@ -857,6 +870,8 @@ class HomeCubit extends Cubit<HomeState> {
       }
     } catch (_) {
       // History is best-effort
+    } finally {
+      if (reset) _historyReloadsOut--;
     }
     if (token == _historyRequestToken) historyLoadFailed = !ok;
     historyLoadingMore = false;
@@ -865,7 +880,12 @@ class HomeCubit extends Cubit<HomeState> {
   }
 
   Future<void> loadMoreHistory() async {
-    if (!historyHasMore || historyLoadingMore || isClosed) return;
+    if (!historyHasMore ||
+        historyLoadingMore ||
+        _historyReloadsOut > 0 ||
+        isClosed) {
+      return;
+    }
     final previousPage = historyPage;
     final requestedPage = previousPage + 1;
     historyLoadingMore = true;
