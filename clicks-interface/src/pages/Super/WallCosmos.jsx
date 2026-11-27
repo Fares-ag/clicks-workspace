@@ -20,7 +20,10 @@ const KM_PER_LAT = 110.57;
 const KM_PER_LNG = 111.32;
 const JOURNEY = 140; // seconds for one slow journey in to the city and back out
 const NIGHT = "9, 5, 19";
-const STAR_BUDGET = 9000;
+// Up to this many jobs, every job is its own star (see starsOf on the wall).
+export const STAR_LIMIT = 20000;
+// How many stars the room was first tuned with; more are drawn fainter to match.
+const STAR_LOOK = 9000;
 const VEIN_PLACES = 150;
 const DUST = 1700;
 const TAU = Math.PI * 2;
@@ -49,17 +52,22 @@ function drawingOf(place) {
   const total = points.reduce((sum, p) => sum + p.jobs, 0) || 1;
   const usual = total / Math.max(1, points.length);
 
+  // One star for each job, while the screen can carry that many; past it, each
+  // star stands for the same share of jobs (the caption on the wall says which).
+  const oneEach = total <= STAR_LIMIT;
+  // More stars, each a little fainter, so the room keeps the same glow.
+  const glow = clamp(Math.sqrt(STAR_LOOK / Math.min(total, STAR_LIMIT)), 0.6, 1);
   const stars = [];
   for (const p of points) {
     const [x, y] = toKm(p.lat, p.lng);
-    const count = Math.max(1, Math.round((p.jobs * STAR_BUDGET) / total));
+    const count = oneEach ? p.jobs : Math.max(1, Math.round((p.jobs * STAR_LIMIT) / total));
     const dense = clamp(p.jobs / (usual * 6), 0, 1);
     for (let i = 0; i < count; i += 1) {
       const pick = random();
       stars.push({
         x: x + bell(random) * 0.6,
         y: y + bell(random) * 0.6,
-        light: 0.3 + random() * 0.7,
+        light: (0.3 + random() * 0.7) * glow,
         size: 0.7 + random() * 1.2 + dense * 0.5,
         phase: random() * TAU,
         speed: 0.5 + random() * 1.8,
@@ -316,7 +324,8 @@ function WallCosmos({ places, onShow }) {
         }
 
         // Technicians online now, and SOS waiting.
-        const lights = (place.technicians || []).map((t) => ({ at: d.toKm(t.lat, t.lng), job: t.status === "On Job" })).map((t) => ({ x: sx(t.at[0]), y: sy(t.at[1]), job: t.job }));
+        // A technician whose phone has not been heard from for five minutes is drawn faint, where it was last.
+        const lights = (place.technicians || []).map((t) => ({ at: d.toKm(t.lat, t.lng), job: t.status === "On Job", quiet: t.stale })).map((t) => ({ x: sx(t.at[0]), y: sy(t.at[1]), job: t.job, quiet: t.quiet }));
         const calls = (place.sos || []).map((s) => d.toKm(s.lat, s.lng)).map(([x, y]) => ({ x: sx(x), y: sy(y) }));
 
         // Dust in the current: it turns about the heart of the city and curls round each technician.
@@ -365,10 +374,11 @@ function WallCosmos({ places, onShow }) {
           const glow = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 34);
           glow.addColorStop(0, l.job ? "rgba(120, 170, 255, 0.5)" : "rgba(120, 255, 196, 0.5)");
           glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-          ctx.globalAlpha = (0.55 + 0.25 * Math.sin(seconds * 1.6 + l.x)) * breath;
+          const faint = l.quiet ? 0.3 : 1;
+          ctx.globalAlpha = (0.55 + 0.25 * Math.sin(seconds * 1.6 + l.x)) * breath * faint;
           ctx.fillStyle = glow;
           ctx.fillRect(l.x - 34, l.y - 34, 68, 68);
-          ctx.globalAlpha = breath;
+          ctx.globalAlpha = breath * (l.quiet ? 0.45 : 1);
           ctx.fillStyle = l.job ? "#cfe0ff" : "#d6ffec";
           ctx.beginPath();
           ctx.arc(l.x, l.y, 3.2, 0, TAU);

@@ -54,6 +54,11 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (params) => ({ url: withQuery("/super/insights/cash-chase", params), method: "GET" }),
       providesTags: ["Comparison"],
     }),
+    // One country's own dashboard counts for today, exactly as its admins see
+    // them: jobs finished today and money taken today, by that country's clock.
+    getCountryToday: builder.query({
+      query: (code) => ({ url: "/dashboard/summary", method: "GET", headers: { "x-country": code } }),
+    }),
     getSuperLaunch: builder.query({
       query: (params) => ({ url: withQuery("/super/insights/launch", params), method: "GET" }),
       providesTags: ["Country"],
@@ -237,6 +242,7 @@ export const superInsightsApi = apiSlice.injectEndpoints({
 });
 
 export const {
+  useGetCountryTodayQuery,
   useGetSuperOverviewQuery,
   useGetSuperOperationsQuery,
   useGetSuperCustomersQuery,

@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  useGetCountryTodayQuery,
   useGetSuperAlertsQuery,
   useGetSuperHeatMapQuery,
   useGetSuperLaunchQuery,
@@ -8,7 +9,7 @@ import {
   useGetSuperOverviewQuery,
 } from "../../store/superInsightsApi";
 import { local, num, percent, usd } from "./superKit";
-import WallCosmos from "./WallCosmos";
+import WallCosmos, { STAR_LIMIT } from "./WallCosmos";
 import { createWallSound } from "./WallSound";
 
 /**
@@ -21,16 +22,47 @@ import { createWallSound } from "./WallSound";
  * in head office that is dark, by the owner's wish for a piece to keep on
  * display; the colour of the veins is the Sanad red, lit.
  *
- * The figures over it are few and large, and they are the same ones the other
- * head-office pages show: jobs today, revenue, completed, cancelled,
- * technicians online, SOS waiting, each country's own clock, and what needs
- * attention, one line at a time.
+ * The figures over it are few and large. "Today" is the day by the country's
+ * own clock. Jobs today and cancelled are the jobs made today (as head office's
+ * Overview counts them); completed today and money taken today are each
+ * country's own dashboard counts, so a job made yesterday and finished this
+ * morning counts, and the wall shows what the country's admins see.
+ * Technicians online and SOS waiting are live; a technician whose phone has
+ * gone quiet for five minutes is still counted, as the dashboard does, and said.
  *
  * It has its own slow music (WallSound), made by the page as it plays, and a
  * bell for each new job. A browser lets a page sound only after a click or a
  * key, so opened cold it waits for one. The button by "Leave" turns it off.
  */
-const dayOf = (date) => date.toISOString().slice(0, 10);
+/** The calendar day an instant falls on in a time zone, as "YYYY-MM-DD". */
+const dayIn = (date, timezone) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const browserZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch (e) {
+    return "UTC";
+  }
+};
+
+/** Dollars per unit of a country's money, from any of its figures that carry both. */
+function rateOf(country) {
+  for (const m of [country?.revenue, country?.previous?.revenue, country?.average_job]) {
+    if (m && m.amount > 0 && m.usd > 0) return m.amount / m.usd;
+  }
+  return null;
+}
+
+/**
+ * Asks one country for its own dashboard counts for today and hands them up.
+ * A component of its own so the wall can ask every open country in turn.
+ */
+function TodayOf({ code, onData }) {
+  const { data } = useGetCountryTodayQuery(code, { pollingInterval: 30000 });
+  useEffect(() => {
+    if (data) onData(code, data);
+  }, [code, data, onData]);
+  return null;
+}
 
 function useNow(everyMs = 20000) {
   const [now, setNow] = useState(new Date());
@@ -128,9 +160,19 @@ function Stat({ label, value, sub, hot = false }) {
 
 function SuperWall() {
   const now = useNow();
-  const day = dayOf(now);
-  const yearAgo = useMemo(() => dayOf(new Date(Date.parse(day) - 365 * 86400000)), [day]);
+  // "Today" is the day by the clock of the busiest open country (Qatar now),
+  // not by the computer's own clock or by UTC, which in Qatar is still
+  // yesterday until 3 in the morning.
+  const [zone, setZone] = useState(browserZone);
+  const day = dayIn(now, zone);
+  const yearAgo = useMemo(() => {
+    const [y, m, d] = day.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d - 365)).toISOString().slice(0, 10);
+  }, [day]);
   const { data } = useGetSuperOverviewQuery({ from: day, to: day }, { pollingInterval: 30000 });
+  // Jobs finished today and money taken today: each open country's own dashboard.
+  const [today, setToday] = useState({});
+  const keepToday = useCallback((code, figures) => setToday((was) => (was[code] === figures ? was : { ...was, [code]: figures })), []);
   const { data: live } = useGetSuperLiveMapQuery(undefined, { pollingInterval: 15000 });
   const { data: alerts } = useGetSuperAlertsQuery(undefined, { pollingInterval: 30000 });
   const { data: launch } = useGetSuperLaunchQuery({}, { pollingInterval: 120000 });
@@ -194,6 +236,36 @@ function SuperWall() {
   const sos = live?.total.sos_waiting || 0;
   const jobs = useClimb(data ? data.total.jobs : null);
 
+  const leadZone = (open[0] || countries[0])?.timezone;
+  useEffect(() => {
+    if (leadZone && leadZone !== zone) setZone(leadZone);
+  }, [leadZone, zone]);
+
+  // Finished today and money taken today, as each country's dashboard counts them:
+  // a job made yesterday and finished this morning is today's.
+  const todayOf = (c) => today[c.code];
+  const haveToday = open.length > 0 && open.every(todayOf);
+  const completedToday = haveToday ? open.reduce((n, c) => n + (Number(todayOf(c).jobs?.completedToday) || 0), 0) : null;
+  const takenOf = (c) => (todayOf(c) ? { amount: Number(todayOf(c).earnings?.today) || 0, currency: todayOf(c).earnings?.currency || c.currency } : null);
+  const usdOf = (c) => {
+    const taken = takenOf(c);
+    if (!taken) return null;
+    if (!taken.amount) return 0;
+    const rate = rateOf(c);
+    return rate ? Math.round((taken.amount / rate) * 100) / 100 : null;
+  };
+  const takenUsd = haveToday && open.every((c) => usdOf(c) != null) ? open.reduce((n, c) => n + usdOf(c), 0) : null;
+
+  // Technicians whose phones have gone quiet are still counted (the dashboard counts them), and said.
+  const quiet = (live?.countries || []).reduce((n, c) => n + (c.technicians || []).filter((t) => t.stale).length, 0);
+
+  // What the stars are: one per job while there are few enough, else a share each.
+  const drawn = (heat?.countries || []).filter((c) => open.some((o) => o.code === c.code)).reduce((n, c) => n + (c.jobs || 0), 0);
+  const starWords =
+    drawn <= STAR_LIMIT
+      ? `Every star is one of the ${num(drawn)} jobs of the last year, where it happened`
+      : `Every star is about ${num(drawn / STAR_LIMIT, 1)} jobs of the last year, where they happened`;
+
   // A bell for each new job, after the first count is in.
   const jobsNow = data ? data.total.jobs : null;
   useEffect(() => {
@@ -229,13 +301,16 @@ function SuperWall() {
     <div className="wall">
       <WallCosmos places={places} onShow={setShowing} />
       <div className="wall-haze" aria-hidden="true" />
+      {open.map((c) => (
+        <TodayOf key={c.code} code={c.code} onData={keepToday} />
+      ))}
 
       <header className="wall-top">
         <div className="wall-brand">
           <img src="/logo/sanad-rsa.png" alt="Sanad RSA" />
           <div>
             <h1>Today{several ? ", every country" : ""}</h1>
-            <p>{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+            <p>{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: zone })}</p>
           </div>
         </div>
         <div className="wall-places">
@@ -263,18 +338,23 @@ function SuperWall() {
           <div className="wall-hero-number">{jobs == null ? "–" : num(jobs)}</div>
           <div className="wall-hero-words">
             <div className="wall-hero-label">jobs today{open.length > 1 ? ", all countries" : one ? ` in ${one.name}` : ""}</div>
-            {data && (
+            {haveToday && (
               <div className="wall-hero-money">
-                {one ? local(one.revenue) : usd(data.total.revenue_usd)}
-                {one && one.revenue.usd != null && <span>{usd(one.revenue.usd)}</span>}
+                {one ? local(takenOf(one)) : usd(takenUsd)}
+                {one && usdOf(one) != null && <span>{usd(usdOf(one))}</span>}
+                <em>taken today</em>
               </div>
             )}
           </div>
         </div>
         <div className="wall-stats">
-          <Stat label="Completed" value={data ? num(data.total.completed) : "–"} />
-          <Stat label="Cancelled" value={data && data.total.jobs ? percent(data.total.cancel_rate) : "–"} />
-          <Stat label="Technicians online" value={live ? num(live.total.online + live.total.on_job) : "–"} sub={live ? `${num(live.total.on_job)} on a job` : null} />
+          <Stat label="Completed today" value={completedToday == null ? "–" : num(completedToday)} />
+          <Stat label="Cancelled" value={data && data.total.jobs ? percent(data.total.cancel_rate) : "–"} sub={data && data.total.jobs ? `${num(data.total.cancelled)} of today's ${num(data.total.jobs)}` : null} />
+          <Stat
+            label="Technicians online"
+            value={live ? num(live.total.online + live.total.on_job) : "–"}
+            sub={live ? `${num(live.total.on_job)} on a job${quiet ? ` · ${num(quiet)} not heard from in 5 min` : ""}` : null}
+          />
           <Stat label="SOS waiting" value={live ? num(sos) : "–"} hot={sos > 0} />
         </div>
       </div>
@@ -285,7 +365,7 @@ function SuperWall() {
             <div key={c.code} className={`wall-each-row${showing === c.code ? " is-showing" : ""}`}>
               <strong>{c.name}</strong>
               <span>{num(c.jobs)} jobs</span>
-              <span>{local(c.revenue)}</span>
+              <span>{local(takenOf(c))}</span>
             </div>
           ))}
         </div>
@@ -313,8 +393,8 @@ function SuperWall() {
           <div className="wall-line wall-line--calm">Nothing needs attention.</div>
         )}
         <div className="wall-caption">
-          Every star is a job from the last year, where it happened · the red veins join the busiest places ·
-          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job <i className="wall-key wall-key--sos" /> SOS waiting{heard ? " · a bell rings for each new job" : ""}
+          {heat ? starWords : "Every star is a job of the last year, where it happened"} · the red veins join the busiest places ·
+          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job{quiet ? " (faint: phone not heard from)" : ""} <i className="wall-key wall-key--sos" /> SOS waiting{heard ? " · a bell rings for each new job" : ""}
         </div>
       </footer>
     </div>

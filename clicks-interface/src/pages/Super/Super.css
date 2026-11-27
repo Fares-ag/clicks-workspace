@@ -2113,6 +2113,13 @@ button.wall-leave {
   font-size: 20px;
 }
 
+.wall-hero-money em {
+  margin-left: 12px;
+  color: var(--wall-faint);
+  font-size: 15px;
+  font-style: normal;
+}
+
 @keyframes wall-glow {
   0%,
   100% {

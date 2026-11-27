@@ -11,8 +11,10 @@ const rawBase = fetchBaseQuery({
     }
     // A Super Admin works inside the country they entered. The server reads
     // this from nobody else: for every other role the header is ignored.
+    // A request that names its own country (head office asking each country
+    // in turn) keeps it.
     const market = getState().market?.code;
-    if (market && getState().auth.user?.role === "Super Admin") {
+    if (market && getState().auth.user?.role === "Super Admin" && !headers.has("x-country")) {
       headers.set("x-country", market);
     }
     return headers;
