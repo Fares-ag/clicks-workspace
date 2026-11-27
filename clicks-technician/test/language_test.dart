@@ -158,6 +158,22 @@ void main() {
     });
   });
 
+  group('money', () {
+    test('English: the code, then the amount', () {
+      debugSetAppLanguage('en');
+      expect(money('150'), 'QAR 150');
+      expect(money('150', short: true), 'QR 150');
+      expect(money('75.50', currency: 'EGP'), 'EGP 75.50');
+    });
+
+    test('Arabic: the amount in Arabic digits, then the currency in Arabic', () {
+      debugSetAppLanguage('ar');
+      expect(money('150'), '١٥٠ ر.ق');
+      expect(money('150', short: true), '١٥٠ ر.ق');
+      expect(money('75.50', currency: 'EGP'), '٧٥.٥٠ ج.م');
+    });
+  });
+
   group('digits', () {
     test('Arabic text uses Arabic digits', () {
       debugSetAppLanguage('ar');

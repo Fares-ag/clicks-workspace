@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../config/tech_market.dart';
 import 'app_lang.dart';
 import 'ar/ar_activity.dart';
 import 'ar/ar_auth.dart';
@@ -54,3 +55,34 @@ final Map<String, String> arabicStrings = {
 /// English sentences that were asked for in Arabic and had none (debug
 /// builds and the screen-picture tool).
 final Set<String> missingArabic = <String>{};
+
+/// The currency as written in Arabic text. Known ones have their usual
+/// short form; any other is written as its code.
+String arabicCurrency(String currency) {
+  switch (currency) {
+    case 'QAR':
+      return 'ر.ق';
+    case 'EGP':
+      return 'ج.م';
+    case 'AED':
+      return 'د.إ';
+    case 'SAR':
+      return 'ر.س';
+    default:
+      return currency;
+  }
+}
+
+/// An amount with its currency, in the app's language: "QAR 150" in
+/// English, "١٥٠ ر.ق" in Arabic. [amount] is the number already formatted
+/// ("150", "150.00", "2,950.00"). [short] gives the form some English
+/// screens have always used for Qatar ("QR 150"); Arabic has one form.
+///
+/// Every amount on screen goes through this, so no screen writes a currency
+/// code beside a number by itself.
+String money(String amount, {bool short = false, String? currency}) {
+  final code = currency ?? TechMarket.currency;
+  if (appIsArabic) return '${localDigits(amount)} ${arabicCurrency(code)}';
+  final label = short && currency == null ? TechMarket.currencyShort : code;
+  return '$label $amount';
+}
