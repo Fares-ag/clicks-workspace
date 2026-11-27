@@ -112,7 +112,7 @@ class AppConfig {
   static bool get isSentryEnabled => sentryDsn.isNotEmpty;
 
   /// Keep aligned with pubspec `version`.
-  static const String appVersion = '1.2.4+17';
+  static const String appVersion = '1.2.5+18';
 
   static String get sentryRelease => 'clicks_technician@$appVersion';
 }

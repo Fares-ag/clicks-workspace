@@ -163,7 +163,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         Text(t('Sanad Technician'), style: _text(12, SanadColors.muted)),
         SizedBox(height: 10.h),
         const Divider(height: 1, color: SanadColors.line),
-        SanadKeyValue(t('Job Id'), ltrText(JobDisplay.ocId(fakeJob))),
+        SanadKeyValue(t('Job Id'), ltrCode(JobDisplay.ocId(fakeJob))),
         SanadKeyValue(
           t('Amount'),
           _formatAmount(receipt['total_amount']),

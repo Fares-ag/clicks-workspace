@@ -4,7 +4,12 @@
 import 'dart:ui' as ui;
 
 import 'package:clicks_technician/app_root.dart';
+import 'package:clicks_technician/core/helper/app_context.dart';
+import 'package:clicks_technician/core/helper/cache_helper.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
+import 'package:clicks_technician/features/settings/ui/view/language_screen.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +32,6 @@ Future<BuildContext> _start(WidgetTester tester) async {
             // As AppRoot does on every build.
             Intl.defaultLocale = context.locale.languageCode;
             return MaterialApp(
-              key: ValueKey('app-${context.locale.languageCode}'),
               localizationsDelegates: context.localizationDelegates,
               supportedLocales: context.supportedLocales,
               locale: context.locale,
@@ -121,6 +125,105 @@ void main() {
     expect(prefs.getString('locale'), 'ar');
   });
 
+  testWidgets('choosing Arabic on the Language page rewrites the screens '
+      'under it and goes back to them', (tester) async {
+    _phoneIn(tester, const Locale('en', 'QA'));
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // As the app is built: one navigator with the app's own key, and a
+    // screen under the Language page that nothing else would redraw.
+    var settingsBuilt = 0;
+    await tester.runAsync(() async {
+      await EasyLocalization.ensureInitialized();
+      await tester.pumpWidget(
+        EasyLocalization(
+          key: UniqueKey(),
+          supportedLocales: appLocales,
+          path: 'assets/translations',
+          fallbackLocale: appLocales.first,
+          child: Builder(
+            builder: (context) {
+              Intl.defaultLocale = context.locale.languageCode;
+              return ScreenUtilInit(
+                designSize: const Size(375, 812),
+                builder: (_, __) => MaterialApp(
+                  navigatorKey: AppContext.navigatorKey,
+                  localizationsDelegates: context.localizationDelegates,
+                  supportedLocales: context.supportedLocales,
+                  locale: context.locale,
+                  home: _SettingsStandIn(onBuild: () => settingsBuilt++),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.text('Settings'), findsOneWidget);
+
+    AppContext.navigatorKey.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const LanguageScreen()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LanguageScreen), findsOneWidget);
+    final builtBefore = settingsBuilt;
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('language-ar')));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(appIsArabic, isTrue);
+    // Back on the screen underneath, which was drawn again, in Arabic.
+    expect(find.byType(LanguageScreen), findsNothing);
+    expect(settingsBuilt, greaterThan(builtBefore));
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text(t('Settings')), findsOneWidget);
+    expect(t('Settings'), isNot('Settings'));
+    final page = tester.element(find.byType(_SettingsStandIn));
+    expect(Directionality.of(page), ui.TextDirection.rtl);
+  });
+
+  test('signing out keeps the chosen language', () async {
+    SharedPreferences.setMockInitialValues({'locale': 'ar', 'other': 'x'});
+    FlutterSecureStorage.setMockInitialValues({});
+    await CacheHelper.init();
+
+    await CacheHelper.clear();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('locale'), 'ar');
+    expect(prefs.getString('other'), isNull);
+  });
+
+  group('codes and stored numbers', () {
+    test('what is stored has Western digits whatever keyboard typed it', () {
+      expect(storedDigits('٤٨٢١'), '4821');
+      expect(storedDigits('۲۰۲۲'), '2022');
+      expect(storedDigits('CLK-٢٦-0147'), 'CLK-26-0147');
+      expect(storedDigits('Villa 12'), 'Villa 12');
+    });
+
+    test('a Job ID is shown with its own digits in Arabic too', () {
+      debugSetAppLanguage('ar');
+      expect(ltrCode('4821'), contains('4821'));
+      expect(ltrCode('26-0147'), contains('26-0147'));
+      // A number that is not a code is still written in Arabic digits.
+      expect(ltrText('4821'), isNot(contains('4821')));
+      debugSetAppLanguage('en');
+      expect(ltrCode('4821'), '4821');
+    });
+  });
+
   group('the words', () {
     test('in English a sentence comes back as written, values filled in', () {
       debugSetAppLanguage('en');
@@ -204,4 +307,19 @@ void main() {
       expect(localDigits('12 min'), '12 min');
     });
   });
+}
+
+/// A screen that is open under the Language page. Its constructor is
+/// const and nothing it depends on changes, so only a deliberate redraw
+/// writes it again.
+class _SettingsStandIn extends StatelessWidget {
+  const _SettingsStandIn({required this.onBuild});
+
+  final VoidCallback onBuild;
+
+  @override
+  Widget build(BuildContext context) {
+    onBuild();
+    return Scaffold(body: Center(child: Text(t('Settings'))));
+  }
 }

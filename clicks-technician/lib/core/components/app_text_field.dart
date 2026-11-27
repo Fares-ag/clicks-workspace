@@ -52,6 +52,10 @@ class AppTextFormField extends StatefulWidget {
   /// Optional label text displayed above the field
   final String? nameText;
 
+  /// What an empty box is asked for by, when the field has no name above
+  /// it and its hint is only an example ("11111111").
+  final String? validationName;
+
   /// Style for label text
   final TextStyle? nameTextStyle;
 
@@ -124,6 +128,7 @@ class AppTextFormField extends StatefulWidget {
     this.prefixIcon,
     this.hintStyle,
     this.nameText,
+    this.validationName,
     this.nameTextStyle,
     this.inputFormatters,
     required this.hintText,
@@ -253,7 +258,9 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                       // The field's own name is already in the app's
                       // language: the screen that owns it translated it.
                       return t('Please enter {field}', {
-                        'field': widget.nameText ?? widget.hintText,
+                        'field': widget.validationName ??
+                            widget.nameText ??
+                            widget.hintText,
                       });
                     } else if (!ValidationHelper.validate(
                       value.trim(),
@@ -265,7 +272,9 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                       }
                       // return " ${LocaleKeys.pleaseEnter.tr()} ${nameText?.tr() ?? hintText.tr()} ${LocaleKeys.Valid.tr()}";
                       return t('Please enter a valid {field}', {
-                        'field': widget.nameText ?? widget.hintText,
+                        'field': widget.validationName ??
+                            widget.nameText ??
+                            widget.hintText,
                       });
 
                     }

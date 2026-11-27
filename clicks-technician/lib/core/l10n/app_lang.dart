@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
 /// The language the app is showing, readable outside a widget tree.
@@ -8,6 +9,20 @@ import 'package:intl/intl.dart';
 /// on a first launch).
 bool get appIsArabic =>
     (Intl.defaultLocale ?? '').toLowerCase().startsWith('ar');
+
+/// Writes every screen that is open again, in the language the app is in
+/// now. A screen reads its words when it is drawn, and the screens under the
+/// Language page were drawn in the old language; nothing else would redraw
+/// them (Home, the tab bar, an open job). State, the live connection and
+/// the job in hand are untouched: only the drawing is done again.
+void redrawEveryScreen() {
+  void visit(Element element) {
+    element.markNeedsBuild();
+    element.visitChildren(visit);
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(visit);
+}
 
 /// Tests only: put the app in a language without building it.
 void debugSetAppLanguage(String? code) => Intl.defaultLocale = code;
@@ -66,6 +81,31 @@ String localDigits(String text, {bool? arabic}) {
 String ltrText(String text) {
   if (text.isEmpty || !appIsArabic) return text;
   return '$_lri${localDigits(text)}$_pdi';
+}
+
+/// As [ltrText], for a CODE: a Job ID is what finance searches by, so it
+/// is shown with the digits it is stored with, never rewritten as Arabic
+/// digits. "4821" stays "4821" in the Arabic app.
+String ltrCode(String text) {
+  if (text.isEmpty || !appIsArabic) return text;
+  return '$_lri$text$_pdi';
+}
+
+/// What was typed, with Arabic or Persian digits as Western ones. For
+/// anything that is stored and searched (a Job ID, a plate, a year): a
+/// technician on an Arabic keyboard types ٤٨٢١ and the office looks for 4821.
+String storedDigits(String typed) {
+  final out = StringBuffer();
+  for (final unit in typed.runes) {
+    if (unit >= 0x0660 && unit <= 0x0669) {
+      out.writeCharCode(0x30 + unit - 0x0660);
+    } else if (unit >= 0x06F0 && unit <= 0x06F9) {
+      out.writeCharCode(0x30 + unit - 0x06F0);
+    } else {
+      out.writeCharCode(unit);
+    }
+  }
+  return out.toString();
 }
 
 /// True when a piece of content is written in Arabic: more Arabic letters

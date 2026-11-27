@@ -46,16 +46,20 @@ class JobEta {
     final place = address.trim();
     if (pin == null && place.isEmpty) return null;
 
+    final origin = '$techLat,$techLng';
+    final destination = pin != null ? '${pin.lat},${pin.lng}' : place;
+
+    // Reused only for the same destination: the first news of a job carries
+    // its address alone, and the answer for the address must not stand in
+    // for the pin once the pin is known.
     final last = _answers[jobId];
     if (last != null &&
+        last.destination == destination &&
         DateTime.now().difference(last.at) < _keep &&
         Geolocator.distanceBetween(techLat, techLng, last.lat, last.lng) <
             _movedMeters) {
       return last.minutes;
     }
-
-    final origin = '$techLat,$techLng';
-    final destination = pin != null ? '${pin.lat},${pin.lng}' : place;
     int? minutes;
     try {
       final seconds = await (debugSeconds ?? _drivingSeconds)(origin, destination);
@@ -70,7 +74,8 @@ class JobEta {
     }
     if (minutes == null) return null;
     if (minutes < 1) minutes = 1;
-    _answers[jobId] = _Answer(minutes, techLat, techLng, DateTime.now());
+    _answers[jobId] =
+        _Answer(minutes, techLat, techLng, DateTime.now(), destination);
     return minutes;
   }
 
@@ -111,7 +116,8 @@ class JobEta {
 }
 
 class _Answer {
-  const _Answer(this.minutes, this.lat, this.lng, this.at);
+  const _Answer(this.minutes, this.lat, this.lng, this.at, this.destination);
+  final String destination;
   final int minutes;
   final double lat;
   final double lng;

@@ -23,6 +23,24 @@ Widget testApp({Widget? home, Map<String, WidgetBuilder> routes = const {}}) {
   );
 }
 
+/// Plugins with no phone behind them answer "nothing" instead of failing.
+/// A refresh of the session stops the alarm and re-registers for pushes, and
+/// without this those calls fail outside anything the app can catch.
+void mockPhonePlugins() {
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  for (final name in const [
+    'flutter_ringtone_player',
+    'dexterous.com/flutter/local_notifications',
+    'plugins.flutter.io/firebase_messaging',
+    'plugins.flutter.io/url_launcher',
+    'clicks_technician/urgent_alarm',
+    'sanad_alarm_volume',
+  ]) {
+    messenger.setMockMethodCallHandler(MethodChannel(name), (_) async => null);
+  }
+}
+
 /// Loads the app's own font. Tests otherwise draw text in a font whose
 /// letters are all one wide square, and a line that fits on a phone overflows.
 /// Call from setUpAll.

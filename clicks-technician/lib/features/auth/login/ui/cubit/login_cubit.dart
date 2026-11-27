@@ -38,7 +38,11 @@ class LoginCubit extends Cubit<LoginState> {
       if (response.statusCode == 200) {
         final data = response.data as Map;
         final token = data['token']?.toString();
-        // The market this technician works in (currency, map centre).
+        // The market this technician works in (currency, map centre). From
+        // Qatar's values each time: on a shared phone the technician before
+        // must not leave their country's currency behind when the answer
+        // names no market.
+        TechMarket.reset();
         await TechMarket.apply(data['market']);
         final technician = (data['technician'] as Map?) ?? {};
 

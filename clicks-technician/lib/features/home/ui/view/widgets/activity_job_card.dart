@@ -76,7 +76,7 @@ class ActivityJobCard extends StatelessWidget {
           ),
           SizedBox(height: 8.h),
           Text(
-            t('Job Id: {id}', {'id': ltrText(JobDisplay.ocId(job))}),
+            t('Job Id: {id}', {'id': ltrCode(JobDisplay.ocId(job))}),
             style: TextStyle(
               fontFamily: 'Poppins',
               color: SanadColors.ink,
@@ -150,7 +150,7 @@ class ActivityJobCard extends StatelessWidget {
       final phase = job['garage'] is Map ? job['garage']['phase']?.toString() : null;
       return phase == 'at_garage'
           ? t('At garage')
-          : t('On hold — contact dispatch');
+          : t('On hold — open it to resume');
     }
     if (status == 'completed' &&
         (job['payment_status']?.toString() ?? '') != 'paid') {

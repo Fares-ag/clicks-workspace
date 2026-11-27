@@ -52,7 +52,7 @@ const Map<String, String> arCore = {
 
   // Job types (`jobTypeLabel`).
   'Towing': 'سحب المركبة',
-  'Jump Start': 'تشغيل البطارية',
+  'Jump Start': 'اشتراك بطارية',
   'Flat Tire': 'إطار مثقوب',
   'Tire Change': 'تغيير الإطار',
   'Lock Out': 'فتح قفل السيارة',
@@ -93,9 +93,9 @@ const Map<String, String> arCore = {
 
   // What is held back until the job has come far enough (`JobReveal`).
   'The location shows when you start en route.':
-      'يظهر الموقع عندما تبدأ الطريق.',
+      'يظهر الموقع بعد الضغط على «بدء التوجّه».',
   'The map shows when you start en route.':
-      'تظهر الخريطة عندما تبدأ الطريق.',
+      'تظهر الخريطة بعد الضغط على «بدء التوجّه».',
   'The price shows when you arrive.': 'يظهر السعر عند وصولك.',
   'Location not provided': 'الموقع غير محدد',
 
@@ -109,17 +109,17 @@ const Map<String, String> arCore = {
       'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مرة أخرى.',
   'Something went wrong. Try again.': 'حدث خطأ. حاول مرة أخرى.',
   'Wrong or expired code. Check it, or tap Send again.':
-      'الرمز خاطئ أو منتهي. تحقق منه، أو اضغط «إرسال مرة أخرى».',
+      'الرمز خاطئ أو منتهي. تحقق منه، أو اضغط «أرسل مرة أخرى».',
 
   // Problems with a job action (`ActionErrors`).
-  'Could not complete the job: {details}': 'تعذّر إكمال المهمة: {details}',
+  'Could not complete the job: {details}': 'تعذّر إنهاء المهمة: {details}',
   'Could not complete the job. Try again, or contact dispatch if this keeps happening.':
-      'تعذّر إكمال المهمة. حاول مرة أخرى، أو تواصل مع غرفة العمليات إذا تكرر ذلك.',
+      'تعذّر إنهاء المهمة. حاول مرة أخرى، أو تواصل مع غرفة العمليات إذا تكرر ذلك.',
   'This job is still "{status}". Go back to the job screen and tap Start Job before completing.':
-      'هذه المهمة ما زالت «{status}». ارجع إلى شاشة المهمة واضغط «بدء المهمة» قبل الإكمال.',
-  'Collect payment before completing the job.': 'حصّل المبلغ قبل إكمال المهمة.',
+      'هذه المهمة ما زالت «{status}». ارجع إلى شاشة المهمة واضغط «بدء العمل» قبل الإنهاء.',
+  'Collect payment before completing the job.': 'حصّل المبلغ قبل إنهاء المهمة.',
   'Customer signature is required. Tap "Collect customer signature" and save it before completing.':
-      'توقيع العميل مطلوب. اضغط «أخذ توقيع العميل» واحفظه قبل الإكمال.',
+      'توقيع العميل مطلوب. اضغط «أخذ توقيع العميل» واحفظه قبل الإنهاء.',
   'Enter a reason for putting this job on hold.': 'اكتب سبب تعليق هذه المهمة.',
   'A hold request is already pending for this job.':
       'يوجد طلب تعليق قيد الانتظار لهذه المهمة.',
@@ -148,10 +148,10 @@ const Map<String, String> arCore = {
   'Job not found. Go back and reopen it from Activity.':
       'المهمة غير موجودة. ارجع وافتحها من «النشاط».',
   'Job status is unknown. Go back and tap Start Job first.':
-      'حالة المهمة غير معروفة. ارجع واضغط «بدء المهمة» أولاً.',
+      'حالة المهمة غير معروفة. ارجع واضغط «بدء العمل» أولاً.',
   'Job must be In progress before completing (currently {status}). Go back and tap Start Job.':
-      'يجب أن تكون المهمة «قيد التنفيذ» قبل الإكمال (حالتها الآن: {status}). ارجع واضغط «بدء المهمة».',
-  'Set the job price before completing.': 'حدّد سعر المهمة قبل الإكمال.',
+      'يجب أن تكون المهمة «قيد التنفيذ» قبل الإنهاء (حالتها الآن: {status}). ارجع واضغط «بدء العمل».',
+  'Set the job price before completing.': 'حدّد سعر المهمة قبل الإنهاء.',
   'Customer signature is required. Tap "Collect customer signature" first.':
       'توقيع العميل مطلوب. اضغط «أخذ توقيع العميل» أولاً.',
 
@@ -166,6 +166,7 @@ const Map<String, String> arCore = {
 
   // Text boxes (`AppTextFormField`, `ValidationHelper`, `PasswordValidator`).
   'Please enter {field}': 'أدخل {field}',
+  'your mobile number': 'رقم جوالك',
   'Please enter a valid {field}': 'أدخل {field} بشكل صحيح',
   'Please enter Password': 'أدخل كلمة المرور',
   'Password must contain at least 8 characters,\n one uppercase letter, one lowercase letter,\n one number, and one special character':

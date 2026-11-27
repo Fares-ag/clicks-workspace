@@ -60,7 +60,8 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
       (_job?['payment_status'] ?? widget.job['payment_status'] ?? '').toString();
 
   bool get _canContinue =>
-      ['accepted', 'en_route', 'arrived', 'in_progress'].contains(_status) ||
+      ['accepted', 'en_route', 'arrived', 'in_progress', 'on_hold']
+          .contains(_status) ||
       (_status == 'completed' && _paymentStatus != 'paid');
 
   /// Assigned jobs need Accept first (multi-job: dispatch may assign a second
@@ -129,10 +130,11 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
   String _fmtDate(dynamic raw) => jobDateTimeLabel(raw);
 
   String _fmtMoney(dynamic raw) {
-    if (raw is num) return money(raw.toStringAsFixed(0), short: true);
-    final n = double.tryParse(raw?.toString() ?? '');
-    if (n != null) return money(n.toStringAsFixed(0), short: true);
-    return money('—', short: true);
+    final n = raw is num ? raw : double.tryParse(raw?.toString() ?? '');
+    if (n == null) return money('—', short: true);
+    // Whole amounts stay short; 150.50 is not shown as 151.
+    final whole = n == n.roundToDouble();
+    return money(n.toStringAsFixed(whole ? 0 : 2), short: true);
   }
 
   String _repairName(Map<String, dynamic> r) {
@@ -260,10 +262,12 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               icon: Icons.build_outlined,
                               title: t('Job Description:'),
                               child: _ContentText(
-                                (job['task_description'] ??
-                                        job['issue'] ??
-                                        '—')
-                                    .toString(),
+                                JobDisplay.shown(
+                                  (job['task_description'] ??
+                                          job['issue'] ??
+                                          '—')
+                                      .toString(),
+                                ),
                                 style: _text(14, SanadColors.ink, height: 1.4),
                               ),
                             ),
@@ -273,6 +277,9 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               repairName: _repairName,
                               formatMoney: _fmtMoney,
                               onViewReceipt: _openReceiptImage,
+                              showPrices: widget.cubit != null
+                                  ? widget.cubit!.priceVisibleFor(job)
+                                  : JobReveal.priceVisible(job),
                             ),
                             SizedBox(height: 12.h),
                             if (widget.cubit != null
@@ -373,7 +380,7 @@ class _JobStatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            t('Job Id: {id}', {'id': ltrText(JobDisplay.ocId(job))}),
+            t('Job Id: {id}', {'id': ltrCode(JobDisplay.ocId(job))}),
             style: _text(17, SanadColors.ink, weight: FontWeight.w700),
           ),
           SizedBox(height: 3.h),
@@ -497,8 +504,11 @@ class _RepairsCard extends StatelessWidget {
     required this.repairName,
     required this.formatMoney,
     required this.onViewReceipt,
+    required this.showPrices,
   });
 
+  /// False until the technician has arrived: names only, no amounts.
+  final bool showPrices;
   final List<Map<String, dynamic>> repairs;
   final String Function(Map<String, dynamic>) repairName;
   final String Function(dynamic) formatMoney;
@@ -524,11 +534,12 @@ class _RepairsCard extends StatelessWidget {
                             weight: FontWeight.w600),
                       ),
                     ),
-                    Text(
-                      t('Price'),
-                      style: _text(12, SanadColors.muted,
-                          weight: FontWeight.w600),
-                    ),
+                    if (showPrices)
+                      Text(
+                        t('Price'),
+                        style: _text(12, SanadColors.muted,
+                            weight: FontWeight.w600),
+                      ),
                   ],
                 ),
                 SizedBox(height: 6.h),
@@ -546,11 +557,12 @@ class _RepairsCard extends StatelessWidget {
                             style: _text(14, SanadColors.ink),
                           ),
                         ),
-                        Text(
-                          formatMoney(line),
-                          style: _text(14, SanadColors.green,
-                              weight: FontWeight.w600),
-                        ),
+                        if (showPrices)
+                          Text(
+                            formatMoney(line),
+                            style: _text(14, SanadColors.green,
+                                weight: FontWeight.w600),
+                          ),
                       ],
                     ),
                   );

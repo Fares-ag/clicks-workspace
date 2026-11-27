@@ -35,9 +35,17 @@ class LanguageScreen extends StatelessWidget {
               child: InkWell(
                 key: ValueKey('language-${language.code}'),
                 borderRadius: BorderRadius.circular(SanadRadius.card.r),
-                onTap: language.code == current
+                onTap: language.code == current || holder == null
                     ? null
-                    : () => holder?.setLocale(Locale(language.code)),
+                    : () async {
+                        final navigator = Navigator.of(context);
+                        await holder.setLocale(Locale(language.code));
+                        // What `t()`, dates and digits read.
+                        Intl.defaultLocale = language.code;
+                        redrawEveryScreen();
+                        // Back to Settings, now in the chosen language.
+                        if (navigator.mounted) await navigator.maybePop();
+                      },
                 child: Padding(
                   padding:
                       EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
@@ -64,17 +72,6 @@ class LanguageScreen extends StatelessWidget {
             ),
             SizedBox(height: 8.h),
           ],
-          Padding(
-            padding: EdgeInsets.fromLTRB(2.w, 4.h, 2.w, 0),
-            child: Text(
-              t('Changing the language takes you back to Home.'),
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 12.sp,
-                color: SanadColors.muted,
-              ),
-            ),
-          ),
         ],
       ),
     );

@@ -298,10 +298,13 @@ class _SettingsTabState extends State<SettingsTab> {
                       _SettingsRow(
                         icon: Icons.language,
                         label: t('Language'),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => const LanguageScreen()),
-                        ),
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) => const LanguageScreen()),
+                          );
+                          if (mounted) _load();
+                        },
                       ),
                     ],
                   ),

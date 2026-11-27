@@ -75,11 +75,11 @@ const Map<String, String> arJob = {
   'Vehicle': 'المركبة',
   '+1 more job waiting · View all': 'مهمة أخرى بالانتظار · عرض الكل',
   '+{count} more jobs waiting · View all':
-      '{count} مهام أخرى بالانتظار · عرض الكل',
+      'مهام أخرى بالانتظار: {count} · عرض الكل',
   '1 job waiting for accept': 'مهمة واحدة بانتظار قبولك',
-  '{count} jobs waiting for accept': '{count} مهام بانتظار قبولك',
+  '{count} jobs waiting for accept': 'مهام بانتظار قبولك: {count}',
   'New job waiting for you': 'مهمة جديدة بانتظارك',
-  '{count} new jobs waiting for you': '{count} مهام جديدة بانتظارك',
+  '{count} new jobs waiting for you': 'مهام جديدة بانتظارك: {count}',
   'View': 'عرض',
   'Jobs waiting for accept': 'مهام بانتظار القبول',
   'No jobs waiting for accept': 'لا توجد مهام بانتظار القبول',
@@ -92,7 +92,7 @@ const Map<String, String> arJob = {
   // The way back to a job, on Home.
   'Job in progress': 'مهمة قيد التنفيذ',
   '1 more job under Activity': 'مهمة أخرى في «النشاط»',
-  '{count} more jobs under Activity': '{count} مهام أخرى في «النشاط»',
+  '{count} more jobs under Activity': 'مهام أخرى في «النشاط»: {count}',
 
   // A job that left the technician's list.
   'The office gave this job to another technician.':
@@ -113,7 +113,7 @@ const Map<String, String> arJob = {
   'Start En Route': 'بدء التوجّه',
   "I've Arrived": 'وصلت',
   'Start Job': 'بدء العمل',
-  'Collect Payment': 'تحصيل الدفع',
+  'Collect Payment': 'تحصيل المبلغ',
   'Complete Job': 'إنهاء المهمة',
   'Resume Job': 'استئناف المهمة',
   'Job resumed': 'استؤنفت المهمة',
@@ -129,7 +129,7 @@ const Map<String, String> arJob = {
       'اقترب حتى {max} م للبدء (تبعد الآن {away} م)',
   'The office closed this job. Record the payment to finish it.':
       'أغلق المكتب هذه المهمة. سجّل الدفع لإنهائها.',
-  'Collect payment before completing the job': 'حصّل الدفع قبل إنهاء المهمة',
+  'Collect payment before completing the job': 'حصّل المبلغ قبل إنهاء المهمة',
   'Swipe up for job details': 'اسحب للأعلى لتفاصيل المهمة',
   'Job details': 'تفاصيل المهمة',
 
@@ -150,7 +150,7 @@ const Map<String, String> arJob = {
   'Roadside assistance': 'مساعدة على الطريق',
   'Vehicle details': 'بيانات المركبة',
   'Vehicle details unavailable': 'بيانات المركبة غير متوفرة',
-  'Select make and model': 'اختر الشركة المصنّعة والطراز',
+  'Select make and model': 'اختر الشركة المصنّعة والموديل',
   'Year': 'سنة الصنع',
   'Plate': 'رقم اللوحة',
   'VIN': 'رقم الهيكل',

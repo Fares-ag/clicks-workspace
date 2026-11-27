@@ -98,10 +98,14 @@ class _AddJobScreenState extends State<AddJobScreen> {
           t('Allow location in Settings to use GPS'),
         );
         await Geolocator.openAppSettings();
-      } else {
+      } else if (message.contains('denied')) {
         AppSnackBars.errorSnackBar(
-          message.isNotEmpty ? message : t('Could not get current location'),
+          t('Allow location in Settings to use GPS'),
         );
+      } else {
+        // Whatever else went wrong is not the technician's to read in
+        // English: say what they can act on.
+        AppSnackBars.errorSnackBar(t('Could not get current location'));
       }
     } finally {
       if (mounted) setState(() => _fetchingLocation = false);
@@ -143,9 +147,12 @@ class _AddJobScreenState extends State<AddJobScreen> {
       'countryCode': '+974',
       'vehicleMake': make,
       'vehicleModel': model,
-      if (_year.text.trim().isNotEmpty) 'vehicleYear': int.tryParse(_year.text),
-      'licensePlate': _plate.text.trim(),
-      'vinNumber': _vin.text.trim(),
+      // Stored with Western digits whatever keyboard they were typed on;
+      // a year in Arabic digits used to be dropped without a word.
+      if (int.tryParse(storedDigits(_year.text).trim()) != null)
+        'vehicleYear': int.parse(storedDigits(_year.text).trim()),
+      'licensePlate': storedDigits(_plate.text).trim(),
+      'vinNumber': storedDigits(_vin.text).trim(),
       'issue': _issue.text.trim(),
       'location': _location.text.trim(),
       // In UTC, marked as such. Phone time with no zone was read by the
@@ -320,7 +327,7 @@ class _AddJobScreenState extends State<AddJobScreen> {
                 .map(
                   (type) => DropdownMenuItem(
                     value: type.value,
-                    child: Text(type.label),
+                    child: Text(jobTypeLabel(type.value)),
                   ),
                 )
                 .toList(),

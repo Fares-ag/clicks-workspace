@@ -99,6 +99,9 @@ class LoginScreen extends StatelessWidget {
               inputTextStyle: AuthText.field,
               contentPadding: AuthText.fieldPadding,
               hintText: "11111111",
+              // The hint is an example, not the field's name: an empty box
+              // was answered with "Please enter 11111111".
+              validationName: t('your mobile number'),
               type: AppTextFieldType.phone,
               backgroundColor: Colors.white,
             ),

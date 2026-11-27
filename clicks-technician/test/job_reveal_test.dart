@@ -5,6 +5,9 @@
 //    app shows only how long the drive is (the ETA);
 //  - a job on hold is taken off hold by the technician, and is in progress
 //    again.
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/job_eta.dart';
@@ -14,6 +17,7 @@ import 'package:clicks_technician/features/home/ui/view/active_job_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_modal.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,6 +46,24 @@ Map<String, dynamic> _job(String status, {Map<String, dynamic> extra = const {}}
       'payment_status': 'unpaid',
       ...extra,
     };
+
+/// A server that does not answer until [gate] is completed: a slow line.
+class _HeldApi extends FakeApi {
+  _HeldApi(super.answer);
+
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    await gate.future;
+    return answer(options);
+  }
+}
 
 HomeCubit _cubit(Map<String, dynamic> job) {
   final c = HomeCubit.detached();
@@ -93,6 +115,7 @@ void main() {
 
   setUp(() async {
     await startFakeApi(FakeApi((_) => json(200, {})), token: 't');
+    mockPhonePlugins();
     JobEta.resetForTests();
     // Twelve minutes of driving, as the directions service would say.
     JobEta.debugSeconds = (_, __) async => 700;
@@ -355,6 +378,106 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await cubit.close();
       await tester.pump(const Duration(seconds: 30));
+    });
+  });
+
+  group('nothing shows before the server has agreed', () {
+    testWidgets('Start En Route on a slow line: no map and no place while '
+        'the request is out', (tester) async {
+      final api = _HeldApi((_) => json(200, {'job_status': 'en_route'}));
+      await startFakeApi(api, token: 't');
+      final cubit = _cubit(_job('accepted'));
+      await _openJob(tester, cubit);
+
+      await tester.tap(find.text('Start En Route'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(api.to('/api/jobs/job-1/status'), hasLength(1));
+      expect(cubit.jobStatus, 'accepted');
+      expect(find.byType(LiveJobMap), findsNothing);
+      expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
+      expect(_anyPlace, findsNothing);
+
+      api.gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(cubit.jobStatus, 'en_route');
+      expect(find.byType(LiveJobMap), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await cubit.close();
+      await tester.pump(const Duration(seconds: 30));
+    });
+
+    testWidgets('I\'ve Arrived on a slow line: no price while the request is '
+        'out', (tester) async {
+      final api = _HeldApi((_) => json(200, {'job_status': 'arrived'}));
+      await startFakeApi(api, token: 't');
+      final cubit = _cubit(_job('en_route'));
+      await _openJob(tester, cubit);
+
+      await tester.tap(find.text("I've Arrived"));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(cubit.jobStatus, 'en_route');
+      expect(find.byType(JobPriceField), findsNothing);
+      expect(_anyPrice, findsNothing);
+
+      api.gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(cubit.jobStatus, 'arrived');
+      expect(find.byType(JobPriceField), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await cubit.close();
+      await tester.pump(const Duration(seconds: 30));
+    });
+  });
+
+  group('a job the technician added themselves', () {
+    test('stays their own after a refresh that does not say who made it',
+        () async {
+      // What the server's list of active jobs carries: no creator.
+      final listed = _job('accepted')..['_id'] = 'job-9';
+      final api = FakeApi((request) {
+        if (request.path.endsWith('/session')) {
+          return json(200, {
+            'technician': {'status': 'On Job'},
+            'active_jobs': [listed],
+            'active_job': listed,
+          });
+        }
+        if (request.method == 'POST') {
+          return json(201, {
+            'job': {...listed, 'created_by_technician': 'tech-1'},
+          });
+        }
+        return json(200, {});
+      });
+      await startFakeApi(api, token: 't');
+      final cubit = HomeCubit.detached()..isOnline = true;
+
+      expect(await cubit.createJobCard({'clientName': 'Khalid Hassan'}), isTrue);
+
+      expect(cubit.jobId, 'job-9');
+      expect(cubit.activeJob!.containsKey('created_by_technician'), isFalse);
+      expect(cubit.isOwnCreatedJob, isTrue);
+      expect(cubit.locationVisibleFor(), isTrue);
+      expect(cubit.priceVisibleFor(), isTrue);
+
+      // And after the app is closed and opened again.
+      final later = HomeCubit.detached()
+        ..activeJob = Map<String, dynamic>.from(listed);
+      expect(later.isOwnCreatedJob, isTrue);
+      // An office job on the same phone is still an office job.
+      expect(later.isOwnCreated(_job('accepted')), isFalse);
+      await cubit.close();
+      await later.close();
     });
   });
 

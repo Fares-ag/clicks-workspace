@@ -220,7 +220,11 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final sizes = _sizesFor(context, status);
     // The en-route middle stop, lifted the same way.
     final enRouteMid = (sizes.initial + 0.06).clamp(sizes.initial, sizes.max);
-    final bottomPad = (media.size.height * sizes.initial).clamp(140.0, 280.0);
+    // What the sheet covers when it opens. The map keeps its pins and its
+    // two round buttons above that: capped at 280 they sat behind the
+    // sheet on a tall phone.
+    final bottomPad = (media.size.height * sizes.initial)
+        .clamp(140.0, media.size.height * 0.6);
     final compactEnRoute = status == 'en_route';
     // The place shows from Start En Route on, the price from arrival on.
     final showLocation = cubit.locationVisibleFor();
@@ -735,10 +739,10 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
     final ok = await widget.cubit.updateJobDetails({
       'vehicleMake': make,
       'vehicleModel': model,
-      if (_yearCtrl.text.trim().isNotEmpty)
-        'vehicleYear': int.tryParse(_yearCtrl.text.trim()),
-      'licensePlate': _plateCtrl.text.trim(),
-      'vinNumber': _vinCtrl.text.trim(),
+      if (int.tryParse(storedDigits(_yearCtrl.text).trim()) != null)
+        'vehicleYear': int.parse(storedDigits(_yearCtrl.text).trim()),
+      'licensePlate': storedDigits(_plateCtrl.text).trim(),
+      'vinNumber': storedDigits(_vinCtrl.text).trim(),
     });
     if (!mounted) return;
     if (!ok) {
@@ -924,7 +928,7 @@ class _LocationBlock extends StatelessWidget {
             style: _sheetText(14, FontWeight.w700, SanadColors.red)),
       ),
       child: Text(
-        JobDisplay.place(cubit.jobLocation),
+        JobDisplay.place(cubit.jobAddress),
         style: _sheetText(14, FontWeight.w700, SanadColors.ink),
       ),
     );

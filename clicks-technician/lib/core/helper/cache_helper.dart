@@ -126,9 +126,19 @@ class CacheHelper {
     return _instance!.remove(key);
   }
 
+  /// The language chosen in Settings (written by the language package).
+  static const String _languageKey = 'locale';
+
   /// Clear all prefs and delete auth tokens from secure storage.
+  ///
+  /// The chosen language is the phone owner's, not the account's: it is
+  /// kept, or the next start after a sign-out fell back to the phone's
+  /// language.
   static Future<bool> clear() async {
     await _clearSecureTokens();
-    return _instance!.clear();
+    final language = _instance!.getString(_languageKey);
+    final cleared = await _instance!.clear();
+    if (language != null) await _instance!.setString(_languageKey, language);
+    return cleared;
   }
 }

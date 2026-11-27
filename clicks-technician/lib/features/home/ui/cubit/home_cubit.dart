@@ -696,14 +696,22 @@ class HomeCubit extends Cubit<HomeState> {
         }
       }
     }
+    // Only a location that IS a pair of coordinates, and a possible one:
+    // "Villa 12, 45 St" is an address, not latitude 12 longitude 45.
     final label = (j['location'] ?? '').toString().trim();
     final m = RegExp(
-      r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)',
+      r'^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$',
     ).firstMatch(label);
     if (m != null) {
       final lat = double.tryParse(m.group(1)!);
       final lng = double.tryParse(m.group(2)!);
-      if (lat != null && lng != null) return (lat: lat, lng: lng);
+      if (lat != null &&
+          lng != null &&
+          lat.abs() <= 90 &&
+          lng.abs() <= 180 &&
+          !(lat == 0 && lng == 0)) {
+        return (lat: lat, lng: lng);
+      }
     }
     return null;
   }
@@ -724,9 +732,46 @@ class HomeCubit extends Cubit<HomeState> {
     return JobReveal.priceVisible(j, ownJob: isOwnCreated(j));
   }
 
+  static const String _ownJobsKey = 'own_created_job_ids';
+  Set<String>? _ownJobIdsLoaded;
+
+  /// Jobs this technician added on this phone. The list of active jobs the
+  /// server sends does not say who created a job, and without this every
+  /// refresh turned the technician's own job into an office job: place and
+  /// price hidden, arrival watched by GPS, Start Job held to the pin.
+  Set<String> get _ownJobIds {
+    final loaded = _ownJobIdsLoaded;
+    if (loaded != null) return loaded;
+    final ids = <String>{};
+    try {
+      final saved = CacheHelper.get(_ownJobsKey);
+      if (saved is List) ids.addAll(saved.map((e) => e.toString()));
+    } catch (_) {
+      // Storage not ready (tests): nothing remembered yet.
+    }
+    return _ownJobIdsLoaded = ids;
+  }
+
+  void _rememberOwnJob(String id) {
+    if (id.isEmpty || !_ownJobIds.add(id)) return;
+    // The newest fifty are plenty: a job leaves the list when it is done.
+    final keep = _ownJobIds.toList();
+    final trimmed =
+        keep.length > 50 ? keep.sublist(keep.length - 50) : keep;
+    try {
+      // ignore: discarded_futures
+      CacheHelper.save(_ownJobsKey, trimmed);
+    } catch (_) {}
+  }
+
+  @visibleForTesting
+  void debugRememberOwnJob(String id) => _ownJobIds.add(id);
+
   /// True when this tech created [job] themselves (Add job).
   bool isOwnCreated(Map<String, dynamic>? job) {
     if (job == null) return false;
+    final id = (job['_id'] ?? job['job_id'])?.toString();
+    if (id != null && _ownJobIds.contains(id)) return true;
     final creator = job['created_by_technician'];
     final creatorId = creator is Map
         ? (creator['_id'] ?? creator['id'])?.toString()
@@ -1057,6 +1102,23 @@ class HomeCubit extends Cubit<HomeState> {
     return t;
   }
 
+  /// The job's place as words: the address as dispatch or the customer
+  /// wrote it, when there is one. The pin's numbers only when there is
+  /// nothing else to show. The map and Navigate go by [jobLocation].
+  String get jobAddress {
+    final raw = activeJob?['location'];
+    if (raw is String) {
+      final text = raw.trim();
+      final isNumbers = RegExp(
+        r'^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$',
+      ).hasMatch(text);
+      if (text.isNotEmpty && text != 'Location not provided' && !isNumbers) {
+        return text;
+      }
+    }
+    return jobLocation;
+  }
+
   String get jobLocation {
     final job = activeJob;
     if (job == null) return 'Location not provided';
@@ -1227,12 +1289,28 @@ class HomeCubit extends Cubit<HomeState> {
         url: EndPoints.updateJobStatus(id),
         data: {'job_status': 'en_route'},
       ),
-      optimisticStatus: 'en_route',
-      onSuccess: () {
-        activeJob!['job_status'] = 'en_route';
-        activeJob!['status'] = 'en_route';
-      },
+      // Not shown as en route until the server agrees: en route is what
+      // brings the customer's place and the map up (see `JobReveal`), and a
+      // slow or refused request must not show them.
+      onSuccess: () => _setStatusOf(id, 'en_route'),
     );
+  }
+
+  /// Writes [status] onto job [id] wherever the app holds it. Never onto
+  /// "the job on screen": by the time a request answers, that can be
+  /// another job.
+  void _setStatusOf(String id, String status) {
+    final current = activeJob;
+    if (current != null && jobId == id) {
+      current['job_status'] = status;
+      current['status'] = status;
+    }
+    for (final job in activeJobs) {
+      if ((job['_id'] ?? job['job_id'])?.toString() == id) {
+        job['job_status'] = status;
+        job['status'] = status;
+      }
+    }
   }
 
   /// Marks arrival. [automatic] is true when the app did it because the
@@ -1251,13 +1329,16 @@ class HomeCubit extends Cubit<HomeState> {
           if (automatic) 'automatic': true,
         },
       ),
-      optimisticStatus: 'arrived',
+      // Not shown as arrived until the server agrees: arrival is what
+      // brings the price up.
       onSuccess: () {
-        activeJob!['job_status'] = 'arrived';
-        activeJob!['status'] = 'arrived';
+        _setStatusOf(id, 'arrived');
         // Set before the screens are told, so the job screen can say it.
         if (automatic) autoArrivedJobId = id;
       },
+      // The app's own attempt: a failure is retried or left to the button,
+      // not shown as an error the technician did nothing to cause.
+      quiet: automatic,
     );
     return ok;
   }
@@ -1267,8 +1348,19 @@ class HomeCubit extends Cubit<HomeState> {
   /// Within this many metres of the customer's pin counts as there.
   static const double autoArriveMeters = 100;
 
-  /// A fix must be at least this sure of itself to mark an arrival.
-  static const double autoArriveMaxAccuracyMeters = 60;
+  /// A fix must be at least this sure of itself to mark an arrival. The
+  /// same limit position tracking uses, so no fix passes one and not the
+  /// other.
+  static const double autoArriveMaxAccuracyMeters =
+      LocationTracking.maxAcceptableAccuracyMeters;
+
+  /// A fix older than this is where the phone was, not where it is.
+  static const Duration autoArriveMaxFixAge = Duration(minutes: 2);
+
+  /// After a failed attempt the app waits this long times the number of
+  /// failures, and after this many it leaves the arrival to the button.
+  static const Duration autoArriveRetryGap = Duration(seconds: 30);
+  static const int autoArriveMaxAttempts = 4;
 
   /// Standing or walking pace: the technician has stopped, not driven past.
   static const double autoArriveMaxSpeed = 2.5;
@@ -1283,6 +1375,9 @@ class HomeCubit extends Cubit<HomeState> {
   String? _nearJobId;
   DateTime? _nearSince;
   bool _autoArriving = false;
+  String? _autoArriveFailedJobId;
+  int _autoArriveFailures = 0;
+  DateTime? _autoArriveNotBefore;
 
   /// While en route, marks the arrival once the phone is at the customer's
   /// place and has stopped there (owner, 27 Nov 2026). "I've Arrived" stays
@@ -1299,6 +1394,25 @@ class HomeCubit extends Cubit<HomeState> {
     final dest = jobLatLng();
     if (dest == null) return;
     if (position.accuracy > autoArriveMaxAccuracyMeters) return;
+    // The clock is the time the fix was MEASURED, not the time it reached
+    // this code: the heartbeat hands the phone's remembered fix back in
+    // every few seconds, and the same reading twice is still one reading.
+    if (now == null &&
+        DateTime.now().difference(position.timestamp).abs() >
+            autoArriveMaxFixAge) {
+      return;
+    }
+    final at = now ?? position.timestamp;
+
+    if (_autoArriveFailedJobId != id) {
+      _autoArriveFailedJobId = null;
+      _autoArriveFailures = 0;
+      _autoArriveNotBefore = null;
+    }
+    if (_autoArriveFailures >= autoArriveMaxAttempts) return;
+    final notBefore = _autoArriveNotBefore;
+    if (notBefore != null && at.isBefore(notBefore)) return;
+
     final meters = Geolocator.distanceBetween(
       position.latitude,
       position.longitude,
@@ -1310,19 +1424,37 @@ class HomeCubit extends Cubit<HomeState> {
       _nearSince = null;
       return;
     }
-    final at = now ?? DateTime.now();
-    if (_nearJobId != id) {
+    final since = _nearSince;
+    if (_nearJobId != id || since == null) {
+      // The first fix inside the circle is not enough on its own: a road
+      // can pass within 100 m of the pin.
       _nearJobId = id;
       _nearSince = at;
+      return;
     }
-    final stopped = position.speed >= 0 && position.speed <= autoArriveMaxSpeed;
-    final stayed = at.difference(_nearSince ?? at) >= autoArriveStay;
-    // The first fix inside the circle is not enough on its own: a road can
-    // pass within 100 m of the pin.
-    final settled = stayed || (stopped && at != _nearSince);
-    if (!settled) return;
+    if (!at.isAfter(since)) return; // the same reading again
+    // A fix with no speed reading says 0; that is "not known", not
+    // "standing still", and such a fix has to stay the full time.
+    final speedKnown = position.speed > 0 || position.speedAccuracy > 0;
+    final stopped = speedKnown && position.speed <= autoArriveMaxSpeed;
+    final stayed = at.difference(since) >= autoArriveStay;
+    if (!stopped && !stayed) return;
+
     _autoArriving = true;
-    markArrived(automatic: true).whenComplete(() {
+    markArrived(automatic: true).then((ok) {
+      if (ok) {
+        _autoArriveFailedJobId = null;
+        _autoArriveFailures = 0;
+        _autoArriveNotBefore = null;
+        return;
+      }
+      _autoArriveFailedJobId = id;
+      _autoArriveFailures++;
+      _autoArriveNotBefore = at.add(autoArriveRetryGap * _autoArriveFailures);
+      // The server may have recorded the arrival although its answer was
+      // lost; the refresh shows the true stage either way.
+      if (!isClosed) fetchSession();
+    }).whenComplete(() {
       _autoArriving = false;
       _nearJobId = null;
       _nearSince = null;
@@ -1531,6 +1663,7 @@ class HomeCubit extends Cubit<HomeState> {
             created is Map ? (created['_id'] ?? created['id'])?.toString() : null;
         if (createdId != null && createdId.isNotEmpty) {
           _focusedJobId = createdId;
+          _rememberOwnJob(createdId);
         }
         await fetchSession();
         await fetchHistory();
@@ -1617,12 +1750,12 @@ class HomeCubit extends Cubit<HomeState> {
     try {
       final res = await DioHelper.postData(url: EndPoints.resumeJob(id), data: {});
       if (res.statusCode == 200 || res.statusCode == 201) {
-        _mergeJobFromResponse(res.data);
+        // A refresh sent before this may still be on its way back; its
+        // answer would show the job on hold again.
+        _sessionRequestToken++;
+        if (jobId == id) _mergeJobFromResponse(res.data);
         final status = res.data is Map ? res.data['job_status']?.toString() : null;
-        if (status != null && status.isNotEmpty && activeJob != null) {
-          activeJob!['job_status'] = status;
-          activeJob!['status'] = status;
-        }
+        if (status != null && status.isNotEmpty) _setStatusOf(id, status);
         return true;
       }
       lastActionError =
@@ -1961,6 +2094,7 @@ class HomeCubit extends Cubit<HomeState> {
     Future Function() request, {
     required void Function() onSuccess,
     String? optimisticStatus,
+    bool quiet = false,
   }) async {
     // Re-entrancy guard: a second tap while a job action is in flight would
     // race the first and surface the server's "already accepted" 400 as an error.
@@ -1987,24 +2121,29 @@ class HomeCubit extends Cubit<HomeState> {
         _syncQueueAfterAction(actedId);
         ok = true;
       } else {
-        if (optimisticStatus != null && activeJob != null) {
+        if (optimisticStatus != null && activeJob != null && jobId == actedId) {
           activeJob!['job_status'] = previousStatus;
           activeJob!['status'] = previousStatus;
         }
-        lastActionError = DioHelper.errorMessage(response);
-        if (!isClosed) emit(HomeActionError(lastActionError!));
+        if (!quiet) {
+          lastActionError = DioHelper.errorMessage(response) ??
+              t('Action failed, please try again');
+          if (!isClosed) emit(HomeActionError(lastActionError!));
+        }
       }
     } catch (e) {
-      if (optimisticStatus != null && activeJob != null) {
+      if (optimisticStatus != null && activeJob != null && jobId == actedId) {
         activeJob!['job_status'] = previousStatus;
         activeJob!['status'] = previousStatus;
       }
-      var msg = t('Action failed, please try again');
-      if (e is DioException && e.response != null) {
-        msg = DioHelper.errorMessage(e.response!) ?? msg;
+      if (!quiet) {
+        var msg = t('Action failed, please try again');
+        if (e is DioException && e.response != null) {
+          msg = DioHelper.errorMessage(e.response!) ?? msg;
+        }
+        lastActionError = msg;
+        if (!isClosed) emit(HomeActionError(msg));
       }
-      lastActionError = msg;
-      if (!isClosed) emit(HomeActionError(msg));
     }
 
     isLoadingAction = false;

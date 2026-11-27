@@ -169,8 +169,6 @@ const Map<String, String> arAuth = {
   'Failed to load vehicle': 'تعذّر تحميل بيانات المركبة',
 
   // ---- Settings: language ----
-  'Changing the language takes you back to Home.':
-      'تغيير اللغة يعيدك إلى الصفحة الرئيسية.',
 
   // ---- Settings: edit profile ----
   'Edit Profile': 'تعديل الملف الشخصي',
@@ -225,7 +223,7 @@ const Map<String, String> arAuth = {
   'Urgent job alarms should ring even when Do Not Disturb is on.\n\n'
           'On the next screen: turn on access for Sanad Technician.':
       'يجب أن يرنّ تنبيه المهام العاجلة حتى مع تشغيل وضع عدم الإزعاج.\n\n'
-          'في الشاشة التالية: فعّل الإذن لتطبيق فني سند.',
+          'في الشاشة التالية: فعّل الإذن لتطبيق سند للفنيين.',
   'Allow full-screen job alerts': 'السماح بتنبيهات المهام بملء الشاشة',
   'New jobs can pop up over the lock screen so you see them immediately.\n\n'
           'On the next screen: allow full-screen notifications for this app.':
@@ -242,7 +240,7 @@ const Map<String, String> arAuth = {
   "Sanad Technician collects your device's precise location, "
           'including when the app is closed or not in use, while your status '
           'is Online or you have an active job.':
-      'يجمع تطبيق فني سند الموقع الدقيق لجهازك، حتى عند إغلاق التطبيق أو عدم '
+      'يجمع تطبيق سند للفنيين الموقع الدقيق لجهازك، حتى عند إغلاق التطبيق أو عدم '
           'استخدامه، ما دامت حالتك «متصل» أو لديك مهمة جارية.',
   'We use location data to:': 'نستخدم بيانات الموقع من أجل:',
   'Show your position on the dispatch Live Map':

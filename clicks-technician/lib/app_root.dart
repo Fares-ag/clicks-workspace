@@ -31,9 +31,10 @@ class AppRoot extends StatelessWidget {
       builder:
           (context, child) => NotificationLifecycleObserver(
             child: MaterialApp(
-            // A change of language starts the app's screens again from the
-            // top, so every one of them is written in the new language.
-            key: ValueKey('app-$language'),
+            // No key that changes with the language: the navigator below
+            // has a global key and would be carried over whole, so a new
+            // key restarted nothing and only threw away the message bar.
+            // The Language page redraws the open screens itself.
 
             /// Sets the navigator key for the application.
             navigatorKey: AppContext.navigatorKey,

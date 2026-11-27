@@ -182,7 +182,8 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
   }
 
   Future<void> _complete() async {
-    final jobReference = _jobRefCtrl.text.trim();
+    // Stored with Western digits whatever keyboard it was typed on.
+    final jobReference = storedDigits(_jobRefCtrl.text).trim();
     if (jobReference.isEmpty) {
       setState(() => _jobRefError = t('Job ID is required'));
       AppSnackBars.errorSnackBar(t('Enter the Job ID before completing'));
@@ -248,7 +249,7 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
   void dispose() {
     // Keep a typed Job ID across sheet closes, same as the notes draft.
     if (!_draftCleared) {
-      final jobReference = _jobRefCtrl.text.trim();
+      final jobReference = storedDigits(_jobRefCtrl.text).trim();
       if (jobReference.isNotEmpty) {
         // ignore: discarded_futures
         CacheHelper.save(_jobRefDraftKey, jobReference);
@@ -322,6 +323,8 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
             controller: _jobRefCtrl,
             maxLength: 64,
             textInputAction: TextInputAction.next,
+            // A code: typed and read left to right in Arabic too.
+            textDirection: TextDirection.ltr,
             // Finance identifier — never let the IME rewrite what was typed.
             autocorrect: false,
             enableSuggestions: false,

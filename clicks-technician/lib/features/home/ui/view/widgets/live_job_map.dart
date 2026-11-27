@@ -345,6 +345,8 @@ class _LiveJobMapState extends State<LiveJobMap> {
       );
       if (res.statusCode == 404 || res.statusCode == 503) {
         await _fetchRouteDirect(techPos, dest);
+        // Both ends in view here too, as after the usual answer.
+        await _fitBounds();
         return;
       }
       final data = res.data;

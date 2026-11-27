@@ -30,6 +30,7 @@ class RegisterStepThreeView extends StatelessWidget {
           type: AppTextFieldType.name,
           isDefaultValidation: false,
           controller: context.read<RegisterCubit>().firstNameController,
+          onChanged: (_) => context.read<RegisterCubit>().validateStepThree(),
         ),
         SizedBox(height: 12.h),
 
@@ -42,6 +43,7 @@ class RegisterStepThreeView extends StatelessWidget {
           type: AppTextFieldType.name,
           isDefaultValidation: false,
           controller: context.read<RegisterCubit>().lastNameController,
+          onChanged: (_) => context.read<RegisterCubit>().validateStepThree(),
         ),
         SizedBox(height: 12.h),
 

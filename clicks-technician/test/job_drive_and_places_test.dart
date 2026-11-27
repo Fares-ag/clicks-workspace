@@ -49,11 +49,14 @@ HomeCubit _cubit(Map<String, dynamic> job) {
   return c;
 }
 
-/// A GPS reading. [north] metres north of the customer's pin.
+/// A GPS reading. [north] metres north of the customer's pin. A satellite
+/// fix says how sure it is of its speed; [speedAccuracy] 0 is a fix with no
+/// speed reading at all (its speed then reads 0 whatever the phone is doing).
 Position _fix({
   required double north,
   double speed = 0,
   double accuracy = 10,
+  double speedAccuracy = 0.5,
 }) =>
     Position(
       latitude: _pin.lat + north / 111320,
@@ -65,7 +68,7 @@ Position _fix({
       heading: 0,
       headingAccuracy: 0,
       speed: speed,
-      speedAccuracy: 0,
+      speedAccuracy: speedAccuracy,
     );
 
 Object? _body(RequestOptions request) {
@@ -97,6 +100,7 @@ void main() {
       return json(200, {'job_status': 'en_route'});
     });
     await startFakeApi(api, token: 't');
+    mockPhonePlugins();
     JobEta.resetForTests();
     JobEta.debugSeconds = (_, __) async => 700;
     LiveJobMap.debugPlaceholder = (_) => const ColoredBox(color: Colors.grey);
@@ -330,6 +334,110 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await cubit.close();
       await tester.pump(const Duration(seconds: 30));
+    });
+
+    test('a reading with no speed has to stay the full time', () async {
+      final cubit = _cubit(_job('en_route'));
+      cubit.debugPosition(_fix(north: 20, speedAccuracy: 0), now: t0);
+      cubit.debugPosition(_fix(north: 20, speedAccuracy: 0),
+          now: t0.add(const Duration(seconds: 6)));
+      await _settle();
+      expect(api.to('/arrive'), isEmpty);
+
+      cubit.debugPosition(_fix(north: 20, speedAccuracy: 0),
+          now: t0.add(const Duration(seconds: 16)));
+      await _settle();
+      expect(api.to('/arrive'), hasLength(1));
+      await cubit.close();
+    });
+
+    test('the same reading handed in again is still one reading', () async {
+      final cubit = _cubit(_job('en_route'));
+      // The heartbeat replays the phone's remembered fix every few seconds.
+      for (var i = 0; i < 6; i++) {
+        cubit.debugPosition(_fix(north: 20), now: t0);
+      }
+      await _settle();
+
+      expect(api.to('/arrive'), isEmpty);
+      expect(cubit.jobStatus, 'en_route');
+      await cubit.close();
+    });
+
+    test('an address that only contains numbers is not taken for a pin',
+        () async {
+      final job = _job('en_route')
+        ..remove('locationCoordinates')
+        ..['location'] = 'Villa 25, 51 Street, Al Waab';
+      final cubit = _cubit(job);
+      expect(cubit.jobLatLng(), isNull);
+
+      cubit.debugPosition(_fix(north: 10), now: t0);
+      cubit.debugPosition(_fix(north: 10),
+          now: t0.add(const Duration(seconds: 20)));
+      await _settle();
+      expect(api.to('/arrive'), isEmpty);
+      await cubit.close();
+    });
+
+    test('a failed attempt waits before the next, stops after four, and '
+        'shows no error', () async {
+      api.answer = (request) {
+        if (request.path.endsWith('/arrive')) {
+          return json(503, {'error': 'Service unavailable'});
+        }
+        if (request.path.endsWith('/session')) {
+          return json(200, {
+            'technician': {'status': 'On Job'},
+            'active_jobs': [_job('en_route')],
+            'active_job': _job('en_route'),
+          });
+        }
+        return json(200, {});
+      };
+      final cubit = _cubit(_job('en_route'));
+      final errors = <HomeState>[];
+      final sub = cubit.stream.listen((s) {
+        if (s is HomeActionError) errors.add(s);
+      });
+
+      // Parked at the customer's place with no signal: a reading every four
+      // seconds for ten minutes.
+      for (var s = 0; s <= 600; s += 4) {
+        cubit.debugPosition(_fix(north: 10), now: t0.add(Duration(seconds: s)));
+        await _settle();
+        // Never shown as arrived while the server has not agreed.
+        expect(cubit.jobStatus, 'en_route');
+      }
+
+      expect(api.to('/arrive'), hasLength(HomeCubit.autoArriveMaxAttempts));
+      expect(errors, isEmpty);
+      expect(cubit.autoArrivedJobId, isNull);
+
+      // The button still works once the signal is back.
+      api.answer = (_) => json(200, {'job_status': 'arrived'});
+      expect(await cubit.markArrived(), isTrue);
+      expect(cubit.jobStatus, 'arrived');
+      await sub.cancel();
+      await cubit.close();
+    });
+
+    test('an answer for one job is not written onto another', () async {
+      final a = _job('en_route');
+      final b = _job('accepted')..['_id'] = 'job-2';
+      final cubit = _cubit(a);
+      cubit.activeJobs = [cubit.activeJob!, Map<String, dynamic>.from(b)];
+
+      // Arrival for job-1 is on its way; the technician opens job-2.
+      final pending = cubit.markArrived();
+      await cubit.focusJob('job-2');
+      expect(await pending, isTrue);
+
+      expect(cubit.jobId, 'job-2');
+      expect(cubit.jobStatus, 'accepted');
+      final first = cubit.activeJobs.firstWhere((j) => j['_id'] == 'job-1');
+      expect(first['job_status'], 'arrived');
+      await cubit.close();
     });
 
     test('I\'ve Arrived by hand still works and says it was by hand', () async {

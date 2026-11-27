@@ -165,12 +165,12 @@ class RegisterCubit extends Cubit<RegisterState> {
     emit(StartValidationsRegisterSteps());
     stepThreeValid = false;
 
-    if (firstNameController.text.isEmpty) {
+    if (firstNameController.text.trim().isEmpty) {
       errorStepThree = t("*First Name is Required");
       emit(EndValidationsRegisterSteps());
       return;
     }
-    if (lastNameController.text.isEmpty) {
+    if (lastNameController.text.trim().isEmpty) {
       errorStepThree = t("*Last Name is Required");
       emit(EndValidationsRegisterSteps());
       return;

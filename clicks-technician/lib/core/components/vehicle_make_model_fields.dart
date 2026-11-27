@@ -56,6 +56,37 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     return (_selectedModel ?? '').trim();
   }
 
+  /// The box was typed in after a choice was made. The choice no longer
+  /// stands unless the text still names it: "Camry" chosen and then
+  /// retyped as "Corolla" used to be saved as Camry.
+  void _onMakeTyped(String text) {
+    final chosen = _selectedMake;
+    if (chosen == null || text.trim().toLowerCase() == chosen.toLowerCase()) {
+      return;
+    }
+    setState(() {
+      _selectedMake = null;
+      _selectedModel = null;
+      _modelCtrl.clear();
+      _modelIsOther = false;
+      _otherModelCtrl.clear();
+    });
+    _notifyChanged();
+  }
+
+  void _onModelTyped(String text) {
+    final chosen = _selectedModel;
+    if (chosen == null || text.trim().toLowerCase() == chosen.toLowerCase()) {
+      return;
+    }
+    setState(() {
+      _selectedModel = null;
+      _modelIsOther = false;
+      _otherModelCtrl.clear();
+    });
+    _notifyChanged();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -279,6 +310,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
 
   Widget _searchable({
     required String label,
+    required ValueChanged<String> onTyped,
     required TextEditingController controller,
     required FocusNode focusNode,
     required List<String> items,
@@ -309,6 +341,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
               enabled: enabled,
               focusNode: fieldFocus,
             ),
+            onChanged: onTyped,
             onSubmitted: (value) {
               final match = _bestMatch(items, value);
               if (match != null) {
@@ -399,6 +432,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
           controller: _makeCtrl,
           focusNode: _makeFocus,
           items: _makeNames,
+          onTyped: _onMakeTyped,
           onSelected: (v) async {
             setState(() {
               _selectedMake = v;
@@ -424,6 +458,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
             focusNode: _modelFocus,
             items: _modelNames,
             enabled: _selectedMake != null,
+            onTyped: _onModelTyped,
             onSelected: (v) {
               setState(() {
                 _selectedModel = v;

@@ -26,7 +26,7 @@ const Map<String, String> arActivity = {
   'Needs accept': 'بانتظار قبولك',
   'Needs payment': 'بانتظار الدفع',
   'At garage': 'في الورشة',
-  'On hold — contact dispatch': 'معلّقة — تواصل مع غرفة العمليات',
+  'On hold — open it to resume': 'معلّقة — افتحها للاستئناف',
 
   // Activity details.
   'Activity Details': 'تفاصيل النشاط',
@@ -61,7 +61,7 @@ const Map<String, String> arActivity = {
   'Failed to load invoice': 'تعذّر تحميل الإيصال',
   // How it was paid, as the server names it (cash, card, wallet and
   // membership are with the shared words).
-  'fawran': 'فوراً',
+  'fawran': 'فورا',
   'paid': 'مدفوع',
   'unpaid': 'غير مدفوع',
   'pending': 'قيد الانتظار',
