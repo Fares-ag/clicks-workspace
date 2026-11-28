@@ -460,8 +460,9 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
             if (!o.center || !Number.isFinite(o.center.lat)) continue;
             const [ox, oy] = d.toKm(o.center.lat, o.center.lng);
             const angle = Math.atan2(oy - cam.y, ox - cam.x);
-            const gx = width / 2 + Math.cos(angle) * width * 0.41;
-            const gy = height * 0.47 + Math.sin(angle) * height * 0.36;
+            // In its true direction, but kept clear of the key on the left and the figures below.
+            const gx = clamp(width / 2 + Math.cos(angle) * width * 0.41, 470, width - 180);
+            const gy = clamp(height * 0.47 + Math.sin(angle) * height * 0.36, 170, height - 290);
             if (!spirals.has(o.code)) spirals.set(o.code, spiralOf(o.code));
             const spin = seconds * 0.05;
             ctx.fillStyle = "#c9c2ff";
@@ -928,6 +929,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
             }
             const side = ux >= 0 ? 1 : -1;
             // Kept clear of the key on the left and the figures along the bottom.
+            const lx = clamp(x + ux * (ring + 70) + side * 20, 440, width - 300);
             const ly = clamp(y + uy * (ring + 70), 150, height - 240);
             ctx.beginPath();
             ctx.moveTo(x + ux * ring, y + uy * ring);
@@ -1001,8 +1003,19 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           text("Pointed from a phone", x, y + r + 48, { size: 13, weight: 500, alpha: 0.6 });
         }
       }
+    };
 
-      if (!still) frame = requestAnimationFrame(draw);
+    // The wall is left on for days: a fault in one frame is reported once and the
+    // next frame is still asked for, so the room never freezes.
+    let told = false;
+    const loop = (now) => {
+      try {
+        draw(now);
+      } catch (e) {
+        if (!told) console.error("Wall drawing:", e);
+        told = true;
+      }
+      frame = requestAnimationFrame(loop);
     };
 
     if (still) {
@@ -1016,7 +1029,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         window.removeEventListener("resize", size);
       };
     }
-    frame = requestAnimationFrame(draw);
+    frame = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", size);
