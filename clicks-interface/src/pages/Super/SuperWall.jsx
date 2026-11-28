@@ -84,6 +84,8 @@ const TRAIL_MS = 30 * 60000;
 const USUAL_DAYS = 28;
 // The forecast looks at the same hour on these many days before today.
 const FORECAST_DAYS = 56;
+// How many of the likeliest places the haze is drawn on.
+const MIST_PLACES = 12;
 // The wall tells one thing at a time, this many seconds each: right now, the last year, next hour.
 const CHAPTER_SECONDS = 24;
 const MOVING = ["assigned", "accepted", "en_route"];
@@ -638,7 +640,8 @@ function SuperWall() {
             .filter((r) => r.code === code && r.points.length > 1)
             .map((r) => ({ job: r.job, points: r.points.map((p) => ({ lat: p.lat, lng: p.lng, age: (Date.now() - p.t) / TRAIL_MS })) }));
           const forecast = (mist?.points || [])
-            .slice(0, 90)
+            // Only the likeliest places, so the haze points somewhere instead of covering the city.
+            .slice(0, MIST_PLACES)
             .map((p) => ({ lat: p.lat, lng: p.lng, perHour: p.jobs / FORECAST_DAYS }));
           return {
             code,
@@ -719,9 +722,9 @@ function SuperWall() {
           ? {
               name: "next",
               kicker: `Next hour · ${hourWords}`,
-              title: expected < 1 ? "Under one job" : `About ${num(expected, 1)} jobs`,
-              line: expected < 1 ? "A quiet hour, usually. If one comes, most likely where the haze is" : "Most likely where the haze is",
-              keys: [{ mark: "mist", words: "Where jobs usually come in at this hour" }],
+              title: expected < 0.5 ? "Usually quiet" : expected < 1.5 ? "About one job" : `About ${num(Math.round(expected))} jobs`,
+              line: expected < 0.5 ? "If a job comes, most likely where the haze is" : "Most likely where the haze is",
+              keys: [{ mark: "mist", words: `The ${MIST_PLACES} places with the most jobs at this hour` }],
               note: `An estimate, from the same hour over the last ${FORECAST_DAYS / 7} weeks`,
             }
           : null;

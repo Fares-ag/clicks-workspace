@@ -102,7 +102,25 @@ export function scoreOn(ctx, { volume = 0.95 } = {}) {
   const mix = ctx.createGain();
   mix.connect(squash);
   squash.connect(master);
-  master.connect(ctx.destination);
+  // A ceiling after the final volume: the loudest moments are held a few decibels
+  // under the top, so nothing clips on any speaker.
+  // (A compressor cannot do this: the browser's own adds make-up gain and turns everything up.)
+  // Untouched up to -7 dB; above that it rounds off smoothly toward -4 dB.
+  const ceiling = ctx.createWaveShaper();
+  {
+    const knee = 0.45;
+    const top = 0.63;
+    const curve = new Float32Array(4097);
+    for (let i = 0; i < curve.length; i += 1) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      const a = Math.abs(x);
+      curve[i] = Math.sign(x) * (a < knee ? a : knee + (top - knee) * Math.tanh((a - knee) / (top - knee)));
+    }
+    ceiling.curve = curve;
+    ceiling.oversample = "4x";
+  }
+  master.connect(ceiling);
+  ceiling.connect(ctx.destination);
 
   const room = ctx.createConvolver();
   room.buffer = roomOf(ctx, 9, random);
@@ -281,13 +299,13 @@ export function scoreOn(ctx, { volume = 0.95 } = {}) {
     /** Two bright notes, for a new job. */
     bell() {
       const at = ctx.currentTime + 0.05;
-      bellAt(86, at, 0.28, -0.2);
-      bellAt(93, at + 0.28, 0.22, 0.25);
+      bellAt(86, at, 0.2, -0.2);
+      bellAt(93, at + 0.28, 0.16, 0.25);
     },
     /** A rising run of bells for a milestone: no louder than the job bell, only longer. */
     swell() {
       const at = ctx.currentTime + 0.05;
-      [74, 77, 81, 86, 89, 93, 98].forEach((midi, i) => bellAt(midi, at + i * 0.32, 0.22 - i * 0.012, i % 2 ? 0.35 : -0.35));
+      [74, 77, 81, 86, 89, 93, 98].forEach((midi, i) => bellAt(midi, at + i * 0.32, 0.17 - i * 0.01, i % 2 ? 0.35 : -0.35));
     },
     /**
      * How long a customer has been waiting with no technician, 0 to 1. The

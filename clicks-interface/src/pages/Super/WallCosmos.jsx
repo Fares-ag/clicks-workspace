@@ -294,7 +294,8 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
     {
       const m = mistBlob.getContext("2d");
       const g = m.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, "rgba(150, 120, 255, 0.11)");
+      g.addColorStop(0, "rgba(170, 140, 255, 0.8)");
+      g.addColorStop(0.45, "rgba(150, 120, 255, 0.36)");
       g.addColorStop(1, "rgba(150, 120, 255, 0)");
       m.fillStyle = g;
       m.fillRect(0, 0, 64, 64);
@@ -490,20 +491,21 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         const mist = place.forecast || [];
         if (mist.length && replay < 0 && focus.mist > 0.01) {
           const most = mist[0].perHour || 1;
+          // "Lighten" keeps the brighter of what is there and the haze, so where patches
+          // overlap they do not add up into a white blaze; each place keeps its own patch.
+          ctx.globalCompositeOperation = "lighten";
           for (const c of mist) {
             const [kx, ky] = d.toKm(c.lat, c.lng);
             const x = sx(kx);
             const y = sy(ky);
             if (x < -80 || y < -80 || x > width + 80 || y > height + 80) continue;
-            const r = (10 + 46 * Math.sqrt(c.perHour / most)) * (0.6 + eased * 0.8);
-            const sway = 0.75 + 0.25 * Math.sin(seconds * 0.35 + kx);
-            // Stamped twice when it is the chapter, so the haze reads plainly over the quietened stars.
-            const strength = breath * (1 - held * 0.95) * sway * focus.mist * 2;
-            for (let k = 0; k < Math.ceil(strength); k += 1) {
-              ctx.globalAlpha = Math.min(1, strength - k);
-              ctx.drawImage(mistBlob, x - r, y - r, r * 2, r * 2);
-            }
+            // Sized on the ground (about a kilometre, more for the likelier places), so it scales with the view.
+            const r = clamp(scale * (0.7 + 1.5 * Math.sqrt(c.perHour / most)), 13, 72);
+            const sway = 0.8 + 0.2 * Math.sin(seconds * 0.35 + kx);
+            ctx.globalAlpha = breath * (1 - held * 0.95) * sway * focus.mist;
+            ctx.drawImage(mistBlob, x - r, y - r, r * 2, r * 2);
           }
+          ctx.globalCompositeOperation = "lighter";
         }
 
         // Where customers are waiting with no technician: black holes, on screen.
@@ -903,15 +905,36 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           const y = sy(ky);
           if (x > 40 && y > 40 && x < width - 40 && y < height - 40) {
             const a = (focus.mist - 0.5) * 2 * breath * (1 - held);
-            ctx.globalAlpha = a * 0.8;
-            ctx.strokeStyle = "#d9ccff";
-            ctx.lineWidth = 1.2;
+            const ring = 22;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = a * 0.9;
+            ctx.strokeStyle = "#efe8ff";
+            ctx.lineWidth = 1.4;
             ctx.setLineDash([3, 4]);
             ctx.beginPath();
-            ctx.arc(x, y, 30, 0, TAU);
+            ctx.arc(x, y, ring, 0, TAU);
             ctx.stroke();
             ctx.setLineDash([]);
-            text("likeliest next hour", x, y + 46, { size: 14, weight: 600, alpha: a, color: "#e4dbff" });
+            // The words stand out in the dark, away from the busy middle, joined by a short line.
+            let ux = x - heartX;
+            let uy = y - heartY;
+            const far = Math.hypot(ux, uy);
+            if (far < 1) {
+              ux = 0.8;
+              uy = -0.6;
+            } else {
+              ux /= far;
+              uy /= far;
+            }
+            const side = ux >= 0 ? 1 : -1;
+            // Kept clear of the key on the left and the figures along the bottom.
+            const ly = clamp(y + uy * (ring + 70), 150, height - 240);
+            ctx.beginPath();
+            ctx.moveTo(x + ux * ring, y + uy * ring);
+            ctx.lineTo(lx - side * 8, ly);
+            ctx.stroke();
+            text("likeliest next hour", lx, ly, { size: 15, weight: 600, alpha: a, color: "#f1ecff", align: side > 0 ? "left" : "right" });
+            ctx.globalCompositeOperation = "lighter";
           }
         }
 
