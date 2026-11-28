@@ -7,10 +7,15 @@ import {
   useGetSuperLaunchQuery,
   useGetSuperLiveMapQuery,
   useGetSuperOverviewQuery,
+  useGetSuperWallLiveQuery,
+  useGetSuperWallQuery,
+  useGetWallAimQuery,
 } from "../../store/superInsightsApi";
 import { local, num, percent, usd } from "./superKit";
-import WallCosmos, { STAR_LIMIT } from "./WallCosmos";
+import WallCosmos, { KIND_NAMES, MOMENT_SECONDS, STAR_LIMIT } from "./WallCosmos";
 import { createWallSound } from "./WallSound";
+import { skyAt } from "./wallSky";
+import { qrOf } from "./wallQr";
 
 /**
  * A screen to leave on the wall: today in every country, over a room of light.
@@ -30,9 +35,26 @@ import { createWallSound } from "./WallSound";
  * Technicians online and SOS waiting are live; a technician whose phone has
  * gone quiet for five minutes is still counted, as the dashboard does, and said.
  *
+ * Live layers, each from the server's own figures (the wall's feed,
+ * /super/insights/wall): a comet for each technician driving to a job, a flare
+ * when they arrive or finish, a black hole where a customer has waited two
+ * minutes or more with no technician, the galaxy beating as fast as today's
+ * jobs come in, a violet mist where jobs usually come in next hour (an
+ * estimate from the last eight weeks, and said so), each technician's road of
+ * the last half hour, and the sky's colour from the real sun.
+ *
+ * Moments: on the hour the year is told again in a minute; at half past, the
+ * stars gather into a planet for each kind of work; a milestone sets off a
+ * supernova; with several countries open the view leaps between them; and a
+ * head-office phone can point the view (the telescope, /wall/scope).
+ * `?moment=replay|kinds|supernova|leap` plays one straight away, to show it.
+ *
  * It has its own slow music (WallSound), made by the page as it plays, and a
  * bell for each new job. A browser lets a page sound only after a click or a
  * key, so opened cold it waits for one. The button by "Leave" turns it off.
+ *
+ * Never on this screen: a customer's name, phone number or address, or a
+ * technician's name. Visitors can read it.
  */
 /** The calendar day an instant falls on in a time zone, as "YYYY-MM-DD". */
 const dayIn = (date, timezone) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
@@ -43,6 +65,24 @@ const browserZone = () => {
     return "UTC";
   }
 };
+const shiftDay = (day, by) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10);
+};
+
+// A milestone every this many jobs, and every this many customers.
+const JOB_STEP = 1000;
+const CUSTOMER_STEP = 500;
+// A customer waiting this long with no technician is a black hole.
+const HOLE_MINUTES = 2;
+// How much of a technician's road the aurora keeps.
+const TRAIL_MS = 30 * 60000;
+// The usual pace is the average of these many days before today.
+const USUAL_DAYS = 28;
+// The forecast looks at the same hour on these many days before today.
+const FORECAST_DAYS = 56;
+const MOVING = ["assigned", "accepted", "en_route"];
+const THERE = ["arrived", "in_progress", "on_hold"];
 
 /** Dollars per unit of a country's money, from any of its figures that carry both. */
 function rateOf(country) {
@@ -51,6 +91,17 @@ function rateOf(country) {
   }
   return null;
 }
+
+const hashOf = (text) => [...String(text)].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0, 7) / 4294967296;
+const metresBetween = (a, b) => {
+  const dLat = (b.lat - a.lat) * 110570;
+  const dLng = (b.lng - a.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+};
+const monthName = (ym) => {
+  const [y, m] = String(ym).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+};
 
 /**
  * Asks one country for its own dashboard counts for today and hands them up.
@@ -158,6 +209,46 @@ function Stat({ label, value, sub, hot = false }) {
   );
 }
 
+/** The QR code that opens the telescope on a head-office phone. The address only: never a sign-in. */
+function ScopeCode({ address }) {
+  const grid = useMemo(() => {
+    try {
+      return qrOf(address);
+    } catch (e) {
+      return null;
+    }
+  }, [address]);
+  if (!grid) return null;
+  const n = grid.length;
+  const quiet = 2;
+  return (
+    <div className="wall-scope-code">
+      <svg viewBox={`0 0 ${n + quiet * 2} ${n + quiet * 2}`} role="img" aria-label="QR code for the telescope page" shapeRendering="crispEdges">
+        <rect width={n + quiet * 2} height={n + quiet * 2} fill="#f3f1ff" />
+        {grid.flatMap((row, y) => row.map((dark, x) => (dark ? <rect key={`${x}-${y}`} x={x + quiet} y={y + quiet} width="1" height="1" fill="#14102a" /> : null)))}
+      </svg>
+      <div>
+        <strong>Point the wall</strong>
+        <span>Scan with a head-office phone</span>
+      </div>
+    </div>
+  );
+}
+
+/** A five-star review crossing the sky now and then. The customer's words only, cleaned on the server. */
+function ShootingStar({ review }) {
+  if (!review) return null;
+  return (
+    <div key={review.key} className="wall-shooting" style={{ "--wall-shoot-top": `${review.top}%` }}>
+      <span className="wall-shooting-tail" aria-hidden="true" />
+      <span className="wall-shooting-stars" aria-hidden="true">
+        ★★★★★
+      </span>
+      <q>{review.words}</q>
+    </div>
+  );
+}
+
 function SuperWall() {
   const now = useNow();
   // "Today" is the day by the clock of the busiest open country (Qatar now),
@@ -165,11 +256,10 @@ function SuperWall() {
   // yesterday until 3 in the morning.
   const [zone, setZone] = useState(browserZone);
   const day = dayIn(now, zone);
-  const yearAgo = useMemo(() => {
-    const [y, m, d] = day.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d - 365)).toISOString().slice(0, 10);
-  }, [day]);
+  const yearAgo = useMemo(() => shiftDay(day, -365), [day]);
   const { data } = useGetSuperOverviewQuery({ from: day, to: day }, { pollingInterval: 30000 });
+  // The usual pace: the days before today, averaged.
+  const { data: usualData } = useGetSuperOverviewQuery({ from: shiftDay(day, -USUAL_DAYS), to: shiftDay(day, -1) }, { pollingInterval: 3600000 });
   // Jobs finished today and money taken today: each open country's own dashboard.
   const [today, setToday] = useState({});
   const keepToday = useCallback((code, figures) => setToday((was) => (was[code] === figures ? was : { ...was, [code]: figures })), []);
@@ -178,6 +268,21 @@ function SuperWall() {
   const { data: launch } = useGetSuperLaunchQuery({}, { pollingInterval: 120000 });
   // Where the jobs of the last year happened: the stars. It changes slowly, so it is asked for rarely.
   const { data: heat } = useGetSuperHeatMapQuery({ from: yearAgo, to: day }, { pollingInterval: 1800000 });
+  // The wall's own layers: the same year by month and kind (rarely), and what is on the road now (often).
+  const { data: year } = useGetSuperWallQuery({ from: yearAgo, to: day }, { pollingInterval: 1800000 });
+  const { data: road, isError: noRoad } = useGetSuperWallLiveQuery({ from: day, to: day }, { pollingInterval: 15000 });
+  // Next hour by the country's clock, and where jobs usually come in then.
+  const nextHour = (clockIn(now, zone).hour + 1) % 24;
+  const { data: forecastData } = useGetSuperHeatMapQuery(
+    { from: shiftDay(day, -FORECAST_DAYS), to: shiftDay(day, -1), hourFrom: nextHour, hourTo: nextHour },
+    { pollingInterval: 1800000 }
+  );
+  // Where a head-office phone is pointing the wall, if one is. Asked for often only while one is.
+  const [aimFast, setAimFast] = useState(false);
+  const { data: aimData, isError: noAim } = useGetWallAimQuery(undefined, { pollingInterval: aimFast ? 1000 : 5000 });
+  const aim = aimData?.aim?.fresh ? aimData.aim : null;
+  useEffect(() => setAimFast(!!aim), [aim]);
+
   const [showing, setShowing] = useState(null);
   const [line, setLine] = useState(0);
   // Sound is wanted unless it was turned off here before; whether it is heard is the browser's say.
@@ -274,6 +379,193 @@ function SuperWall() {
     lastJobs.current = jobsNow;
   }, [jobsNow]);
 
+  // ── Technicians' roads: kept here from each live reading, the last half hour only, no names.
+  const roads = useRef(new Map());
+  const [roadsAt, setRoadsAt] = useState(0);
+  useEffect(() => {
+    if (!live) return;
+    const at = Date.now();
+    for (const c of live.countries || []) {
+      for (const t of c.technicians || []) {
+        if (t.stale || !Number.isFinite(t.lat)) continue;
+        const key = `${c.code}:${t.id}`;
+        const was = roads.current.get(key) || { code: c.code, points: [] };
+        const last = was.points[was.points.length - 1];
+        // A jump of more than 3 km in one reading is a bad fix, not a road.
+        if (!last || (metresBetween(last, t) > 25 && metresBetween(last, t) < 3000)) was.points.push({ lat: t.lat, lng: t.lng, t: at });
+        else if (last && metresBetween(last, t) >= 3000) was.points = [{ lat: t.lat, lng: t.lng, t: at }];
+        was.job = t.status === "On Job";
+        was.seen = at;
+        roads.current.set(key, was);
+      }
+    }
+    for (const [key, r] of roads.current) {
+      r.points = r.points.filter((p) => at - p.t < TRAIL_MS);
+      if (!r.points.length || at - r.seen > TRAIL_MS) roads.current.delete(key);
+    }
+    setRoadsAt(at);
+  }, [live]);
+
+  // ── Flares: a job seen moving that is now at the customer, or finished.
+  const lastStatus = useRef(new Map());
+  const [flares, setFlares] = useState([]);
+  useEffect(() => {
+    if (!road) return;
+    const at = Date.now();
+    const fresh = [];
+    const seen = new Map();
+    for (const c of road.countries || []) {
+      for (const j of c.live || []) {
+        const before = lastStatus.current.get(j.id);
+        seen.set(j.id, j.status);
+        if (!before || before === j.status) continue;
+        if (j.status === "completed") fresh.push({ code: c.code, lat: j.lat, lng: j.lng, at, done: true });
+        else if (THERE.includes(j.status) && MOVING.includes(before)) fresh.push({ code: c.code, lat: j.lat, lng: j.lng, at, done: false });
+      }
+    }
+    lastStatus.current = seen;
+    setFlares((was) => [...was.filter((f) => at - f.at < 90000), ...fresh]);
+  }, [road]);
+
+  // ── The heartbeat: today's jobs an hour, against the usual.
+  const hoursToday = (() => {
+    const { hour, minute } = clockIn(now, zone);
+    return Math.max(1, hour + minute / 60);
+  })();
+  const paceToday = data ? data.total.jobs / hoursToday : null;
+  const paceUsual = usualData?.total?.jobs ? usualData.total.jobs / (USUAL_DAYS * 24) : null;
+  const pulse = useMemo(() => {
+    if (paceToday == null || !paceUsual) return null;
+    const ratio = Math.max(0.15, paceToday / paceUsual);
+    return { seconds: Math.min(9, Math.max(1.1, 4.5 / ratio)), ratio };
+  }, [paceToday, paceUsual]);
+
+  // ── Milestones: a supernova when the jobs ever, the customers ever, or today's jobs pass a mark.
+  const [moment, setMoment] = useState(null);
+  const [second, setSecond] = useState(() => Date.now());
+  const lastEver = useRef(null);
+  const sumEver = (key) => (road?.countries || []).filter((c) => open.some((o) => o.code === c.code)).reduce((n, c) => n + (c.ever?.[key] || 0), 0);
+  const everJobs = road ? sumEver("jobs") : null;
+  const everCustomers = road ? sumEver("customers") : null;
+  const recordOf = (code) => road?.countries?.find((c) => c.code === code)?.ever?.record_day || null;
+  useEffect(() => {
+    if (everJobs == null || !data) return;
+    const was = lastEver.current;
+    const todayBy = Object.fromEntries(open.map((c) => [c.code, c.jobs]));
+    lastEver.current = { jobs: everJobs, customers: everCustomers, today: todayBy };
+    if (!was) return;
+    let title = null;
+    const passed = (before, after, step) => Math.floor(after / step) > Math.floor(before / step);
+    if (passed(was.jobs, everJobs, JOB_STEP)) title = { big: `${num(Math.floor(everJobs / JOB_STEP) * JOB_STEP)} jobs`, small: "since Sanad began" };
+    else if (passed(was.customers, everCustomers, CUSTOMER_STEP)) title = { big: `${num(Math.floor(everCustomers / CUSTOMER_STEP) * CUSTOMER_STEP)} customers`, small: "and counting" };
+    else {
+      for (const c of open) {
+        const record = recordOf(c.code);
+        const before = was.today?.[c.code];
+        if (record && before != null && before <= record.jobs && c.jobs > record.jobs) {
+          title = { big: "Busiest day ever", small: `${num(c.jobs)} jobs today in ${c.name}, past ${num(record.jobs)}` };
+          break;
+        }
+      }
+    }
+    if (title) {
+      setMoment({ kind: "supernova", began: Date.now(), title });
+      sound.current?.swell();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [everJobs, everCustomers, data]);
+
+  // ── The moments that come round by the clock: the year on the hour, the kinds of work at half past.
+  const demo = useMemo(() => {
+    try {
+      const wanted = new URLSearchParams(window.location.search).get("moment");
+      return MOMENT_SECONDS[wanted] ? wanted : null;
+    } catch (e) {
+      return null;
+    }
+  }, []);
+  const hasYear = (year?.countries || []).some((c) => (c.months || []).length > 1);
+  const firedAt = useRef(null);
+  useEffect(() => {
+    const tick = () => {
+      const at = Date.now();
+      setMoment((was) => {
+        // A moment playing (or about to) is left to finish.
+        if (was && at - was.began < MOMENT_SECONDS[was.kind] * 1000) return was;
+        if (demo) {
+          // Shown on request: the same moment again and again, a few seconds apart.
+          if (was && at - was.began < (MOMENT_SECONDS[demo] + 8) * 1000) return was;
+          // A sample: the last thousand-mark the jobs have passed, said to be a sample.
+          const title = demo === "supernova" ? { sample: true, small: "a sample milestone, to show the moment" } : null;
+          return { kind: demo, began: at + 1500, title };
+        }
+        if (!hasYear) return was;
+        const { hour, minute } = clockIn(new Date(at), zone);
+        const key = `${dayIn(new Date(at), zone)} ${hour}:${minute}`;
+        if ((minute === 0 || minute === 30) && firedAt.current !== key) {
+          firedAt.current = key;
+          return { kind: minute === 0 ? "replay" : "kinds", began: at };
+        }
+        return was;
+      });
+    };
+    const beat = () => {
+      tick();
+      // Read the clock again each second, so a moment's words come and go on time.
+      setSecond(Date.now());
+    };
+    beat();
+    const timer = setInterval(beat, 1000);
+    return () => clearInterval(timer);
+  }, [demo, zone, hasYear]);
+  const momentOn = !!moment && second - moment.began < MOMENT_SECONDS[moment.kind] * 1000 && second >= moment.began;
+
+  // The year again: which month is coming in, and how many jobs so far. Follows the canvas's own timing.
+  const shownYear = useMemo(() => (year?.countries || []).find((c) => c.code === (showing || open[0]?.code)) || null, [year, showing, open]);
+  const [replayLine, setReplayLine] = useState(null);
+  useEffect(() => {
+    if (!momentOn || moment.kind !== "replay" || !shownYear?.months?.length) {
+      setReplayLine(null);
+      return undefined;
+    }
+    const months = shownYear.months;
+    const perMonth = months.map((m) => shownYear.cells.reduce((n, c) => n + (c.months?.[m] || 0), 0));
+    const timer = setInterval(() => {
+      const t = (Date.now() - moment.began) / 1000 / MOMENT_SECONDS.replay;
+      const lit = Math.max(0, Math.min(1, (t - 0.06) / 0.84)) * months.length;
+      const index = Math.min(months.length - 1, Math.floor(lit));
+      const sofar = perMonth.slice(0, Math.ceil(lit)).reduce((n, v) => n + v, 0);
+      setReplayLine({ month: monthName(months[index]), jobs: sofar });
+    }, 200);
+    return () => clearInterval(timer);
+  }, [momentOn, moment, shownYear]);
+
+  // ── Five-star words crossing the sky, one now and then, never during a moment.
+  const reviews = useMemo(() => (road?.countries || []).filter((c) => open.some((o) => o.code === c.code)).flatMap((c) => c.reviews || []), [road, open]);
+  const [shooting, setShooting] = useState(null);
+  const reviewTurn = useRef(0);
+  useEffect(() => {
+    if (!reviews.length) return undefined;
+    const timer = setInterval(() => {
+      if (momentOn || aim) return;
+      const r = reviews[reviewTurn.current % reviews.length];
+      reviewTurn.current += 1;
+      setShooting({ ...r, key: `${reviewTurn.current}`, top: 16 + ((reviewTurn.current * 23) % 30) });
+    }, 45000);
+    return () => clearInterval(timer);
+  }, [reviews, momentOn, aim]);
+
+  // ── The music darkens while a customer waits with no technician.
+  const longestWait = useMemo(() => {
+    let most = 0;
+    for (const c of live?.countries || []) for (const s of c.sos || []) most = Math.max(most, s.waiting_minutes || 0);
+    for (const c of road?.countries || []) for (const j of c.live || []) if (j.status === "pending" && !j.technician) most = Math.max(most, j.made_minutes_ago || 0);
+    return most;
+  }, [live, road]);
+  useEffect(() => {
+    sound.current?.tension(longestWait >= HOLE_MINUTES ? Math.min(1, longestWait / 40) : 0);
+  }, [longestWait, heard]);
+
   const openCodes = open.map((c) => c.code).join(",");
   const places = useMemo(
     () =>
@@ -283,11 +575,66 @@ function SuperWall() {
         .map((code) => {
           const drawn = heat?.countries.find((c) => c.code === code);
           const here = live?.countries.find((c) => c.code === code);
-          return drawn ? { code, center: drawn.center, points: drawn.points, zone: drawn.zones?.[0]?.shape, technicians: here?.technicians || [], sos: here?.sos || [] } : null;
+          const feed = year?.countries?.find((c) => c.code === code) || null;
+          const now = road?.countries?.find((c) => c.code === code) || null;
+          const mist = forecastData?.countries?.find((c) => c.code === code);
+          if (!drawn) return null;
+          const sosList = (here?.sos || []).filter((s) => Number.isFinite(s.lat));
+          const lights = new Map((here?.technicians || []).map((t) => [t.id, t]));
+          const holes = [
+            ...sosList.filter((s) => (s.waiting_minutes || 0) >= HOLE_MINUTES).map((s) => ({ lat: s.lat, lng: s.lng, minutes: s.waiting_minutes })),
+            ...(now?.live || [])
+              .filter((j) => j.status === "pending" && !j.technician && j.made_minutes_ago >= HOLE_MINUTES)
+              // An SOS and the job made from it are the same customer: one hole.
+              .filter((j) => !sosList.some((s) => metresBetween(s, j) < 300))
+              .map((j) => ({ lat: j.lat, lng: j.lng, minutes: j.made_minutes_ago })),
+          ];
+          const comets = (now?.live || [])
+            .filter((j) => MOVING.includes(j.status) && j.technician && lights.has(j.technician) && !lights.get(j.technician).stale)
+            .map((j) => ({ from: lights.get(j.technician), to: { lat: j.lat, lng: j.lng }, seed: hashOf(j.id) }));
+          const trails = [...roads.current.values()]
+            .filter((r) => r.code === code && r.points.length > 1)
+            .map((r) => ({ job: r.job, points: r.points.map((p) => ({ lat: p.lat, lng: p.lng, age: (Date.now() - p.t) / TRAIL_MS })) }));
+          const forecast = (mist?.points || [])
+            .slice(0, 90)
+            .map((p) => ({ lat: p.lat, lng: p.lng, perHour: p.jobs / FORECAST_DAYS }));
+          return {
+            code,
+            center: drawn.center,
+            points: drawn.points,
+            zone: drawn.zones?.[0]?.shape,
+            technicians: here?.technicians || [],
+            sos: here?.sos || [],
+            feed,
+            holes,
+            comets,
+            trails,
+            forecast,
+            flares: flares.filter((f) => f.code === code),
+          };
         })
         .filter(Boolean),
-    [openCodes, heat, live]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openCodes, heat, live, year, road, forecastData, flares, roadsAt]
   );
+
+  // The sky over the country being shown, from where the sun is now.
+  const skyPlace = (heat?.countries || []).find((c) => c.code === (showing || open[0]?.code));
+  const sky = useMemo(() => skyAt(now, skyPlace?.center?.lat, skyPlace?.center?.lng), [now, skyPlace]);
+  const neighbours = useMemo(
+    () => closed.map((c) => ({ code: c.code, name: c.name, center: (heat?.countries || []).find((h) => h.code === c.code)?.center })).filter((c) => c.center),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [closed.map((c) => c.code).join(","), heat]
+  );
+
+  // What the mist says: next hour's usual jobs, as an estimate.
+  const forecastShown = (forecastData?.countries || []).filter((c) => open.some((o) => o.code === c.code));
+  const expected = forecastShown.length ? forecastShown.reduce((n, c) => n + (c.jobs || 0), 0) / FORECAST_DAYS : null;
+  const hourWords = `${String(nextHour).padStart(2, "0")}:00–${String((nextHour + 1) % 24).padStart(2, "0")}:00`;
+
+  const comets = places.reduce((n, p) => n + p.comets.length, 0);
+  const holes = places.reduce((n, p) => n + p.holes.length, 0);
+  const shownName = open.find((c) => c.code === (showing || open[0]?.code))?.name;
 
   // What needs attention, one line at a time.
   useEffect(() => {
@@ -297,10 +644,15 @@ function SuperWall() {
   }, [pressing.length]);
   const alert = pressing.length ? pressing[line % pressing.length] : null;
 
+  const scopeAddress = `${window.location.origin}/wall/scope`;
+  const kindsOf = shownYear?.kinds || null;
+
   return (
-    <div className="wall">
-      <WallCosmos places={places} onShow={setShowing} />
+    <div className={`wall${momentOn ? ` is-moment is-moment--${moment.kind}` : ""}${aim ? " is-aimed" : ""}`}>
+      <WallCosmos places={places} onShow={setShowing} moment={momentOn ? moment : null} sky={sky} aim={aim} pulse={pulse} neighbours={neighbours} />
       <div className="wall-haze" aria-hidden="true" />
+      {/* The low sun: a warm glow along the bottom, on the side it is on (east to the right). */}
+      {sky.glow > 0.02 && <div className="wall-sun" aria-hidden="true" style={{ "--wall-sun-side": `${Math.round(sky.side * 100)}%`, opacity: Math.min(1, sky.glow) }} />}
       {open.map((c) => (
         <TodayOf key={c.code} code={c.code} onData={keepToday} />
       ))}
@@ -333,6 +685,35 @@ function SuperWall() {
         </div>
       </header>
 
+      {momentOn && moment.kind === "replay" && (
+        <div className="wall-moment" role="status">
+          <div className="wall-moment-kicker">The year in a minute{shownName ? `, ${shownName}` : ""}</div>
+          <div className="wall-moment-big">{replayLine?.month || " "}</div>
+          <div className="wall-moment-small">{replayLine ? `${num(replayLine.jobs)} jobs so far` : ""}</div>
+        </div>
+      )}
+      {momentOn && moment.kind === "kinds" && (
+        <div className="wall-moment" role="status">
+          <div className="wall-moment-kicker">Every kind of work, the last year{shownName ? ` in ${shownName}` : ""}</div>
+          {kindsOf && (
+            <div className="wall-sr-only">
+              {Object.keys(KIND_NAMES)
+                .filter((k) => kindsOf[k])
+                .map((k) => `${KIND_NAMES[k]} ${num(kindsOf[k])}`)
+                .join(", ")}
+            </div>
+          )}
+        </div>
+      )}
+      {momentOn && moment.kind === "supernova" && moment.title && (
+        <div className="wall-moment wall-moment--nova" role="status">
+          <div className="wall-moment-big">{moment.title.sample ? `${num(Math.floor((everJobs || 0) / JOB_STEP) * JOB_STEP)} jobs` : moment.title.big}</div>
+          <div className="wall-moment-small">{moment.title.small}</div>
+        </div>
+      )}
+
+      <ShootingStar review={shooting} />
+
       <div className="wall-floor">
         <div className="wall-hero">
           <div className="wall-hero-number">{jobs == null ? "–" : num(jobs)}</div>
@@ -343,6 +724,12 @@ function SuperWall() {
                 {one ? local(takenOf(one)) : usd(takenUsd)}
                 {one && usdOf(one) != null && <span>{usd(usdOf(one))}</span>}
                 <em>taken today</em>
+              </div>
+            )}
+            {pulse && paceToday != null && (
+              <div className="wall-hero-pulse">
+                <i aria-hidden="true" style={{ animationDuration: `${pulse.seconds}s` }} />
+                {num(paceToday, 1)} jobs an hour today · usual {num(paceUsual, 1)}
               </div>
             )}
           </div>
@@ -371,6 +758,8 @@ function SuperWall() {
         </div>
       )}
 
+      {!noAim && aimData !== undefined && !aim && <ScopeCode address={scopeAddress} />}
+
       {wanted && held && !heard && (
         <div className="wall-wake" role="status">
           <span className="wall-wake-ring" aria-hidden="true" />
@@ -394,7 +783,22 @@ function SuperWall() {
         )}
         <div className="wall-caption">
           {heat ? starWords : "Every star is a job of the last year, where it happened"} · the red veins join the busiest places ·
-          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job{quiet ? " (faint: phone not heard from)" : ""} <i className="wall-key wall-key--sos" /> SOS waiting{heard ? " · a bell rings for each new job" : ""}
+          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job{quiet ? " (faint: phone not heard from)" : ""} <i className="wall-key wall-key--sos" /> SOS waiting
+          {!noRoad && road && (
+            <>
+              {" "}
+              · <i className="wall-key wall-key--comet" /> on the way to a job{comets ? ` (${num(comets)})` : ""} · <i className="wall-key wall-key--hole" /> a customer waiting {HOLE_MINUTES}+ min with no technician{holes ? ` (${num(holes)})` : ""}
+            </>
+          )}
+          {expected != null && (
+            <>
+              {" "}
+              · <i className="wall-key wall-key--mist" /> mist: where jobs usually come in {hourWords}, about {num(expected, 1)} (an estimate from the last {FORECAST_DAYS / 7} weeks)
+            </>
+          )}
+          {" "}· the lines behind technicians are their last half hour · the sky follows the sun{shownName ? ` over ${shownName}` : ""}{sky.words ? ` (${sky.words})` : ""}
+          {pulse ? " · the galaxy beats with today's pace" : ""}
+          {heard ? " · a bell rings for each new job" : ""}
         </div>
       </footer>
     </div>

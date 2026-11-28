@@ -238,6 +238,22 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: (id) => ({ url: `/super/costs/${id}`, method: "DELETE" }),
       invalidatesTags: ["Comparison"],
     }),
+    // The wall screen's own layers: the year by month and by kind of work,
+    // the jobs on the road now, five-star words, milestones.
+    getSuperWall: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/wall", params), method: "GET" }),
+    }),
+    // Its live part only, light enough to ask for every few seconds.
+    getSuperWallLive: builder.query({
+      query: (params) => ({ url: withQuery("/super/insights/wall/live", params), method: "GET" }),
+    }),
+    // The phone "telescope": where a phone is pointing the wall.
+    getWallAim: builder.query({
+      query: () => ({ url: "/super/wall/aim", method: "GET" }),
+    }),
+    setWallAim: builder.mutation({
+      query: (body) => ({ url: "/super/wall/aim", method: "POST", body }),
+    }),
   }),
 });
 
@@ -298,6 +314,10 @@ export const {
   useGetSuperCostsQuery,
   useAddSuperCostMutation,
   useRemoveSuperCostMutation,
+  useGetSuperWallQuery,
+  useGetSuperWallLiveQuery,
+  useGetWallAimQuery,
+  useSetWallAimMutation,
 } = superInsightsApi;
 
 export { withQuery };

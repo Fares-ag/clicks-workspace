@@ -167,8 +167,9 @@ function SuperLayout() {
     if (narrow) setMenuOpen(false);
   };
 
-  // The wall screen has no menu: it is read from across a room.
-  if (location.pathname === "/wall") {
+  // The wall screen has no menu: it is read from across a room. Nor does the
+  // phone page that points it.
+  if (location.pathname === "/wall" || location.pathname === "/wall/scope") {
     return (
       <div className="super-shell">
         <Outlet />

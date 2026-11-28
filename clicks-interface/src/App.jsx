@@ -21,6 +21,7 @@ const SuperCustomers = lazyPage(() => import("./pages/Super/SuperCustomers.jsx")
 const SuperFinancials = lazyPage(() => import("./pages/Super/SuperFinancials.jsx"));
 const SuperAlerts = lazyPage(() => import("./pages/Super/SuperAlerts.jsx"));
 const SuperWall = lazyPage(() => import("./pages/Super/SuperWall.jsx"));
+const WallScope = lazyPage(() => import("./pages/Super/WallScope.jsx"));
 const SuperCountries = lazyPage(() => import("./pages/Super/SuperCountries.jsx"));
 const SuperZones = lazyPage(() => import("./pages/Super/SuperZones.jsx"));
 const SuperActivity = lazyPage(() => import("./pages/Super/SuperActivity.jsx"));
@@ -131,6 +132,7 @@ function SuperApp({ token, location }) {
         <Route path="/alerts" element={<SuperAlerts />} />
         <Route path="/today" element={<SuperHome />} />
         <Route path="/wall" element={<SuperWall />} />
+        <Route path="/wall/scope" element={<WallScope />} />
         <Route path="/countries" element={<SuperCountries />} />
         <Route path="/zones" element={<SuperZones />} />
         <Route path="/activity" element={<SuperActivity />} />

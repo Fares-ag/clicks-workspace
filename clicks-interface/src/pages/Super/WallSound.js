@@ -214,6 +214,21 @@ export function scoreOn(ctx, { volume = 0.72 } = {}) {
       bellAt(88, at, 0.3, -0.2);
       bellAt(95, at + 0.28, 0.24, 0.25);
     },
+    /** A rising run of bells for a milestone: no louder than the job bell, only longer. */
+    swell() {
+      const at = ctx.currentTime + 0.05;
+      [76, 81, 83, 88, 93, 95, 100].forEach((midi, i) => bellAt(midi, at + i * 0.32, 0.22 - i * 0.012, i % 2 ? 0.35 : -0.35));
+    },
+    /**
+     * How long a customer has been waiting with no technician, 0 to 1. The
+     * music darkens and lowers as the wait grows: the pad loses its brightness.
+     * It only ever takes sound away, so it cannot make the wall louder.
+     */
+    tension(amount) {
+      const t = Math.min(1, Math.max(0, amount || 0));
+      tone.frequency.setTargetAtTime(2300 - 1300 * t, ctx.currentTime, 3);
+      driftBy.gain.setTargetAtTime(800 - 500 * t, ctx.currentTime, 3);
+    },
   };
 }
 
@@ -254,6 +269,12 @@ export function createWallSound({ onChange } = {}) {
     },
     bell() {
       if (!closed && ctx.state === "running") score.bell();
+    },
+    swell() {
+      if (!closed && ctx.state === "running") score.swell();
+    },
+    tension(amount) {
+      if (!closed) score.tension(amount);
     },
     close() {
       if (closed) return;

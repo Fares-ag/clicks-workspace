@@ -2330,6 +2330,374 @@ button.wall-leave {
   box-sizing: border-box;
 }
 
+.wall-key--comet {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(140, 180, 255, 0), #dcebff);
+  box-shadow: 0 0 8px #8fb8ff;
+}
+
+.wall-key--hole {
+  background: #000;
+  border: 2px solid #ff9a6a;
+  box-shadow: 0 0 8px #ff7a4d;
+  box-sizing: border-box;
+}
+
+.wall-key--mist {
+  background: rgba(150, 120, 255, 0.75);
+  box-shadow: 0 0 10px 3px rgba(150, 120, 255, 0.55);
+}
+
+/* Today's pace: a small heart that beats as fast as the galaxy does. */
+.wall-hero-pulse {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--wall-faint);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.wall-hero-pulse i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--wall-ember);
+  box-shadow: 0 0 10px var(--wall-ember);
+  animation: wall-heart 4s ease-out infinite;
+}
+
+@keyframes wall-heart {
+  0%,
+  30%,
+  100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  6% {
+    transform: scale(1.7);
+    opacity: 1;
+  }
+  14% {
+    transform: scale(1.1);
+  }
+  22% {
+    transform: scale(1.45);
+    opacity: 0.9;
+  }
+}
+
+/* While a moment plays, the figures step back so it can be read. */
+.wall.is-moment .wall-floor,
+.wall.is-moment .wall-each,
+.wall.is-moment .wall-foot,
+.wall.is-aimed .wall-floor,
+.wall.is-aimed .wall-each {
+  opacity: 0.3;
+  transition: opacity 1.6s ease;
+}
+
+.wall .wall-floor,
+.wall .wall-each,
+.wall .wall-foot {
+  transition: opacity 1.6s ease;
+}
+
+/* A moment's words: what is being told, in the middle of the room. */
+.wall > .wall-moment {
+  position: absolute;
+  left: 50%;
+  top: 15%;
+  z-index: 3;
+  width: min(900px, 90vw);
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: wall-arrive 1.6s ease both;
+}
+
+.wall-moment-kicker {
+  color: var(--wall-soft);
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.wall-moment-big {
+  margin-top: 10px;
+  font-size: clamp(48px, 8vh, 92px);
+  font-weight: 200;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 30px rgba(255, 111, 92, 0.55), 0 0 90px rgba(152, 31, 31, 0.8);
+}
+
+.wall-moment-small {
+  margin-top: 6px;
+  color: var(--wall-soft);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wall-moment--nova {
+  top: 36%;
+}
+
+.wall-moment--nova .wall-moment-big {
+  font-size: clamp(64px, 12vh, 140px);
+  animation: wall-nova 13s ease both;
+}
+
+@keyframes wall-nova {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+    filter: blur(12px);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.04);
+    filter: blur(0);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+/* Read out to a screen reader; the planets on the canvas carry it for the eye. */
+.wall-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A five-star review crossing the sky: the customer's words only. */
+.wall > .wall-shooting {
+  position: absolute;
+  top: var(--wall-shoot-top, 24%);
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 62vw;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: wall-shoot 16s cubic-bezier(0.25, 0.6, 0.35, 1) both;
+}
+
+.wall-shooting-tail {
+  width: 160px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 230, 196, 0), rgba(255, 240, 220, 0.95));
+  box-shadow: 0 0 12px rgba(255, 220, 180, 0.7);
+}
+
+.wall-shooting-stars {
+  color: #ffd89a;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 10px rgba(255, 200, 120, 0.8);
+}
+
+.wall-shooting q {
+  overflow: hidden;
+  color: var(--wall-ink);
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 300;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 18px rgba(9, 5, 19, 0.9);
+}
+
+@keyframes wall-shoot {
+  0% {
+    opacity: 0;
+    transform: translate(-40vw, -3vh);
+  }
+  10% {
+    opacity: 1;
+  }
+  20%,
+  80% {
+    transform: translate(16vw, 0);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(70vw, 3vh);
+  }
+}
+
+.wall > .wall-sun {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(55% 45% at var(--wall-sun-side, 50%) 108%, rgba(255, 128, 72, 0.2) 0%, rgba(200, 70, 90, 0.08) 45%, rgba(200, 70, 90, 0) 75%);
+  transition: opacity 20s linear;
+}
+
+/* The telescope's QR code: small, at the side, for a head-office phone. */
+.wall > .wall-scope-code {
+  position: absolute;
+  right: 44px;
+  top: 46%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--wall-faint);
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+.wall-scope-code svg {
+  width: 76px;
+  height: 76px;
+  border-radius: 6px;
+}
+
+.wall-scope-code div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 120px;
+}
+
+.wall-scope-code strong {
+  color: var(--wall-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The phone page that points the wall. Light, like every other head-office page. */
+.wall-scope {
+  min-height: 100vh;
+  padding: 18px 16px 28px;
+  box-sizing: border-box;
+  background: #f7f6fb;
+  color: #1c1830;
+}
+
+.wall-scope header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wall-scope h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.wall-scope header p {
+  margin: 4px 0 0;
+  color: #5c5873;
+  font-size: 14px;
+}
+
+.wall-scope header a {
+  flex: none;
+  padding: 8px 14px;
+  border: 1px solid #d8d4e6;
+  border-radius: 999px;
+  color: #1c1830;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.wall-scope-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.wall-scope-places button,
+.wall-scope-buttons button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #d8d4e6;
+  border-radius: 999px;
+  background: #fff;
+  color: #1c1830;
+  font: inherit;
+  font-size: 15px;
+}
+
+.wall-scope-places button.is-on,
+.wall-scope-buttons button[aria-pressed="true"] {
+  border-color: #d6202f;
+  background: #d6202f;
+  color: #fff;
+}
+
+.wall-scope-map {
+  display: block;
+  width: 100%;
+  height: min(62vh, 520px);
+  margin-top: 14px;
+  border: 1px solid #e4e1ee;
+  border-radius: 16px;
+  background: #fff;
+  touch-action: none;
+}
+
+.wall-scope-count {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.wall-scope-count strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wall-scope-width {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+
+.wall-scope-width input {
+  flex: 1;
+  accent-color: #d6202f;
+}
+
+.wall-scope-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.wall-scope-buttons button.is-quiet {
+  color: #5c5873;
+}
+
+.wall-scope-note {
+  margin: 12px 0 0;
+  color: #5c5873;
+  font-size: 13px;
+}
+
 @keyframes wall-arrive {
   from {
     opacity: 0;
@@ -2358,6 +2726,11 @@ button.wall-leave {
   .wall > .wall-cosmos,
   .wall > .wall-haze {
     position: fixed;
+  }
+
+  .wall > .wall-scope-code,
+  .wall > .wall-shooting {
+    display: none;
   }
 
   .wall-top,
