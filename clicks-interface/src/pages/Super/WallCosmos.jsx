@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { drawLand, drawPlaceNames, hasLand } from "./WallLand";
 
 /**
  * The room behind the wall screen: the country drawn in light, on a canvas.
@@ -475,9 +476,13 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           }
         }
 
-        // The country's edge, as a line of faint light.
+        // The land itself: coast and a faint body of land, so the galaxy is plainly the country.
+        drawLand(ctx, { code: place.code, toKm: d.toKm, sx, sy, scale, fade: still ? 1 : 0.17, show: breath, width, height });
+        ctx.globalCompositeOperation = "lighter";
+
+        // The service area's edge, as a line of faint light (fainter where the real coast is drawn).
         if (d.outline.length > 2) {
-          ctx.globalAlpha = 0.1 * breath;
+          ctx.globalAlpha = (hasLand(place.code) ? 0.04 : 0.1) * breath;
           ctx.strokeStyle = "#b7a3ff";
           ctx.lineWidth = 1.2;
           ctx.setLineDash([2, 7]);
@@ -898,6 +903,10 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           ctx.fill();
           text("SOS", c.x, c.y - 20, { size: 13, weight: 700, alpha: 0.9 * live, color: "#ff8a8a" });
         }
+
+        // The towns' names, over the stars so they stay readable.
+        drawPlaceNames(ctx, { code: place.code, toKm: d.toKm, sx, sy, scale, show: breath, width, height });
+        ctx.globalCompositeOperation = "lighter";
 
         // In the next-hour chapter, the likeliest place is named as such (an estimate, as the key says).
         if (mist.length && focus.mist > 0.5 && replay < 0) {
