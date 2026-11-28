@@ -54,6 +54,50 @@ const MARKS = {
   refused: { shape: "cross", colour: "#101828", label: "Request refused outside the zone" },
 };
 
+// Technicians are drawn as the same van the admin's Live Map and the
+// technician app use, with the same signs: a little smaller with a red dot on
+// a job, faded with "!" when the phone has not been heard from.
+const VAN = "/icons/map_icon.png";
+const VAN_SIZE = 120;
+const VAN_ON_JOB_SIZE = 110;
+// Icons are compared by identity by the map library: made once per size.
+const vanIcons = new Map();
+function vanIcon(size) {
+  let made = vanIcons.get(size);
+  if (!made) {
+    made = {
+      url: VAN,
+      scaledSize: new window.google.maps.Size(size, size),
+      anchor: new window.google.maps.Point(size / 2, size / 2),
+    };
+    vanIcons.set(size, made);
+  }
+  return made;
+}
+const VAN_LABEL_ON_JOB = { text: "●", color: "#F04438", fontSize: "14px", fontWeight: "700" };
+const VAN_LABEL_QUIET = { text: "!", color: "#ffffff", fontSize: "11px", fontWeight: "700" };
+function vanMarker(t) {
+  const onJob = t.status === "On Job";
+  return {
+    icon: vanIcon(onJob ? VAN_ON_JOB_SIZE : VAN_SIZE),
+    label: t.stale ? VAN_LABEL_QUIET : onJob ? VAN_LABEL_ON_JOB : undefined,
+    opacity: t.stale ? 0.45 : 1,
+  };
+}
+
+function VanKey({ kind, children }) {
+  return (
+    <li>
+      <span className={`super-van-key super-van-key--${kind}`} aria-hidden="true">
+        <img src={VAN} alt="" />
+        {kind === "on_job" && <i>●</i>}
+        {kind === "stale" && <i>!</i>}
+      </span>
+      {children}
+    </li>
+  );
+}
+
 function icon(kind, scale = 7) {
   const mark = MARKS[kind];
   return {
@@ -93,7 +137,10 @@ function Legend({ layer, speedTop }) {
   if (layer === "live") {
     return (
       <ul className="super-key">
-        {["online", "on_job", "sos", "job", "stale"].map((k) => (
+        <VanKey kind="online">{MARKS.online.label}</VanKey>
+        <VanKey kind="on_job">{MARKS.on_job.label}</VanKey>
+        <VanKey kind="stale">{MARKS.stale.label}</VanKey>
+        {["sos", "job"].map((k) => (
           <li key={k}>
             <svg width="16" height="16" viewBox="-1.5 -1.5 3 3" aria-hidden="true">
               <path d={SHAPES[MARKS[k].shape]} fill={MARKS[k].colour} />
@@ -134,12 +181,7 @@ function Legend({ layer, speedTop }) {
       )}
       {layer === "supply" && (
         <ul className="super-key">
-          <li>
-            <svg width="16" height="16" viewBox="-1.5 -1.5 3 3" aria-hidden="true">
-              <path d={SHAPES.circle} fill={MARKS.online.colour} />
-            </svg>
-            {MARKS.online.label}
-          </li>
+          <VanKey kind="online">{MARKS.online.label}</VanKey>
         </ul>
       )}
     </div>
@@ -264,7 +306,7 @@ function LayerMap({ layer, live, heat, height, focus, show = SHOW_ALL }) {
       {layer === "supply" &&
         heat.flatMap((c) =>
           c.idle_technicians.map((p, i) => (
-            <Marker key={`${c.code}-idle-${i}`} position={p} icon={icon("online", 6)} title={MARKS.online.label} />
+            <Marker key={`${c.code}-idle-${i}`} position={p} icon={vanIcon(VAN_SIZE)} title={MARKS.online.label} />
           ))
         )}
 
@@ -330,7 +372,7 @@ function LayerMap({ layer, live, heat, height, focus, show = SHOW_ALL }) {
             <Marker
               key={`tech-${t.id}`}
               position={{ lat: t.lat, lng: t.lng }}
-              icon={icon(t.stale ? "stale" : t.status === "On Job" ? "on_job" : "online", 7)}
+              {...vanMarker(t)}
               title={`${c.name}: ${t.name}, ${t.status}${t.stale ? " (position is old)" : ""}`}
             />
           )),

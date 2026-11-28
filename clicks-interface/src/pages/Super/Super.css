@@ -831,6 +831,49 @@
   flex: none;
 }
 
+/* The technician van in the key: the picture has a wide glow round a small
+   van, so it is shown large and the box crops it to the van. */
+.super-van-key {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.super-van-key img {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  left: -19px;
+  top: -19px;
+}
+
+.super-van-key i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.super-van-key--on_job i {
+  color: #f04438;
+}
+
+.super-van-key--stale img {
+  opacity: 0.45;
+}
+
+.super-van-key--stale i {
+  color: #ffffff;
+  font-size: 10px;
+}
+
 .super-key-box {
   width: 14px;
   height: 10px;
