@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
-import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
@@ -11,7 +10,6 @@ import 'package:clicks_technician/features/home/ui/view/widgets/notifications_po
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import '../../../../core/config/tech_market.dart';
 
@@ -382,10 +380,11 @@ class _TotalEarningsCard extends StatelessWidget {
               ],
             ),
           ),
-          SvgPicture.asset(
-            AssetsManager.arrowSvg,
-            width: 56.r,
-            height: 56.r,
+          // Not the old Clicks "C" mark (arrow.svg): Sanad's brand only.
+          Icon(
+            Icons.account_balance_wallet_rounded,
+            size: 52.r,
+            color: Colors.white.withValues(alpha: 0.9),
           ),
         ],
       ),

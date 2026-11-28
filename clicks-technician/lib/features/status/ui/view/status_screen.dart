@@ -43,7 +43,7 @@ class StatusScreen extends StatelessWidget {
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: Image.asset(
-                              AssetsManager.logoHeader,
+                              AssetsManager.logoFor(context),
                               height: 56.h,
                               color: SanadColors.red,
                               colorBlendMode: BlendMode.srcIn,
