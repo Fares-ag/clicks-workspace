@@ -42,6 +42,97 @@ const DUST = 900;
 const TAU = Math.PI * 2;
 
 /**
+ * How finely the room is drawn. The wall starts at the top and, when a screen
+ * cannot keep up (a TV, an older laptop, a phone), steps down by itself: fewer
+ * pixels, less dust, part of the stars, then fewer frames. It steps back up when
+ * there is room again. `ratio` is canvas pixels per screen pixel (at most the screen's own).
+ */
+const QUALITY = [
+  { ratio: 1.5, dust: 1, stars: 1, fps: 60 },
+  { ratio: 1, dust: 1, stars: 1, fps: 60 },
+  { ratio: 0.85, dust: 0.6, stars: 0.7, fps: 60 },
+  { ratio: 0.7, dust: 0.4, stars: 0.5, fps: 30 },
+];
+
+/**
+ * Stars painted in a few strokes instead of one each: every star goes into a
+ * tray for its colour and its strength (rounded to one of 24 steps, each about
+ * a quarter brighter than the last), and each tray is filled as one shape.
+ * Thousands of small paints become a few dozen, which is most of the wall's cost.
+ */
+const STEPS = 24;
+const FAINTEST = 0.004;
+const STEP_RATIO = Math.log(1 / FAINTEST) / (STEPS - 1);
+function starBatch() {
+  const trays = new Map();
+  const trayOf = (colour) => {
+    let t = trays.get(colour);
+    if (!t) {
+      t = Array.from({ length: STEPS }, () => ({ n: 0, xs: new Float32Array(4096), ys: new Float32Array(4096), ss: new Float32Array(4096) }));
+      trays.set(colour, t);
+    }
+    return t;
+  };
+  return {
+    add(colour, alpha, x, y, side) {
+      if (alpha < FAINTEST * 0.5) return;
+      const step = clamp(Math.round(Math.log(alpha / FAINTEST) / STEP_RATIO), 0, STEPS - 1);
+      const b = trayOf(colour)[step];
+      if (b.n === b.xs.length) {
+        const grow = (a) => {
+          const next = new Float32Array(a.length * 2);
+          next.set(a);
+          return next;
+        };
+        b.xs = grow(b.xs);
+        b.ys = grow(b.ys);
+        b.ss = grow(b.ss);
+      }
+      b.xs[b.n] = x;
+      b.ys[b.n] = y;
+      b.ss[b.n] = side;
+      b.n += 1;
+    },
+    paint(ctx) {
+      for (const [colour, steps] of trays) {
+        ctx.fillStyle = colour;
+        for (let k = 0; k < STEPS; k += 1) {
+          const b = steps[k];
+          if (!b.n) continue;
+          ctx.globalAlpha = Math.min(1, FAINTEST * Math.exp(k * STEP_RATIO));
+          ctx.beginPath();
+          for (let i = 0; i < b.n; i += 1) {
+            const side = b.ss[i];
+            if (side < 1.5) ctx.rect(b.xs[i], b.ys[i], side, side);
+            else {
+              const r = side * 0.56;
+              ctx.moveTo(b.xs[i] + r, b.ys[i]);
+              ctx.arc(b.xs[i], b.ys[i], r, 0, TAU);
+            }
+          }
+          ctx.fill();
+          b.n = 0;
+        }
+      }
+    },
+  };
+}
+
+/** A soft round glow in one colour, drawn once and then stamped. */
+function glowSprite(rgb, strength, px = 64) {
+  const c = document.createElement("canvas");
+  c.width = px;
+  c.height = px;
+  const m = c.getContext("2d");
+  const g = m.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px / 2);
+  g.addColorStop(0, `rgba(${rgb}, ${strength})`);
+  g.addColorStop(1, `rgba(${rgb}, 0)`);
+  m.fillStyle = g;
+  m.fillRect(0, 0, px, px);
+  return c;
+}
+
+/**
  * The wall tells one thing at a time (a chapter, chosen by SuperWall), and
  * lets the rest go quiet behind it, so the room can be read at a glance:
  *  - now:  who is out, who is on the way, who is waiting;
@@ -313,6 +404,12 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
       m.fillRect(0, 0, 128, 128);
     }
 
+    const techGlow = { job: glowSprite("110, 160, 255", 0.4), free: glowSprite("90, 240, 180", 0.4) };
+    const batch = starBatch();
+    // Start one step down on a small or modest machine; the frame clock below decides from there.
+    const modest = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+    let level = modest ? 1 : 0;
+
     const far = Array.from({ length: 420 }, () => ({ x: random(), y: random(), size: 0.5 + random() * 1.1, light: 0.15 + random() * 0.5, phase: random() * TAU, speed: 0.3 + random() }));
     const dust = Array.from({ length: DUST }, () => ({ x: 0, y: 0, life: 0, warm: random() < 0.16 }));
     const settle = (d, cx, cy) => {
@@ -323,7 +420,8 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
     };
 
     const size = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      const ratio = Math.min(window.devicePixelRatio || 1, QUALITY[level].ratio);
+      canvas.dataset.quality = String(level);
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       canvas.width = Math.round(width * ratio);
@@ -389,11 +487,9 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           ctx.moveTo(s.x * width, s.y * height);
           ctx.lineTo(s.x * width + dx * rush * 0.6, s.y * height + dy * rush * 0.6);
           ctx.stroke();
-        } else {
-          ctx.globalAlpha = a;
-          ctx.fillRect(s.x * width, s.y * height, s.size, s.size);
-        }
+        } else batch.add("#cfd6ff", a, s.x * width, s.y * height, Math.min(s.size, 1.4));
       }
+      batch.paint(ctx);
 
       if (list.length) {
         const turn = Math.floor(seconds / JOURNEY);
@@ -548,8 +644,13 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         // During a moment the stars are the story, so they keep their full light.
         const starsShown = mix(focus.stars, 1, held);
         const dim = (0.1 + eased * 0.22) * (1 + thump * 0.2) * starsShown;
-        let tone = "";
+        // On a slow screen only part of the stars are drawn, each a little brighter, so the glow stays.
+        const share = QUALITY[level].stars;
+        const lift = 1 / share;
+        let idx = -1;
         for (const s of d.stars) {
+          idx += 1;
+          if (share < 1 && (idx * 0.6180339887) % 1 >= share) continue;
           let x = sx(s.x);
           let y = sy(s.y);
           let light = s.light * (0.5 + 0.5 * Math.sin(seconds * s.speed + s.phase)) * dim * breath * (1 - 0.7 * s.crowd * eased);
@@ -596,19 +697,10 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           }
           if (light <= 0.002 || x < -4 || y < -4 || x > width + 4 || y > height + 4) continue;
           const want = pull > 0.02 && s.kind ? KIND_COLOURS[s.kind] : s.tone === 1 ? "#ffe6c4" : s.tone === 2 ? "#ff8f7c" : "#dfe6ff";
-          if (want !== tone) {
-            tone = want;
-            ctx.fillStyle = tone;
-          }
-          ctx.globalAlpha = Math.min(1, pull > 0.02 ? light * (1 + pull * 1.6) : light);
-          const side = s.size * grow;
-          if (side < 1.5) ctx.fillRect(x, y, side, side);
-          else {
-            ctx.beginPath();
-            ctx.arc(x, y, side * 0.56, 0, TAU);
-            ctx.fill();
-          }
+          const alpha = Math.min(1, (pull > 0.02 ? light * (1 + pull * 1.6) : light) * lift);
+          batch.add(want, alpha, x, y, s.size * grow);
         }
+        batch.paint(ctx);
 
         // The planets' names and counts.
         if (pull > 0.3) {
@@ -701,12 +793,14 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
 
         // Dust in the current: it turns about the heart of the city and curls round each technician.
         if (!still) {
+          const specks = Math.round(DUST * QUALITY[level].dust);
           for (const warm of [false, true]) {
             ctx.globalAlpha = (warm ? 0.22 : 0.16) * breath * mix(0.5, 1, focus.live);
             ctx.strokeStyle = warm ? "#ff7d6a" : "#c9d6ff";
             ctx.lineWidth = 1;
             ctx.beginPath();
-            for (const p of dust) {
+            for (let n = 0; n < specks; n += 1) {
+              const p = dust[n];
               if (p.warm !== warm) continue;
               const dx = p.x - heartX;
               const dy = p.y - heartY;
@@ -868,13 +962,9 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         for (const l of lights) {
           if (l.x < -60 || l.y < -60 || l.x > width + 60 || l.y > height + 60) continue;
           // A small glow and a clear dot in the technician's colour, so a crowd of them at a base stays a set of dots and not one white blaze.
-          const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 22);
-          g.addColorStop(0, l.job ? "rgba(110, 160, 255, 0.4)" : "rgba(90, 240, 180, 0.4)");
-          g.addColorStop(1, "rgba(0, 0, 0, 0)");
           const faint = l.quiet ? 0.3 : 1;
           ctx.globalAlpha = (0.55 + 0.25 * Math.sin(seconds * 1.6 + l.x)) * live * faint;
-          ctx.fillStyle = g;
-          ctx.fillRect(l.x - 22, l.y - 22, 44, 44);
+          ctx.drawImage(l.job ? techGlow.job : techGlow.free, l.x - 22, l.y - 22, 44, 44);
           ctx.globalCompositeOperation = "source-over";
           ctx.globalAlpha = live * (l.quiet ? 0.45 : 1);
           ctx.fillStyle = l.job ? "#8fb8ff" : "#7dffc4";
@@ -1017,14 +1107,70 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
     // The wall is left on for days: a fault in one frame is reported once and the
     // next frame is still asked for, so the room never freezes.
     let told = false;
+    // The frame clock: every few seconds it looks at how evenly frames came, and
+    // steps the quality down when the screen falls behind, or tries a step up
+    // after a while when it has kept up. `quickest` is the screen's own pace
+    // (60, 120 or 50 a second), learnt from the shortest gaps seen.
+    const clock = { last: 0, drawn: 0, sum: 0, count: 0, gaps: [], since: performance.now(), quickest: Infinity, upAt: performance.now() + 60000, wait: 60000, triedUpAt: 0 };
+    const setLevel = (next, now) => {
+      if (next === level) return;
+      const up = next < level;
+      level = next;
+      size();
+      Object.assign(clock, { sum: 0, count: 0, gaps: [], since: now });
+      if (up) clock.triedUpAt = now;
+    };
+    const judge = (now) => {
+      if (now - clock.since < 2500 || clock.count < 20) return;
+      const mean = clock.sum / clock.count;
+      if (clock.gaps.length >= 20) {
+        // The screen's pace: the quicker end of the gaps (not the single quickest, which can be a hiccup).
+        clock.gaps.sort((a, b) => a - b);
+        // Sixty a second is smooth enough: a faster screen is not asked to keep its own pace.
+        clock.quickest = Math.min(clock.quickest, Math.max(1000 / 60, clock.gaps[Math.floor(clock.gaps.length * 0.1)]));
+      }
+      if (!Number.isFinite(clock.quickest)) clock.quickest = 1000 / 60;
+      const pace = QUALITY[level].fps < 60 ? Math.max(clock.quickest, 1000 / QUALITY[level].fps) : clock.quickest;
+      const behind = mean > pace * 1.35 + 2;
+      if (behind && level < QUALITY.length - 1) {
+        // A step up that did not hold: wait twice as long before trying again (up to 15 minutes).
+        if (clock.triedUpAt && now - clock.triedUpAt < 12000) clock.wait = Math.min(clock.wait * 2, 900000);
+        clock.triedUpAt = 0;
+        clock.upAt = now + clock.wait;
+        setLevel(level + 1, now);
+        return;
+      }
+      if (!behind && level > 0 && now >= clock.upAt) {
+        clock.upAt = now + clock.wait;
+        setLevel(level - 1, now);
+        return;
+      }
+      Object.assign(clock, { sum: 0, count: 0, gaps: [], since: now });
+    };
     const loop = (now) => {
+      frame = requestAnimationFrame(loop);
+      const gap = now - clock.last;
+      clock.last = now;
+      // A frame rate cap on the lowest step: skip frames that come too soon.
+      const cap = QUALITY[level].fps;
+      if (cap < 60 && now - clock.drawn < 1000 / cap - 4) return;
+      const drawnGap = now - clock.drawn;
+      clock.drawn = now;
+      // Counted for the speed check; a plain property, so the page's styles are not touched each frame.
+      canvas.wallFrames = (canvas.wallFrames || 0) + 1;
+      // Gaps from a hidden tab or a pause are not the screen's pace.
+      if (!document.hidden && drawnGap > 0 && drawnGap < 250) {
+        if (cap >= 60 && gap > 0 && gap < 250) clock.gaps.push(gap);
+        clock.sum += drawnGap;
+        clock.count += 1;
+      }
       try {
         draw(now);
       } catch (e) {
         if (!told) console.error("Wall drawing:", e);
         told = true;
       }
-      frame = requestAnimationFrame(loop);
+      judge(now);
     };
 
     if (still) {
