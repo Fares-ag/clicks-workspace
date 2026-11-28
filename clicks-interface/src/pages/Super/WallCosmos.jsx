@@ -506,7 +506,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         // Every job a star.
         const grow = 0.75 + eased * 0.85;
         // Far away the stars crowd together, so each one is dimmer.
-        const dim = (0.1 + eased * 0.26) * (1 + thump * 0.35);
+        const dim = (0.1 + eased * 0.26) * (1 + thump * 0.2);
         let tone = "";
         for (const s of d.stars) {
           let x = sx(s.x);
