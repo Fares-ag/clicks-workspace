@@ -38,7 +38,7 @@
         <!-- Data-only FCM: client shows urgent local notification -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="clicks_job_urgent_v4" />
+            android:value="clicks_job_urgent_v5" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

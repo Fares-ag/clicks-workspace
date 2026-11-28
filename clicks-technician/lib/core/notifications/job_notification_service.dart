@@ -19,8 +19,21 @@ import '../../firebase_options.dart';
 import 'urgent_alarm_volume.dart';
 
 /// Bumped channel id when sound / insistent behavior changes (Android channels
-/// are immutable after first create).
-const String kJobUrgentChannelId = 'clicks_job_urgent_v4';
+/// are immutable after first create). v5 (28 Nov 2026): Sanad's own new-job
+/// sound.
+const String kJobUrgentChannelId = 'clicks_job_urgent_v5';
+
+/// Earlier urgent channels, removed so the phone's settings list one alarm
+/// channel. A push that still names one of them (a server not yet updated)
+/// then lands on the app's default channel from the manifest, which is
+/// [kJobUrgentChannelId], so it rings with the new sound and is cleared as a
+/// push copy like any other.
+const List<String> kOldJobUrgentChannelIds = <String>[
+  'clicks_job_urgent_v1',
+  'clicks_job_urgent_v2',
+  'clicks_job_urgent_v3',
+  'clicks_job_urgent_v4',
+];
 
 /// The same alert on a channel with no sound of its own: used while the
 /// app's alarm is ringing, so one job makes one sound.
@@ -557,6 +570,12 @@ class JobNotificationService {
     final android = _local.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (android == null) return;
+
+    for (final old in kOldJobUrgentChannelIds) {
+      try {
+        await android.deleteNotificationChannel(old);
+      } catch (_) {}
+    }
 
     const channel = AndroidNotificationChannel(
       kJobUrgentChannelId,

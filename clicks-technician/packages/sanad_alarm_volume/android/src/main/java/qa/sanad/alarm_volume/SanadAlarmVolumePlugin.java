@@ -14,7 +14,8 @@ import io.flutter.plugin.common.MethodChannel;
 
 /**
  * Raises the alarm stream to full volume for an urgent job alert, and plays
- * the alert's looping alarm.
+ * the alert's looping alarm: the app's own new-job sound (res/raw/job_urgent),
+ * or the phone's alarm tone if that cannot play.
  *
  * The alarm is one ringtone for the whole app. A job alert can be raised by
  * two Flutter engines at once (the open app and the engine that handles a
@@ -79,28 +80,52 @@ public class SanadAlarmVolumePlugin implements FlutterPlugin, MethodChannel.Meth
                     alarm.stop();
                     alarm = null;
                 }
+                // Sanad's own new-job sound (res/raw/job_urgent) first; the
+                // phone's alarm tone only if the app's sound cannot play.
+                if (play(appSoundUri())) return true;
                 Uri uri = RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_ALARM);
                 if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
                 // A phone with no alarm tone set still has to ring.
                 if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-                if (uri == null) return false;
-                Ringtone tone = RingtoneManager.getRingtone(context, uri);
-                if (tone == null) return false;
-                tone.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build());
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    tone.setLooping(true);
-                    tone.setVolume(1.0f);
-                }
-                tone.play();
-                alarm = tone;
-                return true;
+                return play(uri);
             } catch (Exception e) {
                 alarm = null;
                 return false;
             }
+        }
+    }
+
+    /** The app's own sound, or null if the build does not carry it. */
+    private Uri appSoundUri() {
+        try {
+            int id = context.getResources().getIdentifier("job_urgent", "raw", context.getPackageName());
+            if (id == 0) return null;
+            return Uri.parse("android.resource://" + context.getPackageName() + "/" + id);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Starts [uri] looping on the alarm stream. Call with ALARM_LOCK held. */
+    private boolean play(Uri uri) {
+        if (uri == null) return false;
+        try {
+            Ringtone tone = RingtoneManager.getRingtone(context, uri);
+            if (tone == null) return false;
+            tone.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                tone.setLooping(true);
+                tone.setVolume(1.0f);
+            }
+            tone.play();
+            alarm = tone;
+            return true;
+        } catch (Exception e) {
+            alarm = null;
+            return false;
         }
     }
 

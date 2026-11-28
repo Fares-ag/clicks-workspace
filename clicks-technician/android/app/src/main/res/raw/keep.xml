@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The new-job sound is looked up by name (from Dart and from the alarm
+     plugin), so the release build's resource shrinker must not remove it. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/job_urgent" />
