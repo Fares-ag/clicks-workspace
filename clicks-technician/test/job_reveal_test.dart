@@ -536,6 +536,11 @@ void main() {
             'code': 'TECHNICIAN_BUSY',
           });
         }
+        // After a refusal the app reads the job again; the server still
+        // has it on hold.
+        if (request.path.endsWith('/technician/session')) {
+          return json(200, {'active_job': held(), 'active_jobs': [held()]});
+        }
         return json(200, {});
       });
       await startFakeApi(api, token: 't');
@@ -549,6 +554,10 @@ void main() {
       expect(cubit.jobStatus, 'on_hold');
       expect(cubit.lastActionError, 'Finish job JOB-1002 first, then resume this one');
       expect(find.byKey(const ValueKey('resume-job')), findsOneWidget);
+      // The refusal made the app read the job again, which starts the
+      // 45-second refresh; stop it before the test ends.
+      await tester.pumpWidget(const SizedBox());
+      await cubit.close();
     });
   });
 }

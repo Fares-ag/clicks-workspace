@@ -143,7 +143,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         // Silence the alarm only when no job at all is waiting. It used to
         // stop as soon as the job on screen was accepted, although another
         // job was still waiting.
-        final incomingAssigned = cubit.hasIncomingAssignedJob;
+        final incomingAssigned = cubit.hasRingableAssignedJob;
         if (_hadIncomingAssignedJob && !incomingAssigned) {
           JobNotificationService.instance
               .cancelUrgentJobNotification(markHandled: false);
@@ -154,8 +154,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       builder: (context, state) {
         final cubit = context.read<HomeCubit>();
         final status = cubit.jobStatus;
-        final showIncoming =
-            cubit.activeJob != null && status == 'assigned';
+        // Only a recent assignment gets the banner over every tab. On
+        // production some technicians have dozens of months-old assigned jobs;
+        // after each finished job one of them came back as "New job assigned"
+        // with Accept only. They stay in the waiting list (Home, "View").
+        final showIncoming = cubit.activeJob != null &&
+            status == 'assigned' &&
+            HomeCubit.isRingableAssignment(cubit.activeJob!);
         final photoHome = _index == 0;
         final idleIcon = Colors.white.withValues(alpha: 0.82);
         final shownId = cubit.jobId;

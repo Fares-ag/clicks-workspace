@@ -7,7 +7,7 @@ import 'dart:ui' show IsolateNameServer, PlatformDispatcher;
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
@@ -38,6 +38,9 @@ const List<String> kOldJobUrgentChannelIds = <String>[
 /// The same alert on a channel with no sound of its own: used while the
 /// app's alarm is ringing, so one job makes one sound.
 const String kJobUrgentQuietChannelId = 'clicks_job_urgent_quiet_v1';
+
+/// Must match the server's reassign push (fcmService.js).
+const String kJobUpdatesChannelId = 'clicks_job_updates_v1';
 const String kAcceptJobActionId = 'accept_job';
 const int kJobAssignedNotifId = 42001;
 const String kPendingJobIdKey = 'pending_fcm_job_id';
@@ -51,6 +54,9 @@ const String kAcceptRequestedJobIdKey = 'accept_requested_job_id';
 /// same job is assigned again so a legitimate re-dispatch still alerts.
 const String kHandledAlarmJobIdsKey = 'handled_alarm_job_ids';
 const int _kMaxHandledAlarmJobIds = 32;
+
+/// job id -> assigned_at of the last alert for it (see _forgetIfAssignedAgain).
+const String kAlertAssignedAtKey = 'alert_assigned_at_by_job';
 
 /// Android Notification.FLAG_INSISTENT — sound/vibration repeats until cancel.
 const int kInsistentFlag = 4;
@@ -240,7 +246,12 @@ class JobNotificationService {
       try {
         final active = await _local.getActiveNotifications();
         for (final n in active) {
-          if (n.channelId != kJobUrgentChannelId) continue;
+          // The server tags each job push with the job id. Match that too:
+          // Android 7 reports no channel, and a push that landed before this
+          // build created its channel sits on Android's fallback channel.
+          final taggedJob =
+              RegExp(r'^[0-9a-f]{24}$').hasMatch((n.tag ?? '').trim());
+          if (n.channelId != kJobUrgentChannelId && !taggedJob) continue;
           if (n.id == kJobAssignedNotifId && n.tag == null) continue;
           await _local.cancel(n.id ?? 0, tag: n.tag);
         }
@@ -600,6 +611,18 @@ class JobNotificationService {
       bypassDnd: true,
     );
     await android.createNotificationChannel(quiet);
+    // Notices about a job ("given to another technician"): the phone's normal
+    // notification sound. Without it they landed on the default channel,
+    // which is the new-job alarm, and played the whole 36-second alarm.
+    const updates = AndroidNotificationChannel(
+      kJobUpdatesChannelId,
+      'Job updates',
+      description: 'A job you had was changed, cancelled or given to someone else',
+      importance: Importance.high,
+      playSound: true,
+      enableVibration: true,
+    );
+    await android.createNotificationChannel(updates);
   }
 
   /// Reads the saved list every time: the push isolate and the open app each
@@ -646,6 +669,35 @@ class JobNotificationService {
     }
     if (!_handledAlarmJobIds.remove(jobId)) return;
     await _persistHandledAlarmJobIds();
+  }
+
+  /// A job id dealt with once can come back: the office reassigns it to
+  /// someone else and later gives it back. Each alert remembers which
+  /// assignment (assigned_at) it was for; a different one is a new job to
+  /// ring for, not a late copy of the old one.
+  Future<void> _forgetIfAssignedAgain(String jobId, String assignedAt) async {
+    if (jobId.isEmpty || assignedAt.isEmpty) return;
+    await _ensureHandledAlarmJobIdsLoaded();
+    Map<String, dynamic> seen = {};
+    try {
+      final raw = CacheHelper.get(kAlertAssignedAtKey)?.toString() ?? '';
+      if (raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) seen = Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    final before = seen[jobId]?.toString();
+    if (before != null && before != assignedAt) {
+      await clearAlarmHandledForJob(jobId);
+    }
+    seen.remove(jobId);
+    seen[jobId] = assignedAt;
+    while (seen.length > _kMaxHandledAlarmJobIds) {
+      seen.remove(seen.keys.first);
+    }
+    try {
+      await CacheHelper.save(kAlertAssignedAtKey, jsonEncode(seen));
+    } catch (_) {}
   }
 
   Future<bool> shouldStartAlarmForJob(String jobId) async {
@@ -768,6 +820,10 @@ class JobNotificationService {
     final jobId = data['job_id']?.toString() ?? '';
     if (jobId.isEmpty) return;
 
+    await _forgetIfAssignedAgain(
+      jobId,
+      data['assigned_at']?.toString() ?? '',
+    );
     if (!await shouldStartAlarmForJob(jobId)) {
       _log('skip stale urgent notif job=$jobId');
       return;
@@ -940,7 +996,9 @@ class JobNotificationService {
     } catch (_) {}
     final pending = CacheHelper.get(kPendingJobIdKey)?.toString() ?? '';
     if (pending != jobId) return;
-    await cancelUrgentJobNotification(jobId: jobId);
+    // Taken away, not dealt with: recording it as handled muted the job for
+    // good if the office later gave it back to this technician.
+    await cancelUrgentJobNotification(jobId: jobId, markHandled: false);
   }
 
   Future<void> _handleLaunchNotificationAction() async {
@@ -1003,7 +1061,22 @@ class JobNotificationService {
         await CacheHelper.init();
         await CacheHelper.save(kAcceptRequestedJobIdKey, jobId);
       } catch (_) {}
-      final ok = await acceptJobById(jobId);
+      final outcome = await acceptFromAlert(jobId);
+      if (outcome == AlertAcceptOutcome.gone) {
+        // Cancelled, reassigned or deleted before Accept: nothing to accept,
+        // so take the alert and the alarm down instead of failing.
+        try {
+          await CacheHelper.init();
+          await CacheHelper.remove(kPendingJobIdKey);
+          await CacheHelper.remove(kAcceptRequestedJobIdKey);
+        } catch (_) {}
+        await JobNotificationService.instance
+            .cancelUrgentJobNotification(jobId: jobId);
+        JobNotificationService.instance._tellOtherIsolates('stop');
+        _log('accept from alert: job gone job=$jobId');
+        return;
+      }
+      final ok = outcome == AlertAcceptOutcome.accepted;
       if (ok) {
         try {
           await CacheHelper.init();
@@ -1048,15 +1121,45 @@ class JobNotificationService {
     JobNotificationService.instance.onNotificationOpened?.call(jobId);
   }
 
+  /// Accept from the alert's own button, with what became of the job: a
+  /// second tap (or a retry after a lost reply) finds it already accepted,
+  /// which is success, not an error; a job cancelled or given to someone else
+  /// is gone.
+  static Future<AlertAcceptOutcome> acceptFromAlert(String jobId) async {
+    final res = await _postAccept(jobId);
+    if (res == null) return AlertAcceptOutcome.failed;
+    return alertAcceptOutcomeOf(res.statusCode ?? 0, res.data);
+  }
+
+  /// The server's answer to Accept, read as what became of the job.
+  @visibleForTesting
+  static AlertAcceptOutcome alertAcceptOutcomeOf(int code, Object? data) {
+    if (code == 200 || code == 201) return AlertAcceptOutcome.accepted;
+    if (code == 404) return AlertAcceptOutcome.gone;
+    final err = data is Map
+        ? (data['error'] ?? data['message'])?.toString() ?? ''
+        : '';
+    final m = RegExp(r'status: ([a-z_]+)').firstMatch(err);
+    if (code == 400 && m != null) {
+      final status = m.group(1)!;
+      if (status == 'cancelled') return AlertAcceptOutcome.gone;
+      if (status != 'assigned') return AlertAcceptOutcome.accepted;
+    }
+    return AlertAcceptOutcome.failed;
+  }
+
   /// Accept job using cached JWT (works from notification action isolate).
-  static Future<bool> acceptJobById(String jobId) async {
+  static Future<bool> acceptJobById(String jobId) async =>
+      await acceptFromAlert(jobId) == AlertAcceptOutcome.accepted;
+
+  static Future<Response<dynamic>?> _postAccept(String jobId) async {
     try {
       await CacheHelper.init();
     } catch (_) {}
     final token = CacheHelper.getAuthToken();
     if (token == null || token.isEmpty) {
       _log('accept from notif failed: no auth token in cache');
-      return false;
+      return null;
     }
     try {
       final dio = Dio(
@@ -1073,19 +1176,18 @@ class JobNotificationService {
         ),
       );
       final res = await dio.post(EndPoints.acceptJob(jobId), data: {});
-      if (res.statusCode == 200 || res.statusCode == 201) {
-        return true;
+      if (res.statusCode != 200 && res.statusCode != 201) {
+        final err = res.data is Map
+            ? (res.data['error'] ?? res.data['message'])?.toString()
+            : null;
+        _log(
+          'accept from notif HTTP ${res.statusCode} job=$jobId${err != null ? ' — $err' : ''}',
+        );
       }
-      final err = res.data is Map
-          ? (res.data['error'] ?? res.data['message'])?.toString()
-          : null;
-      _log(
-        'accept from notif HTTP ${res.statusCode} job=$jobId${err != null ? ' — $err' : ''}',
-      );
-      return false;
+      return res;
     } catch (e) {
       _log('accept from notif failed: $e');
-      return false;
+      return null;
     }
   }
 
@@ -1121,3 +1223,6 @@ class JobNotificationService {
 Future<void> notificationActionBackground(NotificationResponse response) async {
   await JobNotificationService._handleResponse(response);
 }
+
+/// What pressing Accept on the alert came to.
+enum AlertAcceptOutcome { accepted, gone, failed }

@@ -117,6 +117,10 @@ class _PendingAssignmentsSheet extends StatelessWidget {
     final ok = await cubit.acceptJobById(id);
     if (!context.mounted) return;
     if (!ok) {
+      // The message is shown on the page underneath; with this list still
+      // open it was hidden behind it, so a failed Accept looked like nothing
+      // happened (seen on the emulator with the server down).
+      Navigator.of(context).pop();
       AppSnackBars.errorSnackBar(
         cubit.lastActionError ?? t('Could not accept this job'),
       );

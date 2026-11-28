@@ -99,9 +99,11 @@ class TechnicianSocketService {
       _onSocketReady();
     });
 
+    // "connect" also fires after every automatic reconnect, so this only
+    // logs. Calling _onSocketReady here too sent two registers, two session
+    // reads and two positions on every reconnect.
     _socket!.onReconnect((_) {
       _log('🔄 Technician WebSocket reconnected');
-      _onSocketReady();
     });
 
     _socket!.onDisconnect((reason) {

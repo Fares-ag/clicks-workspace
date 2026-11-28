@@ -268,7 +268,9 @@ class HomeCubit extends Cubit<HomeState> {
     notif.onJobAcceptFromNotificationFailed = (_, message) {
       if (isClosed) return;
       emit(HomeActionError(
-        message ?? t('Could not accept job from notification'),
+        message.trim().isEmpty
+            ? t('Could not accept job from notification')
+            : message,
       ));
       _emitLoaded();
     };
@@ -310,21 +312,23 @@ class HomeCubit extends Cubit<HomeState> {
         } else {
           balanceQar = double.tryParse(v?.toString() ?? '');
         }
-        final hero = perf['homeHeroUrl']?.toString();
-        if (hero != null && hero.isNotEmpty) homeHeroUrl = hero;
+        if (perf.containsKey('homeHeroVersion')) {
+          // Since 1.2.7 the photo is not inside this answer (it was 0.2-3 MB
+          // on every Home or Earnings tap): only its version, and the photo
+          // itself is read once per version from its own address.
+          final version = perf['homeHeroVersion']?.toString() ?? '';
+          homeHeroUrl = version.isEmpty
+              ? null
+              : '${EndPoints.baseUrl}${EndPoints.homeHero}?v=$version';
+        } else {
+          final hero = perf['homeHeroUrl']?.toString();
+          if (hero != null && hero.isNotEmpty) homeHeroUrl = hero;
+        }
         gotBalance = true;
         _emitLoaded();
       }),
-      safeGet(EndPoints.profile).then((profile) {
-        if (!current() || profile == null || profile.statusCode != 200) return;
-        final t = profile.data['technician'] ?? profile.data;
-        if (t is! Map) return;
-        final hero = t['homeHeroUrl']?.toString();
-        if (hero != null && hero.isNotEmpty) {
-          homeHeroUrl = hero;
-          _emitLoaded();
-        }
-      }),
+      // The profile used to be read here too, for a photo it never carries;
+      // it only downloaded the technician's profile picture each time.
       safeGet(EndPoints.technicianNotificationsUnread).then((unread) {
         if (!current() || unread == null || unread.statusCode != 200) return;
         final c = unread.data['count'];
@@ -395,15 +399,18 @@ class HomeCubit extends Cubit<HomeState> {
       }
       if (incomingStatus == 'assigned' && !isLoadingAction && incomingId != null) {
         // Fresh assignment — clear any prior handled flag so re-dispatch alerts.
-        // ignore: discarded_futures
-        JobNotificationService.instance.clearAlarmHandledForJob(incomingId);
         // Keep beeping until Accept — start alarm even if FCM was missed.
         // In the background this also posts the alert itself: the alarm used
         // to ring with nothing on screen or in the notification list.
+        // The clear must land first: run side by side, the alert's check
+        // re-read the old list and skipped the job, and the clear then wrote
+        // the old list back.
+        final alert = _alertData(incoming, incomingId);
         // ignore: discarded_futures
         JobNotificationService.instance
-            .showFromRemoteData(_alertData(incoming, incomingId));
-      } else if (incomingStatus != 'assigned' && !hasIncomingAssignedJob) {
+            .clearAlarmHandledForJob(incomingId)
+            .then((_) => JobNotificationService.instance.showFromRemoteData(alert));
+      } else if (incomingStatus != 'assigned' && !hasRingableAssignedJob) {
         // ignore: discarded_futures
         JobNotificationService.instance
             .cancelUrgentJobNotification(markHandled: false);
@@ -504,7 +511,7 @@ class HomeCubit extends Cubit<HomeState> {
     }
     _jobNotices.add(notice);
 
-    if (!hasIncomingAssignedJob) {
+    if (!hasRingableAssignedJob) {
       // ignore: discarded_futures
       JobNotificationService.instance
           .cancelUrgentJobNotification(markHandled: false);
@@ -524,6 +531,7 @@ class HomeCubit extends Cubit<HomeState> {
       'job_id': id,
       'issue': (job['issue'] ?? '').toString(),
       'location': location is String ? location : '',
+      'assigned_at': (job['assigned_at'] ?? '').toString(),
     };
   }
 
@@ -632,7 +640,7 @@ class HomeCubit extends Cubit<HomeState> {
     _emitLoaded();
     _syncLocationTracking();
     _syncSessionPoll();
-    if (!hasIncomingAssignedJob) {
+    if (!hasRingableAssignedJob) {
       // Session refresh is authoritative — stop alarm when nothing is waiting.
       // Not recorded as dealt with: this reply may be older than a job that
       // has just been assigned.
@@ -804,7 +812,17 @@ class HomeCubit extends Cubit<HomeState> {
     final dest = jobLatLng();
     final lat = lastLatitude;
     final lng = lastLongitude;
-    if (dest == null || lat == null || lng == null) return false;
+    // No reading, or only an old one (readings worse than 50 m are thrown
+    // away, so in a covered car park the last kept one can be from the road
+    // outside): let the technician tap. Start Job takes a fresh reading and
+    // the server still refuses beyond 200 m. Disabled, the button could not
+    // be reached at all and only Request hold was left.
+    if (dest == null || lat == null || lng == null) return true;
+    final fixAt = _lastFixAt;
+    if (fixAt == null ||
+        DateTime.now().difference(fixAt) > const Duration(seconds: 60)) {
+      return true;
+    }
     final meters = Geolocator.distanceBetween(
       lat,
       lng,
@@ -923,13 +941,16 @@ class HomeCubit extends Cubit<HomeState> {
   }
 
   Future<void> toggleOnlineStatus() async {
-    if (hasIncomingAssignedJob) {
+    // The job guards are about going Offline. An Offline technician who was
+    // given a job (dispatch does not check status) must still be able to come
+    // Online; the server checks only the Offline direction too.
+    if (isOnline && hasIncomingAssignedJob) {
       emit(HomeActionError(
         t('Accept pending job assignments before going Offline'),
       ));
       return;
     }
-    if (hasBlockingFulfillJob) {
+    if (isOnline && hasBlockingFulfillJob) {
       emit(HomeActionError(
         t('Finish your active job before going Offline'),
       ));
@@ -1030,6 +1051,31 @@ class HomeCubit extends Cubit<HomeState> {
     });
   }
 
+  /// Jobs assigned longer ago than this never ring (see [_ringForWaitingJob]).
+  static const Duration ringWindow = Duration(hours: 6);
+
+  /// An assigned job that is recent enough to ring.
+  static bool isRingableAssignment(Map<String, dynamic> job) {
+    final status = (job['job_status'] ?? job['status'] ?? '').toString();
+    if (status != 'assigned') return false;
+    final at = DateTime.tryParse(
+      (job['assigned_at'] ?? job['createdAt'] ?? '').toString(),
+    );
+    return at == null || DateTime.now().difference(at) <= ringWindow;
+  }
+
+  /// A job waiting to be accepted that should keep the alarm going. Months-old
+  /// assigned jobs (production has technicians with dozens) used to count, so
+  /// the alarm for a job that was then cancelled or reassigned never stopped.
+  bool get hasRingableAssignedJob {
+    final current = activeJob;
+    if (current != null && jobStatus == 'assigned' &&
+        isRingableAssignment(current)) {
+      return true;
+    }
+    return activeJobs.any(isRingableAssignment);
+  }
+
   /// Assigned (not yet accepted) jobs waiting in the queue — surfaced on Home
   /// via the pending-assignments banner and in Activity → Accept job.
   List<Map<String, dynamic>> get pendingAssignedJobs => activeJobs
@@ -1079,7 +1125,7 @@ class HomeCubit extends Cubit<HomeState> {
 
   /// Slide toggle enabled only when no incoming/active fulfill job blocks it.
   bool get canToggleOnlineStatus =>
-      !hasBlockingFulfillJob && !hasIncomingAssignedJob;
+      !isOnline || (!hasBlockingFulfillJob && !hasIncomingAssignedJob);
 
   /// Short hint shown under the slider when offline is blocked.
   String? get offlineToggleBlockedReason {
@@ -1266,7 +1312,7 @@ class HomeCubit extends Cubit<HomeState> {
         if (!busyElsewhere) _focusedJobId = jobId;
         // ignore: discarded_futures
         JobNotificationService.instance.markAlarmHandledForJob(jobId);
-        if (!hasIncomingAssignedJob) {
+        if (!hasRingableAssignedJob) {
           // ignore: discarded_futures
           JobNotificationService.instance
               .cancelUrgentJobNotification(markHandled: false);
@@ -1541,10 +1587,15 @@ class HomeCubit extends Cubit<HomeState> {
     );
   }
 
+  /// The last price save was refused because the customer has an open card
+  /// checkout. The way out (cancel the card payment) is in the payment sheet.
+  bool priceLockedByCard = false;
+
   Future<bool> updateJobDetails(Map<String, dynamic> fields) async {
     final id = jobId;
     if (id == null) return false;
     lastActionError = null;
+    priceLockedByCard = false;
     isLoadingAction = true;
     _emitLoaded();
     try {
@@ -1571,6 +1622,8 @@ class HomeCubit extends Cubit<HomeState> {
       // Keep the server's reason (price locked by a card payment, already
       // paid, over the limit) so the screen can say why nothing was saved.
       lastActionError = DioHelper.errorMessage(res);
+      priceLockedByCard =
+          res.data is Map && res.data['code']?.toString() == 'PRICE_LOCKED';
     } catch (_) {}
     isLoadingAction = false;
     _emitLoaded();
@@ -1598,6 +1651,10 @@ class HomeCubit extends Cubit<HomeState> {
           final url = data['customerSignatureUrl']?.toString() ?? '';
           final signedAt = data['customerSignedAt'];
           if (url.isNotEmpty && signedAt != null) {
+            // A refresh sent before the upload may still be on its way back;
+            // its copy of the job has no signature and would grey out
+            // Complete Job until the next poll.
+            _sessionRequestToken++;
             activeJob = {
               ...?activeJob,
               'customerSignatureUrl': url,
@@ -1650,6 +1707,10 @@ class HomeCubit extends Cubit<HomeState> {
           final url = data['customerSignatureUrl']?.toString() ?? '';
           final signedAt = data['customerSignedAt'];
           if (url.isNotEmpty && signedAt != null) {
+            // A refresh sent before the upload may still be on its way back;
+            // its copy of the job has no signature and would grey out
+            // Complete Job until the next poll.
+            _sessionRequestToken++;
             activeJob = {
               ...?activeJob,
               'customerSignatureUrl': url,
@@ -1755,6 +1816,8 @@ class HomeCubit extends Cubit<HomeState> {
         data: {'reason': reason.trim()},
       );
       if (res.statusCode == 200 || res.statusCode == 201) {
+        // An older refresh in flight would bring "Request hold" back.
+        _sessionRequestToken++;
         _mergeJobFromResponse(res.data);
         _emitLoaded();
         return true;
@@ -1803,6 +1866,9 @@ class HomeCubit extends Cubit<HomeState> {
       isLoadingAction = false;
       _emitLoaded();
     }
+    // The job may have moved on (resumed by the office, or this reply lost).
+    // ignore: discarded_futures
+    if (!isClosed) fetchSession();
     return false;
   }
 
@@ -1813,6 +1879,7 @@ class HomeCubit extends Cubit<HomeState> {
     try {
       final res = await DioHelper.deleteData(url: EndPoints.requestHold(id));
       if (res.statusCode == 200) {
+        _sessionRequestToken++;
         _mergeJobFromResponse(res.data);
         _emitLoaded();
         return true;
@@ -2182,6 +2249,11 @@ class HomeCubit extends Cubit<HomeState> {
     _emitLoaded();
     _syncLocationTracking();
     _syncSessionPoll();
+    // A refused or lost step usually means the job moved on (the step did go
+    // through, or the office changed the job). Read it again now instead of
+    // leaving the old button up until the next poll, up to 45 s later.
+    // ignore: discarded_futures
+    if (!ok && !isClosed) fetchSession();
     return ok;
   }
 
@@ -2215,7 +2287,14 @@ class HomeCubit extends Cubit<HomeState> {
   /// Uses a foreground service notification on Android so the OS cannot suspend
   /// location delivery when the app is in the background.
   void _syncLocationTracking() {
-    final shouldTrack = isOnline || activeJob != null;
+    // Offline, the position is only needed while a job is under way (the
+    // customer follows the van; arrival is marked by GPS). Any job in the
+    // list used to count, so an Offline technician with a job on hold, or
+    // with an old open job, kept high-accuracy GPS, a wake lock and the
+    // "you are online" notice running all night.
+    const underWay = {'en_route', 'arrived', 'in_progress'};
+    final shouldTrack =
+        isOnline || (activeJob != null && underWay.contains(jobStatus));
     final coarseIdle =
         DeviceCapability.isLowEnd && isOnline && activeJob == null;
     if (!shouldTrack) {
@@ -2716,6 +2795,13 @@ class HomeCubit extends Cubit<HomeState> {
   // ─── Cleanup ─────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
+    // A ringing alarm must stop with the sign-out: afterwards nothing on
+    // screen controls it and the push address is gone, so no cancel or
+    // reassign push could stop it either.
+    try {
+      await JobNotificationService.instance
+          .cancelUrgentJobNotification(markHandled: false);
+    } catch (_) {}
     _stopLocationStream();
     _sessionPollTimer?.cancel();
     _sessionPollTimer = null;

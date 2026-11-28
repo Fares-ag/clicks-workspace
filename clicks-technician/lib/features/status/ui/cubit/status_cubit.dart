@@ -102,6 +102,10 @@ class StatusCubit extends Cubit<StatusState> {
   Future<void> signOut() async {
     _timer?.cancel();
     try {
+      await JobNotificationService.instance
+          .cancelUrgentJobNotification(markHandled: false);
+    } catch (_) {}
+    try {
       TechnicianSocketService()
         ..clearHandlers()
         ..disconnect();

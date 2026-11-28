@@ -67,7 +67,8 @@ void main() {
     addTearDown(cubit.close);
   });
 
-  test('the balance shows as soon as it arrives, before the profile', () async {
+  test('the balance shows as soon as it arrives, before the unread count',
+      () async {
     // ignore: discarded_futures
     cubit.fetchHomeMeta(force: true);
     await settle();
@@ -75,8 +76,64 @@ void main() {
     api.answer(EndPoints.dashboard, balance(235));
     await settle();
 
-    expect(api.waitingFor(EndPoints.profile), 1, reason: 'profile still out');
+    expect(api.waitingFor(EndPoints.technicianNotificationsUnread), 1,
+        reason: 'unread count still out');
     expect(cubit.balanceQar, 235);
+  });
+
+  test('the refresh no longer downloads the profile (and its photo)',
+      () async {
+    // ignore: discarded_futures
+    cubit.fetchHomeMeta(force: true);
+    await settle();
+    expect(api.asked, isNot(contains(EndPoints.profile)));
+  });
+
+  test('since 1.2.7 the home photo is read from its own address, by version',
+      () async {
+    // ignore: discarded_futures
+    cubit.fetchHomeMeta(force: true);
+    await settle();
+    api.answer(
+      EndPoints.dashboard,
+      json(200, {
+        'performance': {'totalEarnings': 10, 'homeHeroVersion': 'abc123'},
+      }),
+    );
+    await settle();
+    expect(cubit.homeHeroUrl, endsWith('${EndPoints.homeHero}?v=abc123'));
+    expect(cubit.homeHeroUrl, startsWith('http'));
+  });
+
+  test('a server that still sends the photo itself keeps working', () async {
+    // ignore: discarded_futures
+    cubit.fetchHomeMeta(force: true);
+    await settle();
+    api.answer(
+      EndPoints.dashboard,
+      json(200, {
+        'performance': {
+          'totalEarnings': 10,
+          'homeHeroUrl': 'data:image/png;base64,AAAA',
+        },
+      }),
+    );
+    await settle();
+    expect(cubit.homeHeroUrl, 'data:image/png;base64,AAAA');
+  });
+
+  test('no photo: no address', () async {
+    // ignore: discarded_futures
+    cubit.fetchHomeMeta(force: true);
+    await settle();
+    api.answer(
+      EndPoints.dashboard,
+      json(200, {
+        'performance': {'totalEarnings': 10, 'homeHeroVersion': null},
+      }),
+    );
+    await settle();
+    expect(cubit.homeHeroUrl, isNull);
   });
 
   test('an older answer does not replace the balance after a completed job',
@@ -104,7 +161,6 @@ void main() {
     final first = cubit.fetchHomeMeta(force: true);
     await settle();
     api.answer(EndPoints.dashboard, json(502, {}));
-    api.answer(EndPoints.profile, json(200, {}));
     api.answer(EndPoints.technicianNotificationsUnread, json(200, {'count': 0}));
     await first;
     expect(cubit.balanceQar, isNull);
@@ -124,7 +180,6 @@ void main() {
     final first = cubit.fetchHomeMeta(force: true);
     await settle();
     api.answer(EndPoints.dashboard, balance(235));
-    api.answer(EndPoints.profile, json(200, {}));
     api.answer(EndPoints.technicianNotificationsUnread, json(200, {'count': 2}));
     await first;
     expect(cubit.unreadNotifications, 2);

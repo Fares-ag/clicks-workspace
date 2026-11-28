@@ -36,7 +36,12 @@ class DioHelper {
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (response, handler) async {
-          if (isSessionExpired(response.statusCode, response.requestOptions)) {
+          await _keepRefreshedToken(response);
+          if (isSessionExpired(
+            response.statusCode,
+            response.requestOptions,
+            response.data,
+          )) {
             await CacheHelper.clear();
             onUnauthorized?.call();
           }
@@ -46,6 +51,7 @@ class DioHelper {
           if (isSessionExpired(
             error.response?.statusCode,
             error.requestOptions,
+            error.response?.data,
           )) {
             await CacheHelper.clear();
             onUnauthorized?.call();
@@ -60,8 +66,39 @@ class DioHelper {
   /// Sign-in, one-time codes, password reset and sign-up are sent without
   /// one; there a 401 is a wrong answer (such as a wrong password), and
   /// signing out would wipe the form the technician is filling in.
-  static bool isSessionExpired(int? statusCode, RequestOptions request) {
-    return statusCode == 401 && request.headers['Authorization'] != null;
+  ///
+  /// A 403 "account deactivated" ends it too: the office switched the
+  /// technician off, and staying signed in kept the location service, the
+  /// 45-second refresh and the "you are online" notice running. Other 403s
+  /// (an application still being reviewed) are not a sign-out.
+  static bool isSessionExpired(
+    int? statusCode,
+    RequestOptions request, [
+    Object? data,
+  ]) {
+    if (request.headers['Authorization'] == null) return false;
+    if (statusCode == 401) return true;
+    if (statusCode == 403 && data is Map) {
+      final code = (data['code'] ?? '').toString();
+      final error = (data['error'] ?? '').toString().toLowerCase();
+      return code == 'ACCOUNT_DEACTIVATED' || error.contains('deactivated');
+    }
+    return false;
+  }
+
+  /// The server renews a sign-in more than a day old on any request and
+  /// sends the new one in X-Refreshed-Token. Without this every technician
+  /// was signed out once a week, mid-shift, with the app in the background.
+  static Future<void> _keepRefreshedToken(Response response) async {
+    final fresh = response.headers.value('x-refreshed-token')?.trim() ?? '';
+    if (fresh.isEmpty) return;
+    // Only a reply to a signed request can renew it; never resurrect a
+    // session that was signed out while the request was on its way.
+    if (response.requestOptions.headers['Authorization'] == null) return;
+    if ((CacheHelper.getAuthToken() ?? '').isEmpty) return;
+    try {
+      await CacheHelper.secureWrite(CacheHelper.authTokenKey, fresh);
+    } catch (_) {}
   }
 
   static String _platformName() {

@@ -1,4 +1,3 @@
-import 'package:clicks_technician/core/config/job_fulfill_status.dart';
 import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
@@ -1251,7 +1250,13 @@ class _Actions extends StatelessWidget {
                 ? null
                 : () async {
                     // Collect what is on screen: save a typed price first.
-                    if (!await priceDraft.flush()) return;
+                    // Refused because the customer opened a card checkout:
+                    // open the sheet anyway, its "Cancel card payment" is
+                    // the way to change the price.
+                    if (!await priceDraft.flush() &&
+                        !cubit.priceLockedByCard) {
+                      return;
+                    }
                     if (!context.mounted) return;
                     _showPayment(context);
                   },
