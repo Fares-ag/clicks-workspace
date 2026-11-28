@@ -19,6 +19,13 @@ const customerOrApprovedTechnician = [
   requireApprovedTechnicianIfTechnician,
 ];
 
+router.param("id", (req, res, next, id) => {
+  if (!/^[a-f0-9]{24}$/i.test(String(id))) {
+    return res.status(400).json({ error: "This job could not be found", code: "INVALID_JOB_ID" });
+  }
+  next();
+});
+
 // Session resume endpoints (must be before /:id routes)
 router.get("/customer/session", authenticate(["customer"]), jobController.getCustomerSession);
 router.get("/customer/active", authenticate(["customer"]), jobController.getCustomerActiveJob);
@@ -76,6 +83,27 @@ router.post(
   authenticate(["customer"]),
   require("../controllers/skipcashController").createSession
 );
+// SOS inspection fee: the customer pays it to confirm a held job.
+router.post(
+  "/:id/inspection-fee/session",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").createSession
+);
+router.get(
+  "/:id/inspection-fee/status",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").getStatus
+);
+router.get(
+  "/:id/inspection-fee/receipt",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").getReceipt
+);
+router.get(
+  "/:id/inspection-fee/receipt/download",
+  authenticate(["customer"]),
+  require("../controllers/inspectionFeeController").downloadReceipt
+);
 // Customer polling and the technician's "re-check card payment" button.
 router.get(
   "/:id/skipcash/status",
@@ -99,6 +127,10 @@ router.delete(
   approvedTechnician,
   jobController.cancelHoldRequestHandler
 );
+
+// The technician takes their own job off hold; it returns to the stage it
+// was held at.
+router.post("/:id/resume", approvedTechnician, jobController.resumeHeldJob);
 
 router.get("/technicians/nearby", customerOrApprovedTechnician, jobController.findNearbyTechnicians);
 

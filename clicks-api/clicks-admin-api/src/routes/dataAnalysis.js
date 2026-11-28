@@ -7,6 +7,7 @@ const ctrl = require("../controllers/dataAnalysisController");
 router.use(authenticateToken, requireFullAdmin);
 
 router.get("/overview", ctrl.overview);
+router.get("/dashboard", ctrl.dashboard);
 router.get("/customers", ctrl.customers);
 router.get("/vehicles", ctrl.vehicles);
 router.get("/issues", ctrl.issues);

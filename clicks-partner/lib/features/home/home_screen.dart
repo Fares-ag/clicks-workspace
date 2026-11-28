@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/api/dio_helper.dart';
@@ -45,7 +44,12 @@ class _PartnerShellState extends State<HomeScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            SvgPicture.asset(AssetsManager.clicksLogoSvg, height: 24),
+            Image.asset(
+              AssetsManager.logoHeader,
+              height: 18,
+              color: AppColors.primary,
+              colorBlendMode: BlendMode.srcIn,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

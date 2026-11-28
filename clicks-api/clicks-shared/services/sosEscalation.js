@@ -5,13 +5,26 @@
  * forever, and a dispatcher who claimed one and walked away locked it. This
  * sweeper runs every 30 s from the customer/tech API:
  *
- *   pending >= 2 min  -> level 1: re-push every dispatcher + admin socket alert
- *   pending >= 5 min  -> level 2: SMS the on-call manager(s); with none
- *                        configured, push + socket-alert all admins
- *   pending >= 8 min  -> level 3: tell the customer "still connecting you —
- *                        tap to call" with the support number
- *   in_call, no job, claimed >= 5 min -> claim released back to pending,
- *                        dispatchers re-alerted, audit-logged
+ *   unclaimed >= 2 min  -> level 1: re-push every dispatcher + admin socket alert
+ *   unclaimed >= 5 min  -> level 2: SMS the on-call manager(s); with none
+ *                          configured, push + socket-alert all admins
+ *   unclaimed >= 8 min  -> level 3: tell the customer "still connecting you —
+ *                          tap to call" with the support number
+ *   in_call, no job, no sign of the holder for 5 min -> claim released back
+ *                          to pending, dispatchers re-alerted, audit-logged
+ *
+ * "Unclaimed" is the time the SOS spent waiting with nobody on it. The clock
+ * starts at createdAt and stops while a dispatcher holds the claim: a release
+ * moves `queue_since` forward by the time the SOS was held. Before this an SOS
+ * answered within seconds and released 5 minutes later was paged to on-call
+ * as "no dispatcher" in the same sweep (dispatcher QA, 28 Nov).
+ *
+ * The holder keeps the claim alive with POST /api/sos/:id/claim/renew while
+ * the job form is open (`claim_renewed_at`); the release clock runs from the
+ * last renewal, not from the first claim.
+ *
+ * `queue_since` and `claim_renewed_at` are written with pipeline updates or
+ * `strict: false`, so they are stored whether or not the schema lists them.
  *
  * Every step is a conditional update on escalation_level (or on the claim),
  * so a restart or a second instance cannot send the same step twice. A Mongo
@@ -76,6 +89,56 @@ function ageSeconds(sos, now) {
   );
 }
 
+/** When the SOS's "waiting with nobody on it" clock started. */
+function unclaimedSince(sos) {
+  return new Date(sos.queue_since || sos.createdAt);
+}
+
+/** Seconds the SOS has waited unclaimed (time held by a dispatcher excluded). */
+function unclaimedSeconds(sos, now) {
+  return Math.max(0, Math.round((now.getTime() - unclaimedSince(sos).getTime()) / 1000));
+}
+
+/**
+ * The update that hands a claimed SOS back to the queue: the sweeper's
+ * auto-release and a dispatcher's "Release" both use it. A pipeline, so the
+ * unclaimed clock can be moved on from the stored claim time in the same
+ * atomic write: it restarts at "now minus the time already waited before the
+ * claim", so the ladder only counts time spent unclaimed.
+ *
+ * $unset, not null: the socket claim path stamps claimed_at/in_call_at with
+ * $min, and $min keeps an existing null (null sorts below dates), which would
+ * make a re-claimed SOS look stale and release instantly.
+ */
+function releaseClaimUpdate(now) {
+  const claimedAt = { $ifNull: ["$claimed_at", { $ifNull: ["$in_call_at", now] }] };
+  const waitedBeforeClaim = {
+    $max: [0, { $subtract: [claimedAt, { $ifNull: ["$queue_since", "$createdAt"] }] }],
+  };
+  return [
+    {
+      $set: {
+        status: "pending",
+        claim_released_at: now,
+        queue_since: { $subtract: [now, waitedBeforeClaim] },
+        claim_release_count: { $add: [{ $ifNull: ["$claim_release_count", 0] }, 1] },
+      },
+    },
+    { $unset: ["claimed_by", "claimed_at", "in_call_at", "claim_renewed_at"] },
+  ];
+}
+
+/** Filter: a claim nobody has renewed since `cutoff`. */
+function claimQuietSince(cutoff) {
+  return {
+    $or: [
+      { claim_renewed_at: { $lte: cutoff } },
+      { claim_renewed_at: null, claimed_at: { $lte: cutoff } },
+      { claim_renewed_at: null, claimed_at: null, in_call_at: { $lte: cutoff } },
+    ],
+  };
+}
+
 async function customerSummary(sos) {
   try {
     const Customer = require("../models/Customer");
@@ -114,6 +177,8 @@ function alertPayload(sos, level, now, extra = {}) {
     customer_id: String(sos.customer_id),
     escalation_level: level,
     age_seconds: ageSeconds(sos, now),
+    // Time with nobody on it: what the ladder counts.
+    waiting_seconds: unclaimedSeconds(sos, now),
     outstanding_balance: sos.outstanding_balance || 0,
     ...extra,
   };
@@ -139,7 +204,7 @@ async function stepOncall(sos, now, notifier) {
   const { getOncallPhones } = require("./opsSettings");
   const phones = await getOncallPhones().catch(() => []);
   const customer = await customerSummary(sos);
-  const minutes = Math.floor(ageSeconds(sos, now) / 60);
+  const minutes = Math.floor(unclaimedSeconds(sos, now) / 60);
   const payload = alertPayload(sos, 2, now, {
     oncall_paged: phones.length,
     audience: phones.length ? "oncall" : "all_admins",
@@ -165,7 +230,7 @@ async function stepOncall(sos, now, notifier) {
   await safe(notifier.recordAdminNotification, {
     type: "sos.escalated",
     title: "SOS escalated to on-call",
-    body: `An SOS has been pending for ${minutes} minutes.`,
+    body: `An SOS has waited ${minutes} minutes with no dispatcher.`,
     data: { sos_id: payload.sos_id, escalation_level: "2" },
   });
   return phones;
@@ -190,39 +255,36 @@ async function releaseStaleClaims(now, cfg, notifier) {
   const stale = await SOSRequest.find({
     status: "in_call",
     job_id: null,
-    $or: [
-      { claimed_at: { $lte: cutoff } },
-      { claimed_at: null, in_call_at: { $lte: cutoff } },
-    ],
+    ...claimQuietSince(cutoff),
   })
-    .select("_id customer_id claimed_by claimed_at in_call_at createdAt outstanding_balance")
+    .select(
+      "_id customer_id claimed_by claimed_at claim_renewed_at in_call_at queue_since createdAt outstanding_balance escalation_level countryCode"
+    )
     .limit(BATCH_LIMIT)
     .lean();
 
   const released = [];
   for (const sos of stale) {
-    const res = await SOSRequest.updateOne(
+    // The claim as it was read: a renewal (or a new claim) landing in between
+    // changes one of these, and then this release does not happen.
+    const after = await SOSRequest.findOneAndUpdate(
       {
         _id: sos._id,
         status: "in_call",
         job_id: null,
         claimed_by: sos.claimed_by || null,
         claimed_at: sos.claimed_at || null,
+        claim_renewed_at: sos.claim_renewed_at || null,
       },
-      {
-        // $unset, not null: the socket claim path stamps claimed_at/in_call_at
-        // with $min, and $min keeps an existing null (null sorts below dates),
-        // which would make a re-claimed SOS look stale and release instantly.
-        $set: { status: "pending", claim_released_at: now },
-        $unset: { claimed_by: "", claimed_at: "", in_call_at: "" },
-        $inc: { claim_release_count: 1 },
-      }
-    );
-    if ((res.modifiedCount ?? res.nModified ?? 0) !== 1) continue;
+      releaseClaimUpdate(now),
+      { new: true }
+    ).lean();
+    if (!after) continue;
     released.push(String(sos._id));
 
     if (sos.claimed_by) {
       await AdminAuditLog.create({
+        countryCode: require("./countryRegistry").countryCodeOf(sos),
         admin_id: sos.claimed_by,
         admin_role: "system",
         action: "sos.claim_auto_release",
@@ -235,19 +297,26 @@ async function releaseStaleClaims(now, cfg, notifier) {
             from: sos.claimed_at ? new Date(sos.claimed_at).toISOString() : null,
             to: null,
           },
-          reason: `No job ${Math.round(cfg.claimReleaseMs / 60000)} min after claim`,
+          reason: `No job and no sign of the dispatcher for ${Math.round(
+            cfg.claimReleaseMs / 60000
+          )} min`,
         },
       }).catch((err) => {
         console.error("[sos-escalation] audit write failed:", err.message);
       });
     }
 
+    const minutes = Math.round(cfg.claimReleaseMs / 60000);
     const payload = {
       sos_id: String(sos._id),
       customer_id: String(sos.customer_id),
       previous_admin_id: sos.claimed_by ? String(sos.claimed_by) : null,
       status: "pending",
-      age_seconds: ageSeconds(sos, now),
+      reason: "timeout",
+      age_seconds: ageSeconds(after, now),
+      waiting_seconds: unclaimedSeconds(after, now),
+      escalation_level: after.escalation_level || 0,
+      outstanding_balance: after.outstanding_balance || 0,
     };
     await safe(notifier.adminAlert, "sosClaimReleased", payload);
     await safe(notifier.adminPush, "admin_sos", {
@@ -257,26 +326,40 @@ async function releaseStaleClaims(now, cfg, notifier) {
     });
     await safe(notifier.recordAdminNotification, {
       type: "sos.claim_released",
-      title: "SOS claim released",
-      body: "A claimed SOS had no job after 5 minutes and is back in the queue.",
-      data: { sos_id: payload.sos_id },
+      title: "SOS back in the queue",
+      body: `The dispatcher on this SOS made no job and showed no sign of working on it for ${minutes} minutes. Take it from the SOS inbox.`,
+      data: {
+        sos_id: payload.sos_id,
+        previous_admin_id: payload.previous_admin_id || undefined,
+      },
     });
   }
   return released;
 }
 
-async function runLadderStep(level, thresholdMs, now, step, notifier) {
+async function runLadderStep(level, thresholdMs, now, step, notifier, skipIds) {
   const cutoff = new Date(now.getTime() - thresholdMs);
   const due = await SOSRequest.find({
     status: "pending",
-    ...belowLevel(level),
-    createdAt: { $lte: cutoff },
+    $and: [
+      belowLevel(level),
+      // Time spent unclaimed only (see unclaimedSince).
+      {
+        $or: [
+          { queue_since: { $lte: cutoff } },
+          { queue_since: null, createdAt: { $lte: cutoff } },
+        ],
+      },
+    ],
   })
     .sort({ createdAt: 1 })
     .limit(BATCH_LIMIT)
     .lean();
   const fired = [];
   for (const sos of due) {
+    // Released in this same sweep: it has just gone back to every dispatcher
+    // (sosClaimReleased). Never page on-call for it in the same tick.
+    if (skipIds?.has(String(sos._id))) continue;
     if (!(await claimLevel(sos._id, level, now))) continue;
     fired.push(String(sos._id));
     await step(sos, now, notifier);
@@ -301,9 +384,17 @@ async function runEscalationSweep({
   }
 
   const released = await releaseStaleClaims(now, cfg, notifier);
-  const repushed = await runLadderStep(1, cfg.repushMs, now, stepRepush, notifier);
-  const oncall = await runLadderStep(2, cfg.oncallMs, now, stepOncall, notifier);
-  const customer = await runLadderStep(3, cfg.customerMs, now, stepCustomer, notifier);
+  const justReleased = new Set(released);
+  const repushed = await runLadderStep(1, cfg.repushMs, now, stepRepush, notifier, justReleased);
+  const oncall = await runLadderStep(2, cfg.oncallMs, now, stepOncall, notifier, justReleased);
+  const customer = await runLadderStep(
+    3,
+    cfg.customerMs,
+    now,
+    stepCustomer,
+    notifier,
+    justReleased
+  );
 
   return { skipped: false, released, repushed, oncall, customer };
 }
@@ -356,6 +447,8 @@ async function stopSosEscalationSweeper(handle) {
 
 module.exports = {
   escalationConfig,
+  releaseClaimUpdate,
+  unclaimedSeconds,
   runEscalationSweep,
   startSosEscalationSweeper,
   stopSosEscalationSweeper,

@@ -13,8 +13,14 @@ const {
   roundMoney,
 } = require("../../../clicks-shared/utils/technicianSettlement");
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
+const {
+  settlementBalanceLinkEnabled,
+  debitCashBalance,
+  creditCashBalance,
+} = require("../../../clicks-shared/services/technicianCashBalance");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const LOCKED_MESSAGE = "Settlement is closed. Reopen it first.";
 const STALE_MESSAGE =
@@ -300,6 +306,34 @@ async function conflictMessage(id) {
   };
 }
 
+/**
+ * What the technician's previous settlement closed short or over, offered to
+ * the accountant as one line to bring into this settlement.
+ */
+async function carryForwardFor(doc) {
+  const previous = await TechnicianSettlement.findOne({
+    technician_id: doc.technician_id,
+    status: "closed",
+    number: { $lt: doc.number },
+  })
+    .sort({ number: -1 })
+    .select("number totals collected_amount")
+    .lean();
+  if (!previous) return null;
+  const gap = settlementGap(previous.totals?.cash_to_collect, previous.collected_amount);
+  if (!gap) return null;
+  return {
+    settlement_id: previous._id,
+    number: previous.number,
+    gap,
+    type: gap < 0 ? "previous_shortfall" : "previous_overpaid",
+    amount: Math.abs(gap),
+  };
+}
+
+// Repair lines that are a battery: their cost is the battery taken from the van.
+const BATTERY_RE = /batter|بطاري/i;
+
 async function serializeSettlement(doc) {
   const history = Array.isArray(doc.history) ? doc.history : [];
   const userIds = [
@@ -310,7 +344,7 @@ async function serializeSettlement(doc) {
 
   const linkedJobIds = (doc.jobs || []).map((line) => line.job_id).filter(Boolean);
 
-  const [technician, users, linkedJobs] = await Promise.all([
+  const [technician, users, linkedJobs, carryForward] = await Promise.all([
     Technician.findById(doc.technician_id).select("firstName lastName").lean(),
     userIds.length
       ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
@@ -318,6 +352,7 @@ async function serializeSettlement(doc) {
     linkedJobIds.length
       ? Job.find({ _id: { $in: linkedJobIds } }).select("clientName").lean()
       : [],
+    doc.status === "closed" ? null : carryForwardFor(doc),
   ]);
   const nameById = new Map(users.map((user) => [String(user._id), user.name || ""]));
   const userName = (id) => (id ? nameById.get(String(id)) || "" : "");
@@ -362,6 +397,10 @@ async function serializeSettlement(doc) {
       gap: settlementGap(totals.cash_to_collect, collected),
     },
     collected_amount: collected,
+    // What closing took off the technician's cash balance in the admin panel.
+    balance_debit: Number(doc.balance_debit) || 0,
+    // Null when the last settlement balanced, or this one is closed.
+    carry_forward: carryForward,
     created_by: userName(doc.created_by),
     closed_by: userName(doc.closed_by),
     closed_at: doc.closed_at || null,
@@ -453,6 +492,7 @@ async function listSettlements(req, res) {
 
     res.json({ settlements, total, page, limit });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch settlements", error: err.message });
   }
 }
@@ -482,7 +522,171 @@ async function getNextSettlementDefaults(req, res) {
       period_to: periodFrom > today ? periodFrom : today,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load settlement defaults", error: err.message });
+  }
+}
+
+const SUMMARY_MAX_JOBS = 2000;
+const SUMMARY_DEFAULT_DAYS = 30;
+
+function daysBefore(day, count) {
+  const at = new Date(`${day}T00:00:00.000Z`);
+  at.setUTCDate(at.getUTCDate() - count);
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * What a technician has to hand in and what has been received from them:
+ * the cash from completed jobs that are in no settlement yet, the result of
+ * their last closed settlement, any settlement still open, and the total
+ * received so far.
+ *
+ * Without from/to the jobs are counted from the day after their last
+ * settlement ended (or the last 30 days when they have none) up to today.
+ */
+async function getTechnicianCashSummary(req, res) {
+  try {
+    const technicianId = objectId(req.query.technician_id);
+    if (!technicianId) return res.status(400).json({ message: "Select a technician" });
+    const technician = await Technician.findById(technicianId).select("firstName lastName").lean();
+    if (!technician) return res.status(404).json({ message: "Technician not found" });
+
+    const settlements = await TechnicianSettlement.find({ technician_id: technicianId })
+      .select("number status period_from period_to totals collected_amount closed_at")
+      .sort({ number: -1 })
+      .lean();
+    const closed = settlements.filter((row) => row.status === "closed");
+    const draft = settlements.find((row) => row.status === "draft") || null;
+    const lastClosed = closed[0] || null;
+    // Closed settlements only: an open one may not hold its period's jobs yet,
+    // and the jobs it does hold are left out below anyway.
+    const lastPeriodTo = closed.reduce(
+      (latest, row) => (row.period_to > latest ? row.period_to : latest),
+      ""
+    );
+
+    const today = qatarToday();
+    const fromRaw = str(req.query.from).trim();
+    const toRaw = str(req.query.to).trim();
+    let from;
+    let to;
+    let basis;
+    if (fromRaw || toRaw) {
+      if (!isCalendarDay(fromRaw) || !isCalendarDay(toRaw)) {
+        return res.status(400).json({ message: "Invalid period date" });
+      }
+      if (fromRaw > toRaw) {
+        return res
+          .status(400)
+          .json({ message: "The period must start on or before the day it ends" });
+      }
+      from = fromRaw;
+      to = toRaw;
+      basis = "custom";
+    } else if (lastPeriodTo) {
+      from = nextDay(lastPeriodTo);
+      to = from > today ? from : today;
+      basis = "since_last";
+    } else {
+      from = daysBefore(today, SUMMARY_DEFAULT_DAYS);
+      to = today;
+      basis = "last_30_days";
+    }
+
+    const range = {
+      $gte: new Date(`${from}T00:00:00.000${QATAR_UTC_OFFSET}`),
+      $lte: new Date(`${to}T23:59:59.999${QATAR_UTC_OFFSET}`),
+    };
+    const jobs = await Job.find({
+      assignedTechnician: technicianId,
+      job_status: "completed",
+      $or: [{ completed_at: range }, { completed_at: null, createdAt: range }],
+    })
+      .select("payment_method price distance_km membership completed_at createdAt")
+      .sort({ completed_at: 1, createdAt: 1 })
+      .limit(SUMMARY_MAX_JOBS)
+      .lean();
+    const ids = jobs.map((job) => job._id);
+    const [repairs, settledElsewhere] = await Promise.all([
+      ids.length
+        ? RepairProcedure.find({ job_id: { $in: ids } }).select("job_id price quantity").lean()
+        : [],
+      ids.length
+        ? TechnicianSettlement.find({ job_ids: { $in: ids } }).select("job_ids").lean()
+        : [],
+    ]);
+    const repairsByJob = new Map();
+    for (const repair of repairs) {
+      const key = String(repair.job_id);
+      if (!repairsByJob.has(key)) repairsByJob.set(key, []);
+      repairsByJob.get(key).push(repair);
+    }
+    const settledIds = new Set();
+    for (const row of settledElsewhere) {
+      for (const jobId of row.job_ids || []) settledIds.add(String(jobId));
+    }
+
+    const bucket = () => ({ count: 0, amount: 0 });
+    const unsettled = { job_count: 0, total: 0, cash: bucket(), fawran: bucket(), card: bucket(), other: bucket() };
+    let alreadySettled = 0;
+    for (const job of jobs) {
+      if (settledIds.has(String(job._id))) {
+        alreadySettled += 1;
+        continue;
+      }
+      const amount = computeJobPricing(job, repairsByJob.get(String(job._id)) || []).total;
+      const method = job.payment_method;
+      const group =
+        method === "cash"
+          ? unsettled.cash
+          : method === "fawran"
+            ? unsettled.fawran
+            : method === "card" || method === "wallet"
+              ? unsettled.card
+              : // Membership, waived or not recorded: no cash expected from the technician.
+                unsettled.other;
+      group.count += 1;
+      group.amount += amount;
+      unsettled.job_count += 1;
+      unsettled.total += amount;
+    }
+    for (const key of ["cash", "fawran", "card", "other"]) {
+      unsettled[key].amount = roundMoney(unsettled[key].amount);
+    }
+    unsettled.total = roundMoney(unsettled.total);
+
+    const shape = (row) =>
+      row && {
+        _id: row._id,
+        number: row.number,
+        period_from: row.period_from,
+        period_to: row.period_to,
+        job_count: Number(row.totals?.job_count) || 0,
+        cash_to_collect: Number(row.totals?.cash_to_collect) || 0,
+      };
+
+    res.json({
+      technician: { _id: technician._id, name: technicianName(technician) },
+      window: { from, to, basis },
+      unsettled,
+      already_settled: alreadySettled,
+      truncated: jobs.length === SUMMARY_MAX_JOBS,
+      open_draft: shape(draft),
+      last_closed: lastClosed && {
+        ...shape(lastClosed),
+        collected: Number(lastClosed.collected_amount) || 0,
+        gap: settlementGap(lastClosed.totals?.cash_to_collect, lastClosed.collected_amount) || 0,
+        closed_at: lastClosed.closed_at || null,
+      },
+      closed_count: closed.length,
+      received_total: roundMoney(
+        closed.reduce((sum, row) => sum + (Number(row.collected_amount) || 0), 0)
+      ),
+    });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to load the technician's cash summary", error: err.message });
   }
 }
 
@@ -555,6 +759,7 @@ async function createSettlement(req, res) {
 
     res.status(201).json({ settlement: await serializeSettlement(created.toObject()) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create settlement", error: err.message });
   }
 }
@@ -567,6 +772,7 @@ async function getSettlement(req, res) {
     if (!doc) return res.status(404).json({ message: "Settlement not found" });
     res.json({ settlement: await serializeSettlement(doc) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch settlement", error: err.message });
   }
 }
@@ -599,6 +805,7 @@ async function updateSettlement(req, res) {
 
     res.json({ settlement: await serializeSettlement(updated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to save settlement", error: err.message });
   }
 }
@@ -656,8 +863,33 @@ async function closeSettlement(req, res) {
       return res.status(conflict.status).json({ message: conflict.message });
     }
 
-    res.json({ settlement: await serializeSettlement(updated) });
+    // The cash received comes off what the technician is holding. The
+    // settlement is already closed at this point, so a failure here is
+    // reported, not thrown: the close stands and the balance can be corrected.
+    let balanceWarning = "";
+    if (settlementBalanceLinkEnabled()) {
+      try {
+        const debit = await debitCashBalance(updated.technician_id, collectedAmount);
+        if (debit > 0) {
+          await TechnicianSettlement.updateOne(
+            { _id: updated._id },
+            { $set: { balance_debit: debit } }
+          );
+          updated.balance_debit = debit;
+        }
+      } catch (balanceErr) {
+        console.error("Settlement close: balance update failed:", balanceErr.message);
+        balanceWarning =
+          "The settlement is closed, but the technician's cash balance could not be updated.";
+      }
+    }
+
+    res.json({
+      settlement: await serializeSettlement(updated),
+      ...(balanceWarning ? { warning: balanceWarning } : {}),
+    });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to close settlement", error: err.message });
   }
 }
@@ -686,7 +918,7 @@ async function reopenSettlement(req, res) {
       {
         // collected_amount stays: that cash really was received, and the next
         // close starts from it.
-        $set: { status: "draft", closed_by: null, closed_at: null },
+        $set: { status: "draft", closed_by: null, closed_at: null, balance_debit: 0 },
         $inc: { revision: 1 },
         $push: {
           history: {
@@ -705,8 +937,27 @@ async function reopenSettlement(req, res) {
       return res.status(409).json({ message: STALE_MESSAGE });
     }
 
-    res.json({ settlement: await serializeSettlement(updated) });
+    // Closing took this much off the technician's balance; an open settlement
+    // has not received anything yet, so it goes back. The next close takes
+    // off whatever is received then.
+    let balanceWarning = "";
+    const debit = Number(current.balance_debit) || 0;
+    if (debit > 0) {
+      try {
+        await creditCashBalance(current.technician_id, debit);
+      } catch (balanceErr) {
+        console.error("Settlement reopen: balance update failed:", balanceErr.message);
+        balanceWarning =
+          "The settlement is reopened, but the technician's cash balance could not be restored.";
+      }
+    }
+
+    res.json({
+      settlement: await serializeSettlement(updated),
+      ...(balanceWarning ? { warning: balanceWarning } : {}),
+    });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to reopen settlement", error: err.message });
   }
 }
@@ -727,6 +978,7 @@ async function deleteSettlement(req, res) {
     }
     res.json({ message: "Settlement deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete settlement", error: err.message });
   }
 }
@@ -806,7 +1058,9 @@ async function listJobCandidates(req, res) {
     const ids = jobs.map((job) => job._id);
     const [repairs, otherSettlements] = await Promise.all([
       ids.length
-        ? RepairProcedure.find({ job_id: { $in: ids } }).select("job_id price quantity").lean()
+        ? RepairProcedure.find({ job_id: { $in: ids } })
+            .select("job_id price quantity cost name description")
+            .lean()
         : [],
       ids.length
         ? TechnicianSettlement.find({ _id: { $ne: settlement._id }, job_ids: { $in: ids } })
@@ -841,12 +1095,20 @@ async function listJobCandidates(req, res) {
         completed_at: job.completed_at || job.createdAt,
         payment_method: SETTLEMENT_PAYMENT_METHODS.includes(job.payment_method)
           ? job.payment_method
-          : "cash",
+          : job.payment_method || "cash",
         amount: roundMoney(computeJobPricing(job, repairsByJob.get(String(job._id)) || []).total),
+        // The battery cost the technician recorded on the job, so the
+        // accountant does not type it again.
+        battery_cost: roundMoney(
+          (repairsByJob.get(String(job._id)) || [])
+            .filter((repair) => BATTERY_RE.test(`${repair.name || ""} ${repair.description || ""}`))
+            .reduce((sum, repair) => sum + (Number(repair.cost) || 0) * (repair.quantity || 1), 0)
+        ),
         settlement: settledIn.get(String(job._id)) || null,
       })),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch jobs for settlement", error: err.message });
   }
 }
@@ -854,6 +1116,7 @@ async function listJobCandidates(req, res) {
 module.exports = {
   listSettlements,
   getNextSettlementDefaults,
+  getTechnicianCashSummary,
   createSettlement,
   getSettlement,
   updateSettlement,

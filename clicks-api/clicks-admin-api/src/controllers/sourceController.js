@@ -1,5 +1,6 @@
 const Source = require("../../../clicks-shared/models/Source");
 const { filterVisibleSources } = require("../../../clicks-shared/utils/systemSources");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/sources
 async function getSources(req, res) {
@@ -7,6 +8,7 @@ async function getSources(req, res) {
     const sources = await Source.find({ isActive: true });
     res.json({ sources: filterVisibleSources(sources) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch sources", error: err.message });
   }
 }
@@ -25,6 +27,7 @@ async function createSource(req, res) {
     });
     res.status(201).json({ source });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create source", error: err.message });
   }
 }
@@ -36,6 +39,7 @@ async function getSourceById(req, res) {
     if (!source) return res.status(404).json({ message: "Source not found" });
     res.json({ source });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch source", error: err.message });
   }
 }
@@ -52,6 +56,7 @@ async function updateSource(req, res) {
     if (!source) return res.status(404).json({ message: "Source not found" });
     res.json({ source });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update source", error: err.message });
   }
 }
@@ -67,6 +72,7 @@ async function deleteSource(req, res) {
     if (!source) return res.status(404).json({ message: "Source not found" });
     res.json({ message: "Source deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete source", error: err.message });
   }
 }
@@ -85,6 +91,7 @@ async function deleteSubSource(req, res) {
     
     res.json({ message: "Sub-source deleted", source });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete sub-source", error: err.message });
   }
 }

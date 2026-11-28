@@ -1,5 +1,7 @@
 import { apiSlice } from "./apiSlice";
 
+const VEHICLE_AND_TECHNICIAN_TAGS = ["Vehicle", "Technician", "TechnicianStats", "LiveMapTechnician"];
+
 export const vehicleApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getVehicles: builder.query({
@@ -15,6 +17,8 @@ export const vehicleApi = apiSlice.injectEndpoints({
       },
       providesTags: ["Vehicle"]
     }),
+    // A vehicle's technician is kept on both records, so a vehicle write can
+    // change what the Technicians list, a technician's page and the Live Map show.
     createVehicle: builder.mutation({
       query: (body) => ({
         url: "/vehicles",
@@ -22,7 +26,7 @@ export const vehicleApi = apiSlice.injectEndpoints({
         body,
         formData: true
       }),
-      invalidatesTags: ["Vehicle"]
+      invalidatesTags: VEHICLE_AND_TECHNICIAN_TAGS
     }),
     updateVehicle: builder.mutation({
       query: ({ id, body }) => ({
@@ -31,14 +35,14 @@ export const vehicleApi = apiSlice.injectEndpoints({
         body,
         formData: true
       }),
-      invalidatesTags: ["Vehicle"]
+      invalidatesTags: VEHICLE_AND_TECHNICIAN_TAGS
     }),
     deleteVehicle: builder.mutation({
       query: (id) => ({
         url: `/vehicles/${id}`,
         method: "DELETE"
       }),
-      invalidatesTags: ["Vehicle"]
+      invalidatesTags: VEHICLE_AND_TECHNICIAN_TAGS
     }),
     getVehicleById: builder.query({
       query: (id) => ({
@@ -47,7 +51,10 @@ export const vehicleApi = apiSlice.injectEndpoints({
       }),
       providesTags: ["Vehicle"]
     }),
-    uploadDocuments: builder.mutation({
+    // Not "uploadDocuments": the technician slice has an endpoint of that name,
+    // and with two the first one loaded won, so a technician's documents could
+    // be posted to the vehicles address.
+    uploadVehicleDocuments: builder.mutation({
       query: ({ id, formData }) => ({
         url: `/vehicles/${id}/upload-documents`,
         method: "POST",
@@ -57,9 +64,11 @@ export const vehicleApi = apiSlice.injectEndpoints({
       invalidatesTags: ["Vehicle"]
     }),
     toggleVehicleStatus: builder.mutation({
-      query: (id) => ({
+      // Always states the wanted value: a bare flip undid itself on a double click.
+      query: ({ id, isActive }) => ({
         url: `/vehicles/${id}/toggle-active`,
-        method: "PATCH"
+        method: "PATCH",
+        body: { isActive }
       }),
       invalidatesTags: ["Vehicle"]
     }),
@@ -68,7 +77,7 @@ export const vehicleApi = apiSlice.injectEndpoints({
         url: `/vehicles/${id}/unassign-technician`,
         method: "PATCH"
       }),
-      invalidatesTags: ["Vehicle"]
+      invalidatesTags: VEHICLE_AND_TECHNICIAN_TAGS
     })
   })
 });
@@ -79,7 +88,7 @@ export const {
   useUpdateVehicleMutation,
   useDeleteVehicleMutation,
   useGetVehicleByIdQuery,
-  useUploadDocumentsMutation,
+  useUploadVehicleDocumentsMutation,
   useToggleVehicleStatusMutation,
   useUnassignTechnicianMutation
 } = vehicleApi;

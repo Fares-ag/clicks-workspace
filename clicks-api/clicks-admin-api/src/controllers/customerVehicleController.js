@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { Customer, CustomerVehicle } = require("../../../clicks-shared/models");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   digitsOnly,
   buildPrefixSearchFilter,
@@ -86,6 +87,7 @@ async function listVehicles(req, res) {
       limit: limitNum,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list customer vehicles", error: err.message });
   }
 }
@@ -102,6 +104,7 @@ async function listForCustomer(req, res) {
     );
     res.json({ vehicles: rows.map(serializeVehicle) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list customer vehicles", error: err.message });
   }
 }

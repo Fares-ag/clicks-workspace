@@ -6,6 +6,7 @@ import {
 } from "../../store/partnerApi";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import "./Partners.css";
+import { curCode } from "../../utils/market";
 
 function statusClass(status) {
   if (status === "active") return "partner-badge active";
@@ -89,7 +90,7 @@ function Partners() {
         <div>
           <h1 className="partner-title">Partner Management</h1>
           <p className="partner-subtitle">
-            Acquisition partners · Google source · period caps in QAR
+            Acquisition partners · Google source · period caps in {curCode()}
           </p>
         </div>
         <div className="partner-header-actions">
@@ -148,10 +149,10 @@ function Partners() {
                     <div className="partner-name">{p.name}</div>
                     <div className="partner-muted">{p.email || p.phone || "—"}</div>
                   </td>
-                  <td data-label="Investment">QAR {Number(p.investmentAmount || 0).toLocaleString()}</td>
+                  <td data-label="Investment">{curCode()} {Number(p.investmentAmount || 0).toLocaleString()}</td>
                   <td data-label="Period">#{p.currentPeriod}</td>
                   <td data-label="Accrued / Cap">
-                    QAR {Number(p.accruedTotal || 0).toLocaleString()} /{" "}
+                    {curCode()} {Number(p.accruedTotal || 0).toLocaleString()} /{" "}
                     {Number(p.periodCap || 0).toLocaleString()}
                   </td>
                   <td data-label="Days left">{p.daysLeft ?? "—"}</td>
@@ -203,7 +204,7 @@ function Partners() {
                 />
               </label>
               <label>
-                Investment (QAR)
+                Investment ({curCode()})
                 <input
                   type="number"
                   min={0}
@@ -212,7 +213,7 @@ function Partners() {
                 />
               </label>
               <label>
-                Profit per period (QAR)
+                Profit per period ({curCode()})
                 <input
                   type="number"
                   min={0}
@@ -221,7 +222,7 @@ function Partners() {
                 />
               </label>
               <label>
-                Period cap (QAR)
+                Period cap ({curCode()})
                 <input
                   type="number"
                   min={0}

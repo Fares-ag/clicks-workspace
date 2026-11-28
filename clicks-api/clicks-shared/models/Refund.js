@@ -18,6 +18,9 @@ const ActorSchema = new mongoose.Schema(
  */
 const RefundSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     kind: { type: String, enum: ["job", "membership"], required: true },
     job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null, index: true },
     subscription_id: {
@@ -71,5 +74,8 @@ RefundSchema.index(
     name: "unique_provider_refund_id",
   }
 );
+
+// Inside a market, every query on this model only sees that market's rows.
+RefundSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("Refund", RefundSchema);

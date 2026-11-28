@@ -1,3 +1,4 @@
+import { InspectionFeeTag } from "../../components/InspectionFeePanel.jsx";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useGetJobsQuery, useGetJobStatsQuery } from "../../store/jobApi";
@@ -17,6 +18,7 @@ import {
   buildJobMapsLink,
 } from "../../utils/formatJobLocationDisplay.js";
 import "./Jobs.css";
+import { curShort } from "../../utils/market";
 
 function PaymentStatusPill({ status }) {
   return (
@@ -103,12 +105,18 @@ function AssignedTechnicianCell({ job, navigate }) {
   return <span className="job-no-tech">No Technician</span>;
 }
 
-function JobActions({ onView }) {
+function JobActions({ onView, onEdit }) {
   return (
     <div className="job-actions">
       <button className="job-action-btn" type="button" onClick={onView} aria-label="View job">
         <img src="/icons/eye.svg" alt="View" />
       </button>
+      {onEdit && (
+        // The Edit Job form existed but nothing opened it (QA, 21 + 28 Nov).
+        <button className="job-action-btn" type="button" onClick={onEdit} aria-label="Edit job" title="Edit job">
+          <img src="/icons/pencil.svg" alt="Edit" />
+        </button>
+      )}
     </div>
   );
 }
@@ -280,14 +288,16 @@ function getJobVehicleLabel(job) {
 function buildWhatsAppJobMessage(job) {
   const locationLink = buildJobMapsLink(job);
   const locationText = formatJobLocationDisplay(job);
-  const price = job.price != null ? `QR ${job.price}` : "N/A";
+  const price = job.price != null ? `${curShort()} ${job.price}` : "N/A";
   const lines = [
-    "*Clicks Job Details*",
+    "*Sanad RSA Job Details*",
     "",
     `*Job ID:* ${getJobDisplayId(job)}`,
     `*Customer:* ${job.clientName || "N/A"}`,
     `*Mobile:* ${job.clientMobileNumber || "N/A"}`,
     `*Location:* ${locationLink || locationText || "N/A"}`,
+    ...(job.location_label ? [`*Place:* ${job.location_label}`] : []),
+    ...(job.customer_note ? [`*Note:* ${job.customer_note}`] : []),
     `*Vehicle:* ${getJobVehicleLabel(job)}`,
     `*Issue:* ${job.issue || "N/A"}`,
     `*Job type:* ${job.jobType || "N/A"}`,
@@ -391,7 +401,11 @@ function Jobs() {
     return Object.entries(filters).filter(([, v]) => String(v || "").trim()).length;
   }, [filters]);
 
-  const { data, isLoading, isFetching, refetch } = useGetJobsQuery(jobQueryParams);
+  // The table follows the live status like the count cards above it do
+  // (it kept old statuses until a manual refresh — dispatcher QA, 28 Nov).
+  const { data, isLoading, isFetching, refetch } = useGetJobsQuery(jobQueryParams, {
+    pollingInterval: pageVisible ? 30000 : 0,
+  });
   const jobs = data?.jobs || [];
   const total = data?.total || 0;
 
@@ -427,10 +441,6 @@ function Jobs() {
     });
   }, [filters, page, activeStatFilter, debouncedSearch, searchParams, setSearchParams]);
 
-  const handleEdit = (job) => {
-    setEditJobId(job._id);
-    setEditModalOpen(true);
-  };
 
   const handleSuccess = (message) => {
     setSuccessMessage(message);
@@ -511,7 +521,7 @@ function Jobs() {
       width: "10%",
       render: (row) => (
         <span className="job-price-cell">
-          QR {row.price || 0}
+          {row.price != null ? `${curShort()} ${row.price}` : "—"}
         </span>
       )
     },
@@ -522,7 +532,10 @@ function Jobs() {
       width: "11%",
       mobile: { featured: true, order: 0 },
       render: (row) => (
-        <JobStatusPill status={row.job_status || row.status} />
+        <>
+          <JobStatusPill status={row.job_status || row.status} />
+          <InspectionFeeTag job={row} />
+        </>
       )
     },
     {
@@ -540,7 +553,17 @@ function Jobs() {
       width: "72px",
       mobile: { order: 99 },
       render: (row) => (
-        <JobActions onView={() => navigate(`/jobs/${row._id}`)} />
+        <JobActions
+          onView={() => navigate(`/jobs/${row._id}`)}
+          onEdit={
+            ["completed", "cancelled"].includes(row.job_status)
+              ? undefined
+              : () => {
+                  setEditJobId(row._id);
+                  setEditModalOpen(true);
+                }
+          }
+        />
       ),
       mobileRender: (row) => (
         <JobCardActions

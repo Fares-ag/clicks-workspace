@@ -175,6 +175,14 @@ async function writeEntry(input) {
   const coordinates = toGeoPoint(latitude, longitude);
 
   await TechnicianActivityLog.create({
+    // The technician's own market: from their row when it is at hand, else
+    // from the request they are signed in on. A failed sign-in with a number
+    // nobody knows belongs to no technician and is filed with the default.
+    countryCode: technician?.countryCode
+      ? require("./countryRegistry").countryCodeOf(technician)
+      : req?.user?.role === "technician" && req?.country?.code
+        ? req.country.code
+        : require("./countryRegistry").DEFAULT_COUNTRY_CODE,
     technician_id: resolvedId || null,
     technician_name: technicianDisplayName(technician),
     identifier: String(identifier || "").slice(0, 128),

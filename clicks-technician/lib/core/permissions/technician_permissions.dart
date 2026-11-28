@@ -223,12 +223,12 @@ extension PermissionSetupStepCopy on PermissionSetupStep {
             'On the next screen: tap Permissions → Location → Allow all the time.';
       case PermissionSetupStep.doNotDisturb:
         return 'Urgent job alarms should ring even when Do Not Disturb is on.\n\n'
-            'On the next screen: turn on access for Clicks Technician.';
+            'On the next screen: turn on access for Sanad Technician.';
       case PermissionSetupStep.fullScreenAlerts:
         return 'New jobs can pop up over the lock screen so you see them immediately.\n\n'
             'On the next screen: allow full-screen notifications for this app.';
       case PermissionSetupStep.battery:
-        return 'Some phones stop background apps and hide alerts. Unrestricted battery lets Clicks stay online reliably.\n\n'
+        return 'Some phones stop background apps and hide alerts. Unrestricted battery lets the app stay online reliably.\n\n'
             'On the next screen: tap Allow or Unrestricted.';
     }
   }

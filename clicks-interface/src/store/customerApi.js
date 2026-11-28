@@ -2,11 +2,14 @@ import { apiSlice } from "./apiSlice";
 
 export const customerApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
+    // search: a phone number in any shape, a name, an email or a client id
+    // (the server reads them all). status: "Active" or "Inactive" (blocked).
     getCustomers: builder.query({
-      query: ({ page = 1, limit = 10, search = "" } = {}) => ({
-        url: `/customers?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}`,
-        method: "GET"
-      }),
+      query: ({ page = 1, limit = 10, search = "", status } = {}) => {
+        let url = `/customers?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}`;
+        if (status) url += `&status=${encodeURIComponent(status)}`;
+        return { url, method: "GET" };
+      },
       providesTags: ["Customer"]
     }),
     getCustomerById: builder.query({

@@ -2,6 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../core/helper/app_snack_bars.dart';
+import '../../core/helper/extensions.dart';
+import '../../core/routing/routes.dart';
+import '../../core/services/fcm_notification_service.dart';
 import '../../core/theme/text_styles.dart';
 
 class LanguageSelectionScreen extends StatefulWidget {
@@ -85,13 +89,23 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                onPressed: () {
-                  context.setLocale(Locale(_selected));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('language_screen.language_changed'.tr(namedArgs: {'lang': _langs[_selected] ?? _selected})),
+                onPressed: () async {
+                  await context.setLocale(Locale(_selected));
+                  Intl.defaultLocale = Locale(_selected).toLanguageTag();
+                  // Lock-screen notifications follow the app's language.
+                  FCMNotificationService.instance.registerWithBackend();
+                  if (!context.mounted) return;
+                  AppSnackBars.successSnackBar(
+                    'language_screen.language_changed'.tr(
+                      namedArgs: {'lang': _langs[_selected] ?? _selected},
                     ),
                   );
+                  // Screens already open keep their old text (they are
+                  // built once and do not listen for a language change):
+                  // Settings and Home stayed English with a mirrored layout
+                  // until the app was restarted. Start again from Home so
+                  // everything is built in the new language.
+                  context.offAllNamed(Routes.home);
                 },
                 child: Text('language_screen.change_language'.tr()),
               ),

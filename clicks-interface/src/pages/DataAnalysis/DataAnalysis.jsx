@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
+import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
 import { useGetSourcesQuery } from "../../store/sourceApi";
 import {
-  useGetAnalysisOverviewQuery,
+  dataAnalysisApi,
+  useGetAnalysisDashboardQuery,
   useGetAnalysisIssuesQuery,
   useGetAnalysisVehiclesQuery,
   useGetAnalysisCustomersQuery,
@@ -20,7 +22,30 @@ import {
   useLazyExportAnalysisQuery,
 } from "../../store/dataAnalysisApi";
 import { isHiddenSourceName } from "../../utils/systemSources";
+import {
+  BarList,
+  BusyTimesCard,
+  ChartCard,
+  CustomersCard,
+  Highlights,
+  HourCard,
+  KpiTile,
+  MatrixCard,
+  OverviewSkeleton,
+  RatingsCard,
+  SpeedCard,
+  TableSkeleton,
+  TechniciansCard,
+  TrendCard,
+  WeekdayCard,
+  formatMoney,
+  formatNumber,
+  revenueColumn,
+  shareColumn,
+  ticketColumn,
+} from "./DataAnalysisCharts";
 import "./DataAnalysis.css";
+import { curCode } from "../../utils/market";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -58,11 +83,42 @@ function rangeFromPreset(preset) {
 }
 
 function money(value) {
-  return `QAR ${Number(value || 0).toLocaleString()}`;
+  return `${curCode()} ${Number(value || 0).toLocaleString()}`;
 }
 
 function maxCount(rows, key = "count") {
   return Math.max(1, ...rows.map((row) => Number(row[key]) || 0));
+}
+
+const PAYMENT_LABELS = {
+  cash: "Cash",
+  card: "Card",
+  fawran: "Fawran",
+  wallet: "Wallet",
+  membership: "Membership",
+  waived: "Waived",
+  pay_later: "Pay later",
+};
+
+const COVERAGE_LABELS = {
+  issueMatched: "issue matched",
+  vehicleMatched: "vehicle matched",
+  hasPlate: "has plate",
+  hasCoords: "has coords",
+};
+
+function paymentLabel(method) {
+  if (!method || method === "unknown") return "Not recorded";
+  return PAYMENT_LABELS[method] || String(method).replace(/_/g, " ");
+}
+
+/** Adds each row's share of the total, for lists the server sends without one. */
+function withShare(rows, key = "count") {
+  const total = (rows || []).reduce((sum, row) => sum + (Number(row[key]) || 0), 0);
+  return (rows || []).map((row) => ({
+    ...row,
+    share: total ? Math.round(((Number(row[key]) || 0) / total) * 1000) / 10 : 0,
+  }));
 }
 
 function Confidence({ value }) {
@@ -129,8 +185,12 @@ function DataAnalysis() {
   );
   const { data: catalogs } = useGetAnalysisCatalogsQuery();
 
-  const overview = useGetAnalysisOverviewQuery(filters, { skip: tab !== "overview" && tab !== "issues" });
-  const issues = useGetAnalysisIssuesQuery(filters, { skip: tab !== "issues" && tab !== "overview" });
+  // The Overview is ONE request. It used to ask for the overview and the whole
+  // issues list (which that tab never showed) every time the page opened.
+  const dashboard = useGetAnalysisDashboardQuery(filters, {
+    skip: tab !== "overview" && tab !== "customers",
+  });
+  const issues = useGetAnalysisIssuesQuery(filters, { skip: tab !== "issues" });
   const vehicles = useGetAnalysisVehiclesQuery(filters, { skip: tab !== "vehicles" });
   const customers = useGetAnalysisCustomersQuery(
     { ...filters, page, limit: 20 },
@@ -154,6 +214,36 @@ function DataAnalysis() {
   const [applyQuality, { isLoading: applying }] = useApplyAnalysisQualityMutation();
   const [addAlias, { isLoading: aliasing }] = useAddAnalysisAliasMutation();
   const [exportCsv] = useLazyExportAnalysisQuery();
+
+  // Start loading a tab when the pointer reaches it, so it is usually ready by
+  // the time it is clicked. Answers already in memory are not asked for again.
+  const dispatch = useDispatch();
+  const warmTab = (id) => {
+    const paged = { ...filters, page: 1, limit: 20 };
+    const plan =
+      {
+        overview: [["getAnalysisDashboard", filters]],
+        issues: [
+          ["getAnalysisIssues", filters],
+          ["getAnalysisCrosstabs", { ...filters, rows: "issue", cols: "make" }],
+        ],
+        vehicles: [["getAnalysisVehicles", filters]],
+        customers: [
+          ["getAnalysisCustomers", paged],
+          ["getAnalysisDashboard", filters],
+        ],
+        services: [["getAnalysisServices", filters]],
+        sources: [
+          ["getAnalysisSources", filters],
+          ["getAnalysisTime", filters],
+        ],
+        locations: [["getAnalysisLocations", filters]],
+        jobs: [["getAnalysisJobs", paged]],
+      }[id] || [];
+    plan.forEach(([endpoint, args]) =>
+      dispatch(dataAnalysisApi.util.prefetch(endpoint, args, { ifOlderThan: 60 }))
+    );
+  };
 
   const download = async (dataset) => {
     const csv = await exportCsv({ ...filters, dataset }).unwrap();
@@ -190,7 +280,7 @@ function DataAnalysis() {
   };
 
   const activeQuery = {
-    overview,
+    overview: dashboard,
     issues,
     vehicles,
     customers,
@@ -200,6 +290,12 @@ function DataAnalysis() {
     quality,
     jobs,
   }[tab === "sources" ? "sources" : tab];
+
+  const board = dashboard.data;
+  const trendItems = board?.trend?.items || [];
+  // Filters changed and the new answer is on its way: the old one stays on
+  // screen, slightly faded, instead of the page blanking.
+  const updating = Boolean(activeQuery?.isFetching && !activeQuery?.isLoading);
 
   return (
     <div className="data-analysis-page">
@@ -285,6 +381,8 @@ function DataAnalysis() {
             key={item.id}
             type="button"
             className={`data-analysis-tab ${tab === item.id ? "active" : ""}`}
+            onMouseEnter={() => warmTab(item.id)}
+            onFocus={() => warmTab(item.id)}
             onClick={() => {
               setTab(item.id);
               setPage(1);
@@ -294,6 +392,7 @@ function DataAnalysis() {
             {item.label}
           </button>
         ))}
+        {updating && <span className="data-analysis-updating">Updating…</span>}
       </div>
 
       {activeQuery?.isError && (
@@ -301,46 +400,126 @@ function DataAnalysis() {
           {activeQuery.error?.data?.message || "Failed to load data analysis."}
         </div>
       )}
-      {activeQuery?.isLoading && <div className="data-analysis-empty">Loading cleaned data…</div>}
+      {activeQuery?.isLoading && (tab === "overview" ? <OverviewSkeleton /> : <TableSkeleton />)}
 
-      {tab === "overview" && overview.data && (
+      <div className={`data-analysis-body ${updating ? "is-updating" : ""}`}>
+      {tab === "overview" && board && (
         <>
           <div className="data-analysis-kpis">
-            {[
-              ["Jobs", overview.data.jobs],
-              ["Revenue", money(overview.data.revenue)],
-              ["Avg ticket", money(overview.data.avgTicket)],
-              ["Customers", overview.data.uniqueCustomers],
-              ["Repeat rate", `${overview.data.repeatRate}%`],
-            ].map(([label, value]) => (
-              <div key={label} className="data-analysis-kpi">
-                <div className="data-analysis-kpi-label">{label}</div>
-                <div className="data-analysis-kpi-value">{value}</div>
-              </div>
-            ))}
-          </div>
-          <div className="data-analysis-coverage">
-            {Object.entries(overview.data.coverage || {}).map(([key, value]) => (
-              <div key={key} className="data-analysis-coverage-item">
-                <strong>{value}%</strong> {key.replace(/([A-Z])/g, " $1").toLowerCase()}
-              </div>
-            ))}
-          </div>
-          <div className="data-analysis-card">
-            <h2>Top issues</h2>
-            <SimpleTable
-              rows={overview.data.topIssues || []}
-              columns={[
-                { key: "label", title: "Issue" },
-                { key: "count", title: "Jobs" },
-                { key: "jobType", title: "Type" },
-              ]}
+            <KpiTile
+              label="Jobs"
+              value={formatNumber(board.jobs)}
+              change={board.changes?.jobs}
+              spark={trendItems.map((row) => row.jobs)}
+              sparkLabel="Jobs over the period"
+            />
+            <KpiTile
+              label="Revenue"
+              value={money(board.revenue)}
+              change={board.changes?.revenue}
+              spark={trendItems.map((row) => row.revenue)}
+              sparkLabel="Revenue over the period"
+            />
+            <KpiTile
+              label="Avg ticket"
+              value={money(board.avgTicket)}
+              change={board.changes?.avgTicket}
+              spark={trendItems.filter((row) => row.jobs).map((row) => row.avgTicket)}
+              sparkLabel="Average ticket over the period"
+            />
+            <KpiTile
+              label="Customers"
+              value={formatNumber(board.uniqueCustomers)}
+              change={board.changes?.uniqueCustomers}
+            />
+            <KpiTile
+              label="Repeat rate"
+              value={`${board.repeatRate}%`}
+              note={`${formatNumber(board.repeatCustomers)} customers booked again`}
             />
           </div>
+          <div className="data-analysis-coverage">
+            {Object.entries(board.coverage || {}).map(([key, value]) => (
+              <div key={key} className="data-analysis-coverage-item">
+                <div>
+                  <strong>{value}%</strong> {COVERAGE_LABELS[key] || key.replace(/([A-Z])/g, " $1").toLowerCase()}
+                </div>
+                <div className="data-analysis-meter" aria-hidden="true">
+                  <span style={{ width: `${Math.max(0, Math.min(100, Number(value) || 0))}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {board.sampled && (
+            <div className="data-analysis-hint">
+              This period has more jobs than one screen can summarise: the charts use the most recent 60,000.
+            </div>
+          )}
+
+          <Highlights data={board} />
+          <TrendCard trend={board.trend} />
+
+          <div className="data-analysis-grid-2">
+            <ChartCard title="Top issues" subtitle="What customers called about">
+              <BarList
+                rows={board.topIssues}
+                labelKey="label"
+                labelTitle="Issue"
+                subKey="jobType"
+                columns={[shareColumn, revenueColumn]}
+              />
+            </ChartCard>
+            <ChartCard title="Services" subtitle="Jobs by service type, with what a job brings in">
+              <BarList
+                rows={board.services}
+                labelKey="jobType"
+                labelTitle="Service"
+                columns={[shareColumn, ticketColumn]}
+              />
+            </ChartCard>
+          </div>
+
+          <div className="data-analysis-grid-2 data-analysis-grid-2--wide">
+            <BusyTimesCard time={board.time} />
+            <ChartCard title="Sources" subtitle="Where the jobs came from">
+              <BarList
+                rows={board.sources}
+                labelKey="name"
+                labelTitle="Source"
+                columns={[shareColumn, revenueColumn]}
+              />
+            </ChartCard>
+          </div>
+
+          <div className="data-analysis-grid-3">
+            <ChartCard title="Top areas" subtitle="Where the jobs were">
+              <BarList rows={board.topAreas} labelKey="areaLabel" labelTitle="Area" columns={[shareColumn]} />
+            </ChartCard>
+            <ChartCard title="Top makes" subtitle="Which cars we served">
+              <BarList rows={board.topMakes} labelKey="make" labelTitle="Make" columns={[shareColumn]} />
+            </ChartCard>
+            <ChartCard title="Payment methods" subtitle="How customers paid">
+              <BarList
+                rows={(board.payments || []).map((row) => ({ ...row, name: paymentLabel(row.method) }))}
+                labelKey="name"
+                labelTitle="Method"
+                columns={[shareColumn]}
+              />
+            </ChartCard>
+          </div>
+
+          <div className="data-analysis-grid-3">
+            <SpeedCard durations={board.durations} statuses={board.statuses} />
+            <RatingsCard ratings={board.ratings} />
+            <CustomersCard data={board} />
+          </div>
+
+          <TechniciansCard technicians={board.technicians} />
         </>
       )}
 
       {tab === "issues" && issues.data && (
+        <>
         <div className="data-analysis-card">
           <h2>Issues</h2>
           <SimpleTable
@@ -373,6 +552,15 @@ function DataAnalysis() {
               { key: "jobType", title: "Job type" },
               { key: "count", title: "Jobs" },
               {
+                key: "bar",
+                title: "",
+                render: (row) => (
+                  <div className="data-analysis-bar">
+                    <span style={{ width: `${(row.count / maxCount(issues.data.items || [])) * 100}%` }} />
+                  </div>
+                ),
+              },
+              {
                 key: "revenue",
                 title: "Revenue",
                 render: (row) => money(row.revenue),
@@ -398,40 +586,42 @@ function DataAnalysis() {
               },
             ]}
           />
-          <h2 style={{ marginTop: 24 }}>Issue × make</h2>
-          <SimpleTable
-            rows={(crosstabs.data?.cells || []).slice(0, 20)}
-            columns={[
-              {
-                key: "row",
-                title: "Issue",
-                render: (row) =>
-                  crosstabs.data?.rows?.find((item) => item.key === row.rowKey)?.label || row.rowKey,
-              },
-              {
-                key: "col",
-                title: "Make",
-                render: (row) =>
-                  crosstabs.data?.cols?.find((item) => item.key === row.colKey)?.label || row.colKey,
-              },
-              { key: "count", title: "Jobs" },
-            ]}
-          />
         </div>
+        <MatrixCard
+          title="Issue × make"
+          subtitle="Which issues come with which cars"
+          data={crosstabs.data}
+        />
+        </>
       )}
 
       {tab === "vehicles" && vehicles.data && (
+        <>
+        <div className="data-analysis-grid-2">
+          <ChartCard title="Makes" subtitle="Jobs and revenue by make">
+            <BarList
+              rows={withShare(vehicles.data.makes)}
+              labelKey="make"
+              labelTitle="Make"
+              limit={12}
+              columns={[shareColumn, revenueColumn]}
+            />
+          </ChartCard>
+          <ChartCard title="Top models" subtitle="With the issue seen most on each">
+            <BarList
+              rows={(vehicles.data.models || []).map((row) => ({
+                ...row,
+                name: [row.make, row.model].filter(Boolean).join(" ") || "Unmapped",
+              }))}
+              labelKey="name"
+              labelTitle="Model"
+              limit={12}
+              columns={[{ key: "topIssue", title: "Top issue" }]}
+            />
+          </ChartCard>
+        </div>
         <div className="data-analysis-card">
-          <h2>Makes</h2>
-          <SimpleTable
-            rows={vehicles.data.makes || []}
-            columns={[
-              { key: "make", title: "Make" },
-              { key: "count", title: "Jobs" },
-              { key: "revenue", title: "Revenue", render: (row) => money(row.revenue) },
-            ]}
-          />
-          <h2 style={{ marginTop: 24 }}>Models</h2>
+          <h2>Models</h2>
           <SimpleTable
             rows={vehicles.data.models || []}
             columns={[
@@ -452,9 +642,25 @@ function DataAnalysis() {
             ]}
           />
         </div>
+        </>
       )}
 
       {tab === "customers" && customers.data && (
+        <>
+        <div className="data-analysis-grid-2">
+          <CustomersCard data={board} />
+          <ChartCard title="Most frequent customers" subtitle="Jobs in this period, on this page of the list">
+            <BarList
+              rows={customers.data.items || []}
+              labelKey="displayName"
+              labelTitle="Customer"
+              subKey="topIssue"
+              valueKey="jobs"
+              limit={8}
+              columns={[revenueColumn]}
+            />
+          </ChartCard>
+        </div>
         <div className="data-analysis-card">
           <h2>Repeat customers</h2>
           <SimpleTable
@@ -486,9 +692,36 @@ function DataAnalysis() {
             </button>
           </div>
         </div>
+        </>
       )}
 
       {tab === "services" && services.data && (
+        <>
+        <div className="data-analysis-grid-2">
+          <ChartCard title="Jobs by service" subtitle="How often each service is asked for">
+            <BarList
+              rows={withShare(services.data.items)}
+              labelKey="jobType"
+              labelTitle="Service"
+              limit={12}
+              columns={[shareColumn]}
+            />
+          </ChartCard>
+          <ChartCard title="Revenue by service" subtitle="What each service brings in">
+            <BarList
+              rows={[...(services.data.items || [])]
+                .sort((a, b) => (b.revenue || 0) - (a.revenue || 0))
+                .map((row) => ({ ...row, avgTicket: row.count ? row.revenue / row.count : 0 }))}
+              labelKey="jobType"
+              labelTitle="Service"
+              valueKey="revenue"
+              valueTitle="Revenue"
+              valueFormat={formatMoney}
+              limit={12}
+              columns={[ticketColumn]}
+            />
+          </ChartCard>
+        </div>
         <div className="data-analysis-card">
           <h2>Services</h2>
           <SimpleTable
@@ -508,60 +741,67 @@ function DataAnalysis() {
             ]}
           />
         </div>
+        </>
       )}
 
       {tab === "sources" && (
         <>
-          <div className="data-analysis-card">
-            <h2>Sources</h2>
-            <SimpleTable
-              rows={sourcesMix.data?.items || []}
-              columns={[
-                { key: "name", title: "Source" },
-                { key: "count", title: "Jobs" },
-                { key: "revenue", title: "Revenue", render: (row) => money(row.revenue) },
-                { key: "topIssue", title: "Top issue" },
-              ]}
-            />
-          </div>
-          <div className="data-analysis-card">
-            <h2>Hour of day (Qatar)</h2>
-            <SimpleTable
-              rows={time.data?.hours || []}
-              columns={[
-                { key: "hour", title: "Hour" },
-                { key: "count", title: "Jobs" },
-                {
-                  key: "bar",
-                  title: "",
-                  render: (row) => (
-                    <div className="data-analysis-bar">
-                      <span
-                        style={{
-                          width: `${(row.count / maxCount(time.data?.hours || [])) * 100}%`,
-                        }}
-                      />
-                    </div>
-                  ),
-                },
-              ]}
-            />
-          </div>
+          {sourcesMix.data && (
+            <ChartCard title="Sources" subtitle="Where the jobs came from">
+              <BarList
+                rows={withShare(sourcesMix.data.items)}
+                labelKey="name"
+                labelTitle="Source"
+                limit={20}
+                columns={[shareColumn, revenueColumn, { key: "topIssue", title: "Top issue" }]}
+              />
+            </ChartCard>
+          )}
+          {time.data && (
+            <>
+              <BusyTimesCard time={time.data} />
+              <div className="data-analysis-grid-2">
+                <HourCard hours={time.data.hours} />
+                <WeekdayCard weekdays={time.data.weekdays} />
+              </div>
+              <details className="data-analysis-card data-analysis-details">
+                <summary>Hour of day as a table</summary>
+                <SimpleTable
+                  rows={time.data.hours || []}
+                  columns={[
+                    { key: "hour", title: "Hour" },
+                    { key: "count", title: "Jobs" },
+                    {
+                      key: "bar",
+                      title: "",
+                      render: (row) => (
+                        <div className="data-analysis-bar">
+                          <span
+                            style={{
+                              width: `${(row.count / maxCount(time.data.hours || [])) * 100}%`,
+                            }}
+                          />
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </details>
+            </>
+          )}
         </>
       )}
 
       {tab === "locations" && locations.data && (
-        <div className="data-analysis-card">
-          <h2>Areas</h2>
-          <SimpleTable
-            rows={locations.data.items || []}
-            columns={[
-              { key: "areaLabel", title: "Area" },
-              { key: "count", title: "Jobs" },
-              { key: "method", title: "Match" },
-            ]}
+        <ChartCard title="Areas" subtitle="Jobs by area, with how each area was recognised">
+          <BarList
+            rows={withShare(locations.data.items)}
+            labelKey="areaLabel"
+            labelTitle="Area"
+            limit={60}
+            columns={[shareColumn, { key: "method", title: "Match" }]}
           />
-        </div>
+        </ChartCard>
       )}
 
       {tab === "quality" && quality.data && (
@@ -675,6 +915,8 @@ function DataAnalysis() {
           />
         </div>
       )}
+
+      </div>
 
       {preview && (
         <div className="data-analysis-modal-backdrop" onClick={() => setPreview(null)}>

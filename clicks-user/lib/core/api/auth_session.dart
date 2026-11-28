@@ -19,6 +19,8 @@ import 'end_points.dart';
 /// * [hasLiveSession] remembers that the last session fetch showed a live
 ///   SOS/job, so a failed refresh sends the customer to Login and — after
 ///   signing in — back through splash to the job, never to an empty Home.
+enum TokenRefresh { ok, refused, unreachable }
+
 class AuthSession {
   AuthSession._();
 
@@ -54,9 +56,9 @@ class AuthSession {
     _updateShown = false;
   }
 
-  static Completer<bool>? _inFlight;
+  static Completer<TokenRefresh>? _inFlight;
 
-  static DateTime? tokenExpiry(String? token) {
+  static Map<String, dynamic>? _tokenPayload(String? token) {
     if (token == null || token.isEmpty) return null;
     final parts = token.split('.');
     if (parts.length != 3) return null;
@@ -64,12 +66,27 @@ class AuthSession {
       final payload = jsonDecode(
         utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
       );
-      final exp = payload is Map ? payload['exp'] : null;
-      if (exp is num) {
-        return DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
-      }
-    } catch (_) {}
+      return payload is Map ? Map<String, dynamic>.from(payload) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static DateTime? tokenExpiry(String? token) {
+    final exp = _tokenPayload(token)?['exp'];
+    if (exp is num) {
+      return DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
+    }
     return null;
+  }
+
+  /// The customer id the server signed into the token (`id` claim). The
+  /// socket server takes identity from the token itself; the app uses this
+  /// only to open the socket before the profile has loaded.
+  static String? tokenUserId(String? token) {
+    final id = _tokenPayload(token)?['id'];
+    final value = id?.toString().trim();
+    return (value == null || value.isEmpty) ? null : value;
   }
 
   static bool get _needsRefresh {
@@ -84,12 +101,24 @@ class AuthSession {
     final token = CacheHelper.getAuthToken();
     if (token == null || token.isEmpty) return false;
     if (!force && !_needsRefresh) return true;
+    final result = await refreshNow();
+    // Offline: keep the current token; the next request will tell.
+    if (result == TokenRefresh.unreachable) return !force;
+    return result == TokenRefresh.ok;
+  }
+
+  /// One refresh call, shared by everyone asking at the same moment. It tells
+  /// "the server refused this token" apart from "the server was not reached":
+  /// only the first is a reason to sign the customer out.
+  static Future<TokenRefresh> refreshNow() async {
+    final token = CacheHelper.getAuthToken();
+    if (token == null || token.isEmpty) return TokenRefresh.refused;
     final pending = _inFlight;
     if (pending != null) return pending.future;
 
-    final completer = Completer<bool>();
+    final completer = Completer<TokenRefresh>();
     _inFlight = completer;
-    var ok = false;
+    var ok = TokenRefresh.refused;
     try {
       final res = await DioHelper.dio
           .post(
@@ -100,15 +129,17 @@ class AuthSession {
       final data = res.data;
       if (res.statusCode == 200 && data is Map && data['token'] is String) {
         await CacheHelper.secureWrite(CacheHelper.authTokenKey, data['token'] as String);
-        ok = true;
+        ok = TokenRefresh.ok;
+      } else if ((res.statusCode ?? 0) >= 500) {
+        // The server is having trouble; that says nothing about the token.
+        ok = TokenRefresh.unreachable;
       } else if (res.statusCode == 403 &&
           data is Map &&
           data['code']?.toString() == 'ACCOUNT_INACTIVE') {
         openAccountInactive();
       }
     } catch (_) {
-      // Offline: keep the current token; the next request will tell.
-      ok = !force;
+      ok = TokenRefresh.unreachable;
     } finally {
       _inFlight = null;
       completer.complete(ok);

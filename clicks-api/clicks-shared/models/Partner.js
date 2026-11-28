@@ -13,6 +13,12 @@ const ELIGIBLE_JOB_TYPES = [
 
 const PartnerSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     name: { type: String, required: true, trim: true, unique: true },
     phone: { type: String, default: "" },
     email: { type: String, default: "", lowercase: true, trim: true },
@@ -113,6 +119,9 @@ PartnerSchema.methods.toPublicJSON = function toPublicJSON() {
     statusMessage: statusCopy[status] || statusCopy.active,
   };
 };
+
+// Inside a market, every query on this model only sees that market's rows.
+PartnerSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("Partner", PartnerSchema);
 module.exports.ELIGIBLE_JOB_TYPES = ELIGIBLE_JOB_TYPES;

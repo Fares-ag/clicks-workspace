@@ -71,6 +71,8 @@ function createAdminApp() {
   process.env.SERVICE_NAME = process.env.SERVICE_NAME || "clicks-admin-api";
   app.use(requestContext);
   app.use(sentryRequestMiddleware());
+  // Every request starts in the default market; sign-in narrows it.
+  app.use(require("../../clicks-shared/middleware/country").attachDefaultCountry);
   if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"));
   }
@@ -147,11 +149,15 @@ function createAdminApp() {
   app.use("/api/partners", require("./routes/partners"));
   app.use("/api/partner", require("./routes/partnerPortal"));
   app.use("/api/data-analysis", require("./routes/dataAnalysis"));
+  app.use("/api/onboarding", require("./routes/onboarding"));
   app.use("/api/subscriptions", require("./routes/subscriptions"));
   app.use("/api/subscription-plans", require("./routes/subscriptionPlans"));
   app.use("/api/customer-subscriptions", require("./routes/customerSubscriptions"));
   app.use("/api/customer-vehicles", require("./routes/customerVehicles"));
   app.use("/api/payments", require("./routes/payments"));
+  app.use("/api/countries", require("./routes/countries"));
+  app.use("/api/super", require("./routes/super"));
+  app.use("/api/announcements", require("./routes/announcements"));
 
   app.use(sentryErrorMiddleware());
   app.use(errorHandler);

@@ -2,6 +2,9 @@ const mongoose = require("mongoose");
 
 const NotificationSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     audience: {
       type: String,
       enum: ["admin", "customer", "technician"],
@@ -44,10 +47,15 @@ NotificationSchema.index({ audience: 1, createdAt: -1 });
 NotificationSchema.index({ audience: 1, read_by: 1, createdAt: -1 });
 NotificationSchema.index({ audience: 1, customer_id: 1, createdAt: -1 });
 NotificationSchema.index({ audience: 1, customer_id: 1, read: 1 });
+// The technician app's Notifications list: one technician's rows, newest first.
+NotificationSchema.index({ audience: 1, technician_id: 1, createdAt: -1 });
 NotificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
 NotificationSchema.index(
   { dedupe_key: 1 },
   { unique: true, partialFilterExpression: { dedupe_key: { $type: "string" } } }
 );
+
+// Inside a market, every query on this model only sees that market's rows.
+NotificationSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("Notification", NotificationSchema);

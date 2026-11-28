@@ -36,6 +36,7 @@ export const notificationApi = apiSlice.injectEndpoints({
 
 export const {
   useGetNotificationsQuery,
+  useLazyGetNotificationsQuery,
   useGetUnreadNotificationCountQuery,
   useMarkNotificationsReadMutation,
 } = notificationApi;

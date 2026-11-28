@@ -13,6 +13,7 @@ export default function EditClientModal({ open, onClose, clientId, onSuccess }) 
     skip: !clientId || !open
   });
   const [updateCustomer, { isLoading }] = useUpdateCustomerMutation();
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (customerData?.customer) {
@@ -29,18 +30,30 @@ export default function EditClientModal({ open, onClose, clientId, onSuccess }) 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     try {
-      await updateCustomer({ id: clientId, ...formData }).unwrap();
+      // Email is optional: many clients come from a phone call and have none.
+      await updateCustomer({
+        id: clientId,
+        first_name: formData.first_name.trim(),
+        last_name: formData.last_name.trim(),
+        email: formData.email.trim()
+      }).unwrap();
       onSuccess?.();
       onClose();
-    } catch (error) {
-      console.error("Error updating client:", error);
-      alert("Failed to update client. Please try again.");
+    } catch (err) {
+      // The server says why, e.g. "That email is already used by another customer".
+      if (err?.status === "FETCH_ERROR" || err?.status === "TIMEOUT_ERROR") {
+        setError("No connection to the server. Check the internet and try again.");
+      } else {
+        setError(err?.data?.message || "The client could not be saved. Please try again.");
+      }
     }
   };
 
   const handleClose = () => {
     setFormData({ first_name: "", last_name: "", email: "" });
+    setError("");
     onClose();
   };
 
@@ -91,12 +104,13 @@ export default function EditClientModal({ open, onClose, clientId, onSuccess }) 
             {/* Email and Phone Row */}
             <div className="edit-client-modal-row">
               <div className="edit-client-modal-field">
-                <label>Email Address*</label>
+                <label htmlFor="edit-client-email">Email Address (optional)</label>
                 <input
+                  id="edit-client-email"
                   type="email"
                   value={formData.email}
+                  placeholder="No email"
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  required
                 />
               </div>
 
@@ -110,6 +124,12 @@ export default function EditClientModal({ open, onClose, clientId, onSuccess }) 
                 />
               </div>
             </div>
+
+            {error && (
+              <div className="edit-client-modal-error" role="alert">
+                {error}
+              </div>
+            )}
 
             {/* Submit Button */}
             <div className="edit-client-modal-footer">

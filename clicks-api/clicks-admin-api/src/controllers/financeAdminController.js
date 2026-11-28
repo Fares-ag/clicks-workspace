@@ -1,5 +1,6 @@
 const FinanceUser = require("../models/FinanceUser");
 const { hashPassword } = require("../utils/authUtils");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 async function listFinanceUsers(req, res) {
   try {
@@ -9,6 +10,7 @@ async function listFinanceUsers(req, res) {
       .lean();
     res.json({ users });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list finance users", error: err.message });
   }
 }
@@ -20,14 +22,34 @@ async function createFinanceUser(req, res) {
       return res.status(400).json({ message: "name, email, and password are required" });
     }
 
-    const exists = await FinanceUser.findOne({
-      email: String(email).trim().toLowerCase(),
-    });
+    // An email signs in to one finance account, in whichever market it is.
+    const exists = await require("../../../clicks-shared/utils/countryContext").runUnscoped(() =>
+      FinanceUser.findOne({ email: String(email).trim().toLowerCase() })
+    );
     if (exists) {
       return res.status(409).json({ message: "Email already in use" });
     }
 
+    // The finance user keeps the books of the country they are made in:
+    // the admin's own. Head office may name the country instead.
+    let placed = {};
+    if (req.body.countryCode != null && req.body.countryCode !== "") {
+      const registry = require("../../../clicks-shared/services/countryRegistry");
+      const code = registry.normalizeCode(req.body.countryCode);
+      if (req.user?.role !== "Super Admin" && code !== req.country?.code) {
+        return res.status(403).json({
+          message: "Only a Super Admin can place finance users in another country",
+          code: "COUNTRY_FORBIDDEN",
+        });
+      }
+      if (!code || !(await registry.getCountry(code))) {
+        return res.status(400).json({ message: "No such country", code: "COUNTRY_NOT_FOUND" });
+      }
+      placed = { countryCode: code };
+    }
+
     const user = await FinanceUser.create({
+      ...placed,
       name: String(name).trim(),
       email: String(email).trim().toLowerCase(),
       phone: phone || "",
@@ -48,6 +70,7 @@ async function createFinanceUser(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create finance user", error: err.message });
   }
 }
@@ -78,6 +101,7 @@ async function updateFinanceUser(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update finance user", error: err.message });
   }
 }
@@ -99,6 +123,7 @@ async function resetFinanceUserPassword(req, res) {
 
     res.json({ message: "Password reset successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to reset password", error: err.message });
   }
 }

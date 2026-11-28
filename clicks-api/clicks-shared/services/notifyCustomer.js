@@ -5,7 +5,8 @@
  *   1. the inbox row is written and AWAITED (so the inbox always shows what
  *      was pushed, and a dispute has a record of what the customer was told);
  *   2. the event is emitted to the customer's socket room;
- *   3. the push is sent.
+ *   3. the push is sent (unless the event's `push` rule in customerEvents
+ *      switches it off).
  *
  * Steps 2–3 need the tech API's Socket.IO server and customer FCM app. The
  * tech API registers them as the "local transport" at socket bootstrap. In a
@@ -21,6 +22,7 @@ const Notification = require("../models/Notification");
 const { captureException } = require("../middleware/sentry");
 const {
   customerEventSpec,
+  customerEventPushes,
   REALTIME_ONLY_EVENTS,
 } = require("../constants/customerEvents");
 
@@ -118,6 +120,9 @@ function normalizePayload(data = {}) {
 
 async function writeInboxRow(customerId, event, spec, copy, payload, dedupeKey) {
   const doc = {
+    // The market of the job, SOS or booking the message is about. A customer
+    // reads their own inbox in every market; this is for staff views.
+    countryCode: await require("./eventMarket").marketOfEvent(payload),
     audience: "customer",
     customer_id: customerId,
     type: spec.type,
@@ -130,8 +135,14 @@ async function writeInboxRow(customerId, event, spec, copy, payload, dedupeKey) 
       sos_id: payload.sos_id || "",
       ...(payload.service_request_id ? { service_request_id: payload.service_request_id } : {}),
       ...(payload.ticket_id ? { ticket_id: payload.ticket_id, kind: "support_ticket" } : {}),
+      ...(payload.inspection_id
+        ? { inspection_id: String(payload.inspection_id), kind: "free_inspection" }
+        : {}),
       ...(payload.ticket_number ? { ticket_number: payload.ticket_number } : {}),
       ...(payload.refund_id ? { refund_id: payload.refund_id } : {}),
+      ...(payload.inspection_id
+        ? { inspection_id: String(payload.inspection_id), kind: "free_inspection" }
+        : {}),
       ...(payload.status ? { status: String(payload.status) } : {}),
       ...(copy.title_ar ? { title_ar: copy.title_ar, body_ar: copy.body_ar || "" } : {}),
     },
@@ -235,7 +246,7 @@ async function notifyCustomer(customerId, event, data = {}, opts = {}) {
     title: copy.title,
     body: copy.body || "",
   };
-  const push = opts.push !== false;
+  const push = opts.push !== false && customerEventPushes(name, payload);
   const pushMessage = pushMessageFor(name, copy, payload, notificationId);
 
   if (transport) {

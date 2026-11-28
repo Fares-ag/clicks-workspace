@@ -173,6 +173,16 @@ const JOB_ISSUE_CATALOG = [
     aliasesEn: ["car wash", "wash", "cleaning"],
     aliasesAr: ["غسيل", "غسيل سيارة"],
   },
+  {
+    // Only the app's own wording, in the label too (labels are matched like
+    // aliases): "inspection" or "فحص" alone would re-label past jobs whose
+    // issue merely mentions one ("battery inspection").
+    id: "free_inspection",
+    label: "Free inspection",
+    jobType: "Inspection",
+    aliasesEn: ["free inspection"],
+    aliasesAr: ["فحص مجاني"],
+  },
 ];
 
 const UNMAPPED_ISSUE = {

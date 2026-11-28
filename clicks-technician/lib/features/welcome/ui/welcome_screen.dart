@@ -9,7 +9,6 @@ import 'package:clicks_technician/features/welcome/ui/cubit/welcome_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/svg.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -27,9 +26,11 @@ class WelcomeScreen extends StatelessWidget {
             Container(
               margin: EdgeInsetsDirectional.only(top: 65.h, start: 13.w),
               alignment: AlignmentDirectional.centerStart,
-              child: SvgPicture.asset(
-                AssetsManager.loginIconSvg,
-                height: 36,
+              child: Image.asset(
+                AssetsManager.logoFor(context),
+                height: 32,
+                color: Colors.white,
+                colorBlendMode: BlendMode.srcIn,
               ),
             ),
             Column(

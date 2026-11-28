@@ -60,6 +60,31 @@ function eventFrom(source, { statusId, status, amount, transactionId, note } = {
 }
 
 /**
+ * The market of a payment is the market of what it pays for: the job (or the
+ * job whose inspection fee it is), else the package.
+ */
+async function countryCodeForAttempt({ jobId, feeJobId, subscriptionId }) {
+  const { countryCodeOf } = require("./countryRegistry");
+  let parent = null;
+  try {
+    if (jobId || feeJobId) {
+      parent = await require("../models/Job")
+        .findById(jobId || feeJobId)
+        .select("countryCode")
+        .lean();
+    } else if (subscriptionId) {
+      parent = await require("../models/CustomerSubscription")
+        .findById(subscriptionId)
+        .select("countryCode")
+        .lean();
+    }
+  } catch (_) {
+    parent = null;
+  }
+  return countryCodeOf(parent);
+}
+
+/**
  * Ledger row for a payment SkipCash just created. Unique on the provider id, so
  * a retried request can never write two rows for one charge.
  */
@@ -67,20 +92,24 @@ async function recordCreatedAttempt({
   kind,
   jobId = null,
   subscriptionId = null,
+  feeJobId = null,
   customerId = null,
   result,
   amount,
   createdBy,
   source = "create",
+  savedCardId = null,
 }) {
   const providerId = String(result?.id || result?.payment_id || "").trim();
   if (!providerId) throw new Error("SkipCash result has no payment id");
   const statusId = result?.statusId ?? result?.status_id ?? null;
   const status = attemptStatusFromProvider(statusId) || "pending";
   const doc = {
+    countryCode: await countryCodeForAttempt({ jobId, feeJobId, subscriptionId }),
     kind,
     job_id: jobId,
     subscription_id: subscriptionId,
+    fee_job_id: feeJobId,
     customer_id: customerId,
     provider_payment_id: providerId,
     transaction_id: String(result?.transactionId || result?.transaction_id || ""),
@@ -89,6 +118,7 @@ async function recordCreatedAttempt({
     status: status === "paid" ? "pending" : status, // paid is applied via recordProviderResult
     provider_status_id: statusId == null ? null : Number(statusId),
     pay_url: String(result?.payUrl || result?.pay_url || ""),
+    saved_card_id: savedCardId || null,
     events: [eventFrom(source, { statusId, amount, transactionId: result?.transactionId })],
     created_by: createdBy || {},
   };
@@ -101,6 +131,7 @@ async function recordCreatedAttempt({
       existing &&
       existing.kind === kind &&
       String(existing.job_id || "") === String(jobId || "") &&
+      String(existing.fee_job_id || "") === String(feeJobId || "") &&
       String(existing.subscription_id || "") === String(subscriptionId || "");
     if (!sameTarget) {
       // Never attach one provider payment to two different things.
@@ -122,6 +153,7 @@ async function ensureAttempt({
   providerPaymentId,
   jobId = null,
   subscriptionId = null,
+  feeJobId = null,
   customerId = null,
   amount,
   transactionId,
@@ -132,9 +164,11 @@ async function ensureAttempt({
   if (existing) return existing;
   try {
     return await PaymentAttempt.create({
+      countryCode: await countryCodeForAttempt({ jobId, feeJobId, subscriptionId }),
       kind,
       job_id: jobId,
       subscription_id: subscriptionId,
+      fee_job_id: feeJobId,
       customer_id: customerId,
       provider_payment_id: id,
       transaction_id: transactionId ? String(transactionId) : "",
@@ -185,6 +219,11 @@ async function recordProviderResult(
       { new: true }
     );
     transitioned = Boolean(updated);
+    if (transitioned && target === "paid") {
+      // Once per payment: keep the card if the customer asked SkipCash to
+      // save it. Does nothing unless saved cards are switched on.
+      await require("./savedCards").captureFromPaidAttempt(updated);
+    }
   }
   if (!updated) {
     updated = await PaymentAttempt.findOneAndUpdate(

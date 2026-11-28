@@ -306,6 +306,37 @@ describe("auto-Offline is undone by a reconnect", () => {
     const after = await Technician.findById(tech._id).select("currentStatus");
     expect(after.currentStatus).toBe("Offline");
   });
+
+  test("an auto-Offline older than the restore window (60 min) is not undone", async () => {
+    // Swept Offline yesterday; opening the app today is not coming back on
+    // shift (28 Nov: such a technician was made dispatchable by opening the app).
+    await seedAdmin();
+    for (const agoMs of [61 * 60 * 1000, 26 * 60 * 60 * 1000]) {
+      const tech = await seedTechnician({
+        email: `stale-auto-offline-${agoMs}@test.local`,
+        phone: `+974557${String(agoMs).slice(-6)}`,
+        currentStatus: "Offline",
+        autoOfflineAt: new Date(Date.now() - agoMs),
+      });
+
+      const adminSocket = await connectAndRegister({
+        namespace: "/admin",
+        token: adminToken("Super Admin"),
+      });
+      const quiet = expectNoEvent(adminSocket, "technicianOnline", 1500);
+
+      await connectAndRegister({
+        namespace: "/technician",
+        token: technicianToken(tech._id),
+      });
+      await quiet;
+
+      const after = await Technician.findById(tech._id).select("currentStatus autoOfflineAt");
+      expect(after.currentStatus).toBe("Offline");
+      // Cleared, so a later reconnect cannot undo it either.
+      expect(after.autoOfflineAt).toBeNull();
+    }
+  });
 });
 
 describe("technician socket enforces account state", () => {

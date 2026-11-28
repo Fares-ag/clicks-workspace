@@ -17,6 +17,7 @@ import {
   usedFor,
 } from "./membershipUi.jsx";
 import { formatDateTime } from "../Payments/paymentUi.jsx";
+import { curCode } from "../../utils/market";
 
 function MembershipDetailModal({ membershipId, onClose }) {
   const { data, isLoading, refetch } = useGetCustomerMembershipQuery(membershipId, {
@@ -100,7 +101,7 @@ function MembershipDetailModal({ membershipId, onClose }) {
         ["Phone", sub.customer?.phone || "—"],
         ["Plate", plateLabel(sub)],
         ["Package", `${sub.planName || sub.planCode || "—"} · ${sub.interval || ""}`],
-        ["Price", sub.comp ? "Complimentary" : `QAR ${Number(sub.priceQar || 0).toFixed(2)}`],
+        ["Price", sub.comp ? "Complimentary" : `${curCode()} ${Number(sub.priceQar || 0).toFixed(2)}`],
         ["Starts", formatDate(sub.startDate)],
         ["Ends", formatDate(sub.endDate)],
         sub.cancel_at_period_end ? ["Cancel", "Ends at period end"] : null,
@@ -178,7 +179,7 @@ function MembershipDetailModal({ membershipId, onClose }) {
                     {refunds.map((r) => (
                       <li key={r._id || r.id}>
                         <strong>
-                          QAR {Number(r.amount || 0).toFixed(2)} · {r.status}
+                          {curCode()} {Number(r.amount || 0).toFixed(2)} · {r.status}
                         </strong>
                         <span className="pay-sub">{r.reason}</span>
                       </li>
@@ -258,7 +259,7 @@ function MembershipDetailModal({ membershipId, onClose }) {
                   {action === "refund" && (
                     <div className="pay-field">
                       <span className="pay-field-label">
-                        Amount (QAR) <span className="pay-optional">(empty = everything refundable)</span>
+                        Amount ({curCode()}) <span className="pay-optional">(empty = everything refundable)</span>
                       </span>
                       <input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
                     </div>

@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/helper/assets_manager.dart';
 import '../../core/helper/cache_helper.dart';
@@ -62,13 +61,11 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SvgPicture.asset(
-                  AssetsManager.clicksLogoSvg,
-                  height: 40,
-                  colorFilter: const ColorFilter.mode(
-                    Colors.white,
-                    BlendMode.srcIn,
-                  ),
+                Image.asset(
+                  AssetsManager.logoImage,
+                  height: 56,
+                  color: Colors.white,
+                  colorBlendMode: BlendMode.srcIn,
                 ),
                 const SizedBox(height: 14),
                 Text(

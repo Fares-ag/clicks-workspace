@@ -1,4 +1,6 @@
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const GOOGLE_MAPS_BASE = "https://maps.googleapis.com/maps/api";
+const GOOGLE_MAPS_TIMEOUT_MS = 5000;
 
 function getMapsKey() {
   return (process.env.GOOGLE_MAPS_API_KEY || "").trim();
@@ -14,13 +16,25 @@ async function proxyGoogleMaps(path, query) {
 
   const params = new URLSearchParams({ ...query, key });
   const url = `${GOOGLE_MAPS_BASE}${path}?${params.toString()}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    const err = new Error(`Google Maps API returned ${res.status}`);
-    err.status = 502;
+  try {
+    // Without a limit a Google call that hung held the request (and the
+    // technician's map) open until the client gave up. The limit covers the
+    // body as well as the headers.
+    const res = await fetch(url, { signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS) });
+    if (!res.ok) {
+      const err = new Error(`Google Maps API returned ${res.status}`);
+      err.status = 502;
+      throw err;
+    }
+    return await res.json();
+  } catch (err) {
+    if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+      const timeout = new Error("Google Maps did not answer in time");
+      timeout.status = 504;
+      throw timeout;
+    }
     throw err;
   }
-  return res.json();
 }
 
 exports.getDirections = async (req, res) => {
@@ -36,6 +50,7 @@ exports.getDirections = async (req, res) => {
     });
     res.json(data);
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Directions request failed",
     });
@@ -54,6 +69,7 @@ exports.geocode = async (req, res) => {
     const data = await proxyGoogleMaps("/geocode/json", query);
     res.json(data);
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Geocode request failed",
     });

@@ -20,6 +20,11 @@ const {
  * @returns {Promise<number>}
  */
 async function collectedCashForJob(job, fallbackAmount, session) {
+  // Nothing was collected on a job nobody paid: an office "Mark as completed"
+  // on an unpaid job used to land its whole bill on the technician's cash
+  // balance, as cash they owed but never took (dispatcher QA, 28 Nov).
+  const PAID = ["paid", "partially_refunded", "refunded"];
+  if (!PAID.includes(job.payment_status)) return 0;
   const method = job.payment_method || "cash";
   // card / wallet / fawran go to the company; membership and waived jobs
   // collect nothing at all — there is never a job.price fallback for those.

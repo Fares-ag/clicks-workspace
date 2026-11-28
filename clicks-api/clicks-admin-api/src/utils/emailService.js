@@ -144,7 +144,76 @@ async function sendPasswordResetConfirmationEmail(recipientEmail, recipientName)
   }
 }
 
+/**
+ * Ops copy of a website contact form. Missing Azure config is a no-op so
+ * the ticket is still saved in Contact Us.
+ */
+async function sendWebsiteContactEmail({ name, email, phone, issue, description, ticketNumber }) {
+  if (!emailClient || !senderAddress) return null;
+  const to = process.env.SUPPORT_INBOX_EMAIL || "support@sanad.qa";
+  const poller = await emailClient.beginSend({
+    senderAddress,
+    content: {
+      subject: `[Clicks website] ${ticketNumber || ""} ${issue || "Message"}`.trim(),
+      plainText: [
+        `Ticket: ${ticketNumber || "—"}`,
+        `From: ${name} <${email}>`,
+        phone ? `Phone: ${phone}` : null,
+        `Topic: ${issue || "—"}`,
+        "",
+        description,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    recipients: { to: [{ address: to }] },
+    replyTo: email ? [{ address: email }] : undefined,
+  });
+  return poller.pollUntilDone();
+}
+
+/** True when this server can send email at all (Azure account and sender set). */
+function isEmailConfigured() {
+  return Boolean(emailClient && senderAddress);
+}
+
+/**
+ * Staff reply to a website contact-form ticket, for a visitor with no app
+ * account. Waits only until Azure accepts the message, so the reply screen
+ * is not held up by delivery; a later delivery failure is logged.
+ * Throws when email is not set up or Azure refuses the message.
+ */
+async function sendTicketReplyEmail({ to, name, ticketNumber, issue, message }) {
+  if (!isEmailConfigured()) throw new Error("Email service is not configured");
+  const supportInbox = process.env.SUPPORT_INBOX_EMAIL || "support@sanad.qa";
+  const poller = await emailClient.beginSend({
+    senderAddress,
+    content: {
+      subject: `Re: ${[ticketNumber, issue || "Your message"].filter(Boolean).join(" ")}`,
+      plainText: [
+        `Hello ${name || "there"},`,
+        "",
+        message,
+        "",
+        "Sanad RSA support",
+        ticketNumber ? `Ticket ${ticketNumber}` : null,
+      ]
+        .filter((line) => line !== null)
+        .join("\n"),
+    },
+    recipients: { to: [{ address: to }] },
+    replyTo: [{ address: supportInbox }],
+  });
+  poller
+    .pollUntilDone()
+    .catch((err) => console.error("[contact-us] reply email delivery failed:", err.message));
+  return true;
+}
+
 module.exports = {
   sendPasswordResetEmail,
-  sendPasswordResetConfirmationEmail
+  sendPasswordResetConfirmationEmail,
+  sendWebsiteContactEmail,
+  isEmailConfigured,
+  sendTicketReplyEmail,
 };

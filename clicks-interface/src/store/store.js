@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { apiSlice } from "./apiSlice";
 import authReducer, { setCredentials } from "./authSlice";
+import marketReducer from "./marketSlice";
 import { hydrateAuthState } from "../utils/authRole";
 import "./sosApi";
 import "./serviceRequestApi";
@@ -34,7 +35,9 @@ const preloadedAuthState = loadAuthState();
 const store = configureStore({
   reducer: {
     [apiSlice.reducerPath]: apiSlice.reducer,
-    auth: authReducer
+    auth: authReducer,
+    // The country a Super Admin has entered (kept per tab, see marketSlice).
+    market: marketReducer
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(apiSlice.middleware),

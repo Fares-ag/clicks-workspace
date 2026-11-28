@@ -24,6 +24,19 @@ const DISCOUNT_ELIGIBLE_TYPES = SERVICE_TAB_TYPES.filter(
   (t) => t !== "Breakdown Vehicle"
 );
 
+/**
+ * Kinds of package. Customers filter by these, and a car can hold one live
+ * package of each. "general" is every plan made before categories existed.
+ */
+const PACKAGE_CATEGORIES = [
+  { code: "wash", name_en: "Car wash", name_ar: "غسيل السيارة" },
+  { code: "maintenance", name_en: "Maintenance", name_ar: "الصيانة" },
+  { code: "general", name_en: "All-round", name_ar: "شاملة" },
+];
+
+/** What an included quantity can be for. */
+const PACKAGE_PERIODS = ["period", "week", "month"];
+
 const WASH_INCLUDED = {
   serviceTypes: WASH_TYPES,
   quota: 1,
@@ -136,10 +149,14 @@ function addMonths(date, months) {
 async function seedMembershipPlans(SubscriptionPlan, { overwrite = false } = {}) {
   const Model = SubscriptionPlan || require("../models/SubscriptionPlan");
   const saved = [];
+  // The default plans are Qatar's.
+  const market = { countryCode: require("./countryRegistry").DEFAULT_COUNTRY_CODE };
   for (const plan of DEFAULT_PLANS) {
     const doc = await Model.findOneAndUpdate(
       { code: plan.code },
-      overwrite ? { $set: plan } : { $setOnInsert: plan },
+      overwrite
+        ? { $set: plan, $setOnInsert: market }
+        : { $setOnInsert: { ...plan, ...market } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     saved.push(doc);
@@ -148,6 +165,8 @@ async function seedMembershipPlans(SubscriptionPlan, { overwrite = false } = {})
 }
 
 module.exports = {
+  PACKAGE_CATEGORIES,
+  PACKAGE_PERIODS,
   SERVICE_TAB_TYPES,
   WASH_TYPES,
   DISCOUNT_ELIGIBLE_TYPES,

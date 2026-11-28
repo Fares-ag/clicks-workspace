@@ -134,6 +134,20 @@ async function reassignJob({
 
   await resetTechnicianPresence(fromTechnicianId, jobId);
 
+  // The SOS record names the technician its customer and the technician's SOS
+  // history see; it kept the first one after a reassign.
+  if (updated.sos_request_id) {
+    try {
+      const SOSRequest = require("../models/SOSRequest");
+      await SOSRequest.updateOne(
+        { _id: updated.sos_request_id },
+        { $set: { assigned_technician: toTechnicianId } }
+      );
+    } catch (err) {
+      console.error("[reassignJob] SOS technician sync failed:", err.message);
+    }
+  }
+
   await callInternalNotify("/api/sos/notify-job-reassigned", {
     job_id: String(jobId),
     previous_technician_id: fromTechnicianId,

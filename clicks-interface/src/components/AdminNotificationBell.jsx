@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Button, notification } from "antd";
 import {
   useGetNotificationsQuery,
   useGetUnreadNotificationCountQuery,
+  useLazyGetNotificationsQuery,
   useMarkNotificationsReadMutation,
 } from "../store/notificationApi";
 import {
@@ -10,7 +12,16 @@ import {
   notificationDeepLink,
   notificationTypeLabel,
 } from "../utils/notificationUtils";
+import { playNotificationSound } from "../utils/notificationSound";
 import "./AdminNotificationBell.css";
+
+/**
+ * Rows that reach dispatch through the bell only (no live event): when one
+ * arrives the bell rings once and shows it. Today that is the inspection-fee
+ * rows ("paid, assign now", "not paid in time", refunds) written by
+ * clicks-shared/services/inspectionFee.js.
+ */
+const BELL_ONLY_ALERT_TYPES = new Set(["job.inspection_fee"]);
 
 function BellIcon() {
   return (
@@ -39,17 +50,73 @@ function AdminNotificationBell() {
   const navigate = useNavigate();
 
   const { data: unreadData } = useGetUnreadNotificationCountQuery(undefined, {
-    pollingInterval: 60000,
+    pollingInterval: 30000,
   });
   const { data: listData, isFetching } = useGetNotificationsQuery(
     { limit: 30 },
     { skip: !open }
   );
   const [markRead] = useMarkNotificationsReadMutation();
+  const [loadLatest] = useLazyGetNotificationsQuery();
 
   const unreadCount = unreadData?.count ?? 0;
   const badgeLabel = unreadCount > 99 ? "99+" : String(unreadCount);
   const notifications = listData?.notifications ?? [];
+
+  // When the unread count goes up, look at the newest rows and alert for the
+  // ones nothing else announces. Rows already there when the page opened are
+  // never alerted.
+  const seenIdsRef = useRef(null);
+  const lastCountRef = useRef(null);
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  useEffect(() => {
+    if (unreadData?.count == null) return;
+    const previous = lastCountRef.current;
+    lastCountRef.current = unreadCount;
+    if (seenIdsRef.current && previous != null && unreadCount <= previous) return;
+    let cancelled = false;
+    loadLatest({ limit: 10 })
+      .unwrap()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = res?.notifications ?? [];
+        const firstLook = !seenIdsRef.current;
+        if (firstLook) seenIdsRef.current = new Set();
+        for (const item of rows) {
+          if (seenIdsRef.current.has(item.id)) continue;
+          seenIdsRef.current.add(item.id);
+          if (firstLook || item.read || !BELL_ONLY_ALERT_TYPES.has(item.type)) continue;
+          const path = notificationDeepLink(item.data, item.type);
+          const key = `bell-alert-${item.id}`;
+          playNotificationSound();
+          notification.warning({
+            key,
+            message: item.title || "Needs your attention",
+            description: item.body || "",
+            duration: 0,
+            placement: "topRight",
+            actions: path ? (
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => {
+                  notification.destroy(key);
+                  markRead({ ids: [item.id] }).catch(() => {});
+                  navigateRef.current(path);
+                }}
+              >
+                Open
+              </Button>
+            ) : undefined,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [unreadData, unreadCount, loadLatest, markRead]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -89,7 +156,7 @@ function AdminNotificationBell() {
         /* ignore */
       }
     }
-    const path = notificationDeepLink(item.data);
+    const path = notificationDeepLink(item.data, item.type);
     setOpen(false);
     if (path) navigate(path);
   };

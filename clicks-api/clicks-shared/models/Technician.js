@@ -17,6 +17,13 @@ const TechnicianPerformanceSchema = new mongoose.Schema(
 
 const TechnicianSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js). A technician is hired
+     * into one market and stays there.
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
     email: { type: String, required: true, unique: true },
@@ -128,5 +135,42 @@ TechnicianSchema.pre("save", function (next) {
   this.search_phone = digitsOnly(this.phone);
   next();
 });
+
+/**
+ * The search fields were only set when a record was saved whole, and edits
+ * (the admin's Edit Technician, the app's profile screen) go through
+ * findByIdAndUpdate, so a renamed technician kept being found under the old
+ * name and not under the new one. Any update that changes a name or the phone
+ * now rewrites both search fields. Reads the stored record only when the
+ * update names one part of the name but not the other.
+ */
+const SEARCH_SOURCE_FIELDS = ["firstName", "lastName", "phone"];
+
+async function refreshSearchFieldsOnUpdate() {
+  const update = this.getUpdate();
+  if (!update || Array.isArray(update)) return;
+  const set = update.$set || {};
+  const given = (field) => (field in set ? set[field] : update[field]);
+  if (!SEARCH_SOURCE_FIELDS.some((field) => given(field) !== undefined)) return;
+  let stored = {};
+  if (SEARCH_SOURCE_FIELDS.some((field) => given(field) === undefined)) {
+    stored =
+      (await this.model.findOne(this.getFilter()).select(SEARCH_SOURCE_FIELDS.join(" ")).lean()) || {};
+  }
+  const value = (field) => (given(field) !== undefined ? given(field) : stored[field]);
+  this.setUpdate({
+    ...update,
+    $set: {
+      ...set,
+      search_name: normalizeSearchName(`${value("firstName") || ""} ${value("lastName") || ""}`),
+      search_phone: digitsOnly(value("phone")),
+    },
+  });
+}
+
+TechnicianSchema.pre(["findOneAndUpdate", "updateOne"], refreshSearchFieldsOnUpdate);
+
+// Inside a market, every query on this model only sees that market's rows.
+TechnicianSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("Technician", TechnicianSchema);

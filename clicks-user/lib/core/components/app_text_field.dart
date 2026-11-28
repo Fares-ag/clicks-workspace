@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:easy_localization/easy_localization.dart';
+import '../helper/input_formatters.dart';
+import '../helper/password_validator.dart';
 import '../helper/validation_helper.dart';
 import '../theme/colors_manager.dart';
 import '../theme/text_styles.dart';
@@ -42,6 +45,9 @@ class AppTextFormField extends StatefulWidget {
 
   /// Style for hint text
   final TextStyle? hintStyle;
+
+  /// Style for the error line under the field (defaults to the theme's)
+  final TextStyle? errorStyle;
 
   /// Localized hint text key
   final String hintText;
@@ -120,6 +126,7 @@ class AppTextFormField extends StatefulWidget {
     this.autoFocus,
     this.prefixIcon,
     this.hintStyle,
+    this.errorStyle,
     this.nameText,
     this.nameTextStyle,
     this.inputFormatters,
@@ -196,6 +203,9 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                   color: ColorsManager.hintColor,
                 ),
             hintText: widget.hintText,
+            errorStyle: widget.errorStyle,
+            // A long message wraps instead of ending in "…".
+            errorMaxLines: widget.errorStyle == null ? null : 2,
             suffixIcon:
                 widget.type == AppTextFieldType.password
                     ? IconButton(
@@ -244,17 +254,17 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
                   ? (value) {
                     if (value == null || value.trim().isEmpty) {
                       // return "${LocaleKeys.pleaseEnterAValue.tr()} ${nameText?.tr() ?? hintText.tr()}";
-                      return "Please enter ${widget.nameText ?? widget.hintText}";
+                      return 'errors.field_required'.tr(namedArgs: {'field': widget.nameText ?? widget.hintText});
                     } else if (!ValidationHelper.validate(
                       value.trim(),
                       widget.type,
                     )) {
                       if (widget.type == AppTextFieldType.password) {
                         // uppercase, lowercase, number, symbol , 8
-                        return "Password must contain at least 8 characters,\n one uppercase letter, one lowercase letter,\n one number, and one special character";
+                        return PasswordValidator.validate(value.trim()) ?? 'errors.password_required'.tr();
                       }
                       // return " ${LocaleKeys.pleaseEnter.tr()} ${nameText?.tr() ?? hintText.tr()} ${LocaleKeys.Valid.tr()}";
-                      return "Please enter a valid ${widget.nameText ?? widget.hintText}";
+                      return 'errors.field_invalid'.tr(namedArgs: {'field': widget.nameText ?? widget.hintText});
                     }
 
                     return widget.validator?.call(value.trim());
@@ -293,7 +303,10 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
     switch (type) {
       case AppTextFieldType.email:
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9@_.]+')),
+          // No spaces; everything else is the server's call. The old
+          // allow-list dropped "-" and "+", so name@my-company.qa was
+          // silently saved as a different address.
+          FilteringTextInputFormatter.deny(' '),
           LengthLimitingTextInputFormatter(max ?? 250),
         ];
       case AppTextFieldType.password:
@@ -312,19 +325,17 @@ class _AppTextFormFieldState extends State<AppTextFormField> {
         ];
       case AppTextFieldType.phone:
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'^\+?[0-9]*')),
+          // Digits in any script, a leading "+", pasted spaces removed.
+          const PhoneInputFormatter(),
           LengthLimitingTextInputFormatter(max ?? 16),
         ];
       case AppTextFieldType.name:
         return [
-          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\u0600-\u06FF ]+')),
-          FilteringTextInputFormatter.deny(
-            RegExp(r'[!@#<>?":_`~;[\]\\|=+)(*&^%0-9-]'),
+          // Letters in any language, spaces, apostrophe and hyphen: the same
+          // rule as the server, and as the error text ("' and - are allowed").
+          FilteringTextInputFormatter.allow(
+            RegExp(r"[\p{L}\p{M} '’-]", unicode: true),
           ),
-          FilteringTextInputFormatter.deny(
-            RegExp(r'[!@#<>؟"؛٪:_`~;[\]\\|=+)(*&^%0-9-]'),
-          ),
-          FilteringTextInputFormatter.deny(RegExp(r'[٠١٢٣٤٥٦٧٨٩]')),
           LengthLimitingTextInputFormatter(max ?? 50),
         ];
       case AppTextFieldType.price:

@@ -12,15 +12,33 @@ import {
   toLocalDigits,
 } from "../utils/phone";
 import { isSourceLockedJob, formatJobSourceLabel } from "../utils/jobOrigin.js";
+import { wallClockInZone, zonedWallClockToDate } from "../utils/marketTime";
 import "./EditJobModal.css";
 
-/** <input type="datetime-local"> speaks local wall-clock time, never UTC. */
+/**
+ * <input type="datetime-local"> holds a wall-clock time; here it is the
+ * market's clock (Qatar time), whatever zone the PC is set to.
+ */
 function toLocalInputValue(value) {
   if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
+  const w = wallClockInZone(d);
   const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${w.year}-${p(w.month + 1)}-${p(w.day)}T${p(w.hour)}:${p(w.minute)}`;
+}
+
+/** The input's wall-clock text, read as the market's clock, to an instant. */
+function fromLocalInputValue(text) {
+  const m = String(text || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return null;
+  return zonedWallClockToDate({
+    year: Number(m[1]),
+    month: Number(m[2]) - 1,
+    day: Number(m[3]),
+    hour: Number(m[4]),
+    minute: Number(m[5]),
+  });
 }
 
 function EditJobModal({ open, onClose, jobId, onSuccess }) {
@@ -60,7 +78,8 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
         location: job.location || "",
         dateTime: toLocalInputValue(job.dateTime),
         assignedTechnician: job.assignedTechnician?._id || job.assignedTechnician || "",
-        price: job.price || "",
+        // 0 is a real price (a free job); only a missing price is empty.
+        price: job.price ?? "",
         source: job.source?._id || job.source || ""
       });
     }
@@ -87,22 +106,47 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
         ...rest,
         clientMobileNumber: toE164(formData.clientMobileNumber, countryCode),
       };
-      // The input holds local wall-clock time; send an absolute instant.
+      // The input holds the market's wall-clock time; send an absolute instant.
       if (formData.dateTime) {
-        const parsed = new Date(formData.dateTime);
-        if (!Number.isNaN(parsed.getTime())) {
+        const parsed = fromLocalInputValue(formData.dateTime);
+        if (parsed && !Number.isNaN(parsed.getTime())) {
           payload.dateTime = parsed.toISOString();
         }
       }
       if (!sourceLocked) {
         payload.source = source;
       }
+      // Send only what changed: a field sent back as it was still counted as
+      // an edit (a 0 price became empty, the signature was voided).
+      if (job) {
+        const original = {
+          clientName: job.clientName || "",
+          clientMobileNumber: job.clientMobileNumber || "",
+          issue: job.issue || "",
+          location: job.location || "",
+          dateTime: job.dateTime ? new Date(job.dateTime).toISOString() : "",
+          assignedTechnician: String(job.assignedTechnician?._id || job.assignedTechnician || ""),
+          price: job.price ?? "",
+          source: String(job.source?._id || job.source || ""),
+        };
+        for (const key of Object.keys(original)) {
+          if (key in payload && String(payload[key] ?? "").trim() === String(original[key] ?? "").trim()) {
+            delete payload[key];
+          }
+        }
+        if (Object.keys(payload).length === 1) {
+          handleCancel();
+          return;
+        }
+      }
       await updateJob(payload).unwrap();
       handleCancel();
       onSuccess?.();
     } catch (error) {
       console.error("Error updating job:", error);
-      alert("Failed to update job. Please try again.");
+      // The server says why (a paid job's price is locked, a location it
+      // cannot find…); show that instead of a generic line.
+      alert(error?.data?.message || error?.data?.error || "Failed to update job. Please try again.");
     }
   };
 

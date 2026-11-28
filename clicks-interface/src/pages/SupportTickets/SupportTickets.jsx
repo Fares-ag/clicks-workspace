@@ -1,120 +1,84 @@
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useGetSupportTicketsQuery } from "../../store/supportTicketApi";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import DataTable from "../../components/DataTable/DataTable.jsx";
+import {
+  TICKET_STATUSES,
+  TICKET_SOURCES,
+  StatusBadge,
+  SourceBadge,
+  ticketRef,
+  submitterOf,
+  errorMessage,
+  formatDate
+} from "./ticketUi.jsx";
 import "./SupportTickets.css";
 
-const STATUS_COLORS = {
-  pending: { bg: "#FEF4E6", color: "#F79009", border: "#FECF85", label: "Pending" },
-  in_progress: { bg: "#E8F7FF", color: "#0D6EFD", border: "#B8E6FF", label: "In Progress" },
-  resolved: { bg: "#ECFDF5", color: "#12B76A", border: "#A6F4C5", label: "Resolved" }
-};
-
-const SOURCE_LABELS = {
-  customer_app: "Customer App",
-  technician_app: "Technician App",
-  public_website: "Website"
-};
-
-function StatusBadge({ status }) {
-  const s = STATUS_COLORS[status] || STATUS_COLORS.pending;
-  return (
-    <span
-      className="ticket-status-badge"
-      style={{ background: s.bg, color: s.color, border: `1px solid ${s.border}` }}
-    >
-      {s.label}
-    </span>
-  );
-}
-
-function SourceBadge({ source }) {
-  return (
-    <span className="ticket-source-badge">
-      {SOURCE_LABELS[source] || source || "Unknown"}
-    </span>
-  );
-}
+const PAGE_SIZE = 10;
 
 function SupportTickets() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const filterButtonRef = useRef(null);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebouncedValue(searchInput.trim(), 400);
   const [statusFilter, setStatusFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
 
-  const { data, isLoading } = useGetSupportTicketsQuery({
+  const { data, isLoading, isFetching, error } = useGetSupportTicketsQuery({
     page,
-    limit: 10,
+    limit: PAGE_SIZE,
     search,
     status: statusFilter || undefined,
     source: sourceFilter || undefined
   });
 
-  const tickets = data?.requests || [];
-  const total = data?.pagination?.total || 0;
-
-  const getSubmitterName = (ticket) => {
-    if (ticket.name) return ticket.name;
-    if (ticket.user_id) {
-      const u = ticket.user_id;
-      const first = u.firstName || u.first_name || "";
-      const last = u.lastName || u.last_name || "";
-      return `${first} ${last}`.trim() || "—";
-    }
-    return "—";
-  };
-
-  const getSubmitterContact = (ticket) => {
-    if (ticket.email) return ticket.email;
-    if (ticket.user_id) {
-      return ticket.user_id.email || ticket.user_id.phone_number || ticket.user_id.phone || "—";
-    }
-    return "—";
-  };
+  const tickets = data?.tickets || [];
+  const total = data?.total || 0;
 
   const columns = [
     {
-      title: "Ticket ID",
+      title: "Ticket",
       key: "ticketId",
-      dataIndex: "_id",
-      width: "12%",
-      render: (row) => (
-        <span className="ticket-id-cell">
-          #{(row._id || "").slice(-8).toUpperCase()}
-        </span>
-      )
+      dataIndex: "ticket_number",
+      width: "10%",
+      render: (row) => <span className="ticket-id-cell">{ticketRef(row)}</span>
     },
     {
       title: "Submitter",
       key: "submitter",
-      width: "18%",
-      render: (row) => (
-        <div className="ticket-submitter-cell">
-          <span className="ticket-submitter-name">{getSubmitterName(row)}</span>
-          <span className="ticket-submitter-contact">{getSubmitterContact(row)}</span>
-        </div>
-      )
+      width: "16%",
+      render: (row) => {
+        const who = submitterOf(row);
+        return (
+          <div className="ticket-submitter-cell">
+            <span className="ticket-submitter-name">{who.name || "—"}</span>
+            <span className="ticket-submitter-contact">{who.phone || who.email || "—"}</span>
+            {!who.hasAppAccount && <span className="ticket-guest-tag">No app account</span>}
+          </div>
+        );
+      }
     },
     {
-      title: "Issue",
+      title: "Topic",
       key: "issue",
-      dataIndex: "issue",
-      width: "18%",
-      render: (row) => <span className="ticket-issue-cell">{row.issue}</span>
+      dataIndex: "category_label",
+      width: "13%",
+      render: (row) => <span className="ticket-issue-cell">{row.category_label || row.issue}</span>
     },
     {
-      title: "Description",
+      title: "Message",
       key: "description",
       dataIndex: "description",
-      width: "22%",
+      width: "20%",
       render: (row) => (
         <span className="ticket-desc-cell" title={row.description}>
-          {row.description?.length > 80
-            ? row.description.slice(0, 80) + "..."
-            : row.description}
+          {row.description?.length > 80 ? row.description.slice(0, 80) + "..." : row.description}
+          {row.reply_count > 0 && (
+            <span className="ticket-reply-count">
+              {row.reply_count} {row.reply_count === 1 ? "reply" : "replies"}
+            </span>
+          )}
         </span>
       )
     },
@@ -122,39 +86,42 @@ function SupportTickets() {
       title: "Source",
       key: "source",
       dataIndex: "source",
-      width: "10%",
+      width: "8%",
       render: (row) => <SourceBadge source={row.source} />
     },
     {
       title: "Status",
       key: "status",
       dataIndex: "status",
-      width: "10%",
+      width: "9%",
       render: (row) => <StatusBadge status={row.status} />
+    },
+    {
+      title: "Assigned",
+      key: "assigned",
+      dataIndex: "assigned_to_name",
+      width: "9%",
+      render: (row) => <span className="ticket-date-cell">{row.assigned_to_name || "—"}</span>
     },
     {
       title: "Date",
       key: "date",
       dataIndex: "createdAt",
-      width: "10%",
-      render: (row) => (
-        <span className="ticket-date-cell">
-          {new Date(row.createdAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric"
-          })}
-        </span>
-      )
+      width: "8%",
+      render: (row) => <span className="ticket-date-cell">{formatDate(row.createdAt)}</span>
     },
     {
       title: "Action",
       key: "action",
-      width: "5%",
+      width: "7%",
       render: (row) => (
         <div className="ticket-actions">
-          <button className="ticket-action-btn" onClick={() => navigate(`/support-tickets/${row._id}`)}>
-            <img src="/icons/eye.svg" alt="View" />
+          <button
+            className="ticket-action-btn"
+            aria-label={`Open ticket ${ticketRef(row)}`}
+            onClick={() => navigate(`/support-tickets/${row._id}`)}
+          >
+            <img src="/icons/eye.svg" alt="" />
           </button>
         </div>
       )
@@ -162,12 +129,8 @@ function SupportTickets() {
   ];
 
   const handleSearch = (value) => {
-    setSearch(value);
+    setSearchInput(value);
     setPage(1);
-  };
-
-  const handleRowClick = (ticket) => {
-    navigate(`/support-tickets/${ticket._id}`);
   };
 
   return (
@@ -177,43 +140,52 @@ function SupportTickets() {
         <div className="support-tickets-filters">
           <select
             className="support-tickets-select"
+            aria-label="Status"
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
           >
             <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="in_progress">In Progress</option>
-            <option value="resolved">Resolved</option>
+            {TICKET_STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
           </select>
           <select
             className="support-tickets-select"
+            aria-label="Source"
             value={sourceFilter}
             onChange={(e) => { setSourceFilter(e.target.value); setPage(1); }}
           >
             <option value="">All Sources</option>
-            <option value="customer_app">Customer App</option>
-            <option value="technician_app">Technician App</option>
-            <option value="public_website">Website</option>
+            {TICKET_SOURCES.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
           </select>
         </div>
       </div>
+
+      {error && (
+        <div className="ticket-alert ticket-alert-error" role="alert">
+          {errorMessage(error, "The tickets could not be loaded. Try again.")}
+        </div>
+      )}
 
       <DataTable
         columns={columns}
         data={tickets}
         loading={isLoading}
+        fetching={isFetching && !isLoading}
         onSearch={handleSearch}
-        searchPlaceholder="Search tickets..."
+        searchValue={searchInput}
+        searchPlaceholder="Ticket number, name, phone or email"
         pagination={{
           current: page,
           total,
-          pageSize: 10,
+          pageSize: PAGE_SIZE,
           onChange: (newPage) => setPage(newPage)
         }}
         title="Support Tickets"
         hideFilterIcon={true}
       />
-
     </div>
   );
 }

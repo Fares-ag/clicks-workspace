@@ -15,12 +15,32 @@ function ServiceRequestNotification({
     requestData.timing === "scheduled" && requestData.scheduled_for
       ? `Scheduled · ${new Date(requestData.scheduled_for).toLocaleString()}`
       : "Needed now";
+  // The same alert is raised again when nobody has answered the booking in
+  // time, or when the customer moved it to another time.
+  const waitedMinutes =
+    requestData.waiting_minutes ??
+    (requestData.createdAt
+      ? Math.max(0, Math.floor((Date.now() - new Date(requestData.createdAt).getTime()) / 60000))
+      : null);
+  const title = requestData.unanswered
+    ? "Booking still waiting"
+    : requestData.rescheduled
+      ? "Booking moved to a new time"
+      : "New Service Request";
+  const subline = requestData.unanswered
+    ? `${customer.name || "The customer"} has waited ${waitedMinutes ?? "a while"} min for a reply.`
+    : requestData.rescheduled
+      ? `${customer.name || "The customer"} changed the time of this booking.`
+      : "";
 
   return (
     <div className="sos-notification-overlay">
       <div className="sos-notification-modal">
         <div className="sos-header">
-          <h2 className="sos-header-title">New Service Request</h2>
+          <div className="biz-job-header-titles">
+            <h2 className="sos-header-title">{title}</h2>
+            {subline && <span className="biz-job-header-tag">{subline}</span>}
+          </div>
           <button className="sos-close-btn" type="button" onClick={onDismiss}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
@@ -88,26 +108,34 @@ function ServiceRequestNotification({
           <div className="sos-section">
             <h3 className="sos-section-title">Location</h3>
             <span className="sos-info-value">
-              {location.coordinates || "Unknown"}
+              {(typeof location.address === "string" && location.address) ||
+                location.coordinates ||
+                "Unknown"}
             </span>
           </div>
+
+          {typeof requestData.note === "string" && requestData.note.trim() && (
+            <div className="sos-section">
+              <h3 className="sos-section-title">Customer note</h3>
+              <span className="sos-info-value">“{requestData.note.trim()}”</span>
+            </div>
+          )}
         </div>
 
-        <div className="sos-actions">
+        <div className="sos-footer">
           <button
-            className="sos-btn-create-job"
+            className="sos-dismiss-btn"
             type="button"
-            style={{ background: "#fff", color: "#344054", borderColor: "#D0D5DD" }}
             onClick={onDismiss}
           >
             Dismiss
           </button>
           <button
-            className="sos-btn-create-job"
+            className="sos-create-job-btn"
             type="button"
             onClick={() => onCreateJob(requestData)}
           >
-            Open Lead
+            Open lead
           </button>
         </div>
       </div>

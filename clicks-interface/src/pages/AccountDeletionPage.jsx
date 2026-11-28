@@ -1,8 +1,57 @@
 import React, { useState } from "react";
 import PublicLayout from "../components/PublicLayout.jsx";
 
-function AccountDeletionPage() {
+// One page, two apps. The store listings link to the page for their own app:
+//   /account-deletion           technician app (Sanad Technician)
+//   /account-deletion/customer  customer app (Clicks)
+const APPS = {
+  technician: {
+    appName: "Sanad Technician",
+    title: "Delete your Sanad Technician account",
+    subtitle:
+      "Request deletion of your Sanad Technician app account and associated personal data.",
+    steps: [
+      <>Open the <strong>Sanad Technician</strong> app</>,
+      <>Go to <strong>Settings</strong></>,
+      <>Tap <strong>Delete account</strong> and confirm</>,
+    ],
+    deleted: [
+      "Your technician profile (name, phone, email)",
+      "Account credentials and app preferences",
+      "Associated personal data not required for legal or billing records",
+    ],
+    timing: null,
+  },
+  customer: {
+    appName: "Clicks",
+    title: "Delete your Clicks account",
+    subtitle:
+      "Delete your Clicks customer app account and the personal data linked to it.",
+    steps: [
+      <>Open the <strong>Clicks</strong> app</>,
+      <>Go to <strong>Settings</strong></>,
+      <>Tap <strong>Delete account</strong>, choose a reason and confirm</>,
+    ],
+    deleted: [
+      "Your name, phone number and email address",
+      "Your profile picture and the notification ID of your phone",
+      "Your sign-in: you are signed out and the account is deactivated at once",
+    ],
+    timing: (
+      <p>
+        Your account is deactivated immediately. For <strong>30 days</strong>{" "}
+        you can restore it by signing up again with the same phone number.
+        After 30 days your personal details are permanently removed and
+        cannot be recovered. An account cannot be deleted while a request or
+        job is in progress or a payment is outstanding.
+      </p>
+    ),
+  },
+};
+
+function AccountDeletionPage({ app = "technician" }) {
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+  const copy = APPS[app] || APPS.technician;
 
   const [form, setForm] = useState({
     name: "",
@@ -45,7 +94,7 @@ function AccountDeletionPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          appName: "Sanad Technician",
+          appName: copy.appName,
         }),
       });
       const data = await res.json();
@@ -64,19 +113,30 @@ function AccountDeletionPage() {
   return (
     <PublicLayout>
       <div className="public-content-page account-deletion-page">
-        <h1>Delete your Sanad Technician account</h1>
-        <p className="public-content-subtitle">
-          Request deletion of your Sanad Technician app account and associated
-          personal data.
+        <h1>{copy.title}</h1>
+        <p className="public-content-subtitle">{copy.subtitle}</p>
+        <p>
+          {app === "customer" ? (
+            <>
+              Technician? Use the{" "}
+              <a href="/account-deletion">Sanad Technician page</a>.
+            </>
+          ) : (
+            <>
+              Clicks customer? Use the{" "}
+              <a href="/account-deletion/customer">Clicks customer page</a>.
+            </>
+          )}
         </p>
 
         <div className="public-content-body">
           <h2>Delete in the app</h2>
           <ol>
-            <li>Open the <strong>Sanad Technician</strong> app</li>
-            <li>Go to <strong>Settings</strong></li>
-            <li>Tap <strong>Delete account</strong> and confirm</li>
+            {copy.steps.map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
           </ol>
+          {copy.timing}
 
           <h2>Request deletion on the web</h2>
           <p>
@@ -86,14 +146,14 @@ function AccountDeletionPage() {
 
           <h3>What we delete</h3>
           <ul>
-            <li>Your technician profile (name, phone, email)</li>
-            <li>Account credentials and app preferences</li>
-            <li>Associated personal data not required for legal or billing records</li>
+            {copy.deleted.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
           </ul>
           <p>
             Some data may be retained where required by law (for example tax,
             fraud prevention, or completed job records). See our{" "}
-            <a href="/privacy-policy">Privacy Policy</a>.
+            <a href="/privacy-policy.html">Privacy Policy</a>.
           </p>
 
           <h3>Submit a deletion request</h3>
@@ -101,7 +161,7 @@ function AccountDeletionPage() {
             <div className="support-success-message">
               <h4>Request received</h4>
               <p>
-                We received your account deletion request for Sanad Technician.
+                We received your account deletion request for {copy.appName}.
                 Our team will contact you if we need more information.
               </p>
             </div>
@@ -183,10 +243,14 @@ function AccountDeletionPage() {
 
           <p style={{ marginTop: 24 }}>
             Or email{" "}
-            <a href="mailto:support@sanad.qa?subject=Sanad%20Technician%20account%20deletion">
+            <a
+              href={`mailto:support@sanad.qa?subject=${encodeURIComponent(
+                `${copy.appName} account deletion`
+              )}`}
+            >
               support@sanad.qa
             </a>{" "}
-            with the subject &quot;Sanad Technician account deletion&quot;.
+            with the subject &quot;{copy.appName} account deletion&quot;.
           </p>
         </div>
       </div>

@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/date_labels.dart';
+import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -15,16 +17,46 @@ class UpcomingBookingCard extends StatelessWidget {
 
   const UpcomingBookingCard({super.key, required this.session});
 
+  /// Every upcoming booking, soonest first as the server sends them. Only
+  /// the first used to be shown, so a second booking could not be opened or
+  /// cancelled from the app.
+  static List<Map<String, dynamic>> bookingsOf(Map<String, dynamic> session) {
+    final all = session['upcoming_bookings'];
+    if (all is List) {
+      final list = all
+          .whereType<Map>()
+          .map((b) => Map<String, dynamic>.from(b))
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
+    final first = session['upcoming_booking'];
+    return first is Map ? [Map<String, dynamic>.from(first)] : const [];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final raw = session['upcoming_booking'];
-    if (raw is! Map) return const SizedBox.shrink();
-    final booking = Map<String, dynamic>.from(raw);
+    final bookings = bookingsOf(session);
+    if (bookings.isEmpty) return const SizedBox.shrink();
+    if (bookings.length == 1) return _card(context, bookings.first);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final b in bookings) _card(context, b)],
+    );
+  }
+
+  Widget _card(BuildContext context, Map<String, dynamic> booking) {
     final when = DateTime.tryParse(booking['scheduled_for']?.toString() ?? '')
         ?.toLocal();
-    final service = booking['service_type']?.toString() ?? '';
+    final service = serviceTypeLabel(
+      booking['service_type']?.toString(),
+      fallbackLabel: booking['service_label']?.toString(),
+    );
     final whenLabel =
-        when == null ? '' : DateFormat('EEE, MMM d · h:mm a').format(when);
+        when == null ? '' : formatWeekdayDateTime(when);
+    // A booking whose time has passed without a technician is not "upcoming":
+    // say so, and let the customer open it to cancel or call.
+    final overdue = booking['overdue'] == true ||
+        (when != null && when.isBefore(DateTime.now()));
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 4.h),
@@ -55,8 +87,12 @@ class UpcomingBookingCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10.r),
                     border: Border.all(color: ColorsManager.cardBorder),
                   ),
-                  child: Icon(Icons.event_available_outlined,
-                      color: ColorsManager.mainColor, size: 22.sp),
+                  child: Icon(
+                      overdue
+                          ? Icons.event_busy_outlined
+                          : Icons.event_available_outlined,
+                      color: ColorsManager.mainColor,
+                      size: 22.sp),
                 ),
                 SizedBox(width: 12.w),
                 Expanded(
@@ -64,7 +100,10 @@ class UpcomingBookingCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'dispatch.upcoming_booking_title'.tr(),
+                        (overdue
+                                ? 'dispatch.overdue_booking_title'
+                                : 'dispatch.upcoming_booking_title')
+                            .tr(),
                         style: TextStyles.font14Medium.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -79,7 +118,7 @@ class UpcomingBookingCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: ColorsManager.greyColor),
+                Icon(Icons.arrow_forward, color: ColorsManager.greyColor),
               ],
             ),
           ),

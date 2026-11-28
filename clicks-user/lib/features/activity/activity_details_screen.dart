@@ -1,5 +1,9 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/features/home/job_price.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
 import '../../core/config/public_config.dart';
 import 'package:clicks_user/core/components/clicks_app_header.dart';
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -23,18 +27,13 @@ class ActivityDetailsPage extends StatelessWidget {
 
   // ──────── Formatters ────────
 
-  String _formatDate(BuildContext context, DateTime dt) {
-    final locale = context.locale.toString();
-    try {
-      return DateFormat('MMM d, yyyy - h:mm a', locale).format(dt.toLocal());
-    } catch (_) {
-      return DateFormat('MMM d, yyyy - h:mm a').format(dt.toLocal());
-    }
-  }
+  // Month names and the clock follow the app's language, not the phone's.
+  String _formatDate(BuildContext context, DateTime dt) =>
+      formatDateTimeLabel(dt.toLocal());
 
   String? get _jobRef {
     final ref = (job.jobReference ?? '').trim();
-    return ref.isEmpty ? null : ref;
+    return ref.isEmpty ? null : ltrText(ref);
   }
 
   String get _shortJobId => _jobRef ?? 'job';
@@ -56,26 +55,18 @@ class ActivityDetailsPage extends StatelessWidget {
   String get _totalJobTimeDisplay {
     final mins = job.totalJobTimeMinutes;
     if (mins == null || mins <= 0) return '\u2014';
-    final days = mins ~/ (60 * 24);
-    final hours = (mins % (60 * 24)) ~/ 60;
-    final remainder = mins % 60;
-    final parts = <String>[];
-    if (days > 0) parts.add('$days ${days == 1 ? 'day' : 'days'}');
-    if (hours > 0) parts.add('$hours ${hours == 1 ? 'hr' : 'hrs'}');
-    if (remainder > 0) parts.add('$remainder min');
-    return parts.join(' ');
+    return formatDurationMinutes(mins);
   }
 
   String _qarAmount(BuildContext context, num? value) {
     if (value == null) return 'activity.price_tbd'.tr();
-    final n = NumberFormat.decimalPattern(context.locale.languageCode)
-        .format(value);
-    return '${'common.qar'.tr()} $n';
+    return '${formatQarAmount(value)} ${'common.qar'.tr()}';
   }
 
+  // What the customer was charged (parts included), not the base price.
   String _receiptAmount(BuildContext context, Map<String, dynamic> data) {
     final amount = data['total_amount'];
-    final value = amount is num ? amount : job.price;
+    final num? value = amount is num ? amount : (job.total ?? job.price);
     return _qarAmount(context, value);
   }
 
@@ -86,20 +77,24 @@ class ActivityDetailsPage extends StatelessWidget {
     return switch (raw) {
       'cash' => 'activity_details.payment_cash'.tr(),
       'card' => 'activity_details.payment_card'.tr(),
+      'fawran' => 'activity_details.payment_fawran'.tr(),
+      'membership' => 'activity_details.payment_membership'.tr(),
       '' => '',
       _ => raw,
     };
   }
 
+  // Phone numbers read left to right in Arabic too.
   String _formatPhone(String raw) {
     final digits = raw.replaceAll(RegExp(r'\D'), '');
     if (digits.startsWith('974') && digits.length >= 11) {
-      return '+974 ${digits.substring(3, 7)} ${digits.substring(7, 11)}';
+      return ltrText(
+          '+974 ${digits.substring(3, 7)} ${digits.substring(7, 11)}');
     }
     if (digits.length == 8) {
-      return '+974 ${digits.substring(0, 4)} ${digits.substring(4)}';
+      return ltrText('+974 ${digits.substring(0, 4)} ${digits.substring(4)}');
     }
-    return raw;
+    return ltrText(raw);
   }
 
   // ──────── Helpers ────────
@@ -132,14 +127,6 @@ class ActivityDetailsPage extends StatelessWidget {
     var data = <String, dynamic>{};
 
     try {
-      final pdf = await DioHelper.getBytes(
-        url: EndPoints.jobReceiptDownload(job.id),
-      );
-      if (pdf.statusCode == 200 && pdf.data != null && pdf.data!.isNotEmpty) {
-        final header = String.fromCharCodes(pdf.data!.take(5));
-        if (header == '%PDF-') pdfBytes = pdf.data;
-      }
-
       final response = await DioHelper.getData(
         url: '/api/receipts/job/${job.id}',
       );
@@ -149,6 +136,23 @@ class ActivityDetailsPage extends StatelessWidget {
           data = Map<String, dynamic>.from(body['receipt'] as Map);
         } else {
           data = body;
+        }
+      }
+
+      Future<List<int>?> fetchPdf(String path) async {
+        final pdf = await DioHelper.getBytes(url: path);
+        if (pdf.statusCode == 200 && pdf.data != null && pdf.data!.isNotEmpty) {
+          final header = String.fromCharCodes(pdf.data!.take(5));
+          if (header == '%PDF-') return pdf.data;
+        }
+        return null;
+      }
+
+      pdfBytes = await fetchPdf(EndPoints.jobReceiptDownload(job.id));
+      if (pdfBytes == null) {
+        final receiptId = data['_id']?.toString();
+        if (receiptId != null && receiptId.isNotEmpty) {
+          pdfBytes = await fetchPdf(EndPoints.receiptDownload(receiptId));
         }
       }
     } catch (_) {
@@ -244,12 +248,9 @@ class ActivityDetailsPage extends StatelessWidget {
                     onPressed: () async {
                       final opened = await openReceiptPdf(pdfBytes, filename);
                       if (!opened && ctx.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              'activity_details.cannot_open_receipt'.tr(),
-                            ),
-                          ),
+                        // Drawn above the sheet; a page snackbar hides behind it.
+                        AppSnackBars.errorSnackBar(
+                          'activity_details.cannot_open_receipt'.tr(),
                         );
                       }
                     },
@@ -455,7 +456,7 @@ class ActivityDetailsPage extends StatelessWidget {
                 SizedBox(height: 5.h),
                 if (_jobRef != null)
                   Text(
-                    '${'activity_details.job_id_label'.tr()}: $_jobRef',
+                    '${'activity_details.job_id_label'.tr()}: ${ltrText(_jobRef!)}',
                     style: TextStyle(
                       fontFamily: 'HelveticaNeue',
                       fontSize: 12.sp,

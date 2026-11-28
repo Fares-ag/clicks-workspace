@@ -12,12 +12,18 @@ final class ActivityLoading extends ActivityState {}
 
 final class ActivitySuccess extends ActivityState {
   final List<JobDto> jobs;
+  final List<Map<String, dynamic>> pendingBookings;
   final bool hasMore;
   final bool loadingMore;
-  const ActivitySuccess(this.jobs, {this.hasMore = false, this.loadingMore = false});
+  const ActivitySuccess(
+    this.jobs, {
+    this.pendingBookings = const [],
+    this.hasMore = false,
+    this.loadingMore = false,
+  });
 
   @override
-  List<Object?> get props => [jobs, hasMore, loadingMore];
+  List<Object?> get props => [jobs, pendingBookings, hasMore, loadingMore];
 }
 
 final class ActivityFailure extends ActivityState {

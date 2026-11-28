@@ -1,0 +1,793 @@
+<!-- Group: jobs. Seventeen screens from a new job arriving to the job being closed. -->
+<style>
+  /* text on a white card that sits on the photo Home */
+  .jobs-ink { color: var(--ink); }
+  .jobs-soft { opacity: .85; }
+  .jobs-ul { text-decoration: underline; }
+  /* Home with a banner: less air so everything fits */
+  .jobs-fit { gap: 10px; }
+  .v5 .jobs-fit { gap: 8px; padding: 12px 16px; }
+  .jobs-ringsm { display: flex; flex-direction: column; padding: 18px 0 18px; }
+  .jobs-ringsm .ring { width: 100px; height: 100px; font-size: 18px; box-shadow: 0 0 0 9px color-mix(in srgb, var(--red) 16%, transparent), 0 0 0 18px color-mix(in srgb, var(--red) 7%, transparent); }
+  .jobs-ringsm .ring small { font-size: 10px; margin-top: 2px; }
+  /* strip laid across the map under the top row */
+  .jobs-mapstrip { position: absolute; left: 12px; right: 12px; top: 94px; z-index: 2; box-shadow: 0 2px 8px rgba(0,0,0,.14); }
+  .v5 .jobs-mapstrip { top: 102px; }
+  /* a sheet with no heading block: keep the handle in the flow and visible in every version */
+  .v3 .sheet.jobs-plain > .handle { position: static; margin-left: 0; background: var(--field-line); }
+  /* a sheet over a dimmed screen: base.css ".over" turns ".sheet.over" into a flow box, so pin it back to the bottom */
+  .sheet.over.jobs-over { position: absolute; }
+  /* the sheet pulled up */
+  .jobs-up { top: 400px; }
+  .v5 .jobs-up { top: 360px; }
+  .jobs-up .card { padding: 16px; gap: 8px; }
+  .v3 .jobs-up .card, .v4 .jobs-up .card { background: var(--bg); box-shadow: none; }
+  /* button bar pinned to the bottom of a plain page */
+  .jobs-foot { flex: none; padding: 12px 16px 22px; background: var(--card); border-top: 1px solid var(--line); }
+  .v5 .jobs-foot { border-top: 2px solid var(--ink); }
+  .jobs-form { padding: 14px 16px; }
+  /* grey outlined buttons on the white page of version 2 need a line that shows */
+  .v2 .jobs-greybtn { border-color: var(--field-line); }
+</style>
+
+<template data-screen="home-new-job" data-title="Home: a new job arrives">
+<div class="screen">
+  <!-- Photo-led Home -->
+  <div class="only-v2">
+    <div class="photo"></div>
+  </div>
+  <div class="only-v2 flexy over onphoto" style="flex-direction:column; flex:1; min-height:0">
+    <div class="safe"></div>
+    <div class="row between" style="padding:6px 16px">
+      <span class="balance" style="background:rgba(0,0,0,.25); border-color:rgba(255,255,255,.7); color:#fff"><i></i>QAR 2,950.00</span>
+      <span class="iconbtn round" style="background:#fff; color:#17181A; border-color:#fff"><svg class="i"><use href="#i-bell"/></svg></span>
+    </div>
+    <div style="padding:8px 16px 0">
+      <div class="banner">
+        <div class="row"><svg class="i"><use href="#i-alert"/></svg><span class="strong grow">New job assigned</span><span class="strong">QAR 0</span></div>
+        <div>
+          <div class="h2">Flat Tire</div>
+          <div class="small jobs-soft">Al Sadd, Doha</div>
+        </div>
+        <span class="btn white block">Accept Job</span>
+        <div class="small center-text jobs-ul">+1 more job waiting · View all</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="row between" style="padding:0 16px 14px">
+      <span class="btn sm" style="background:rgba(0,0,0,.45); border-color:transparent; border-radius:999px"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+      <span class="iconbtn round" style="background:rgba(0,0,0,.45); border-color:transparent; color:#fff"><svg class="i"><use href="#i-camera"/></svg></span>
+    </div>
+    <div style="padding:0 28px"><div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Switch to Offline</div></div>
+    <div class="small center-text" style="padding:10px 16px 16px">Accept pending job assignments before going offline</div>
+  </div>
+
+  <!-- Clean Home -->
+  <div class="not-v2 safe" style="background:var(--card)"></div>
+  <div class="not-v2 brandbar">
+    <span class="logo"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="only-v3 flexy herohead" style="padding-bottom:16px">
+    <div class="grow">
+      <div class="small" style="opacity:.85">Welcome,</div>
+      <div class="h1">Khalid Hassan</div>
+    </div>
+    <span class="pill green">Online</span>
+  </div>
+  <div class="not-v2 body jobs-fit" style="margin-top:0">
+    <div class="banner">
+      <div class="row"><svg class="i"><use href="#i-alert"/></svg><span class="strong grow">New job assigned</span><span class="strong">QAR 0</span></div>
+      <div>
+        <div class="h2">Flat Tire</div>
+        <div class="small jobs-soft">Al Sadd, Doha</div>
+      </div>
+      <span class="btn white block">Accept Job</span>
+      <div class="small center-text jobs-ul">+1 more job waiting · View all</div>
+    </div>
+    <div class="row between top not-v3">
+      <div>
+        <div class="muted small">Welcome,</div>
+        <div class="h2">Khalid Hassan</div>
+      </div>
+      <span class="pill green">Online</span>
+    </div>
+    <div class="row liftcards" style="align-items:stretch">
+      <div class="card stat"><span class="label">Balance</span><b>QAR 2,950</b></div>
+      <div class="card stat"><span class="label">Jobs today</span><b>3</b></div>
+    </div>
+    <div class="only-v1 flexy jobs-ringsm">
+      <div class="ring"><span>Online<small>waiting for jobs</small></span></div>
+    </div>
+    <div class="card stack s not-v1" style="text-align:center; padding:14px 16px">
+      <div class="h2">Waiting for jobs</div>
+      <div class="muted small">A new job rings here until you accept it.</div>
+    </div>
+    <span class="btn outline block"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+    <div class="spacer"></div>
+    <div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Slide to go Offline</div>
+    <div class="muted small center-text">Accept pending job assignments before going offline</div>
+  </div>
+
+  <nav class="nav over">
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a><svg class="i"><use href="#i-activity"/></svg>Activity</a>
+    <a><svg class="i"><use href="#i-money"/></svg>Earnings</a>
+    <a><svg class="i"><use href="#i-settings"/></svg>Settings</a>
+  </nav>
+</div>
+</template>
+
+<template data-screen="incoming-job" data-title="Incoming job details">
+<div class="screen">
+  <div class="only-v2">
+    <div class="photo"></div>
+  </div>
+  <div class="only-v2 flexy over onphoto" style="flex-direction:column; flex:1; min-height:0">
+    <div class="safe"></div>
+    <div class="row between" style="padding:6px 16px">
+      <span class="balance" style="background:rgba(0,0,0,.25); border-color:rgba(255,255,255,.7); color:#fff"><i></i>QAR 2,950.00</span>
+      <span class="iconbtn round" style="background:#fff; color:#17181A; border-color:#fff"><svg class="i"><use href="#i-bell"/></svg></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="row between" style="padding:0 16px 14px">
+      <span class="btn sm" style="background:rgba(0,0,0,.45); border-color:transparent; border-radius:999px"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+      <span class="iconbtn round" style="background:rgba(0,0,0,.45); border-color:transparent; color:#fff"><svg class="i"><use href="#i-camera"/></svg></span>
+    </div>
+    <div style="padding:0 28px"><div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Switch to Offline</div></div>
+    <div class="small center-text" style="padding:10px 0 16px">Online, waiting for jobs</div>
+  </div>
+
+  <div class="not-v2 safe" style="background:var(--card)"></div>
+  <div class="not-v2 brandbar">
+    <span class="logo"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="only-v3 flexy herohead">
+    <div class="grow">
+      <div class="small" style="opacity:.85">Welcome,</div>
+      <div class="h1">Khalid Hassan</div>
+    </div>
+    <span class="pill green">Online</span>
+  </div>
+  <div class="not-v2 body">
+    <div class="row between top not-v3">
+      <div>
+        <div class="muted small">Welcome,</div>
+        <div class="h2">Khalid Hassan</div>
+      </div>
+      <span class="pill green">Online</span>
+    </div>
+    <div class="row liftcards" style="align-items:stretch">
+      <div class="card stat"><span class="label">Balance</span><b>QAR 2,950</b></div>
+      <div class="card stat"><span class="label">Jobs today</span><b>3</b></div>
+    </div>
+    <div class="only-v1 flexy" style="flex-direction:column; gap:26px; padding:26px 0 6px">
+      <div class="ring"><span>Online<small>waiting for jobs</small></span></div>
+      <div class="muted small center-text">A new job rings here until you accept it.</div>
+    </div>
+    <div class="card stack s not-v1" style="text-align:center; padding:22px 16px">
+      <div class="h2">Waiting for jobs</div>
+      <div class="muted small">A new job rings here until you accept it.</div>
+    </div>
+    <span class="btn outline block"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+    <div class="spacer"></div>
+    <div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Slide to go Offline</div>
+  </div>
+
+  <nav class="nav over">
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a><svg class="i"><use href="#i-activity"/></svg>Activity</a>
+    <a><svg class="i"><use href="#i-money"/></svg>Earnings</a>
+    <a><svg class="i"><use href="#i-settings"/></svg>Settings</a>
+  </nav>
+
+  <div class="scrim"></div>
+  <div class="dialog">
+    <div>
+      <div class="h2">Incoming Job</div>
+      <div class="muted" style="margin-top:2px">Customer Details</div>
+    </div>
+    <div class="divider"></div>
+    <div class="stack s">
+      <div class="row"><svg class="i muted"><use href="#i-user"/></svg><span class="strong">Ahmed Mohamed</span></div>
+      <div class="row"><svg class="i muted"><use href="#i-phone"/></svg><span>+974 5000 0001</span></div>
+    </div>
+    <div>
+      <div class="kv"><span style="flex:none">Location</span><span>Al Sadd, Doha</span></div>
+      <div class="kv"><span style="flex:none">Issue</span><span>Flat Tire</span></div>
+      <div class="kv"><span style="flex:none">Vehicle</span><span>Toyota Land Cruiser 2022 (Plate&nbsp;No.&nbsp;123456)</span></div>
+      <div class="kv" style="align-items:center"><span style="flex:none">Price</span><span class="pill green">QAR 0</span></div>
+    </div>
+    <span class="btn block">Accept Job</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="home-job-in-progress" data-title="Home: a job in progress">
+<div class="screen">
+  <!-- Photo-led Home -->
+  <div class="only-v2">
+    <div class="photo"></div>
+  </div>
+  <div class="only-v2 flexy over onphoto" style="flex-direction:column; flex:1; min-height:0">
+    <div class="safe"></div>
+    <div class="row between" style="padding:6px 16px">
+      <span class="balance" style="background:rgba(0,0,0,.25); border-color:rgba(255,255,255,.7); color:#fff"><i></i>QAR 2,950.00</span>
+      <span class="iconbtn round" style="background:#fff; color:#17181A; border-color:#fff"><svg class="i"><use href="#i-bell"/></svg></span>
+    </div>
+    <div style="padding:8px 16px 0">
+      <div class="strip"><svg class="i"><use href="#i-alert"/></svg><span class="grow">1 job waiting for accept</span><span class="row" style="gap:2px">View<svg class="i sm"><use href="#i-chevron"/></svg></span></div>
+    </div>
+    <div class="spacer"></div>
+    <div class="row between" style="padding:0 16px 12px">
+      <span class="btn sm" style="background:rgba(0,0,0,.45); border-color:transparent; border-radius:999px"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+      <span class="iconbtn round" style="background:rgba(0,0,0,.45); border-color:transparent; color:#fff"><svg class="i"><use href="#i-camera"/></svg></span>
+    </div>
+    <div style="padding:0 16px 12px">
+      <div class="card row jobs-ink">
+        <div class="grow">
+          <div class="small strong red">Job in progress</div>
+          <div class="strong">Ahmed Mohamed · Arrived</div>
+        </div>
+        <span class="btn sm">Continue</span>
+      </div>
+    </div>
+    <div style="padding:0 28px"><div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Switch to Offline</div></div>
+    <div class="small center-text" style="padding:10px 16px 16px">
+      <div class="strong">On a job</div>
+      <div class="jobs-soft">Finish your active job before going offline</div>
+    </div>
+  </div>
+
+  <!-- Clean Home -->
+  <div class="not-v2 safe" style="background:var(--card)"></div>
+  <div class="not-v2 brandbar">
+    <span class="logo"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="only-v3 flexy herohead" style="padding-bottom:16px">
+    <div class="grow">
+      <div class="small" style="opacity:.85">Welcome,</div>
+      <div class="h1">Khalid Hassan</div>
+    </div>
+    <span class="pill amber">On a job</span>
+  </div>
+  <div class="not-v2 body" style="margin-top:0">
+    <div class="strip"><svg class="i"><use href="#i-alert"/></svg><span class="grow">1 job waiting for accept</span><span class="row" style="gap:2px">View<svg class="i sm"><use href="#i-chevron"/></svg></span></div>
+    <div class="row between top not-v3">
+      <div>
+        <div class="muted small">Welcome,</div>
+        <div class="h2">Khalid Hassan</div>
+      </div>
+      <span class="pill amber">On a job</span>
+    </div>
+    <div class="row liftcards" style="align-items:stretch">
+      <div class="card stat"><span class="label">Balance</span><b>QAR 2,950</b></div>
+      <div class="card stat"><span class="label">Jobs today</span><b>3</b></div>
+    </div>
+    <div class="card row">
+      <div class="grow">
+        <div class="small strong red">Job in progress</div>
+        <div class="strong">Ahmed Mohamed · Arrived</div>
+      </div>
+      <span class="btn sm">Continue</span>
+    </div>
+    <span class="btn outline block"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+    <div class="spacer"></div>
+    <div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Slide to go Offline</div>
+    <div class="muted small center-text">Finish your active job before going offline</div>
+  </div>
+
+  <nav class="nav over">
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a><svg class="i"><use href="#i-activity"/></svg>Activity</a>
+    <a><svg class="i"><use href="#i-money"/></svg>Earnings</a>
+    <a><svg class="i"><use href="#i-settings"/></svg>Settings</a>
+  </nav>
+</div>
+</template>
+
+<template data-screen="job-accepted" data-title="Job: accepted">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">Accepted</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="sheet">
+    <span class="mapfab" style="bottom:calc(100% + 14px)"><svg class="i"><use href="#i-route"/></svg></span>
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h1">Active Job</div>
+      <div class="sub">Ahmed Mohamed</div>
+      <div class="muted small">+974 5000 0001</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Price</span>
+      <div class="price">QAR 0</div>
+    </div>
+    <span class="btn block">Start En Route</span>
+    <span class="btn outline block">Request hold</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="job-en-route" data-title="Job: en route">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">En route</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="strip jobs-mapstrip"><span class="grow">New job waiting for you</span><span>View</span></div>
+  <div class="sheet">
+    <span class="mapfab" style="bottom:calc(100% + 14px)"><svg class="i"><use href="#i-route"/></svg></span>
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h1">En route</div>
+      <div class="sub">Ahmed Mohamed</div>
+      <div class="muted small">+974 5000 0001</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Price</span>
+      <div class="price">QAR 0</div>
+    </div>
+    <span class="btn block">I've Arrived</span>
+    <span class="btn outline block">Request hold</span>
+    <div class="muted small center-text">Swipe up for job details</div>
+  </div>
+</div>
+</template>
+
+<template data-screen="job-in-progress" data-title="Job: in progress, collect payment">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">In progress</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="sheet">
+    <span class="mapfab" style="bottom:calc(100% + 14px)"><svg class="i"><use href="#i-route"/></svg></span>
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h1">Collect Payment</div>
+      <div class="sub">Ahmed Mohamed</div>
+      <div class="muted small">+974 5000 0001</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Price</span>
+      <div class="pricebox">
+        <div class="input"><span class="pre">QAR</span>320</div>
+        <span class="btn ghost">Save</span>
+      </div>
+      <span class="faint small">Adjust before collecting payment</span>
+    </div>
+    <span class="btn block">Collect Payment</span>
+    <span class="btn outline block">Request hold</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="job-details" data-title="Job: details pulled up">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">In progress</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="sheet jobs-plain jobs-up">
+    <span class="mapfab" style="bottom:calc(100% + 14px)"><svg class="i"><use href="#i-route"/></svg></span>
+    <span class="handle"></span>
+    <div class="label" style="padding-top:4px">Job details</div>
+    <div class="card stack">
+      <div class="row between"><span class="label">Client</span><svg class="i muted"><use href="#i-edit"/></svg></div>
+      <div class="h2">Ahmed Mohamed</div>
+      <div class="row red" style="gap:6px"><svg class="i sm"><use href="#i-phone"/></svg><span class="link">+974 5000 0001</span></div>
+    </div>
+    <div class="card stack">
+      <div class="row between"><span class="label">Vehicle</span><svg class="i muted"><use href="#i-edit"/></svg></div>
+      <div class="strong">Toyota Land Cruiser 2022 (Plate&nbsp;No.&nbsp;123456)</div>
+    </div>
+    <div class="card stack">
+      <div class="row between"><span class="label">Location</span><span class="row red strong" style="gap:5px"><svg class="i sm"><use href="#i-nav"/></svg>Navigate</span></div>
+      <div class="strong">Al Sadd, Doha</div>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="collect-payment" data-title="Collect payment">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">In progress</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="sheet">
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h1">Collect Payment</div>
+      <div class="sub">Ahmed Mohamed</div>
+      <div class="muted small">+974 5000 0001</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Price</span>
+      <div class="pricebox">
+        <div class="input"><span class="pre">QAR</span>320</div>
+        <span class="btn ghost">Save</span>
+      </div>
+      <span class="faint small">Adjust before collecting payment</span>
+    </div>
+    <span class="btn block">Collect Payment</span>
+    <span class="btn outline block">Request hold</span>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet over jobs-over">
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h2">Collect your Payment</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Amount</span>
+      <div class="price">320.00 QAR</div>
+    </div>
+    <div>
+      <div class="pay"><svg class="i"><use href="#i-cash"/></svg><div>Cash</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Card</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Wallet</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Fawran</div></div>
+      <div class="pay"><svg class="i"><use href="#i-sync"/></svg><div>Re-check card payment<small>Customer paid by card in the app</small></div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Cancel card payment, take cash<small>Checks SkipCash first</small></div></div>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="confirm-payment" data-title="Confirm payment">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">In progress</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet over jobs-over">
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h2">Collect your Payment</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Amount</span>
+      <div class="price">320.00 QAR</div>
+    </div>
+    <div>
+      <div class="pay"><svg class="i"><use href="#i-cash"/></svg><div>Cash</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Card</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Wallet</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Fawran</div></div>
+      <div class="pay"><svg class="i"><use href="#i-sync"/></svg><div>Re-check card payment<small>Customer paid by card in the app</small></div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Cancel card payment, take cash<small>Checks SkipCash first</small></div></div>
+    </div>
+  </div>
+  <div class="scrim" style="z-index:5"></div>
+  <div class="dialog">
+    <div class="h2">Confirm payment</div>
+    <div>
+      <div class="price">QAR 320.00</div>
+      <div class="strong" style="margin-top:4px">by Fawran</div>
+    </div>
+    <div class="muted">After you confirm, the price and the payment method cannot be changed.</div>
+    <div class="actions">
+      <span class="btn ghost">Back</span>
+      <span class="btn">Confirm</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="confirm-payment-zero" data-title="Confirm payment at QAR 0">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">In progress</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet over jobs-over">
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h2">Collect your Payment</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Amount</span>
+      <div class="price">0.00 QAR</div>
+    </div>
+    <div>
+      <div class="pay"><svg class="i"><use href="#i-cash"/></svg><div>Cash</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Card</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Wallet</div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Fawran</div></div>
+      <div class="pay"><svg class="i"><use href="#i-sync"/></svg><div>Re-check card payment<small>Customer paid by card in the app</small></div></div>
+      <div class="pay"><svg class="i"><use href="#i-card"/></svg><div>Cancel card payment, take cash<small>Checks SkipCash first</small></div></div>
+    </div>
+  </div>
+  <div class="scrim" style="z-index:5"></div>
+  <div class="dialog">
+    <div class="h2">Confirm payment</div>
+    <div>
+      <div class="price">QAR 0.00</div>
+      <div class="strong" style="margin-top:4px">by Cash</div>
+    </div>
+    <div class="notice err">The price is QAR 0. If the customer is paying, go back and set the price first.</div>
+    <div class="muted">After you confirm, the price and the payment method cannot be changed.</div>
+    <div class="actions">
+      <span class="btn ghost">Back</span>
+      <span class="btn">Confirm QAR 0</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="job-paid" data-title="Job: paid, ready to complete">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">In progress</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="sheet">
+    <span class="mapfab" style="bottom:calc(100% + 14px)"><svg class="i"><use href="#i-route"/></svg></span>
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h1">Job In Progress</div>
+      <div class="sub">Ahmed Mohamed</div>
+      <div class="muted small">+974 5000 0001</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Price</span>
+      <div class="price">QAR 320</div>
+    </div>
+    <span class="btn block">Complete Job</span>
+    <span class="btn outline block">Request hold</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="complete-job" data-title="Complete job">
+<div class="screen">
+  <div class="safe" style="background:var(--card)"></div>
+  <div class="appbar">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="title">Complete Job</span>
+  </div>
+  <div class="body">
+    <div class="h1">Flat Tire</div>
+    <div class="notice err">
+      <div class="strong" style="margin-bottom:2px">Before you can complete</div>
+      Customer signature is required. Tap &quot;Collect customer signature&quot; first.
+    </div>
+    <label class="field"><span>Job ID</span><div class="input">5521</div></label>
+    <label class="field"><span>Notes</span><div class="input area ph" style="min-height:150px">Add notes…</div></label>
+    <div class="spacer"></div>
+    <span class="btn grey block jobs-greybtn">Collect customer signature</span>
+    <span class="btn grey block jobs-greybtn">Save Progress</span>
+    <span class="btn block off">Complete Job</span>
+    <div style="height:6px; flex:none"></div>
+  </div>
+</div>
+</template>
+
+<template data-screen="signature" data-title="Customer signature">
+<div class="screen">
+  <div class="safe" style="background:var(--card)"></div>
+  <div class="appbar">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="title">Complete Job</span>
+  </div>
+  <div class="body">
+    <div class="h1">Flat Tire</div>
+    <div class="notice err">
+      <div class="strong" style="margin-bottom:2px">Before you can complete</div>
+      Customer signature is required. Tap &quot;Collect customer signature&quot; first.
+    </div>
+    <label class="field"><span>Job ID</span><div class="input">5521</div></label>
+    <label class="field"><span>Notes</span><div class="input area ph" style="min-height:150px">Add notes…</div></label>
+    <div class="spacer"></div>
+    <span class="btn grey block jobs-greybtn">Collect customer signature</span>
+    <span class="btn grey block jobs-greybtn">Save Progress</span>
+    <span class="btn block off">Complete Job</span>
+    <div style="height:6px; flex:none"></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet over jobs-over">
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h2">Customer signature</div>
+      <div class="muted">Ask the customer to sign below before completing the job.</div>
+    </div>
+    <div class="sigpad">
+      <svg viewBox="0 0 330 190" preserveAspectRatio="xMidYMid meet">
+        <path d="M46 118 C 52 78, 70 52, 80 70 C 90 90, 62 140, 74 142 C 88 144, 96 96, 108 92 C 118 90, 110 128, 122 126 C 134 124, 136 98, 146 98 C 156 98, 148 124, 160 122 C 174 120, 176 84, 190 86 C 202 88, 186 126, 200 124 C 216 122, 222 70, 236 60 C 246 54, 244 96, 238 118 C 234 132, 250 112, 262 104 C 274 96, 284 104, 296 96"/>
+        <path d="M58 156 C 110 146, 190 150, 286 138"/>
+      </svg>
+    </div>
+    <div class="row">
+      <span class="btn outline" style="flex:1">Clear</span>
+      <span class="btn" style="flex:2">Save signature</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="job-completed" data-title="Job completed">
+<div class="screen">
+  <div class="safe" style="background:var(--card)"></div>
+  <div class="appbar">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="title">Complete Job</span>
+  </div>
+  <div class="body">
+    <div class="h1">Flat Tire</div>
+    <label class="field"><span>Job ID</span><div class="input">5521</div></label>
+    <label class="field"><span>Notes</span><div class="input area ph" style="min-height:150px">Add notes…</div></label>
+    <div class="spacer"></div>
+    <span class="btn grey block jobs-greybtn">Collect customer signature</span>
+    <span class="btn grey block jobs-greybtn">Save Progress</span>
+    <span class="btn block">Complete Job</span>
+    <div style="height:6px; flex:none"></div>
+  </div>
+  <div class="scrim"></div>
+  <div class="dialog" style="align-items:stretch; padding-top:28px">
+    <span class="check"><svg class="i lg"><use href="#i-check"/></svg></span>
+    <div class="center-text">
+      <div class="h2">Job completed successfully</div>
+      <div class="muted" style="margin-top:4px">Flat Tire</div>
+    </div>
+    <span class="btn block" style="margin-top:6px">Done</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="job-cancelled" data-title="Job cancelled by the office">
+<div class="screen">
+  <div class="only-v2">
+    <div class="photo"></div>
+  </div>
+  <div class="only-v2 flexy over onphoto" style="flex-direction:column; flex:1; min-height:0">
+    <div class="safe"></div>
+    <div class="row between" style="padding:6px 16px">
+      <span class="balance" style="background:rgba(0,0,0,.25); border-color:rgba(255,255,255,.7); color:#fff"><i></i>QAR 2,950.00</span>
+      <span class="iconbtn round" style="background:#fff; color:#17181A; border-color:#fff"><svg class="i"><use href="#i-bell"/></svg></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="row between" style="padding:0 16px 14px">
+      <span class="btn sm" style="background:rgba(0,0,0,.45); border-color:transparent; border-radius:999px"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+      <span class="iconbtn round" style="background:rgba(0,0,0,.45); border-color:transparent; color:#fff"><svg class="i"><use href="#i-camera"/></svg></span>
+    </div>
+    <div style="padding:0 28px"><div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Switch to Offline</div></div>
+    <div class="small center-text" style="padding:10px 0 16px">Online, waiting for jobs</div>
+  </div>
+
+  <div class="not-v2 safe" style="background:var(--card)"></div>
+  <div class="not-v2 brandbar">
+    <span class="logo"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="only-v3 flexy herohead">
+    <div class="grow">
+      <div class="small" style="opacity:.85">Welcome,</div>
+      <div class="h1">Khalid Hassan</div>
+    </div>
+    <span class="pill green">Online</span>
+  </div>
+  <div class="not-v2 body">
+    <div class="row between top not-v3">
+      <div>
+        <div class="muted small">Welcome,</div>
+        <div class="h2">Khalid Hassan</div>
+      </div>
+      <span class="pill green">Online</span>
+    </div>
+    <div class="row liftcards" style="align-items:stretch">
+      <div class="card stat"><span class="label">Balance</span><b>QAR 2,950</b></div>
+      <div class="card stat"><span class="label">Jobs today</span><b>3</b></div>
+    </div>
+    <div class="only-v1 flexy" style="flex-direction:column; gap:26px; padding:26px 0 6px">
+      <div class="ring"><span>Online<small>waiting for jobs</small></span></div>
+      <div class="muted small center-text">A new job rings here until you accept it.</div>
+    </div>
+    <div class="card stack s not-v1" style="text-align:center; padding:22px 16px">
+      <div class="h2">Waiting for jobs</div>
+      <div class="muted small">A new job rings here until you accept it.</div>
+    </div>
+    <span class="btn outline block"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+    <div class="spacer"></div>
+    <div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Slide to go Offline</div>
+  </div>
+
+  <nav class="nav over">
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a><svg class="i"><use href="#i-activity"/></svg>Activity</a>
+    <a><svg class="i"><use href="#i-money"/></svg>Earnings</a>
+    <a><svg class="i"><use href="#i-settings"/></svg>Settings</a>
+  </nav>
+
+  <div class="scrim"></div>
+  <div class="dialog">
+    <div class="h3">This job was cancelled.</div>
+    <div class="actions">
+      <span class="btn ghost">OK</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="office-closed-job" data-title="Job closed by the office, unpaid">
+<div class="screen">
+  <div class="map"></div>
+  <div class="maptop">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="statuschip">Completed</span>
+    <span class="spacer"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="sheet">
+    <span class="mapfab" style="bottom:calc(100% + 14px)"><svg class="i"><use href="#i-route"/></svg></span>
+    <span class="handle"></span>
+    <div class="sheethead">
+      <div class="h1">Collect Payment</div>
+      <div class="sub">Sara Al-Kuwari</div>
+      <div class="muted small">+974 5000 0001</div>
+    </div>
+    <div class="stack s">
+      <span class="label">Price</span>
+      <div class="price">QAR 120</div>
+    </div>
+    <div class="muted small center-text">The office closed this job. Record the payment to finish it.</div>
+    <span class="btn block">Collect Payment</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="add-job" data-title="Add job">
+<div class="screen">
+  <div class="safe" style="background:var(--card)"></div>
+  <div class="appbar">
+    <span class="iconbtn"><svg class="i"><use href="#i-back"/></svg></span>
+    <span class="title">Add Job</span>
+  </div>
+  <div class="body tight jobs-form">
+    <label class="field"><span>Client name</span><div class="input">Ahmed Mohamed</div></label>
+    <label class="field"><span>Phone</span><div class="input">+974 5000 0001</div></label>
+    <div class="row" style="align-items:stretch; gap:8px">
+      <label class="field grow"><span>Vehicle make</span><div class="input">Toyota</div></label>
+      <label class="field grow"><span>Vehicle model</span><div class="input">Land Cruiser</div></label>
+    </div>
+    <label class="field"><span>Plate</span><div class="input">123456</div></label>
+    <label class="field"><span>Job type</span><div class="input">Flat Tire<span class="spacer"></span><svg class="i muted" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></div></label>
+    <label class="field"><span>Issue</span><div class="input">Flat tyre, front left</div></label>
+    <label class="field not-v5"><span>Location</span><div class="input">Al Sadd, Doha<span class="spacer"></span><svg class="i red"><use href="#i-target"/></svg></div></label>
+    <label class="field not-v5"><span>Price</span><div class="input"><span class="pre">QAR</span>150</div></label>
+  </div>
+  <div class="jobs-foot">
+    <span class="btn block">Create job</span>
+  </div>
+</div>
+</template>

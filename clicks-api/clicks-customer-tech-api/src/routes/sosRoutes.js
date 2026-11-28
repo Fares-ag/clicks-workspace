@@ -1,14 +1,49 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const router = express.Router();
 const sosController = require("../controllers/sosController");
 const { authenticate } = require("../middleware/auth");
 const { authenticateInternal } = require("../middleware/internalAuth");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // Customer routes - get history
 router.get("/", authenticate(["customer"]), sosController.getSOSRequests);
 
 // Technician routes - get history (static path before /:id)
 router.get("/technician/history", authenticate(["technician"]), sosController.getTechnicianSOSRequests);
+
+// The customer cancels their own SOS over plain HTTP. The app normally sends
+// `cancelSOS` on its socket; this is what it falls back to when the socket is
+// down, so a customer on a bad connection is not left unable to cancel. Same
+// rule and same answers as the socket event.
+router.post("/:id/cancel", authenticate(["customer"]), async (req, res) => {
+  try {
+    const cancelSosByCustomer = req.app.get("cancelSosByCustomer");
+    if (typeof cancelSosByCustomer !== "function") {
+      return res
+        .status(503)
+        .json({ message: "Socket service not initialized", code: "SERVICE_UNAVAILABLE" });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(409).json({
+        message: "SOS cannot be cancelled at this stage",
+        code: "SOS_NOT_CANCELLABLE",
+      });
+    }
+    const result = await cancelSosByCustomer({
+      sosId: req.params.id,
+      user: req.user,
+      reason: req.body?.reason,
+    });
+    if (!result.ok) return res.status(result.status).json(result.payload);
+    res.json({ ok: true, ...result.payload });
+    result.announce();
+  } catch (error) {
+    console.error("Error cancelling SOS:", error);
+    captureHandledError(error, req);
+    res.status(500).json({ message: "Failed to cancel SOS", error: error.message });
+  }
+});
 
 // Notify schedule / close outcomes (admin-api after SOS schedule or not-a-job)
 router.post("/notify-outcome", authenticateInternal, async (req, res) => {
@@ -27,6 +62,7 @@ router.post("/notify-outcome", authenticateInternal, async (req, res) => {
     res.json({ message: "Outcome notified" });
   } catch (error) {
     console.error("Error notifying SOS outcome:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify outcome",
       error: error.message,
@@ -67,6 +103,7 @@ router.post("/notify-job-cancelled", authenticateInternal, async (req, res) => {
     res.json({ message: "Cancellation notified" });
   } catch (error) {
     console.error("Error notifying job cancellation:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify cancellation",
       error: error.message,
@@ -89,6 +126,7 @@ router.post("/notify-claim", authenticateInternal, async (req, res) => {
     res.json({ message: "Claim notified" });
   } catch (error) {
     console.error("Error notifying SOS claim:", error);
+    captureHandledError(error, req);
     res.status(500).json({ message: "Failed to notify claim", error: error.message });
   }
 });
@@ -110,10 +148,52 @@ router.post("/notify-job-reassigned", authenticateInternal, async (req, res) => 
     res.json({ message: "Reassignment notified" });
   } catch (error) {
     console.error("Error notifying job reassignment:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify reassignment",
       error: error.message,
     });
+  }
+});
+
+// The office changed a job the technician holds (a hold approved or refused,
+// a job taken off hold). The technician's app is told at once and reads the
+// job again; without this it found out at its next 45-second refresh.
+router.post("/notify-job-updated", authenticateInternal, async (req, res) => {
+  try {
+    const { job_id, technician_id, reason } = req.body || {};
+    if (!job_id || !technician_id) {
+      return res.status(400).json({ message: "job_id and technician_id are required" });
+    }
+    // The technician's list of jobs is kept for a few seconds; drop it so
+    // the app's refresh reads the job as it is now.
+    const { deletePayloadCacheKey } = require("../../../clicks-shared/utils/payloadCache");
+    await deletePayloadCacheKey(`clicks:tech:payload:session:${technician_id}`).catch(() => {});
+    const notifyTechnicianJobEvent = req.app.get("notifyTechnicianJobEvent");
+    if (!notifyTechnicianJobEvent) {
+      return res.status(500).json({ message: "Socket service not initialized" });
+    }
+    await notifyTechnicianJobEvent(String(technician_id), "jobUpdated", {
+      job_id: String(job_id),
+      reason: reason ? String(reason).slice(0, 60) : "",
+    });
+    // And a push, for an app that is in the background (the socket only
+    // reaches an open app). Never holds up the answer.
+    try {
+      const Technician = require("../../../clicks-shared/models/Technician");
+      const tech = await Technician.findById(technician_id).select("fcm_token").lean();
+      if (tech?.fcm_token) {
+        const { sendJobUpdatedPush } = require("../services/fcmService");
+        sendJobUpdatedPush(tech, { job_id, reason }).catch(() => {});
+      }
+    } catch (pushErr) {
+      console.error("[notify-job-updated] push failed:", pushErr.message);
+    }
+    res.json({ message: "Technician told" });
+  } catch (error) {
+    console.error("Error notifying job update:", error);
+    captureHandledError(error, req);
+    res.status(500).json({ message: "Failed to notify job update" });
   }
 });
 
@@ -139,6 +219,7 @@ router.post("/notify-technician", authenticateInternal, async (req, res) => {
     res.json({ message: "Technician notified successfully" });
   } catch (error) {
     console.error("Error notifying technician:", error);
+    captureHandledError(error, req);
     res.status(500).json({ message: "Failed to notify technician", error: error.message });
   }
 });
@@ -158,6 +239,7 @@ router.post("/notify-business-lead", authenticateInternal, async (req, res) => {
     res.json({ message: "Admins notified" });
   } catch (error) {
     console.error("Error notifying business lead:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify business lead",
       error: error.message,
@@ -184,6 +266,7 @@ router.post("/notify-business-job", authenticateInternal, async (req, res) => {
     res.json({ message: "Admins notified" });
   } catch (error) {
     console.error("Error notifying business job:", error);
+    captureHandledError(error, req);
     res.status(500).json({
       message: "Failed to notify business job",
       error: error.message,

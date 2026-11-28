@@ -15,6 +15,7 @@ const { getBusinessFreshness, isNotModifiedSince } = require("../utils/businessF
 // a "profit" cut is a share of the audited net profit, not of revenue.
 const { cutAmountExpr } = require("../../../clicks-shared/utils/businessCut");
 const { applyCanonicalJobFields } = require("../../../clicks-shared/utils/dataCleaning");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const DEFAULT_COUNTRY_CODE = "+974";
 
@@ -109,6 +110,7 @@ async function login(req, res) {
     });
   } catch (err) {
     console.error("Business login error:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Login failed", error: err.message });
   }
 }
@@ -136,6 +138,7 @@ async function me(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load profile", error: err.message });
   }
 }
@@ -261,6 +264,8 @@ async function createLead(req, res) {
     leadPayload.licensePlate = cleaned.licensePlate;
     if (String(issue).trim().length <= 40) leadPayload.inquiry = cleaned.issue;
     if (cleaned.jobType) leadPayload.serviceType = cleaned.jobType;
+    // A business works in one market; its leads are in it.
+    leadPayload.countryCode = require("../../../clicks-shared/services/countryRegistry").countryCodeOf(business);
     const lead = await Lead.create(leadPayload);
 
     const populated = await Lead.findById(lead._id)
@@ -344,6 +349,7 @@ async function createLead(req, res) {
     });
   } catch (err) {
     console.error("Business createLead error:", err);
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to submit request",
       error: err.message,
@@ -360,6 +366,7 @@ async function listVehicleMakes(req, res) {
     const makes = await VehicleMake.find().sort({ makeName: 1 });
     res.json({ makes });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle makes", error: err.message });
   }
 }
@@ -370,6 +377,7 @@ async function listVehicleModelsByMake(req, res) {
     const models = await VehicleModel.find({ makeId }).sort({ modelName: 1 });
     res.json({ models });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle models", error: err.message });
   }
 }
@@ -475,6 +483,7 @@ async function listJobs(req, res) {
       view_key: viewKey,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list jobs", error: err.message });
   }
 }
@@ -493,6 +502,7 @@ async function getJobById(req, res) {
     }
     res.json({ job: sanitizeBusinessJob(job) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job", error: err.message });
   }
 }
@@ -528,6 +538,7 @@ async function dashboard(req, res) {
       as_of: freshness.as_of,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load dashboard", error: err.message });
   }
 }
@@ -651,6 +662,7 @@ async function analytics(req, res) {
     });
   } catch (err) {
     console.error("Business analytics error:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load analytics", error: err.message });
   }
 }

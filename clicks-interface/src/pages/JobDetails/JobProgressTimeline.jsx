@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { getJobStatusLabel } from "../../utils/jobStatusLabels";
+import { currentMarket } from "../../utils/market";
 
 const QATAR_TIME = {
   month: "short",
@@ -8,7 +9,7 @@ const QATAR_TIME = {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
-  timeZone: "Asia/Qatar",
+  timeZone: currentMarket().timezone,
 };
 
 const STEPS = [

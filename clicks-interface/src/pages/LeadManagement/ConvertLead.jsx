@@ -7,6 +7,7 @@ import {
 import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import CustomSelect from "../../components/CustomSelect.jsx";
 import DateTimePicker from "../../components/DateTimePicker.jsx";
+import LocationPreview from "../../components/LocationPreview.jsx";
 import { JOB_TYPE_OPTIONS, matchesJobTypeExpertise } from "../../constants/jobTypes";
 import "../JobManagement/AddNewJob.css";
 
@@ -26,29 +27,48 @@ function ConvertLead() {
     assignedTechnician: "",
     price: "",
     issue: "",
+    // The words beside the pin and the note the technician reads.
+    location_label: "",
+    customer_note: "",
   });
   const [dateTimePickerOpen, setDateTimePickerOpen] = useState(false);
   const dateTimeInputRef = useRef(null);
 
   const allTechnicians = techniciansData?.technicians || [];
 
-  const availableTechnicians = useMemo(() => {
-    return allTechnicians.filter((tech) => {
-      const isApproved = tech.applicationStatus === "Approved";
-      const isAvailable =
-        tech.currentStatus === "Online" || tech.currentStatus === "On Job";
-      if (!formData.jobType) return isApproved && isAvailable;
-      const techExpertise = tech.expertise || [];
-      return (
-        isApproved &&
-        isAvailable &&
-        matchesJobTypeExpertise(formData.jobType, techExpertise)
-      );
-    });
+  const { availableTechnicians, noSkillMatch } = useMemo(() => {
+    const ready = allTechnicians.filter(
+      (tech) =>
+        tech.applicationStatus === "Approved" &&
+        (tech.currentStatus === "Online" || tech.currentStatus === "On Job")
+    );
+    if (!formData.jobType) return { availableTechnicians: ready, noSkillMatch: false };
+    const skilled = ready.filter((tech) =>
+      matchesJobTypeExpertise(formData.jobType, tech.expertise || [])
+    );
+    // A new job type (Oil Change, Car Tinting...) nobody has been given yet:
+    // offer everyone available rather than nobody, and say so.
+    if (!skilled.length && ready.length) {
+      return { availableTechnicians: ready, noSkillMatch: true };
+    }
+    return { availableTechnicians: skilled, noSkillMatch: false };
   }, [allTechnicians, formData.jobType]);
 
+  // The job type list, with the lead's own type even if the list does not
+  // hold it yet.
+  const jobTypeOptions = useMemo(() => {
+    const options = JOB_TYPE_OPTIONS.map(({ value, label }) => ({ value, label }));
+    if (formData.jobType && !options.some((o) => o.value === formData.jobType)) {
+      options.unshift({ value: formData.jobType, label: formData.jobType });
+    }
+    return options;
+  }, [formData.jobType]);
+
+  // Filled once per lead: a refetch must not undo what the dispatcher typed.
+  const hydratedFor = useRef(null);
   useEffect(() => {
-    if (!lead) return;
+    if (!lead || hydratedFor.current === lead.lead_id) return;
+    hydratedFor.current = lead.lead_id;
     setFormData((prev) => ({
       ...prev,
       location: lead.location || prev.location,
@@ -56,11 +76,15 @@ function ConvertLead() {
       dateTime: lead.preferredDateTime
         ? new Date(lead.preferredDateTime).toISOString()
         : prev.dateTime,
-      jobType: lead.serviceType || prev.jobType,
+      // A booking's service ("Battery Change") as its job type ("Battery
+      // Replacement"), worked out by the server.
+      jobType: lead.suggestedJobType || lead.serviceType || prev.jobType,
       price:
         lead.proposedPrice != null && lead.proposedPrice !== ""
           ? String(lead.proposedPrice)
           : prev.price,
+      location_label: lead.location_label || prev.location_label,
+      customer_note: lead.customer_note || prev.customer_note,
     }));
   }, [lead]);
 
@@ -85,13 +109,19 @@ function ConvertLead() {
         assignedTechnician: formData.assignedTechnician || undefined,
         price: Number(formData.price),
         issue: formData.issue.trim(),
+        location_label: formData.location_label.trim(),
+        customer_note: formData.customer_note.trim(),
       }).unwrap();
       const jobId = result?.job?._id || result?.job?.id;
       navigate(jobId ? `/jobs/${jobId}` : "/jobs", {
         state: { successMessage: "Lead converted to job" },
       });
     } catch (error) {
-      alert(error?.data?.message || "Failed to convert lead");
+      // The server says why (a cancelled booking, another dispatcher, a
+      // value the job cannot take); show it as it is.
+      alert(error?.data?.message || error?.data?.error || "Failed to convert lead");
+      const jobId = error?.data?.job_id;
+      if (jobId) navigate(`/jobs/${jobId}`);
     }
   };
 
@@ -184,6 +214,7 @@ function ConvertLead() {
                   placeholder="Address, lat/lng, or Google Maps / Waze link"
                   required
                 />
+                <LocationPreview value={formData.location} />
               </div>
               <div className="add-new-job-field" style={{ position: "relative" }}>
                 <label>Date & Time*</label>
@@ -235,10 +266,7 @@ function ConvertLead() {
                       assignedTechnician: "",
                     }))
                   }
-                  options={JOB_TYPE_OPTIONS.map(({ value, label }) => ({
-                    value,
-                    label,
-                  }))}
+                  options={jobTypeOptions}
                   placeholder="Select Job Type"
                   searchable
                 />
@@ -260,6 +288,12 @@ function ConvertLead() {
                   disabled={!formData.jobType}
                   searchable
                 />
+                {noSkillMatch && (
+                  <div style={{ color: "#B54708", fontSize: 12, marginTop: 4 }}>
+                    No available technician has {formData.jobType} as a skill yet, so everyone
+                    available is listed.
+                  </div>
+                )}
                 <button
                   type="button"
                   className="btn-secondary"
@@ -277,6 +311,30 @@ function ConvertLead() {
                   value={formData.price}
                   onChange={handleInputChange}
                   required
+                />
+              </div>
+            </div>
+            <div className="add-new-job-row">
+              <div className="add-new-job-field">
+                <label>Address for the technician</label>
+                <input
+                  type="text"
+                  name="location_label"
+                  value={formData.location_label}
+                  onChange={handleInputChange}
+                  maxLength={500}
+                  placeholder="Tower 12, The Pearl"
+                />
+              </div>
+              <div className="add-new-job-field" style={{ flex: "2 1 0" }}>
+                <label>Note for the technician</label>
+                <input
+                  type="text"
+                  name="customer_note"
+                  value={formData.customer_note}
+                  onChange={handleInputChange}
+                  maxLength={500}
+                  placeholder="Basement B2, slot 45, gate code 1234"
                 />
               </div>
             </div>

@@ -8,69 +8,94 @@ import '../../../../../../core/theme/text_styles.dart';
 import '../../cubit/register_cubit.dart';
 
 class RegisterStepsView extends StatelessWidget {
-  const RegisterStepsView({super.key});
+  const RegisterStepsView({super.key, this.darkHero = false});
+
+  final bool darkHero;
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<RegisterCubit>();
+    final showBack = cubit.step > 1 ||
+        (cubit.step == 1 && cubit.showOTPView);
+
     return Column(
       children: [
-        SizedBox(height: 12.h),
+        SizedBox(height: 8.h),
         LinearProgressIndicator(
-          value: context.read<RegisterCubit>().step / 5,
+          value: cubit.step / 5,
           borderRadius: BorderRadius.circular(4.r),
-          minHeight: 8.h,
+          minHeight: 6.h,
+          backgroundColor: darkHero ? Colors.white24 : null,
+          color: darkHero ? Colors.white : null,
         ),
-        SizedBox(height: 30.h),
-
-        Stack(
-          children: [
-            // Back icon positioned at the left
-            Positioned(
-              left: 16,
-              top: 0,
-              bottom: 0,
-              child: GestureDetector(
-                onTap: () {
-                  if (context.read<RegisterCubit>().step == 1) {
-                    if (context.read<RegisterCubit>().showOTPView) {
-                      context.read<RegisterCubit>().changeOTPview();
-                    } else {
-                      _showExitDialog(context);
-                    }
-                  } else {
-                    context.read<RegisterCubit>().previousStep();
-                  }
-                },
-                child: Icon(
-                  Icons.arrow_back_ios,
-                  size: 18,
-                  color: Colors.black,
+        if (showBack) ...[
+          SizedBox(height: 20.h),
+          // A fixed height: on the dark background the title is left out,
+          // and a Stack holding only the positioned arrow has no size of its
+          // own. Inside a Column that is an unbounded height and the whole
+          // step failed to lay out.
+          SizedBox(
+            height: 24.h,
+            width: double.infinity,
+            child: Stack(
+            children: [
+              Positioned.directional(
+                textDirection: Directionality.of(context),
+                start: 0,
+                top: 0,
+                bottom: 0,
+                child: GestureDetector(
+                  onTap: () => handleBack(context),
+                  child: Icon(
+                    Icons.arrow_back,
+                    size: 18,
+                    color: darkHero ? Colors.white : Colors.black,
+                  ),
                 ),
               ),
-            ),
-            // Text centered across the entire width
-            Center(
-              child: Text(
-                'auth.sign_up'.tr(),
-                style: TextStyles.font16RegularBlack.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
+              if (!darkHero)
+                Center(
+                  child: Text(
+                    'auth.sign_up'.tr(),
+                    style: TextStyles.font16RegularBlack.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
                 ),
-              ),
+            ],
             ),
-          ],
-        ),
+          ),
+        ],
+        SizedBox(height: 12.h),
       ],
     );
   }
 
-  void _showExitDialog(BuildContext context) async {
+  /// One step back, or the "leave sign-up?" question on the first step.
+  /// Shared by the arrow and the phone's Back button, which used to close
+  /// sign-up outright and throw away the entered details and the SMS code.
+  static void handleBack(BuildContext context) {
+    final cubit = context.read<RegisterCubit>();
+    if (cubit.state is LoadingRegisterState) return;
+    if (cubit.step == 1) {
+      if (cubit.showOTPView) {
+        cubit.changeOTPview();
+      } else {
+        _showExitDialog(context);
+      }
+    } else {
+      cubit.previousStep();
+    }
+  }
+
+  static void _showExitDialog(BuildContext context) async {
     var exit = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: false,
       barrierLabel: '',
       barrierColor: Colors.black54,
-      transitionDuration: Duration(milliseconds: 300),
+      transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, animation1, animation2) {
         return Container();
       },
@@ -85,25 +110,25 @@ class RegisterStepsView extends StatelessWidget {
             ),
             elevation: 15,
             backgroundColor: Colors.white,
-            contentPadding: EdgeInsets.all(25),
+            contentPadding: const EdgeInsets.all(25),
             title: Column(
               children: [
                 Container(
-                  padding: EdgeInsets.all(15),
+                  padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
                     color: Colors.red.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.exit_to_app_rounded,
                     color: Colors.red,
                     size: 35,
                   ),
                 ),
-                SizedBox(height: 15),
+                const SizedBox(height: 15),
                 Text(
                   'auth.close_registration'.tr(),
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 22,
                     color: Colors.black87,
@@ -126,7 +151,7 @@ class RegisterStepsView extends StatelessWidget {
                   Expanded(
                     child: TextButton(
                       style: TextButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: 15),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                           side: BorderSide(color: Colors.grey[300]!),
@@ -145,13 +170,13 @@ class RegisterStepsView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SizedBox(width: 15),
+                  const SizedBox(width: 15),
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.red,
                         foregroundColor: Colors.white,
-                        padding: EdgeInsets.symmetric(vertical: 15),
+                        padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),
@@ -162,7 +187,7 @@ class RegisterStepsView extends StatelessWidget {
                       },
                       child: Text(
                         'auth.sure_exit'.tr(),
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),

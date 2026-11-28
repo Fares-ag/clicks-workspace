@@ -13,6 +13,7 @@ import {
 } from "./paymentUi.jsx";
 import "../../components/ConfirmationModal.css";
 import "./Payments.css";
+import { curCode } from "../../utils/market";
 
 const LIMIT = 200;
 const FILTERS = [
@@ -101,7 +102,7 @@ function AttemptModal({ attempt, onClose, onRequestRefund, onOpenRefund }) {
               <li key={i}>
                 <strong>
                   {e.source} · {e.status}
-                  {e.amount ? ` · QAR ${e.amount}` : ""}
+                  {e.amount ? ` · ${curCode()} ${e.amount}` : ""}
                 </strong>
                 <span className="pay-sub">
                   {formatDateTime(e.at)}

@@ -59,7 +59,7 @@ class AdminSidebar extends StatelessWidget {
                 onTap: () => onNavigate('/dashboard'),
                 child: Image.asset(
                   AssetsManager.brandLogo,
-                  height: 80,
+                  height: 24,
                   fit: BoxFit.contain,
                 ),
               ),

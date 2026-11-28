@@ -63,11 +63,11 @@ function Login() {
     <div className="login-root">
       <div className="login-left">
         <img
-          src="/logo/Logo.svg"
-          alt="Clicks Logo"
+          src="/logo/SanadLogo.png"
+          alt="Sanad RSA"
           className="login-logo"
-          width={206}
-          height={32}
+          width={96}
+          height={99}
         />
         <div className="login-title">Business Portal</div>
         <div className="login-subtitle">

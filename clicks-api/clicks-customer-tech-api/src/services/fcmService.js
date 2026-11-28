@@ -99,6 +99,12 @@ function stringifyPushValue(value) {
   return String(value);
 }
 
+function isoDateOrNull(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toISOString();
+}
+
 function buildPushData(payload) {
   const data = {};
   Object.entries(payload || {}).forEach(([k, v]) => {
@@ -144,12 +150,19 @@ function customerPushGroupKey(push = {}) {
  * iOS shows it while the app is backgrounded or closed, an Android
  * notification on the customer channel with a per-job tag, and the data block
  * the app routes on. Pure — exported for the payload-shape test.
+ *
+ * `opts.language` "ar" puts the Arabic text in the blocks the phone shows by
+ * itself (lock screen, tray). The data block always carries both languages:
+ * an open app picks its own.
  */
-function buildCustomerPushMessage(token, push = {}) {
+function buildCustomerPushMessage(token, push = {}, opts = {}) {
   const event = push.event || push.type || "";
   const fallback = customerPushCopyForEvent(event, push.data || {});
   const title = String(push.title || fallback.title || "Clicks").slice(0, 120);
   const body = String(push.body || fallback.body || "").slice(0, 400);
+  const arabic = opts.language === "ar" && String(push.title_ar || "").trim() !== "";
+  const shownTitle = arabic ? String(push.title_ar).slice(0, 120) : title;
+  const shownBody = arabic ? String(push.body_ar || "").slice(0, 400) : body;
   const group = customerPushGroupKey(push);
   const data = {
     ...scalarPushData(push.data),
@@ -167,7 +180,7 @@ function buildCustomerPushMessage(token, push = {}) {
   };
   return {
     token,
-    notification: { title, body },
+    notification: { title: shownTitle, body: shownBody },
     data,
     android: {
       priority: "high",
@@ -188,7 +201,7 @@ function buildCustomerPushMessage(token, push = {}) {
       },
       payload: {
         aps: {
-          alert: { title, body },
+          alert: { title: shownTitle, body: shownBody },
           sound: "default",
           "content-available": 1,
           "thread-id": group,
@@ -238,6 +251,7 @@ async function sendCustomerPush(customer, push = {}) {
         ? customer
         : null;
 
+  let language = typeof customer === "object" && customer ? customer.app_language : undefined;
   if (!token) {
     if (typeof customer === "object") {
       token = customer.fcm_token || customer.fcmToken;
@@ -245,8 +259,9 @@ async function sendCustomerPush(customer, push = {}) {
     } else if (customerId) {
       try {
         const { Customer } = require("../../../clicks-shared/models");
-        const doc = await Customer.findById(customerId).select("fcm_token").lean();
+        const doc = await Customer.findById(customerId).select("fcm_token app_language").lean();
         token = doc?.fcm_token;
+        language = doc?.app_language;
       } catch (_) {
         /* ignore */
       }
@@ -258,7 +273,7 @@ async function sendCustomerPush(customer, push = {}) {
     return false;
   }
 
-  const message = buildCustomerPushMessage(token, push);
+  const message = buildCustomerPushMessage(token, push, { language });
   try {
     await msg.send(message);
     console.log(
@@ -277,8 +292,18 @@ async function sendCustomerPush(customer, push = {}) {
   }
 }
 
-/** Must match clicks-technician `kJobUrgentChannelId`. */
-const TECH_JOB_URGENT_CHANNEL = "clicks_job_urgent_v4";
+/**
+ * Must match clicks-technician `kJobUrgentChannelId`. v5 (28 Nov 2026) carries
+ * Sanad's own new-job sound. Older apps have no v5 channel, so Android posts
+ * the push on their manifest default (v4) and they ring as before.
+ */
+const TECH_JOB_URGENT_CHANNEL = "clicks_job_urgent_v5";
+
+/**
+ * Must match clicks-technician `kJobUpdatesChannelId`: ordinary notices about
+ * a job (reassigned), at normal importance and with no alarm sound.
+ */
+const TECH_JOB_UPDATES_CHANNEL = "clicks_job_updates_v1";
 
 function formatJobAssignedLocation(raw) {
   if (raw == null || raw === "") return "";
@@ -297,9 +322,11 @@ function formatJobAssignedLocation(raw) {
 }
 
 function buildJobAssignedNotificationCopy(jobPayload = {}) {
+  // The alert names the work only. Where the customer is shows in the app
+  // once the technician starts en route (owner, 27 Nov 2026), so it is not
+  // written on the lock screen either.
   const issue = String(jobPayload.issue || "New job").trim() || "New job";
-  const location = formatJobAssignedLocation(jobPayload.location);
-  const body = location ? `${issue} — ${location}` : issue;
+  const body = issue;
   return {
     title: "New job assigned",
     title_ar: "مهمة جديدة",
@@ -329,6 +356,9 @@ async function sendJobAssignedPush(technician, jobPayload) {
   const copy = buildJobAssignedNotificationCopy(jobPayload);
   const data = buildPushData({
     ...(jobPayload || {}),
+    // Which assignment the alert is for (the app keys "already handled" by job
+    // id + assigned_at). An ISO string: a Date would go out JSON-quoted.
+    assigned_at: isoDateOrNull(jobPayload && jobPayload.assigned_at),
     type: (jobPayload && jobPayload.type) || "job_assigned",
     channelId: TECH_JOB_URGENT_CHANNEL,
     title: copy.title,
@@ -595,7 +625,17 @@ async function sendJobReassignedPush(technician, { job_id, reason }) {
       token,
       notification: { title, body },
       data,
-      android: { priority: "high" },
+      android: {
+        priority: "high",
+        // Without a channel Android posted this on the app's default channel,
+        // which carries the 36-second new-job alarm: a "Job reassigned" notice
+        // played the whole alarm at alarm volume. Apps before the job-updates
+        // channel fall back to their own default, as before.
+        notification: {
+          channelId: TECH_JOB_UPDATES_CHANNEL,
+          priority: "default",
+        },
+      },
     });
     return true;
   } catch (err) {
@@ -604,9 +644,103 @@ async function sendJobReassignedPush(technician, { job_id, reason }) {
   }
 }
 
+/**
+ * A job this technician held was cancelled (every cancel path: clicks-shared
+ * cancelJob -> notifyTechnicianJobEvent). Data only, high priority: the app
+ * wakes in the background and takes down a new-job alert still ringing for
+ * the job. It shows nothing itself.
+ */
+async function sendJobCancelledPush(technician, { job_id } = {}) {
+  const msg = initFirebase();
+  if (!msg) return false;
+
+  const token =
+    typeof technician === "string"
+      ? technician
+      : technician?.fcm_token || technician?.fcmToken;
+  if (!token || !job_id) return false;
+
+  try {
+    await msg.send({
+      token,
+      data: buildPushData({ type: "job_cancelled", job_id: String(job_id) }),
+      android: { priority: "high" },
+      // iOS delivers a data-only push to the app only as a background push.
+      apns: {
+        headers: { "apns-push-type": "background", "apns-priority": "5" },
+        payload: { aps: { "content-available": 1 } },
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error("[fcm] job_cancelled send failed:", err.message);
+    return false;
+  }
+}
+
+/** What an office change says to a technician whose app is in the background. */
+function jobUpdatedCopy(reason = "") {
+  const r = String(reason || "");
+  // Reasons the admin API sends: edited:<fields>, held, resumed,
+  // hold_approved, hold_rejected, completed, sent_to_garage, garage_ready,
+  // deleted.
+  if (r === "hold_rejected") return { title: "Hold not approved", body: "The office did not approve your hold request. Carry on with the job." };
+  if (r === "held" || r === "hold_approved") return { title: "Job on hold", body: "The office put your job on hold." };
+  if (r === "resumed") return { title: "Job resumed", body: "The office resumed your job. Open the app to continue." };
+  if (r === "completed") return { title: "Job completed", body: "The office completed your job." };
+  if (r === "sent_to_garage") return { title: "Car sent to the garage", body: "The office recorded the car at the garage; the job is on hold." };
+  if (r === "garage_ready") return { title: "Car ready at the garage", body: "The car is ready. Open the app to continue the job." };
+  if (r === "deleted") return { title: "Job removed", body: "The office removed a job you had." };
+  if (/location|pin/.test(r)) {
+    return { title: "Job place changed", body: "The office changed where to go. Open the app to see the new place." };
+  }
+  if (/dateTime/.test(r)) return { title: "Job time changed", body: "The office changed the time of your job." };
+  return { title: "Job updated", body: "The office updated your job. Open the app to see it." };
+}
+
+/**
+ * An office change to a job this technician holds (place, time, hold,
+ * resume, completion…). The live socket only reaches an app that is open; a
+ * technician driving with Maps in front heard nothing until they came back
+ * (dispatcher QA, 28 Nov). This shows a notification in the background; an
+ * open app ignores it (it already had the socket event) and reloads the job.
+ */
+async function sendJobUpdatedPush(technician, { job_id, reason } = {}) {
+  const msg = initFirebase();
+  if (!msg) return false;
+  const token =
+    typeof technician === "string"
+      ? technician
+      : technician?.fcm_token || technician?.fcmToken;
+  if (!token || !job_id) return false;
+  const copy = jobUpdatedCopy(reason);
+  try {
+    await msg.send({
+      token,
+      notification: { title: copy.title, body: copy.body },
+      data: buildPushData({
+        type: "job_updated",
+        job_id: String(job_id),
+        reason: String(reason || "").slice(0, 60),
+        title: copy.title,
+        body: copy.body,
+      }),
+      android: { priority: "high", notification: { tag: `job_updated_${job_id}` } },
+      apns: { headers: { "apns-priority": "10" }, payload: { aps: { alert: copy, sound: "default" } } },
+    });
+    return true;
+  } catch (err) {
+    console.error("[fcm] job_updated send failed:", err.message);
+    return false;
+  }
+}
+
 module.exports = {
   sendJobAssignedPush,
   sendJobReassignedPush,
+  sendJobCancelledPush,
+  sendJobUpdatedPush,
+  jobUpdatedCopy,
   sendPartnerAccrualPush,
   sendCustomerPush,
   sendAdminDispatchPush,

@@ -88,6 +88,19 @@ body {
 
 /* ---- Sidebar ------------------------------------------------------------- */
 
+:is(#root, body) .sidebar-group-toggle {
+  color: var(--brand-ink-3, #667085);
+}
+
+:is(#root, body) .sidebar-group-toggle:hover {
+  background: #f9fafb;
+  color: var(--brand-ink);
+}
+
+:is(#root, body) .sidebar-section-current .sidebar-group-toggle {
+  color: var(--brand);
+}
+
 :is(#root, body) .sidebar-nav-item {
   position: relative;
   color: var(--brand-ink-2);

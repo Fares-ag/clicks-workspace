@@ -120,7 +120,7 @@ class _LoginForm extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Image.asset(
                   AssetsManager.brandLogo,
-                  height: 96,
+                  height: 28,
                   fit: BoxFit.contain,
                 ),
               ),

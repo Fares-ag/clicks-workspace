@@ -1,4 +1,6 @@
 // lib/cubits/sos_cubit.dart
+import 'package:clicks_user/core/api/dio_helper.dart';
+import 'package:clicks_user/core/api/end_points.dart';
 import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
@@ -8,6 +10,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../features/welcome/logic/services/welcome_service.dart';
 import '../helper/booking_errors.dart';
 import '../monitoring/sentry_config.dart';
+import '../services/notification_permission.dart';
 import 'customer_socket_service.dart';
 import 'sos_support_contact.dart';
 
@@ -166,7 +169,11 @@ class SosClosed extends SosState {
 
 class SosError extends SosState {
   final String message;
-  SosError(this.message);
+
+  /// The server's error code, when it sent one — lets a screen offer the
+  /// right next step (open the pending request, call us).
+  final String? code;
+  SosError(this.message, {this.code});
 }
 
 /// A fix was taken; the customer must confirm (and may drag) the pin before
@@ -179,12 +186,18 @@ class SosConfirmLocation extends SosState {
   final double? accuracyM;
   final DateTime? fixTime;
   final bool reliable;
+
+  /// Why there is no usable fix, when the phone itself is the reason:
+  /// 'permission' (location not allowed for the app) or 'gps' (location
+  /// switched off). The sheet then offers a way into Settings.
+  final String? locationProblem;
   SosConfirmLocation({
     required this.latitude,
     required this.longitude,
     required this.reliable,
     this.accuracyM,
     this.fixTime,
+    this.locationProblem,
   });
 }
 
@@ -210,6 +223,10 @@ class SosCubit extends Cubit<SosState> {
   DateTime? expiresAt;
   Position? lastKnownPosition;
 
+  /// The pin the customer confirmed for the SOS in progress (it may have
+  /// been moved away from where the phone is). Null after [reset].
+  ({double latitude, double longitude})? confirmedPin;
+
   /// What the customer still owes on earlier jobs (never blocks the SOS).
   double outstandingBalance = 0;
 
@@ -230,6 +247,7 @@ class SosCubit extends Cubit<SosState> {
     expiresAt = null;
     outstandingBalance = 0;
     highDemand = false;
+    confirmedPin = null;
     _clientRequestId = null;
     _awaitingCreateAck = false;
     emit(SosInitial());
@@ -467,7 +485,10 @@ class SosCubit extends Cubit<SosState> {
           : null;
       final code = map?['code']?.toString();
       if (isClosed) return;
-      emit(SosError(bookingErrorMessage(code, map?['message']?.toString())));
+      emit(SosError(
+        bookingErrorMessage(code, map?['message']?.toString()),
+        code: code,
+      ));
     };
 
     socketService.onJobCancelled = (data) {
@@ -566,6 +587,7 @@ class SosCubit extends Cubit<SosState> {
       } catch (_) {}
     }
     hint ??= lastKnownPosition;
+    final problem = fix == null ? await locationProblem() : null;
     if (isClosed) return;
     emit(SosConfirmLocation(
       latitude: hint?.latitude ?? 25.2854,
@@ -573,7 +595,22 @@ class SosCubit extends Cubit<SosState> {
       accuracyM: hint?.accuracy,
       fixTime: hint?.timestamp,
       reliable: false,
+      locationProblem: problem,
     ));
+  }
+
+  /// 'gps' when location is switched off on the phone, 'permission' when the
+  /// app is not allowed to use it, null when neither (or it cannot be told).
+  static Future<String?> locationProblem() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return 'gps';
+      final permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        return 'permission';
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// The customer closed the confirm-location sheet without sending.
@@ -594,6 +631,7 @@ class SosCubit extends Cubit<SosState> {
     required bool pinMoved,
   }) async {
     emit(SosLoading());
+    confirmedPin = (latitude: latitude, longitude: longitude);
     _clientRequestId ??= _newClientRequestId();
 
     if (!await _ensureSocket()) {
@@ -636,6 +674,8 @@ class SosCubit extends Cubit<SosState> {
     if (ack != null && ack['ok'] == true && ack['sos_id'] != null) {
       _applyCreated(ack);
       emit(SosCreated(sosId!, expiresAt: expiresAt));
+      // Now the customer knows why we want to notify them.
+      NotificationPermission.askWhenItMatters();
       return;
     }
 
@@ -648,16 +688,18 @@ class SosCubit extends Cubit<SosState> {
       emit(SosError(
         ack == null
             ? 'dispatch.sos_no_confirmation'.tr()
-            : bookingErrorMessage(code, ack['message']?.toString()),
+            : sosCreateErrorMessage(code),
+        code: code,
       ));
       return;
     }
 
     if (code == 'SOS_THROTTLED') {
-      emit(SosError('dispatch.sos_throttled'.tr()));
+      emit(SosError('dispatch.sos_throttled'.tr(), code: code));
       return;
     }
-    emit(SosError(bookingErrorMessage(code, ack['message']?.toString())));
+    // A refused or failed SOS: say that, never "couldn't cancel".
+    emit(SosError(sosCreateErrorMessage(code), code: code));
   }
 
   /// Route to whatever SOS the server holds for this customer. True when one
@@ -744,7 +786,56 @@ class SosCubit extends Cubit<SosState> {
       }
     }
 
-    return socketService.cancelSOS(sosId, reason: reason);
+    final id = sosId;
+    final why = reason?.trim() ?? '';
+    if (id == null || id.isEmpty || why.isEmpty) return false;
+
+    if (socketService.isConnected) {
+      final answer = await socketService.cancelSOS(id, reason: why);
+      // Yes or no, the server also sends `sosCancelled` or `error`, which the
+      // SOS screens already act on.
+      if (answer != null) return true;
+    }
+    // No socket, or no answer on it: ask over plain HTTP, so a customer on a
+    // bad connection can still cancel.
+    return _cancelSosOverHttp(id, why);
+  }
+
+  /// True when the server answered (cancelled, or refused with a reason the
+  /// customer has now been shown). False when it could not be reached, or it
+  /// is an older server without this route: the caller says so.
+  Future<bool> _cancelSosOverHttp(String id, String reason) async {
+    try {
+      final response = await DioHelper.postData(
+        url: EndPoints.cancelSos(id),
+        data: {'reason': reason},
+        auth: true,
+      ).timeout(const Duration(seconds: 15));
+      final data = response.data is Map
+          ? Map<String, dynamic>.from(response.data as Map)
+          : <String, dynamic>{};
+      final code = data['code']?.toString();
+      // "Not cancellable" because it is already cancelled: the socket attempt
+      // got through after all and only its answer was lost.
+      final alreadyCancelled =
+          code == 'SOS_NOT_CANCELLABLE' && data['status']?.toString() == 'cancelled';
+      if (response.statusCode == 200 || alreadyCancelled) {
+        if (!isClosed && state is! SosCancelled) emit(SosCancelled(sosId: id));
+        return true;
+      }
+      if (code != null && code.isNotEmpty) {
+        if (!isClosed) {
+          emit(SosError(
+            errorMessageForCode(code, fallbackKey: 'home.cancel_refused'),
+            code: code,
+          ));
+        }
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
 }

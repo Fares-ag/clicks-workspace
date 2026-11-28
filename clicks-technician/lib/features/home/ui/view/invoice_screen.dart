@@ -166,7 +166,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           ),
         ),
         SizedBox(height: 4.h),
-        Text('Clicks Technician', style: TextStyles.font12RegularGrey),
+        Text('Sanad Technician', style: TextStyles.font12RegularGrey),
         Divider(height: 24.h, color: ColorsManager.border),
         _InvoiceRow(
           label: 'Job Id',

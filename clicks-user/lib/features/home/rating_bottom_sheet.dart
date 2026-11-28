@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
@@ -62,14 +64,9 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
       }
       if (response.statusCode != 200) {
         setState(() => _submitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              response.data is Map && response.data['error'] != null
-                  ? response.data['error'].toString()
-                  : 'rating.failed_submit'.tr(),
-            ),
-          ),
+        // Above this sheet, and translated (never the server's English).
+        AppSnackBars.errorSnackBar(
+          errorMessageForResponse(response, fallbackKey: 'rating.failed_submit'),
         );
         return;
       }
@@ -82,8 +79,8 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${'rating.failed_submit'.tr()}: $e')),
+      AppSnackBars.errorSnackBar(
+        messageForThrown(e, fallbackKey: 'rating.failed_submit'),
       );
     }
   }
@@ -126,7 +123,7 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
 
               // Close button
               Align(
-                alignment: Alignment.topRight,
+                alignment: AlignmentDirectional.topEnd,
                 child: GestureDetector(
                   onTap: widget.onSkipped,
                   child: const Padding(
@@ -188,7 +185,7 @@ class _RatingBottomSheetState extends State<RatingBottomSheet> {
 
               // "Tell us a little more"
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   'rating.tell_us_more'.tr(),
                   style: const TextStyle(

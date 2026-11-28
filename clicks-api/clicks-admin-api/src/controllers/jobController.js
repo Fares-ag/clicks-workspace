@@ -11,7 +11,8 @@ const {
   importHistoricalJobs,
 } = require("../../../clicks-shared/utils/historicalJobImport");
 const {
-  resolveJobLocationToGeoPointRequired,
+  resolveJobLocationDetailed,
+  resolveJobLocationDetailedRequired,
 } = require("../../../clicks-shared/utils/resolveJobLocation");
 const { formatGeoPointAsLocationString } = require("../../../clicks-shared/utils/parseJobLocation");
 const { createJobRecord } = require("../../../clicks-shared/services/createJobRecord");
@@ -60,6 +61,7 @@ const {
 const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { reassignJob: reassignJobRecord } = require("../../../clicks-shared/services/jobReassign");
 const { pick, str } = require("../../../clicks-shared/utils/coerce");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   computeJobChanges,
   omitChangeKeys,
@@ -79,6 +81,8 @@ const ADMIN_EDITABLE_JOB_FIELDS = [
   "clientEmail",
   "issue",
   "location",
+  "location_label",
+  "customer_note",
   "dateTime",
   "jobType",
   "assignedTechnician",
@@ -234,13 +238,21 @@ async function getJobListStats(req, res) {
         },
         earnings: {
           today: revenueToday,
-          currency: "QAR",
+          currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
         },
       };
     });
 
+    // Revenue is for admins: the website hides the card from dispatchers,
+    // and the number no longer reaches their browser either.
+    const { FULL_ACCESS } = require("../middleware/rbac");
+    if (!FULL_ACCESS.has(req.user?.role) && payload && payload.earnings) {
+      const { earnings, ...rest } = payload;
+      return res.json(rest);
+    }
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job stats", error: err.message });
   }
 }
@@ -279,7 +291,7 @@ async function getJobs(req, res) {
       const findStarted = Date.now();
       const listQuery = Job.find(query)
         .select(
-          "job_reference clientName clientMobileNumber job_status hold_reason dateTime location source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
+          "job_reference clientName clientMobileNumber job_status inspection_fee hold_reason dateTime location location_label customer_note source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
         )
         .sort(listSort || (hasFilter ? { createdAt: -1 } : { _id: -1 }))
         .skip(skip)
@@ -289,7 +301,7 @@ async function getJobs(req, res) {
       const countPromise = hasFilter
         ? cachedCount(Job, query, { ttlMs: 15000, key: countKey })
         : page === 1
-          ? Job.estimatedDocumentCount()
+          ? cachedCount(Job, query, { ttlMs: 15000, key: "admin_jobs_unfiltered" })
           : cachedCount(Job, query, { ttlMs: 15000, key: "admin_jobs_unfiltered" });
 
       const [jobs, total, techRoster, sourceRoster] = await Promise.all([
@@ -343,6 +355,7 @@ async function getJobs(req, res) {
     );
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch jobs", error: err.message });
   }
 }
@@ -361,6 +374,7 @@ async function createJob(req, res) {
         : undefined,
       // SOS jobs: the dispatcher must hold the SOS claim (atomic link).
       adminId: req.user?.id || req.user?._id,
+      country: req.country,
     });
 
     await recordAudit({
@@ -385,6 +399,7 @@ async function createJob(req, res) {
   } catch (err) {
     console.error("Error creating job:", err);
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to create job",
       error: err.message,
@@ -404,7 +419,7 @@ async function getJobById(req, res) {
         select: "firstName lastName phone profilePicture currentStatus assignedVehicle currentLocation lastLocationAt",
         populate: {
           path: "assignedVehicle",
-          select: "plateNumber make model",
+          select: "plateNumber make model year",
           populate: [
             { path: "make", select: "makeName" },
             { path: "model", select: "modelName" },
@@ -485,8 +500,26 @@ async function getJobById(req, res) {
 
     res.json({ job: jobObj, repairs, financials, archived });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job", error: err.message });
   }
+}
+
+/**
+ * What the technician's app shows of a job that an office edit changed:
+ * price, place (address and pin), status, issue and time.
+ */
+function technicianFacingChanges(before, after) {
+  const time = (v) => (v ? new Date(v).getTime() : null);
+  const pin = (job) => JSON.stringify(Array.from(job?.locationCoordinates?.coordinates || []));
+  const changed = [];
+  if (String(before.price ?? "") !== String(after.price ?? "")) changed.push("price");
+  if (String(before.location || "") !== String(after.location || "")) changed.push("location");
+  if (pin(before) !== pin(after)) changed.push("pin");
+  if (before.job_status !== after.job_status) changed.push("job_status");
+  if (String(before.issue || "") !== String(after.issue || "")) changed.push("issue");
+  if (time(before.dateTime) !== time(after.dateTime)) changed.push("dateTime");
+  return changed;
 }
 
 // PUT /api/jobs/:id
@@ -570,6 +603,17 @@ async function updateJob(req, res) {
       currentJob.job_status === "pending";
     
     if (isNewTechnicianAssignment) {
+      // An SOS job held for its inspection fee is given out by the fee flow
+      // (paid → assigned, or "Confirm without payment"). Picking a technician
+      // here used to skip the fee: the customer kept being asked to pay and
+      // the fee never expired (dispatcher QA, 28 Nov).
+      if (currentJob.inspection_fee?.status === "due") {
+        return res.status(409).json({
+          message:
+            "This SOS is waiting for the inspection fee. Wait for the customer to pay, or use \"Confirm without payment\".",
+          code: "INSPECTION_FEE_DUE",
+        });
+      }
       update.job_status = "assigned";
       update.assigned_at = new Date();
     }
@@ -590,6 +634,79 @@ async function updateJob(req, res) {
       });
     }
 
+    // What an office edit may not do (dispatcher QA, 28 Nov). The website
+    // never sends these; they were reachable by calling the API directly.
+    const { FULL_ACCESS } = require("../middleware/rbac");
+    const isFullAdmin = FULL_ACCESS.has(req.user?.role);
+    const has = (key) => Object.prototype.hasOwnProperty.call(req.body, key);
+    const PAID_STATES = ["paid", "partially_refunded", "refunded"];
+    if (has("job_status") && job_status !== currentJob.job_status) {
+      // Steps have their own buttons (assign, hold, resume, cancel, complete)
+      // that tell the technician and the customer; a bare status write skips
+      // all of that. Admins keep it for repairs, never out of a finished job.
+      if (!isFullAdmin) {
+        return res.status(403).json({
+          message: "Change the job's status with its own buttons (assign, hold, resume, cancel, complete)",
+          code: "STATUS_EDIT_FORBIDDEN",
+        });
+      }
+      if (["completed", "cancelled"].includes(currentJob.job_status)) {
+        return res.status(409).json({
+          message: `A ${currentJob.job_status} job cannot be reopened`,
+          code: "JOB_FINISHED",
+        });
+      }
+      const needsTech = ["assigned", "accepted", "en_route", "arrived", "in_progress"];
+      const techAfter = has("assignedTechnician") ? req.body.assignedTechnician : currentJob.assignedTechnician;
+      if (needsTech.includes(job_status) && !techAfter) {
+        return res.status(400).json({
+          message: "Assign a technician first",
+          code: "NO_TECHNICIAN",
+        });
+      }
+    }
+    if (has("price") && String(req.body.price ?? "") !== String(currentJob.price ?? "")) {
+      const nextPrice = req.body.price === null || req.body.price === "" ? null : Number(req.body.price);
+      if (nextPrice !== null && (!Number.isFinite(nextPrice) || nextPrice < 0)) {
+        return res.status(400).json({ message: "Price must be a number of 0 or more", code: "PRICE_INVALID" });
+      }
+      // A paid job's price is what the customer paid and what the receipt
+      // says; moving it rewrote revenue behind finance's back.
+      if (PAID_STATES.includes(currentJob.payment_status)) {
+        return res.status(409).json({
+          message: "This job is paid, so its price can no longer change",
+          code: "PRICE_LOCKED_PAID",
+        });
+      }
+      if (currentJob.price_locked) {
+        return res.status(409).json({
+          message: "A card payment is in progress for this job; its price is locked",
+          code: "PRICE_LOCKED",
+        });
+      }
+      if (currentJob.job_status === "completed" && !isFullAdmin) {
+        return res.status(403).json({
+          message: "Only an admin can change the price of a completed job",
+          code: "PRICE_EDIT_FORBIDDEN",
+        });
+      }
+    }
+    if (has("payment_method") && String(req.body.payment_method ?? "") !== String(currentJob.payment_method ?? "")) {
+      // How the customer paid decides what the technician owes in cash.
+      if (!isFullAdmin) {
+        return res.status(403).json({
+          message: "Only an admin can change how a job was paid",
+          code: "PAYMENT_EDIT_FORBIDDEN",
+        });
+      }
+      if (PAID_STATES.includes(currentJob.payment_status)) {
+        return res.status(409).json({
+          message: "This job is paid; change the payment through finance",
+          code: "PAYMENT_LOCKED",
+        });
+      }
+    }
+
     // Cancellation is rejected above (POST /api/jobs/:id/cancel owns it);
     // kept as a constant so the audit split below stays unchanged.
     const isBeingCancelled = false;
@@ -607,21 +724,48 @@ async function updateJob(req, res) {
       "issue",
       "location",
     ];
+    // Only a real change voids the customer's signature: a form that sends a
+    // field back as it was (Edit Job sends every field) must not.
+    const sameValue = (f) => {
+      const next = req.body[f];
+      const prev = currentJob[f];
+      if (f === "vehicleYear") return Number(next || 0) === Number(prev || 0);
+      return String(next ?? "").trim() === String(prev ?? "").trim();
+    };
     const touchesSigned =
       currentJob.customerSignatureUrl &&
-      signedFields.some((f) => Object.prototype.hasOwnProperty.call(req.body, f));
+      signedFields.some((f) => Object.prototype.hasOwnProperty.call(req.body, f) && !sameValue(f));
     if (touchesSigned) {
       update.customerSignatureUrl = "";
       update.customerSignedAt = null;
       update.customerSignatureInvalidatedAt = new Date();
     }
 
-    if (Object.prototype.hasOwnProperty.call(req.body, "location")) {
+    // A form that sends the place back unchanged (Edit Job sends every field)
+    // must not re-read it or wipe the words beside the pin.
+    if (
+      Object.prototype.hasOwnProperty.call(req.body, "location") &&
+      String(req.body.location ?? "").trim() === String(currentJob.location ?? "").trim()
+    ) {
+      delete update.location;
+    }
+    if (Object.prototype.hasOwnProperty.call(update, "location")) {
       const locationStr = String(req.body.location).trim();
-      const geo = await resolveJobLocationToGeoPointRequired(locationStr);
+      const resolved = await resolveJobLocationDetailedRequired(locationStr);
       update.location =
-        formatGeoPointAsLocationString(geo) || locationStr;
-      update.locationCoordinates = geo;
+        formatGeoPointAsLocationString(resolved.geo) || locationStr;
+      update.locationCoordinates = resolved.geo;
+      // The words beside the pin follow the new place: an old label (an
+      // SOS's typed note, the previous address) would now point elsewhere.
+      if (!Object.prototype.hasOwnProperty.call(req.body, "location_label")) {
+        update.location_label = resolved.label || "";
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(update, "location_label")) {
+      update.location_label = String(update.location_label ?? "").trim().slice(0, 500);
+    }
+    if (Object.prototype.hasOwnProperty.call(update, "customer_note")) {
+      update.customer_note = String(update.customer_note ?? "").trim().slice(0, 500);
     }
 
     if (
@@ -678,9 +822,50 @@ async function updateJob(req, res) {
         .populate('assignedTechnician', 'firstName lastName phone profilePicture')
         .populate('source', 'mainSourceName');
     } else {
-      job = await Job.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true })
+      // A first assignment only lands on a job that is still waiting: two
+      // dispatchers picking different technicians at the same moment must not
+      // both ring a technician.
+      const filter = isNewTechnicianAssignment
+        ? { _id: req.params.id, job_status: "pending", assignedTechnician: null }
+        : { _id: req.params.id };
+      job = await Job.findOneAndUpdate(filter, update, { new: true, runValidators: true })
         .populate('assignedTechnician', 'firstName lastName phone profilePicture')
         .populate('source', 'mainSourceName');
+      if (!job && isNewTechnicianAssignment) {
+        return res.status(409).json({
+          message: "Another dispatcher assigned this job a moment ago. Refresh to see who.",
+          code: "JOB_ALREADY_ASSIGNED",
+        });
+      }
+    }
+
+    // A later first assignment of an SOS job: the SOS record names the
+    // technician too (it stayed empty when the job was made without one).
+    if (isNewTechnicianAssignment && job?.sos_request_id && job.assignedTechnician) {
+      try {
+        await SOSRequest.updateOne(
+          { _id: job.sos_request_id },
+          { $set: { assigned_technician: job.assignedTechnician._id || job.assignedTechnician } }
+        );
+      } catch (sosErr) {
+        console.error("[updateJob] SOS technician sync failed:", sosErr.message);
+      }
+    }
+
+    // Confirmed without the card payment before a technician was chosen:
+    // the fee goes on the bill now that there is one (it was never added).
+    if (
+      isNewTechnicianAssignment &&
+      job?.assignedTechnician &&
+      job.inspection_fee?.collect_on_site &&
+      !job.inspection_fee?.on_site_line_at
+    ) {
+      try {
+        const { addOnSiteLine } = require("../../../clicks-shared/services/inspectionFee");
+        await addOnSiteLine(job, job.assignedTechnician._id || job.assignedTechnician);
+      } catch (feeErr) {
+        console.error("[updateJob] inspection fee line failed:", feeErr.message);
+      }
     }
 
     const becameCompleted =
@@ -697,6 +882,11 @@ async function updateJob(req, res) {
     // Notify technician if newly assigned
     if (isNewTechnicianAssignment && assignedTechnician) {
       await postToTechApi("/api/sos/notify-technician", { job_id: job._id.toString() });
+    } else if (job?.assignedTechnician) {
+      // The technician's app shows the job: a change it shows is told at
+      // once, so the app reads the job again. Other edits are not.
+      const changed = technicianFacingChanges(currentJob, job);
+      if (changed.length) await tellTechnicianJobChanged(job, `edited:${changed.join(",")}`);
     }
 
     // Diff like against like: `job` comes back with assignedTechnician populated
@@ -771,6 +961,7 @@ async function updateJob(req, res) {
     if (err.name === "ValidationError" || err.name === "CastError") {
       return res.status(400).json({ message: "Invalid job update", error: err.message });
     }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update job", error: err.message });
   }
 }
@@ -867,6 +1058,7 @@ async function cancelJobByAdmin(req, res) {
   } catch (err) {
     const status = err.status || 500;
     if (status >= 500) console.error("Admin cancel failed:", err);
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to cancel job",
       error: err.message,
@@ -915,12 +1107,98 @@ async function reassignJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to reassign job",
       error: err.message,
     });
   }
 }
+
+// GET /api/jobs/inspection-fee/setting
+/** Whether the SOS inspection fee is on, for the dispatch form. */
+function getInspectionFeeSetting(_req, res) {
+  const { feeSetting } = require("../../../clicks-shared/services/inspectionFee");
+  const setting = feeSetting();
+  res.json({
+    enabled: setting.enabled,
+    amount: setting.amount,
+    pay_minutes: setting.payMinutes,
+  });
+}
+
+// POST /api/jobs/:id/inspection-fee/waive
+/**
+ * Dispatch confirms a job that is waiting for the SOS inspection fee without
+ * the card payment (a real emergency, the customer has no card). A reason is
+ * required. By default the fee goes on the bill and is collected on site.
+ */
+async function waiveInspectionFee(req, res) {
+  try {
+    const { waiveFee } = require("../../../clicks-shared/services/inspectionFee");
+    // Owner's rule (20 Nov): a fee confirmed without the card payment is
+    // collected on site. Forgiving it outright is for admins only; a
+    // dispatcher's "untick" no longer drops QAR 100 (dispatcher QA, 28 Nov).
+    const { FULL_ACCESS } = require("../middleware/rbac");
+    const collectOnSite = FULL_ACCESS.has(req.user?.role)
+      ? req.body?.collect_on_site !== false
+      : true;
+    const result = await waiveFee({
+      jobId: req.params.id,
+      adminId: req.user?.id || req.user?._id,
+      reason: req.body?.reason,
+      collectOnSite,
+    });
+    if (result.assigned) {
+      try {
+        await postToTechApi("/api/sos/notify-technician", { job_id: String(result.job._id) });
+      } catch (e) {
+        console.error("Failed to notify technician:", e.message);
+      }
+    }
+    await recordAudit({
+      req,
+      action: "job.inspection_fee.waive",
+      entityType: "job",
+      entityId: result.job._id,
+      changes: {
+        reason: serializeAuditValue(String(req.body?.reason || "").trim()),
+        collect_on_site: serializeAuditValue(collectOnSite),
+        assigned: serializeAuditValue(result.assigned),
+      },
+    });
+    const job = await Job.findById(result.job._id)
+      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("source", "mainSourceName");
+    res.json({
+      message: result.assigned
+        ? "Job confirmed and technician assigned"
+        : "Job confirmed. Assign a technician.",
+      job,
+      assigned: result.assigned,
+      reason: result.reason,
+    });
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
+    res.status(status).json({
+      message: err.message || "Failed to confirm the job",
+      error: err.message,
+      ...(err.code ? { code: err.code } : {}),
+    });
+  }
+}
+
+/** A deleted job in one of these kept its technician busy (or held for them). */
+const DELETE_FREES_TECHNICIAN_STATUSES = [
+  "accepted",
+  "en_route",
+  "arrived",
+  "in_progress",
+  "on_hold",
+];
+/** ...and these are open on the technician's phone (assigned: still ringing). */
+const DELETE_CANCELS_ON_PHONE_STATUSES = ["assigned", ...DELETE_FREES_TECHNICIAN_STATUSES];
 
 // DELETE /api/jobs/:id
 /**
@@ -971,6 +1249,33 @@ async function deleteJob(req, res) {
       await session.endSession();
     }
 
+    // The technician's phone may still hold this job. One that kept them
+    // busy frees them by the rule a cancel uses (cancelJob:
+    // resolveTechnicianStatusAfterJob + setTechnicianStatus, here through
+    // applyAdminTechnicianPresence), and every open one is cancelled on the
+    // phone with the event a cancel sends (jobCancelled, through the same
+    // tech-API route the office cancel uses). Any other is just read again.
+    const technicianId = job.assignedTechnician ? String(job.assignedTechnician) : null;
+    if (technicianId) {
+      if (DELETE_CANCELS_ON_PHONE_STATUSES.includes(job.job_status)) {
+        const technicianStatus = DELETE_FREES_TECHNICIAN_STATUSES.includes(job.job_status)
+          ? await applyAdminTechnicianPresence(technicianId, job._id)
+          : null;
+        await postToTechApi("/api/sos/notify-job-cancelled", {
+          job_id: String(job._id),
+          technician_id: technicianId,
+          technician_status: technicianStatus,
+          payload: {
+            reason: "Job removed by the office",
+            cancelled_by: "admin",
+            cancelled_at: archived.deleted_at,
+            deleted: true,
+          },
+        });
+      }
+      await tellTechnicianJobChanged(job, "deleted");
+    }
+
     await recordAudit({
       req,
       action: "job.delete",
@@ -987,6 +1292,7 @@ async function deleteJob(req, res) {
 
     res.json({ message: "Job deleted", archived: true });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete job", error: err.message });
   }
 }
@@ -1000,6 +1306,7 @@ async function getJobRepairs(req, res) {
       .sort({ created_at: 1 });
     res.json({ repairs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to get repairs", error: err.message });
   }
 }
@@ -1057,6 +1364,7 @@ async function importJobs(req, res) {
       Source,
       Technician,
       rows,
+      country: req.country,
     });
 
     res.json({
@@ -1069,6 +1377,7 @@ async function importJobs(req, res) {
     });
   } catch (err) {
     console.error("Job import failed:", err);
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to import jobs", error: err.message });
   }
 }
@@ -1101,6 +1410,7 @@ async function holdJob(req, res) {
     if (job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "jobOnHold", holdCustomerPayload(job));
     }
+    await tellTechnicianJobChanged(job, "held");
 
     await recordAudit({
       req,
@@ -1124,11 +1434,34 @@ async function holdJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to put job on hold",
       error: err.message,
     });
   }
+}
+
+/**
+ * Tells the technician's app that the office changed their job, so it reads
+ * the job again at once (a hold approved or refused, a job taken off hold).
+ * Through the outbox like every call to the technician API: never fails the
+ * office's own action. The promise it returns never rejects, and every caller
+ * awaits it: the notice is sent before the office gets its answer, as the
+ * cancel's is, and never at the same time as the customer's own notice.
+ */
+function tellTechnicianJobChanged(job, reason) {
+  const technician = job?.assignedTechnician?._id || job?.assignedTechnician;
+  if (!technician) return Promise.resolve();
+  return Promise.resolve()
+    .then(() =>
+      postToTechApi("/api/sos/notify-job-updated", {
+        job_id: String(job._id),
+        technician_id: String(technician),
+        reason,
+      })
+    )
+    .catch(() => {});
 }
 
 // POST /api/jobs/:id/resume
@@ -1142,6 +1475,7 @@ async function resumeJob(req, res) {
 
     const restoredBusy = TECH_BUSY_JOB_STATUSES.includes(job.job_status);
     await applyAdminTechnicianPresence(job.assignedTechnician, job._id, restoredBusy);
+    await tellTechnicianJobChanged(job, "resumed");
 
     if (job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "jobResumed", resumeCustomerPayload(job));
@@ -1167,6 +1501,7 @@ async function resumeJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to resume job",
       error: err.message,
@@ -1186,6 +1521,7 @@ async function approveHoldRequestJob(req, res) {
     });
 
     await applyAdminTechnicianPresence(job.assignedTechnician, job._id);
+    await tellTechnicianJobChanged(job, "hold_approved");
 
     if (job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "jobOnHold", holdCustomerPayload(job));
@@ -1212,6 +1548,7 @@ async function approveHoldRequestJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to approve hold request",
       error: err.message,
@@ -1229,6 +1566,7 @@ async function rejectHoldRequestJob(req, res) {
       adminId: req.user?.id,
       note: req.body?.note,
     });
+    await tellTechnicianJobChanged(job, "hold_rejected");
 
     await recordAudit({
       req,
@@ -1250,6 +1588,7 @@ async function rejectHoldRequestJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to reject hold request",
       error: err.message,
@@ -1258,6 +1597,42 @@ async function rejectHoldRequestJob(req, res) {
 }
 
 // POST /api/jobs/:id/complete — dispatch override (no payment/signature gate)
+/**
+ * POST /api/jobs/resolve-location { location }
+ * Where a typed place will put the technician's pin, before the job is saved:
+ * the coordinates, how they were found (typed coordinates, a map link, or
+ * Google's reading of an address), whether Google only knows the area, and
+ * the words the technician will read. Nothing is saved.
+ */
+async function resolveLocationPreview(req, res) {
+  try {
+    const raw = String(req.body?.location ?? "").trim().slice(0, 2000);
+    if (!raw) return res.status(400).json({ message: "Location is required" });
+    const resolved = await resolveJobLocationDetailed(raw);
+    if (!resolved) {
+      return res.status(422).json({
+        message:
+          "Could not find this place. Paste a Google Maps / Waze link, coordinates (e.g. 25.27, 51.51), or a fuller address.",
+        code: "LOCATION_UNRESOLVABLE",
+      });
+    }
+    const [lng, lat] = resolved.geo.coordinates;
+    res.json({
+      latitude: lat,
+      longitude: lng,
+      location: formatGeoPointAsLocationString(resolved.geo),
+      source: resolved.source,
+      approximate: resolved.approximate,
+      formatted_address: resolved.formatted_address || "",
+      label: resolved.label || "",
+      maps_url: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+    });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Could not check the location" });
+  }
+}
+
 async function completeJob(req, res) {
   try {
     const job = await Job.findById(req.params.id);
@@ -1274,6 +1649,23 @@ async function completeJob(req, res) {
         message: `Cannot complete job with status: ${job.job_status}`,
       });
     }
+    // Nobody can have done a job that never had a technician.
+    if (!job.assignedTechnician) {
+      return res.status(400).json({
+        message: "Assign a technician before completing this job",
+        code: "NO_TECHNICIAN",
+      });
+    }
+    // Without a price the completion used to record the job as paid and
+    // "waived" at QAR 0. A free job is completed with the price set to 0 on
+    // purpose; a plan-covered visit carries its own cover.
+    const coveredByPlan = job.membership?.cover === "included" || job.membership?.included === true;
+    if ((job.price == null || job.price === "") && !coveredByPlan) {
+      return res.status(400).json({
+        message: "Set the job price before completing it (enter 0 for a free job)",
+        code: "PRICE_MISSING",
+      });
+    }
 
     clearPendingHoldRequest(job, { adminId: req.user?.id });
 
@@ -1287,6 +1679,13 @@ async function completeJob(req, res) {
         : "";
 
     const set = {};
+    // Closed in the office before anyone collected: the customer still owes
+    // the bill. Recorded as "pay later" so finance sees it as owed, and no
+    // cash lands on the technician's balance (technicianCredit only counts
+    // cash on a paid job). A zero bill is settled by completeJob itself.
+    if (job.payment_status === "unpaid" && !job.payment_method) {
+      set.payment_method = "pay_later";
+    }
     if (job.hold_request?.status) set.hold_request = job.hold_request;
     if (notes) set.completion_notes = notes;
     if (jobReference) set.job_reference = jobReference;
@@ -1321,6 +1720,7 @@ async function completeJob(req, res) {
     }
 
     await applyAdminTechnicianPresence(completed.job.assignedTechnician, completed.job._id);
+    await tellTechnicianJobChanged(completed.job, "completed");
 
     await recordAudit({
       req,
@@ -1346,6 +1746,7 @@ async function completeJob(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to complete job",
       error: err.message,
@@ -1384,6 +1785,7 @@ async function sendAdminJobToGarage(req, res) {
     if (job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "jobAtGarage", garageCustomerPayload(job, "at_garage"));
     }
+    await tellTechnicianJobChanged(job, "sent_to_garage");
 
     const populated = await Job.findById(job._id)
       .populate("assignedTechnician", "firstName lastName phone profilePicture")
@@ -1392,6 +1794,7 @@ async function sendAdminJobToGarage(req, res) {
     res.json({ message: "Job sent to garage", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to send job to garage",
       error: err.message,
@@ -1421,6 +1824,7 @@ async function markAdminGarageReady(req, res) {
     if (job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "jobGarageReady", garageCustomerPayload(job, "returning"));
     }
+    await tellTechnicianJobChanged(job, "garage_ready");
 
     const populated = await Job.findById(job._id)
       .populate("assignedTechnician", "firstName lastName phone profilePicture")
@@ -1429,6 +1833,7 @@ async function markAdminGarageReady(req, res) {
     res.json({ message: "Garage marked ready", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       message: err.message || "Failed to mark garage ready",
       error: err.message,
@@ -1440,10 +1845,13 @@ module.exports = {
   getJobs,
   getJobListStats,
   createJob,
+  resolveLocationPreview,
   getJobById,
   updateJob,
   cancelJobByAdmin,
   reassignJob,
+  waiveInspectionFee,
+  getInspectionFeeSetting,
   deleteJob,
   getJobRepairs,
   importJobs,

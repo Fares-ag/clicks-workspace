@@ -9,10 +9,25 @@
 const CONTACT_US_CATEGORIES = {
   technical_issue: { en: "Technical Issue", ar: "مشكلة تقنية" },
   emergency_requests: { en: "Emergency Service Requests", ar: "طلبات الخدمة الطارئة" },
-  technician_dispute: { en: "Technician Dispute", ar: "خلاف مع الفني" },
-  general_inquiry: { en: "General Inquiry", ar: "استفسار عام" },
+  technician_dispute: { en: "Technician Dispute", ar: "خلاف مع الفني", aliases: ["A problem with a job", "مشكلة في طلب"] },
+  general_inquiry: {
+    en: "General Inquiry",
+    ar: "استفسار عام",
+    aliases: ["General question", "سؤال عام"],
+  },
   billing: { en: "Billing & Payments", ar: "الفواتير والدفع" },
-  other: { en: "Other", ar: "أخرى" },
+  other: {
+    en: "Other",
+    ar: "أخرى",
+    aliases: [
+      "Something else",
+      "موضوع آخر",
+      "Business account",
+      "حساب شركة",
+      "Becoming a partner",
+      "الانضمام كشريك",
+    ],
+  },
 };
 
 const CONTACT_US_CATEGORY_CODES = Object.keys(CONTACT_US_CATEGORIES);
@@ -29,7 +44,12 @@ function categoryCodeFor(raw) {
   if (CONTACT_US_CATEGORIES[value]) return value;
   const needle = normalizeLabel(value);
   for (const [code, labels] of Object.entries(CONTACT_US_CATEGORIES)) {
-    if (normalizeLabel(labels.en) === needle || normalizeLabel(labels.ar) === needle) {
+    const aliases = Array.isArray(labels.aliases) ? labels.aliases : [];
+    if (
+      normalizeLabel(labels.en) === needle ||
+      normalizeLabel(labels.ar) === needle ||
+      aliases.some((alias) => normalizeLabel(alias) === needle)
+    ) {
       return code;
     }
   }

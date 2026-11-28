@@ -1,0 +1,2083 @@
+{
+ "at": "2026-11-27T16:33:37.494Z",
+ "period": {
+  "from": "2026-10-29",
+  "to": "2026-11-27",
+  "days": 30
+ },
+ "month": "2026-11",
+ "passed": 230,
+ "failed": 0,
+ "results": [
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "group jobs = sum of countries",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "group completed = sum of countries",
+   "actual": 664,
+   "expected": 664,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "group cancelled = sum of countries",
+   "actual": 234,
+   "expected": 234,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "group revenue in dollars = sum of countries' dollars",
+   "actual": 91553.57,
+   "expected": 91553.57,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "group cancelled % = cancelled / jobs",
+   "actual": 24,
+   "expected": 24,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "the group's days add up to the group's jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview",
+   "what": "'left out' flag is right",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "revenue: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "cancelled % = cancelled / jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "completed % = completed / jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "days add up to the period's jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "days add up to the period's revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "average job = revenue / completed",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "completed + cancelled is not more than jobs",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, United Arab Emirates",
+   "what": "series has one point per day",
+   "actual": 30,
+   "expected": 30,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "revenue: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "cancelled % = cancelled / jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "completed % = completed / jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "days add up to the period's jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "days add up to the period's revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "average job = revenue / completed",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "completed + cancelled is not more than jobs",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Egypt",
+   "what": "series has one point per day",
+   "actual": 30,
+   "expected": 30,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "revenue: dollars = amount / rate",
+   "actual": 91553.57,
+   "expected": 91553.57,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "cancelled % = cancelled / jobs",
+   "actual": 24,
+   "expected": 24,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "completed % = completed / jobs",
+   "actual": 68.1,
+   "expected": 68.1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "days add up to the period's jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "days add up to the period's revenue",
+   "actual": 333254.99,
+   "expected": 333254.99,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "average job = revenue / completed",
+   "actual": 501.89,
+   "expected": 501.89,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "completed + cancelled is not more than jobs",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Overview, Qatar",
+   "what": "series has one point per day",
+   "actual": 30,
+   "expected": 30,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, United Arab Emirates",
+   "what": "jobs = Overview's jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, United Arab Emirates",
+   "what": "completed = Overview's completed",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, United Arab Emirates",
+   "what": "revenue = Overview's revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, United Arab Emirates",
+   "what": "minutes to arrive = Overview's",
+   "actual": -1,
+   "expected": -1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "funnel 'made' = jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "funnel 'completed' = completed",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "funnel never grows from one step to the next",
+   "actual": true,
+   "expected": true,
+   "note": "0 > 0 > 0 > 0 > 0"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "busy hours add up to jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "services add up to jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": "a job with no service recorded would be missing"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "who cancelled adds up to cancelled",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "cancellations total = cancelled",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "stars add up to rated jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, United Arab Emirates",
+   "what": "days add up to jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Egypt",
+   "what": "jobs = Overview's jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Egypt",
+   "what": "completed = Overview's completed",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Egypt",
+   "what": "revenue = Overview's revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Egypt",
+   "what": "minutes to arrive = Overview's",
+   "actual": -1,
+   "expected": -1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "funnel 'made' = jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "funnel 'completed' = completed",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "funnel never grows from one step to the next",
+   "actual": true,
+   "expected": true,
+   "note": "0 > 0 > 0 > 0 > 0"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "busy hours add up to jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "services add up to jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": "a job with no service recorded would be missing"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "who cancelled adds up to cancelled",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "cancellations total = cancelled",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "stars add up to rated jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Egypt",
+   "what": "days add up to jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Qatar",
+   "what": "jobs = Overview's jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Qatar",
+   "what": "completed = Overview's completed",
+   "actual": 664,
+   "expected": 664,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Qatar",
+   "what": "revenue = Overview's revenue",
+   "actual": 333254.99,
+   "expected": 333254.99,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Operations, Qatar",
+   "what": "minutes to arrive = Overview's",
+   "actual": 60.8,
+   "expected": 60.8,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "funnel 'made' = jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "funnel 'completed' = completed",
+   "actual": 664,
+   "expected": 664,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "funnel never grows from one step to the next",
+   "actual": true,
+   "expected": true,
+   "note": "975 > 975 > 714 > 664 > 659"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "busy hours add up to jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "services add up to jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": "a job with no service recorded would be missing"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "who cancelled adds up to cancelled",
+   "actual": 234,
+   "expected": 234,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "cancellations total = cancelled",
+   "actual": 234,
+   "expected": 234,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "stars add up to rated jobs",
+   "actual": 1,
+   "expected": 1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "days add up to jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Operations, Qatar",
+   "what": "share of online time on jobs = on jobs / online",
+   "actual": 97.4,
+   "expected": 97.4,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers",
+   "what": "group customers = sum of countries",
+   "actual": 14,
+   "expected": 14,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers",
+   "what": "group new = sum of countries",
+   "actual": 12,
+   "expected": 12,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers",
+   "what": "group leads = sum of countries",
+   "actual": 2418,
+   "expected": 2418,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, United Arab Emirates",
+   "what": "new per day adds up to new",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, United Arab Emirates",
+   "what": "leads: converted + lost + open = total",
+   "actual": 0,
+   "expected": 0,
+   "note": "a lead in another state would be missing"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, United Arab Emirates",
+   "what": "leads' sources are not more than leads",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, United Arab Emirates",
+   "what": "new customers = Overview's",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, United Arab Emirates",
+   "what": "leads = Marketing's leads",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, United Arab Emirates",
+   "what": "leads that became jobs = Marketing's",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, Egypt",
+   "what": "new per day adds up to new",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, Egypt",
+   "what": "leads: converted + lost + open = total",
+   "actual": 0,
+   "expected": 0,
+   "note": "a lead in another state would be missing"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, Egypt",
+   "what": "leads' sources are not more than leads",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, Egypt",
+   "what": "new customers = Overview's",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, Egypt",
+   "what": "leads = Marketing's leads",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, Egypt",
+   "what": "leads that became jobs = Marketing's",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, Qatar",
+   "what": "new per day adds up to new",
+   "actual": 12,
+   "expected": 12,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, Qatar",
+   "what": "leads: converted + lost + open = total",
+   "actual": 2418,
+   "expected": 2418,
+   "note": "a lead in another state would be missing"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Customers, Qatar",
+   "what": "leads' sources are not more than leads",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, Qatar",
+   "what": "new customers = Overview's",
+   "actual": 12,
+   "expected": 12,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, Qatar",
+   "what": "leads = Marketing's leads",
+   "actual": 2418,
+   "expected": 2418,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Customers, Qatar",
+   "what": "leads that became jobs = Marketing's",
+   "actual": 974,
+   "expected": 974,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "group jobs = sum of countries",
+   "actual": 595,
+   "expected": 595,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "group revenue in dollars = sum",
+   "actual": 82815.93,
+   "expected": 82815.93,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "group gross profit in dollars = sum",
+   "actual": 55589.74,
+   "expected": 55589.74,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "group profit in dollars = sum",
+   "actual": 55589.74,
+   "expected": 55589.74,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "group unpaid in dollars = sum",
+   "actual": 21935.99,
+   "expected": 21935.99,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "group margin = gross profit / revenue",
+   "actual": 67.1,
+   "expected": 67.1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "shares of revenue add up to 100",
+   "actual": 100,
+   "expected": 100,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "the dollar total is marked incomplete exactly when a country with money has no rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials",
+   "what": "every country with money and no rate is named as left out",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "revenue: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "cost: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "gross_profit: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "running_costs: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "profit: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "refunded: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "gross profit = revenue - job costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "running costs = field costs + head-office costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "profit = gross profit - running costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "margin = gross profit / revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "revenue per job = revenue / jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "unpaid: the three ages add up to the total",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "unpaid: the three amounts add up",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "how customers paid adds up to 100%",
+   "actual": 100,
+   "expected": 100,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "audited + not audited = jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "against last month = change in revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, United Arab Emirates",
+   "what": "revenue = the trend chart's last bar",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, United Arab Emirates",
+   "what": "jobs = the trend chart's last bar",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, United Arab Emirates",
+   "what": "cash with technicians = the cash-to-chase list's total",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, United Arab Emirates",
+   "what": "technicians holding cash = the list's count",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, United Arab Emirates",
+   "what": "technicians overdue = the list's overdue rows",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, United Arab Emirates",
+   "what": "the cash list's rows add up to its total",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "revenue: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "cost: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "gross_profit: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "running_costs: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "profit: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "refunded: no dollar figure without a rate",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "gross profit = revenue - job costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "running costs = field costs + head-office costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "profit = gross profit - running costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "margin = gross profit / revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "revenue per job = revenue / jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "unpaid: the three ages add up to the total",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "unpaid: the three amounts add up",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "how customers paid adds up to 100%",
+   "actual": 100,
+   "expected": 100,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "audited + not audited = jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "against last month = change in revenue",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Egypt",
+   "what": "revenue = the trend chart's last bar",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Egypt",
+   "what": "jobs = the trend chart's last bar",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Egypt",
+   "what": "cash with technicians = the cash-to-chase list's total",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Egypt",
+   "what": "technicians holding cash = the list's count",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Egypt",
+   "what": "technicians overdue = the list's overdue rows",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Egypt",
+   "what": "the cash list's rows add up to its total",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "revenue: dollars = amount / rate",
+   "actual": 82815.93,
+   "expected": 82815.93,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "cost: dollars = amount / rate",
+   "actual": 27226.19,
+   "expected": 27226.19,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "gross_profit: dollars = amount / rate",
+   "actual": 55589.74,
+   "expected": 55589.74,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "running_costs: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "profit: dollars = amount / rate",
+   "actual": 55589.74,
+   "expected": 55589.74,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "refunded: dollars = amount / rate",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "gross profit = revenue - job costs",
+   "actual": 202346.65,
+   "expected": 202346.65,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "running costs = field costs + head-office costs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "profit = gross profit - running costs",
+   "actual": 202346.65,
+   "expected": 202346.65,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "margin = gross profit / revenue",
+   "actual": 67.1,
+   "expected": 67.1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "revenue per job = revenue / jobs",
+   "actual": 506.64,
+   "expected": 506.64,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "unpaid: the three ages add up to the total",
+   "actual": 218,
+   "expected": 218,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "unpaid: the three amounts add up",
+   "actual": 79847,
+   "expected": 79847,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "how customers paid adds up to 100%",
+   "actual": 100,
+   "expected": 100,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "audited + not audited = jobs",
+   "actual": 595,
+   "expected": 595,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "against last month = change in revenue",
+   "actual": 57.5,
+   "expected": 57.5,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Qatar",
+   "what": "revenue = the trend chart's last bar",
+   "actual": 301449.99,
+   "expected": 301449.99,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Qatar",
+   "what": "jobs = the trend chart's last bar",
+   "actual": 595,
+   "expected": 595,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Qatar",
+   "what": "cash with technicians = the cash-to-chase list's total",
+   "actual": 226513,
+   "expected": 226513,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Qatar",
+   "what": "technicians holding cash = the list's count",
+   "actual": 10,
+   "expected": 10,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Financials, Qatar",
+   "what": "technicians overdue = the list's overdue rows",
+   "actual": 10,
+   "expected": 10,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Financials, Qatar",
+   "what": "the cash list's rows add up to its total",
+   "actual": 226513,
+   "expected": 226513,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map",
+   "what": "group online = sum of countries",
+   "actual": 1,
+   "expected": 1,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map",
+   "what": "group on a job = sum",
+   "actual": 7,
+   "expected": 7,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map",
+   "what": "group jobs under way = sum",
+   "actual": 546,
+   "expected": 546,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, United Arab Emirates",
+   "what": "markers drawn are not more than technicians counted",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, United Arab Emirates",
+   "what": "SOS markers = SOS waiting",
+   "actual": 0,
+   "expected": 0,
+   "note": "an SOS with no position would not be drawn"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Live map, United Arab Emirates",
+   "what": "jobs left under way are not more than jobs under way",
+   "actual": true,
+   "expected": true,
+   "note": "0 stale of 0 under way"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, United Arab Emirates",
+   "what": "stale jobs: ages add up",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, United Arab Emirates",
+   "what": "stale jobs: states add up",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Egypt",
+   "what": "markers drawn are not more than technicians counted",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Egypt",
+   "what": "SOS markers = SOS waiting",
+   "actual": 0,
+   "expected": 0,
+   "note": "an SOS with no position would not be drawn"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Live map, Egypt",
+   "what": "jobs left under way are not more than jobs under way",
+   "actual": true,
+   "expected": true,
+   "note": "0 stale of 0 under way"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Egypt",
+   "what": "stale jobs: ages add up",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Egypt",
+   "what": "stale jobs: states add up",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Qatar",
+   "what": "markers drawn are not more than technicians counted",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Qatar",
+   "what": "SOS markers = SOS waiting",
+   "actual": 0,
+   "expected": 0,
+   "note": "an SOS with no position would not be drawn"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Live map, Qatar",
+   "what": "jobs left under way are not more than jobs under way",
+   "actual": true,
+   "expected": true,
+   "note": "536 stale of 546 under way"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Qatar",
+   "what": "stale jobs: ages add up",
+   "actual": 536,
+   "expected": 536,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Live map, Qatar",
+   "what": "stale jobs: states add up",
+   "actual": 536,
+   "expected": 536,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Technician league, United Arab Emirates",
+   "what": "completed by listed technicians is not more than the country's completed",
+   "actual": true,
+   "expected": true,
+   "note": "0 of 0; the rest had no technician recorded"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Technician league, United Arab Emirates",
+   "what": "nobody completed more than they were given",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Shift cover, United Arab Emirates",
+   "what": "the grid's jobs add up to the country's jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Shift cover, United Arab Emirates",
+   "what": "same grid as Busy hours",
+   "actual": "[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]",
+   "expected": "[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]",
+   "note": "compared cell by cell"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Prices, United Arab Emirates",
+   "what": "priced jobs are not more than completed jobs",
+   "actual": true,
+   "expected": true,
+   "note": "0 priced of 0 completed"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Technician league, Egypt",
+   "what": "completed by listed technicians is not more than the country's completed",
+   "actual": true,
+   "expected": true,
+   "note": "0 of 0; the rest had no technician recorded"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Technician league, Egypt",
+   "what": "nobody completed more than they were given",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Shift cover, Egypt",
+   "what": "the grid's jobs add up to the country's jobs",
+   "actual": 0,
+   "expected": 0,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Shift cover, Egypt",
+   "what": "same grid as Busy hours",
+   "actual": "[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]",
+   "expected": "[[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]]",
+   "note": "compared cell by cell"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Prices, Egypt",
+   "what": "priced jobs are not more than completed jobs",
+   "actual": true,
+   "expected": true,
+   "note": "0 priced of 0 completed"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Technician league, Qatar",
+   "what": "completed by listed technicians is not more than the country's completed",
+   "actual": true,
+   "expected": true,
+   "note": "664 of 664; the rest had no technician recorded"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Technician league, Qatar",
+   "what": "nobody completed more than they were given",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Shift cover, Qatar",
+   "what": "the grid's jobs add up to the country's jobs",
+   "actual": 975,
+   "expected": 975,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Shift cover, Qatar",
+   "what": "same grid as Busy hours",
+   "actual": "[[0,0,0,0,0,0,0,5,8,5,9,3,5,5,4,8,11,8,8,8,4,2,2,3],[0,0,0,0,0,0,0,3,9,9,12,8,6,5,2,11,7,7,12,11,9,11,3,7],[0,0,0,0,0,0,0,6,3,5,5,2,7,7,4,5,5,8,19,15,7,8,6,3],[0,0,0,0,0,0,0,6,5,9,15,7,5,9,6,4,6,7,11,10,10,6,12,3],[0,0,0,0,0,0,0,4,8,5,10,5,9,10,14,12,14,10,10,13,12,10,11,8],[0,0,0,0,0,0,0,6,7,9,8,0,11,19,13,18,15,16,12,7,11,18,7,5],[0,0,0,0,0,0,0,6,5,14,10,8,13,9,9,11,9,11,12,16,6,8,2,3]]",
+   "expected": "[[0,0,0,0,0,0,0,5,8,5,9,3,5,5,4,8,11,8,8,8,4,2,2,3],[0,0,0,0,0,0,0,3,9,9,12,8,6,5,2,11,7,7,12,11,9,11,3,7],[0,0,0,0,0,0,0,6,3,5,5,2,7,7,4,5,5,8,19,15,7,8,6,3],[0,0,0,0,0,0,0,6,5,9,15,7,5,9,6,4,6,7,11,10,10,6,12,3],[0,0,0,0,0,0,0,4,8,5,10,5,9,10,14,12,14,10,10,13,12,10,11,8],[0,0,0,0,0,0,0,6,7,9,8,0,11,19,13,18,15,16,12,7,11,18,7,5],[0,0,0,0,0,0,0,6,5,14,10,8,13,9,9,11,9,11,12,16,6,8,2,3]]",
+   "note": "compared cell by cell"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Prices, Qatar",
+   "what": "priced jobs are not more than completed jobs",
+   "actual": true,
+   "expected": true,
+   "note": "635 priced of 664 completed"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Battery Replacement: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Flat Tire: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Mechanical: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Tire Change: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Lock Out: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "No Start: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Jump Start: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Electrical: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Fuel Delivery: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Overheating: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Accident: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Body Work: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Prices, Qatar",
+   "what": "Fuel Bump: average is between lowest and highest",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Technician league",
+   "what": "group completed = sum of rows",
+   "actual": 664,
+   "expected": 664,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Alerts",
+   "what": "the three counts add up to the list",
+   "actual": 4,
+   "expected": 4,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Alerts, Qatar",
+   "what": "unpaid over 30 days = Financials' 'Over 30 days'",
+   "actual": 213,
+   "expected": 213,
+   "note": "213 finished jobs unpaid for over 30 days"
+  },
+  {
+   "ok": true,
+   "kind": "AGREE",
+   "page": "Alerts, Qatar",
+   "what": "technicians not settled = Financials' count",
+   "actual": 10,
+   "expected": 10,
+   "note": "10 technicians hold cash and have not settled for two weeks"
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "People",
+   "what": "'can sign in' = accounts switched on",
+   "actual": 15,
+   "expected": 15,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "People",
+   "what": "accounts in all = rows listed",
+   "actual": 16,
+   "expected": 16,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Activity, sensitive actions",
+   "what": "the four kinds add up to everything",
+   "actual": 82,
+   "expected": 82,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Marketing",
+   "what": "group leads = sum of countries",
+   "actual": 2418,
+   "expected": 2418,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Marketing, United Arab Emirates",
+   "what": "sources are not more than leads",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Marketing, Egypt",
+   "what": "sources are not more than leads",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "SUM",
+   "page": "Marketing, Qatar",
+   "what": "sources are not more than leads",
+   "actual": true,
+   "expected": true,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "ADMIN",
+   "page": "Qatar against its own admin",
+   "what": "jobs under way = the admin's assigned + accepted + on the way + arrived + in progress + on hold",
+   "actual": 546,
+   "expected": 544,
+   "note": "jobs move while the two are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "kind": "ADMIN",
+   "page": "Qatar against its own admin",
+   "what": "jobs made today = the admin's 'created today'",
+   "actual": 37,
+   "expected": 37,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "ADMIN",
+   "page": "Qatar against its own admin",
+   "what": "technicians online (free + on a job) = the admin dashboard's",
+   "actual": 8,
+   "expected": 8,
+   "note": "the dashboard is refreshed every 30 seconds"
+  },
+  {
+   "ok": true,
+   "kind": "ADMIN",
+   "page": "Qatar against its own admin",
+   "what": "technicians on a job = the admin dashboard's",
+   "actual": 7,
+   "expected": 7,
+   "note": ""
+  },
+  {
+   "ok": true,
+   "kind": "ADMIN",
+   "page": "Qatar against its own admin",
+   "what": "SOS waiting = the admin dashboard's pending",
+   "actual": 0,
+   "expected": 0,
+   "note": "head office counts pending and in call"
+  },
+  {
+   "ok": true,
+   "kind": "ADMIN",
+   "page": "Qatar against its own admin",
+   "what": "finished and unpaid jobs are not more than the admin's 'unpaid'",
+   "actual": true,
+   "expected": true,
+   "note": "head office 218 (finished, with a price, not paid); the admin 812 (not paid, in any state)"
+  }
+ ]
+}

@@ -14,9 +14,11 @@ const {
   normalizePhoneE164,
   findCustomerByPhone,
   phoneLookupValues,
-  isOtpAllowedPhone,
+  phoneAllowedByPolicy,
 } = require("../../../clicks-shared/utils/phone");
+const { getPhonePolicy } = require("../../../clicks-shared/services/opsSettings");
 const { reserveOtpSend } = require("../../../clicks-shared/utils/otpSendGuard");
+const { getLaunchFlags, passwordOnlyPhones } = require("../utils/featureFlags");
 const {
   normalizeName,
   validateNames,
@@ -29,8 +31,15 @@ const {
   findActiveServiceRequest,
   upcomingBookingsForCustomer,
 } = require("../../../clicks-shared/utils/customerBookingGuard");
-const { captureException } = require("../../../clicks-shared/middleware/sentry");
+const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
+const {
+  isUnclaimedStaffAccount,
+  publicEmail,
+} = require("../../../clicks-shared/utils/staffAccount");
+const {
+  markOnboardingSignedIn,
+} = require("../../../clicks-shared/services/customerOnboardingClaim");
 const {
   signCustomerToken,
   verifyForRefresh,
@@ -90,15 +99,52 @@ function publicCustomer(customer) {
     phone_number: customer.phone_number,
     first_name: customer.first_name,
     last_name: customer.last_name,
-    email: customer.email,
+    // "" while a staff-made account still has no real email (staffAccount.js).
+    email: publicEmail(customer.email),
   };
 }
 
-async function sendOtpSms(phone, purposeLabel, otp) {
-  await sendSMS(
-    phone,
-    `Your Clicks ${purposeLabel} code is: ${otp}. Valid for 10 minutes.`
-  );
+const ARABIC_CODE_LABEL = {
+  registration: "رمز التسجيل في سند",
+  "password reset": "رمز إعادة تعيين كلمة المرور في سند",
+  "sign-in": "رمز الدخول إلى سند",
+};
+
+/**
+ * The language to write a code's text message in: what the app says it is
+ * showing (Accept-Language, sent by app 1.3.0 and later), else the language
+ * saved on the account, else English. SMS_ARABIC=false keeps every message
+ * in English (if Arabic texts ever arrive unreadable).
+ */
+function otpLanguage(req, customer) {
+  const off = ["0", "false", "no", "off"].includes(String(process.env.SMS_ARABIC || "").toLowerCase());
+  if (off) return "en";
+  const header = String(req?.headers?.["accept-language"] || "").trim().toLowerCase();
+  if (header.startsWith("ar")) return "ar";
+  if (header.startsWith("en")) return "en";
+  return customer?.app_language === "ar" ? "ar" : "en";
+}
+
+function otpMessage(purposeLabel, otp, lang) {
+  // The sender name is already "Sanad RSA"; the text said "Clicks".
+  const english = `Your Sanad ${purposeLabel} code is: ${otp}. Valid for 10 minutes.`;
+  const label = ARABIC_CODE_LABEL[purposeLabel];
+  if (lang !== "ar" || !label) return english;
+  // The code itself stays in 0-9: it is what the customer types and what the
+  // phone's keyboard offers from the message.
+  return `${label}: ${otp}. صالح لمدة ١٠ دقائق.`;
+}
+
+async function sendOtpSms(phone, purposeLabel, otp, lang = "en") {
+  const text = otpMessage(purposeLabel, otp, lang);
+  try {
+    await sendSMS(phone, text);
+  } catch (err) {
+    if (lang !== "ar") throw err;
+    // The provider refused the Arabic text: the customer still needs a code.
+    console.error("Arabic code message refused, sending in English:", err.message);
+    await sendSMS(phone, otpMessage(purposeLabel, otp, "en"));
+  }
 }
 
 function smsFailed(res, err, source) {
@@ -110,6 +156,26 @@ function smsFailed(res, err, source) {
     "SMS_SEND_FAILED",
     "We couldn't send the code right now. Please try again or contact support."
   );
+}
+
+/**
+ * The market a new customer signs up in: where their pin is, else the market
+ * the app says it is showing, else the default one. Only open markets count.
+ * It records where they joined and nothing more; what they can book is
+ * decided by the pin each time.
+ */
+async function signUpMarket(req) {
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const { activeCountryAtPoint } = require("../../../clicks-shared/utils/serviceAreas");
+  const body = req.body || {};
+  const atPin = await activeCountryAtPoint(body.latitude, body.longitude);
+  if (atPin) return atPin;
+  const asked = registry.normalizeCode(body.country_code);
+  if (asked) {
+    const open = (await registry.listActiveCountries()).find((c) => c.code === asked);
+    if (open) return open;
+  }
+  return registry.requireCountry(req);
 }
 
 const register = async (req, res) => {
@@ -186,6 +252,31 @@ const register = async (req, res) => {
         restored: true,
       });
     }
+    // Staff made this account for an existing customer and nobody has signed
+    // in to it yet. The code proved the phone is theirs, so signing up takes
+    // the account over: their name, email and password replace what staff
+    // typed, and the cars (and anything else) staff prepared stay on it.
+    if (isUnclaimedStaffAccount(existing)) {
+      const emailOwner = await findEmailOwner(email, existing._id);
+      if (emailOwner) {
+        return fail(res, 409, "EMAIL_ALREADY_REGISTERED", "This email is already registered");
+      }
+      existing.phone_number = phone_number;
+      existing.first_name = first_name;
+      existing.last_name = last_name;
+      existing.email = email;
+      existing.password = await bcrypt.hash(password, 10);
+      existing.claimed_at = new Date();
+      existing.token_version = tokenVersionOf(existing) + 1;
+      await existing.save();
+      await clearOtps();
+      await markOnboardingSignedIn(existing, { via: "sign-up" });
+      return res.status(201).json({
+        message: "Registration successful",
+        restored: false,
+        claimed: true,
+      });
+    }
     if (existing) {
       return fail(res, 409, "PHONE_ALREADY_REGISTERED", "This phone number is already registered");
     }
@@ -195,6 +286,8 @@ const register = async (req, res) => {
     }
 
     const customer = new Customer({
+      // Home market: where they signed up. Never a lock (see models/Customer).
+      countryCode: (await signUpMarket(req)).code,
       phone_number,
       first_name,
       last_name,
@@ -209,6 +302,7 @@ const register = async (req, res) => {
     // check and the unique index rejects the second (scenario 2).
     if (isDuplicateKey(err)) return duplicateKeyResponse(res, err);
     console.error("register failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "REGISTRATION_FAILED", "Registration failed");
   }
 };
@@ -252,6 +346,139 @@ const login = async (req, res) => {
     res.json({ token: signCustomerToken(customer), customer: publicCustomer(customer) });
   } catch (err) {
     console.error("login failed:", err.message);
+    captureHandledError(err, req);
+    fail(res, 500, "LOGIN_FAILED", "Login failed");
+  }
+};
+
+/**
+ * Sign in with a code sent by text message instead of the password.
+ *
+ * POST /api/customers/login/otp/send    { phone_number }
+ * POST /api/customers/login/otp/verify  { phone_number, otp } -> same answer as /login
+ *
+ * Owner's decision, 24 Nov 2026: the code is the first way to sign in, the
+ * password stays as the fallback (store reviewers, a text that does not
+ * arrive, app versions that only know the password).
+ *
+ * It is as strong as "Forgot password" already was: whoever can read the
+ * phone's messages can reach the account either way. The same guards apply:
+ * the country list and the per-number caps (reserveOtpSend), five wrong tries
+ * per code, ten minutes, and the code is sent to the number ON THE ACCOUNT.
+ *
+ * An unknown number is told so plainly, as sign-up already tells a known one
+ * (owner's decision, 19 Nov 2026): a customer waiting for a text that will
+ * never come is worse than what the answer gives away, and sign-up gives the
+ * same fact away. Checked before the send is reserved, so nothing counts
+ * toward the number's hourly codes. A deleted account is "not found" here:
+ * signing up again is how it is restored. An inactive account still gets
+ * the code and is refused after it, exactly like a correct password.
+ */
+function codeSignInEnabled() {
+  return getLaunchFlags().codeSignIn;
+}
+
+const sendLoginOTP = async (req, res) => {
+  try {
+    if (!codeSignInEnabled()) {
+      return fail(res, 403, "CODE_SIGN_IN_OFF", "Sign in with your password.");
+    }
+    const phone_number = str(req.body.phone_number, { maxLength: 24 });
+    if (!phone_number) {
+      return fail(res, 400, "PHONE_REQUIRED", "Phone number is required");
+    }
+    const customer = await findCustomerByPhone(Customer, phone_number, {}, "+deleted_at");
+    if (!customer || customer.deleted_at) {
+      return fail(res, 404, "ACCOUNT_NOT_FOUND", "There is no account for this number yet.");
+    }
+    const target = normalizePhoneE164(customer.phone_number);
+    // The store reviewers' account (see passwordOnlyPhones): no text is
+    // sent; the app is told to show the password form.
+    if (passwordOnlyPhones().includes(target)) {
+      return fail(res, 403, "USE_PASSWORD", "Sign in with your password.");
+    }
+    const reservation = await reserveOtpSend(target, { purpose: "login", ip: req.ip });
+    if (!reservation.ok) {
+      return fail(res, reservation.status, reservation.code, reservation.error);
+    }
+    const otp = generateOtp();
+    await OTPVerification.deleteMany({
+      phone: { $in: phoneLookupValues(target) },
+      purpose: "login",
+    });
+    await OTPVerification.create({
+      phone: target,
+      otp,
+      purpose: "login",
+      expiresAt: new Date(Date.now() + OTP_TTL_MS),
+    });
+    try {
+      await sendOtpSms(target, "sign-in", otp, otpLanguage(req, customer));
+    } catch (smsErr) {
+      return smsFailed(res, smsErr, "sendLoginOTP");
+    }
+    res.json({ message: "Code sent", phone_number: maskPhone(target) });
+  } catch (err) {
+    console.error("sendLoginOTP failed:", err.message);
+    captureHandledError(err, req);
+    fail(res, 500, "OTP_SEND_FAILED", "Failed to send the code");
+  }
+};
+
+const verifyLoginOTP = async (req, res) => {
+  try {
+    if (!codeSignInEnabled()) {
+      return fail(res, 403, "CODE_SIGN_IN_OFF", "Sign in with your password.");
+    }
+    const customer = await findCustomerByPhone(
+      Customer,
+      str(req.body.phone_number, { maxLength: 24 }),
+      {},
+      "+deleted_at +status +token_version"
+    );
+    // The same answer as a wrong code: this step must not say more than the
+    // send step already did.
+    if (!customer || customer.deleted_at) {
+      return fail(res, 400, "OTP_INVALID", "Invalid or expired code");
+    }
+    const target = normalizePhoneE164(customer.phone_number);
+    const result = await findAndVerifyOtp(OTPVerification, {
+      phones: phoneLookupValues(target),
+      otp: req.body.otp,
+      purpose: "login",
+    });
+    if (!result.ok) {
+      return fail(
+        res,
+        result.status,
+        result.status === 429 ? "OTP_TOO_MANY_ATTEMPTS" : "OTP_INVALID",
+        result.error
+      );
+    }
+    // One use: the code is gone whatever happens next.
+    await OTPVerification.deleteMany({
+      phone: { $in: phoneLookupValues(target) },
+      purpose: "login",
+    });
+    if (customer.status !== "Active") {
+      return fail(res, 403, "ACCOUNT_INACTIVE", "Account is not active");
+    }
+    if (!process.env.JWT_SECRET) {
+      return fail(res, 503, "AUTH_NOT_CONFIGURED", "Auth not configured");
+    }
+    // An account staff made, reached by its owner for the first time: the
+    // code proved the phone, so this is them taking it over. It keeps the
+    // name and cars staff entered; the password nobody knows stays until
+    // they set one with "Forgot password".
+    if (isUnclaimedStaffAccount(customer)) {
+      customer.claimed_at = new Date();
+      await customer.save();
+      await markOnboardingSignedIn(customer, { via: "code-sign-in" });
+    }
+    res.json({ token: signCustomerToken(customer), customer: publicCustomer(customer) });
+  } catch (err) {
+    console.error("verifyLoginOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "LOGIN_FAILED", "Login failed");
   }
 };
@@ -294,6 +521,7 @@ const refreshToken = async (req, res) => {
   } catch (err) {
     if (err?.name === "CastError") return fail(res, 401, "TOKEN_INVALID", "Invalid token");
     console.error("refreshToken failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 503, "TOKEN_REFRESH_FAILED", "Could not refresh the session");
   }
 };
@@ -310,11 +538,12 @@ const getProfile = async (req, res) => {
       phone_number: customer.phone_number,
       first_name: customer.first_name,
       last_name: customer.last_name,
-      email: customer.email,
+      email: publicEmail(customer.email),
       status: customer.status
     });
   } catch (err) {
     console.error("getProfile failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PROFILE_FETCH_FAILED", "Profile fetch failed");
   }
 };
@@ -348,6 +577,7 @@ const updatePassword = async (req, res) => {
     res.json({ message: "Password updated", token: signCustomerToken(customer) });
   } catch (err) {
     console.error("updatePassword failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PASSWORD_UPDATE_FAILED", "Password update failed");
   }
 };
@@ -428,6 +658,7 @@ const deleteCheck = async (req, res) => {
     });
   } catch (err) {
     console.error("deleteCheck failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "DELETE_CHECK_FAILED", "Could not check the account");
   }
 };
@@ -456,8 +687,21 @@ const deleteAccount = async (req, res) => {
     customer.token_version = tokenVersionOf(customer) + 1;
     await customer.save();
 
+    // Saved cards go with the account: nothing of them is kept.
+    await require("../../../clicks-shared/services/savedCards")
+      .forgetCustomerCards(id)
+      .catch((err) => console.warn("[saved-cards] cleanup failed:", err.message));
+
     // Open item 2: deleting the account deactivates the membership. No
     // automatic refund — finance can refund through the admin refund flow.
+    const liveSubs = await CustomerSubscription.find({
+      customer_id: id,
+      status: { $in: ["active", "pending_payment"] },
+    });
+    const { cancelProviderRecurring } = require("../../../clicks-shared/services/membershipPayment");
+    for (const sub of liveSubs) {
+      await cancelProviderRecurring(sub).catch(() => {});
+    }
     const cancelled = await CustomerSubscription.updateMany(
       { customer_id: id, status: { $in: ["active", "pending_payment"] } },
       {
@@ -480,6 +724,7 @@ const deleteAccount = async (req, res) => {
     });
   } catch (err) {
     console.error("deleteAccount failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "ACCOUNT_DELETE_FAILED", "Account deletion failed");
   }
 };
@@ -529,6 +774,7 @@ const updateProfile = async (req, res) => {
       return fail(res, 400, "PROFILE_INVALID", "Some profile fields are not valid");
     }
     console.error("updateProfile failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PROFILE_UPDATE_FAILED", "Update profile failed");
   }
 };
@@ -575,7 +821,7 @@ const forgotPassword = async (req, res) => {
       // Scenario 6: the code goes to the number ON THE ACCOUNT, never to the
       // raw input, and the OTP record is keyed by that same number.
       const target = normalizePhoneE164(customer.phone_number);
-      if (isOtpAllowedPhone(target)) {
+      if (phoneAllowedByPolicy(target, await getPhonePolicy())) {
         const otp = generateOtp();
         await OTPVerification.deleteMany({
           phone: { $in: phoneLookupValues(target) },
@@ -588,7 +834,7 @@ const forgotPassword = async (req, res) => {
           purpose: "password_reset",
         });
         try {
-          await sendOtpSms(target, "password reset", otp);
+          await sendOtpSms(target, "password reset", otp, otpLanguage(req, customer));
         } catch (smsErr) {
           return smsFailed(res, smsErr, "forgotPassword");
         }
@@ -601,6 +847,7 @@ const forgotPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("forgotPassword failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_SEND_FAILED", "Failed to send OTP");
   }
 };
@@ -628,6 +875,7 @@ const verifyResetOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("verifyResetOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_VERIFY_FAILED", "OTP verification failed");
   }
 };
@@ -666,10 +914,15 @@ const resetPassword = async (req, res) => {
       return fail(res, result.status, "OTP_INVALID", result.error);
     }
 
+    // A staff-made account that its owner first reaches through "Forgot
+    // password": the code proved the phone, so this is them taking it over.
+    const takingOver = isUnclaimedStaffAccount(customer);
+    if (takingOver) customer.claimed_at = new Date();
     customer.password = await bcrypt.hash(new_password, 10);
     // Scenario 13: a reset after a stolen phone must lock the thief out.
     customer.token_version = tokenVersionOf(customer) + 1;
     await customer.save();
+    if (takingOver) await markOnboardingSignedIn(customer, { via: "password-reset" });
 
     await OTPVerification.deleteMany({
       phone: { $in: phoneLookupValues(target) },
@@ -681,6 +934,7 @@ const resetPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("resetPassword failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "PASSWORD_RESET_FAILED", "Password reset failed");
   }
 };
@@ -692,18 +946,30 @@ const sendRegisterOTP = async (req, res) => {
     if (!phone_number) {
       return fail(res, 400, "PHONE_REQUIRED", "phone_number is required");
     }
+    const existing = await findCustomerByPhone(Customer, phone_number);
+    // A live account is told so, plainly. This used to answer "OTP sent" and
+    // send nothing, to keep the roster private; the customer then waited for
+    // an SMS that was never coming (owner's decision, 19 Nov 2026). Checked
+    // before the send is reserved: nothing is sent, so nothing counts toward
+    // the number's hourly codes, and "Forgot password" still works right
+    // after. Probing stays capped per IP by otpLimiter on the route.
+    // A DELETED account does get a code: that is the restore path. So does
+    // an account staff made that its owner has not signed in to yet: signing
+    // up is how they take it over (see register).
+    if (existing && !existing.deleted_at && !isUnclaimedStaffAccount(existing)) {
+      return fail(
+        res,
+        409,
+        "PHONE_ALREADY_REGISTERED",
+        "This phone number is already registered"
+      );
+    }
     const reservation = await reserveOtpSend(phone_number, {
       purpose: "registration",
       ip: req.ip,
     });
     if (!reservation.ok) {
       return fail(res, reservation.status, reservation.code, reservation.error);
-    }
-    const existing = await findCustomerByPhone(Customer, phone_number);
-    // Same answer for a live account (no SMS) so the roster stays private.
-    // A DELETED account does get a code: that is the restore path.
-    if (existing && !existing.deleted_at) {
-      return res.json({ message: "OTP sent" });
     }
     const otp = generateOtp();
     await OTPVerification.deleteMany({
@@ -717,13 +983,14 @@ const sendRegisterOTP = async (req, res) => {
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
     try {
-      await sendOtpSms(phone_number, "registration", otp);
+      await sendOtpSms(phone_number, "registration", otp, otpLanguage(req, existing));
     } catch (smsErr) {
       return smsFailed(res, smsErr, "sendRegisterOTP");
     }
     res.json({ message: "OTP sent" });
   } catch (err) {
     console.error("sendRegisterOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_SEND_FAILED", "Send OTP failed");
   }
 };
@@ -746,6 +1013,7 @@ const verifyRegisterOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("verifyRegisterOTP failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "OTP_VERIFY_FAILED", "OTP verification failed");
   }
 };
@@ -763,10 +1031,16 @@ const saveFcmToken = async (req, res) => {
       { _id: { $ne: req.user.id }, fcm_token },
       { $unset: { fcm_token: 1 } }
     );
-    await Customer.findByIdAndUpdate(req.user.id, { fcm_token });
+    // Older app builds send no language: leave what is stored.
+    const language = ["en", "ar"].includes(req.body.language) ? req.body.language : null;
+    await Customer.findByIdAndUpdate(req.user.id, {
+      fcm_token,
+      ...(language ? { app_language: language } : {}),
+    });
     res.json({ message: "FCM token saved" });
   } catch (err) {
     console.error("saveFcmToken failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "FCM_TOKEN_SAVE_FAILED", "Save FCM token failed");
   }
 };
@@ -788,6 +1062,7 @@ const logoutAll = async (req, res) => {
     res.json({ message: "Signed out on all other devices", token: signCustomerToken(customer) });
   } catch (err) {
     console.error("logoutAll failed:", err.message);
+    captureHandledError(err, req);
     fail(res, 500, "LOGOUT_ALL_FAILED", "Could not sign out other devices");
   }
 };
@@ -806,6 +1081,8 @@ module.exports = {
   resetPassword,
   sendRegisterOTP,
   verifyRegisterOTP,
+  sendLoginOTP,
+  verifyLoginOTP,
   saveFcmToken,
   logout,
   logoutAll,

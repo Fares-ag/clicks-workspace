@@ -1,13 +1,14 @@
 const express = require("express");
 const router = express.Router();
 const authenticateToken = require("../middleware/auth");
-const { requireOps, requireFullAdmin } = require("../middleware/rbac");
+const { requireFullAdmin } = require("../middleware/rbac");
 const vehicleInsuranceController = require("../controllers/vehicleInsuranceController");
 
+// Client names and phones. No dispatcher page uses them: full admins only.
 router.get(
   "/",
   authenticateToken,
-  requireOps,
+  requireFullAdmin,
   vehicleInsuranceController.getVehicleInsurances
 );
 router.post(
@@ -19,7 +20,7 @@ router.post(
 router.get(
   "/:id",
   authenticateToken,
-  requireOps,
+  requireFullAdmin,
   vehicleInsuranceController.getVehicleInsuranceById
 );
 router.put(

@@ -169,6 +169,8 @@ async function requestRefund({
   }
 
   return Refund.create({
+    // A refund is in the market of what it refunds.
+    countryCode: require("./countryRegistry").countryCodeOf(job || sub || attempt),
     kind,
     job_id: job?._id || attempt?.job_id || null,
     subscription_id: sub?._id || attempt?.subscription_id || null,
@@ -232,7 +234,33 @@ async function applyRefundEffects(refundDoc) {
     }
   }
 
-  if (refund.kind === "job" && refund.job_id) {
+  if (attempt?.kind === "inspection_fee") {
+    // The fee is separate from the job's bill: only the fee is marked.
+    const refunded = round2((Number(attempt.refunded_amount) || 0) + amount);
+    const full = refunded >= (Number(attempt.amount) || 0) - EPSILON;
+    const fees = require("./inspectionFee");
+    if (full) await fees.markRefunded(attempt);
+    // The fee's own receipt carries the credit note, when this is the payment
+    // that receipt is for (a second capture for the same job has no receipt).
+    const feeJob = attempt.fee_job_id ? await Job.findById(attempt.fee_job_id) : null;
+    if (feeJob && sameId(feeJob.inspection_fee?.attempt_id, attempt._id)) {
+      await fees.feeReceiptFor(feeJob);
+      const note = await addCreditNote({
+        jobId: feeJob._id,
+        refund,
+        fullyRefunded: full,
+        fee: true,
+      });
+      if (note?.creditNote?.number) {
+        await Refund.updateOne(
+          { _id: refund._id },
+          { $set: { credit_note_number: note.creditNote.number } }
+        );
+      }
+    }
+  }
+
+  if (refund.kind === "job" && refund.job_id && attempt?.kind !== "inspection_fee") {
     const job = await Job.findById(refund.job_id);
     if (job && (!attempt || attemptPaidJob(job, attempt))) {
       const receipt = await findJobReceipt(job._id);
@@ -486,8 +514,10 @@ async function recordProviderRefund({ attempt, amount } = {}) {
   if (!(value > 0)) return null; // already fully accounted for (repeated webhook)
 
   const created = await Refund.create({
-    kind: attempt.kind,
-    job_id: attempt.job_id,
+    countryCode: require("./countryRegistry").countryCodeOf(attempt),
+    // An inspection fee refund is a job refund, on the job the fee was for.
+    kind: attempt.kind === "inspection_fee" ? "job" : attempt.kind,
+    job_id: attempt.job_id || attempt.fee_job_id || null,
     subscription_id: attempt.subscription_id,
     attempt_id: attempt._id,
     customer_id: attempt.customer_id,

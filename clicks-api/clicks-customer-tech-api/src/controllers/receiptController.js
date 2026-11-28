@@ -1,6 +1,7 @@
 const { Job, Receipt, RepairProcedure } = require("../../../clicks-shared/models");
 const { assertJobAccess, sameId } = require("../utils/ownership");
 const { computeJobPricing } = require("clicks-shared/utils/jobPricing");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   buildReceiptPdf,
   receiptFilename,
@@ -69,6 +70,7 @@ const getReceipt = async (req, res) => {
     }
     res.json({ receipt: withPdfUrl(receipt, receipt.job_id) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch receipt failed", details: err.message });
   }
 };
@@ -106,6 +108,7 @@ const getReceiptByJob = async (req, res) => {
       pdf_url: `/api/receipts/job/${jobId}/download`,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch receipt failed", details: err.message });
   }
 };
@@ -133,6 +136,7 @@ const downloadReceiptByJob = async (req, res) => {
     const receiptDoc = receipt || snapshotReceipt(job, repairs);
     return sendPdf(res, { receipt: receiptDoc, job, repairs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "PDF download failed", details: err.message });
   }
 };
@@ -160,7 +164,8 @@ const downloadReceipt = async (req, res) => {
     if (!(await canAccessReceipt(receipt, req.user))) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    const job = receipt.job_id ? await loadJob(receipt.job_id) : {};
+    const receiptJobId = receipt.job_id || receipt.fee_job_id;
+    const job = receiptJobId ? await loadJob(receiptJobId) : {};
     const repairs = receipt.job_id
       ? await RepairProcedure.find({ job_id: receipt.job_id }).lean()
       : [];
@@ -168,6 +173,7 @@ const downloadReceipt = async (req, res) => {
       typeof receipt.toObject === "function" ? receipt.toObject() : receipt;
     return sendPdf(res, { receipt: receiptDoc, job: job || {}, repairs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "PDF download failed", details: err.message });
   }
 };

@@ -105,6 +105,23 @@ export const jobApi = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ["Job"]
     }),
+    // Where a typed place will put the technician's pin. Saves nothing.
+    resolveJobLocation: builder.mutation({
+      query: (location) => ({
+        url: "/jobs/resolve-location",
+        method: "POST",
+        body: { location },
+      }),
+    }),
+    // A job back from the garage: returns it to the technician.
+    markGarageReady: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/jobs/${id}/garage/ready`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Job"],
+    }),
     updateJob: builder.mutation({
       query: ({ id, ...body }) => ({
         url: `/jobs/${id}`,
@@ -112,6 +129,20 @@ export const jobApi = apiSlice.injectEndpoints({
         body
       }),
       invalidatesTags: ["Job"]
+    }),
+    // SOS inspection fee: is it on (for the dispatch form), and the
+    // dispatcher's "confirm without payment".
+    getInspectionFeeSetting: builder.query({
+      query: () => ({ url: "/jobs/inspection-fee/setting", method: "GET" }),
+      keepUnusedDataFor: 300,
+    }),
+    waiveInspectionFee: builder.mutation({
+      query: ({ id, reason, collect_on_site }) => ({
+        url: `/jobs/${id}/inspection-fee/waive`,
+        method: "POST",
+        body: { reason, collect_on_site },
+      }),
+      invalidatesTags: ["Job"],
     }),
     reassignJob: builder.mutation({
       query: ({ id, technician_id, reason, reason_note }) => ({
@@ -213,12 +244,24 @@ export const jobApi = apiSlice.injectEndpoints({
         method: "GET"
       })
     }),
+    // The receipt for a job's inspection fee (paid by card, apart from the bill).
+    downloadInspectionFeeReceipt: builder.query({
+      query: (jobId) => ({
+        url: `/receipts/job/${jobId}/inspection-fee/download`,
+        method: "GET",
+        cache: "no-cache",
+        responseHandler: (response) => (response.ok ? response.blob() : response.json()),
+      }),
+    }),
     downloadJobReceipt: builder.query({
       query: (jobId) => ({
         url: `/receipts/job/${jobId}/download`,
         method: "GET",
         cache: "no-cache",
-        responseHandler: (response) => response.blob(),
+        // An error answer is JSON with the server's reason; reading it as a
+        // file lost the reason ("Failed to download receipt" only).
+        responseHandler: (response) =>
+          response.ok ? response.blob() : response.json().catch(() => ({ message: response.statusText })),
       }),
     }),
     importJobs: builder.mutation({
@@ -301,8 +344,12 @@ export const {
   useGetJobStatsQuery,
   useGetJobsQuery,
   useCreateJobMutation,
+  useResolveJobLocationMutation,
+  useMarkGarageReadyMutation,
   useUpdateJobMutation,
   useReassignJobMutation,
+  useGetInspectionFeeSettingQuery,
+  useWaiveInspectionFeeMutation,
   useHoldJobMutation,
   useResumeJobMutation,
   useCompleteJobMutation,
@@ -316,6 +363,7 @@ export const {
   useGetJobReceiptQuery,
   useLazyGetJobReceiptQuery,
   useLazyDownloadJobReceiptQuery,
+  useLazyDownloadInspectionFeeReceiptQuery,
   useImportJobsMutation,
   useGetJobHeatmapQuery,
   useLazyGetJobHeatmapQuery,

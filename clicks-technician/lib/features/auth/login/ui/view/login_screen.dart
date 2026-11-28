@@ -10,7 +10,6 @@ import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../../core/components/app_text_field.dart';
 
@@ -39,7 +38,12 @@ class LoginScreen extends StatelessWidget {
           children: [
             Container(
               alignment: AlignmentDirectional.centerStart,
-              child: SvgPicture.asset(AssetsManager.loginIconSvg),
+              child: Image.asset(
+                AssetsManager.logoFor(context),
+                height: 32,
+                color: Colors.white,
+                colorBlendMode: BlendMode.srcIn,
+              ),
             ),
             SizedBox(height: 24.h),
             _buildLoginSignupWords(context),

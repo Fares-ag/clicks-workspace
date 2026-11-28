@@ -31,6 +31,7 @@ const BUILTIN = new Set([
   "net",
   "node:assert",
   "node:assert/strict",
+  "node:async_hooks",
   "node:buffer",
   "node:crypto",
   "node:fs",
@@ -56,6 +57,7 @@ function walkJsFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === "node_modules") continue;
       walkJsFiles(full, out);
       continue;
     }

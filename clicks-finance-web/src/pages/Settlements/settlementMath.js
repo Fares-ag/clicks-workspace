@@ -25,6 +25,16 @@ export const ENTRY_TYPE_OPTIONS = [
   { value: "petrol", label: "Petrol" },
   { value: "work_expense_cash", label: "Work expense — cash" },
   { value: "work_expense_fawran", label: "Work expense — Fawran" },
+  {
+    value: "previous_shortfall",
+    label: "Short on last settlement",
+    hint: "Cash still owed from the previous settlement",
+  },
+  {
+    value: "previous_overpaid",
+    label: "Overpaid on last settlement",
+    hint: "Extra cash handed in last time",
+  },
 ];
 
 const ENTRY_TYPES = ENTRY_TYPE_OPTIONS.map((option) => option.value);
@@ -81,7 +91,8 @@ export function computeSettlementTotals(jobs = [], entries = []) {
     sums.batteries_sold +
     sums.garage_cash_jobs +
     sums.garage_non_cash_jobs +
-    fawranFromCompanyNet;
+    fawranFromCompanyNet +
+    byType.previous_shortfall;
   const fawranReceived = sums.customer_fawran + byType.fawran_handover;
   const creditsTotal =
     fawranReceived +
@@ -90,6 +101,7 @@ export function computeSettlementTotals(jobs = [], entries = []) {
     byType.petrol +
     byType.work_expense_cash +
     byType.work_expense_fawran +
+    byType.previous_overpaid +
     sums.tips;
   const cashToCollect = owedTotal - creditsTotal;
   const batteryGap =
@@ -114,6 +126,8 @@ export function computeSettlementTotals(jobs = [], entries = []) {
     petrol: roundMoney(byType.petrol),
     work_expense_cash: roundMoney(byType.work_expense_cash),
     work_expense_fawran: roundMoney(byType.work_expense_fawran),
+    previous_shortfall: roundMoney(byType.previous_shortfall),
+    previous_overpaid: roundMoney(byType.previous_overpaid),
     tips_kept: roundMoney(sums.tips),
     credits_total: roundMoney(creditsTotal),
     cash_to_collect: roundMoney(cashToCollect),

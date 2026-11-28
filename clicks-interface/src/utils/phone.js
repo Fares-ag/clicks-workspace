@@ -2,6 +2,16 @@
 
 export const DEFAULT_COUNTRY_CODE = "+974";
 
+/**
+ * "Other": a number from a country that is not in the list. The number box
+ * then holds the whole international number, country code first, and it is
+ * saved exactly as typed ("+" and the digits). A saved number whose code is
+ * not in the list opens this way, so editing a record never turns a foreign
+ * number into a Qatar one (dispatcher QA, 28 Nov 2026: +44 7700 900123 came
+ * back as +974 4477 0090).
+ */
+export const OTHER_COUNTRY_CODE = "other";
+
 export const COUNTRY_CODES = [
   { value: "+974", label: "+974" },
   { value: "+971", label: "+971" },
@@ -9,6 +19,8 @@ export const COUNTRY_CODES = [
   { value: "+973", label: "+973" },
   { value: "+968", label: "+968" },
   { value: "+965", label: "+965" },
+  { value: "+20", label: "+20" },
+  { value: OTHER_COUNTRY_CODE, label: "Other" },
 ];
 
 /** Shortest local number any offered prefix accepts. */
@@ -22,49 +34,88 @@ export const LOCAL_LENGTHS = {
   "+973": 8,
   "+968": 8,
   "+965": 8,
+  // Egypt: mobiles are 10 digits after the leading 0 (010, 011, 012, 015).
+  "+20": 10,
 };
 
-/** Normalize a prefix to "+XXX" form. */
+/** E.164: at most 15 digits with the country code; real numbers have 8 or more. */
+const MAX_INTERNATIONAL_DIGITS = 15;
+const MIN_INTERNATIONAL_DIGITS = 8;
+
+/** The listed codes, longest first. No calling code starts another one. */
+const KNOWN_CODES = Object.keys(LOCAL_LENGTHS).sort((a, b) => b.length - a.length);
+
+/** Normalize a prefix to "+XXX" form ("other" stays "other"). */
 export function normalizeCountryCode(countryCode) {
+  if (countryCode === OTHER_COUNTRY_CODE) return OTHER_COUNTRY_CODE;
   const digits = String(countryCode ?? "").replace(/\D/g, "");
   return digits ? `+${digits}` : DEFAULT_COUNTRY_CODE;
 }
 
-/** How many local digits the given prefix accepts at most. */
+/**
+ * How many digits the number box accepts at most for this prefix. A code not
+ * in the list gets whatever E.164 leaves after it.
+ */
 export function localLengthFor(countryCode = DEFAULT_COUNTRY_CODE) {
-  return LOCAL_LENGTHS[normalizeCountryCode(countryCode)] || MIN_LOCAL_LENGTH;
+  const code = normalizeCountryCode(countryCode);
+  if (code === OTHER_COUNTRY_CODE) return MAX_INTERNATIONAL_DIGITS;
+  return LOCAL_LENGTHS[code] || MAX_INTERNATIONAL_DIGITS - (code.length - 1);
+}
+
+/** The fewest digits the number box accepts for this prefix. */
+function minLocalLengthFor(countryCode = DEFAULT_COUNTRY_CODE) {
+  const code = normalizeCountryCode(countryCode);
+  if (code === OTHER_COUNTRY_CODE) return MIN_INTERNATIONAL_DIGITS;
+  if (LOCAL_LENGTHS[code]) return MIN_LOCAL_LENGTH;
+  return Math.max(4, MIN_INTERNATIONAL_DIGITS - (code.length - 1));
 }
 
 /** Human hint for the accepted local length, e.g. "8-digit" / "8- or 9-digit". */
 export function localLengthHint(countryCode = DEFAULT_COUNTRY_CODE) {
+  const min = minLocalLengthFor(countryCode);
   const max = localLengthFor(countryCode);
-  return max > MIN_LOCAL_LENGTH
-    ? `${MIN_LOCAL_LENGTH}- or ${max}-digit`
-    : `${max}-digit`;
+  if (max === min) return `${max}-digit`;
+  if (max === min + 1) return `${min}- or ${max}-digit`;
+  return `${min}- to ${max}-digit`;
+}
+
+/** The listed code a run of international digits starts with, or null. */
+function knownCodeOf(digits) {
+  return (
+    KNOWN_CODES.find((code) => {
+      const cc = code.slice(1);
+      return digits.startsWith(cc) && digits.length > cc.length;
+    }) || null
+  );
 }
 
 /**
  * Pick the prefix a stored E.164 value belongs to (longest match first).
  * Used when hydrating edit forms so a stored +971/+966 number is not parsed
- * as if it were Qatari.
+ * as if it were Qatari, and a number from a country not in the list opens as
+ * "Other" with its own code instead of being cut to a Qatar number.
  */
 export function countryCodeFromPhone(raw, fallback = DEFAULT_COUNTRY_CODE) {
-  const digits = String(raw ?? "").replace(/\D/g, "");
+  const text = String(raw ?? "").trim();
+  const compact = text.replace(/[\s().-]/g, "");
+  let digits = compact.replace(/\D/g, "");
   if (!digits) return fallback;
-  const match = COUNTRY_CODES.map((c) => c.value)
-    .slice()
-    .sort((a, b) => b.length - a.length)
-    .find((code) => {
-      const cc = code.replace(/^\+/, "");
-      return digits.startsWith(cc) && digits.length > cc.length;
-    });
-  return match || fallback;
+  const international = compact.startsWith("+") || compact.startsWith("00");
+  if (compact.startsWith("00")) digits = digits.slice(2);
+  // A bare local number ("55512345") belongs to the default prefix.
+  if (!international && digits.length <= localLengthFor(fallback)) return fallback;
+  return knownCodeOf(digits) || OTHER_COUNTRY_CODE;
 }
 
 /** Strip country code / non-digits → the local digits for the input. */
 export function toLocalDigits(raw, countryCode = DEFAULT_COUNTRY_CODE) {
   let digits = String(raw ?? "").replace(/\D/g, "");
   const code = normalizeCountryCode(countryCode);
+  if (code === OTHER_COUNTRY_CODE) {
+    // The whole international number; "00" is only the way it was dialled.
+    if (digits.startsWith("00")) digits = digits.slice(2);
+    return digits.slice(0, MAX_INTERNATIONAL_DIGITS);
+  }
   const max = localLengthFor(code);
   const cc = code.replace(/^\+/, "");
   // "00" international prefix, e.g. 0097433123456
@@ -91,15 +142,51 @@ export function toLocalDigits(raw, countryCode = DEFAULT_COUNTRY_CODE) {
 export function toE164(localDigits, countryCode = DEFAULT_COUNTRY_CODE) {
   const cc = normalizeCountryCode(countryCode);
   const local = toLocalDigits(localDigits, cc);
+  if (cc === OTHER_COUNTRY_CODE) return `+${local}`;
   return `${cc}${local}`;
 }
 
 export function isValidLocalPhone(localDigits, countryCode = DEFAULT_COUNTRY_CODE) {
   const value = String(localDigits ?? "");
   if (!/^\d+$/.test(value)) return false;
+  const code = normalizeCountryCode(countryCode);
+  // "Other": the full number, starting with its country code (never 0).
+  if (code === OTHER_COUNTRY_CODE && !/^[1-9]/.test(value)) return false;
   // Qatar stays exactly 8; the 9-digit countries also accept 8 so records saved
   // by the older 8-digit-only form can still be edited.
-  return (
-    value.length >= MIN_LOCAL_LENGTH && value.length <= localLengthFor(countryCode)
-  );
+  return value.length >= minLocalLengthFor(code) && value.length <= localLengthFor(code);
+}
+
+/**
+ * What was typed or pasted into a number box, read as prefix + local digits.
+ *
+ *   "+974 5512 3456" / "00974 5512 3456"  ->  +974  / 55123456
+ *   "+971 50 123 4567"                     ->  +971  / 501234567
+ *   "+44 7700 900123"                      ->  Other / 447700900123
+ *   "5512-3456" (no code)                  ->  the current prefix / 55123456
+ *
+ * Spaces, dashes and brackets are dropped. A number starting with "+" or
+ * "00" picks its prefix; one too short to tell yet ("+9") keeps the current
+ * prefix. The browser no longer cuts a paste at 8 characters before this
+ * runs (dispatcher QA: "+974 5512 3456" used to leave "974551").
+ */
+export function parsePhoneEntry(raw, currentCode = DEFAULT_COUNTRY_CODE) {
+  const current = normalizeCountryCode(currentCode);
+  const text = String(raw ?? "");
+  const compact = text.trim().replace(/[\s().-]/g, "");
+  const international = compact.startsWith("+") || compact.startsWith("00");
+  if (!international) {
+    return { countryCode: current, local: toLocalDigits(text, current) };
+  }
+  let digits = compact.replace(/\D/g, "");
+  if (compact.startsWith("00")) digits = digits.slice(2);
+  const known = knownCodeOf(digits);
+  if (known) {
+    return { countryCode: known, local: toLocalDigits(digits.slice(known.length - 1), known) };
+  }
+  // No listed code is longer than 3 digits: with 4 or more, it is another country.
+  if (digits.length >= 4) {
+    return { countryCode: OTHER_COUNTRY_CODE, local: toLocalDigits(digits, OTHER_COUNTRY_CODE) };
+  }
+  return { countryCode: current, local: toLocalDigits(digits, current) };
 }

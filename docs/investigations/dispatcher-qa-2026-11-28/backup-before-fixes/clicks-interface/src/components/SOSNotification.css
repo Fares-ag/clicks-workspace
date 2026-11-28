@@ -1,0 +1,337 @@
+﻿.sos-notification-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(16, 24, 40, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 10000;
+  animation: fadeIn 0.3s ease;
+}
+
+.sos-notification-modal {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 560px;
+  max-height: min(88vh, 760px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 64px rgba(16, 24, 40, 0.24);
+  animation: slideUp 0.3s ease;
+}
+
+/* Header */
+.sos-header {
+  background: var(--color-primary);
+  padding: 20px 24px;
+  border-radius: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.biz-job-header-titles {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-right: 52px;
+  min-width: 0;
+}
+
+.sos-header-title {
+  margin: 0;
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  color: #ffffff;
+}
+
+.biz-job-header-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.hold-request-header-tag {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.tech-job-header-tag {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.sos-close-btn {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.sos-close-btn:hover {
+  background: #ffffff;
+}
+
+/* Content */
+.sos-content {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.notification-queue-note {
+  margin: 0 0 4px;
+  padding: 10px 14px;
+  background: #FEF0C7;
+  border: 1px solid #FEC84B;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #93370D;
+  text-align: center;
+}
+
+/* Timer */
+.sos-timer {
+  background: #FDF2FA;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 54px;
+}
+
+.sos-timer-label {
+  font-family: 'Helvetica Neue', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.16px;
+  color: var(--color-primary);
+}
+
+.sos-timer-value {
+  font-family: 'Helvetica Neue', sans-serif;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.32px;
+  color: var(--color-primary);
+}
+
+/* Sections */
+.sos-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sos-section-title {
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.18px;
+  color: #252525;
+  margin: 0;
+}
+
+/* Info Row */
+.sos-info-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+}
+
+.sos-info-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: auto;
+  min-width: 0;
+}
+
+.sos-info-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sos-info-label {
+  font-family: 'Helvetica Neue', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+.sos-info-value {
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.14px;
+  color: #252525;
+  word-break: break-word;
+}
+
+/* Location Row */
+.sos-location-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+}
+
+.sos-location-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.sos-location-item .sos-info-label {
+  flex-shrink: 0;
+}
+
+/* Actions */
+.sos-actions,
+.sos-footer {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px 20px;
+  border-top: 1px solid #eaecf0;
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.sos-actions .sos-btn-create-job,
+.sos-footer .sos-btn-create-job,
+.sos-footer .sos-create-job-btn {
+  margin-top: 0 !important;
+}
+
+.sos-btn-create-job,
+.sos-create-job-btn,
+.sos-dismiss-btn {
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  padding: 10px 16px;
+  min-height: 40px;
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.14px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.sos-dismiss-btn {
+  background: #ffffff;
+  border-color: #d0d5dd;
+  color: #344054;
+}
+
+.sos-dismiss-btn:hover {
+  background: #f9fafb;
+  border-color: #98a2b3;
+}
+
+.sos-notification-modal .sos-inbox-select {
+  height: 40px;
+  border: 1px solid var(--color-input-border, #d0d5dd);
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sos-btn-create-job:hover,
+.sos-create-job-btn:hover {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.sos-btn-create-job:disabled,
+.sos-create-job-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sos-btn-secondary {
+  background: #344054;
+  border-color: #344054;
+}
+
+.sos-btn-secondary:hover {
+  background: #1d2939;
+  border-color: #1d2939;
+}
+
+.sos-btn-muted {
+  background: #667085;
+  border-color: #667085;
+}
+
+.sos-btn-muted:hover {
+  background: #475467;
+  border-color: #475467;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

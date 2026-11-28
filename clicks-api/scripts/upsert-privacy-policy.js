@@ -7,7 +7,7 @@
  *
  * Env:
  *   ADMIN_URL, ADMIN_EMAIL, ADMIN_PASSWORD
- *   PRIVACY_VERSION (default 2.0)
+ *   PRIVACY_VERSION (default 2.3)
  */
 const fs = require("fs");
 const path = require("path");
@@ -15,7 +15,7 @@ const path = require("path");
 const ADMIN_URL = (process.env.ADMIN_URL || "https://clicks-admin-api-production.up.railway.app").replace(/\/$/, "");
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@clicks.local";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Admin123!";
-const VERSION = process.env.PRIVACY_VERSION || "2.0";
+const VERSION = process.env.PRIVACY_VERSION || "2.3";
 
 const contentPath = path.join(__dirname, "content", "privacy-policy-v2.html");
 const content = fs.readFileSync(contentPath, "utf8");

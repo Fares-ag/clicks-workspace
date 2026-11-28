@@ -1,3 +1,5 @@
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -53,8 +55,8 @@ class _ContactSupportSheetState extends State<ContactSupportSheet> {
       Navigator.pop(context, true); // signal success
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.toString())));
+      // Shown above this sheet (a page snack bar would sit behind it).
+      AppSnackBars.errorSnackBar(messageForThrown(e));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -82,7 +84,7 @@ class _ContactSupportSheetState extends State<ContactSupportSheet> {
           children: [
             // Close button row
             Align(
-              alignment: Alignment.topRight,
+              alignment: AlignmentDirectional.topEnd,
               child: GestureDetector(
                 onTap: () => Navigator.pop(context),
                 child: Container(

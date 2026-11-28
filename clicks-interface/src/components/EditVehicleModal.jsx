@@ -75,14 +75,16 @@ function EditVehicleModal({ open, onClose, vehicleId, vehicle, onSuccess }) {
     try {
       const formDataToSend = new FormData();
       
-      // Add all form fields
+      // Add all form fields. The technician and the expiry date are always
+      // sent, so choosing "no technician" or clearing the date clears it: empty
+      // values used to be skipped, and the technician could not be removed.
       Object.keys(formData).forEach(key => {
-        if (formData[key]) {
-          if (key === 'expirationDate') {
-            formDataToSend.append('estimaraExpiration', formData[key]);
-          } else {
-            formDataToSend.append(key, formData[key]);
-          }
+        if (key === 'assignedTechnician') {
+          formDataToSend.append('assignedTechnician', formData[key] || "");
+        } else if (key === 'expirationDate') {
+          formDataToSend.append('estimaraExpiration', formData[key] || "");
+        } else if (formData[key]) {
+          formDataToSend.append(key, formData[key]);
         }
       });
       
@@ -98,7 +100,7 @@ function EditVehicleModal({ open, onClose, vehicleId, vehicle, onSuccess }) {
       handleCancel();
     } catch (error) {
       console.error("Error updating vehicle:", error);
-      alert("Failed to update vehicle. Please try again.");
+      alert(error?.data?.message || "Failed to update vehicle. Please try again.");
     }
   };
 
@@ -171,7 +173,7 @@ function EditVehicleModal({ open, onClose, vehicleId, vehicle, onSuccess }) {
                     value={formData.year}
                     onChange={handleInputChange}
                     min="1900"
-                    max="2025"
+                    max={new Date().getFullYear() + 1}
                     required
                   />
                 </div>
@@ -219,7 +221,7 @@ function EditVehicleModal({ open, onClose, vehicleId, vehicle, onSuccess }) {
                     value={formData.assignedTechnician}
                     onChange={handleInputChange}
                   >
-                    <option value="">Select Technician (Optional)</option>
+                    <option value="">No technician</option>
                     {technicians.map(tech => (
                       <option key={tech._id} value={tech._id}>
                         {tech.firstName} {tech.lastName} - {tech.phone}

@@ -4,7 +4,7 @@ const OTPVerificationSchema = new mongoose.Schema({
   phone: { type: String, required: true },
   otp: { type: String, required: true },
   expiresAt: { type: Date, required: true },
-  purpose: { type: String, enum: ["registration", "password_reset", "verification"], default: "registration" },
+  purpose: { type: String, enum: ["registration", "password_reset", "verification", "login"], default: "registration" },
   verified: { type: Boolean, default: false },
   // Brute-force guard. Incremented atomically on each wrong guess by
   // clicks-shared/utils/otpVerify.js; the record is destroyed at 5.

@@ -1,6 +1,8 @@
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
+import 'package:clicks_user/core/services/notification_permission.dart';
+import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/sos_services/sos_support_contact.dart';
 import 'package:clicks_user/features/activity/models/job_history_response.dart';
@@ -52,6 +54,14 @@ class SessionTarget {
             : serviceRequestId;
     return id.isEmpty ? route : '$route|$id';
   }
+
+  /// A parked job (on hold, at the garage) or an unpaid one. These are shown
+  /// as a card on Home and opened over Home from there. They are never the
+  /// only route: as the only route they had no back button and no tabs, so
+  /// every launch trapped the customer on them — and an unpaid job must not
+  /// stop them reaching the SOS button.
+  bool get overHome =>
+      route == Routes.activityDetails || route == Routes.paymentHold;
 
   static String keyFor(String route, String? id) =>
       (id == null || id.isEmpty) ? route : '$route|$id';
@@ -164,14 +174,33 @@ class SessionResume {
     final unpaidJob = session['unpaid_job'];
     final activeServiceRequest = session['active_service_request'];
     SosSupportContact.updateFrom(session);
+    // Returning to a live SOS or job (one dispatch may have created for
+    // them): the moment updates matter.
+    if (target.route != Routes.home) NotificationPermission.askWhenItMatters();
 
     void open(String route, {Object? arguments}) {
       if (!context.mounted) return;
+      if (route == Routes.home) {
+        // One Home, never a second one stacked on the first, and no rebuild
+        // when Home is already what the customer is looking at.
+        final onHome = ActiveSessionScreen.route == Routes.home &&
+            ActiveSessionScreen.isOnTop;
+        if (replace && !onHome) context.offAllNamed(Routes.home);
+        return;
+      }
       if (replace) {
         context.offNamed(route, arguments: arguments);
       } else {
         context.toNamed(route, arguments: arguments);
       }
+    }
+
+    // Parked or unpaid job reached by session routing (cold start, resync):
+    // go Home, where its card is. Only a tap on that card (replace: false)
+    // opens the screen itself, over Home, so there is always a way back.
+    if (target.overHome && replace) {
+      open(Routes.home);
+      return;
     }
 
     switch (target.route) {
@@ -185,11 +214,15 @@ class SessionResume {
         open(target.route);
         return;
       case Routes.findingTechnician:
+        final pending = liveJob as Map;
+        final loc = customerLatLng(pending, context);
         open(
           Routes.findingTechnician,
           arguments: FindingTechnicianArgs(
             jobId: target.jobId,
-            jobReference: (liveJob as Map)['job_reference']?.toString() ?? '',
+            jobReference: pending['job_reference']?.toString() ?? '',
+            latitude: loc?.$1,
+            longitude: loc?.$2,
           ),
         );
         return;

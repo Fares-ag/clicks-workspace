@@ -73,6 +73,41 @@ test("every notification of one job shares a tag / thread; different jobs do not
   expect(a1.android.notification.tag).not.toBe(b1.android.notification.tag);
 });
 
+test("an Arabic app gets Arabic on the lock screen; the data block keeps both languages", () => {
+  const { customerCopyForEvent } = require("../../clicks-shared/constants/customerEvents");
+  const copy = customerCopyForEvent("technicianEnRoute", { job_id: JOB_A });
+  const push = {
+    event: "technicianEnRoute",
+    title: copy.title,
+    body: copy.body,
+    title_ar: copy.title_ar,
+    body_ar: copy.body_ar,
+    job_id: JOB_A,
+    data: { job_id: JOB_A },
+  };
+  const ar = fcm.buildCustomerPushMessage(TOKEN, push, { language: "ar" });
+  expect(ar.notification).toEqual({ title: copy.title_ar, body: copy.body_ar });
+  expect(ar.apns.payload.aps.alert).toEqual({ title: copy.title_ar, body: copy.body_ar });
+  expect(ar.data.title).toBe(copy.title);
+  expect(ar.data.title_ar).toBe(copy.title_ar);
+
+  // English, unknown or no language: English. Arabic asked for but no Arabic copy: English.
+  for (const language of ["en", undefined, "fr"]) {
+    expect(fcm.buildCustomerPushMessage(TOKEN, push, { language }).notification.title).toBe(copy.title);
+  }
+  const noArabic = fcm.buildCustomerPushMessage(TOKEN, { ...push, title_ar: "", body_ar: "" }, { language: "ar" });
+  expect(noArabic.notification).toEqual({ title: copy.title, body: copy.body });
+});
+
+test("every event has Arabic copy", () => {
+  const { customerCopyForEvent } = require("../../clicks-shared/constants/customerEvents");
+  for (const event of CUSTOMER_EVENT_NAMES) {
+    const copy = customerCopyForEvent(event, {});
+    expect(copy.title_ar).toBeTruthy();
+    expect(copy.body_ar).toBeTruthy();
+  }
+});
+
 test("SOS-only events group by SOS id", () => {
   const msg = build("sosInCall", { sos_id: "507f1f77bcf86cd799439c03" });
   expect(msg.android.notification.tag).toBe("sos_507f1f77bcf86cd799439c03");
@@ -129,8 +164,120 @@ test("sendCustomerPush sends the built message (firebase mocked)", async () => {
     expect(sent.apns.payload.aps.alert.body).toBe("Our team paused your job: parts");
     expect(sent.android.notification.tag).toBe(`job_${JOB_A}`);
     expect(sent.data.hold_reason).toBe("parts");
+
+    // A customer whose app is in Arabic: the phone shows the Arabic text.
+    await real.sendCustomerPush(
+      { _id: "507f1f77bcf86cd799439c03", fcm_token: TOKEN, app_language: "ar" },
+      {
+        event: "technicianArrived",
+        title: "Technician arrived",
+        body: "Your technician has arrived at your location.",
+        title_ar: "وصل الفني",
+        body_ar: "وصل الفني إلى موقعك.",
+        job_id: JOB_A,
+        data: { job_id: JOB_A },
+      }
+    );
+    const arabic = send.mock.calls[1][0];
+    expect(arabic.notification).toEqual({ title: "وصل الفني", body: "وصل الفني إلى موقعك." });
+    expect(arabic.data.title).toBe("Technician arrived");
   } finally {
     delete process.env.FIREBASE_CUSTOMER_SERVICE_ACCOUNT_JSON;
     jest.dontMock("firebase-admin");
   }
+});
+
+describe("technician pushes (firebase mocked)", () => {
+  async function withTechnicianFirebase(fn) {
+    jest.resetModules();
+    const send = jest.fn(async () => "msg-id");
+    jest.doMock(
+      "firebase-admin",
+      () => ({
+        apps: [],
+        initializeApp: () => ({}),
+        credential: { cert: () => ({}) },
+        messaging: () => ({ send }),
+      }),
+      { virtual: true }
+    );
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({ project_id: "t" });
+    try {
+      const real = jest.requireActual("../../clicks-customer-tech-api/src/services/fcmService");
+      await fn(real, send);
+    } finally {
+      delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+      jest.dontMock("firebase-admin");
+    }
+  }
+
+  test("job reassigned is posted on the job-updates channel, at normal priority, without the alarm", async () => {
+    await withTechnicianFirebase(async (real, send) => {
+      const ok = await real.sendJobReassignedPush(
+        { fcm_token: TOKEN },
+        { job_id: JOB_A, reason: "closer_technician" }
+      );
+      expect(ok).toBe(true);
+      const sent = send.mock.calls[0][0];
+      expect(sent.notification).toEqual({
+        title: "Job reassigned",
+        body: "This job was moved to another technician.",
+      });
+      expect(sent.android.notification.channelId).toBe("clicks_job_updates_v1");
+      expect(sent.android.notification.priority).toBe("default");
+      expect(sent.android.notification.sound).toBeUndefined();
+      expect(JSON.stringify(sent)).not.toMatch(/job_urgent/);
+      expect(sent.data).toMatchObject({ type: "job_reassigned", job_id: JOB_A });
+    });
+  });
+
+  test("job cancelled is a data-only push, high priority", async () => {
+    await withTechnicianFirebase(async (real, send) => {
+      const ok = await real.sendJobCancelledPush({ fcm_token: TOKEN }, { job_id: JOB_B });
+      expect(ok).toBe(true);
+      const sent = send.mock.calls[0][0];
+      expect(sent.token).toBe(TOKEN);
+      expect(sent.notification).toBeUndefined();
+      expect(sent.android.notification).toBeUndefined();
+      expect(sent.android.priority).toBe("high");
+      expect(sent.data).toEqual({ type: "job_cancelled", job_id: JOB_B });
+      // iOS wakes the app for a data-only push only as a background push.
+      expect(sent.apns.headers["apns-push-type"]).toBe("background");
+      expect(sent.apns.payload.aps).toEqual({ "content-available": 1 });
+
+      // No token, or no job: nothing is sent.
+      expect(await real.sendJobCancelledPush({}, { job_id: JOB_B })).toBe(false);
+      expect(await real.sendJobCancelledPush({ fcm_token: TOKEN }, {})).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  test("a failed cancel push is reported, not thrown", async () => {
+    await withTechnicianFirebase(async (real, send) => {
+      send.mockImplementationOnce(async () => {
+        throw Object.assign(new Error("unavailable"), { code: "messaging/unavailable" });
+      });
+      await expect(
+        real.sendJobCancelledPush({ fcm_token: TOKEN }, { job_id: JOB_B })
+      ).resolves.toBe(false);
+    });
+  });
+
+  test("job assigned carries assigned_at as an ISO string", async () => {
+    await withTechnicianFirebase(async (real, send) => {
+      const at = new Date("2026-11-28T09:15:00.000Z");
+      await real.sendJobAssignedPush(
+        { fcm_token: TOKEN },
+        { type: "job_assigned", job_id: JOB_A, issue: "Flat tire", assigned_at: at }
+      );
+      await real.sendJobAssignedPush(
+        { fcm_token: TOKEN },
+        { type: "job_assigned", job_id: JOB_A, issue: "Flat tire", assigned_at: at.toISOString() }
+      );
+      expect(send.mock.calls[0][0].data.assigned_at).toBe("2026-11-28T09:15:00.000Z");
+      expect(send.mock.calls[1][0].data.assigned_at).toBe("2026-11-28T09:15:00.000Z");
+      // The new-job alarm itself is unchanged.
+      expect(send.mock.calls[0][0].android.notification.channelId).toBe("clicks_job_urgent_v5");
+    });
+  });
 });

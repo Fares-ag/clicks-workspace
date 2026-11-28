@@ -1,3 +1,7 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/features/home/job_price.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import '../../core/config/public_config.dart';
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/components/clicks_card.dart';
@@ -8,7 +12,9 @@ import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
+import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/features/home/technician_tracking_screen.dart';
+import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:clicks_user/features/home/job_in_progress_screen.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -133,8 +139,16 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     : state.jobs
                         .where((j) => _inRangeInclusive(j.dateTime, range))
                         .toList();
+            final pending = (range == null)
+                ? state.pendingBookings
+                : state.pendingBookings.where((b) {
+                    final when = DateTime.tryParse(
+                      (b['scheduled_for'] ?? b['createdAt'] ?? '').toString(),
+                    )?.toLocal();
+                    return when != null && _inRangeInclusive(when, range);
+                  }).toList();
 
-            if (filteredJobs.isEmpty) {
+            if (filteredJobs.isEmpty && pending.isEmpty) {
               return Center(
                 child: Text(
                   'activity.no_activity'.tr(),
@@ -143,8 +157,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
               );
             }
 
-            final items =
-                filteredJobs.map((j) {
+            final pendingRows = pending.map(_pendingRow).toList();
+            final items = [
+              ...pendingRows.map((row) => row.data),
+              ...filteredJobs.map((j) {
                   final vehicle = [
                     j.vehicleMake,
                     j.vehicleModel,
@@ -156,15 +172,17 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     dateTime: j.dateTime,
                     title: j.jobType,
                     jobId: _displayJobId(j),
-                    priceQar: j.price,
+                    priceQar: j.total ?? j.price,
                     status: j.status,
                     paid: _isPaid(j.paymentStatus),
                     technician: j.technicianName ?? '',
                     vehicle: vehicle,
                     location: j.location,
                     imageAsset: AssetsManager.carExample2Image,
+                    awaitingTechnician: j.awaitingTechnician,
                   );
-                }).toList();
+                }),
+            ];
 
             return NotificationListener<ScrollNotification>(
               onNotification: (n) {
@@ -180,7 +198,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
               },
               child: JobsExactScreenFromApi(
                 items: items,
-                jobs: filteredJobs,
+                jobs: [
+                  ...List<JobDto?>.filled(pendingRows.length, null),
+                  ...filteredJobs,
+                ],
+                bookings: [
+                  ...pendingRows.map((row) => row.booking),
+                  ...List<Map<String, dynamic>?>.filled(filteredJobs.length, null),
+                ],
                 loadingMore: state is ActivitySuccess && state.loadingMore,
                 hasMore: state is ActivitySuccess && state.hasMore,
               ),
@@ -196,13 +221,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
 class JobsExactScreenFromApi extends StatefulWidget {
   final List<JobCardData> items;
-  final List<JobDto> jobs;
+  final List<JobDto?> jobs;
+  final List<Map<String, dynamic>?> bookings;
   final bool loadingMore;
   final bool hasMore;
   const JobsExactScreenFromApi({
     super.key,
     required this.items,
     required this.jobs,
+    this.bookings = const [],
     this.loadingMore = false,
     this.hasMore = false,
   });
@@ -228,18 +255,26 @@ class _JobsExactScreenFromApiState extends State<JobsExactScreenFromApi> {
           );
         }
         final data = widget.items[i];
-        final job = widget.jobs[i];
+        final job = i < widget.jobs.length ? widget.jobs[i] : null;
+        final booking = i < widget.bookings.length ? widget.bookings[i] : null;
         final isOngoing = data.status == JobStatus.ongoing;
 
         return _ExactJobCard(
           data: data,
-          buttonLabel: isOngoing
-              ? 'activity.continue_btn'.tr()
-              : 'activity.view_details'.tr(),
+          buttonLabel: booking != null
+              ? 'home.view_request'.tr()
+              : isOngoing
+                  ? 'activity.continue_btn'.tr()
+                  : 'activity.view_details'.tr(),
           onViewDetails: () {
-            if (isOngoing) {
+            if (booking != null) {
+              context.toNamed(
+                Routes.serviceWaiting,
+                arguments: ServiceWaitingArgs.fromBooking(booking),
+              );
+            } else if (isOngoing && job != null) {
               _continueJob(context, job.id);
-            } else {
+            } else if (job != null) {
               context.toNamed(Routes.activityDetails, arguments: job);
             }
           },
@@ -414,7 +449,10 @@ class _JobsExactScreenFromApiState extends State<JobsExactScreenFromApi> {
       if (!ctx.mounted) return;
       Navigator.of(ctx).pop();
       ScaffoldMessenger.of(ctx).showSnackBar(
-        SnackBar(content: Text('${'activity.failed_to_load'.tr()}: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(messageForThrown(e, fallbackKey: 'activity.failed_to_load')),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -424,13 +462,16 @@ class JobCardData {
   final DateTime dateTime;
   final String title;
   final String? jobId;
-  final int? priceQar;
+
+  /// What the customer was charged (parts included); may have decimals.
+  final num? priceQar;
   final JobStatus status;
   final bool paid;
   final String technician;
   final String vehicle;
   final String location;
   final String imageAsset;
+  final bool awaitingTechnician;
 
   const JobCardData({
     required this.dateTime,
@@ -443,6 +484,7 @@ class JobCardData {
     required this.vehicle,
     required this.location,
     required this.imageAsset,
+    this.awaitingTechnician = false,
   });
 }
 
@@ -536,9 +578,8 @@ class _ExactJobCard extends StatelessWidget {
       return 'activity.no_charge'.tr();
     }
     if (data.priceQar == null) return 'activity.price_tbd'.tr();
-    final n = NumberFormat.decimalPattern(context.locale.languageCode)
-        .format(data.priceQar);
-    return '${'common.qar'.tr()} $n';
+    // Same format as the payment screens.
+    return '${formatQarAmount(data.priceQar!)} ${'common.qar'.tr()}';
   }
 
   @override
@@ -644,7 +685,7 @@ class _ExactJobCard extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.chevron_right,
+                Icons.arrow_forward,
                 color: ColorsManager.listTileArrowForward,
                 size: 22.sp,
               ),
@@ -685,6 +726,7 @@ class _ExactJobCard extends StatelessWidget {
   }
 
   String _statusText(JobStatus s) {
+    if (data.awaitingTechnician) return 'home.booking_pending'.tr();
     switch (s) {
       case JobStatus.ongoing:
         return 'activity_details.on_going'.tr();
@@ -696,12 +738,48 @@ class _ExactJobCard extends StatelessWidget {
   }
 }
 
+class _PendingRow {
+  final JobCardData data;
+  final Map<String, dynamic> booking;
+  const _PendingRow(this.data, this.booking);
+}
+
+_PendingRow _pendingRow(Map<String, dynamic> booking) {
+  final when = DateTime.tryParse(
+        (booking['scheduled_for'] ?? booking['createdAt'] ?? '').toString(),
+      )?.toLocal() ??
+      DateTime.now();
+  final vehicle = vehicleNameFromBooking(booking) ?? '';
+  final loc = booking['location'];
+  final address = loc is Map ? (loc['address']?.toString() ?? '') : '';
+  return _PendingRow(
+    JobCardData(
+      dateTime: when,
+      title: serviceTypeLabel(
+        booking['service_type']?.toString(),
+        fallbackLabel: booking['service_label']?.toString(),
+      ),
+      jobId: null,
+      priceQar: null,
+      status: JobStatus.ongoing,
+      paid: false,
+      technician: '',
+      vehicle: vehicle,
+      location: address,
+      imageAsset: AssetsManager.carExample2Image,
+      awaitingTechnician: true,
+    ),
+    booking,
+  );
+}
+
 /// Customer-facing job number. Only a real `job_reference` — never a
 /// truncated Mongo id that looks like a ticket number.
 String? _displayJobId(JobDto job) {
   final ref = (job.jobReference ?? '').trim();
   if (ref.isEmpty) return null;
-  return ref;
+  // A reference such as "CLK-2026-0042" reads left to right in Arabic too.
+  return ltrText(ref);
 }
 
 bool _isPaid(String? status) {
@@ -715,11 +793,6 @@ bool _isPaid(String? status) {
   }
 }
 
-String _formatDate(BuildContext context, DateTime dt) {
-  final locale = context.locale.toString();
-  try {
-    return DateFormat('MMM d, yyyy - h:mm a', locale).format(dt);
-  } catch (_) {
-    return DateFormat('MMM d, yyyy - h:mm a').format(dt);
-  }
-}
+// Month names and the clock follow the app's language, not the phone's.
+String _formatDate(BuildContext context, DateTime dt) =>
+    formatDateTimeLabel(dt);

@@ -12,6 +12,19 @@ const { computeJobPricing } = require("./jobPricing");
  */
 const SCHEDULED_ACTIVE_WINDOW_MS = 60 * 60 * 1000;
 
+/**
+ * A scheduled booking still unassigned this long after its slot stops being
+ * the customer's "active session". It stays open (pending) for dispatch and is
+ * still listed in upcoming_bookings, flagged `overdue`, so the customer can
+ * open it and cancel. Without this a booking dispatch never picked up took
+ * over the app on every launch and resync, for weeks, and hid the rating
+ * prompt of jobs completed since.
+ */
+const SCHEDULED_OVERDUE_GRACE_MS = (() => {
+  const n = Number(process.env.SCHEDULED_OVERDUE_GRACE_MS);
+  return Number.isFinite(n) && n >= 0 ? n : 6 * 60 * 60 * 1000;
+})();
+
 const TERMINAL_JOB_STATUSES = ["completed", "cancelled"];
 
 const SESSION_JOB_POPULATE = [
@@ -93,6 +106,15 @@ function isFarFutureScheduled(sr, now = Date.now()) {
   return new Date(sr.scheduled_for).getTime() - now > SCHEDULED_ACTIVE_WINDOW_MS;
 }
 
+function isOverdueScheduled(sr, now = Date.now()) {
+  if (!sr || !sr.scheduled_for) return false;
+  if (sr.timing !== "scheduled") return false;
+  // Only a booking nobody has turned into a job: once a job exists, the job
+  // drives the session.
+  if (sr.status !== "pending" || sr.job_id) return false;
+  return now - new Date(sr.scheduled_for).getTime() > SCHEDULED_OVERDUE_GRACE_MS;
+}
+
 /**
  * Open (pending/assigned) requests whose linked job is NOT finished.
  * A request whose job already completed or was cancelled is healed to the
@@ -111,13 +133,23 @@ async function openServiceRequests(customerId, { limit = 20 } = {}) {
   const jobIds = rows.map((r) => r.job_id).filter(Boolean);
   const finished = new Map();
   if (jobIds.length) {
-    const jobs = await Job.find({
-      _id: { $in: jobIds },
-      job_status: { $in: TERMINAL_JOB_STATUSES },
-    })
+    const jobs = await Job.find({ _id: { $in: jobIds } })
       .select("_id job_status")
       .lean();
-    for (const j of jobs) finished.set(String(j._id), j.job_status);
+    const found = new Set();
+    for (const j of jobs) {
+      found.add(String(j._id));
+      if (TERMINAL_JOB_STATUSES.includes(j.job_status)) {
+        finished.set(String(j._id), j.job_status);
+      }
+    }
+    // A job that no longer exists (deleted in the admin) is finished too.
+    // Seen on production, 19 Nov 2026: a request from August stayed
+    // "assigned" to a deleted job, so the app opened on "Waiting for
+    // dispatch" at every launch and refused to cancel it.
+    for (const id of jobIds) {
+      if (!found.has(String(id))) finished.set(String(id), "cancelled");
+    }
   }
 
   const open = [];
@@ -125,7 +157,9 @@ async function openServiceRequests(customerId, { limit = 20 } = {}) {
     const finishedStatus = row.job_id ? finished.get(String(row.job_id)) : null;
     if (finishedStatus) {
       const { markServiceRequestForJob } = require("../services/serviceRequestLifecycle");
-      markServiceRequestForJob(row.job_id, finishedStatus).catch((err) => {
+      markServiceRequestForJob(row.job_id, finishedStatus, {
+        reason: "job_no_longer_exists_or_finished",
+      }).catch((err) => {
         console.error("[booking-guard] heal service request failed:", err.message);
       });
       continue;
@@ -137,27 +171,43 @@ async function openServiceRequests(customerId, { limit = 20 } = {}) {
 
 /**
  * The request that should drive the session: immediate requests, and
- * scheduled ones only from SCHEDULED_ACTIVE_WINDOW_MS before their slot.
+ * scheduled ones from SCHEDULED_ACTIVE_WINDOW_MS before their slot until
+ * SCHEDULED_OVERDUE_GRACE_MS after it.
  */
 async function findActiveServiceRequest(customerId) {
   if (!customerId) return null;
   const open = await openServiceRequests(customerId);
   const now = Date.now();
-  return open.find((sr) => !isFarFutureScheduled(sr, now)) || null;
+  return (
+    open.find((sr) => !isFarFutureScheduled(sr, now) && !isOverdueScheduled(sr, now)) || null
+  );
 }
 
 /** Scheduled bookings that are still open (for Home / Activity / dispatch). */
 async function upcomingBookingsForCustomer(customerId) {
   if (!customerId) return [];
   const open = await openServiceRequests(customerId);
-  return open
-    .filter((sr) => sr.timing === "scheduled")
+  const now = Date.now();
+  const scheduled = open.filter((sr) => sr.timing === "scheduled");
+  // With the car, as on the active request: the app shows it on the booking.
+  // An id alone left the "Vehicle" line out when a booking was opened from Home.
+  if (scheduled.length) {
+    await ServiceRequest.populate(scheduled, VEHICLE_POPULATE).catch((err) => {
+      console.error("[booking-guard] upcoming vehicles not loaded:", err.message);
+    });
+  }
+  return scheduled
+    .map((sr) => ({
+      ...(typeof sr.toObject === "function" ? sr.toObject() : sr),
+      overdue: isOverdueScheduled(sr, now),
+    }))
     .sort(
+      // Real upcoming bookings first (soonest first), overdue ones after.
       (a, b) =>
+        Number(a.overdue) - Number(b.overdue) ||
         new Date(a.scheduled_for || 0).getTime() -
-        new Date(b.scheduled_for || 0).getTime()
-    )
-    .map((sr) => (typeof sr.toObject === "function" ? sr.toObject() : sr));
+          new Date(b.scheduled_for || 0).getTime()
+    );
 }
 
 function liveJobVehicleId(job) {
@@ -341,6 +391,7 @@ async function buildCustomerSession({ customerId } = {}) {
     supportPhone,
     ratingPromptJob,
     highDemand,
+    freeInspection,
   ] = await Promise.all([
     findActiveSos(customerId).then((doc) =>
       doc ? doc.populate(VEHICLE_POPULATE) : null
@@ -359,6 +410,10 @@ async function buildCustomerSession({ customerId } = {}) {
     getSupportPhone().catch(() => null),
     findRatingPromptJob(customerId).catch(() => null),
     isHighDemand().catch(() => false),
+    // The free inspection staff offered, while it waits for the customer.
+    require("../services/freeInspection")
+      .customerView(customerId)
+      .catch(() => null),
   ]);
 
   const activeId = activeServiceRequest ? String(activeServiceRequest._id) : null;
@@ -397,11 +452,15 @@ async function buildCustomerSession({ customerId } = {}) {
     cancel_policy: liveJob ? customerCancelPolicy(liveJob) : null,
     // Paid, unrated, not yet asked: the app asks once on resume (S76).
     rating_prompt_job: ratingPromptJob || null,
+    // Home shows a card: confirm the time, or ask for another one.
+    free_inspection: freeInspection || null,
   };
 }
 
 module.exports = {
   SCHEDULED_ACTIVE_WINDOW_MS,
+  SCHEDULED_OVERDUE_GRACE_MS,
+  isOverdueScheduled,
   findUnpaidJob,
   findLiveJob,
   liveJobFilter,

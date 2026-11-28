@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Lead = require("../models/Lead");
 
 const OPEN_LEAD_STATUSES =
@@ -5,12 +6,59 @@ const OPEN_LEAD_STATUSES =
 const CONVERTIBLE_LEAD_STATUSES =
   Lead.CONVERTIBLE_LEAD_STATUSES || [...OPEN_LEAD_STATUSES, "lost"];
 const { createJobRecord } = require("../../../clicks-shared/services/createJobRecord");
-const { normalizePhoneE164 } = require("../../../clicks-shared/utils/phone");
-const { buildPrefixSearchFilter, computeLeadSearchFields } = require("../../../clicks-shared/utils/searchFields");
+const { normalizePhoneE164, phoneLookupValues } = require("../../../clicks-shared/utils/phone");
+const { buildLeadSearchFilter } = require("../../../clicks-shared/utils/searchFields");
+const { jobTypeForService } = require("../../../clicks-shared/constants/bookableServices");
 const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
 const { computeChanges, recordAudit } = require("../utils/auditLog");
 const { applyCanonicalJobFields } = require("../../../clicks-shared/utils/dataCleaning");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const {
+  buildAdminLeadListFilters,
+  buildAdminLeadStatsBaseFilters,
+  leadKpiClause,
+  TODAY_EVENT_KPIS,
+} = require("../../../clicks-shared/utils/adminLeadListFilters");
+
+/** The longest a "Convert to Job" may hold the lead before another may try. */
+const CONVERT_CLAIM_MS = 2 * 60 * 1000;
+/** The address and the note for the technician, as on Job and ServiceRequest. */
+const LABEL_MAX = 500;
+const NOTE_MAX = 500;
+
+function mergeLeadQueries(base, extra) {
+  if (!extra || Object.keys(extra).length === 0) return { ...base };
+  if (!base || Object.keys(base).length === 0) return { ...extra };
+  return { $and: [base, extra] };
+}
+
+function applyLeadSearch(query, search) {
+  if (!search) return query;
+  const searchFilter = buildLeadSearchFilter(search);
+  if (!searchFilter) return query;
+  return mergeLeadQueries(query, searchFilter);
+}
+
+function cleanText(value, max) {
+  return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function objectIdOrNull(id) {
+  return id && mongoose.isValidObjectId(String(id)) ? String(id) : null;
+}
+
+// The list and its counts are cached for a few seconds; every lead write
+// moves the generation in their keys (see models/Lead.js), so a lead just
+// created, converted or lost is never missing from the list.
+function leadCacheGeneration() {
+  return Lead.listCacheGeneration();
+}
+
+/** Call after every lead write (the model also does it). Never throws. */
+function invalidateLeadListCache() {
+  return Lead.bumpListCacheGeneration();
+}
 
 function applyCanonicalLeadFields(doc) {
   const cleaned = {
@@ -47,9 +95,14 @@ function mapLead(doc) {
     inquiry: o.inquiry,
     internalNotes: o.internalNotes || "",
     serviceType: o.serviceType || "",
+    // The job type the convert form should start from: a booking's service
+    // name ("Battery Change") becomes its job type ("Battery Replacement").
+    suggestedJobType: jobTypeForService(o.serviceType || "") || "",
     timing: o.timing || null,
     preferredDateTime: o.preferredDateTime || null,
     location: o.location || "",
+    location_label: o.location_label || "",
+    customer_note: o.customer_note || "",
     vehicleMake: o.vehicleMake || "",
     vehicleModel: o.vehicleModel || "",
     vehicleYear: o.vehicleYear,
@@ -64,9 +117,12 @@ function mapLead(doc) {
       o.customer_vehicle_id?.toString?.() || o.customer_vehicle_id || null,
     service_request_id:
       o.service_request_id?.toString?.() || o.service_request_id || null,
+    free_inspection_id:
+      o.free_inspection_id?.toString?.() || o.free_inspection_id || null,
     job_id: o.job_id?.toString?.() || o.job_id || null,
     status: o.status,
     lost_reason: o.lost_reason || "",
+    lost_at: o.lost_at || null,
     converted_at: o.converted_at || null,
     converted_by:
       o.converted_by?.toString?.() || o.converted_by || null,
@@ -96,48 +152,30 @@ async function getLeads(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page || "1", 10));
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || "20", 10)));
-    const status = req.query.status;
     const search = (req.query.search || "").trim();
-    const openOnly = req.query.open === "1" || req.query.open === "true";
-    const businessPortal =
-      req.query.businessPortal === "1" ||
-      req.query.businessPortal === "true";
+    const {
+      query: filterQuery,
+      sort,
+      filterKeyParts,
+      hasListFilters,
+    } = buildAdminLeadListFilters(req.query);
+    const filter = applyLeadSearch(filterQuery, search);
 
-    const filter = {};
-    if (status) {
-      filter.status = status;
-    } else if (openOnly) {
-      filter.status = { $in: OPEN_LEAD_STATUSES };
-    }
-    if (businessPortal) {
-      filter.business_id = { $exists: true, $ne: null };
-    }
-    if (search) {
-      const searchFilter = buildPrefixSearchFilter(search, {
-        phoneField: "search_phone",
-        nameField: "search_name",
-      });
-      if (searchFilter) {
-        Object.assign(filter, searchFilter);
-      }
-    }
-
-    const hasFilter = Boolean(search || status || openOnly || businessPortal);
-    const cacheKey = `clicks:admin:payload:leads:${page}:${limit}:${status || ""}|${search}|${openOnly ? "1" : ""}|${businessPortal ? "1" : ""}`;
+    const hasFilter = Boolean(search || hasListFilters);
+    const gen = await leadCacheGeneration();
+    const cacheKey = `clicks:admin:payload:leads:${gen}:${page}:${limit}:${search}|${filterKeyParts.join(",")}`;
     const payload = await getCachedPayload(cacheKey, 20000, async () => {
       const [docs, total, openCount] = await Promise.all([
         Lead.find(filter)
           .populate("source", "mainSourceName")
-          .sort({ createdAt: -1 })
+          .sort(sort || { createdAt: -1, _id: -1 })
           .skip((page - 1) * limit)
           .limit(limit)
           .lean(),
         hasFilter
-          ? cachedCount(Lead, filter, { ttlMs: 15000, key: `leads:${JSON.stringify(filter)}` })
-          : page === 1
-            ? Lead.estimatedDocumentCount()
-            : cachedCount(Lead, filter, { ttlMs: 15000, key: "leads_unfiltered" }),
-        cachedCount(Lead, { status: { $in: OPEN_LEAD_STATUSES } }, { ttlMs: 30000, key: "leads_open" }),
+          ? cachedCount(Lead, filter, { ttlMs: 15000, key: `leads:${gen}` })
+          : cachedCount(Lead, filter, { ttlMs: 15000, key: `leads_unfiltered:${gen}` }),
+        cachedCount(Lead, { status: { $in: OPEN_LEAD_STATUSES } }, { ttlMs: 30000, key: `leads_open:${gen}` }),
       ]);
 
       return {
@@ -148,10 +186,114 @@ async function getLeads(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch leads",
       error: err.message,
     });
+  }
+}
+
+async function getLeadListStats(req, res) {
+  try {
+    const search = (req.query.search || "").trim();
+    const built = buildAdminLeadStatsBaseFilters(req.query);
+    const query = applyLeadSearch(built.query, search);
+    const { query: baseNoDates } = buildAdminLeadStatsBaseFilters({
+      ...req.query,
+      dateFrom: "",
+      dateTo: "",
+      timeFrom: "",
+      timeTo: "",
+    });
+    const queryNoDates = applyLeadSearch(baseNoDates, search);
+    const kpiCtx = { rangeStart: built.rangeStart, rangeEnd: built.rangeEnd };
+    const gen = await leadCacheGeneration();
+    const cacheKey = `clicks:admin:payload:lead-stats:${gen}:${search}|${built.filterKeyParts.join(",")}`;
+
+    const payload = await getCachedPayload(cacheKey, 15000, async () => {
+      const countKpi = (kpi) => {
+        const extra = leadKpiClause(kpi, kpiCtx);
+        const base = TODAY_EVENT_KPIS.has(kpi) ? queryNoDates : query;
+        return Lead.countDocuments(mergeLeadQueries(base, extra));
+      };
+
+      const [
+        createdToday,
+        convertedToday,
+        lostToday,
+        open,
+        neu,
+        contacted,
+        qualified,
+        converted,
+        lost,
+      ] = await Promise.all([
+        countKpi("createdToday"),
+        countKpi("convertedToday"),
+        countKpi("lostToday"),
+        countKpi("open"),
+        countKpi("new"),
+        countKpi("contacted"),
+        countKpi("qualified"),
+        countKpi("converted"),
+        countKpi("lost"),
+      ]);
+
+      return {
+        scopedByFilters: built.hasListFilters || Boolean(search),
+        scopedByDate: built.hasDateFilter,
+        leads: {
+          createdToday,
+          convertedToday,
+          lostToday,
+          open,
+          new: neu,
+          contacted,
+          qualified,
+          converted,
+          lost,
+        },
+      };
+    });
+    res.json(payload);
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({
+      message: "Failed to fetch lead stats",
+      error: err.message,
+    });
+  }
+}
+
+/**
+ * Another open lead for the same caller, if there is one: the dispatcher is
+ * warned (not stopped) so the same call is not worked twice. Never throws.
+ */
+async function findOpenDuplicate(lead) {
+  try {
+    const values = phoneLookupValues(lead.clientMobileNumber);
+    if (!values.length) return null;
+    const dup = await Lead.findOne({
+      _id: { $ne: lead._id },
+      clientMobileNumber: { $in: values },
+      status: { $in: OPEN_LEAD_STATUSES },
+    })
+      .sort({ createdAt: -1, _id: -1 })
+      .select("clientName clientMobileNumber inquiry status createdAt")
+      .lean();
+    if (!dup) return null;
+    return {
+      lead_id: String(dup._id),
+      clientName: dup.clientName,
+      clientMobileNumber: dup.clientMobileNumber,
+      inquiry: dup.inquiry,
+      status: dup.status,
+      createdAt: dup.createdAt,
+    };
+  } catch (err) {
+    console.error("lead duplicate check failed:", err.message);
+    return null;
   }
 }
 
@@ -167,6 +309,8 @@ async function createLead(req, res) {
       timing,
       preferredDateTime,
       location,
+      location_label,
+      customer_note,
       vehicleMake,
       vehicleModel,
       vehicleYear,
@@ -193,10 +337,13 @@ async function createLead(req, res) {
       clientEmail: clientEmail || "",
       inquiry: String(inquiry).trim(),
       internalNotes: internalNotes || "",
-      serviceType: serviceType || "",
+      // A booking's service name ("Battery Change") is kept as its job type.
+      serviceType: jobTypeForService(serviceType || "") || serviceType || "",
       timing: timing === "scheduled" || timing === "immediate" ? timing : undefined,
       preferredDateTime: preferredDateTime || null,
       location: location || "",
+      location_label: cleanText(location_label, LABEL_MAX),
+      customer_note: cleanText(customer_note, NOTE_MAX),
       vehicleMake: vehicleMake || "",
       vehicleModel: vehicleModel || "",
       vehicleYear:
@@ -211,23 +358,34 @@ async function createLead(req, res) {
     if (customer_vehicle_id) leadPayload.customer_vehicle_id = customer_vehicle_id;
     if (service_request_id) leadPayload.service_request_id = service_request_id;
     applyCanonicalLeadFields(leadPayload);
+    leadPayload.countryCode = require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code;
 
     const lead = await Lead.create(leadPayload);
+    await invalidateLeadListCache();
 
-    const populated = await Lead.findById(lead._id).populate(
-      "source",
-      "mainSourceName"
-    );
+    const [populated, possibleDuplicate] = await Promise.all([
+      Lead.findById(lead._id).populate("source", "mainSourceName"),
+      findOpenDuplicate(lead),
+    ]);
     res.status(201).json({
       message: "Lead created",
       lead: mapLead(populated),
+      // Shown as a warning with a link; the lead is created either way.
+      possible_duplicate: possibleDuplicate,
     });
   } catch (err) {
     if (err.code === 11000) {
-      return res.status(409).json({
-        message: "A lead already exists for this service request",
-      });
+      const key = Object.keys(err.keyPattern || {})[0] || "";
+      const message =
+        key === "free_inspection_id"
+          ? "A lead already exists for this free inspection"
+          : "A lead already exists for this service request";
+      return res.status(409).json({ message });
     }
+    if (err.name === "ValidationError" || err.name === "CastError") {
+      return res.status(400).json({ message: readableValidation(err, "The lead could not be saved") });
+    }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create lead", error: err.message });
   }
 }
@@ -243,6 +401,7 @@ async function getLeadById(req, res) {
     }
     res.json({ lead: mapLead(lead) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch lead", error: err.message });
   }
 }
@@ -257,6 +416,7 @@ async function getLeadByServiceRequest(req, res) {
     }
     res.json({ lead: mapLead(lead) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch lead", error: err.message });
   }
 }
@@ -283,6 +443,8 @@ async function updateLead(req, res) {
       "timing",
       "preferredDateTime",
       "location",
+      "location_label",
+      "customer_note",
       "vehicleMake",
       "vehicleModel",
       "vehicleYear",
@@ -311,8 +473,11 @@ async function updateLead(req, res) {
         return res.status(400).json({ message: "Client name is required" });
       }
     }
-    if (patch.clientMobileNumber) {
+    if (Object.prototype.hasOwnProperty.call(patch, "clientMobileNumber")) {
       patch.clientMobileNumber = normalizePhoneE164(patch.clientMobileNumber);
+      if (!patch.clientMobileNumber) {
+        return res.status(400).json({ message: "Client phone number is required" });
+      }
     }
     if (Object.prototype.hasOwnProperty.call(patch, "inquiry")) {
       patch.inquiry = String(patch.inquiry || "").trim();
@@ -320,14 +485,45 @@ async function updateLead(req, res) {
         return res.status(400).json({ message: "Inquiry is required" });
       }
     }
-    if (patch.vehicleYear != null && patch.vehicleYear !== "") {
-      patch.vehicleYear = Number(patch.vehicleYear);
+    if (Object.prototype.hasOwnProperty.call(patch, "vehicleYear")) {
+      // An emptied year box clears the year.
+      if (patch.vehicleYear == null || patch.vehicleYear === "") {
+        patch.vehicleYear = null;
+      } else {
+        const year = Number(patch.vehicleYear);
+        if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+          return res.status(400).json({ message: "Vehicle year must be a year, like 2021" });
+        }
+        patch.vehicleYear = year;
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "preferredDateTime")) {
+      if (patch.preferredDateTime == null || patch.preferredDateTime === "") {
+        patch.preferredDateTime = null;
+      } else if (Number.isNaN(new Date(patch.preferredDateTime).getTime())) {
+        return res.status(400).json({ message: "Preferred date and time is not a valid date" });
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "timing")) {
+      patch.timing =
+        patch.timing === "scheduled" || patch.timing === "immediate" ? patch.timing : undefined;
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "serviceType")) {
+      const raw = String(patch.serviceType || "").trim();
+      patch.serviceType = jobTypeForService(raw) || raw;
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "location_label")) {
+      patch.location_label = cleanText(patch.location_label, LABEL_MAX);
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "customer_note")) {
+      patch.customer_note = cleanText(patch.customer_note, NOTE_MAX);
     }
 
     const before = lead.toObject();
     Object.assign(lead, patch);
     applyCanonicalLeadFields(lead);
     await lead.save();
+    await invalidateLeadListCache();
 
     const changes = computeChanges(before, lead, allowed);
     if (Object.keys(changes).length) {
@@ -346,11 +542,129 @@ async function updateLead(req, res) {
     );
     res.json({ lead: mapLead(populated) });
   } catch (err) {
+    if (err.name === "ValidationError" || err.name === "CastError") {
+      return res.status(400).json({ message: readableValidation(err, "The lead could not be saved") });
+    }
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update lead", error: err.message });
   }
 }
 
+const FIELD_NAMES = {
+  jobType: "job type",
+  dateTime: "date and time",
+  location: "location",
+  clientMobileNumber: "phone number",
+  clientName: "client name",
+  assignedTechnician: "technician",
+  price: "price",
+  vehicleYear: "vehicle year",
+  preferredDateTime: "preferred date and time",
+};
+
+/** A database refusal in words a dispatcher can act on. */
+function readableValidation(err, fallback) {
+  const fieldName = (path) => FIELD_NAMES[path] || path;
+  if (err.name === "CastError") {
+    return `The ${fieldName(err.path)} is not valid`;
+  }
+  const parts = Object.values(err.errors || {}).map((e) => {
+    if (e.kind === "enum") return `"${e.value}" is not a valid ${fieldName(e.path)}`;
+    if (e.kind === "required") return `The ${fieldName(e.path)} is required`;
+    if (e.name === "CastError") return `The ${fieldName(e.path)} is not valid`;
+    return e.message;
+  });
+  return parts.length ? parts.join(". ") : fallback;
+}
+
+function convertRefusal(status, message, extra = {}) {
+  const err = new Error(message);
+  err.status = status;
+  Object.assign(err, extra);
+  return err;
+}
+
+/**
+ * The booking behind a lead must still be waiting for a job: one the customer
+ * cancelled, staff declined, that is done, or that already has its job is
+ * never sent to a technician again (dispatcher QA, 28 Nov).
+ */
+async function assertBookingOpen(lead) {
+  if (!lead.service_request_id) return;
+  const ServiceRequest = require("../../../clicks-shared/models/ServiceRequest");
+  const sr = await ServiceRequest.findById(lead.service_request_id)
+    .select("status job_id declined_by")
+    .lean();
+  if (!sr) return;
+  if (sr.status === "cancelled") {
+    throw convertRefusal(
+      409,
+      sr.declined_by
+        ? "This booking was declined, so it cannot be sent to a technician."
+        : "The customer cancelled this booking in the app, so it cannot be sent to a technician. If they still want the service, they can book again or you can add a new lead.",
+      { code: "SERVICE_REQUEST_CLOSED" }
+    );
+  }
+  if (sr.status === "completed") {
+    throw convertRefusal(409, "This booking is already completed.", {
+      code: "SERVICE_REQUEST_CLOSED",
+    });
+  }
+  if (sr.job_id) {
+    throw convertRefusal(409, "This booking already has a job. Open the job instead.", {
+      code: "SERVICE_REQUEST_HAS_JOB",
+      job_id: String(sr.job_id),
+    });
+  }
+}
+
+/**
+ * Hold the lead for this convert, so a second "Convert to Job" (another
+ * dispatcher, a double click) is refused instead of making a second job
+ * (dispatcher QA, 28 Nov). A claim left by a convert that died is ignored
+ * after CONVERT_CLAIM_MS.
+ */
+async function claimLeadForConvert(lead, adminId) {
+  const now = new Date();
+  const claimed = await Lead.findOneAndUpdate(
+    {
+      _id: lead._id,
+      status: { $in: CONVERTIBLE_LEAD_STATUSES },
+      job_id: null,
+      $or: [
+        { converting_at: null },
+        { converting_at: { $lt: new Date(now.getTime() - CONVERT_CLAIM_MS) } },
+      ],
+    },
+    { $set: { converting_at: now, converting_by: objectIdOrNull(adminId) } },
+    { new: true }
+  );
+  if (claimed) return now;
+
+  const current = await Lead.findById(lead._id).select("status job_id").lean();
+  if (current?.status === "converted" || current?.job_id) {
+    throw convertRefusal(409, "This lead has just been converted to a job.", {
+      code: "LEAD_ALREADY_CONVERTED",
+      job_id: current?.job_id ? String(current.job_id) : undefined,
+    });
+  }
+  throw convertRefusal(
+    409,
+    "Another dispatcher is converting this lead right now. Wait a moment and reload the lead.",
+    { code: "LEAD_CONVERTING" }
+  );
+}
+
+async function releaseConvertClaim(leadId, stamp) {
+  await Lead.updateOne(
+    { _id: leadId, converting_at: stamp },
+    { $set: { converting_at: null, converting_by: null } }
+  ).catch((err) => console.error("lead convert claim not released:", err.message));
+}
+
 async function convertLead(req, res) {
+  let claimStamp = null;
+  let leadId = null;
   try {
     const lead = await Lead.findById(req.params.id).populate(
       "source",
@@ -359,6 +673,7 @@ async function convertLead(req, res) {
     if (!lead) {
       return res.status(404).json({ message: "Lead not found" });
     }
+    leadId = lead._id;
     if (lead.status === "converted") {
       return res.status(400).json({ message: "Lead is already converted" });
     }
@@ -372,6 +687,11 @@ async function convertLead(req, res) {
     if (lead.job_id) {
       return res.status(400).json({ message: "Lead is already linked to a job" });
     }
+
+    const adminId = req.user?.id || req.user?._id || null;
+    claimStamp = await claimLeadForConvert(lead, adminId);
+    // Checked after the claim, so a cancel that lands meanwhile is seen.
+    await assertBookingOpen(lead);
 
     const body = { ...req.body };
     body.lead_id = lead._id;
@@ -389,6 +709,17 @@ async function convertLead(req, res) {
     if (!body.clientEmail) body.clientEmail = lead.clientEmail;
     if (!body.issue) body.issue = lead.inquiry;
     if (!body.location) body.location = lead.location;
+    // The words beside the pin and the note for the technician: the convert
+    // form sends them (edited or not); otherwise the lead's own. Without a
+    // label, createJobRecord keeps the typed place as the label.
+    body.location_label = cleanText(
+      body.location_label != null ? body.location_label : lead.location_label,
+      LABEL_MAX
+    );
+    body.customer_note = cleanText(
+      body.customer_note != null ? body.customer_note : lead.customer_note,
+      NOTE_MAX
+    );
     if (!body.source) body.source = lead.source?._id || lead.source;
     if (!body.subSource) body.subSource = lead.subSource;
     if (!body.vehicleMake) body.vehicleMake = lead.vehicleMake;
@@ -401,9 +732,20 @@ async function convertLead(req, res) {
     if (!body.dateTime && lead.preferredDateTime) {
       body.dateTime = lead.preferredDateTime;
     }
-    if (!body.jobType && lead.serviceType) {
-      body.jobType = lead.serviceType;
+    // A booking's service name becomes its job type here too, for leads made
+    // before the mapping existed ("Oil Change", "Battery Change"...).
+    const rawJobType = String(body.jobType || lead.serviceType || "").trim();
+    const jobType = jobTypeForService(rawJobType);
+    if (!jobType) {
+      throw convertRefusal(
+        400,
+        rawJobType
+          ? `"${rawJobType}" is not a job type. Choose the type of job on the form.`
+          : "Choose the type of job.",
+        { code: "INVALID_JOB_TYPE" }
+      );
     }
+    body.jobType = jobType;
     if (
       (body.price == null || body.price === "") &&
       lead.proposedPrice != null
@@ -433,17 +775,47 @@ async function convertLead(req, res) {
     const priorLostReason = lead.lost_reason || "";
     const { populatedJob } = await createJobRecord(body, {
       notifyTechnicianFn: notifyTechnician,
+      // The job stays in the lead's market.
+      country: await require("../../../clicks-shared/services/countryRegistry").countryOf(lead),
     });
 
-    lead.status = "converted";
-    lead.job_id = populatedJob._id;
-    lead.converted_at = new Date();
-    lead.converted_by = req.user?.id || req.user?._id || null;
+    const finalSet = {
+      status: "converted",
+      job_id: populatedJob._id,
+      converted_at: new Date(),
+      converted_by: objectIdOrNull(adminId),
+      converting_at: null,
+      converting_by: null,
+      // The lead keeps what went to the job.
+      location_label: body.location_label,
+      customer_note: body.customer_note,
+    };
     if (priorStatus === "lost") {
       // Job created = lead reopened via conversion; the lost reason no longer applies.
-      lead.lost_reason = "";
+      finalSet.lost_reason = "";
     }
-    await lead.save();
+    const saved = await Lead.findByIdAndUpdate(
+      lead._id,
+      { $set: finalSet },
+      { new: true }
+    ).populate("source", "mainSourceName");
+    claimStamp = null;
+    await invalidateLeadListCache();
+
+    // A free inspection offer the customer had not confirmed stops waiting:
+    // this job is the visit.
+    if (lead.free_inspection_id) {
+      const Admin = require("../models/Admin");
+      const admin = objectIdOrNull(adminId)
+        ? await Admin.findById(adminId).select("firstName lastName").lean()
+        : null;
+      const name = admin ? `${admin.firstName || ""} ${admin.lastName || ""}`.trim() : "";
+      await require("../../../clicks-shared/services/freeInspection").markConvertedToJob({
+        lead: saved || lead,
+        job: populatedJob,
+        actor: { id: objectIdOrNull(adminId), name: name || "Dispatch" },
+      });
+    }
 
     const changes = {
       status: { from: priorStatus, to: "converted" },
@@ -465,13 +837,26 @@ async function convertLead(req, res) {
     res.status(201).json({
       message: "Lead converted to job",
       job: populatedJob,
-      lead: mapLead(lead),
+      lead: mapLead(saved || lead),
     });
   } catch (err) {
-    const status = err.status || 500;
+    if (claimStamp && leadId) await releaseConvertClaim(leadId, claimStamp);
+    let status = err.status || 500;
+    let message = err.message || "Failed to convert lead";
+    if (err.name === "ValidationError" || err.name === "CastError") {
+      // A database refusal (a value the job cannot hold) is the dispatcher's
+      // to fix on the form, not a server fault.
+      status = 400;
+      message = readableValidation(err, "The job could not be saved");
+    }
+    if (status >= 500) captureHandledError(err, req);
+    const extra = {};
+    if (err.code && typeof err.code === "string") extra.code = err.code;
+    if (err.job_id) extra.job_id = err.job_id;
     res.status(status).json({
-      message: err.message || "Failed to convert lead",
-      error: err.message,
+      message,
+      error: message,
+      ...extra,
     });
   }
 }
@@ -496,7 +881,9 @@ async function markLeadLost(req, res) {
 
     lead.status = "lost";
     lead.lost_reason = String(lost_reason).trim();
+    lead.lost_at = new Date();
     await lead.save();
+    await invalidateLeadListCache();
 
     await recordAudit({
       req,
@@ -516,12 +903,14 @@ async function markLeadLost(req, res) {
     );
     res.json({ lead: mapLead(populated) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to mark lead lost", error: err.message });
   }
 }
 
 module.exports = {
   getLeads,
+  getLeadListStats,
   createLead,
   getLeadById,
   getLeadByServiceRequest,
@@ -529,4 +918,5 @@ module.exports = {
   convertLead,
   markLeadLost,
   mapLead,
+  invalidateLeadListCache,
 };

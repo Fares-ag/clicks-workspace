@@ -7,55 +7,69 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../../core/theme/text_styles.dart';
 
 class ForgetPasswordStepsView extends StatelessWidget {
-  const ForgetPasswordStepsView({super.key});
+  const ForgetPasswordStepsView({super.key, this.darkHero = false});
+
+  final bool darkHero;
 
   @override
   Widget build(BuildContext context) {
+    final titleColor = darkHero ? Colors.white : Colors.black;
+    final iconColor = darkHero ? Colors.white : Colors.black;
+
     return Column(
       children: [
         Stack(
           children: [
-            // Back icon positioned at the left
-            Positioned(
-              left: 16,
+            Positioned.directional(
+              textDirection: Directionality.of(context),
+              start: 0,
               top: 0,
               bottom: 0,
               child: GestureDetector(
-                onTap: () {
-                  if (context.read<ForgetPasswordCubit>().step == 1) {
-                    if (context.read<ForgetPasswordCubit>().showOTPView) {
-                      context.read<ForgetPasswordCubit>().changeOTPview();
-                    } else {
-                      _showExitDialog(context);
-                    }
-                  } else {
-                    context.read<ForgetPasswordCubit>().previousStep();
-                  }
-                },
+                onTap: () => handleBack(context),
                 child: Icon(
-                  Icons.arrow_back_ios,
+                  Icons.arrow_back,
                   size: 18,
-                  color: Colors.black,
+                  color: iconColor,
                 ),
               ),
             ),
-            // Text centered across the entire width
             Center(
+              // The bar names the task; each step's own heading sits below.
+              // Both said "Forgot your password?" on the first step.
               child: Text(
-                'auth.forgot_your_password'.tr(),
+                'auth.reset_password'.tr(),
                 style: TextStyles.font16RegularBlack.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Colors.black,
+                  color: titleColor,
                 ),
               ),
             ),
           ],
         ),
+        SizedBox(height: 16),
       ],
     );
   }
 
-  void _showExitDialog(BuildContext context) async {
+  /// One step back, or the "leave?" question on the first step. Shared by
+  /// the arrow and the phone's Back button, which used to close the screen
+  /// outright and throw away the SMS code.
+  static void handleBack(BuildContext context) {
+    final cubit = context.read<ForgetPasswordCubit>();
+    if (cubit.isLoading) return;
+    if (cubit.step == 1) {
+      if (cubit.showOTPView) {
+        cubit.changeOTPview();
+      } else {
+        _showExitDialog(context);
+      }
+    } else {
+      cubit.previousStep();
+    }
+  }
+
+  static void _showExitDialog(BuildContext context) async {
     var exit = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: false,

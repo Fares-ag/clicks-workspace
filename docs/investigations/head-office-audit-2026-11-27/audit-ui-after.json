@@ -1,0 +1,302 @@
+{
+ "at": "2026-11-27T16:34:18.136Z",
+ "passed": 42,
+ "failed": 0,
+ "page_errors": [],
+ "results": [
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Revenue tile",
+   "shown": "$91,554",
+   "data": 91553.57
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Jobs tile",
+   "shown": "975",
+   "data": 975
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Completed tile",
+   "shown": "664",
+   "data": 664
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Cancelled tile",
+   "shown": "24%",
+   "data": 24
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "New customers tile",
+   "shown": "12",
+   "data": 12
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Needs attention tile",
+   "shown": "4",
+   "data": 4
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Cancelled tile, jobs underneath",
+   "shown": "234 jobs",
+   "data": 234
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "United Arab Emirates row, revenue",
+   "shown": "AED 0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "United Arab Emirates row, jobs",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "United Arab Emirates row, completed",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Egypt row, revenue",
+   "shown": "EGP 0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Egypt row, jobs",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Egypt row, completed",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Qatar row, revenue",
+   "shown": "QAR 333,255",
+   "data": 333254.99
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Qatar row, jobs",
+   "shown": "975",
+   "data": 975
+  },
+  {
+   "ok": true,
+   "page": "Overview",
+   "what": "Qatar row, completed",
+   "shown": "664",
+   "data": 664
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Revenue tile",
+   "shown": "$82,816",
+   "data": 82815.93
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Gross profit tile",
+   "shown": "$55,590",
+   "data": 55589.74
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Profit after running costs tile",
+   "shown": "$55,590",
+   "data": 55589.74
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Completed jobs tile",
+   "shown": "595",
+   "data": 595
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Finished and unpaid tile",
+   "shown": "$21,936",
+   "data": 21935.99
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Cash not yet banked tile",
+   "shown": "$62,229",
+   "data": 62228.85
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Qatar, profit and loss: jobs",
+   "shown": "595",
+   "data": 595
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Qatar, profit and loss: revenue",
+   "shown": "QAR 301,450",
+   "data": 301449.99
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Qatar, profit and loss: job costs",
+   "shown": "QAR 99,103",
+   "data": 99103.34
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Qatar, profit and loss: gross profit",
+   "shown": "QAR 202,347",
+   "data": 202346.65
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Qatar, profit and loss: margin",
+   "shown": "67.1%",
+   "data": 67.1
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Customers tile",
+   "shown": "14",
+   "data": 14
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Active in the period tile",
+   "shown": "1",
+   "data": 1
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Packages in force tile",
+   "shown": "1",
+   "data": 1
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Leads tile",
+   "shown": "2,418",
+   "data": 2418
+  },
+  {
+   "ok": true,
+   "page": "Map, right now",
+   "what": "Qatar: online and free",
+   "shown": "1",
+   "data": 1
+  },
+  {
+   "ok": true,
+   "page": "Map, right now",
+   "what": "Qatar: on a job",
+   "shown": "7",
+   "data": 7
+  },
+  {
+   "ok": true,
+   "page": "Map, right now",
+   "what": "Qatar: SOS waiting",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Map, right now",
+   "what": "Qatar: jobs under way",
+   "shown": "546",
+   "data": 546
+  },
+  {
+   "ok": true,
+   "page": "People",
+   "what": "Can sign in tile",
+   "shown": "15",
+   "data": 15
+  },
+  {
+   "ok": true,
+   "page": "People",
+   "what": "Set-up accounts still on tile",
+   "shown": "5",
+   "data": 5
+  },
+  {
+   "ok": true,
+   "page": "People",
+   "what": "one row per account",
+   "shown": "16",
+   "data": 16
+  },
+  {
+   "ok": true,
+   "page": "Alerts",
+   "what": "Urgent tile",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Alerts",
+   "what": "Look at this tile",
+   "shown": "3",
+   "data": 3
+  },
+  {
+   "ok": true,
+   "page": "Alerts",
+   "what": "For information tile",
+   "shown": "1",
+   "data": 1
+  },
+  {
+   "ok": true,
+   "page": "Alerts",
+   "what": "one line per alert",
+   "shown": "4",
+   "data": 4
+  }
+ ]
+}

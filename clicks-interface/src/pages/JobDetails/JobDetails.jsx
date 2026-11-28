@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useGetJobByIdQuery, useGetJobRepairsQuery, useUpdateJobMutation, useLazyDownloadJobReceiptQuery, useHoldJobMutation, useResumeJobMutation, useCompleteJobMutation, useCancelJobMutation, useApproveHoldRequestMutation, useRejectHoldRequestMutation } from "../../store/jobApi";
+import { useGetJobByIdQuery, useGetJobRepairsQuery, useUpdateJobMutation, useLazyDownloadJobReceiptQuery, useHoldJobMutation, useResumeJobMutation, useCompleteJobMutation, useCancelJobMutation, useApproveHoldRequestMutation, useRejectHoldRequestMutation, useMarkGarageReadyMutation } from "../../store/jobApi";
+import LocationPreview from "../../components/LocationPreview.jsx";
+import { marketTimeZone } from "../../utils/marketTime";
 import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import SuccessModal from "../../components/SuccessModal";
 import ReassignJobModal from "../../components/ReassignJobModal.jsx";
+import InspectionFeePanel from "../../components/InspectionFeePanel.jsx";
 import { canReassignJob, jobReassignReasonLabel } from "../../utils/jobReassign.js";
 import "../../components/ConfirmationModal.css";
 import { useAdminSocket } from "../../context/AdminSocketContext.jsx";
@@ -11,6 +14,7 @@ import "./JobDetails.css";
 import { jobTypeLabel, matchesJobTypeExpertise } from "../../constants/jobTypes";
 import { isSourceLockedJob, formatJobSourceLabel } from "../../utils/jobOrigin.js";
 import { getJobStatusCssClass, getJobStatusLabel } from "../../utils/jobStatusLabels";
+import { curCode, curShort, currentMarket } from "../../utils/market";
 
 const HOLDABLE_STATUSES = ["accepted", "en_route", "arrived", "in_progress"];
 const COMPLETABLE_STATUSES = ["pending", "assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
@@ -40,6 +44,53 @@ function getJobVehicleInfo(job) {
     year: job.vehicleYear ?? null,
     licensePlate: job.licensePlate || "",
   };
+}
+
+
+/**
+ * Where the technician's phone was at a step of the job. The server keeps
+ * two: where the work was started and where it was completed (a job can
+ * begin in Doha and be delivered in Al Khor).
+ */
+function stepPoint(place) {
+  const lat = Number(place?.latitude);
+  const lng = Number(place?.longitude);
+  if (!place || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, area: String(place.area || "").trim() };
+}
+
+/** Metres between two step places, in a straight line; null when either is missing. */
+function metersApart(a, b) {
+  const p = stepPoint(a);
+  const q = stepPoint(b);
+  if (!p || !q) return null;
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(q.lat - p.lat);
+  const dLng = rad(q.lng - p.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(p.lat)) * Math.cos(rad(q.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function StepPlace({ label, place }) {
+  const point = stepPoint(place);
+  if (!point) return null;
+  const coords = `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+  return (
+    <div className="job-details-location job-details-step-place">
+      <span className="job-details-step-label">{label}</span>
+      <a
+        href={`https://www.google.com/maps?q=${point.lat},${point.lng}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="job-details-location-link"
+        title={coords}
+      >
+        {point.area || coords}
+      </a>
+    </div>
+  );
 }
 
 function JobDetails() {
@@ -92,6 +143,9 @@ function JobDetails() {
   const [locationValue, setLocationValue] = useState("");
   const [savingLocation, setSavingLocation] = useState(false);
   const [locationError, setLocationError] = useState("");
+  // The words beside the pin and the note the technician reads.
+  const [labelValue, setLabelValue] = useState("");
+  const [noteValue, setNoteValue] = useState("");
   const techDropdownRef = useRef(null);
   const [showReassignModal, setShowReassignModal] = useState(false);
 
@@ -103,6 +157,24 @@ function JobDetails() {
     !job.legacyTechnicianName?.trim() &&
     !["completed", "cancelled"].includes(job.job_status);
   const technicianFieldLocked = Boolean(job?.assignedTechnician) && !canPickInitialTechnician;
+  // An SOS job waiting for its inspection fee is given out by the fee flow;
+  // the server refuses a plain assignment (dispatcher QA, 28 Nov).
+  const feeDue = job?.inspection_fee?.status === "due";
+  const [markGarageReady] = useMarkGarageReadyMutation();
+  const [garageReadying, setGarageReadying] = useState(false);
+  const handleGarageReady = async () => {
+    if (!job?._id) return;
+    if (!window.confirm("Mark the car as ready at the garage? The technician is told to pick it up and return it.")) return;
+    setGarageReadying(true);
+    try {
+      await markGarageReady({ id: job._id }).unwrap();
+      refetch();
+    } catch (err) {
+      alert(err?.data?.message || err?.data?.error || "Could not mark the car ready");
+    } finally {
+      setGarageReadying(false);
+    }
+  };
   const repairsFromDetail = data?.repairs;
   const repairsFromQuery = repairsData?.repairs;
   const repairs =
@@ -277,6 +349,8 @@ function JobDetails() {
   // signature; completed jobs are rejected server-side (400).
   const startEditLocation = () => {
     setLocationValue(String(job?.location || ""));
+    setLabelValue(String(job?.location_label || ""));
+    setNoteValue(String(job?.customer_note || ""));
     setLocationError("");
     setEditingLocation(true);
   };
@@ -295,7 +369,22 @@ function JobDetails() {
     setSavingLocation(true);
     setLocationError("");
     try {
-      const result = await updateJob({ id: job._id, location: next }).unwrap();
+      // Send the place only when it changed (the server then re-reads it and
+      // replaces the words beside the pin unless new ones are given here).
+      const body = { id: job._id };
+      const placeChanged = next !== String(job?.location || "").trim();
+      if (placeChanged) body.location = next;
+      if (labelValue.trim() !== String(job?.location_label || "").trim() || placeChanged) {
+        body.location_label = labelValue.trim();
+      }
+      if (noteValue.trim() !== String(job?.customer_note || "").trim()) {
+        body.customer_note = noteValue.trim();
+      }
+      if (Object.keys(body).length === 1) {
+        setEditingLocation(false);
+        return;
+      }
+      const result = await updateJob(body).unwrap();
       setEditingLocation(false);
       setSuccessMessage(
         result?.signatureCleared
@@ -465,6 +554,8 @@ function JobDetails() {
     setApprovingHoldRequest(true);
     try {
       await approveHoldRequest({ id: job._id }).unwrap();
+      // Other dispatchers' hold-request popups for this job close at once.
+      socket?.emit("adminHandled", { kind: "hold_request", id: String(job._id) });
       refetch();
     } catch (err) {
       alert(err?.data?.message || err?.data?.error || err?.message || 'Failed to approve hold request');
@@ -483,8 +574,14 @@ function JobDetails() {
       }).unwrap();
       setShowRejectHoldModal(false);
       setRejectHoldNote('');
+      socket?.emit("adminHandled", { kind: "hold_request", id: String(job._id) });
       refetch();
     } catch (err) {
+      // Someone else decided first: close the dialog, show the job as it is.
+      if (err?.status === 409) {
+        setShowRejectHoldModal(false);
+        refetch();
+      }
       alert(err?.data?.message || err?.data?.error || err?.message || 'Failed to reject hold request');
     } finally {
       setRejectingHoldRequest(false);
@@ -510,7 +607,7 @@ function JobDetails() {
       const link = document.createElement('a');
       const ref = String(job.job_reference || job._id || 'receipt').replace(/[^\w.-]+/g, '-');
       link.href = url;
-      link.download = `sanadcom-receipt-${ref}.pdf`;
+      link.download = `sanad-receipt-${ref}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -536,15 +633,19 @@ function JobDetails() {
 
   // Format date and time
   const jobDate = new Date(job.dateTime);
-  const formattedDate = jobDate.toLocaleDateString('en-US', { 
-    month: 'numeric', 
-    day: 'numeric', 
-    year: 'numeric' 
+  // Day/month/year in the market's time, like the jobs list (this page
+  // showed 11/28/2026 in the PC's zone beside a list showing 28/11/2026).
+  const formattedDate = jobDate.toLocaleDateString('en-GB', {
+    timeZone: marketTimeZone(),
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
   });
-  const formattedTime = jobDate.toLocaleTimeString('en-US', { 
-    hour: 'numeric', 
+  const formattedTime = jobDate.toLocaleTimeString('en-US', {
+    timeZone: marketTimeZone(),
+    hour: 'numeric',
     minute: '2-digit',
-    hour12: true 
+    hour12: true
   });
 
   const statusCssClass = getJobStatusCssClass(job.job_status);
@@ -572,6 +673,7 @@ function JobDetails() {
         </div>
 
         <div className="job-details-content">
+          <InspectionFeePanel job={job} />
           {/* Job Information Section */}
           <div className="job-details-section">
             <div className="job-details-section-left">
@@ -600,6 +702,22 @@ function JobDetails() {
                         {formatJobLocationDisplay(job)}
                       </a>
                     </div>
+                    {(job.location_label || job.customer_note) && !editingLocation && (
+                      <div className="job-details-location-words">
+                        {job.location_label && (
+                          <div>
+                            <span className="job-details-label">Place, as typed</span>{" "}
+                            {job.location_label}
+                          </div>
+                        )}
+                        {job.customer_note && (
+                          <div>
+                            <span className="job-details-label">Note for the technician</span>{" "}
+                            {job.customer_note}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {job.job_status === "completed" ? (
                       <span className="job-details-location-helper">
                         Location cannot be changed after completion
@@ -614,6 +732,29 @@ function JobDetails() {
                           placeholder="Address, lat/lng, or Google Maps / Waze link"
                           disabled={savingLocation}
                           autoFocus
+                        />
+                        <LocationPreview
+                          value={
+                            locationValue.trim() !== String(job?.location || "").trim() ? locationValue : ""
+                          }
+                        />
+                        <input
+                          type="text"
+                          className="job-details-input job-details-location-input"
+                          value={labelValue}
+                          onChange={(e) => setLabelValue(e.target.value)}
+                          placeholder="Place in words (building, street, area) — shown to the technician"
+                          maxLength={500}
+                          disabled={savingLocation}
+                        />
+                        <input
+                          type="text"
+                          className="job-details-input job-details-location-input"
+                          value={noteValue}
+                          onChange={(e) => setNoteValue(e.target.value)}
+                          placeholder="Note for the technician (gate code, floor, landmark)"
+                          maxLength={500}
+                          disabled={savingLocation}
                         />
                         <div className="job-details-location-edit-actions">
                           <button
@@ -648,6 +789,24 @@ function JobDetails() {
                     )}
                   </div>
                   
+                  {(stepPoint(job.started_location) || stepPoint(job.completed_location)) && (
+                    <div className="job-details-info-group">
+                      <span className="job-details-label">Where the work was done</span>
+                      <StepPlace label="Started" place={job.started_location} />
+                      <StepPlace label="Completed" place={job.completed_location} />
+                      {(() => {
+                        const apart = metersApart(job.started_location, job.completed_location);
+                        if (apart == null || apart < 500) return null;
+                        return (
+                          <span className="job-details-location-helper">
+                            Completed {(apart / 1000).toFixed(apart < 10000 ? 1 : 0)} km from where it
+                            was started
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  )}
+
                   {job.job_status === 'completed' && job.completed_at && (
                     <div className="job-details-info-group">
                       <span className="job-details-label">Completion Date</span>
@@ -656,13 +815,13 @@ function JobDetails() {
                           year: 'numeric', 
                           month: 'short', 
                           day: 'numeric',
-                          timeZone: 'Asia/Qatar'
+                          timeZone: currentMarket().timezone
                         })} - {new Date(job.completed_at).toLocaleTimeString('en-US', { 
                           hour: '2-digit', 
                           minute: '2-digit',
                           second: '2-digit',
                           hour12: true,
-                          timeZone: 'Asia/Qatar'
+                          timeZone: currentMarket().timezone
                         })}
                       </span>
                     </div>
@@ -724,7 +883,7 @@ function JobDetails() {
                   
                   <div className="job-details-info-group">
                     <span className="job-details-label">Email Address</span>
-                    <span className="job-details-value">{job.customer_id?.email || 'N/A'}</span>
+                    <span className="job-details-value">{job.customer_id?.email || job.clientEmail || 'N/A'}</span>
                   </div>
                 </div>
 
@@ -1020,7 +1179,7 @@ function JobDetails() {
                             hour: "numeric",
                             minute: "2-digit",
                             hour12: true,
-                            timeZone: "Asia/Qatar",
+                            timeZone: currentMarket().timezone,
                           })}
                         </span>
                       )}
@@ -1182,7 +1341,12 @@ function JobDetails() {
                       className="job-details-vehicle-icon"
                     />
                     <span className="job-details-input-text-disabled">
-                      {selectedTechnician.assignedVehicle.year} {selectedTechnician.assignedVehicle.make?.name} {selectedTechnician.assignedVehicle.model?.name} - {selectedTechnician.assignedVehicle.plateNumber}
+                      {[
+                        selectedTechnician.assignedVehicle.year,
+                        selectedTechnician.assignedVehicle.make?.makeName || selectedTechnician.assignedVehicle.make?.name,
+                        selectedTechnician.assignedVehicle.model?.modelName || selectedTechnician.assignedVehicle.model?.name,
+                      ].filter(Boolean).join(" ")}
+                      {selectedTechnician.assignedVehicle.plateNumber ? ` - ${selectedTechnician.assignedVehicle.plateNumber}` : ""}
                     </span>
                   </>
                 )}
@@ -1248,7 +1412,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={currentEstimate ? `QR ${currentEstimate.toFixed(2)}` : ''}
+                      value={currentEstimate ? `${curShort()} ${currentEstimate.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1260,7 +1424,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input job-details-input-error"
                       placeholder="0"
-                      value={totalCost ? `QR ${totalCost.toFixed(2)}` : ''}
+                      value={totalCost ? `${curShort()} ${totalCost.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1272,7 +1436,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={serviceCharge ? `QR ${serviceCharge.toFixed(2)}` : 'QR 0.00'}
+                      value={serviceCharge ? `${curShort()} ${serviceCharge.toFixed(2)}` : `${curShort()} 0.00`}
                       readOnly
                       disabled
                     />
@@ -1286,7 +1450,7 @@ function JobDetails() {
                       type="text" 
                       className={`job-details-input ${currentProfit >= 0 ? 'job-details-input-success' : 'job-details-input-error'}`}
                       placeholder="0"
-                      value={`QR ${currentProfit.toFixed(2)}`}
+                      value={`${curShort()} ${currentProfit.toFixed(2)}`}
                       readOnly
                       disabled
                     />
@@ -1298,7 +1462,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={dispatcherEstimate ? `QR ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
+                      value={dispatcherEstimate ? `${curShort()} ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1310,7 +1474,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={technicianEstimate ? `QR ${technicianEstimate.toFixed(2)}` : 'N/A'}
+                      value={technicianEstimate ? `${curShort()} ${technicianEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1342,7 +1506,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
+                              value={`${curShort()} ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
                               readOnly
                               disabled
                             />
@@ -1362,7 +1526,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${repair.price?.toFixed(2) || '0.00'}`}
+                              value={`${curShort()} ${repair.price?.toFixed(2) || '0.00'}`}
                               readOnly
                               disabled
                             />
@@ -1406,7 +1570,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={currentEstimate ? `QR ${currentEstimate.toFixed(2)}` : ''}
+                      value={currentEstimate ? `${curShort()} ${currentEstimate.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1418,7 +1582,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input job-details-input-error"
                       placeholder="0"
-                      value={totalCost ? `QR ${totalCost.toFixed(2)}` : ''}
+                      value={totalCost ? `${curShort()} ${totalCost.toFixed(2)}` : ''}
                       readOnly
                       disabled
                     />
@@ -1430,7 +1594,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="0"
-                      value={serviceCharge ? `QR ${serviceCharge.toFixed(2)}` : 'QR 0.00'}
+                      value={serviceCharge ? `${curShort()} ${serviceCharge.toFixed(2)}` : `${curShort()} 0.00`}
                       readOnly
                       disabled
                     />
@@ -1444,7 +1608,7 @@ function JobDetails() {
                       type="text" 
                       className={`job-details-input ${currentProfit >= 0 ? 'job-details-input-success' : 'job-details-input-error'}`}
                       placeholder="0"
-                      value={`QR ${currentProfit.toFixed(2)}`}
+                      value={`${curShort()} ${currentProfit.toFixed(2)}`}
                       readOnly
                       disabled
                     />
@@ -1456,7 +1620,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={dispatcherEstimate ? `QR ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
+                      value={dispatcherEstimate ? `${curShort()} ${dispatcherEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1468,7 +1632,7 @@ function JobDetails() {
                       type="text" 
                       className="job-details-input"
                       placeholder="Not set"
-                      value={technicianEstimate ? `QR ${technicianEstimate.toFixed(2)}` : 'N/A'}
+                      value={technicianEstimate ? `${curShort()} ${technicianEstimate.toFixed(2)}` : 'N/A'}
                       readOnly
                       disabled
                     />
@@ -1500,7 +1664,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
+                              value={`${curShort()} ${((Number(repair.cost) || 0) * (repair.quantity || 1)).toFixed(2)}`}
                               readOnly
                               disabled
                             />
@@ -1520,7 +1684,7 @@ function JobDetails() {
                             <input 
                               type="text" 
                               className="job-details-input"
-                              value={`QR ${repair.price?.toFixed(2) || '0.00'}`}
+                              value={`${curShort()} ${repair.price?.toFixed(2) || '0.00'}`}
                               readOnly
                               disabled
                             />
@@ -1561,8 +1725,14 @@ function JobDetails() {
         </div>
 
         {/* Action Buttons */}
+        {job.archived && (
+          <div className="job-details-archived-banner">
+            This job was deleted. It is shown for reference only; nothing on it can be changed.
+          </div>
+        )}
+        {!job.archived && (
         <div className="job-details-actions">
-          <button 
+          <button
             className={`job-details-btn ${job.job_status === 'completed' ? 'job-details-btn-secondary' : 'job-details-btn-secondary-disabled'}`}
             onClick={handleDownloadReceipt}
             disabled={job.job_status !== 'completed' || downloadingReceipt}
@@ -1587,7 +1757,19 @@ function JobDetails() {
               {holding ? 'Holding...' : 'Put on hold'}
             </button>
           )}
-          {job.job_status === 'on_hold' && (
+          {job.job_status === 'on_hold' && job.garage?.phase === 'at_garage' && (
+            // A car at the garage comes back through "garage ready" (it
+            // tells the technician and the customer); "Resume job" refused
+            // it and there was no other button (dispatcher QA, 28 Nov).
+            <button
+              className="job-details-btn job-details-btn-primary"
+              onClick={handleGarageReady}
+              disabled={garageReadying}
+            >
+              {garageReadying ? 'Saving...' : 'Car is ready at the garage'}
+            </button>
+          )}
+          {job.job_status === 'on_hold' && job.garage?.phase !== 'at_garage' && (
             <button
               className="job-details-btn job-details-btn-primary"
               onClick={handleResumeJob}
@@ -1596,25 +1778,28 @@ function JobDetails() {
               {resuming ? 'Resuming...' : 'Resume job'}
             </button>
           )}
-          {COMPLETABLE_STATUSES.includes(job.job_status) && (
+          {COMPLETABLE_STATUSES.includes(job.job_status) && job.assignedTechnician && (
             <button
               className="job-details-btn job-details-btn-primary"
               onClick={() => setShowCompleteModal(true)}
-              disabled={completing}
+              disabled={completing || job.price == null}
+              title={job.price == null ? 'Set the job price first (0 for a free job)' : undefined}
             >
               {completing ? 'Completing...' : 'Mark as completed'}
             </button>
           )}
           {canPickInitialTechnician && (
-            <button 
+            <button
               className="job-details-btn job-details-btn-primary"
               onClick={handleSave}
-              disabled={!selectedTechnician}
+              disabled={!selectedTechnician || feeDue}
+              title={feeDue ? 'Waiting for the inspection fee: use "Confirm without payment" above, or wait for the customer to pay.' : undefined}
             >
               Assign technician
             </button>
           )}
         </div>
+        )}
       </div>
 
       <ReassignJobModal
@@ -1707,7 +1892,7 @@ function JobDetails() {
                   </div>
                   {cancelRefund === 'partial' && (
                     <label className="pay-field">
-                      <span className="pay-field-label">Refund amount (QAR)</span>
+                      <span className="pay-field-label">Refund amount ({curCode()})</span>
                       <input
                         type="number"
                         min="0"
@@ -1767,6 +1952,15 @@ function JobDetails() {
               <div className="confirmation-modal-title">Mark job as completed</div>
               <div className="confirmation-modal-message" style={{ marginBottom: '16px' }}>
                 This closes the job in dispatch. Payment and signature are not required for admin completion.
+                {job.payment_status === 'unpaid' && Number(job.price) > 0 && (
+                  <>
+                    {' '}The customer has not paid: the job is recorded as <strong>pay later</strong>, the customer still
+                    owes the bill, and nothing is added to the technician's cash.
+                  </>
+                )}
+                {job.payment_status === 'unpaid' && Number(job.price) === 0 && (
+                  <> The price is 0: the job is recorded as free (waived).</>
+                )}
               </div>
               <label className="job-details-label" style={{ display: 'block' }}>
                 Job ID / reference (optional)

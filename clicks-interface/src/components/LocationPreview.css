@@ -1,0 +1,45 @@
+.location-preview,
+.location-preview-note {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #344054;
+}
+
+.location-preview-line {
+  overflow-wrap: anywhere;
+}
+
+.location-preview-pin {
+  font-weight: 600;
+  color: #101828;
+}
+
+.location-preview-muted {
+  color: #667085;
+  overflow-wrap: anywhere;
+}
+
+.location-preview a {
+  color: #981f1f;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.location-preview-warning {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  color: #93370d;
+}
+
+.location-preview-error {
+  margin-top: 4px;
+  color: #b42318;
+}
+
+.location-preview-note {
+  color: #475467;
+}

@@ -69,7 +69,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Clicks Technician collects your device\'s precise location, '
+            'Sanad Technician collects your device\'s precise location, '
             'including when the app is closed or not in use, while your status '
             'is Online or you have an active job.',
             style: TextStyles.font14RegularGrey.copyWith(
@@ -112,7 +112,7 @@ class _BackgroundLocationDisclosureDialog extends StatelessWidget {
           ),
           SizedBox(height: 12.h),
           Text(
-            'Your live location is shared with Clicks operations staff and, '
+            'Your live location is shared with Sanad RSA operations staff and, '
             'during an active job, with the customer for that job. We do not sell '
             'your location data.',
             style: TextStyles.font14RegularGrey.copyWith(

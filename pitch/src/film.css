@@ -1,0 +1,215 @@
+@font-face { font-family: "Helvetica Neue"; src: url(../assets/fonts/HelveticaNeueLight.otf); font-weight: 300; }
+@font-face { font-family: "Helvetica Neue"; src: url(../assets/fonts/HelveticaNeueRoman.otf); font-weight: 400; }
+@font-face { font-family: "Helvetica Neue"; src: url(../assets/fonts/HelveticaNeueMedium.otf); font-weight: 500; }
+@font-face { font-family: "Helvetica Neue"; src: url(../assets/fonts/HelveticaNeueBold.otf); font-weight: 700; }
+
+:root {
+  --brand: #981f1f;
+  --brand-hover: #7a1919;
+  --brand-deep: #5e1212;
+  --tint: #fdf1f1;
+  --line: #efc9c9;
+  --ink: #101828;
+  --muted: #344054;
+  --amber: #f79009;
+  --live: #12b76a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #000; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+
+.frame { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+.bg-deep { background: radial-gradient(1200px 900px at 76% 46%, #8a1c1c 0%, #5e1212 46%, #2b0808 100%); }
+.bg-ink { background: radial-gradient(1000px 640px at 92% 104%, rgba(152, 31, 31, 0.55), rgba(152, 31, 31, 0) 70%), radial-gradient(1300px 900px at 60% 30%, #1a2030 0%, #101828 55%, #0b0f18 100%); }
+.bg-red-ink { background: radial-gradient(1200px 800px at 80% 50%, #4a1111 0%, #1a1016 55%, #0d0f18 100%); }
+
+/* Film chrome: wordmark, which question we are on, six-part progress. */
+.mark { position: absolute; left: 64px; top: 48px; height: 34px; }
+.mark img { height: 100%; display: block; }
+.q { position: absolute; right: 64px; top: 52px; font-size: 20px; font-weight: 500; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.72); }
+.q b { color: #fff; font-weight: 700; margin-right: 12px; }
+.prog { position: absolute; left: 64px; right: 64px; bottom: 40px; height: 4px; display: flex; gap: 8px; }
+.prog i { flex: 1; background: rgba(255, 255, 255, 0.18); border-radius: 2px; position: relative; overflow: hidden; }
+.prog i.done { background: rgba(255, 255, 255, 0.85); }
+.prog i.now::after { content: ""; position: absolute; inset: 0; width: var(--p, 50%); background: #fff; border-radius: 2px; }
+
+/* Words */
+.col { position: absolute; left: 96px; width: 440px; }
+.role { display: inline-block; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 9px 16px 8px; border-radius: 999px; background: #fff; color: var(--brand); }
+.cap { font-size: 52px; line-height: 1.08; font-weight: 700; letter-spacing: -0.01em; margin-top: 26px; }
+.sub { font-size: 24px; line-height: 1.4; color: rgba(255, 255, 255, 0.78); margin-top: 22px; font-weight: 400; }
+
+/* Customer, Dispatch, Technician: the three people on one job. */
+.rail { position: absolute; left: 96px; bottom: 96px; display: flex; align-items: center; font-size: 18px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
+.rail span { display: flex; align-items: center; gap: 10px; }
+.rail span::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.55); }
+.rail span.on { color: #fff; font-weight: 700; }
+.rail span.on::before { background: #fff; border-color: #fff; box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.2); }
+.rail span.was::before { background: rgba(255, 255, 255, 0.55); }
+.rail em { width: 44px; height: 2px; background: rgba(255, 255, 255, 0.3); margin: 0 12px; }
+
+/* A real screenshot in a plain dark case. */
+.phone { position: absolute; padding: 11px; border-radius: 42px; background: #0b0f1a; box-shadow: 0 40px 80px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.phone .scr { position: relative; width: var(--w); border-radius: 32px; overflow: hidden; background: #fff; aspect-ratio: 780 / 1688; }
+.phone .scr img { width: 100%; display: block; }
+/* Phone captures: the Android status bar (44 of 1170 px) is cut off. */
+.phone.cut .scr { aspect-ratio: 540 / 1126; }
+.phone.cut .scr img { margin-top: calc(var(--w) * -44 / 540); }
+.phone.dim { opacity: 0.5; }
+.phone.lit { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18), 0 0 90px 24px rgba(255, 120, 120, 0.42), 0 40px 80px rgba(0, 0, 0, 0.45); }
+.tag { position: absolute; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-align: center; }
+
+/* The button being pressed. Positions are % of the screenshot. */
+.ring { position: absolute; border-radius: 14px; outline: 4px solid #101828; outline-offset: 5px; box-shadow: 0 0 0 13px rgba(255, 255, 255, 0.9); }
+.tap { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); border: 3px solid #101828; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
+.cursor { position: absolute; width: 34px; height: 46px; margin: -2px 0 0 -4px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
+
+/* The admin site in a plain browser window. */
+.win { position: absolute; width: var(--w); border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.win .bar { height: 38px; background: #f2f4f7; border-bottom: 1px solid #e4e7ec; display: flex; align-items: center; gap: 7px; padding: 0 14px; }
+.win .bar i { width: 11px; height: 11px; border-radius: 50%; background: #d0d5dd; }
+.win .bar span { margin-left: 14px; font-size: 14px; color: #667085; background: #fff; border: 1px solid #e4e7ec; border-radius: 7px; padding: 4px 14px; }
+.win .shot { position: relative; overflow: hidden; aspect-ratio: 1440 / 900; background: #f5f6f8; }
+.win .shot img { display: block; }
+
+.arrow { position: absolute; height: 3px; background: rgba(255, 255, 255, 0.6); }
+.arrow::after { content: ""; position: absolute; right: -2px; top: -7px; border-left: 14px solid rgba(255, 255, 255, 0.8); border-top: 8.5px solid transparent; border-bottom: 8.5px solid transparent; }
+
+/* Scene 1 */
+.s1 .logo { position: absolute; left: 120px; top: 246px; height: 96px; }
+.s1 h1 { position: absolute; left: 120px; top: 392px; width: 860px; font-size: 92px; line-height: 1.02; letter-spacing: -0.02em; font-weight: 700; }
+.s1 p { position: absolute; left: 120px; top: 716px; width: 800px; font-size: 31px; line-height: 1.4; color: rgba(255, 255, 255, 0.86); }
+.s1 p b { color: #fff; font-weight: 700; }
+
+/* Scene 2 */
+.s2 h2 { position: absolute; left: 120px; top: 210px; font-size: 68px; font-weight: 700; letter-spacing: -0.015em; }
+.old { position: absolute; top: 430px; width: 380px; height: 330px; border-radius: 24px; border: 1.5px solid rgba(239, 201, 201, 0.35); background: rgba(255, 255, 255, 0.04); padding: 36px; }
+.old b { display: block; font-size: 22px; color: #f0a3a3; font-weight: 500; letter-spacing: 0.06em; }
+.old strong { display: block; font-size: 42px; line-height: 1.1; margin-top: 18px; font-weight: 700; }
+.old span { display: block; font-size: 23px; line-height: 1.35; color: rgba(255, 255, 255, 0.7); margin-top: 16px; }
+.s2b .old { top: 160px; height: 150px; width: 300px; padding: 24px 26px; opacity: 0.55; }
+.s2b .old strong { font-size: 30px; margin-top: 8px; text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: rgba(255, 255, 255, 0.7); }
+.s2b .old b { font-size: 17px; }
+.sos { position: absolute; left: 730px; top: 400px; width: 460px; height: 460px; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.12), 0 0 140px 30px rgba(220, 70, 70, 0.5); }
+.sos img { position: absolute; width: 608px; left: -74px; top: -691px; }
+.s2b h2 { left: 1250px; top: 520px; width: 560px; font-size: 64px; line-height: 1.05; }
+.s2b .sub { position: absolute; left: 1250px; top: 680px; width: 520px; font-size: 28px; }
+.fall { position: absolute; width: 2px; background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0)); transform-origin: top; }
+
+/* Scene 4 */
+.s4 h2 { position: absolute; left: 0; right: 0; top: 120px; text-align: center; font-size: 62px; font-weight: 700; letter-spacing: -0.015em; }
+.s4 h2 span { color: rgba(255, 255, 255, 0.6); }
+.brace { position: absolute; left: 250px; right: 250px; top: 944px; height: 26px; border: 2px solid rgba(255, 255, 255, 0.45); border-top: 0; border-radius: 0 0 16px 16px; }
+.brace b { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: #150d14; padding: 0 22px; font-size: 26px; letter-spacing: 0.14em; }
+
+/* Scene 5 */
+.s5 h2 { position: absolute; left: 120px; top: 226px; font-size: 68px; font-weight: 700; letter-spacing: -0.015em; }
+.s5 .live { position: absolute; left: 124px; top: 176px; font-size: 22px; font-weight: 700; letter-spacing: 0.1em; color: #6ce9a6; display: flex; align-items: center; gap: 12px; }
+.s5 .live::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 6px rgba(18, 183, 106, 0.25); }
+.num { position: absolute; top: 470px; width: 800px; }
+.num strong { display: block; font-size: 132px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+.num span { display: block; margin-top: 12px; font-size: 30px; line-height: 1.3; color: rgba(255, 255, 255, 0.8); }
+.num::before { content: ""; display: block; width: 72px; height: 6px; background: #d94a4a; border-radius: 3px; margin-bottom: 22px; }
+
+/* Scene 6 */
+.map { position: absolute; inset: 0; background: radial-gradient(1400px 900px at 60% 45%, #1c0b0e 0%, #100709 70%); }
+.map svg { width: 100%; height: 100%; display: block; }
+.map path { fill: #2c1518; stroke: #5a2c30; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.map path.qa { fill: #981f1f; stroke: #f0a3a3; stroke-width: 2; }
+.map path.next { fill: rgba(247, 144, 9, 0.13); stroke: #f79009; stroke-width: 2; }
+.map path.soon { fill: rgba(247, 144, 9, 0.16); stroke: #f79009; stroke-width: 2; }
+.map path.faint { fill: #371b1f; stroke: #7a4046; stroke-dasharray: 5 5; }
+.map .route { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 2.5; stroke-dasharray: 3 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.shade { position: absolute; inset: 0; background: linear-gradient(rgba(16, 7, 9, 0.78), rgba(16, 7, 9, 0) 22%, rgba(16, 7, 9, 0) 58%, rgba(16, 7, 9, 0.9)); }
+.shade.deep { background: linear-gradient(rgba(16, 7, 9, 0.78), rgba(16, 7, 9, 0) 22%, rgba(16, 7, 9, 0) 48%, rgba(16, 7, 9, 0.94) 74%); }
+.pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 4px solid #fff; }
+.pin.live { background: var(--brand); box-shadow: 0 0 0 10px rgba(152, 31, 31, 0.4), 0 0 0 24px rgba(152, 31, 31, 0.18); }
+.pin.launch { background: var(--amber); box-shadow: 0 0 0 10px rgba(247, 144, 9, 0.3); }
+.pin.small { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-width: 2px; background: transparent; border-style: dashed; border-color: rgba(255, 255, 255, 0.5); }
+.place { position: absolute; background: rgba(28, 12, 15, 0.94); border: 1px solid rgba(255, 255, 255, 0.14); border-left: 6px solid var(--brand); border-radius: 14px; padding: 18px 24px 17px; white-space: nowrap; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
+.place.launch { border-left-color: var(--amber); }
+.place b { display: block; font-size: 34px; font-weight: 700; }
+.place span { display: flex; align-items: center; gap: 10px; margin-top: 7px; font-size: 22px; font-weight: 500; color: rgba(255, 255, 255, 0.82); }
+.place span i { width: 12px; height: 12px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 5px rgba(18, 183, 106, 0.25); }
+.place.launch span i { background: var(--amber); box-shadow: none; }
+.place.mini { padding: 10px 16px; border-left-width: 4px; }
+.place.mini b { font-size: 22px; }
+.place.mini span { font-size: 16px; margin-top: 3px; }
+.mapcap { position: absolute; left: 96px; bottom: 104px; font-size: 60px; font-weight: 700; letter-spacing: -0.015em; }
+.mapcap small { display: block; font-size: 28px; font-weight: 400; color: rgba(255, 255, 255, 0.8); margin-top: 12px; letter-spacing: 0; }
+.end { position: absolute; left: 0; right: 0; bottom: 96px; text-align: center; }
+.end img { height: 92px; }
+.end b { display: block; font-size: 46px; font-weight: 700; margin-top: 30px; }
+.end span { display: block; font-size: 24px; color: rgba(255, 255, 255, 0.78); margin-top: 16px; letter-spacing: 0.02em; }
+
+.s2 .old { border-top: 5px solid #c23a3a; }
+.s2b .old { border-top: 1.5px solid rgba(239, 201, 201, 0.35); }
+.s5 .num::before { background: #fff; opacity: 0.9; }
+.s5 .live { color: #a6f4c5; }
+.s4sub { position: absolute; left: 0; right: 0; top: 216px; text-align: center; font-size: 26px; color: rgba(255, 255, 255, 0.78); }
+
+/* Scene 5: heat map and milestones */
+.big { font-size: 132px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+.s5c h2 { position: absolute; left: 120px; top: 190px; font-size: 68px; font-weight: 700; letter-spacing: -0.015em; }
+.s5c .line { position: absolute; left: 132px; top: 529px; width: 592px; height: 4px; background: #fff; border-radius: 2px; }
+.s5c .line.next { left: 724px; width: 858px; background: repeating-linear-gradient(90deg, #f79009 0 14px, transparent 14px 26px); }
+.stone { position: absolute; top: 440px; width: 270px; }
+.stone i { position: absolute; left: 0; top: 76px; width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.16); }
+.stone em { display: block; font-style: normal; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.stone b { display: block; margin-top: 108px; font-size: 36px; line-height: 1.1; font-weight: 700; }
+.stone span { display: block; margin-top: 12px; font-size: 22px; line-height: 1.35; color: rgba(255, 255, 255, 0.78); }
+.stone.now i { background: #d43c3c; box-shadow: 0 0 0 8px rgba(212, 60, 60, 0.35), 0 0 0 20px rgba(212, 60, 60, 0.15); }
+.stone.now em { color: #fff; }
+.stone.next i { background: #1a1016; border: 4px solid #f79009; box-shadow: none; }
+.stone.next em { color: #fdb022; }
+
+/* Scene 4: why Sanad wins. Words and figures only, from the deck. */
+.eyebrow { font-size: 22px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.ic { width: 40px; height: 40px; display: inline-block; vertical-align: middle; }
+
+.usp .eyebrow { position: absolute; left: 120px; top: 200px; }
+.usp h2 { position: absolute; left: 120px; top: 256px; width: 1560px; font-size: 96px; line-height: 1.04; letter-spacing: -0.02em; font-weight: 700; }
+.nos { position: absolute; left: 120px; top: 720px; display: flex; gap: 26px; }
+.no { display: flex; align-items: center; gap: 16px; padding: 22px 34px 20px 26px; border-radius: 20px; background: rgba(255, 255, 255, 0.1); border: 1.5px solid rgba(255, 255, 255, 0.3); font-size: 34px; font-weight: 700; white-space: nowrap; }
+
+.sides h2, .mkt h2, .rev h2 { position: absolute; left: 120px; top: 130px; font-size: 68px; font-weight: 700; letter-spacing: -0.015em; }
+
+
+.bars { position: absolute; left: 120px; top: 290px; width: 1680px; }
+.mbar { height: 122px; margin-bottom: 18px; border-radius: 16px; padding: 0 30px; display: flex; flex-direction: column; justify-content: center; }
+.mbar strong { font-size: 46px; line-height: 1; font-weight: 700; }
+.mbar span { margin-top: 9px; font-size: 21px; color: rgba(255, 255, 255, 0.84); white-space: nowrap; }
+.mbar.b0 { width: 100%; background: rgba(255, 255, 255, 0.08); }
+.mbar.b1 { width: 80%; background: rgba(255, 255, 255, 0.13); }
+.mbar.b2 { width: 60%; background: rgba(255, 255, 255, 0.19); }
+.mbar.b3 { width: 42%; background: var(--brand); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); }
+
+/* After the two launches: Sanad Academy in Jordan (soon), North Riyadh (planned). */
+.pin.soon { width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 3px solid #fff; background: #fff; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.2); }
+.place.soon { border-left-color: #fff; }
+.place.soon span i { background: #fff; box-shadow: none; }
+.place.plan { border-left: 4px dashed rgba(255, 255, 255, 0.6); }
+.place.plan span i { background: transparent; border: 2px dashed rgba(255, 255, 255, 0.8); box-shadow: none; }
+
+/* "Defensible from every side": three sides of the business on one base. */
+.sides h2 { top: 118px; }
+.side { position: absolute; top: 244px; width: 540px; height: 506px; border-radius: 24px; border: 1.5px solid rgba(239, 201, 201, 0.35); border-top: 5px solid #d94a4a; background: rgba(255, 255, 255, 0.05); padding: 30px 34px; }
+.side b { display: block; font-size: 38px; font-weight: 700; }
+.side em { display: block; margin-top: 22px; font-style: normal; font-size: 17px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #f0a3a3; }
+.side p { margin-top: 8px; font-size: 25px; line-height: 1.35; color: rgba(255, 255, 255, 0.9); }
+.side span { position: absolute; left: 34px; right: 34px; bottom: 28px; display: flex; align-items: center; gap: 12px; padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.16); font-size: 24px; font-weight: 700; }
+.side span .ic { width: 30px; height: 30px; color: #6ce9a6; flex: none; }
+.base { position: absolute; left: 120px; top: 770px; width: 1680px; height: 170px; border-radius: 24px; background: var(--brand); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35); padding: 28px 38px; display: flex; align-items: center; gap: 44px; }
+.base b { flex: none; width: 330px; font-size: 34px; line-height: 1.12; font-weight: 700; }
+.base p { font-size: 27px; line-height: 1.35; color: rgba(255, 255, 255, 0.94); }
+
+/* Revenue model: the four ways Sanad earns. */
+.rev h2 { top: 150px; }
+.stream { position: absolute; top: 300px; width: 396px; height: 440px; border-radius: 24px; background: rgba(255, 255, 255, 0.07); border: 1.5px solid rgba(255, 255, 255, 0.2); padding: 32px 30px; }
+.stream b { display: block; font-size: 64px; line-height: 1; font-weight: 700; color: rgba(255, 255, 255, 0.28); letter-spacing: -0.02em; }
+.stream strong { display: block; margin-top: 22px; font-size: 44px; line-height: 1.05; font-weight: 700; }
+.stream span { display: block; margin-top: 16px; font-size: 24px; line-height: 1.38; color: rgba(255, 255, 255, 0.86); }
+.stream em { position: absolute; left: 30px; bottom: 30px; font-style: normal; font-size: 18px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 9px 16px 8px; border-radius: 999px; background: #fff; color: var(--brand); }
+.paid { position: absolute; left: 120px; top: 780px; width: 1680px; display: flex; align-items: baseline; gap: 28px; padding: 30px 38px; border-radius: 24px; border: 1.5px solid rgba(255, 255, 255, 0.28); }
+.paid b { font-size: 32px; font-weight: 700; white-space: nowrap; }
+.paid span { font-size: 27px; color: rgba(255, 255, 255, 0.86); }

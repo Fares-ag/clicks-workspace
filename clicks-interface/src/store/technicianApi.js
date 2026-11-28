@@ -45,7 +45,6 @@ export const technicianApi = apiSlice.injectEndpoints({
       query: ({ id, formData, ...updateData }) => {
         // If formData is provided, use it (for file uploads)
         if (formData && formData instanceof FormData) {
-          formData.append('_technicianId', id);
           return {
             url: `/technicians/${id}`,
             method: "PUT",
@@ -122,12 +121,15 @@ export const technicianApi = apiSlice.injectEndpoints({
       invalidatesTags: ["TechnicianStats", "TechnicianSettlements", "Technician"]
     }),
     assignVehicle: builder.mutation({
-      query: ({ id, vehicleId }) => ({
+      // reassign: true moves a vehicle another technician holds, in one step,
+      // after the "already assigned to ..." confirmation.
+      query: ({ id, vehicleId, reassign = false }) => ({
         url: `/technicians/${id}/assign-vehicle`,
         method: "PATCH",
-        body: { vehicleId }
+        body: { vehicleId, ...(reassign ? { reassign: true } : {}) }
       }),
-      invalidatesTags: ["Technician"]
+      // Both records change: the vehicle list and the technician's page too.
+      invalidatesTags: ["Technician", "Vehicle", "TechnicianStats", "LiveMapTechnician"]
     }),
     getLiveMapTechnicians: builder.query({
       query: () => ({
@@ -145,7 +147,7 @@ export const technicianApi = apiSlice.injectEndpoints({
         method: "PATCH",
         body: { isActive, force }
       }),
-      invalidatesTags: ["Technician"]
+      invalidatesTags: ["Technician", "LiveMapTechnician"]
     })
   })
 });

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:clicks_user/core/api/auth_session.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
-import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/config/app_config.dart';
 import 'package:clicks_user/core/helper/app_context.dart';
 import 'package:clicks_user/core/helper/google_maps_loader.dart';
@@ -12,7 +11,7 @@ import 'package:clicks_user/core/services/fcm_notification_service.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +42,10 @@ Future<void> _bootstrap() async {
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   await EasyLocalization.ensureInitialized();
+  // Month and weekday names for both app languages, loaded up front so a
+  // date never fails to format in the language just switched to.
+  await initializeDateFormatting('en');
+  await initializeDateFormatting('ar');
   await ScreenUtil.ensureScreenSize();
 
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -74,9 +77,7 @@ Future<void> _bootstrap() async {
 
   // Initialize Firebase (required before runApp)
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await FirebaseBootstrap.initialize();
     _log('✅ Firebase initialized successfully');
   } catch (e) {
     _log('⚠️ Firebase initialization failed: $e');
@@ -118,16 +119,8 @@ void _initializeFCMInBackground() {
         // Never register a refreshed token while signed out — the refresh
         // fired by logout's deleteToken() would otherwise re-attach this
         // device to the account we just left.
-        if (token != null && CacheHelper.getAuthToken() != null) {
-          try {
-            await DioHelper.postData(
-              url: EndPoints.fcmToken,
-              data: {'fcm_token': token},
-              auth: true,
-            );
-          } catch (e) {
-            _log('⚠️ Failed to update FCM token: $e');
-          }
+        if (token != null) {
+          await fcmService.registerWithBackend(token: token);
         }
       };
     } catch (e) {

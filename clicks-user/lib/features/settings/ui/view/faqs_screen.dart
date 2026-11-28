@@ -1,8 +1,10 @@
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/components/clicks_app_header.dart';
+import '../../../../core/components/ltr.dart';
 import '../../../../core/helper/content_models.dart';
 import '../../../../core/helper/content_repository.dart';
 import '../../../../core/theme/colors_manager.dart';
@@ -47,7 +49,7 @@ class _FaqScreenState extends State<FaqScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = messageForThrown(e);
         _isLoading = false;
       });
     }
@@ -124,20 +126,24 @@ class _FaqScreenState extends State<FaqScreen> {
         // FAQ list from API
         ..._faqs.map((faq) {
           final isExpanded = _expandedIds.contains(faq.id);
-          return _FaqTile(
+          return ContentDirection(
             key: ValueKey(faq.id),
-            title: faq.question,
-            content: faq.answer,
-            initiallyExpanded: isExpanded,
-            onChanged: (expanded) {
-              setState(() {
-                if (expanded) {
-                  _expandedIds.add(faq.id);
-                } else {
-                  _expandedIds.remove(faq.id);
-                }
-              });
-            },
+            content: '${faq.question} ${faq.answer}',
+            child: _FaqTile(
+              key: ValueKey('tile-${faq.id}'),
+              title: faq.question,
+              content: faq.answer,
+              initiallyExpanded: isExpanded,
+              onChanged: (expanded) {
+                setState(() {
+                  if (expanded) {
+                    _expandedIds.add(faq.id);
+                  } else {
+                    _expandedIds.remove(faq.id);
+                  }
+                });
+              },
+            ),
           );
         }),
       ],
@@ -204,7 +210,7 @@ class _FaqTileState extends State<_FaqTile> {
           },
           children: [
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 widget.content,
                 style: TextStyle(color: Colors.black.withValues(alpha: 0.7)),

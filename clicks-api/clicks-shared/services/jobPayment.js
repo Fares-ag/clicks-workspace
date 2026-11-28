@@ -53,7 +53,8 @@ function pricingPayload(job, repairs) {
     discount: round2(raw.total - p.total),
     subtotal: round2(raw.total),
     total: round2(p.total),
-    currency: "QAR",
+    // Copied onto the job when it was made; riyals for jobs from before that.
+    currency: job?.currency || "QAR",
     membership: p.membership || null,
     price_locked: Boolean(job?.price_locked),
   };

@@ -48,7 +48,8 @@ export default function EditDocumentModal({ open, onClose, technicianId, documen
       setExpiryDate("");
     } catch (err) {
       console.error("Failed to upload documents:", err);
-      alert("Failed to upload documents. Please try again.");
+      // The server says why: a picture too large, a PDF, a wrong file type.
+      alert(err?.data?.message || "Failed to upload documents. Please try again.");
     }
   };
 
@@ -91,7 +92,7 @@ export default function EditDocumentModal({ open, onClose, technicianId, documen
                   <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                   <input
                     type="file"
-                    accept="image/*,.pdf"
+                    accept="image/*"
                     onChange={(e) => handleFileChange(field.name, e)}
                   />
                 </label>

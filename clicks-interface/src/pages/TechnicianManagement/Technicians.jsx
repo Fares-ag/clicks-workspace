@@ -7,6 +7,7 @@ import { useGetVehiclesQuery } from "../../store/vehicleApi";
 import SuccessModal from "../../components/SuccessModal.jsx";
 import ConfirmationModal from "../../components/ConfirmationModal.jsx";
 import TechnicianFilterDropdown from "../../components/TechnicianFilterDropdown.jsx";
+import { useAdminRole } from "../../utils/adminRoles";
 import "./Technicians.css";
 import AddTechnicianModal from "../../components/AddTechnicianModal.jsx";
 import EditTechnicianModal from "../../components/EditTechnicianModal.jsx";
@@ -214,6 +215,7 @@ function TechnicianActions({ onEdit, onView }) {
 }
 
 function Technicians() {
+  const { isFullAdmin } = useAdminRole();
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState({ status: "", application: "" });
@@ -274,7 +276,7 @@ function Technicians() {
       refetch();
     } catch (error) {
       console.error("Error assigning vehicle:", error);
-      if (error.status === 409) {
+      if (error.status === 409 && error.data?.code !== "VEHICLE_CHANGED") {
         // Vehicle is already assigned to another technician
         const assignedTo = error.data?.assignedTo || "another technician";
         setConfirmationData({
@@ -285,7 +287,7 @@ function Technicians() {
         });
         setShowConfirmation(true);
       } else {
-        alert("Failed to assign vehicle. Please try again.");
+        alert(error?.data?.message || "Failed to assign vehicle. Please try again.");
       }
     }
   };
@@ -293,18 +295,20 @@ function Technicians() {
   const handleConfirmReassignment = async () => {
     const { techId, vehicle, otherTechId } = confirmationData;
     try {
-      if (otherTechId) {
-        await assignVehicle({ id: otherTechId, vehicleId: null }).unwrap();
-      }
-      // Now assign to the new technician
-      await assignVehicle({ id: techId, vehicleId: vehicle._id }).unwrap();
-      setAssignedVehicles((prev) => ({ ...prev, [techId]: vehicle }));
+      // One request moves the vehicle off the other technician and onto this
+      // one; two (unassign, then assign) could stop halfway.
+      await assignVehicle({ id: techId, vehicleId: vehicle._id, reassign: true }).unwrap();
+      setAssignedVehicles((prev) => {
+        const updated = { ...prev, [techId]: vehicle };
+        if (otherTechId) delete updated[otherTechId];
+        return updated;
+      });
       setSuccessMessage("Vehicle reassigned successfully");
       setShowSuccess(true);
       refetch();
     } catch (retryError) {
       console.error("Error during reassignment:", retryError);
-      alert("Failed to reassign vehicle. Please try again.");
+      alert(retryError?.data?.message || "Failed to reassign vehicle. Please try again.");
     }
   };
 
@@ -407,7 +411,7 @@ function Technicians() {
       render: (row) => (
         <div className="tech-profile-photo-cell">
           <img
-            src={row.profileImage || "/icons/user.svg"}
+            src={row.profilePicture || "/icons/user.svg"}
             alt="Technician"
             className="tech-name-img"
           />
@@ -515,9 +519,12 @@ function Technicians() {
         <span className="technicians-title">
           Technician Management
         </span>
-        <button className="technicians-add-btn" onClick={() => setModalOpen(true)}>
-          + Add New Technician
-        </button>
+        {/* Adding a technician (password, documents) is for admins. */}
+        {isFullAdmin && (
+          <button className="technicians-add-btn" onClick={() => setModalOpen(true)}>
+            + Add New Technician
+          </button>
+        )}
       </div>
       <DataTable
         columns={columns}

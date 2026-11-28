@@ -56,7 +56,7 @@ class CustomerNotificationRouter {
       // The session already describes the tapped job/SOS: route from it.
       if (_sessionCovers(session, jobId: jobId, sosId: sosId) ||
           (jobId.isEmpty && sosId.isEmpty)) {
-        await SessionResume.go(context, session, replace: true);
+        await _open(context, session);
         return;
       }
 
@@ -76,7 +76,7 @@ class CustomerNotificationRouter {
               arguments: SessionResume.jobDtoFromSession(job),
             );
           } else {
-            await SessionResume.go(context, asSession, replace: true);
+            await _open(context, asSession);
           }
           return;
         }
@@ -84,14 +84,27 @@ class CustomerNotificationRouter {
 
       // SOS no longer active (claimed into a job, cancelled, closed): the
       // session decides — never open in-call for a dead SOS.
-      await SessionResume.go(context, session, replace: true);
+      await _open(context, session);
     } catch (e) {
       _log('tap routing failed: $e');
       final context = AppContext.navigatorKey.currentContext;
-      if (context != null && context.mounted) context.offNamed(Routes.home);
+      // A failed lookup must not take the customer off a live job screen:
+      // go Home only when neither Home nor a session screen is showing.
+      if (context != null &&
+          context.mounted &&
+          ActiveSessionScreen.route == null) {
+        context.offAllNamed(Routes.home);
+      }
     } finally {
       _busy = false;
     }
+  }
+
+  /// Route from a session. A parked or unpaid job is opened over whatever is
+  /// on screen (there is always a way back); everything else replaces it.
+  static Future<void> _open(BuildContext context, Map<String, dynamic> session) {
+    final overHome = SessionResume.resolve(session).overHome;
+    return SessionResume.go(context, session, replace: !overHome);
   }
 
   /// A session-shaped map for one job, so [SessionResume] routes it by its

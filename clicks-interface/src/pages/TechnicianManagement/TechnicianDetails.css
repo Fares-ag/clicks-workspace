@@ -481,6 +481,13 @@
   color: var(--color-text-primary);
 }
 
+/* "2 of 5 completed jobs audited by finance" under the cost and profit cards. */
+.tech-details-job-card-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary, #667085);
+}
+
 .tech-details-table {
   width: 100%;
   border-collapse: collapse;
@@ -530,6 +537,11 @@
 .tech-details-job-status-completed {
   background: #ECFDF3;
   color: #12B76A;
+}
+
+.tech-details-job-status-cancelled {
+  background: #FEF3F2;
+  color: #B42318;
 }
 
 .tech-details-profit-pill {

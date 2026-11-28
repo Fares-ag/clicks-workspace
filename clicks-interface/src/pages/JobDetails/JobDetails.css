@@ -213,6 +213,16 @@
   gap: 8px;
 }
 
+/* Where the work was started and completed: a label, then the place. */
+.job-details-step-place {
+  align-items: baseline;
+}
+.job-details-step-label {
+  flex: 0 0 84px;
+  font-size: 13px;
+  color: #5a5a5a;
+}
+
 .job-details-location-link {
   font-family: var(--font-main);
   font-size: 14px;
@@ -1609,4 +1619,30 @@
 
 .job-details-enroute-actions a:hover {
   text-decoration: underline;
+}
+
+/* The words beside the pin and the technician's note (dispatcher QA, 28 Nov). */
+.job-details-location-words {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #344054;
+  overflow-wrap: anywhere;
+}
+
+.job-details-location-words .job-details-label {
+  display: inline;
+  margin-right: 4px;
+}
+
+.job-details-archived-banner {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #f2f4f7;
+  border: 1px solid #d0d5dd;
+  color: #344054;
+  font-size: 14px;
 }

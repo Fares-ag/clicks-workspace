@@ -10,7 +10,81 @@ const {
   isWithinQatar,
   extractGeocodeQuery,
   isExpandableMapsUrl,
+  parseJobLocationDetailed,
+  locationLabelFromInput,
+  unwrapRedirectUrl,
 } = require("./parseJobLocation");
+
+describe("what dispatch pastes (dispatcher QA, 28 Nov)", () => {
+  const near = (got, lat, lng) => {
+    assert.ok(got, "expected coordinates");
+    assert.ok(Math.abs(got.lat - lat) < 1e-5, `lat ${got.lat} != ${lat}`);
+    assert.ok(Math.abs(got.lng - lng) < 1e-5, `lng ${got.lng} != ${lng}`);
+  };
+
+  it("reads Google's dropped-pin degrees, minutes, seconds", () => {
+    near(parseJobLocation(`25°17'07.6"N 51°31'51.8"E`), 25.285444, 51.531056);
+  });
+
+  it("reads 'lat lng' with a space and with degree marks", () => {
+    near(parseJobLocation("25.2854 51.5310"), 25.2854, 51.531);
+    near(parseJobLocation("25.2854° N, 51.5310° E"), 25.2854, 51.531);
+  });
+
+  it("turns round a pair typed as lng, lat", () => {
+    near(parseJobLocation("51.5310, 25.2854"), 25.2854, 51.531);
+  });
+
+  it("reads Waze ul?ll= links", () => {
+    near(parseJobLocation("https://waze.com/ul?ll=25.2854%2C51.5310&navigate=yes"), 25.2854, 51.531);
+    near(parseJobLocation("https://www.waze.com/ul?ll=25.2854,51.5310&navigate=yes&zoom=17"), 25.2854, 51.531);
+  });
+
+  it("reads Apple Maps pins and never geocodes 'Dropped Pin'", () => {
+    const url = "https://maps.apple.com/?ll=25.2854,51.5310&q=Dropped%20Pin";
+    near(parseJobLocation(url), 25.2854, 51.531);
+    assert.equal(extractGeocodeQuery("https://maps.apple.com/?q=Dropped%20Pin"), null);
+  });
+
+  it("reads Google search, directions and destination links with encoded commas", () => {
+    near(parseJobLocation("https://www.google.com/maps/search/?api=1&query=25.2854%2C51.5310"), 25.2854, 51.531);
+    near(parseJobLocation("https://www.google.com/maps/search/25.2854,+51.5310?entry=tts"), 25.2854, 51.531);
+    near(parseJobLocation("https://www.google.com/maps/dir/?api=1&destination=25.2854,51.5310"), 25.2854, 51.531);
+    near(parseJobLocation("https://www.google.com/maps/dir/25.30,51.50/25.2854,51.5310/@25.29,51.51,14z"), 25.2854, 51.531);
+  });
+
+  it("prefers a link's destination over its map centre", () => {
+    near(parseJobLocation("https://maps.google.com/?daddr=25.2854,51.5310&ll=25.30,51.40"), 25.2854, 51.531);
+  });
+
+  it("finds the link inside a WhatsApp message", () => {
+    const msg = "Here is my location 📍 https://www.google.com/maps?q=25.2854,51.5310 please hurry";
+    near(parseJobLocation(msg), 25.2854, 51.531);
+    assert.equal(parseJobLocationDetailed(msg).kind, "link");
+  });
+
+  it("unwraps Google's consent page to the map link it hides", () => {
+    const consent =
+      "https://consent.google.com/m?continue=https://www.google.com/maps/place/X/data%3D!3d25.2854!4d51.5310&gl=DE";
+    near(parseJobLocation(unwrapRedirectUrl(consent)), 25.2854, 51.531);
+  });
+
+  it("keeps the words for the technician, never bare coordinates", () => {
+    assert.equal(locationLabelFromInput("Villa 12, Street 340, Al Waab"), "Villa 12, Street 340, Al Waab");
+    assert.equal(locationLabelFromInput("25.2854, 51.5310"), "");
+    assert.equal(locationLabelFromInput("Al Rayyan, Doha (25.260448, 51.497161)"), "Al Rayyan, Doha");
+    assert.equal(
+      locationLabelFromInput("https://www.google.com/maps/place/Villaggio+Mall/@25.2554,51.4429,17z/data=!3d25.2537!4d51.4441"),
+      "Villaggio Mall"
+    );
+  });
+
+  it("still refuses phone numbers and street numbers", () => {
+    assert.equal(parseJobLocation("+974 5047 5279"), null);
+    assert.equal(parseJobLocation("5047 5279"), null);
+    assert.equal(parseJobLocation("Villa 12, 45 St"), null);
+  });
+});
 
 describe("parseJobLocation", () => {
   it("parses LatLng(...)", () => {
@@ -45,13 +119,20 @@ describe("parseJobLocation", () => {
     });
   });
 
-  it("parses Google Maps @lat,lng", () => {
+  it("takes a dropped pin from the place path, not the @ map centre", () => {
+    // The pin is 25°15'37.6"N 51°29'59.1"E; "@25.2604477,51.4971613" is
+    // only where the sender's map was centred (about 250 m west).
     const url =
       "https://www.google.com/maps/place/25%C2%B015'37.6%22N+51%C2%B029'59.1%22E/@25.2604477,51.4971613,17z";
-    assert.deepEqual(parseJobLocation(url), {
-      lat: 25.2604477,
-      lng: 51.4971613,
-    });
+    const got = parseJobLocation(url);
+    assert.ok(Math.abs(got.lat - 25.2604444) < 1e-6);
+    assert.ok(Math.abs(got.lng - 51.49975) < 1e-6);
+  });
+
+  it("falls back to the @ map centre when a link has nothing else", () => {
+    const url = "https://www.google.com/maps/@25.2604477,51.4971613,17z";
+    assert.deepEqual(parseJobLocation(url), { lat: 25.2604477, lng: 51.4971613 });
+    assert.equal(parseJobLocationDetailed(url).viewport, true);
   });
 
   it("parses Google Maps !3d!4d embed coords", () => {

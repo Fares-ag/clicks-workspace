@@ -1,6 +1,11 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'dart:async';
+
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -10,6 +15,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../settings/ui/cubit/settings_cubit.dart';
 import 'job_price.dart';
 import 'rating_bottom_sheet.dart';
 import 'skipcash_api.dart';
@@ -99,13 +105,51 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
   var _paying = false;
   num? _total;
 
+  /// False until there is an amount to pay. Before the technician sets the
+  /// price the total is absent or zero, and the server refuses a payment.
+  bool get _hasAmount => (_total ?? 0) > 0;
+
   JobProgressArgs get args => widget.args;
 
   late final EventScope _scope = EventScope(jobId: args.jobId);
 
+  /// Safety net for a missed socket event. This screen used to rely on the
+  /// socket alone, so a customer whose socket was down (or never opened)
+  /// stayed on "Job is in Progress" after the technician had been paid and
+  /// had completed the job. The resync only navigates when the session says
+  /// this is no longer the right screen.
+  static const Duration _resyncEvery = Duration(seconds: 15);
+  Timer? _resyncTimer;
+  StreamSubscription<Map<String, dynamic>>? _sessionSub;
+
+  /// A resync that keeps this screen still carries news: the technician may
+  /// have confirmed the payment while the socket was away.
+  void _applySession(Map<String, dynamic> session) {
+    final job = session['live_job'] ?? session['active_job'];
+    if (job is! Map) return;
+    final id = job['_id']?.toString() ?? job['id']?.toString() ?? '';
+    if (id != args.jobId) return;
+    final paid = _paid || job['payment_status']?.toString() == 'paid';
+    final cash = _cashChosen || job['payment_method']?.toString() == 'cash';
+    // The technician can set the price, or add parts, after this screen
+    // opened. The amount was read once and went stale: the customer saw no
+    // price, or the old one, while being asked for the new one.
+    final total = jobPayableTotal(job) ?? _total;
+    if (!mounted || (paid == _paid && cash == _cashChosen && total == _total)) {
+      return;
+    }
+    setState(() {
+      _paid = paid;
+      _cashChosen = cash;
+      _total = total;
+    });
+  }
+
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.jobInProgress, args.jobId);
+    _resyncTimer?.cancel();
+    _sessionSub?.cancel();
+    ActiveSessionScreen.leave(Routes.jobInProgress, args.jobId, this);
     super.dispose();
   }
 
@@ -116,11 +160,30 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
       Routes.jobInProgress,
       args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     _paid = args.paymentStatus?.toString() == 'paid';
     _cashChosen = args.paymentMethod?.toString() == 'cash';
     _total = args.price;
     _refreshTotal();
+    _sessionSub = SessionSync.instance.updates.listen(_applySession);
+    // A cold start lands here before Home has loaded the profile; fetch it
+    // so the header can greet the customer by name.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final settings = context.read<SettingsCubit>();
+        if (settings.profile == null) {
+          settings.getProfile(context, showLoading: false);
+        }
+      } catch (_) {
+        // No SettingsCubit above this screen (tests): the header copes.
+      }
+    });
+    _resyncTimer = Timer.periodic(_resyncEvery, (_) {
+      if (!mounted) return;
+      SessionSync.instance.resync(reason: 'in_progress:poll');
+    });
   }
 
   /// The server's total (base + repairs − membership) is what SkipCash charges.
@@ -142,6 +205,9 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
         setState(() => _paid = true);
         AppSnackBars.successSnackBar('home.payment_received_in_job'.tr());
       case SkipcashPayResult.unavailable:
+        // SkipcashPay cleared PublicConfig.cardPayments if the server has
+        // card payment off; rebuild so the button goes.
+        setState(() {});
         AppSnackBars.errorSnackBar('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         AppSnackBars.errorSnackBar('home.payment_failed'.tr());
@@ -164,8 +230,10 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
         setState(() => _cashChosen = true);
         AppSnackBars.successSnackBar('home.pay_cash_success'.tr());
       } else {
+        // By its code, in the customer's language; never the server's
+        // English sentence.
         AppSnackBars.errorSnackBar(
-          DioHelper.errorMessage(response) ?? 'home.pay_cash_failed'.tr(),
+          errorMessageForResponse(response, fallbackKey: 'home.pay_cash_failed'),
         );
       }
     } catch (_) {
@@ -271,7 +339,26 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       vehicleCode: args.vehicleCode,
                     ),
 
-                    if (!_paid) ...[
+                    if (!_paid && !_hasAmount) ...[
+                      const SizedBox(height: 18),
+                      Text(
+                        'home.price_pending_title'.tr(),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF111827),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'home.price_pending_body'.tr(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ] else if (!_paid) ...[
                       const SizedBox(height: 18),
                       Text(
                         'home.pay_job_title'.tr(),
@@ -283,7 +370,10 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'home.pay_job_body'.tr(),
+                        (PublicConfig.cardPayments
+                                ? 'home.pay_job_body'
+                                : 'home.pay_job_body_cash')
+                            .tr(),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -312,6 +402,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           ),
                         )
                       else ...[
+                        if (PublicConfig.cardPayments) ...[
                         SizedBox(
                           height: 52,
                           child: ElevatedButton(
@@ -344,6 +435,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           ),
                         ),
                         const SizedBox(height: 10),
+                        ],
                         SizedBox(
                           height: 52,
                           child: OutlinedButton(
@@ -404,6 +496,11 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
   }
 }
 
+/// "Welcome," reads wrong with nothing after it: drop the trailing comma
+/// (Latin or Arabic) when there is no name to show.
+String welcomeWithoutName(String welcome) =>
+    welcome.trim().replaceFirst(RegExp(r'[,،]\s*$'), '');
+
 class _TopBar extends StatelessWidget {
   final String userName;
   // final int notificationsCount;
@@ -417,6 +514,14 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The name passed in can be empty (cold start, opened from Activity);
+    // the profile fills it in as soon as it has loaded.
+    var name = userName.trim();
+    if (name.isEmpty) {
+      try {
+        name = context.watch<SettingsCubit?>()?.profile?.firstName?.trim() ?? '';
+      } catch (_) {}
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -426,22 +531,26 @@ class _TopBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'home.welcome'.tr(),
+                  name.isEmpty
+                      ? welcomeWithoutName('home.welcome'.tr())
+                      : 'home.welcome'.tr(),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF111827),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  userName,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF6B7280),
+                if (name.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -582,7 +691,7 @@ class _JobInfo extends StatelessWidget {
           const SizedBox(height: 6),
         ],
         Text(
-          'job_progress.job_id'.tr(namedArgs: {'id': jobId}),
+          'job_progress.job_id'.tr(namedArgs: {'id': ltrText(jobId)}),
           style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
@@ -692,7 +801,7 @@ class _TechRow extends StatelessWidget {
                   const Icon(Icons.call, size: 18, color: Color(0xFF111827)),
                   const SizedBox(width: 8),
                   Text(
-                    phone,
+                    ltrText(phone),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,

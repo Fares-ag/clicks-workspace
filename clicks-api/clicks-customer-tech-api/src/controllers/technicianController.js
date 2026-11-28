@@ -1,7 +1,12 @@
 const bcrypt = require("bcryptjs");
 const { SETTLED_PAYMENT_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
-const jwt = require("jsonwebtoken");
-const { Technician, Job } = require("../../../clicks-shared/models");
+const { Technician, Job, RepairProcedure } = require("../../../clicks-shared/models");
+const {
+  DAY_MS,
+  startOfQatarWeekSunday,
+  startOfQatarMonth,
+  addDays,
+} = require("../../../clicks-shared/utils/qatarCalendar");
 const { OTPVerification, TechnicianEarnings } = require("../../../clicks-shared/models");
 const multer = require("multer");
 const fileUploadService = require("../services/fileUploadService");
@@ -49,7 +54,16 @@ const normalizePhone = (raw) => {
  * "11111111" → "+97411111111"; "+97411111111" → "+97411111111"; "97411111111" → "+97411111111"
  */
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
-const { getCachedPayload } = require("../../../clicks-shared/utils/payloadCache");
+const {
+  getCachedPayload,
+  deletePayloadCacheKey,
+} = require("../../../clicks-shared/utils/payloadCache");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const crypto = require("crypto");
+const { compareVersions } = require("../utils/appVersion");
+const { addSASTokenIfNeeded } = require("../utils/sasHelper");
+const { runInCountryScope } = require("../../../clicks-shared/utils/countryContext");
+const { signTechnicianToken } = require("../middleware/auth");
 const {
   findAndVerifyOtp,
   generateOtp,
@@ -98,13 +112,13 @@ const login = async (req, res) => {
           { phone: String(phone).trim() },
         ],
       }).select(
-        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive"
+        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive countryCode"
       );
     } else if (email) {
       // Coerced: {"email":{"$ne":null}} would otherwise match an arbitrary
       // technician and let an attacker enumerate accounts.
       technician = await Technician.findOne({ email: str(email, { maxLength: 254 }) }).select(
-        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive"
+        "+password firstName lastName email phone profilePicture applicationStatus rejectionReason isActive countryCode"
       );
     } else {
       // No identifier typed at all — still a login attempt worth recording.
@@ -180,11 +194,9 @@ const login = async (req, res) => {
     // therefore gets a token that opens nothing, which is what the app needs:
     // the status screen sends it straight to Home the moment the 15s poll flips
     // to Approved, with no re-login.
-    const token = jwt.sign(
-      { id: technician._id, role: "technician" },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    // Carries the market this technician was hired into. The same token is
+    // renewed by authenticate() once it is a day old (X-Refreshed-Token).
+    const token = signTechnicianToken(technician);
     recordTechnicianActivity({
       req,
       technician,
@@ -197,6 +209,10 @@ const login = async (req, res) => {
         applicationStatus: technician.applicationStatus,
       },
     });
+    // The market this technician was hired into: the app writes its currency
+    // beside amounts and opens its map there. There is nothing to choose.
+    const registry = require("../../../clicks-shared/services/countryRegistry");
+    const market = await registry.countryOf(technician);
     res.json({
       token,
       technician: {
@@ -208,7 +224,8 @@ const login = async (req, res) => {
         profilePicture: technician.profilePicture,
         applicationStatus: technician.applicationStatus,
         rejectionReason: technician.rejectionReason || null
-      }
+      },
+      market: registry.marketPayload(market),
     });
   } catch (err) {
     recordTechnicianActivity({
@@ -220,6 +237,7 @@ const login = async (req, res) => {
       statusCode: 500,
       metadata: { reason: "server_error", error: err.message },
     });
+    captureHandledError(err, req);
     res.status(500).json({ error: "Login failed", details: err.message });
   }
 };
@@ -232,56 +250,165 @@ const pctChange = (current, previous) => {
   return Number((((cur - prev) / prev) * 100).toFixed(2));
 };
 
-/** Sunday 00:00 UTC of the week containing `date`. */
-const startOfWeekSundayUtc = (date = new Date()) => {
-  const d = new Date(date);
-  const day = d.getUTCDay(); // 0 = Sun
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day));
+/**
+ * What counts as a technician's earnings: completed jobs that were paid (in
+ * full, or partly refunded), at the job price plus its repair lines, less
+ * anything refunded. Unpaid and fully refunded jobs count for nothing. The
+ * day a job counts on is the day it was paid (else the day it was completed).
+ */
+const EARNING_PAYMENT_STATUSES = ["paid", "partially_refunded"];
+
+/** Aggregation stages giving one `{ at, amount }` row per earning job. */
+const earningJobStages = (technicianId, extraMatch = {}) => [
+  {
+    $match: {
+      // Aggregations are not cast by Mongoose: the id must be a real ObjectId.
+      assignedTechnician: new Job.base.Types.ObjectId(String(technicianId)),
+      job_status: "completed",
+      payment_status: { $in: EARNING_PAYMENT_STATUSES },
+      ...extraMatch,
+    },
+  },
+  {
+    $lookup: {
+      from: RepairProcedure.collection.name,
+      localField: "_id",
+      foreignField: "job_id",
+      as: "repair_lines",
+    },
+  },
+  {
+    $project: {
+      at: { $ifNull: ["$paid_at", "$completed_at"] },
+      amount: {
+        $max: [
+          0,
+          {
+            $subtract: [
+              {
+                $add: [
+                  { $ifNull: ["$price", 0] },
+                  {
+                    $sum: {
+                      $map: {
+                        input: "$repair_lines",
+                        as: "line",
+                        in: {
+                          $multiply: [
+                            { $ifNull: ["$$line.price", 0] },
+                            { $ifNull: ["$$line.quantity", 1] },
+                          ],
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+              { $ifNull: ["$refunded_amount", 0] },
+            ],
+          },
+        ],
+      },
+    },
+  },
+];
+
+/** Sum of every earning job the technician has ever done. */
+const sumAllEarnings = async (technicianId) => {
+  const rows = await Job.aggregate([
+    ...earningJobStages(technicianId),
+    { $group: { _id: null, total: { $sum: "$amount" }, jobs: { $sum: 1 } } },
+  ]);
+  return { total: Number(rows[0]?.total) || 0, jobs: Number(rows[0]?.jobs) || 0 };
 };
 
-/** Build Sun–Sat daily earnings from paid/completed jobs this week. */
-const buildDailyEarningsThisWeek = async (technicianId) => {
-  const weekStart = startOfWeekSundayUtc();
-  const weekEnd = new Date(weekStart);
-  weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
+/** Sun–Sat daily earnings for the week containing `now`, days turning over at midnight in Qatar. */
+const buildDailyEarningsThisWeek = async (technicianId, now = new Date()) => {
+  const weekStart = startOfQatarWeekSunday(now);
+  const weekEnd = addDays(weekStart, 7);
 
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart);
-    d.setUTCDate(d.getUTCDate() + i);
-    return { date: d.toISOString(), amount: 0, dayIndex: i };
-  });
+  const days = Array.from({ length: 7 }, (_, i) => ({
+    date: addDays(weekStart, i).toISOString(),
+    amount: 0,
+    dayIndex: i,
+  }));
 
-  const jobs = await Job.find({
-    assignedTechnician: technicianId,
-    job_status: "completed",
-    $or: [
-      { paid_at: { $gte: weekStart, $lt: weekEnd } },
-      { completed_at: { $gte: weekStart, $lt: weekEnd } },
-    ],
-  })
-    .select("price paid_at completed_at payment_status")
-    .lean();
+  const inWeek = { $gte: weekStart, $lt: weekEnd };
+  const rows = await Job.aggregate(
+    earningJobStages(technicianId, {
+      $or: [{ paid_at: inWeek }, { completed_at: inWeek }],
+    })
+  );
 
-  const msDay = 86400000;
-  for (const job of jobs) {
-    const t = job.paid_at || job.completed_at;
-    if (!t) continue;
-    const ts = new Date(t).getTime();
+  for (const row of rows) {
+    if (!row.at) continue;
+    const ts = new Date(row.at).getTime();
     if (ts < weekStart.getTime() || ts >= weekEnd.getTime()) continue;
-    const idx = Math.floor((ts - weekStart.getTime()) / msDay);
+    const idx = Math.floor((ts - weekStart.getTime()) / DAY_MS);
     if (idx >= 0 && idx < 7) {
-      days[idx].amount += Number(job.price) || 0;
+      days[idx].amount += Number(row.amount) || 0;
     }
   }
   return days;
 };
 
+/**
+ * From this app version on, the dashboard names the home photo by version
+ * and the app reads the photo itself from GET /home-hero, once per version.
+ * Older apps on technicians' phones still get the photo inline.
+ */
+const HOME_HERO_BY_VERSION_FROM = "1.2.7";
+
+function appReadsHomeHeroByVersion(req) {
+  const cmp = compareVersions(req.headers["x-app-version"], HOME_HERO_BY_VERSION_FROM);
+  return cmp != null && cmp >= 0;
+}
+
+/** Short and stable: changes exactly when the stored photo does. */
+function homeHeroVersionOf(stored) {
+  if (!stored) return null;
+  return crypto.createHash("sha1").update(String(stored)).digest("hex").slice(0, 16);
+}
+
+/** `data:image/png;base64,...` -> { mime, buffer }; anything else -> null. */
+function decodeImageDataUrl(stored) {
+  const value = String(stored || "");
+  if (!value.startsWith("data:")) return null;
+  const comma = value.indexOf(",");
+  if (comma < 0) return null;
+  const [mime, ...params] = value.slice(5, comma).split(";");
+  if (!/^image\/[\w.+-]+$/i.test(mime || "")) return null;
+  const data = value.slice(comma + 1);
+  const isBase64 = params.some((p) => p.trim().toLowerCase() === "base64");
+  return {
+    mime: mime.toLowerCase(),
+    buffer: isBase64 ? Buffer.from(data, "base64") : Buffer.from(decodeURIComponent(data)),
+  };
+}
+
+function etagMatches(ifNoneMatch, etag) {
+  if (!ifNoneMatch) return false;
+  return String(ifNoneMatch)
+    .split(",")
+    .map((tag) => tag.trim().replace(/^W\//, ""))
+    .some((tag) => tag === "*" || tag === etag);
+}
+
+function dashboardCacheKey(technicianId, heroByVersion) {
+  // The two shapes are cached apart: an old app must never be handed the
+  // versioned answer, nor a new app the one with the photo inside.
+  return heroByVersion
+    ? `clicks:tech:payload:dashboard:hero-v:${technicianId}`
+    : `clicks:tech:payload:dashboard:${technicianId}`;
+}
+
 const getDashboard = async (req, res) => {
   try {
     const { id } = req.user;
+    const heroByVersion = appReadsHomeHeroByVersion(req);
 
     const payload = await getCachedPayload(
-      `clicks:tech:payload:dashboard:${id}`,
+      dashboardCacheKey(id, heroByVersion),
       45000,
       async () => {
     const technician = await Technician.findById(id)
@@ -296,11 +423,11 @@ const getDashboard = async (req, res) => {
       .lean();
 
     const now = new Date();
-    const thisWeekStart = startOfWeekSundayUtc(now);
-    const prevWeekStart = new Date(thisWeekStart);
-    prevWeekStart.setUTCDate(prevWeekStart.getUTCDate() - 7);
-    const thisMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const lastMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    // Weeks and months turn over at midnight in Qatar, not at 03:00.
+    const thisWeekStart = startOfQatarWeekSunday(now);
+    const prevWeekStart = addDays(thisWeekStart, -7);
+    const thisMonthStart = startOfQatarMonth(now);
+    const lastMonthStart = startOfQatarMonth(now, -1);
 
     const techFilter = { assignedTechnician: id };
 
@@ -316,8 +443,7 @@ const getDashboard = async (req, res) => {
       prevWeekRejected,
       completedThisMonth,
       completedLastMonth,
-      earningsAgg,
-      weekEarningsAgg,
+      allEarnings,
       earningsData,
       cancelledAll,
     ] = await Promise.all([
@@ -376,29 +502,16 @@ const getDashboard = async (req, res) => {
         job_status: "completed",
         completed_at: { $gte: lastMonthStart, $lt: thisMonthStart },
       }),
-      Job.aggregate([
-        { $match: { ...techFilter, job_status: "completed" } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ["$price", 0] } } } },
-      ]),
-      Job.aggregate([
-        {
-          $match: {
-            ...techFilter,
-            job_status: "completed",
-            completed_at: { $gte: thisWeekStart },
-          },
-        },
-        { $group: { _id: null, total: { $sum: { $ifNull: ["$price", 0] } } } },
-      ]),
-      buildDailyEarningsThisWeek(id),
+      sumAllEarnings(id),
+      buildDailyEarningsThisWeek(id, now),
       Job.countDocuments({ ...techFilter, job_status: "cancelled" }),
     ]);
 
     const finalCancelled = Math.max(cancelledJobs, cancelledAll - rejectedJobs);
     const finalRejected = rejectedJobs;
 
-    const totalEarnings =
-      Number(earningsAgg[0]?.total) || Number(earnings?.total_earned) || 0;
+    // One rule for every earnings figure on this screen (see earningJobStages).
+    const totalEarnings = allEarnings.total;
 
     const onlineHours = await getWeeklyOnlineHoursSummary(id, technician);
 
@@ -417,11 +530,16 @@ const getDashboard = async (req, res) => {
       completedJobsTrendPct: pctChange(weekCompleted, prevWeekCompleted),
       rejectedJobsTrendPct: pctChange(weekRejected, prevWeekRejected),
       cancelledJobsTrendPct: pctChange(weekCancelled, prevWeekCancelled),
-      weeklyEarningsTotal:
-        Number(weekEarningsAgg[0]?.total) ||
-        earningsData.reduce((s, d) => s + (Number(d.amount) || 0), 0),
+      weeklyEarningsTotal: earningsData.reduce(
+        (s, d) => s + (Number(d.amount) || 0),
+        0
+      ),
       earningsData,
-      homeHeroUrl: technician.homeHeroUrl || "",
+      // The photo is 0.2-3 MB inline, and the app reads this on every Home
+      // and Earnings tap: since 1.2.7 only its version is sent.
+      ...(heroByVersion
+        ? { homeHeroVersion: homeHeroVersionOf(technician.homeHeroUrl) }
+        : { homeHeroUrl: technician.homeHeroUrl || "" }),
     };
 
     return { performance };
@@ -432,6 +550,7 @@ const getDashboard = async (req, res) => {
     }
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Dashboard fetch failed", details: err.message });
   }
 };
@@ -450,6 +569,7 @@ const updateAppLifecycle = async (req, res) => {
     }
     return res.json({ ok: true, skipped: result.skipped === true });
   } catch (err) {
+    captureHandledError(err, req);
     return res
       .status(500)
       .json({ error: "Lifecycle update failed", details: err.message });
@@ -528,6 +648,7 @@ const updateLocation = async (req, res) => {
 
     res.json({ ok: true, lastLocationAt: result.lastLocationAt });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Location update failed", details: err.message });
   }
 };
@@ -605,13 +726,14 @@ const toggleStatus = async (req, res) => {
     });
     res.json({ message: "Status updated", currentStatus: technician.currentStatus });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Status update failed", details: err.message });
   }
 };
 
 const {
   MOBILE_JOB_LIST_SELECT,
-  MOBILE_JOB_LIST_POPULATE,
+  TECHNICIAN_JOB_LIST_POPULATE,
   paginateQuery,
 } = require("../../../clicks-shared/utils/mobileJobList");
 
@@ -632,24 +754,26 @@ const getJobs = async (req, res) => {
 
     const jobs = await Job.find(filter)
       .select(MOBILE_JOB_LIST_SELECT)
-      .populate(MOBILE_JOB_LIST_POPULATE)
+      .populate(TECHNICIAN_JOB_LIST_POPULATE)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean();
 
-    let total = null;
-    if (page === 1) {
-      total = await Job.countDocuments(filter);
-    }
-
-    res.json({
+    const body = {
       jobs,
-      total,
       page,
       has_more: jobs.length === limit,
-    });
+    };
+    // The app pages on has_more. Counting every job the technician ever had
+    // cost a scan on each page-1 load, so it is done only when asked for.
+    if (["1", "true"].includes(String(req.query.with_total || "").toLowerCase())) {
+      body.total = await Job.countDocuments(filter);
+    }
+
+    res.json(body);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch jobs failed", details: err.message });
   }
 };
@@ -741,6 +865,7 @@ const acceptJob = async (req, res) => {
       accepted_at,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Accept job failed", details: err.message });
   }
 };
@@ -838,6 +963,7 @@ const rejectJob = async (req, res) => {
       job_status: job.job_status,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Reject job failed", details: err.message });
   }
 };
@@ -921,6 +1047,7 @@ const sendOTP = async (req, res) => {
     res.json({ message: "OTP sent", phone });
   } catch (err) {
     console.error("sendOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP send failed" });
   }
 };
@@ -966,6 +1093,7 @@ const verifyOTP = async (req, res) => {
     res.json({ message: "OTP verified", phone });
   } catch (err) {
     console.error("verifyOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP verification failed" });
   }
 };
@@ -1052,6 +1180,8 @@ const registerTechnician = async (req, res) => {
     const hashedPassword = await bcrypt.hash(applicantPassword, 10);
 
     const technician = new Technician({
+      // The market the application was sent to.
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       phone: applicantPhone,
       email,
       firstName,
@@ -1083,6 +1213,7 @@ const registerTechnician = async (req, res) => {
     });
     res.json({ message: "Technician registration successful", technicianId: technician._id });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Registration failed", details: err.message });
   }
 };
@@ -1109,6 +1240,7 @@ const getApplicationStatus = async (req, res) => {
       rejectionReason: technician.rejectionReason || "",
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch application status failed", details: err.message });
   }
 };
@@ -1168,6 +1300,7 @@ const forgotPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("technician forgotPassword failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to send OTP" });
   }
 };
@@ -1210,6 +1343,7 @@ const verifyResetOTP = async (req, res) => {
     res.json({ message: "OTP verified successfully" });
   } catch (err) {
     console.error("technician verifyResetOTP failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "OTP verification failed" });
   }
 };
@@ -1272,6 +1406,7 @@ const resetPassword = async (req, res) => {
     });
   } catch (err) {
     console.error("technician resetPassword failed:", err.message);
+    captureHandledError(err, req);
     res.status(500).json({ error: "Password reset failed" });
   }
 };
@@ -1297,6 +1432,7 @@ const getProfile = async (req, res) => {
       profilePicture: technicianWithSAS.profilePicture
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch profile", details: err.message });
   }
 };
@@ -1358,6 +1494,7 @@ const updateProfile = async (req, res) => {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to update profile", details: err.message });
   }
 };
@@ -1380,6 +1517,7 @@ const saveFcmToken = async (req, res) => {
     });
     res.json({ message: "FCM token saved" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Save FCM token failed", details: err.message });
   }
 };
@@ -1399,6 +1537,7 @@ const clearFcmToken = async (req, res) => {
     });
     res.json({ message: "FCM token cleared" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Clear FCM token failed", details: err.message });
   }
 };
@@ -1439,6 +1578,7 @@ const deleteAccount = async (req, res) => {
     });
     res.json({ message: "Account deactivated" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Account deletion failed", details: err.message });
   }
 };
@@ -1479,6 +1619,7 @@ const getVehicle = async (req, res) => {
       }
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch vehicle", details: err.message });
   }
 };
@@ -1615,6 +1756,8 @@ const createTechnicianJob = async (req, res) => {
       payment_status: "unpaid",
       created_by_technician: technician._id,
       createdByTechnicianName: techName,
+      // A technician's own job is in the technician's market.
+      ...require("../../../clicks-shared/services/countryRegistry").jobCountryFields(require("../../../clicks-shared/services/countryRegistry").requireCountry(req)),
     };
     applyCanonicalJobFields(jobPayload);
     const job = await Job.create(jobPayload);
@@ -1682,6 +1825,7 @@ const createTechnicianJob = async (req, res) => {
     res.status(201).json({ message: "Job created and assigned to you", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to create job",
       details: err.message,
@@ -1705,6 +1849,15 @@ const uploadHomeHero = async (req, res) => {
       return res.status(404).json({ error: "Technician not found" });
     }
     const withSas = addSASToTechnician(technician.toObject());
+    // The dashboard names the photo by version: drop both cached shapes so
+    // the next one names this photo, not the last. Inside the technician's
+    // market, which the file upload can lose on the way here.
+    await runInCountryScope(req.country, () =>
+      Promise.all([
+        deletePayloadCacheKey(dashboardCacheKey(req.user.id, true)),
+        deletePayloadCacheKey(dashboardCacheKey(req.user.id, false)),
+      ])
+    ).catch(() => {});
     recordTechnicianActivity({
       req,
       technician,
@@ -1715,10 +1868,55 @@ const uploadHomeHero = async (req, res) => {
     res.json({
       message: "Home hero updated",
       homeHeroUrl: withSas.homeHeroUrl || url,
+      homeHeroVersion: homeHeroVersionOf(url),
       technician: withSas,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to upload home hero", details: err.message });
+  }
+};
+
+/**
+ * GET /api/technicians/home-hero — the home photo itself. Since 1.2.7 the
+ * dashboard sends only its version (homeHeroVersion); the app reads the photo
+ * from here once per version, and the ETag lets it ask "still the same?"
+ * without downloading it again.
+ */
+const getHomeHero = async (req, res) => {
+  try {
+    const technician = await Technician.findById(req.user.id).select("homeHeroUrl").lean();
+    const stored = technician?.homeHeroUrl || "";
+    const notFound = () =>
+      res.status(404).json({ error: "No home photo", code: "HOME_HERO_NOT_FOUND" });
+    if (!stored) return notFound();
+
+    if (!stored.startsWith("data:")) {
+      // Kept in blob storage (when Azure is configured): send the app there.
+      if (/^https?:\/\//i.test(stored)) {
+        res.set("Cache-Control", "no-store");
+        return res.redirect(302, addSASTokenIfNeeded(stored) || stored);
+      }
+      return notFound();
+    }
+
+    const etag = `"${homeHeroVersionOf(stored)}"`;
+    res.set("Cache-Control", "private, max-age=86400");
+    res.set("ETag", etag);
+    if (etagMatches(req.headers["if-none-match"], etag)) {
+      return res.status(304).end();
+    }
+    const image = decodeImageDataUrl(stored);
+    if (!image) {
+      res.removeHeader("ETag");
+      res.set("Cache-Control", "no-store");
+      return notFound();
+    }
+    res.type(image.mime);
+    return res.send(image.buffer);
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ error: "Failed to load home photo" });
   }
 };
 
@@ -1770,6 +1968,7 @@ const createTechnicianSubscription = async (req, res) => {
     obj.status = subscription.resolveStatus();
     res.status(201).json({ message: "Subscription created", subscription: obj });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to create subscription", details: err.message });
   }
 };
@@ -1796,6 +1995,7 @@ module.exports = {
   updateLocation,
   updateAppLifecycle,
   uploadHomeHero,
+  getHomeHero,
   createTechnicianSubscription,
   saveFcmToken,
   clearFcmToken,

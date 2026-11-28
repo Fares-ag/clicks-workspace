@@ -1,13 +1,19 @@
 const express = require("express");
 const router = express.Router();
 const authenticateToken = require("../middleware/auth");
-const { requireOps } = require("../middleware/rbac");
+const { requireSupportTickets } = require("../middleware/rbac");
+const { publicContactLimiter } = require("../middleware/rateLimiter");
 const controller = require("../controllers/contactUsAdminController");
 
-// Support tickets are an ops workflow (see rbac.js header).
-router.get("/", authenticateToken, requireOps, controller.listTickets);
-router.get("/:id", authenticateToken, requireOps, controller.getTicket);
-router.patch("/:id", authenticateToken, requireOps, controller.updateTicket);
-router.post("/:id/replies", authenticateToken, requireOps, controller.addReply);
+router.post("/public", publicContactLimiter, controller.createPublicContact);
+
+// Support tickets: the ops roles and the Mobile Support Specialist (see rbac.js).
+router.get("/", authenticateToken, requireSupportTickets, controller.listTickets);
+// Before "/:id", so "assignees" is not read as a ticket id.
+router.get("/assignees", authenticateToken, requireSupportTickets, controller.listAssignees);
+router.get("/:id", authenticateToken, requireSupportTickets, controller.getTicket);
+router.patch("/:id", authenticateToken, requireSupportTickets, controller.updateTicket);
+router.post("/:id/replies", authenticateToken, requireSupportTickets, controller.addReply);
+router.post("/:id/notes", authenticateToken, requireSupportTickets, controller.addNote);
 
 module.exports = router;

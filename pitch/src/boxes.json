@@ -1,0 +1,312 @@
+{
+  "sos.pendingRow": {
+    "x": 321,
+    "y": 273,
+    "width": 1090,
+    "height": 60
+  },
+  "sos.takeNextOldest": {
+    "x": 851,
+    "y": 162,
+    "width": 119,
+    "height": 36
+  },
+  "sos.createJob": {
+    "x": 1302,
+    "y": 282,
+    "width": 93,
+    "height": 40
+  },
+  "sos.ageTimer": {
+    "x": 925,
+    "y": 292,
+    "width": 25,
+    "height": 20
+  },
+  "sos.pendingChip": {
+    "x": 320,
+    "y": 160,
+    "width": 83,
+    "height": 40
+  },
+  "sosClaimed.row": {
+    "x": 321,
+    "y": 273,
+    "width": 1090,
+    "height": 60
+  },
+  "sosClaimed.createJob": {
+    "x": 1302,
+    "y": 282,
+    "width": 93,
+    "height": 40
+  },
+  "jobAssign.picker": {
+    "x": 374,
+    "y": 433,
+    "width": 984,
+    "height": 44
+  },
+  "jobAssign.dropdown": {
+    "x": 374,
+    "y": 481,
+    "width": 984,
+    "height": 320
+  },
+  "jobAssign.khalid": {
+    "x": 375,
+    "y": 541,
+    "width": 982,
+    "height": 64
+  },
+  "job.picker": {
+    "x": 374,
+    "y": 203,
+    "width": 984,
+    "height": 44
+  },
+  "job.assignTechnician": {
+    "x": 1239,
+    "y": 803,
+    "width": 144,
+    "height": 40
+  },
+  "map.container": {
+    "x": 292,
+    "y": 191,
+    "width": 1148,
+    "height": 709
+  },
+  "map.technicianTab": {
+    "x": 316,
+    "y": 141,
+    "width": 134,
+    "height": 38
+  },
+  "map.listPanel": {
+    "x": 300,
+    "y": 199,
+    "width": 405,
+    "height": 395
+  },
+  "map.listKhalid": {
+    "x": 300,
+    "y": 247,
+    "width": 405,
+    "height": 66
+  },
+  "map.socketBadge": {
+    "x": 1167,
+    "y": 99,
+    "width": 96,
+    "height": 22
+  },
+  "map.vanOmarSaleh": {
+    "x": 853,
+    "y": 512,
+    "width": 110,
+    "height": 110,
+    "status": "On Job",
+    "from": "page"
+  },
+  "map.vanFaisalKarim": {
+    "x": 816,
+    "y": 389,
+    "width": 110,
+    "height": 110,
+    "status": "On Job",
+    "from": "page"
+  },
+  "map.vanSaeedJaber": {
+    "x": 688,
+    "y": 446,
+    "width": 110,
+    "height": 110,
+    "status": "On Job",
+    "from": "page"
+  },
+  "map.vanKhalidHassan": {
+    "x": 807,
+    "y": 466,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "map.vanYousefAli": {
+    "x": 737,
+    "y": 419,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "map.vanHamadNasser": {
+    "x": 716,
+    "y": 531,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "map.vanTariqMansour": {
+    "x": 801,
+    "y": 567,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "map.customerPin": {
+    "x": 852,
+    "y": 533,
+    "note": "where the customer's pin would be; the page does not draw it"
+  },
+  "mapZoomed.vanOmarSaleh": {
+    "x": 893,
+    "y": 534,
+    "width": 110,
+    "height": 110,
+    "status": "On Job",
+    "from": "page"
+  },
+  "mapZoomed.vanFaisalKarim": {
+    "x": 820,
+    "y": 288,
+    "width": 110,
+    "height": 110,
+    "status": "On Job",
+    "from": "page"
+  },
+  "mapZoomed.vanSaeedJaber": {
+    "x": 564,
+    "y": 401,
+    "width": 110,
+    "height": 110,
+    "status": "On Job",
+    "from": "page"
+  },
+  "mapZoomed.vanKhalidHassan": {
+    "x": 802,
+    "y": 442,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "mapZoomed.vanYousefAli": {
+    "x": 662,
+    "y": 348,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "mapZoomed.vanHamadNasser": {
+    "x": 620,
+    "y": 571,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "mapZoomed.vanTariqMansour": {
+    "x": 790,
+    "y": 643,
+    "width": 110,
+    "height": 110,
+    "status": "Online",
+    "from": "worked out"
+  },
+  "mapZoomed.customerPin": {
+    "x": 836,
+    "y": 521,
+    "note": "where the customer's pin would be; the page does not draw it"
+  },
+  "heat.page": {
+    "path": "/heat-map",
+    "title": "Heat Map",
+    "badge": "Live job density",
+    "description": "Where jobs happen, from every job that has a location. Blue is a few jobs; red is the busiest place in view. Click the map to list the jobs nearby, or pick one of the busiest areas.",
+    "stats": "13,184 jobs total · 12,879 in this view · 6 Jan 2025 – 24 Nov 2026",
+    "legendBar": true,
+    "legend": "Fewer jobs More jobs Red is the busiest place in the current view. Zoom in to compare streets.",
+    "busiestTitle": "Busiest areas",
+    "busiestIntro": "12,879 jobs in this view",
+    "busiestAreas": [
+      "1 West Bay 788 jobs",
+      "2 Industrial Area 741 jobs",
+      "3 Najma 696 jobs",
+      "4 Al Sadd 636 jobs",
+      "5 Al Waab 404 jobs"
+    ],
+    "canvases": 6
+  },
+  "heat.mapContainer": {
+    "x": 316,
+    "y": 305,
+    "width": 788,
+    "height": 571
+  },
+  "heat.legend": {
+    "x": 316,
+    "y": 259,
+    "width": 1100,
+    "height": 36
+  },
+  "heat.legendBar": {
+    "x": 401,
+    "y": 272,
+    "width": 180,
+    "height": 10
+  },
+  "heat.busiestAreas": {
+    "x": 1116,
+    "y": 305,
+    "width": 300,
+    "height": 571
+  },
+  "heat.busiestList": {
+    "x": 1129,
+    "y": 364,
+    "width": 274,
+    "height": 256
+  },
+  "heat.stats": {
+    "x": 316,
+    "y": 234,
+    "width": 1100,
+    "height": 15
+  },
+  "heat.toolbar": {
+    "x": 316,
+    "y": 157,
+    "width": 1100,
+    "height": 32
+  },
+  "heat.zoomedPage": {
+    "path": "/heat-map",
+    "title": "Heat Map",
+    "badge": "Live job density",
+    "description": "Where jobs happen, from every job that has a location. Blue is a few jobs; red is the busiest place in view. Click the map to list the jobs nearby, or pick one of the busiest areas.",
+    "stats": "13,184 jobs total · 8,260 in this view · 6 Jan 2025 – 24 Nov 2026",
+    "legendBar": true,
+    "legend": "Fewer jobs More jobs Red is the busiest place in the current view. Zoom in to compare streets.",
+    "busiestTitle": "Busiest areas",
+    "busiestIntro": "8,260 jobs in this view",
+    "busiestAreas": [
+      "1 Fereej Bin Mahmoud 204 jobs",
+      "2 Al Sadd 197 jobs",
+      "3 West Bay 185 jobs",
+      "4 Msheireb 116 jobs",
+      "5 Najma 108 jobs"
+    ],
+    "canvases": 6
+  },
+  "heatZoomed.busiestList": {
+    "x": 1129,
+    "y": 364,
+    "width": 274,
+    "height": 256
+  }
+}

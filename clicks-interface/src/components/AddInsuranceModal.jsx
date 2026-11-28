@@ -10,6 +10,12 @@ import {
 } from "../utils/phone";
 import "./AddInsuranceModal.css";
 
+// The day picked, as "YYYY-MM-DD" from its local date parts. toISOString()
+// turned Qatar's local midnight into the day before (UTC+3), so a picked 15th
+// was saved as the 14th.
+const localDay = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
 export default function AddInsuranceModal({ open, onClose, onSuccess }) {
   const [formData, setFormData] = useState({
     make: "",
@@ -259,7 +265,7 @@ export default function AddInsuranceModal({ open, onClose, onSuccess }) {
                       <DatePicker
                         value={formData.startDate}
                         onChange={(date) => {
-                          const dateString = date instanceof Date ? date.toISOString().split('T')[0] : date;
+                          const dateString = date instanceof Date ? localDay(date) : date;
                           setFormData({ ...formData, startDate: dateString });
                           setStartDatePickerOpen(false);
                         }}
@@ -285,7 +291,7 @@ export default function AddInsuranceModal({ open, onClose, onSuccess }) {
                       <DatePicker
                         value={formData.endDate}
                         onChange={(date) => {
-                          const dateString = date instanceof Date ? date.toISOString().split('T')[0] : date;
+                          const dateString = date instanceof Date ? localDay(date) : date;
                           setFormData({ ...formData, endDate: dateString });
                           setEndDatePickerOpen(false);
                         }}

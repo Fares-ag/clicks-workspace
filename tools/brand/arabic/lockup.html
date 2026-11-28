@@ -1,0 +1,25 @@
+<!doctype html>
+<!--
+  Second lines of the Arabic Sanad logos (owner's picks, 2026-11-22), in
+  Changa ExtraBold: "للمساعدة على الطريق" (customer) and "للفنيين" (technician).
+  The word سند itself is not typed: it is the drawn سند from the Sanad group
+  logo (docs/sanad-group-map/SanadLogo.png), cut out as sanad_ar_word.png, so it
+  has the same lettering as the English "Sanad". render.cjs screenshots these
+  lines on a transparent background; tools/sanad_rsa_logo_variants.py puts them
+  under the word.
+-->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'Changa'; src: url('Changa.ttf'); font-weight: 200 800; }
+  body { margin: 0; padding: 40px; background: transparent; color: #fff; }
+  .line { display: inline-block; font: 700 220px/1.4 'Changa'; white-space: nowrap; padding: 0 30px; margin: 20px; }
+</style>
+</head>
+<body>
+  <div class="line" id="customer">للمساعدة على الطريق</div>
+  <div class="line" id="technician">للفنيين</div>
+  <script>document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });</script>
+</body>
+</html>

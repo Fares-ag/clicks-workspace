@@ -1,6 +1,7 @@
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/helper/booking_errors.dart';
+import '../../core/services/notification_permission.dart';
 
 class ServiceRequestApi {
   static Future<Map<String, dynamic>> create({
@@ -32,13 +33,10 @@ class ServiceRequestApi {
       },
     );
     if (response.statusCode != 201 && response.statusCode != 200) {
-      throw Exception(
-        bookingErrorMessage(
-          DioHelper.errorCode(response),
-          DioHelper.errorMessage(response) ?? 'Failed to create service request',
-        ),
-      );
+      throw Exception(bookingCreateErrorMessage(DioHelper.errorCode(response)));
     }
+    // Booked: ask to notify them when a technician is assigned.
+    NotificationPermission.askWhenItMatters();
     final data = response.data;
     if (data is Map<String, dynamic>) return data;
     return Map<String, dynamic>.from(data as Map);
@@ -64,8 +62,9 @@ class ServiceRequestApi {
       data: {'reason': reason ?? 'cancelled_by_customer'},
     );
     if (response.statusCode != 200) {
+      // Translated by code; the server's English sentence is never shown.
       throw Exception(
-        DioHelper.errorMessage(response) ?? 'Failed to cancel service request',
+        errorMessageForResponse(response, fallbackKey: 'home.cancel_failed'),
       );
     }
   }

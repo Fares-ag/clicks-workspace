@@ -30,8 +30,8 @@ class JobsScreen extends StatelessWidget {
       filterOptions: const [
         FilterChipOption(label: 'All', value: ''),
         FilterChipOption(label: 'Pending', value: 'pending'),
-        FilterChipOption(label: 'Assigned', value: 'technician_assigned'),
-        FilterChipOption(label: 'En route', value: 'enroute'),
+        FilterChipOption(label: 'Assigned', value: 'assigned'),
+        FilterChipOption(label: 'En route', value: 'en_route'),
         FilterChipOption(label: 'In progress', value: 'in_progress'),
         FilterChipOption(label: 'Completed', value: 'completed'),
         FilterChipOption(label: 'Cancelled', value: 'cancelled'),

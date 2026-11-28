@@ -25,6 +25,12 @@ const HistorySchema = new mongoose.Schema(
 
 const CustomerSubscriptionSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -43,9 +49,16 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
     },
     planCode: { type: String, default: "", trim: true },
     planName: { type: String, default: "", trim: true },
+    /** The plan's Arabic name when it was bought ("" = show planName). */
+    planNameAr: { type: String, default: "", trim: true },
+    /** The plan's category when it was bought (see SubscriptionPlan.category). */
+    category: { type: String, default: "general", trim: true, lowercase: true },
     interval: { type: String, enum: ["month", "year"], required: true },
     durationMonths: { type: Number, required: true, min: 1 },
     priceQar: { type: Number, required: true, min: 0 },
+    /** The currency priceQar is in. The field keeps its old name; the
+     *  amount is in the market's own currency. */
+    currency: { type: String, default: "QAR" },
     discountPercent: { type: Number, default: 0, min: 0, max: 100 },
     included: { type: Array, default: [] },
     eligibleServiceTypes: { type: [String], default: [] },
@@ -68,6 +81,9 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
       visa_id: { type: String, default: "" },
       amount: { type: String, default: "" },
       created_at: { type: Date, default: null },
+      /** SkipCash recurring plan id; later instalments arrive with this. */
+      recurring_subscription_id: { type: String, default: "" },
+      recurring_cancelled_at: { type: Date, default: null },
     },
     source: { type: String, enum: ["app", "admin"], default: "app" },
     /** Snapshot of the plan flag; null means "follow the plan". */
@@ -90,16 +106,24 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One live package per category per car: a wash package and a maintenance
+// package can run side by side, two wash packages cannot. (It was one per
+// car, index "active_membership_per_vehicle"; a database that still has that
+// index needs scripts/migrate-package-categories.js.)
 CustomerSubscriptionSchema.index(
-  { customer_vehicle_id: 1 },
+  { customer_vehicle_id: 1, category: 1 },
   {
     unique: true,
-    name: "active_membership_per_vehicle",
+    name: "active_package_per_vehicle_category",
     partialFilterExpression: { status: "active" },
   }
 );
 CustomerSubscriptionSchema.index(
   { "skipcash.payment_id": 1 },
+  { sparse: true }
+);
+CustomerSubscriptionSchema.index(
+  { "skipcash.recurring_subscription_id": 1 },
   { sparse: true }
 );
 CustomerSubscriptionSchema.index({ customer_id: 1, status: 1 });
@@ -117,6 +141,9 @@ CustomerSubscriptionSchema.methods.resolveStatus = function resolveStatus(
   if (this.endDate && new Date(this.endDate) < now) return "expired";
   return this.status;
 };
+
+// Inside a market, every query on this model only sees that market's rows.
+CustomerSubscriptionSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model(
   "CustomerSubscription",

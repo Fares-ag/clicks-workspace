@@ -38,10 +38,34 @@ function sameId(a, b) {
 }
 
 /**
+ * Save `job` only if it is still as this request read it (`still` is a
+ * Mongo condition). Hold, resume and hold-request decisions read the job,
+ * check it and save it; a completion, cancel or the other dispatcher's
+ * decision landing in between used to be overwritten (a completed job could
+ * end up "on_hold" — dispatcher QA, 28 Nov). When the job has changed,
+ * nothing is written and a 409 says so. A condition a caller already set
+ * (the technician steps' own guard) is kept and its error passed on.
+ */
+async function saveIfStill(job, still) {
+  const callerWhere = job.$where;
+  job.$where = { ...(callerWhere || {}), ...still };
+  try {
+    await job.save();
+  } catch (err) {
+    if (err && err.name === "DocumentNotFoundError" && !callerWhere) {
+      throw holdError("This job was changed a moment ago. Refresh and check it again.", 409);
+    }
+    throw err;
+  } finally {
+    job.$where = callerWhere;
+  }
+}
+
+/**
  * Put a job on hold. Requires a non-empty reason.
  * Does not change technician presence — caller should resolve after save.
  */
-async function putJobOnHold(job, { reason, scheduledReturnAt, heldBy } = {}) {
+async function putJobOnHold(job, { reason, scheduledReturnAt, heldBy, alsoStill } = {}) {
   const holdReason = validateHoldReason(reason);
   if (!HOLDABLE_JOB_STATUSES.includes(job.job_status)) {
     throw holdError(`Cannot put job on hold from status: ${job.job_status}`);
@@ -57,6 +81,7 @@ async function putJobOnHold(job, { reason, scheduledReturnAt, heldBy } = {}) {
 
   const returnAt = parseScheduledReturnAt(scheduledReturnAt);
 
+  const readStatus = job.job_status;
   job.status_before_hold = job.job_status;
   job.job_status = "on_hold";
   job.hold_reason = holdReason;
@@ -64,7 +89,11 @@ async function putJobOnHold(job, { reason, scheduledReturnAt, heldBy } = {}) {
   job.held_by = heldBy || undefined;
   job.scheduled_return_at = returnAt;
   job.resumed_at = null;
-  await job.save();
+  await saveIfStill(job, {
+    job_status: readStatus,
+    payment_status: { $ne: "paid" },
+    ...(alsoStill || {}),
+  });
   return job;
 }
 
@@ -109,15 +138,17 @@ async function approveHoldRequest(job, { adminId, scheduledReturnAt } = {}) {
     throw holdError("No pending hold request to approve", 409);
   }
   const reason = job.hold_request.reason;
+  // One write: the hold and the decision together, and only while the
+  // request is still pending (two dispatchers deciding at once: one wins).
+  job.hold_request.status = "approved";
+  job.hold_request.decided_at = new Date();
+  job.hold_request.decided_by = adminId;
   await putJobOnHold(job, {
     reason,
     scheduledReturnAt,
     heldBy: "technician",
+    alsoStill: { "hold_request.status": "pending" },
   });
-  job.hold_request.status = "approved";
-  job.hold_request.decided_at = new Date();
-  job.hold_request.decided_by = adminId;
-  await job.save();
   return job;
 }
 
@@ -132,7 +163,7 @@ async function rejectHoldRequest(job, { adminId, note } = {}) {
   job.hold_request.decided_at = new Date();
   job.hold_request.decided_by = adminId;
   job.hold_request.decision_note = String(note ?? "").trim();
-  await job.save();
+  await saveIfStill(job, { "hold_request.status": "pending" });
   return job;
 }
 
@@ -181,7 +212,8 @@ async function resumeJobFromHold(job) {
   }
   job.job_status = prior;
   job.resumed_at = new Date();
-  await job.save();
+  // A resume racing a cancel must not bring the cancelled job back.
+  await saveIfStill(job, { job_status: "on_hold" });
   return job;
 }
 
@@ -195,7 +227,18 @@ async function resolveTechnicianStatusAfterJob(technicianId, excludeJobId) {
     _id: { $ne: excludeJobId },
     job_status: { $in: TECH_BUSY_JOB_STATUSES },
   });
-  return stillBusy ? "On Job" : "Online";
+  if (stillBusy) return "On Job";
+  // A technician who is Offline stays Offline when the office cancels,
+  // reassigns or completes their job: switching them Online offered them in
+  // the job forms while their phone was off (dispatcher QA, 28 Nov).
+  try {
+    const Technician = require("../models/Technician");
+    const tech = await Technician.findById(technicianId).select("currentStatus").lean();
+    if (tech?.currentStatus === "Offline") return "Offline";
+  } catch (err) {
+    console.error("[resolveTechnicianStatusAfterJob] status read failed:", err.message);
+  }
+  return "Online";
 }
 
 const resolveTechnicianPresenceAfterHoldChange = resolveTechnicianStatusAfterJob;
@@ -231,6 +274,7 @@ function resumeCustomerPayload(job) {
 module.exports = {
   HOLD_REASON_MAX,
   holdError,
+  saveIfStill,
   validateHoldReason,
   parseScheduledReturnAt,
   putJobOnHold,

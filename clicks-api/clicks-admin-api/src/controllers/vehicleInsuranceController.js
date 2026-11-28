@@ -1,30 +1,34 @@
 const VehicleInsurance = require("../models/VehicleInsurance");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
+const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 
-// GET /api/vehicle-insurance
+// GET /api/vehicle-insurance — full admins (routes/vehicleInsurance.js)
 async function getVehicleInsurances(req, res) {
   try {
-    const { page = 1, limit = 10, search = "" } = req.query;
-    
-    const query = search
-      ? {
-          $or: [
-            { clientName: { $regex: search, $options: "i" } },
-            { plateNumber: { $regex: search, $options: "i" } },
-            { vinNumber: { $regex: search, $options: "i" } }
-          ]
-        }
+    const { page = 1, limit = 10 } = req.query;
+    // limit=0 used to return every row: each client's name and phone at once.
+    const limitNum = capAdminLimit(limit, 10, 100);
+    const pageNum = Math.max(1, Math.floor(Number(page)) || 1);
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 64) : "";
+
+    // Escaped: the search text was used as a regular expression as typed.
+    const rx = search ? new RegExp(escapeRegex(search), "i") : null;
+    const query = rx
+      ? { $or: [{ clientName: rx }, { plateNumber: rx }, { vinNumber: rx }] }
       : {};
     
     const insurances = await VehicleInsurance.find(query)
       .populate("make", "makeName")
       .populate("model", "modelName")
-      .skip((page - 1) * limit)
-      .limit(Number(limit))
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum)
       .sort({ createdAt: -1 });
     
     const total = await VehicleInsurance.countDocuments(query);
     res.json({ insurances, total });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle insurances", error: err.message });
   }
 }
@@ -58,6 +62,7 @@ async function createVehicleInsurance(req, res) {
     }
     
     const insurance = new VehicleInsurance({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       make,
       model,
       year,
@@ -78,6 +83,7 @@ async function createVehicleInsurance(req, res) {
     
     res.status(201).json({ insurance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create vehicle insurance", error: err.message });
   }
 }
@@ -95,6 +101,7 @@ async function getVehicleInsuranceById(req, res) {
     
     res.json({ insurance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle insurance", error: err.message });
   }
 }
@@ -118,6 +125,7 @@ async function updateVehicleInsurance(req, res) {
     
     res.json({ insurance });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update vehicle insurance", error: err.message });
   }
 }
@@ -133,6 +141,7 @@ async function deleteVehicleInsurance(req, res) {
     
     res.json({ message: "Vehicle insurance deleted successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete vehicle insurance", error: err.message });
   }
 }

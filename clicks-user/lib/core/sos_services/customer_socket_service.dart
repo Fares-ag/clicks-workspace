@@ -8,6 +8,7 @@ import '../api/dio_helper.dart';
 import '../config/app_config.dart';
 import '../helper/cache_helper.dart';
 import '../monitoring/sentry_config.dart';
+import 'once_per_connection.dart';
 
 void _log(String msg) {
   if (kDebugMode) {
@@ -54,6 +55,8 @@ class CustomerSocketService {
   final StreamController<void> _reconnects = StreamController<void>.broadcast();
   Stream<void> get reconnects => _reconnects.stream;
   bool _connectedOnce = false;
+  final OncePerConnection _registerOnce = OncePerConnection();
+  final OncePerConnection _reconnectSignalOnce = OncePerConnection();
 
   bool get isConnected => _socket?.connected ?? false;
 
@@ -69,6 +72,8 @@ class CustomerSocketService {
     _authRetries = 0;
 
     _socket?.dispose();
+    _registerOnce.reset();
+    _reconnectSignalOnce.reset();
     _socket = sio.io(
       '${AppConfig.socketUrl}/customer',
       sio.OptionBuilder()
@@ -92,10 +97,14 @@ class CustomerSocketService {
     _socket!.onConnect((_) {
       _log('✅ Customer WebSocket Connected');
       _authRetries = 0;
-      _socket!.emit('register');
+      // onConnect and onReconnect both fire for one reconnect: register and
+      // signal once per connection (keyed by socket id), not twice.
+      if (_registerOnce.first(_socket!.id)) _socket!.emit('register');
       // A rebuilt socket (reconnect() / token refresh) connects with
       // onConnect, not onReconnect — both mean events may have been missed.
-      if (_connectedOnce) _reconnects.add(null);
+      if (_connectedOnce && _reconnectSignalOnce.first(_socket!.id)) {
+        _reconnects.add(null);
+      }
       _connectedOnce = true;
     });
 
@@ -116,22 +125,52 @@ class CustomerSocketService {
         _retryWithRefreshedToken();
         return;
       }
-      SentryConfig.captureException(
-        StateError('Customer socket connect error'),
-        tags: const {'component': 'customer_socket'},
-      );
+      _report('Customer socket connect error', reason: message);
     });
     _socket!.on('accountInactive', (_) => _handleAccountInactive());
     _socket!.onReconnect((_) {
       _log('🔄 Customer WebSocket reconnected');
-      _socket!.emit('register');
-      _reconnects.add(null);
+      if (_registerOnce.first(_socket!.id)) _socket!.emit('register');
+      if (_reconnectSignalOnce.first(_socket!.id)) _reconnects.add(null);
     });
 
     _setupEventListeners();
   }
 
   int _authRetries = 0;
+
+  /// The server's error code ("SERVICE_REQUEST_ALREADY_ACTIVE"), or its
+  /// message when it sent no code.
+  static String? _errorCode(dynamic data) {
+    if (data is Map) {
+      return (data['code'] ?? data['message'] ?? data['error'])?.toString();
+    }
+    return data?.toString();
+  }
+
+  final Map<String, DateTime> _lastReported = {};
+
+  /// Reports a socket problem with its reason. These used to be recorded as
+  /// a bare title, so a hundred of them said nothing about the cause. The
+  /// same problem is reported once a minute at most: a phone that keeps
+  /// retrying on a bad signal would otherwise send one per attempt.
+  void _report(String what, {String? reason}) {
+    var why = (reason ?? '').trim();
+    if (why.isEmpty) why = 'unknown';
+    if (why.length > 120) why = why.substring(0, 120);
+    final key = '$what|$why';
+    final now = DateTime.now();
+    final last = _lastReported[key];
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
+    if (_lastReported.length > 50) _lastReported.clear();
+    _lastReported[key] = now;
+    SentryConfig.captureException(
+      StateError('$what: $why'),
+      tags: {'component': 'customer_socket', 'reason': why},
+    );
+  }
 
   void _handleAccountInactive() {
     disconnect();
@@ -264,18 +303,12 @@ class CustomerSocketService {
 
     _socket!.on('error', (data) {
       _log('❌ Socket Error: $data');
-      SentryConfig.captureException(
-        StateError('Customer socket error'),
-        tags: const {'component': 'customer_socket'},
-      );
+      _report('Customer socket error', reason: _errorCode(data));
       onError?.call(data);
     });
     _socket!.on('sosError', (data) {
       _log('❌ SOS Error: $data');
-      SentryConfig.captureException(
-        StateError('Customer SOS socket error'),
-        tags: const {'component': 'customer_socket'},
-      );
+      _report('Customer SOS socket error', reason: _errorCode(data));
       onError?.call(data);
     });
   }
@@ -354,25 +387,46 @@ class CustomerSocketService {
     connect(_customerId!);
   }
 
-  /// Emits `cancelSOS`. Returns false when the request could not be sent
-  /// (socket down, unknown SOS id, missing reason) — the caller must NOT
-  /// treat the SOS as cancelled in that case.
-  bool cancelSOS(String? sosId, {String? reason}) {
+  /// Emits `cancelSOS` and waits for the server's answer.
+  ///
+  /// Returns the answer (`ok`, `code`, ...) or null when none arrived: the
+  /// socket is down, the id or reason is missing, or the server stayed
+  /// silent for [timeout]. Null does NOT mean the SOS is cancelled, and it
+  /// does not mean it is not: the caller asks again over HTTP.
+  Future<Map<String, dynamic>?> cancelSOS(
+    String? sosId, {
+    String? reason,
+    Duration timeout = const Duration(seconds: 6),
+  }) async {
     if (_socket == null || !isConnected || sosId == null || sosId.isEmpty) {
       _log('❌ cancelSOS not sent — connected=$isConnected sos_id=$sosId');
-      return false;
+      return null;
     }
     final trimmed = reason?.trim();
     if (trimmed == null || trimmed.isEmpty) {
       _log('❌ cancelSOS not sent — reason is required');
-      return false;
+      return null;
     }
-    _socket!.emit('cancelSOS', {
+    final completer = Completer<Map<String, dynamic>?>();
+    _socket!.emitWithAck('cancelSOS', {
       'sos_id': sosId,
       'reason': trimmed,
+    }, ack: (dynamic response) {
+      if (completer.isCompleted) return;
+      final data = response is List && response.isNotEmpty
+          ? response.first
+          : response;
+      completer.complete(
+        data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{},
+      );
     });
     _log('❌ cancelSOS emitted: $sosId reason=$trimmed');
-    return true;
+    try {
+      return await completer.future.timeout(timeout);
+    } on TimeoutException {
+      _log('⏱️ cancelSOS got no answer in ${timeout.inSeconds}s');
+      return null;
+    }
   }
 
   void disconnect() {

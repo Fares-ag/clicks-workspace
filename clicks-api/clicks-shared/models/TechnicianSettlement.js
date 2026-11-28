@@ -69,6 +69,9 @@ const TechnicianSettlementSchema = new mongoose.Schema(
     totals: { type: mongoose.Schema.Types.Mixed, default: {} },
     // Cash the accountant actually received; set when the settlement is closed.
     collected_amount: { type: Number, default: null },
+    // What closing took off the technician's cash balance in the admin panel
+    // (never more than the balance held). Reopening puts exactly this back.
+    balance_debit: { type: Number, default: 0 },
     // Bumped on every write. Clients send it back so a save or close never
     // silently overwrites edits made by someone else in the meantime.
     revision: { type: Number, default: 0 },
@@ -94,5 +97,12 @@ TechnicianSettlementSchema.index(
 // Settlements list: newest period first, optionally per technician / status.
 TechnicianSettlementSchema.index({ technician_id: 1, period_to: -1 });
 TechnicianSettlementSchema.index({ status: 1, period_to: -1 });
+
+// The market this row belongs to: the finance portal that settles with this technician.
+// Rows from before markets have none and are Qatar's.
+TechnicianSettlementSchema.add({ countryCode: { type: String, index: true } });
+// Inside a market, every query on this model only sees that market's rows,
+// and a new row is given that market.
+TechnicianSettlementSchema.plugin(require("./plugins/countryScope"), { stamp: true });
 
 module.exports = mongoose.model("TechnicianSettlement", TechnicianSettlementSchema);

@@ -1,0 +1,25 @@
+{
+  "name": "sanad-rsa-explainer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sanad RSA explainer: a 1-3 minute live web film. Local only.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "map": "node scripts/gen-map.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.12.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.6.0",
+    "d3-geo": "^3.1.1",
+    "topojson-client": "^3.1.0",
+    "vite": "^6.3.5",
+    "world-atlas": "^2.0.2"
+  }
+}

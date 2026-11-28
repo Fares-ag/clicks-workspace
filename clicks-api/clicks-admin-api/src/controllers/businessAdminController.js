@@ -7,6 +7,7 @@ const Job = require("../models/Job");
 // a share of the audited net profit, not of revenue.
 const { cutAmountExpr } = require("../../../clicks-shared/utils/businessCut");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 async function listBusinesses(req, res) {
   try {
@@ -75,6 +76,7 @@ async function listBusinesses(req, res) {
 
     res.json({ businesses, total, page: Number(page), limit: limitNum });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list businesses", error: err.message });
   }
 }
@@ -92,6 +94,7 @@ async function getBusiness(req, res) {
       .lean();
     res.json({ business, users });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch business", error: err.message });
   }
 }
@@ -127,6 +130,7 @@ async function createBusiness(req, res) {
     }
 
     const business = await Business.create({
+      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
       name: String(name).trim(),
       phone: phone || "",
       email: email || "",
@@ -139,6 +143,7 @@ async function createBusiness(req, res) {
 
     res.status(201).json({ message: "Business created", business });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create business", error: err.message });
   }
 }
@@ -176,6 +181,7 @@ async function updateBusiness(req, res) {
     }
     res.json({ message: "Business updated", business });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update business", error: err.message });
   }
 }
@@ -221,6 +227,7 @@ async function createBusinessUser(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create business user", error: err.message });
   }
 }
@@ -256,6 +263,7 @@ async function updateBusinessUser(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update business user", error: err.message });
   }
 }
@@ -281,6 +289,7 @@ async function resetBusinessUserPassword(req, res) {
 
     res.json({ message: "Password reset successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to reset password", error: err.message });
   }
 }
@@ -330,6 +339,7 @@ async function getBusinessStats(req, res) {
         Math.round((earningsAgg[0]?.estimatedEarnings || 0) * 100) / 100,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load business stats", error: err.message });
   }
 }

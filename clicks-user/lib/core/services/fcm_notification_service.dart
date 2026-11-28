@@ -1,12 +1,15 @@
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../firebase_options.dart';
+import '../api/dio_helper.dart';
+import '../api/end_points.dart';
+import '../helper/app_language.dart';
+import '../helper/cache_helper.dart';
 import 'session_sync.dart';
 
 void _log(String msg) {
@@ -21,9 +24,7 @@ void _log(String msg) {
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await FirebaseBootstrap.initialize();
   } catch (e) {
     _log('⚠️ Background Firebase init failed: $e');
   }
@@ -35,16 +36,43 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await _showNotificationFromBackground(message);
 }
 
+/// What the app sends to POST /api/customers/fcm-token.
+Map<String, dynamic> pushRegistrationBody(String token) => {
+      'fcm_token': token,
+      'language': appIsArabic ? 'ar' : 'en',
+    };
+
+/// Small icon for the status bar and the tray: white on transparent
+/// (android/app/src/main/res/drawable/ic_stat_clicks.xml). The launcher icon
+/// is a full-colour square, which Android renders as a blank white square.
+const String customerNotificationIcon = 'ic_stat_clicks';
+const Color customerNotificationColor = Color(0xFF981F1F);
+
+/// The job / SOS / ticket a notification belongs to. The server sends it as
+/// `group` and uses the same value as the Android tag of the push it lets
+/// the system show.
+String customerNotificationGroupFor(Map<String, dynamic> data) {
+  final group = data['group']?.toString() ?? '';
+  if (group.isNotEmpty) return group;
+  if (data['job_id']?.toString().isNotEmpty == true) {
+    return 'job_${data['job_id']}';
+  }
+  if (data['sos_id']?.toString().isNotEmpty == true) {
+    return 'sos_${data['sos_id']}';
+  }
+  return 'clicks';
+}
+
 /// One tray slot per job / SOS: a new update for the same job replaces the
 /// previous entry instead of stacking 6–8 of them (scenario 73).
+///
+/// On Android the slot is (tag, id). The system shows a closed app's push
+/// under tag = group, id = 0, so a notification we show ourselves uses the
+/// same pair; with its own id it sat next to the system's entry for the same
+/// job. iOS has no tag, so the id carries the group there.
 int customerNotificationIdFor(Map<String, dynamic> data) {
-  final group = data['group']?.toString() ??
-      (data['job_id']?.toString().isNotEmpty == true
-          ? 'job_${data['job_id']}'
-          : data['sos_id']?.toString().isNotEmpty == true
-              ? 'sos_${data['sos_id']}'
-              : 'clicks');
-  return group.hashCode & 0x7fffffff;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) return 0;
+  return customerNotificationGroupFor(data).hashCode & 0x7fffffff;
 }
 
 /// Standalone function to show notification from background isolate
@@ -52,7 +80,8 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
   final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
   // Initialize in background isolate
-  const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const androidSettings =
+      AndroidInitializationSettings(customerNotificationIcon);
   const initSettings = InitializationSettings(android: androidSettings);
   await flutterLocalNotificationsPlugin.initialize(initSettings);
 
@@ -72,7 +101,7 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
       ?.createNotificationChannel(channel);
 
   final data = message.data;
-  final title = data['title'] ?? message.notification?.title ?? 'Clicks';
+  final title = data['title'] ?? message.notification?.title ?? 'Sanad RSA';
   final body = data['body'] ?? message.notification?.body ?? '';
 
   _log('🔔 BG Notification - title: $title');
@@ -84,7 +113,9 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
     channelDescription: 'Notifications for SOS updates and job status',
     importance: Importance.max,
     priority: Priority.max,
-    icon: '@mipmap/ic_launcher',
+    icon: customerNotificationIcon,
+    color: customerNotificationColor,
+    tag: customerNotificationGroupFor(data),
     playSound: true,
     enableVibration: true,
     styleInformation: BigTextStyleInformation(
@@ -108,7 +139,9 @@ class FCMNotificationService {
   FCMNotificationService._();
   static final FCMNotificationService instance = FCMNotificationService._();
 
-  final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  // Read on first use, not when the service is created: a build without
+  // Firebase must still be able to sign in, just without push.
+  late final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
@@ -119,7 +152,7 @@ class FCMNotificationService {
     'clicks_customer_channel',
     'Clicks Customer Notifications',
     description: 'Notifications for SOS updates and job status',
-    importance: Importance.high,
+    importance: Importance.max,
     playSound: true,
     enableVibration: true,
   );
@@ -168,8 +201,9 @@ class FCMNotificationService {
           ?.createNotificationChannel(_channel);
     }
 
-    // Request permission (Android POST_NOTIFICATIONS + iOS/Firebase)
-    await _requestPermission();
+    // Permission is NOT requested here: at launch the prompt has no context.
+    // NotificationPermission.askWhenItMatters() asks once the customer has
+    // raised an SOS, made a booking or returned to a live job.
 
     // Registered in main() before any await — do not register again here.
 
@@ -210,8 +244,9 @@ class FCMNotificationService {
     _log('✅ FCM Notification Service initialized (Customer)');
   }
 
-  /// Request notification permissions
-  Future<void> _requestPermission() async {
+  /// Request notification permissions (Android POST_NOTIFICATIONS + iOS).
+  /// Call through NotificationPermission.askWhenItMatters().
+  Future<void> requestPermission() async {
     // Android 13+ requires runtime POST_NOTIFICATIONS via local notifications.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       final androidPlugin = _localNotifications
@@ -243,11 +278,14 @@ class FCMNotificationService {
 
   /// Initialize local notifications plugin
   Future<void> _initializeLocalNotifications() async {
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings =
+        AndroidInitializationSettings(customerNotificationIcon);
+    // false: initialising the plugin must not raise the iOS prompt at
+    // launch. requestPermission() asks later.
     const iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const initializationSettings = InitializationSettings(
@@ -303,8 +341,16 @@ class FCMNotificationService {
   /// Show a local notification
   Future<void> _showLocalNotification(RemoteMessage message) async {
     final data = message.data;
-    final title = data['title'] ?? message.notification?.title ?? 'Clicks';
-    final body = data['body'] ?? message.notification?.body ?? '';
+    final title = localizedNotificationText(
+      data,
+      'title',
+      fallback: message.notification?.title ?? 'Sanad RSA',
+    );
+    final body = localizedNotificationText(
+      data,
+      'body',
+      fallback: message.notification?.body ?? '',
+    );
 
     _log('🔔 Showing local notification:');
     _log('   Title: $title');
@@ -314,9 +360,11 @@ class FCMNotificationService {
       _channel.id,
       _channel.name,
       channelDescription: _channel.description,
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
+      importance: Importance.max,
+      priority: Priority.max,
+      icon: customerNotificationIcon,
+      color: customerNotificationColor,
+      tag: customerNotificationGroupFor(data),
       playSound: true,
       enableVibration: true,
       styleInformation: BigTextStyleInformation(
@@ -343,10 +391,42 @@ class FCMNotificationService {
     _log('✅ Local notification shown');
   }
 
+  /// Sends this phone's push token to the server, with the language the app
+  /// is in. The language decides the text of a push the phone shows while
+  /// the app is closed; the app cannot translate that one itself.
+  ///
+  /// Called after sign-in, at every launch of a signed-in app, when the token
+  /// changes and when the customer switches language. Never throws, and does
+  /// nothing while signed out (a token must not attach to no account).
+  Future<bool> registerWithBackend({String? token}) async {
+    try {
+      if (CacheHelper.getAuthToken() == null) return false;
+      final fcmToken = token ?? await getToken();
+      if (fcmToken == null || fcmToken.isEmpty) {
+        _log('⚠️ FCM token not available');
+        return false;
+      }
+      await DioHelper.postData(
+        url: EndPoints.fcmToken,
+        data: pushRegistrationBody(fcmToken),
+        auth: true,
+      );
+      _log('🔔 FCM token registered with backend');
+      return true;
+    } catch (e) {
+      _log('⚠️ Failed to register FCM token: $e');
+      return false;
+    }
+  }
+
   /// Get the FCM token
   Future<String?> getToken() async {
     try {
-      final token = await _firebaseMessaging.getToken();
+      // Google's push service can take very long to answer on a weak
+      // signal; nothing that waits on the token should wait for ever.
+      final token = await _firebaseMessaging
+          .getToken()
+          .timeout(const Duration(seconds: 10));
       _log('🔑 FCM Token: $token');
       return token;
     } catch (e) {
@@ -405,9 +485,10 @@ class FCMNotificationService {
           _channel.id,
           _channel.name,
           channelDescription: _channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
+          importance: Importance.max,
+          priority: Priority.max,
+          icon: customerNotificationIcon,
+          color: customerNotificationColor,
         ),
         iOS: const DarwinNotificationDetails(
           presentAlert: true,

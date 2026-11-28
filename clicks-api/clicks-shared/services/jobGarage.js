@@ -1,4 +1,4 @@
-const { putJobOnHold, holdError } = require("./jobHold");
+const { putJobOnHold, holdError, saveIfStill } = require("./jobHold");
 
 function garageError(message, status = 400) {
   const err = new Error(message);
@@ -50,7 +50,9 @@ async function markGarageReady(job) {
   job.garage.ready_at = new Date();
   job.job_status = "accepted";
   job.resumed_at = new Date();
-  await job.save();
+  // Only a job still at the garage and on hold comes back (a cancel or a
+  // second "ready" in between must not be overwritten).
+  await saveIfStill(job, { job_status: "on_hold", "garage.phase": "at_garage" });
   return job;
 }
 

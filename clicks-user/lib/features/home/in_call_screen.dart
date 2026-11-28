@@ -1,3 +1,5 @@
+import 'package:clicks_user/features/home/cancel_feedback.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
 import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
@@ -10,6 +12,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/routing/routes.dart';
 import '../../core/services/session_sync.dart';
 import '../../core/sos_services/event_scope.dart';
+import '../../core/sos_services/sos_support_contact.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../settings/ui/cubit/settings_cubit.dart';
 import 'finding_technician_screen.dart';
 import 'job_in_progress_screen.dart';
@@ -42,6 +46,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
       Routes.inCall,
       _sosId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     // Outstanding balance (scenario 91) and the served support number, when
     // the screen is reached from resume rather than straight from createSOS.
@@ -52,7 +57,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.inCall, _sosId);
+    ActiveSessionScreen.leave(Routes.inCall, _sosId, this);
     super.dispose();
   }
 
@@ -63,16 +68,9 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
     return double.tryParse(v.toString()) ?? 0;
   }
 
-  String _monthName(int m) {
-    const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return months[m];
-  }
+  String _monthName(int m) => shortMonthName(m);
 
-  String _formatTime(DateTime dt) {
-    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:${dt.minute.toString().padLeft(2, '0')} $ampm';
-  }
+  String _formatTime(DateTime dt) => formatClock(dt);
 
   @override
   Widget build(BuildContext context) {
@@ -110,11 +108,13 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             techInfo = state.technicianInfo;
             jobId = state.jobId;
             AppSnackBars.successSnackBar(
-              "${techInfo?["name"] ?? 'N/A'} ${'home.technician_accepted'.tr()}",
+              "${techInfo?["name"] ?? '—'} ${'home.technician_accepted'.tr()}",
             );
           } else if (state is TechnicianEnRoute) {
             // Navigate to live tracking map screen
-            final position = context.read<SosCubit>().lastKnownPosition;
+            // The pin the customer confirmed, not where the phone was: the
+            // two differ whenever the pin was moved.
+            final position = context.read<SosCubit>().confirmedPin;
             final ti = techInfo ?? state.technicianInfo;
             final (techLat, techLng) = TechnicianLocation.latLngFrom(ti);
             context.offNamed(
@@ -133,7 +133,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             );
           } else if (state is TechnicianArrived) {
             // Navigate to tracking in arrived mode
-            final position = context.read<SosCubit>().lastKnownPosition;
+            final position = context.read<SosCubit>().confirmedPin;
             context.offNamed(
               Routes.technicianTracking,
               arguments: TrackingArgs(
@@ -146,7 +146,7 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             );
           } else if (state is JobStarted) {
             AppSnackBars.successSnackBar(
-              'in_call.tech_started'.tr(namedArgs: {'name': techInfo?["name"] ?? "N/A"}),
+              'in_call.tech_started'.tr(namedArgs: {'name': techInfo?["name"] ?? "—"}),
             );
             final car = context.read<MyCarsCubit>().selectedCar;
 
@@ -167,20 +167,14 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
             String estimateText = '';
             if (state.estimateTimeMinutes != null && state.estimateTimeMinutes! > 0) {
               final mins = state.estimateTimeMinutes!;
-              if (mins >= 60) {
-                final h = mins ~/ 60;
-                final m = mins % 60;
-                estimateText = m > 0 ? '${h}h ${m}min' : '${h}h';
-              } else {
-                estimateText = '$mins min';
-              }
+              estimateText = formatDurationMinutes(mins);
             }
 
             context.offNamed(
               Routes.jobInProgress,
               arguments: JobProgressArgs(
                 userName:
-                    context.read<SettingsCubit>().profile?.firstName ?? "N/A",
+                    context.read<SettingsCubit>().profile?.firstName ?? "",
                 bannerTitle: 'home.job_in_progress'.tr(),
                 bannerBody: 'job_progress.banner_body'.tr(),
                 serviceTitle: state.issue,
@@ -194,18 +188,19 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
                 vehicleName:
                     '${car?.vehicleMake?.makeName ?? ""} ${car?.year ?? ""} ${car?.vehicleModel?.modelName ?? ""}',
                 vehicleCode: car?.plateNumber ?? "",
-                onCallDispatch: () {},
-                onCallTechnician: () {},
+                onCallDispatch: SosSupportContact.call,
+                onCallTechnician: () async {
+                  final phone = techInfo?["phone"]?.toString() ?? "";
+                  if (phone.isEmpty) return;
+                  final uri = Uri(scheme: 'tel', path: phone);
+                  if (await canLaunchUrl(uri)) await launchUrl(uri);
+                },
               ),
             );
           } else if (state is SosError) {
             // A cancel the server refuses comes back as an `error` event, not
             // `sosCancelled` — without this the sheet closes silently.
-            AppSnackBars.errorSnackBar(
-              state.message.trim().isEmpty
-                  ? 'home.cancel_failed'.tr()
-                  : state.message,
-            );
+            showSosCancelRefused(state);
           }
         },
         child: SafeArea(

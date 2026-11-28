@@ -1,4 +1,5 @@
 const { VehicleType } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/vehicle-types
 async function getVehicleTypes(req, res) {
@@ -6,6 +7,7 @@ async function getVehicleTypes(req, res) {
     const types = await VehicleType.find().sort({ typeName: 1 });
     res.json({ types });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch vehicle types failed", details: err.message });
   }
 }
@@ -16,6 +18,7 @@ async function getActiveVehicleTypes(req, res) {
     const types = await VehicleType.find({ isActive: true }).sort({ typeName: 1 });
     res.json({ types });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active vehicle types failed", details: err.message });
   }
 }
@@ -40,6 +43,7 @@ async function createVehicleType(req, res) {
     if (err.code === 11000) {
       return res.status(400).json({ error: "Vehicle type already exists" });
     }
+    captureHandledError(err, req);
     res.status(500).json({ error: "Create vehicle type failed", details: err.message });
   }
 }
@@ -64,6 +68,7 @@ async function updateVehicleType(req, res) {
     if (err.code === 11000) {
       return res.status(400).json({ error: "Vehicle type already exists" });
     }
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update vehicle type failed", details: err.message });
   }
 }
@@ -79,6 +84,7 @@ async function deleteVehicleType(req, res) {
     
     res.json({ message: "Vehicle type deleted successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Delete vehicle type failed", details: err.message });
   }
 }

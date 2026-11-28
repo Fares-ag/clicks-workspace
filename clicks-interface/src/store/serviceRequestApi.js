@@ -17,10 +17,38 @@ export const serviceRequestApi = apiSlice.injectEndpoints({
       query: (id) => ({ url: `/service-requests/${id}`, method: "GET" }),
       providesTags: ["ServiceRequest"],
     }),
+    // The booking without its photos: is it still open, and which lead has it.
+    // Used by the booking popup (polled while it is on screen).
+    getServiceRequestStatus: builder.query({
+      query: (id) => ({ url: `/service-requests/${id}?photos=0`, method: "GET" }),
+      providesTags: ["ServiceRequest"],
+      keepUnusedDataFor: 30,
+    }),
+    openOfferLead: builder.mutation({
+      query: (id) => ({
+        url: `/service-requests/offers/${id}/open-lead`,
+        method: "POST",
+      }),
+      invalidatesTags: ["ServiceRequest", "Lead"],
+    }),
+    // Staff cannot take the booking: closes it and tells the customer why.
+    declineServiceRequest: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: `/service-requests/${id}/decline`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: ["ServiceRequest", "Lead"],
+    }),
   }),
 });
 
 export const {
   useGetServiceRequestsQuery,
   useGetServiceRequestByIdQuery,
+  useLazyGetServiceRequestByIdQuery,
+  useGetServiceRequestStatusQuery,
+  useLazyGetServiceRequestStatusQuery,
+  useDeclineServiceRequestMutation,
+  useOpenOfferLeadMutation,
 } = serviceRequestApi;

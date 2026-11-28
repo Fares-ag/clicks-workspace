@@ -164,3 +164,42 @@ describe("RBAC", () => {
     expect(await ContactUs.countDocuments({})).toBe(1);
   });
 });
+
+test("website visitor can submit a public contact message", async () => {
+  const res = await request(adminApp).post("/api/contact-us/public").send({
+    name: "Sara",
+    email: "sara@example.com",
+    phone: "+97455123456",
+    topic: "General question",
+    message: "Do you cover Lusail at night?",
+    source: "website",
+  });
+  expect(res.status).toBe(201);
+  expect(res.body.ticket_number).toMatch(/^CU-\d{6}$/);
+  const row = await ContactUs.findOne({ ticket_number: res.body.ticket_number }).lean();
+  expect(row.customer_id).toBeNull();
+  expect(row.guest_email).toBe("sara@example.com");
+  expect(row.guest_name).toBe("Sara");
+  expect(row.source).toBe("website");
+  expect(row.category).toBe("general_inquiry");
+});
+
+test("public contact honeypot is accepted and discarded", async () => {
+  const res = await request(adminApp).post("/api/contact-us/public").send({
+    name: "Bot",
+    email: "bot@example.com",
+    message: "Buy cheap watches online now",
+    company: "Spam Co",
+  });
+  expect(res.status).toBe(201);
+  expect(await ContactUs.countDocuments({})).toBe(0);
+});
+
+test("public contact requires a real message", async () => {
+  const res = await request(adminApp).post("/api/contact-us/public").send({
+    name: "Sara",
+    email: "not-an-email",
+    message: "Hi",
+  });
+  expect(res.status).toBe(400);
+});

@@ -15,13 +15,32 @@ const ReplySchema = new mongoose.Schema(
   { _id: true }
 );
 
+const InternalNoteSchema = new mongoose.Schema(
+  {
+    author_id: { type: mongoose.Schema.Types.ObjectId, default: null },
+    author_name: { type: String, default: "", trim: true },
+    message: { type: String, required: true, trim: true, maxlength: 4000 },
+    created_at: { type: Date, default: Date.now },
+  },
+  { _id: true }
+);
+
 const ContactUsSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
-      required: true
+      required: false,
+      default: null,
     },
+    // Website / public form visitors are not signed-in customers.
+    guest_name: { type: String, default: "", trim: true, maxlength: 120 },
+    guest_email: { type: String, default: "", trim: true, lowercase: true, maxlength: 200 },
+    guest_phone: { type: String, default: "", trim: true, maxlength: 32 },
+    source: { type: String, default: "app", trim: true, maxlength: 32 },
     // Human ticket number shown to the customer and to support ("CU-000042").
     ticket_number: { type: String, default: undefined },
     // Stable code — see clicks-shared/constants/contactUsCategories.js.
@@ -47,6 +66,9 @@ const ContactUsSchema = new mongoose.Schema(
     },
     assigned_to: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     replies: { type: [ReplySchema], default: [] },
+    // Staff-only notes on the ticket. Never sent to the customer: the
+    // customer API's serializer lists its fields and leaves these out.
+    internal_notes: { type: [InternalNoteSchema], default: [] },
     last_reply_at: { type: Date, default: null },
     resolved_at: { type: Date, default: null },
   },
@@ -57,6 +79,9 @@ ContactUsSchema.index({ ticket_number: 1 }, { unique: true, sparse: true });
 ContactUsSchema.index({ customer_id: 1, createdAt: -1 });
 ContactUsSchema.index({ status: 1, createdAt: -1 });
 ContactUsSchema.index({ category: 1, createdAt: -1 });
+
+// Inside a market, every query on this model only sees that market's rows.
+ContactUsSchema.plugin(require("./plugins/countryScope"));
 
 // Same counter collection Customer.client_id uses (one doc per sequence).
 const Counter =

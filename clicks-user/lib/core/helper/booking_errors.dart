@@ -42,16 +42,46 @@ String errorMessageForException(Object error, {String fallbackKey = 'errors.gene
   return fallbackKey.tr();
 }
 
+/// What to show for anything caught in the UI: the message our own code
+/// threw (the repositories throw localized strings), else network or generic
+/// copy. Never the raw exception text ("DioException [connection error]…").
+String messageForThrown(Object error, {String fallbackKey = 'errors.generic'}) {
+  if (error is DioException) {
+    return errorMessageForException(error, fallbackKey: fallbackKey);
+  }
+  if (error is String && error.trim().isNotEmpty) return error;
+  return fallbackKey.tr();
+}
+
+/// For the booking calls that throw `Exception(<localized message>)`: show
+/// that message, but translate a network failure instead of printing it.
+String bookingThrownMessage(Object error) {
+  if (error is DioException) return errorMessageForException(error);
+  final text = error.toString().replaceFirst('Exception: ', '').trim();
+  return text.isEmpty ? 'errors.generic'.tr() : text;
+}
+
 /// Codes that predate the `errors.*` section and already have copy.
 const Map<String, String> _legacyKeys = {
   'LIVE_JOB_ACTIVE': 'home.live_job_active',
   'LIVE_JOB_VEHICLE_ACTIVE': 'home.live_job_vehicle_active',
   'UNPAID_JOB_HOLD': 'home.payment_needed_body',
   'OUTSIDE_COVERAGE': 'home.outside_coverage',
+  'SERVICE_NOT_AVAILABLE_IN_AREA': 'home.not_available_in_area',
   'DISPATCH_WINDOW': 'home.dispatch_window',
   'JOB_NOT_CANCELLABLE': 'home.job_not_cancellable',
+  'JOB_ON_HOLD_CONTACT_SUPPORT': 'realtime.cancel_contact_support',
   'LAUNCH_PUBLIC_SOS_OFF': 'home.sos_unavailable',
 };
+
+/// Why an SOS was refused or failed to send. An unknown code says "we
+/// couldn't send your SOS", not the cancel message it used to fall back to.
+String sosCreateErrorMessage(String? code) =>
+    errorMessageForCode(code, fallbackKey: 'errors.sos_failed');
+
+/// Why a service booking was refused or failed.
+String bookingCreateErrorMessage(String? code) =>
+    errorMessageForCode(code, fallbackKey: 'errors.booking_failed');
 
 /// Booking / SOS / cancel errors. Kept for existing callers; [fallback] (a
 /// raw server string) is no longer shown — unknown codes get the generic

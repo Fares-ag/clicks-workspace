@@ -21,4 +21,21 @@ const authLimiter = rateLimit(
   })
 );
 
-module.exports = { authLimiter };
+/**
+ * Public website contact form. 5 posts per IP per 15 minutes.
+ */
+const publicContactLimiter = rateLimit(
+  withRedisStore("public-contact", {
+    windowMs: WINDOW_MS,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: "Too many messages from this network. Please try again later.",
+      code: "RATE_LIMITED",
+    },
+    skip: () => process.env.NODE_ENV === "test",
+  })
+);
+
+module.exports = { authLimiter, publicContactLimiter };

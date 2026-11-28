@@ -1,0 +1,370 @@
+<!-- Group: auth. Welcome, sign up (4 steps), forgot password (2 steps), application status, setup sheet. -->
+<style>
+  /* welcome */
+  .auth-welcome { background: var(--red); color: #fff; }
+  .v1 .auth-welcome { background: linear-gradient(180deg, rgba(0,0,0,.18) 0%, rgba(0,0,0,.12) 38%, rgba(20,8,8,.86) 72%, rgba(20,8,8,.95) 100%), url(assets/road.jpg) center / cover no-repeat; }
+  .v2 .auth-welcome { background: linear-gradient(180deg, var(--red) 0%, var(--red-dark) 100%); }
+  .v3 .auth-welcome { background: linear-gradient(160deg, var(--red) 0%, var(--red-dark) 70%); }
+  .v4 .auth-welcome { background: var(--bg); }
+  .v5 .auth-welcome { background: var(--bg); color: var(--ink); }
+  .v5 .auth-welcome .logo { background: var(--red); }
+  .auth-hero { font-family: var(--font-head); font-size: 40px; font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; }
+  .v5 .auth-hero { font-size: 46px; font-weight: 800; }
+  .auth-welcome .auth-cta { background: #fff; border-color: #fff; color: var(--red); }
+  .v4 .auth-welcome .auth-cta, .v5 .auth-welcome .auth-cta { background: var(--red); border-color: var(--red); color: var(--on-red); }
+
+  /* back arrow that works on a photo, on red and on a plain ground */
+  .auth-toprow { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 16px; }
+  .auth-back { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; flex: none; color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); }
+  .v5 .auth-back { width: 48px; height: 48px; border-radius: 10px; background: transparent; border: 2px solid currentColor; }
+
+  /* text and links inside the form: white on the photo, ink or red on a plain ground */
+  .auth-note { opacity: .88; }
+  .v3 .authform .auth-note, .v5 .auth-note { opacity: 1; color: var(--muted); }
+  .auth-link { color: inherit; font-weight: 700; text-decoration: underline; }
+  .v3 .authform .auth-link, .v5 .auth-link { color: var(--red); }
+
+  /* code boxes */
+  .auth-otp b { color: var(--ink); }
+  .auth-otp b.on { border-color: var(--red); box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 22%, transparent); }
+  .v5 .auth-otp { gap: 8px; }
+  .v5 .auth-otp b { width: 50px; height: 62px; border-width: 2px; font-size: 26px; }
+
+  /* long steps: the form carries its own shade, so the photo stays clear above it and the whole form reads */
+  .v1 .authform.auth-long, .v2 .authform.auth-long { padding-top: 76px; background: linear-gradient(180deg, transparent 0, rgba(20,8,8,.86) 84px, rgba(20,8,8,.94) 100%); }
+  .v4 .authform.auth-long { padding-top: 76px; background: linear-gradient(180deg, transparent 0, color-mix(in srgb, var(--bg) 90%, transparent) 84px, var(--bg) 60%); }
+
+  /* document tiles */
+  .auth-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .auth-tile { min-height: 92px; padding: 10px; border-radius: var(--r-field); border: 1.5px dashed var(--field-line); background: var(--field); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: var(--fs-sm); font-weight: 600; line-height: 1.25; }
+  .auth-tile.wide { grid-column: 1 / -1; min-height: 60px; flex-direction: row; justify-content: flex-start; text-align: left; gap: 12px; padding: 10px 14px; }
+  .auth-tile .ic { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; flex: none; background: var(--red-wash); color: var(--red); }
+  .auth-tile.done { border-style: solid; }
+  .auth-tile.done .ic { background: var(--green-bg); color: var(--green); }
+  .auth-tile .link { font-size: var(--fs-sm); }
+  .v4 .auth-tile { border-color: var(--faint); }
+  .v4 .auth-tile .ic, .v4 .auth-badge { background: color-mix(in srgb, var(--red) 26%, transparent); color: color-mix(in srgb, var(--red) 45%, var(--ink)); }
+  .v4 .auth-tile.done .ic { background: var(--green-bg); color: var(--green); }
+  .v4 .auth-tile .link { color: color-mix(in srgb, var(--red) 45%, var(--ink)); }
+  .v5 .auth-tile { border-width: 2px; min-height: 100px; }
+  .v5 .auth-tile.wide { min-height: 66px; }
+
+  /* application status */
+  .auth-statushead { flex: none; padding: 0 16px 76px; background: linear-gradient(160deg, var(--red) 0%, var(--red-dark) 100%); border-radius: 0 0 26px 26px; }
+  .v3 .auth-statusbody { justify-content: flex-start; margin-top: -60px; position: relative; }
+  .auth-who { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .auth-who svg { color: var(--red); }
+
+  /* setup sheet */
+  .auth-badge { width: 60px; height: 60px; border-radius: 999px; display: grid; place-items: center; flex: none; background: var(--red-wash); color: var(--red); border: 1px solid var(--red-line); }
+  .v3 .auth-setuphead .red, .v3 .auth-setuphead .muted { color: #fff; }
+  .v5 .auth-badge { border-radius: 10px; border-width: 2px; }
+</style>
+
+<template data-screen="welcome" data-title="Welcome">
+<div class="screen auth-welcome">
+  <div class="safe"></div>
+  <div style="padding:22px 24px"><span class="logo white big"></span></div>
+  <div class="spacer"></div>
+  <div class="stack" style="gap:34px; padding:0 24px 40px">
+    <div class="auth-hero">Assisted Anytime, Anywhere, Just a Click Away</div>
+    <span class="btn block auth-cta">Get Started</span>
+  </div>
+</div>
+</template>
+
+<template data-screen="sign-up-phone" data-title="Sign up: phone number">
+<div class="screen">
+  <div class="photo auth"></div>
+  <div class="over onphoto authwrap">
+    <div class="safe"></div>
+    <div class="authtop"><span class="logo white big"></span></div>
+    <div class="authform">
+      <div class="row" style="gap:18px; align-items:baseline">
+        <span class="h1 authtab">Login</span>
+        <span class="h1 authtab on">Signup</span>
+      </div>
+      <div class="auth-note">Please enter your phone number we will send you a verification code</div>
+      <label class="field"><span>Phone number</span><div class="input"><span class="pre">+974</span>5555 0001</div></label>
+      <span class="btn block">Send OTP</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="sign-up-code" data-title="Sign up: enter the code">
+<div class="screen">
+  <div class="photo auth"></div>
+  <div class="over onphoto authwrap">
+    <div class="safe"></div>
+    <div class="auth-toprow"><span class="auth-back"><svg class="i"><use href="#i-back"/></svg></span></div>
+    <div class="authtop" style="padding-top:10px"><span class="logo white big"></span></div>
+    <div class="authform">
+      <div class="stack s">
+        <div class="h1">Enter OTP</div>
+        <div><span class="auth-note">Your OTP code was sent to:</span> <span class="strong" style="white-space:nowrap">+974 5555 0001</span></div>
+      </div>
+      <div class="otp auth-otp"><b>4</b><b>8</b><b>2</b><b>1</b><b class="on"></b><b></b></div>
+      <div class="stack s center-text">
+        <div class="auth-note">55 seconds remaining</div>
+        <div><span class="auth-note">Didn't receive a code? </span><span class="auth-link">Send Again.</span></div>
+      </div>
+      <span class="btn block">Verify</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="sign-up-details" data-title="Sign up: your details">
+<div class="screen">
+  <div class="photo auth"></div>
+  <div class="over onphoto authwrap">
+    <div class="safe"></div>
+    <div class="auth-toprow">
+      <span class="auth-back"><svg class="i"><use href="#i-back"/></svg></span>
+      <span class="logo white"></span>
+    </div>
+    <div class="authform auth-long">
+      <div class="stack s">
+        <div class="h1">Signup</div>
+        <div class="auth-note">Please enter the information below</div>
+      </div>
+      <label class="field"><span>First Name</span><div class="input">Khalid</div></label>
+      <label class="field"><span>Last Name</span><div class="input">Hassan</div></label>
+      <label class="field"><span>Email</span><div class="input">khalid@example.com</div></label>
+      <label class="field"><span>Password</span><div class="input">••••••••••<span class="spacer"></span><svg class="i"><use href="#i-eye"/></svg></div></label>
+      <label class="field"><span>Confirm Password</span><div class="input">••••••••••<span class="spacer"></span><svg class="i"><use href="#i-eye"/></svg></div></label>
+      <span class="btn block">Next</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="sign-up-documents" data-title="Sign up: documents">
+<div class="screen">
+  <div class="photo auth"></div>
+  <div class="over onphoto authwrap">
+    <div class="safe"></div>
+    <div class="auth-toprow">
+      <span class="auth-back"><svg class="i"><use href="#i-back"/></svg></span>
+      <span class="logo white"></span>
+    </div>
+    <div class="authform auth-long">
+      <div class="stack s">
+        <div class="h1">Signup</div>
+        <div class="auth-note">Final Step! Upload your documents to complete your registration</div>
+      </div>
+      <div class="auth-tiles">
+        <div class="auth-tile wide done">
+          <span class="ic"><svg class="i"><use href="#i-check"/></svg></span>
+          <span class="grow">Profile Picture</span>
+          <span class="link">Retake</span>
+        </div>
+        <div class="auth-tile done">
+          <span class="ic"><svg class="i"><use href="#i-check"/></svg></span>
+          <span>Driver License (Front)</span>
+          <span class="link">Retake</span>
+        </div>
+        <div class="auth-tile">
+          <span class="ic"><svg class="i"><use href="#i-upload"/></svg></span>
+          <span>Driver License (Back)</span>
+        </div>
+        <div class="auth-tile">
+          <span class="ic"><svg class="i"><use href="#i-upload"/></svg></span>
+          <span>Work Permit (Front)</span>
+        </div>
+        <div class="auth-tile">
+          <span class="ic"><svg class="i"><use href="#i-upload"/></svg></span>
+          <span>Work Permit (Back)</span>
+        </div>
+      </div>
+      <div class="auth-note small center-text">Photos are made smaller automatically.</div>
+      <span class="btn block">Confirm</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="forgot-password" data-title="Forgot password">
+<div class="screen">
+  <div class="photo auth"></div>
+  <div class="over onphoto authwrap">
+    <div class="safe"></div>
+    <div class="auth-toprow"><span class="auth-back"><svg class="i"><use href="#i-back"/></svg></span></div>
+    <div class="authtop" style="padding-top:10px"><span class="logo white big"></span></div>
+    <div class="authform">
+      <div class="stack s">
+        <div class="h1">Forgot your password?</div>
+        <div class="auth-note">Please enter your phone number to reset a new password.</div>
+      </div>
+      <label class="field"><span>Phone number</span><div class="input"><span class="pre">+974</span>5555 0001</div></label>
+      <span class="btn block">Send OTP</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="new-password" data-title="Forgot password: new password">
+<div class="screen">
+  <div class="photo auth"></div>
+  <div class="over onphoto authwrap">
+    <div class="safe"></div>
+    <div class="auth-toprow"><span class="auth-back"><svg class="i"><use href="#i-back"/></svg></span></div>
+    <div class="authtop" style="padding-top:10px"><span class="logo white big"></span></div>
+    <div class="authform">
+      <div class="h1">Set a new password</div>
+      <label class="field"><span>New Password</span><div class="input">••••••••••<span class="spacer"></span><svg class="i"><use href="#i-eye"/></svg></div></label>
+      <label class="field"><span>Confirm Password</span><div class="input">••••••••••<span class="spacer"></span><svg class="i"><use href="#i-eye"/></svg></div></label>
+      <div class="auth-note small">At least 8 characters, with an uppercase letter, a lowercase letter, a number and a special character.</div>
+      <span class="btn block">Reset Password</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="status-pending" data-title="Application: pending">
+<div class="screen">
+  <div class="only-v3 auth-statushead">
+    <div class="safe"></div>
+    <div style="padding:14px 0 0"><span class="logo white big"></span></div>
+  </div>
+  <div class="not-v3 safe"></div>
+  <div class="not-v3" style="padding:22px 24px 0"><span class="logo big"></span></div>
+  <div class="body center auth-statusbody">
+    <div class="card stack">
+      <div class="h2">Your Application</div>
+      <div class="row between">
+        <span class="auth-who"><svg class="i sm"><use href="#i-user"/></svg><span class="strong">Khalid Hassan</span></span>
+        <span class="auth-who"><svg class="i sm"><use href="#i-phone"/></svg><span>+974 5555 0001</span></span>
+      </div>
+      <div class="divider"></div>
+      <div style="margin:-12px 0">
+        <div class="kv"><span>Email</span><span>khalid@example.com</span></div>
+        <div class="kv" style="align-items:center"><span>Status</span><b class="pill amber">Pending</b></div>
+      </div>
+      <div class="divider"></div>
+      <div class="muted">We are reviewing your application. This screen updates by itself.</div>
+      <span class="btn outline block">Sign out</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="status-rejected" data-title="Application: rejected">
+<div class="screen">
+  <div class="only-v3 auth-statushead">
+    <div class="safe"></div>
+    <div style="padding:14px 0 0"><span class="logo white big"></span></div>
+  </div>
+  <div class="not-v3 safe"></div>
+  <div class="not-v3" style="padding:22px 24px 0"><span class="logo big"></span></div>
+  <div class="body center auth-statusbody">
+    <div class="card stack">
+      <div class="stack s">
+        <div class="h2">Your Application</div>
+        <div class="label">Details</div>
+      </div>
+      <div class="row between">
+        <span class="auth-who"><svg class="i sm"><use href="#i-user"/></svg><span class="strong">Khalid Hassan</span></span>
+        <span class="auth-who"><svg class="i sm"><use href="#i-phone"/></svg><span>+974 5555 0001</span></span>
+      </div>
+      <div class="divider"></div>
+      <div style="margin:-12px 0">
+        <div class="kv"><span>Email</span><span>khalid@example.com</span></div>
+        <div class="kv" style="align-items:center"><span>Status</span><b class="pill redp">Rejected</b></div>
+        <div class="kv"><span style="flex:none">Reason</span><span>Driving licence photo is not readable</span></div>
+      </div>
+      <div class="divider"></div>
+      <div class="muted">Please contact Sanad RSA support about your application.</div>
+      <span class="btn outline block">Sign out</span>
+    </div>
+  </div>
+</div>
+</template>
+
+<template data-screen="setup-sheet" data-title="Setup: alerts and location">
+<div class="screen">
+  <div class="only-v2">
+    <div class="photo"></div>
+  </div>
+  <div class="only-v2 flexy over onphoto" style="flex-direction:column; flex:1; min-height:0">
+    <div class="safe"></div>
+    <div class="row between" style="padding:6px 16px">
+      <span class="balance" style="background:rgba(0,0,0,.25); border-color:rgba(255,255,255,.7); color:#fff"><i></i>QAR 2,950.00</span>
+      <span class="iconbtn round" style="background:#fff; color:#17181A; border-color:#fff"><svg class="i"><use href="#i-bell"/></svg></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="row between" style="padding:0 16px 14px">
+      <span class="btn sm" style="background:rgba(0,0,0,.45); border-color:transparent; border-radius:999px"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+      <span class="iconbtn round" style="background:rgba(0,0,0,.45); border-color:transparent; color:#fff"><svg class="i"><use href="#i-camera"/></svg></span>
+    </div>
+    <div style="padding:0 28px"><div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Switch to Offline</div></div>
+    <div class="small center-text" style="padding:10px 0 16px">Online, waiting for jobs</div>
+  </div>
+
+  <div class="not-v2 safe" style="background:var(--card)"></div>
+  <div class="not-v2 brandbar">
+    <span class="logo"></span>
+    <span class="iconbtn"><svg class="i"><use href="#i-bell"/></svg></span>
+  </div>
+  <div class="only-v3 flexy herohead">
+    <div class="grow">
+      <div class="small" style="opacity:.85">Welcome,</div>
+      <div class="h1">Khalid Hassan</div>
+    </div>
+    <span class="pill green">Online</span>
+  </div>
+  <div class="not-v2 body">
+    <div class="row between top not-v3">
+      <div>
+        <div class="muted small">Welcome,</div>
+        <div class="h2">Khalid Hassan</div>
+      </div>
+      <span class="pill green">Online</span>
+    </div>
+    <div class="row liftcards" style="align-items:stretch">
+      <div class="card stat"><span class="label">Balance</span><b>QAR 2,950</b></div>
+      <div class="card stat"><span class="label">Jobs today</span><b>3</b></div>
+    </div>
+    <div class="only-v1 flexy" style="flex-direction:column; gap:26px; padding:26px 0 6px">
+      <div class="ring"><span>Online<small>waiting for jobs</small></span></div>
+      <div class="muted small center-text">A new job rings here until you accept it.</div>
+    </div>
+    <div class="card stack s not-v1" style="text-align:center; padding:22px 16px">
+      <div class="h2">Waiting for jobs</div>
+      <div class="muted small">A new job rings here until you accept it.</div>
+    </div>
+    <span class="btn outline block"><svg class="i sm"><use href="#i-plus"/></svg>Add job</span>
+    <div class="spacer"></div>
+    <div class="slide"><span class="knob"><svg class="i"><use href="#i-chevron"/></svg></span>Slide to go Offline</div>
+  </div>
+
+  <nav class="nav over">
+    <a class="on"><svg class="i"><use href="#i-home"/></svg>Home</a>
+    <a><svg class="i"><use href="#i-activity"/></svg>Activity</a>
+    <a><svg class="i"><use href="#i-money"/></svg>Earnings</a>
+    <a><svg class="i"><use href="#i-settings"/></svg>Settings</a>
+  </nav>
+
+  
+  <div class="scrim"></div>
+  <div class="sheet over" style="position:absolute; padding-bottom:14px">
+    <span class="handle"></span>
+    <div class="sheethead auth-setuphead">
+      <div class="row between">
+        <span class="small strong red">Setup required</span>
+        <span class="small muted">Step 1 of 2</span>
+      </div>
+    </div>
+    <span class="auth-badge"><svg class="i lg"><use href="#i-dnd"/></svg></span>
+    <div class="stack s">
+      <div class="h1">Allow urgent alerts in Do Not Disturb</div>
+      <div class="muted">Urgent job alarms should ring even when Do Not Disturb is on.</div>
+      <div class="muted" style="margin-top:6px">On the next screen: turn on access for Sanad Technician.</div>
+    </div>
+    <span class="btn block">Open settings</span>
+    <div class="small muted center-text">Return here after changing the setting. We'll continue automatically.</div>
+    <span class="btn ghost block" style="margin-top:-6px">Not now</span>
+  </div>
+</div>
+</template>

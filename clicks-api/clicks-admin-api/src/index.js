@@ -87,8 +87,16 @@ mongoose
         OUTBOX_TYPES.CUSTOMER_NOTIFY,
       ],
     });
+    // Markets: make the Qatar row on first boot, then leave it alone.
+    require("../../clicks-shared/services/countryRegistry")
+      .seedQatarCountry()
+      .catch((err) => {
+        console.error("country seed failed:", err.message);
+      });
     const { startStatsRefresher } = require("./services/statsRefresher");
     statsRefresherHandle = startStatsRefresher();
+    // Head office's daily summary by email; does nothing until it is switched on.
+    require("./services/digestScheduler").startDigestScheduler();
     const { warmAdminLookups } = require("../../clicks-shared/utils/adminLookups");
     warmAdminLookups().catch((err) => {
       console.error("admin lookup warm failed:", err.message);

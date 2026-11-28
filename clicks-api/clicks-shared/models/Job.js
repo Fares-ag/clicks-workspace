@@ -3,6 +3,16 @@ const { ALL_JOB_TYPES } = require("../constants/jobTypes");
 
 const JobSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
+    /** Copied from the market when the job is created, so a later change to the
+     *  market never alters what an old job or its receipt says. */
+    currency: { type: String, default: "QAR" },
+    legalName: { type: String, default: "" },
     // Technician-entered Job ID (typed in before completing the job). This is
     // the job's display name everywhere (finance, admin, business portal, both
     // apps); legacy rows are blank and clients fall back to "#" + last 6 of _id.
@@ -68,6 +78,35 @@ const JobSchema = new mongoose.Schema(
     arrived_at: { type: Date },
     started_at: { type: Date },
     completed_at: { type: Date },
+    // Where the technician's phone was when they tapped Start Job and when
+    // they completed the job (owner, 27 Nov 2026). A job can start in one
+    // place and be finished in another: started in Doha, taken to a garage,
+    // delivered and completed in Al Khor. `area` is the name of the area
+    // around the point, filled in shortly after; it may stay empty.
+    started_location: {
+      type: new mongoose.Schema(
+        {
+          latitude: { type: Number, required: true },
+          longitude: { type: Number, required: true },
+          area: { type: String, default: "" },
+          at: { type: Date, default: Date.now },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
+    completed_location: {
+      type: new mongoose.Schema(
+        {
+          latitude: { type: Number, required: true },
+          longitude: { type: Number, required: true },
+          area: { type: String, default: "" },
+          at: { type: Date, default: Date.now },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     paid_at: { type: Date },
     // Cancellation audit — admin UI (JobDetails "Cancellation Reason") reads these.
     // Without the declarations strict mode silently dropped every write.
@@ -104,6 +143,9 @@ const JobSchema = new mongoose.Schema(
     // Free-text address typed by dispatch. For SOS jobs the coordinates come
     // from the customer's GPS pin and this is a label only (scenario 34).
     location_label: { type: String, default: "", maxlength: 500 },
+    // The customer's or caller's note for the technician ("Basement B2, slot
+    // 45, gate code 1234"): from a booking, or typed by dispatch.
+    customer_note: { type: String, default: "", maxlength: 500 },
     garage: {
       phase: {
         type: String,
@@ -153,9 +195,10 @@ const JobSchema = new mongoose.Schema(
     rejection_reasons: [{ type: String }],
     rejection_description: { type: String, maxlength: 500 },
     // membership: fully covered by a plan; waived: nothing collected by decision.
+    // pay_later: completed, customer will pay after the visit.
     payment_method: {
       type: String,
-      enum: ["card", "wallet", "cash", "fawran", "membership", "waived"],
+      enum: ["card", "wallet", "cash", "fawran", "membership", "waived", "pay_later"],
     },
     /** Amount actually collected when the job was marked paid. */
     paid_amount: { type: Number, default: null },
@@ -209,6 +252,39 @@ const JobSchema = new mongoose.Schema(
       reserved_at: { type: Date, default: null },
       reserved_key: { type: String, default: "" },
       released_at: { type: Date, default: null },
+      /** When the covered visit takes place, and its Qatar day number. */
+      visit_at: { type: Date, default: null },
+      visit_day: { type: Number, default: null },
+      /** Set when the customer cancelled too late and the visit counted as used. */
+      forfeited_at: { type: Date, default: null },
+    },
+    /**
+     * The SOS inspection fee (services/inspectionFee.js). "due": the job is
+     * held (pending, no technician) until the customer pays. "none": this job
+     * never had one.
+     */
+    inspection_fee: {
+      status: {
+        type: String,
+        enum: ["none", "due", "paid", "waived", "expired", "refunded"],
+        default: "none",
+      },
+      amount: { type: Number, default: 0, min: 0 },
+      /** The technician dispatch chose; assigned when the fee is settled. */
+      technician_id: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
+      requested_at: { type: Date, default: null },
+      due_until: { type: Date, default: null },
+      paid_at: { type: Date, default: null },
+      attempt_id: { type: mongoose.Schema.Types.ObjectId, ref: "PaymentAttempt", default: null },
+      expired_at: { type: Date, default: null },
+      waived_at: { type: Date, default: null },
+      waived_by: { type: mongoose.Schema.Types.ObjectId, default: null },
+      waived_reason: { type: String, default: "" },
+      /** Not paid by card: the fee is a line on the bill instead. */
+      collect_on_site: { type: Boolean, default: false },
+      on_site_line_at: { type: Date, default: null },
+      refund_id: { type: mongoose.Schema.Types.ObjectId, ref: "Refund", default: null },
+      refunded_at: { type: Date, default: null },
     },
     rating: { type: Number, min: 1, max: 5 },
     rating_description: { type: String, maxlength: 500, default: "" },
@@ -277,6 +353,10 @@ const JobSchema = new mongoose.Schema(
           ref: "Vendor",
           default: null,
         },
+        // Invoice / receipt number for a cost with no vendor record.
+        receipt_ref: { type: String, default: "" },
+        // A discount already taken off `amount`, kept so it can be shown.
+        discount: { type: Number, default: 0 },
       },
     ],
     finance_notes: { type: String, default: "", maxlength: 2000 },
@@ -291,6 +371,34 @@ const JobSchema = new mongoose.Schema(
     finance_reaudit_count: { type: Number, default: 0 },
     finance_last_reaudit_reason: { type: String, default: "", maxlength: 1000 },
     finance_last_reaudited_at: { type: Date, default: null },
+    finance_last_reaudited_by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FinanceUser",
+      default: null,
+    },
+    // Open issues raised by finance (missing paper invoice, etc.). Cleared when resolved.
+    finance_open_issues: [
+      {
+        type: {
+          type: String,
+          enum: [
+            "missing_manual_invoice",
+            "receipt_price_mismatch",
+            "missing_vendor_paper",
+            "settlement_cash_mismatch",
+            "other",
+          ],
+          required: true,
+        },
+        note: { type: String, default: "", maxlength: 500 },
+        raised_at: { type: Date, default: Date.now },
+        raised_by: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "FinanceUser",
+          required: true,
+        },
+      },
+    ],
     // Normalized search digests — set by pre-save hook and write paths (admin jobs prefix search)
     search_phone: { type: String, default: "", index: true },
     search_name: { type: String, default: "", index: true },
@@ -343,6 +451,23 @@ JobSchema.index({ business_id: 1, updatedAt: -1 });
 JobSchema.index({ job_status: 1, assignedTechnician: 1, createdAt: -1 });
 // tech session + dashboard counts: Job.find({ assignedTechnician, job_status })
 JobSchema.index({ assignedTechnician: 1, job_status: 1 });
+// tech-api GET /api/technicians/jobs:
+//   { $or: [{ assignedTechnician }, { created_by_technician }] }.sort({ createdAt: -1 })
+// An $or is served from indexes only when every branch has one; each of these
+// two already holds its branch in list order (SORT_MERGE, no in-memory sort).
+JobSchema.index({ assignedTechnician: 1, createdAt: -1 });
+// Partial: only jobs a technician created (nearly every job stores null here).
+// `$gt` the lowest ObjectId, not `$type: "objectId"`: MongoDB 7 does not match
+// an equality on an ObjectId against a $type filter, and then the whole $or
+// fell back to walking createdAt_-1 (checked with explain, 28 Nov 2026).
+JobSchema.index(
+  { created_by_technician: 1, createdAt: -1 },
+  {
+    partialFilterExpression: {
+      created_by_technician: { $gt: new mongoose.Types.ObjectId("000000000000000000000000") },
+    },
+  }
+);
 // dashboard pending queue: Job.find({ job_status: "pending" }).sort({ dateTime: 1 })
 JobSchema.index({ job_status: 1, dateTime: 1 });
 JobSchema.index({ customer_id: 1, createdAt: -1 });
@@ -370,5 +495,8 @@ JobSchema.index({ "finance_extra_costs.vendor_id": 1 });
 JobSchema.index({ "garage.phase": 1, job_status: 1 });
 // job_reference is indexed at the path level (index: true) — no schema-level
 // declaration here, otherwise mongoose builds two identical job_reference_1.
+
+// Inside a market, every query on this model only sees that market's rows.
+JobSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("Job", JobSchema);

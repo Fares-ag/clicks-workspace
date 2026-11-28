@@ -12,7 +12,9 @@ import ApproveApplicationModal from "../../components/ApproveApplicationModal.js
 import { useAdminRole } from "../../utils/adminRoles";
 import { getJobDisplayId } from "../../utils/jobLabel.js";
 import { formatJobLocationDisplay } from "../../utils/formatJobLocationDisplay.js";
+import { getJobStatusLabel } from "../../utils/jobStatusLabels";
 import "./TechnicianDetails.css";
+import { curShort } from "../../utils/market";
 
 function StatusPill({ status }) {
   const tone =
@@ -67,25 +69,77 @@ function CashBalanceHalfCircle({ value, max = 10000 }) {
       <div className="tech-details-cash-progress-text">
         <div className="tech-details-cash-balance-label">Current Balance</div>
         <div className="tech-details-cash-balance-amount">
-          QR {value ? value.toLocaleString() : "0"}
+          {curShort()} {value ? value.toLocaleString() : "0"}
         </div>
       </div>
     </div>
   );
 }
 
-function JobStatusPill({ status }) {
-  let className = "tech-details-job-status-pill ";
-  if (status === "Ongoing") className += "tech-details-job-status-ongoing";
-  else if (status === "Pending") className += "tech-details-job-status-pending";
-  else className += "tech-details-job-status-completed";
-  return <span className={className}>{status}</span>;
+// The job's real status: cancelled and on-hold jobs used to show as "Ongoing".
+function JobStatusPill({ job }) {
+  const key = job.job_status;
+  const label = job.status || getJobStatusLabel(key);
+  let tone;
+  if (!key) {
+    // An older server sends only "Ongoing" / "Pending" / "Completed".
+    tone = label === "Ongoing" ? "ongoing" : label === "Pending" ? "pending" : "completed";
+  } else if (key === "completed") tone = "completed";
+  else if (key === "cancelled") tone = "cancelled";
+  else if (key === "pending" || key === "on_hold") tone = "pending";
+  else tone = "ongoing";
+  return (
+    <span className={`tech-details-job-status-pill tech-details-job-status-${tone}`}>{label}</span>
+  );
+}
+
+/** "Document uploaded" with a View link for admins; "On file" for everyone else. */
+function DocumentField({ label, url, onFile, canView }) {
+  const present = canView ? !!url : !!onFile;
+  return (
+    <div style={{ flex: 1 }}>
+      <div className="tech-details-docs-label">{label}</div>
+      <div className="tech-details-docs-input-wrapper">
+        <input
+          className="tech-details-docs-input"
+          disabled
+          value={present ? (canView ? "Document uploaded" : "On file") : "No document"}
+        />
+        {canView && url && (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tech-details-docs-view-link"
+          >
+            View
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ValidUntil({ value }) {
+  if (!value) return "N/A";
+  const exp = new Date(value);
+  const today = new Date();
+  // normalize times for comparison
+  today.setHours(0, 0, 0, 0);
+  exp.setHours(0, 0, 0, 0);
+  const isValid = exp >= today;
+  return (
+    <span className={`tech-details-valid-date ${isValid ? "valid" : "expired"}`}>
+      {exp.toLocaleDateString()}
+    </span>
+  );
 }
 
 function ProfitPill({ profit }) {
-  // Extract numeric value from "QR 200" format
+  // The server sends amounts with the currency in front ("QR 200",
+  // "EGP 200"): take the number out of it, whatever the currency.
   const numericProfit = typeof profit === 'string' 
-    ? parseFloat(profit.replace('QR ', '').replace(/,/g, ''))
+    ? parseFloat(profit.replace(/^[A-Za-z.]+\s*/, '').replace(/,/g, ''))
     : profit;
   
   let className = "tech-details-profit-pill ";
@@ -131,7 +185,7 @@ export default function TechnicianDetails() {
   const recentJobs = jobsData?.jobs || [];
   const settlements = settlementsData?.settlements || [];
 
-  // Job cards with real data
+  // Job counts for everyone; money (price, cost, profit) for admins only.
   const jobCards = [
     {
       icon: "/icons/job.svg",
@@ -147,23 +201,34 @@ export default function TechnicianDetails() {
       icon: "/icons/vehicle.svg",
       title: "Assigned Vehicles",
       number: stats.assignedVehicles || 0
-    },
+    }
+  ];
+  // A job's cost is known once finance has audited it, so cost and profit are
+  // the audited jobs' figures, and the cards say how many those are.
+  const auditedNote =
+    stats.financeAuditedJobs !== undefined
+      ? `${stats.financeAuditedJobs} of ${stats.totalCompletedJobs || 0} completed jobs audited by finance`
+      : null;
+  const moneyCards = [
     {
       icon: "/icons/performance.svg",
-      title: "Total Cost",
-      number: stats.totalCost || "QR 0"
+      title: "Total Cost (audited jobs)",
+      number: stats.totalCost || `${curShort()} 0`,
+      note: auditedNote
     },
     {
       icon: "/icons/insurance.svg",
-      title: "Total Price",
-      number: stats.totalPrice || "QR 0"
+      title: "Total Price (completed jobs)",
+      number: stats.totalPrice || `${curShort()} 0`
     },
     {
       icon: "/icons/performance.svg",
-      title: "Total Profit",
-      number: stats.totalProfit || "QR 0"
+      title: "Total Profit (audited jobs)",
+      number: stats.totalProfit || `${curShort()} 0`,
+      note: auditedNote
     }
   ];
+  const onFile = technician.documentsOnFile || {};
 
   const handleUpdateDocument = (type) => {
     setDocumentType(type);
@@ -204,13 +269,16 @@ export default function TechnicianDetails() {
         <div className="tech-details-header">
           <h2 className="tech-details-title">Technician Details</h2>
           <div className="tech-details-header-actions">
-            <button
-              type="button"
-              className="tech-details-logs-btn"
-              onClick={() => navigate(`/technician-logs?technician=${id}`)}
-            >
-              View activity log
-            </button>
+            {/* The activity log is an admin page: a dispatcher was bounced to the Dashboard. */}
+            {isFullAdmin && (
+              <button
+                type="button"
+                className="tech-details-logs-btn"
+                onClick={() => navigate(`/technician-logs?technician=${id}`)}
+              >
+                View activity log
+              </button>
+            )}
             <StatusPill status={technician.currentStatus} />
           </div>
         </div>
@@ -267,172 +335,95 @@ export default function TechnicianDetails() {
 
       {/* Section 2: Documents + Cash Balance in one container */}
       <div className="tech-details-docs-cash-section">
-        {/* Documents (left) */}
+        {/* Documents (left). The scans and the buttons that change them are
+            for admins; everyone else sees what is on file and until when. */}
         <div className="tech-details-docs">
           <div className="tech-details-docs-title">Documents</div>
           {/* Work Permit */}
           <div className="tech-details-docs-row">
-            <div style={{ flex: 1 }}>
-              <div className="tech-details-docs-label">Work Permit Front</div>
-              <div className="tech-details-docs-input-wrapper">
-                <input 
-                  className="tech-details-docs-input" 
-                  disabled 
-                  value={technician.workPermitFront ? "Document uploaded" : "No document"} 
-                />
-                {technician.workPermitFront && (
-                  <a 
-                    href={technician.workPermitFront} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="tech-details-docs-view-link"
-                  >
-                    View
-                  </a>
-                )}
-              </div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <div className="tech-details-docs-label">Work Permit Back</div>
-              <div className="tech-details-docs-input-wrapper">
-                <input 
-                  className="tech-details-docs-input" 
-                  disabled 
-                  value={technician.workPermitBack ? "Document uploaded" : "No document"} 
-                />
-                {technician.workPermitBack && (
-                  <a 
-                    href={technician.workPermitBack} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="tech-details-docs-view-link"
-                  >
-                    View
-                  </a>
-                )}
-              </div>
-            </div>
+            <DocumentField
+              label="Work Permit Front"
+              url={technician.workPermitFront}
+              onFile={onFile.workPermitFront}
+              canView={isFullAdmin}
+            />
+            <DocumentField
+              label="Work Permit Back"
+              url={technician.workPermitBack}
+              onFile={onFile.workPermitBack}
+              canView={isFullAdmin}
+            />
           </div>
           <div className="tech-details-docs-valid-row">
             <div className="tech-details-docs-valid-label">
-              Valid Until: {technician.workPermitExpiration ? (
-                (() => {
-                  const exp = new Date(technician.workPermitExpiration);
-                  const today = new Date();
-                  // normalize times for comparison
-                  today.setHours(0,0,0,0);
-                  exp.setHours(0,0,0,0);
-                  const isValid = exp >= today;
-                  return (
-                    <span className={`tech-details-valid-date ${isValid ? 'valid' : 'expired'}`}>
-                      {exp.toLocaleDateString()}
-                    </span>
-                  );
-                })()
-              ) : 'N/A'}
+              Valid Until: <ValidUntil value={technician.workPermitExpiration} />
             </div>
-            <button 
-              onClick={() => handleUpdateDocument('workPermit')} 
-              className="tech-details-docs-update-link"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            >
-              Update Document
-            </button>
+            {isFullAdmin && (
+              <button
+                onClick={() => handleUpdateDocument('workPermit')}
+                className="tech-details-docs-update-link"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              >
+                Update Document
+              </button>
+            )}
           </div>
           {/* Drivers License */}
           <div className="tech-details-docs-row">
-            <div style={{ flex: 1 }}>
-              <div className="tech-details-docs-label">Drivers License Front</div>
-              <div className="tech-details-docs-input-wrapper">
-                <input 
-                  className="tech-details-docs-input" 
-                  disabled 
-                  value={technician.drivingLicenseFront ? "Document uploaded" : "No document"} 
-                />
-                {technician.drivingLicenseFront && (
-                  <a 
-                    href={technician.drivingLicenseFront} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="tech-details-docs-view-link"
-                  >
-                    View
-                  </a>
-                )}
-              </div>
-            </div>
-            <div style={{ flex: 1 }}>
-              <div className="tech-details-docs-label">Drivers License Back</div>
-              <div className="tech-details-docs-input-wrapper">
-                <input 
-                  className="tech-details-docs-input" 
-                  disabled 
-                  value={technician.drivingLicenseBack ? "Document uploaded" : "No document"} 
-                />
-                {technician.drivingLicenseBack && (
-                  <a 
-                    href={technician.drivingLicenseBack} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="tech-details-docs-view-link"
-                  >
-                    View
-                  </a>
-                )}
-              </div>
-            </div>
+            <DocumentField
+              label="Drivers License Front"
+              url={technician.drivingLicenseFront}
+              onFile={onFile.drivingLicenseFront}
+              canView={isFullAdmin}
+            />
+            <DocumentField
+              label="Drivers License Back"
+              url={technician.drivingLicenseBack}
+              onFile={onFile.drivingLicenseBack}
+              canView={isFullAdmin}
+            />
           </div>
           <div className="tech-details-docs-valid-row">
             <div className="tech-details-docs-valid-label">
-              Valid Until: {technician.drivingLicenseExpiration ? (
-                (() => {
-                  const exp = new Date(technician.drivingLicenseExpiration);
-                  const today = new Date();
-                  today.setHours(0,0,0,0);
-                  exp.setHours(0,0,0,0);
-                  const isValid = exp >= today;
-                  return (
-                    <span className={`tech-details-valid-date ${isValid ? 'valid' : 'expired'}`}>
-                      {exp.toLocaleDateString()}
-                    </span>
-                  );
-                })()
-              ) : 'N/A'}
+              Valid Until: <ValidUntil value={technician.drivingLicenseExpiration} />
             </div>
-            <button 
-              onClick={() => handleUpdateDocument('drivingLicense')} 
-              className="tech-details-docs-update-link"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-            >
-              Update Document
-            </button>
-          </div>
-          <button 
-            className="tech-details-docs-approve-btn"
-            onClick={() => setApproveModalOpen(true)}
-            type="button"
-          >
-            Approve Application
-          </button>
-        </div>
-        {/* Cash Balance (right) */}
-        <div className="tech-details-cash-outer">
-          <div className="tech-details-cash">
-            <div className="tech-details-cash-title">Cash Balance</div>
-            <CashBalanceHalfCircle value={stats.cashBalance || 0} max={10000} />
             {isFullAdmin && (
-              <>
-                <div className="tech-details-cash-divider" />
-                <button 
-                  className="tech-details-cash-settle-btn"
-                  onClick={() => setSettleModalOpen(true)}
-                >
-                  Settle Cash Balance
-                </button>
-              </>
+              <button
+                onClick={() => handleUpdateDocument('drivingLicense')}
+                className="tech-details-docs-update-link"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+              >
+                Update Document
+              </button>
             )}
           </div>
+          {/* Approving or rejecting an application is an admin's decision. */}
+          {isFullAdmin && (
+            <button
+              className="tech-details-docs-approve-btn"
+              onClick={() => setApproveModalOpen(true)}
+              type="button"
+            >
+              Approve Application
+            </button>
+          )}
         </div>
+        {/* Cash Balance (right): money, so admins only. */}
+        {isFullAdmin && (
+          <div className="tech-details-cash-outer">
+            <div className="tech-details-cash">
+              <div className="tech-details-cash-title">Cash Balance</div>
+              <CashBalanceHalfCircle value={stats.cashBalance || 0} max={10000} />
+              <div className="tech-details-cash-divider" />
+              <button
+                className="tech-details-cash-settle-btn"
+                onClick={() => setSettleModalOpen(true)}
+              >
+                Settle Cash Balance
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Section 3: Total Number of Jobs */}
@@ -449,17 +440,20 @@ export default function TechnicianDetails() {
             </div>
           ))}
         </div>
-        <div className="tech-details-job-cards-row">
-          {jobCards.slice(3, 6).map((card, idx) => (
-            <div className="tech-details-job-card" key={idx}>
-              <div className="tech-details-job-card-header">
-                <img src={card.icon} alt="icon" className="tech-details-job-card-icon" />
-                <span className="tech-details-job-card-title">{card.title}</span>
+        {isFullAdmin && (
+          <div className="tech-details-job-cards-row">
+            {moneyCards.map((card, idx) => (
+              <div className="tech-details-job-card" key={idx}>
+                <div className="tech-details-job-card-header">
+                  <img src={card.icon} alt="icon" className="tech-details-job-card-icon" />
+                  <span className="tech-details-job-card-title">{card.title}</span>
+                </div>
+                <div className="tech-details-job-card-number">{card.number}</div>
+                {card.note && <div className="tech-details-job-card-note">{card.note}</div>}
               </div>
-              <div className="tech-details-job-card-number">{card.number}</div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Section 4: Recent Jobs */}
@@ -473,8 +467,8 @@ export default function TechnicianDetails() {
               <th>Job Status</th>
               <th>Job Location</th>
               <th>Price</th>
-              <th>Cost</th>
-              <th>Profit</th>
+              {isFullAdmin && <th>Cost</th>}
+              {isFullAdmin && <th>Profit</th>}
             </tr>
           </thead>
           <tbody>
@@ -483,16 +477,26 @@ export default function TechnicianDetails() {
                 <tr key={idx}>
                   <td>{getJobDisplayId(job)}</td>
                   <td>{new Date(job.date).toLocaleString()}</td>
-                  <td><JobStatusPill status={job.status} /></td>
+                  <td><JobStatusPill job={job} /></td>
                   <td>{formatJobLocationDisplay(job)}</td>
                   <td>{job.price}</td>
-                  <td>{job.cost}</td>
-                  <td><ProfitPill profit={job.profit} /></td>
+                  {isFullAdmin && (
+                    <td>{job.cost ?? <span title="Cost is known once finance has audited the job">Not audited</span>}</td>
+                  )}
+                  {isFullAdmin && (
+                    <td>
+                      {job.profit != null ? (
+                        <ProfitPill profit={job.profit} />
+                      ) : (
+                        <span title="Profit is known once finance has audited the job">Not audited</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>
+                <td colSpan={isFullAdmin ? 7 : 5} style={{ textAlign: 'center', padding: '20px' }}>
                   No recent jobs found
                 </td>
               </tr>
@@ -548,6 +552,7 @@ export default function TechnicianDetails() {
       </div>
 
       {/* Modals */}
+      {isFullAdmin && (
       <EditDocumentModal
         open={editDocModalOpen}
         onClose={() => setEditDocModalOpen(false)}
@@ -555,6 +560,7 @@ export default function TechnicianDetails() {
         documentType={documentType}
         onSuccess={handleDocumentSuccess}
       />
+      )}
 
       {isFullAdmin && (
       <SettleBalanceModal
@@ -566,12 +572,14 @@ export default function TechnicianDetails() {
       />
       )}
 
+      {isFullAdmin && (
       <ApproveApplicationModal
         open={approveModalOpen}
         onClose={() => setApproveModalOpen(false)}
         technician={technician}
         onSuccess={handleApproveSuccess}
       />
+      )}
     </div>
   );
 }

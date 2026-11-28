@@ -96,6 +96,9 @@ function createTechApp(opts = {}) {
   process.env.SERVICE_NAME = process.env.SERVICE_NAME || "clicks-customer-tech-api";
   app.use(requestContext);
   app.use(sentryRequestMiddleware());
+  // Every request starts in the default market; a customer's pin or a
+  // technician's sign-in narrows it.
+  app.use(require("../../clicks-shared/middleware/country").attachDefaultCountry);
   if (process.env.NODE_ENV === "development") {
     app.use(morgan("dev"));
   }
@@ -118,6 +121,7 @@ function createTechApp(opts = {}) {
   app.use("/api/vehicles", vehicleRoutes);
   app.use("/api/sos", sosRoutes);
   app.use("/api/service-requests", require("./routes/serviceRequestRoutes"));
+  app.use("/api/free-inspection", require("./routes/freeInspectionRoutes"));
   app.use("/api/jobs", jobRoutes);
   app.use("/api/support", supportRoutes);
   app.use("/api/contact-us", contactUsRoutes);
@@ -125,6 +129,7 @@ function createTechApp(opts = {}) {
   app.use("/api/analytics", require("./routes/analyticsRoutes"));
   app.use("/api/receipts", require("./routes/receiptRoutes"));
   app.use("/api/membership", require("./routes/membershipRoutes"));
+  app.use("/api/payment-cards", require("./routes/paymentCardRoutes"));
   // /api/repairs removed: unauthenticated-by-job CRUD on billable line items.
   // Repairs are managed through POST /api/jobs/:id/repairs, which enforces assertJobAccess.
   app.use("/api/notifications", require("./routes/notificationRoutes"));
@@ -134,9 +139,36 @@ function createTechApp(opts = {}) {
     require("./controllers/skipcashController").handleWebhook
   );
 
-  app.get("/api/launch-flags", (_req, res) => {
+  app.get("/api/launch-flags", async (req, res) => {
     const { getLaunchFlags } = require("./utils/featureFlags");
-    res.json(getLaunchFlags());
+    const launch = getLaunchFlags();
+    // Packages and card payment are per market. An app that says which
+    // market it is in (?country=) is answered with that market's switches;
+    // with none, or one that is not open, the answer is the server's own,
+    // exactly as before markets.
+    try {
+      const registry = require("../../clicks-shared/services/countryRegistry");
+      const code = registry.normalizeCode(req.query.country);
+      if (code && code !== registry.DEFAULT_COUNTRY_CODE) {
+        const market = (await registry.listActiveCountries()).find((c) => c.code === code);
+        if (market) {
+          const flags = registry.marketFlags(market, launch);
+          return res.json({
+            ...launch,
+            publicSos: flags.publicSos,
+            publicSignup: flags.publicSignup,
+            customerMembership: flags.customerMembership,
+            skipcash: flags.jobCardPay,
+            membershipCard: flags.membershipCard,
+            membershipAutoRenew: flags.membershipAutoRenew,
+            savedCards: flags.savedCards,
+          });
+        }
+      }
+    } catch (_) {
+      // Fall through to the server's own switches.
+    }
+    res.json(launch);
   });
 
   app.use(sentryErrorMiddleware());
@@ -151,6 +183,10 @@ function createTechApp(opts = {}) {
 
 function wireSosNotifyHandlers(app, sosHandlers) {
   app.set("notifyAssignedTechnician", sosHandlers.notifyAssignedTechnician);
+  // A paid inspection fee confirms a held job: this is how its technician is told.
+  require("../../clicks-shared/services/inspectionFee").setAssignmentNotifier(
+    sosHandlers.notifyAssignedTechnician
+  );
   app.set("notifyJobReassigned", sosHandlers.notifyJobReassigned);
   app.set("notifyCustomerTechnicianAssigned", sosHandlers.notifyCustomerTechnicianAssigned);
   app.set("notifyCustomerTechnicianAccepted", sosHandlers.notifyCustomerTechnicianAccepted);
@@ -159,6 +195,7 @@ function wireSosNotifyHandlers(app, sosHandlers) {
   app.set("notifyAdminTechnicianLocation", sosHandlers.notifyAdminTechnicianLocation);
   app.set("notifySosClaimed", sosHandlers.notifySosClaimed);
   app.set("notifySosOutcome", sosHandlers.notifySosOutcome);
+  app.set("cancelSosByCustomer", sosHandlers.cancelSosByCustomer);
   app.set("notifyTechnicianJobEvent", sosHandlers.notifyTechnicianJobEvent);
   app.set("notifyAdminBusinessJob", sosHandlers.notifyAdminBusinessJob);
   app.set("notifyAdminBusinessLead", sosHandlers.notifyAdminBusinessLead);

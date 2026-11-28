@@ -1642,7 +1642,7 @@ class HomeCubit extends Cubit<HomeState> {
         intervalDuration: interval,
         // Foreground service keeps the process alive when the app is backgrounded.
         foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Clicks — You\'re Online',
+          notificationTitle: 'Sanad Technician: you are online',
           notificationText: 'Your location is being shared with dispatch.',
           enableWakeLock: true,
           enableWifiLock: true,

@@ -16,7 +16,7 @@ const {
 const { formatGeoPointAsLocationString } = require("../../../clicks-shared/utils/parseJobLocation");
 const { distanceBetween } = require("../../../clicks-shared/utils/geoDistance");
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
-const { captureException } = require("../../../clicks-shared/middleware/sentry");
+const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { num } = require("../../../clicks-shared/utils/coerce");
 const {
   recordTechnicianActivity,
@@ -30,13 +30,15 @@ const {
   resolveTechnicianStatusAfterJob,
   requestJobHold,
   cancelHoldRequest,
+  resumeJobFromHold,
+  resumeCustomerPayload,
 } = require("../../../clicks-shared/services/jobHold");
 const { buildCustomerSession } = require("../../../clicks-shared/utils/customerBookingGuard");
 const {
   customerCancelDecision,
   customerCancelRefusalMessage,
 } = require("../../../clicks-shared/utils/customerCancelPolicy");
-const { sendJobToGarage } = require("../../../clicks-shared/services/jobGarage");
+const { sendJobToGarage, assertCanResume } = require("../../../clicks-shared/services/jobGarage");
 const { notifyCustomerSafe } = require("../../../clicks-shared/services/notifyCustomer");
 const {
   MOBILE_JOB_LIST_SELECT,
@@ -79,7 +81,7 @@ const sessionJobPopulate = [
 ];
 
 const SESSION_JOB_SELECT =
-  "job_reference clientName clientMobileNumber clientEmail customer_id customer_vehicle_id vehicleMake vehicleModel vehicleYear licensePlate issue location locationCoordinates dateTime jobType assignedTechnician price source subSource job_status payment_status payment_method assigned_at accepted_at en_route_at arrived_at started_at completed_at hold_request hold_reason hold_status previous_status started_latitude started_longitude rating businessName customerSignatureUrl customerSignedAt customerSignatureInvalidatedAt completion_notes membership createdAt updatedAt";
+  "job_reference clientName clientMobileNumber clientEmail customer_id customer_vehicle_id vehicleMake vehicleModel vehicleYear licensePlate issue location locationCoordinates location_label customer_note dateTime jobType assignedTechnician price source subSource job_status payment_status payment_method assigned_at accepted_at en_route_at arrived_at started_at completed_at hold_request hold_reason hold_status status_before_hold on_hold_at scheduled_return_at created_by_technician previous_status started_latitude started_longitude rating businessName customerSignatureUrl customerSignedAt customerSignatureInvalidatedAt completion_notes membership createdAt updatedAt";
 
 function resolveJobLatLng(job) {
   const coords = job?.locationCoordinates?.coordinates;
@@ -112,6 +114,100 @@ function resolveTechLatLng(body, technician) {
     }
   }
   return null;
+}
+
+/**
+ * Where the technician's phone is for a step of the job: what the app sent
+ * with the request, else the last place its tracking reported. Null when
+ * neither is known; the step itself never waits on this.
+ */
+async function technicianPointFor(req) {
+  const body = req.body || {};
+  const sent = strictPoint(body.latitude ?? body.lat, body.longitude ?? body.lng);
+  if (sent) return sent;
+  try {
+    const technician = await Technician.findById(req.user.id).select("currentLocation");
+    const coords = technician?.currentLocation?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) return null;
+    return strictPoint(coords[1], coords[0]);
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * A latitude and longitude that can be a place on Earth, or null. `Number()`
+ * alone reads "", [] and false as 0 and true as 1, which stored 0,0 and 1,1
+ * as where a job was done; 0,0 itself is "no position", not the Gulf of
+ * Guinea.
+ */
+function strictPoint(rawLat, rawLng) {
+  const read = (v) => {
+    if (typeof v === "number") return v;
+    if (typeof v === "string" && v.trim() !== "") return Number(v);
+    return NaN;
+  };
+  const lat = read(rawLat);
+  const lng = read(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  if (lat === 0 && lng === 0) return null;
+  return { lat, lng };
+}
+
+/**
+ * Saves a step of the job only if the job is still in the stage, and with
+ * the technician, this request read. The step handlers read the job, check
+ * it and save it; a cancel or a reassignment landing in between used to be
+ * overwritten, and a cancelled job came back as "arrived". Returns false
+ * when the job has changed underneath: nothing was written.
+ */
+async function saveStepIfUnchanged(job, readStatus, save = () => job.save()) {
+  const technician = job.assignedTechnician?._id || job.assignedTechnician;
+  job.$where = {
+    job_status: readStatus,
+    ...(technician ? { assignedTechnician: technician } : {}),
+  };
+  try {
+    await save();
+    return true;
+  } catch (err) {
+    if (err && err.name === "DocumentNotFoundError") return false;
+    throw err;
+  } finally {
+    job.$where = undefined;
+  }
+}
+
+/** What a technician is told when the job changed while they acted on it. */
+const JOB_CHANGED_ANSWER = {
+  error: "This job has just been changed by the office. Refresh and check it again.",
+  code: "JOB_CHANGED",
+};
+
+/** A point as the job stores it for `started_location` / `completed_location`. */
+function jobStepLocation(point, at = new Date()) {
+  if (!point) return undefined;
+  return { latitude: point.lat, longitude: point.lng, area: "", at };
+}
+
+/**
+ * Fills in the area name ("Al Khor") for a stored step location, after the
+ * answer has gone out. Never throws; a name that cannot be found stays empty.
+ */
+function nameJobStepArea(jobId, field, point) {
+  if (!point) return;
+  const { areaNameFor } = require("../../../clicks-shared/utils/areaName");
+  Promise.resolve()
+    .then(() => areaNameFor(point.lat, point.lng))
+    .then((name) => {
+      if (!name) return null;
+      return Job.updateOne(
+        { _id: jobId, [`${field}.latitude`]: point.lat },
+        { $set: { [`${field}.area`]: String(name).slice(0, 120) } }
+      );
+    })
+    .catch((err) => console.error(`[job] ${field} area not named:`, err.message));
 }
 
 function technicianTrackingPayload(tech) {
@@ -185,6 +281,7 @@ const getJobs = async (req, res) => {
       has_more: jobs.length === limit,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch jobs failed", details: err.message });
   }
 };
@@ -194,31 +291,86 @@ const getCustomerJobs = async (req, res) => {
   try {
     const customer_id = req.user.id;
     const { status } = req.query;
-    const filter = { customer_id };
+    // Activity shows one market: the one the app is in (?country=), else the
+    // last one the customer used. A job under way in another market is still
+    // reached through the active-job endpoints, which do not filter.
+    const market = await require("../utils/customerMarket").customerListFilter(req);
+    const filter = { customer_id, ...market };
     if (status) filter.job_status = status;
 
     const { page, limit, skip } = paginateQuery(req.query.page, req.query.limit);
 
     const jobs = await Job.find(filter)
-      .select(MOBILE_JOB_LIST_SELECT)
+      // membership + distance are needed to price the row (see below).
+      .select(`${MOBILE_JOB_LIST_SELECT} membership distance_km price_locked inspection_fee`)
       .populate(MOBILE_JOB_LIST_POPULATE)
       .sort({ dateTime: -1 })
       .skip(skip)
       .limit(limit)
       .lean();
 
+    // What the customer was charged, not the base price: one query for the
+    // page's parts, then the same pricing the payment screens use. The app
+    // showed `price` alone, so a job with parts looked cheaper than it was.
+    // The fee's state for the app, as on a single job: no dispatch notes.
+    const { feePayload } = require("../../../clicks-shared/services/inspectionFee");
+    for (const job of jobs) {
+      const fee = feePayload(job);
+      if (fee) job.inspection_fee = fee;
+      else delete job.inspection_fee;
+    }
+
+    if (jobs.length) {
+      const repairs = await RepairProcedure.find({
+        job_id: { $in: jobs.map((j) => j._id) },
+      })
+        .sort({ created_at: 1 })
+        .lean();
+      const byJob = new Map();
+      for (const r of repairs) {
+        const key = String(r.job_id);
+        if (!byJob.has(key)) byJob.set(key, []);
+        byJob.get(key).push(r);
+      }
+      for (const job of jobs) {
+        if (job.price == null) continue;
+        const priced = pricingPayload(job, byJob.get(String(job._id)) || []);
+        job.pricing = { total: priced.total, currency: priced.currency };
+      }
+    }
+
     let total = null;
+    // Bookings still waiting for a technician are not jobs yet, so they were
+    // missing from Activity. Send them with the first page only; later pages
+    // are more jobs, and the app keeps the bookings it already has.
+    let pending_bookings = [];
     if (page === 1) {
       total = await Job.countDocuments(filter);
+      const { mapServiceRequest } = require("./serviceRequestController");
+      const waiting = await ServiceRequest.find({
+        customer_id,
+        ...market,
+        status: "pending",
+        $or: [{ job_id: null }, { job_id: { $exists: false } }],
+      })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .populate({
+          path: "customer_vehicle_id",
+          populate: [{ path: "vehicle_make" }, { path: "vehicle_model" }],
+        });
+      pending_bookings = waiting.map((doc) => mapServiceRequest(doc)).filter(Boolean);
     }
 
     res.json({
       jobs,
+      pending_bookings,
       total,
       page,
       has_more: jobs.length === limit,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch customer jobs failed", details: err.message });
   }
 };
@@ -247,9 +399,13 @@ const updateJobStatus = async (req, res) => {
         error: `Cannot start en route from status: ${job.job_status}`,
       });
     }
+    const statusRead = job.job_status;
     job.job_status = job_status;
     if (job_status === "en_route") job.en_route_at = new Date();
-    await job.save();
+    if (!(await saveStepIfUnchanged(job, statusRead))) {
+      invalidateTechSessionCache(job.assignedTechnician?._id || job.assignedTechnician);
+      return res.status(409).json(JOB_CHANGED_ANSWER);
+    }
     invalidateTechSessionCache(job.assignedTechnician);
 
     notifyAdminJobStatusFromReq(req, job);
@@ -281,6 +437,7 @@ const updateJobStatus = async (req, res) => {
 
     res.json({ message: "Job status updated", job_status: job.job_status });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update job status failed", details: err.message });
   }
 };
@@ -380,6 +537,7 @@ const rateJob = async (req, res) => {
       editable_until: new Date(ratedAt.getTime() + RATING_EDIT_WINDOW_MS),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Rate job failed", details: err.message });
   }
 };
@@ -406,6 +564,7 @@ const markRatingPrompted = async (req, res) => {
       already_prompted: !updated,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to record rating prompt", details: err.message });
   }
 };
@@ -438,6 +597,7 @@ const getJobById = async (req, res) => {
     }
     res.json(body);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch job failed", details: err.message });
   }
 };
@@ -451,6 +611,7 @@ const {
   liveCheckJobAttempts,
   cancelPendingJobAttempts,
   jobPricingPayload,
+  pricingPayload,
 } = require("../../../clicks-shared/services/jobPayment");
 const { pendingAttempts } = require("../../../clicks-shared/services/paymentAttempts");
 
@@ -474,6 +635,8 @@ async function withPricing(job) {
   if (!job) return job;
   const plain = typeof job.toObject === "function" ? job.toObject() : { ...job };
   plain.pricing = await jobPricingPayload(plain);
+  // Apps get the fee's state, not who waived it or why.
+  plain.inspection_fee = require("../../../clicks-shared/services/inspectionFee").feePayload(plain);
   return plain;
 }
 
@@ -571,6 +734,11 @@ const markCompleted = async (req, res) => {
         .slice(0, 10);
     }
 
+    // Where the job was finished. It may be far from where it began: the
+    // car can be taken to a garage and delivered somewhere else.
+    const completePoint = await technicianPointFor(req);
+    if (completePoint) completionSet.completed_location = jobStepLocation(completePoint);
+
     let updated;
     let receipt;
     try {
@@ -586,11 +754,14 @@ const markCompleted = async (req, res) => {
       if (isCompletionCasMiss(completeErr)) {
         return respondCompletionCasMiss(res, id);
       }
+      captureHandledError(completeErr, req);
       return res.status(500).json({
         error: "Mark completed failed",
         details: completeErr.message,
       });
     }
+
+    nameJobStepArea(updated._id, "completed_location", completePoint);
 
     recordTechnicianActivity({
       req,
@@ -600,6 +771,8 @@ const markCompleted = async (req, res) => {
       statusCode: 200,
       jobId: updated._id,
       jobReference: updated.job_reference,
+      latitude: completePoint?.lat,
+      longitude: completePoint?.lng,
       metadata: {
         completed_at: updated.completed_at,
         payment_status: updated.payment_status,
@@ -607,6 +780,9 @@ const markCompleted = async (req, res) => {
         completion_notes: completionSet.completion_notes,
       },
     });
+    // Completion was the one step the dispatcher's screen never heard about:
+    // an open job page kept showing "In progress" with Cancel / Complete.
+    notifyAdminJobStatusFromReq(req, updated);
 
     const assignedTechnician = updated.assignedTechnician;
     const completedJobId = updated._id.toString();
@@ -640,6 +816,7 @@ const markCompleted = async (req, res) => {
       receipt,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Mark completed failed", details: err.message });
   }
 };
@@ -657,9 +834,22 @@ const markArrived = async (req, res) => {
         error: `Cannot mark arrived from status: ${job.job_status}`,
       });
     }
+    // Where the phone was at arrival, for the technician's log: how far
+    // from the customer's pin, and whether the app marked it by GPS.
+    const arrivalPoint = await technicianPointFor(req);
+    const arrivalPin = resolveJobLatLng(job);
+    const arrivalMeters =
+      arrivalPoint && arrivalPin
+        ? Math.round(distanceBetween(arrivalPoint, arrivalPin))
+        : null;
+    const arrivedByGps = req.body?.automatic === true;
+
     job.job_status = "arrived";
     job.arrived_at = new Date();
-    await job.save();
+    if (!(await saveStepIfUnchanged(job, "en_route"))) {
+      invalidateTechSessionCache(job.assignedTechnician);
+      return res.status(409).json(JOB_CHANGED_ANSWER);
+    }
     invalidateTechSessionCache(job.assignedTechnician);
 
     notifyAdminJobStatusFromReq(req, job);
@@ -676,15 +866,26 @@ const markArrived = async (req, res) => {
       req,
       technicianId: req.user.id,
       event: "job.arrived",
-      message: "Marked arrival at the job location",
+      message:
+        (arrivedByGps
+          ? "Arrival marked by GPS at the job location"
+          : "Marked arrival at the job location") +
+        (arrivalMeters != null ? ` (${arrivalMeters}m from the pin)` : ""),
       statusCode: 200,
       jobId: job._id,
       jobReference: job.job_reference,
-      metadata: { arrived_at: job.arrived_at },
+      latitude: arrivalPoint?.lat,
+      longitude: arrivalPoint?.lng,
+      metadata: {
+        arrived_at: job.arrived_at,
+        distanceMeters: arrivalMeters,
+        automatic: arrivedByGps,
+      },
     });
 
     res.json({ message: "Technician arrived", job_status: job.job_status });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Mark arrived failed", details: err.message });
   }
 };
@@ -751,8 +952,15 @@ const startJob = async (req, res) => {
 
     job.job_status = "in_progress";
     job.started_at = new Date();
-    await job.save();
+    // Where the work began: the phone's own position, not the job's pin.
+    const startPoint = await technicianPointFor(req);
+    if (startPoint) job.started_location = jobStepLocation(startPoint, job.started_at);
+    if (!(await saveStepIfUnchanged(job, "arrived"))) {
+      invalidateTechSessionCache(job.assignedTechnician);
+      return res.status(409).json(JOB_CHANGED_ANSWER);
+    }
     invalidateTechSessionCache(job.assignedTechnician);
+    nameJobStepArea(job._id, "started_location", startPoint);
 
     notifyAdminJobStatusFromReq(req, job);
 
@@ -789,6 +997,7 @@ const startJob = async (req, res) => {
       ...(distanceMeters != null ? { distanceMeters } : { gpsSkipped: true }),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Start job failed", details: err.message });
   }
 };
@@ -883,8 +1092,10 @@ const addRepairProcedure = async (req, res) => {
       },
     });
 
+    notifyAdminJobStatusFromReq(req, job);
     res.json({ message: "Repair procedure added", repair });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Add repair procedure failed", details: err.message });
   }
 };
@@ -898,8 +1109,14 @@ const calculateTotal = async (req, res) => {
     if (!assertJobAccess(job, req.user)) {
       return res.status(403).json({ error: "Forbidden" });
     }
-    res.json({ ...computeJobPricing(job, repairs), price_locked: Boolean(job.price_locked) });
+    res.json({
+      ...computeJobPricing(job, repairs),
+      // The job's own currency; riyals for jobs from before countries.
+      currency: job.currency || "QAR",
+      price_locked: Boolean(job.price_locked),
+    });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Calculate total failed", details: err.message });
   }
 };
@@ -966,6 +1183,7 @@ const findNearbyTechnicians = async (req, res) => {
       .limit(100);
     return res.json({ technicians, radius_km: radiusKm });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Find nearby technicians failed", details: err.message });
   }
 };
@@ -1117,6 +1335,7 @@ const cancelJobByTechnician = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({ error: err.message || "Cancel job failed", details: err.message });
   }
 };
@@ -1147,6 +1366,17 @@ const confirmPayment = async (req, res) => {
         error: `payment_method must be one of ${TECH_PAYMENT_METHODS.join(", ")}`,
         code: "INVALID_PAYMENT_METHOD",
       });
+    }
+    // A market that takes cash only records cash only: no card machine, no
+    // wallet, no transfer. (Qatar takes them all, as before.)
+    if (method !== "cash") {
+      const market = await require("../../../clicks-shared/services/countryRegistry").countryOf(job);
+      if (market && market.paymentAdapter === "cash_only") {
+        return res.status(400).json({
+          error: "Only cash is taken in this country",
+          code: "PAYMENT_METHOD_NOT_AVAILABLE",
+        });
+      }
     }
     // Payment is collected during in_progress (before complete). Legacy unpaid
     // completed jobs can still be paid to clear the queue.
@@ -1251,6 +1481,9 @@ const confirmPayment = async (req, res) => {
         notes: typeof notes === "string" ? notes.slice(0, 200) : undefined,
       },
     });
+    // The dispatcher's open job page shows payment: tell it (it only heard
+    // about en route / arrive / start before — dispatcher QA, 28 Nov).
+    notifyAdminJobStatusFromReq(req, paidJob);
 
     res.json({
       message: "Payment confirmed",
@@ -1260,6 +1493,7 @@ const confirmPayment = async (req, res) => {
       receipt: applied.receipt,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Confirm payment failed", details: err.message });
   }
 };
@@ -1311,6 +1545,7 @@ const payCash = async (req, res) => {
       pricing: await jobPricingPayload(current),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Cash payment failed", details: err.message });
   }
 };
@@ -1343,6 +1578,7 @@ const getCustomerActiveJob = async (req, res) => {
       has_active_job: !!activeJob
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active job failed", details: err.message });
   }
 };
@@ -1371,6 +1607,7 @@ const getCustomerActiveSOS = async (req, res) => {
       has_active_sos: !!activeSOS
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active SOS failed", details: err.message });
   }
 };
@@ -1385,6 +1622,7 @@ const getCustomerSession = async (req, res) => {
     }
     res.json(session);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch session failed", details: err.message });
   }
 };
@@ -1415,6 +1653,7 @@ const getTechnicianActiveJob = async (req, res) => {
       has_active_job: !!activeJob
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active job failed", details: err.message });
   }
 };
@@ -1465,6 +1704,7 @@ const getTechnicianSession = async (req, res) => {
       has_active_job: !!activeJob,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch technician session failed", details: err.message });
   }
 };
@@ -1492,6 +1732,7 @@ const getActivityDetail = async (req, res) => {
       receipt: receipt || null,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Fetch activity detail failed",
       details: err.message,
@@ -1610,6 +1851,7 @@ const updateJobDetails = async (req, res) => {
         signatureCleared,
       },
     });
+    notifyAdminJobStatusFromReq(req, job);
 
     res.json({
       message: "Job details updated",
@@ -1618,6 +1860,7 @@ const updateJobDetails = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Update job details failed",
       details: err.message,
@@ -1662,6 +1905,7 @@ const uploadCustomerSignature = async (req, res) => {
       jobReference: job.job_reference,
       metadata: { customerSignedAt: job.customerSignedAt },
     });
+    notifyAdminJobStatusFromReq(req, job);
 
     res.json({
       message: "Signature saved",
@@ -1669,6 +1913,7 @@ const uploadCustomerSignature = async (req, res) => {
       customerSignedAt: job.customerSignedAt,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Upload signature failed", details: err.message });
   }
 };
@@ -1731,6 +1976,7 @@ const requestHold = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to submit hold request",
     });
@@ -1765,8 +2011,99 @@ const cancelHoldRequestHandler = async (req, res) => {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to cancel hold request",
+    });
+  }
+};
+
+/**
+ * POST /api/jobs/:id/resume
+ * The technician takes their own job off hold (owner, 27 Nov 2026). It goes
+ * back to the stage it was held at: a job held while in progress is in
+ * progress again. Until now only dispatch could resume.
+ *
+ * Refused while the technician is busy with another job: a held job does not
+ * count as busy, so they may have been given one in the meantime.
+ */
+const resumeHeldJob = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const job = await Job.findById(id);
+    if (!job) return res.status(404).json({ error: "Job not found" });
+    if (!assertJobAccess(job, req.user)) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    if (job.job_status !== "on_hold") {
+      return res.status(400).json({
+        error: `This job is not on hold (status: ${job.job_status})`,
+        code: "JOB_NOT_ON_HOLD",
+      });
+    }
+    assertCanResume(job);
+
+    const technicianId = job.assignedTechnician;
+    const other = await Job.findOne({
+      assignedTechnician: technicianId,
+      _id: { $ne: job._id },
+      job_status: { $in: TECH_BUSY_JOB_STATUSES },
+    })
+      .select("job_reference")
+      .lean();
+    if (other) {
+      return res.status(409).json({
+        error: `Finish job ${other.job_reference || "you are on"} first, then resume this one`,
+        code: "TECHNICIAN_BUSY",
+      });
+    }
+
+    if (!(await saveStepIfUnchanged(job, "on_hold", () => resumeJobFromHold(job)))) {
+      invalidateTechSessionCache(technicianId);
+      return res.status(409).json(JOB_CHANGED_ANSWER);
+    }
+    invalidateTechSessionCache(technicianId);
+    try {
+      await applyTechnicianPresence(
+        req,
+        technicianId,
+        job._id,
+        TECH_BUSY_JOB_STATUSES.includes(job.job_status)
+      );
+    } catch (presenceErr) {
+      // The job IS resumed. Answering 500 here made the app say it failed,
+      // and the retry was then refused as "not on hold".
+      console.error("[job] presence after resume failed:", presenceErr.message);
+      captureHandledError(presenceErr, req);
+    }
+
+    notifyAdminJobStatusFromReq(req, job);
+    if (job.customer_id) {
+      await notifyCustomerSafe(job.customer_id, "jobResumed", resumeCustomerPayload(job));
+    }
+
+    recordTechnicianActivity({
+      req,
+      technicianId: req.user.id,
+      event: "job.resumed",
+      message: `Took the job off hold (back to ${job.job_status.replace(/_/g, " ")})`,
+      statusCode: 200,
+      jobId: job._id,
+      jobReference: job.job_reference,
+      metadata: { job_status: job.job_status, resumed_at: job.resumed_at },
+    });
+
+    const populated = await Job.findById(job._id).populate(jobPopulateForTech);
+    res.json({
+      message: "Job resumed",
+      job_status: job.job_status,
+      job: populated,
+    });
+  } catch (err) {
+    const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
+    res.status(status).json({
+      error: err.message || "Failed to resume the job",
     });
   }
 };
@@ -1831,6 +2168,7 @@ const cancelJobByCustomer = async (req, res) => {
       cancel_fee_due: !!result.job.cancel_fee_due,
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       error: "Failed to cancel job",
       details: err.message,
@@ -1884,6 +2222,7 @@ const sendCustomerJobToGarage = async (req, res) => {
     res.json({ message: "Job sent to garage", job: populated });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     res.status(status).json({
       error: err.message || "Failed to send job to garage",
     });
@@ -1918,4 +2257,5 @@ module.exports = {
   getActivityDetail,
   requestHold,
   cancelHoldRequestHandler,
+  resumeHeldJob,
 };

@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/dio_helper.dart';
 import '../helper/cache_helper.dart';
+import '../helper/phone_number.dart';
 import 'app_config.dart';
 
 /// Runtime config served by the API at `GET /api/config/public` (WS-I 2).
@@ -15,9 +16,9 @@ class PublicConfig {
   static const String endpoint = '/api/config/public';
 
   /// Fallback when the server has no SUPPORT_PHONE yet (or is unreachable
-  /// on first launch). Chosen from the Clicks-branded receipt PDF
-  /// ("7091 9191") — confirm with ops before launch.
-  static const String fallbackSupportPhone = '+97470919191';
+  /// on first launch). The support number for all of Sanad, 7009 0118
+  /// (given by the owner on 19 Nov 2026); the receipt PDF prints the same.
+  static const String fallbackSupportPhone = '+97470090118';
 
   static const String _supportPhoneCacheKey = 'public_config_support_phone';
 
@@ -25,6 +26,56 @@ class PublicConfig {
   static String? _minVersion;
   static String? _storeUrl;
   static bool? publicSos;
+
+  static const String _cardPaymentsCacheKey = 'public_config_card_payments';
+  static bool? _cardPayments;
+
+  /// Whether card payment inside the app (SkipCash) is switched on.
+  ///
+  /// Off until the server says it is on. It used to default to on, so when
+  /// the settings call failed at launch (weak signal) the app showed a
+  /// "Pay now" button for a feature that was off. The last answer from the
+  /// server is remembered, so a later launch without signal still knows.
+  static bool get cardPayments {
+    final live = _cardPayments;
+    if (live != null) return live;
+    try {
+      final cached = CacheHelper.get(_cardPaymentsCacheKey);
+      if (cached is bool) return cached;
+    } catch (_) {}
+    return false;
+  }
+
+  static set cardPayments(bool value) {
+    _cardPayments = value;
+    try {
+      CacheHelper.save(_cardPaymentsCacheKey, value);
+    } catch (_) {}
+  }
+
+  static const String _dialCodeCacheKey = 'last_phone_dial_code';
+
+  /// Countries whose phone numbers customers may use, as allowed by the
+  /// server (Admin > App Settings). Qatar only until the server says more.
+  static List<PhoneCountry> phoneCountries = const [PhoneCountry.qatar];
+
+  /// The code to preselect: the one this customer used last when it is still
+  /// allowed, else the first allowed country.
+  static String get defaultDialCode {
+    try {
+      final cached = CacheHelper.get(_dialCodeCacheKey);
+      if (cached is String && phoneCountries.any((c) => c.dialCode == cached)) {
+        return cached;
+      }
+    } catch (_) {}
+    return phoneCountries.isNotEmpty ? phoneCountries.first.dialCode : PhoneCountry.qatar.dialCode;
+  }
+
+  static void rememberDialCode(String dialCode) {
+    try {
+      CacheHelper.save(_dialCodeCacheKey, dialCode);
+    } catch (_) {}
+  }
   static bool loaded = false;
 
   /// The ONE support number every "Call us" button uses (scenario 41).
@@ -59,7 +110,7 @@ class PublicConfig {
     }
   }
 
-  /// Version name without the build number ("1.1.6" from "1.1.6+16").
+  /// Version name without the build number ("1.2.0" from "1.2.0+17").
   static String get appVersionName => AppConfig.appVersion.split('+').first;
 
   static String? get storeUrl => _storeUrl;
@@ -95,9 +146,29 @@ class PublicConfig {
       if (min is Map) _minVersion = min[platform]?.toString();
       final store = data['store_url'];
       if (store is Map) _storeUrl = store[platform]?.toString();
+      final phones = data['phone_countries'];
+      if (phones is Map && phones['countries'] is List) {
+        final parsed = (phones['countries'] as List)
+            .map(PhoneCountry.fromJson)
+            .whereType<PhoneCountry>()
+            .toList();
+        if (parsed.isNotEmpty) phoneCountries = parsed;
+      } else if (data['otp_allowed_prefixes'] is List) {
+        // A server that does not send `phone_countries` yet still says which
+        // dial codes it accepts. Offer those, so a customer from an allowed
+        // country is not shown Qatar alone.
+        final parsed = (data['otp_allowed_prefixes'] as List)
+            .map((p) => PhoneCountry.fromDialCode(p?.toString() ?? ''))
+            .whereType<PhoneCountry>()
+            .toList();
+        if (parsed.isNotEmpty) phoneCountries = parsed;
+      }
       final flags = data['flags'];
       if (flags is Map && flags['public_sos'] is bool) {
         publicSos = flags['public_sos'] as bool;
+      }
+      if (flags is Map && flags['skipcash'] is bool) {
+        cardPayments = flags['skipcash'] as bool;
       }
       loaded = true;
       return true;

@@ -1,17 +1,21 @@
 const express = require("express");
 const router = express.Router();
+const { guardCountry } = require("../middleware/countryGuard");
+// A row of another market named in the address is refused (403).
+router.param("id", guardCountry(require("../../../clicks-shared/models/Technician")));
 const authenticateToken = require("../middleware/auth");
 const { requireOps, requireFullAdmin } = require("../middleware/rbac");
 const technicianController = require("../controllers/technicianController");
 const upload = require("../middleware/upload");
 
-const technicianFileFields = [
-  { name: "profileImage", maxCount: 1 },
-  { name: "workPermitFront", maxCount: 1 },
-  { name: "workPermitBack", maxCount: 1 },
-  { name: "licenseFront", maxCount: 1 },
-  { name: "licenseBack", maxCount: 1 }
-];
+/**
+ * Who may do what (owner's rule, 28 Nov): every ops role may look up
+ * technicians, edit their name, phone and expertise, use the activation
+ * switch and assign vehicles. Adding a technician, their documents and expiry
+ * dates, password, email and approving an application are for Admin, Super
+ * Admin and Country GM; the edit route checks those fields itself.
+ */
+const technicianFiles = upload.fields(technicianController.TECHNICIAN_UPLOAD_FIELDS);
 
 // GET /api/technicians
 router.get("/", authenticateToken, requireOps, technicianController.getTechnicians);
@@ -32,24 +36,24 @@ router.get(
   technicianController.getLiveMapTechnicians
 );
 
-// POST /api/technicians
+// POST /api/technicians (full admin only)
 router.post(
   "/",
   authenticateToken,
-  requireOps,
-  upload.fields(technicianFileFields),
+  requireFullAdmin,
+  technicianFiles,
   technicianController.createTechnician
 );
 
-// GET /api/technicians/:id
+// GET /api/technicians/:id (documents to full admins only)
 router.get("/:id", authenticateToken, requireOps, technicianController.getTechnicianById);
 
-// PUT /api/technicians/:id
+// PUT /api/technicians/:id (email, password, files, expiry dates, approval: full admin only)
 router.put(
   "/:id",
   authenticateToken,
   requireOps,
-  upload.fields(technicianFileFields),
+  technicianFiles,
   technicianController.updateTechnician
 );
 
@@ -63,22 +67,16 @@ router.patch(
   technicianController.toggleActiveStatus
 );
 
-// POST /api/technicians/:id/upload-documents
+// POST /api/technicians/:id/upload-documents (full admin only)
 router.post(
   "/:id/upload-documents",
   authenticateToken,
-  requireOps,
-  upload.fields([
-    { name: "profilePicture", maxCount: 1 },
-    { name: "workPermitFront", maxCount: 1 },
-    { name: "workPermitBack", maxCount: 1 },
-    { name: "drivingLicenseFront", maxCount: 1 },
-    { name: "drivingLicenseBack", maxCount: 1 }
-  ]),
+  requireFullAdmin,
+  technicianFiles,
   technicianController.uploadDocuments
 );
 
-// GET /api/technicians/:id/performance
+// GET /api/technicians/:id/performance (money fields to full admins only)
 router.get(
   "/:id/performance",
   authenticateToken,
@@ -86,7 +84,7 @@ router.get(
   technicianController.getPerformance
 );
 
-// GET /api/technicians/:id/stats - Job statistics
+// GET /api/technicians/:id/stats - Job statistics (money fields to full admins only)
 router.get(
   "/:id/stats",
   authenticateToken,
@@ -94,7 +92,7 @@ router.get(
   technicianController.getTechnicianStats
 );
 
-// GET /api/technicians/:id/recent-jobs - Recent jobs
+// GET /api/technicians/:id/recent-jobs - Recent jobs (cost and profit to full admins only)
 router.get(
   "/:id/recent-jobs",
   authenticateToken,

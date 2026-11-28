@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const BusinessUser = require("../models/BusinessUser");
 const Business = require("../models/Business");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /**
  * Verify JWT for business portal users (role: "business").
@@ -47,9 +48,12 @@ async function authenticateBusiness(req, res, next) {
     req.user = payload;
     req.businessUser = businessUser;
     req.business = business;
-    next();
+    // A business works in one market: everything it reads is that market's.
+    req.country = await require("../../../clicks-shared/services/countryRegistry").countryOf(business);
+    require("../../../clicks-shared/utils/countryContext").continueInCountryScope(req, next);
   } catch (err) {
     console.error("authenticateBusiness error:", err);
+    captureHandledError(err, req);
     return res.status(500).json({ message: "Auth failed" });
   }
 }

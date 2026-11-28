@@ -1,6 +1,9 @@
 const mongoose = require("mongoose");
 
 const AdminAuditLogSchema = new mongoose.Schema({
+  /** The market this row belongs to (see models/Country.js). Rows from
+   *  before markets have no value and are read as "QA". */
+  countryCode: { type: String, default: "QA", index: true },
   admin_id: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Admin",
@@ -23,5 +26,8 @@ const AdminAuditLogSchema = new mongoose.Schema({
 AdminAuditLogSchema.index({ entity_id: 1, at: -1 });
 AdminAuditLogSchema.index({ admin_id: 1, at: -1 });
 AdminAuditLogSchema.index({ at: -1 });
+
+// Inside a market, every query on this model only sees that market's rows.
+AdminAuditLogSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("AdminAuditLog", AdminAuditLogSchema);

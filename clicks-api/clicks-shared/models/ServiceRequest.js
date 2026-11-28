@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const ServiceRequestSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -24,6 +30,15 @@ const ServiceRequestSchema = new mongoose.Schema(
         required: true,
       },
     },
+    // Where the customer asked us to come. "gps" = where the phone was when
+    // they booked; "pin" = a place they chose on the map.
+    location_source: { type: String, enum: ["gps", "pin"], default: "gps" },
+    // The address the app showed for that point, plus anything they typed.
+    location_label: { type: String, default: "", trim: true, maxlength: 300 },
+    // Anything the customer wants the team to know (gate code, tire size).
+    customer_note: { type: String, default: "", trim: true, maxlength: 500 },
+    // Up to four photos the customer attached (URLs).
+    photos: { type: [String], default: [] },
     timing: {
       type: String,
       enum: ["immediate", "scheduled"],
@@ -67,6 +82,13 @@ const ServiceRequestSchema = new mongoose.Schema(
     // Terminal-state audit (scenario 54) — written by serviceRequestLifecycle.
     completed_at: { type: Date, default: null },
     cancelled_at: { type: Date, default: null },
+    // Set when staff decline the booking from the admin (status = cancelled).
+    declined_by: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    // The customer moved a scheduled booking to another time.
+    rescheduled_at: { type: Date, default: null },
+    // Written by the booking sweeper so each message goes out once.
+    reminder_sent_at: { type: Date, default: null },
+    unanswered_alerted_at: { type: Date, default: null },
   },
   { timestamps: true }
 );
@@ -95,5 +117,8 @@ ServiceRequestSchema.pre("validate", function (next) {
   }
   next();
 });
+
+// Inside a market, every query on this model only sees that market's rows.
+ServiceRequestSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("ServiceRequest", ServiceRequestSchema);

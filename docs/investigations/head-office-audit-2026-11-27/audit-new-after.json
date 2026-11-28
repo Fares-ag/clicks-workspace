@@ -1,0 +1,955 @@
+{
+ "at": "2026-11-27T16:36:14.323Z",
+ "passed": 134,
+ "failed": 0,
+ "results": [
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "jobs in the country = Overview's jobs",
+   "got": 0,
+   "want": 0,
+   "note": "jobs are made while the pages are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "one zone: its jobs + jobs outside it = the country's jobs",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "Abu Dhabi Zone revenue: dollars = amount / rate",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "Abu Dhabi Zone: average job = revenue / completed",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "Abu Dhabi Zone: completed is not more than jobs",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "whole country in one zone: completed = Overview's",
+   "got": 0,
+   "want": 0,
+   "note": "jobs are made while the pages are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "whole country in one zone: revenue = Overview's",
+   "got": 0,
+   "want": 0,
+   "note": "one or two jobs may finish between the two answers"
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "whole country in one zone: cancelled % = Overview's",
+   "got": null,
+   "want": null
+  },
+  {
+   "ok": true,
+   "page": "Zones, United Arab Emirates",
+   "what": "whole country in one zone: minutes to arrive = Overview's",
+   "got": null,
+   "want": null
+  },
+  {
+   "ok": true,
+   "page": "Technicians, United Arab Emirates",
+   "what": "every skills row: jobs per technician = jobs / technicians",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, United Arab Emirates",
+   "what": "every skills row: \"nobody\" exactly when no technician has the skill",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, United Arab Emirates",
+   "what": "jobs across the skills rows are not more than the country's jobs",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, United Arab Emirates",
+   "what": "technicians working are not more than those approved",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, United Arab Emirates",
+   "what": "technicians on the live map are not more than those working",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, United Arab Emirates",
+   "what": "every paper listed expires within 30 days",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, United Arab Emirates",
+   "what": "SOS taken by each person adds up to the country's",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, United Arab Emirates",
+   "what": "nobody's slowest time is under their own average",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, United Arab Emirates",
+   "what": "the count of odd prices is not under the rows listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, United Arab Emirates",
+   "what": "every job finished too fast took under 3 minutes",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, United Arab Emirates",
+   "what": "\"far below usual\" rows are all priced below the usual price",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, United Arab Emirates",
+   "what": "\"far above usual\" rows are all priced above the usual price",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, United Arab Emirates",
+   "what": "with no limits set, no row claims to break a limit",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, United Arab Emirates",
+   "what": "refunded total = the refunds listed",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, United Arab Emirates",
+   "what": "open complaints are not more than complaints listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, United Arab Emirates",
+   "what": "every low rating is 1 or 2 stars",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, United Arab Emirates",
+   "what": "refunded: dollars = amount / rate",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, United Arab Emirates",
+   "what": "owed = what each account owes, added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, United Arab Emirates",
+   "what": "revenue = each account's revenue, added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, United Arab Emirates",
+   "what": "an account with no unpaid job owes nothing",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, United Arab Emirates",
+   "what": "owed: dollars = amount / rate",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "everyone listed has been quiet for the 60 days",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "days ago = today minus the last job",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "everyone listed had two jobs or more",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "the list is biggest spender first",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "the people counted are not fewer than the people listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "the listed people's spend is not more than everyone's",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, United Arab Emirates",
+   "what": "spent: dollars = amount / rate",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, United Arab Emirates",
+   "what": "asked-again share = asked again / phones",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, United Arab Emirates",
+   "what": "codes sent are not fewer than phones",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "System health, United Arab Emirates",
+   "what": "card attempts = paid + failed + abandoned",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, United Arab Emirates",
+   "what": "paid share = paid / attempts",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "jobs in the country = Overview's jobs",
+   "got": 0,
+   "want": 0,
+   "note": "jobs are made while the pages are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "one zone: its jobs + jobs outside it = the country's jobs",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "New Cairo Zone revenue: no dollar figure without a rate",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "New Cairo Zone: average job = revenue / completed",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "New Cairo Zone: completed is not more than jobs",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "whole country in one zone: completed = Overview's",
+   "got": 0,
+   "want": 0,
+   "note": "jobs are made while the pages are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "whole country in one zone: revenue = Overview's",
+   "got": 0,
+   "want": 0,
+   "note": "one or two jobs may finish between the two answers"
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "whole country in one zone: cancelled % = Overview's",
+   "got": null,
+   "want": null
+  },
+  {
+   "ok": true,
+   "page": "Zones, Egypt",
+   "what": "whole country in one zone: minutes to arrive = Overview's",
+   "got": null,
+   "want": null
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Egypt",
+   "what": "every skills row: jobs per technician = jobs / technicians",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Egypt",
+   "what": "every skills row: \"nobody\" exactly when no technician has the skill",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Egypt",
+   "what": "jobs across the skills rows are not more than the country's jobs",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Egypt",
+   "what": "technicians working are not more than those approved",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Egypt",
+   "what": "technicians on the live map are not more than those working",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Egypt",
+   "what": "every paper listed expires within 30 days",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, Egypt",
+   "what": "SOS taken by each person adds up to the country's",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, Egypt",
+   "what": "nobody's slowest time is under their own average",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Egypt",
+   "what": "the count of odd prices is not under the rows listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Egypt",
+   "what": "every job finished too fast took under 3 minutes",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Egypt",
+   "what": "\"far below usual\" rows are all priced below the usual price",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Egypt",
+   "what": "\"far above usual\" rows are all priced above the usual price",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Egypt",
+   "what": "with no limits set, no row claims to break a limit",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Egypt",
+   "what": "refunded total = the refunds listed",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Egypt",
+   "what": "open complaints are not more than complaints listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Egypt",
+   "what": "every low rating is 1 or 2 stars",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Egypt",
+   "what": "refunded: no dollar figure without a rate",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Egypt",
+   "what": "owed = what each account owes, added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Egypt",
+   "what": "revenue = each account's revenue, added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Egypt",
+   "what": "an account with no unpaid job owes nothing",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Egypt",
+   "what": "owed: no dollar figure without a rate",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "everyone listed has been quiet for the 60 days",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "days ago = today minus the last job",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "everyone listed had two jobs or more",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "the list is biggest spender first",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "the people counted are not fewer than the people listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "the listed people's spend is not more than everyone's",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Egypt",
+   "what": "spent: no dollar figure without a rate",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "System health, Egypt",
+   "what": "asked-again share = asked again / phones",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, Egypt",
+   "what": "codes sent are not fewer than phones",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "System health, Egypt",
+   "what": "card attempts = paid + failed + abandoned",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, Egypt",
+   "what": "paid share = paid / attempts",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "jobs in the country = Overview's jobs",
+   "got": 976,
+   "want": 976,
+   "note": "jobs are made while the pages are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "one zone: its jobs + jobs outside it = the country's jobs",
+   "got": 976,
+   "want": 976
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "Qatar Main Zone revenue: dollars = amount / rate",
+   "got": 91553.57,
+   "want": 91553.57
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "Qatar Main Zone: average job = revenue / completed",
+   "got": 501.89,
+   "want": 501.89
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "Qatar Main Zone: completed is not more than jobs",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "whole country in one zone: completed = Overview's",
+   "got": 664,
+   "want": 664,
+   "note": "jobs are made while the pages are asked; 2 apart is allowed"
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "whole country in one zone: revenue = Overview's",
+   "got": 333254.99,
+   "want": 333254.99,
+   "note": "one or two jobs may finish between the two answers"
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "whole country in one zone: cancelled % = Overview's",
+   "got": 24,
+   "want": 24
+  },
+  {
+   "ok": true,
+   "page": "Zones, Qatar",
+   "what": "whole country in one zone: minutes to arrive = Overview's",
+   "got": 60.8,
+   "want": 60.8
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Qatar",
+   "what": "every skills row: jobs per technician = jobs / technicians",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Qatar",
+   "what": "every skills row: \"nobody\" exactly when no technician has the skill",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Qatar",
+   "what": "jobs across the skills rows are not more than the country's jobs",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Qatar",
+   "what": "technicians working are not more than those approved",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Qatar",
+   "what": "technicians on the live map are not more than those working",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Technicians, Qatar",
+   "what": "every paper listed expires within 30 days",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, Qatar",
+   "what": "SOS taken by each person adds up to the country's",
+   "got": 4,
+   "want": 4
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, Qatar",
+   "what": "nobody's slowest time is under their own average",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Dispatchers, Qatar",
+   "what": "country's time to take = each person's, weighted by what they took",
+   "got": 0.2,
+   "want": 0.2
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "the count of odd prices is not under the rows listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "every job finished too fast took under 3 minutes",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "\"far below usual\" rows are all priced below the usual price",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "\"far above usual\" rows are all priced above the usual price",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "with no limits set, no row claims to break a limit",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "job 0 price: dollars = amount / rate",
+   "got": 2.75,
+   "want": 2.75
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "job 6051 price: dollars = amount / rate",
+   "got": 27.47,
+   "want": 27.47
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "job 5650 price: dollars = amount / rate",
+   "got": 27.47,
+   "want": 27.47
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "job 5700 price: dollars = amount / rate",
+   "got": 21.98,
+   "want": 21.98
+  },
+  {
+   "ok": true,
+   "page": "Worth a second look, Qatar",
+   "what": "job 5805 price: dollars = amount / rate",
+   "got": 412.09,
+   "want": 412.09
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Qatar",
+   "what": "refunded total = the refunds listed",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Qatar",
+   "what": "open complaints are not more than complaints listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Qatar",
+   "what": "every low rating is 1 or 2 stars",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Complaints and refunds, Qatar",
+   "what": "refunded: dollars = amount / rate",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Qatar",
+   "what": "owed = what each account owes, added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Qatar",
+   "what": "revenue = each account's revenue, added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Qatar",
+   "what": "an account with no unpaid job owes nothing",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Business accounts, Qatar",
+   "what": "owed: dollars = amount / rate",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "everyone listed has been quiet for the 60 days",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "days ago = today minus the last job",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "everyone listed had two jobs or more",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "the list is biggest spender first",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "the people counted are not fewer than the people listed",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "the listed people's spend is not more than everyone's",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "Going quiet, Qatar",
+   "what": "spent: dollars = amount / rate",
+   "got": 610261.54,
+   "want": 610261.54
+  },
+  {
+   "ok": true,
+   "page": "System health, Qatar",
+   "what": "asked-again share = asked again / phones",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, Qatar",
+   "what": "codes sent are not fewer than phones",
+   "got": true,
+   "want": true
+  },
+  {
+   "ok": true,
+   "page": "System health, Qatar",
+   "what": "card attempts = paid + failed + abandoned",
+   "got": 1,
+   "want": 1
+  },
+  {
+   "ok": true,
+   "page": "System health, Qatar",
+   "what": "paid share = paid / attempts",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "System health, Qatar",
+   "what": "hours since the last job = now minus the last job",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts",
+   "what": "group owed in dollars = the countries' added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Business accounts",
+   "what": "group revenue in dollars = the countries' added up",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Tasks",
+   "what": "open count = tasks not done",
+   "got": 0,
+   "want": 0
+  },
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Qatar: jobs paid are not more than jobs completed (fault 2 of the audit)",
+   "got": true,
+   "want": true,
+   "note": "664 completed, 659 paid"
+  }
+ ]
+}

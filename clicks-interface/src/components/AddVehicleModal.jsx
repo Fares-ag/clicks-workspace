@@ -75,7 +75,8 @@ function AddVehicleModal({ open, onClose, onSuccess }) {
       handleCancel();
     } catch (error) {
       console.error("Error creating vehicle:", error);
-      alert("Failed to create vehicle. Please try again.");
+      // The server says why ("Plate number already exists", a picture too large...).
+      alert(error?.data?.message || "Failed to create vehicle. Please try again.");
     }
   };
 
@@ -148,7 +149,7 @@ function AddVehicleModal({ open, onClose, onSuccess }) {
                     value={formData.year}
                     onChange={handleInputChange}
                     min="1900"
-                    max="2025"
+                    max={new Date().getFullYear() + 1}
                     required
                   />
                 </div>

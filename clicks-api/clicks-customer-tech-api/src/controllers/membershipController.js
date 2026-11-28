@@ -7,6 +7,8 @@ const {
 } = require("../../../clicks-shared/models");
 const {
   findInterval,
+  PACKAGE_CATEGORIES,
+  addMonths,
 } = require("../../../clicks-shared/services/membershipPlans");
 const { getLaunchFlags } = require("../utils/featureFlags");
 const {
@@ -16,14 +18,19 @@ const {
   isPaidStatus,
   isReusableStatus,
   buildTransactionId,
+  ymdQatar,
 } = require("../../../clicks-shared/utils/skipcash");
+const { getPayment } = require("../services/skipcashClient");
 const {
-  createPayment,
-  getPayment,
-} = require("../services/skipcashClient");
+  cardForCheckout,
+  sameCard,
+  assertNotMidPayment,
+  createCheckoutPayment,
+} = require("../../../clicks-shared/services/savedCards");
 const {
   settleMembershipAttempt,
   skipcashSnapshot,
+  cancelProviderRecurring,
 } = require("../../../clicks-shared/services/membershipPayment");
 const {
   recordCreatedAttempt,
@@ -33,9 +40,13 @@ const {
 const {
   isEmergencyServiceType,
   pushHistory,
+  allowanceSummary,
+  categoryOf,
+  categoryFilter,
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { randomUUID } = require("crypto");
 const { acquireLease, PROCESS_HOLDER } = require("../../../clicks-shared/services/opsLease");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const CHECKOUT_LOCK_MS = 20 * 1000;
 const EMERGENCY_TYPES = ["SOS", "Towing", "Jump Start", "Breakdown Vehicle"];
@@ -89,6 +100,9 @@ function serializePlan(plan) {
     code: o.code,
     name_en: o.name_en,
     name_ar: o.name_ar,
+    category: categoryOf(o),
+    description_en: o.description_en || "",
+    description_ar: o.description_ar || "",
     discountPercent: o.discountPercent,
     eligibleServiceTypes: o.eligibleServiceTypes || [],
     intervals: o.intervals || [],
@@ -125,19 +139,35 @@ function serializeSubscription(sub) {
     plan_id: o.plan_id?.toString?.() || o.plan_id,
     planCode: o.planCode,
     planName: o.planName,
+    planNameAr: o.planNameAr || "",
+    category: categoryOf(o),
     interval: o.interval,
     durationMonths: o.durationMonths,
     priceQar: o.priceQar,
+    // The money priceQar is in: the package's own market's. (The field keeps
+    // its name; riyals for packages from before markets.)
+    currency: o.currency || "QAR",
     discountPercent: o.discountPercent,
     included: o.included || [],
     eligibleServiceTypes: o.eligibleServiceTypes || [],
     usage: o.usage || [],
+    // What is left of each allowance now, and when it resets.
+    allowances: status === "active" ? allowanceSummary(o) : [],
     status,
     subscription_status: status,
     startDate: o.startDate,
     endDate: o.endDate,
     source: o.source,
     cancel_at_period_end: Boolean(o.cancel_at_period_end),
+    // True while the card will be charged again when this period ends: the
+    // package was opened as a recurring plan and nobody has stopped it. The
+    // app shows "Renews" for these and "Valid until" for the rest (bought
+    // before renewal existed, or given by staff).
+    auto_renew:
+      status === "active" &&
+      !o.cancel_at_period_end &&
+      Boolean(String(o.skipcash?.recurring_subscription_id || "").trim()) &&
+      !o.skipcash?.recurring_cancelled_at,
     cancel_requested_at: o.cancel_requested_at || null,
     cancelled_at: o.cancelled_at || null,
     skipcash: o.skipcash || {},
@@ -147,13 +177,32 @@ function serializeSubscription(sub) {
 async function listPlans(req, res) {
   const { customerMembership } = getLaunchFlags();
   if (!customerMembership) {
-    return res.json({ plans: [], enabled: false });
+    return res.json({ plans: [], categories: [], enabled: false });
   }
-  const plans = await SubscriptionPlan.find({ active: true }).sort({
+  // Packages are sold per market: the one the app is in. A market that
+  // does not sell packages has none to show.
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const marketCode = await require("../utils/customerMarket").customerListMarket(req);
+  const market = await registry.getCountry(marketCode);
+  if (!market || !registry.marketFlags(market, getLaunchFlags()).customerMembership) {
+    return res.json({ plans: [], categories: [], enabled: false });
+  }
+  const plans = await SubscriptionPlan.find({
+    active: true,
+    ...registry.countryMatch(market.code),
+  }).sort({
     sortOrder: 1,
     code: 1,
   });
-  res.json({ plans: plans.map(serializePlan), enabled: true });
+  // Prices are in the market's own currency.
+  const serialized = plans.map((plan) => ({ ...serializePlan(plan), currency: market.currency }));
+  // Only the kinds that have something to sell, in their fixed order.
+  const inUse = new Set(serialized.map((p) => p.category));
+  res.json({
+    plans: serialized,
+    categories: PACKAGE_CATEGORIES.filter((c) => inUse.has(c.code)),
+    enabled: true,
+  });
 }
 
 async function listMine(req, res) {
@@ -191,7 +240,7 @@ async function checkout(req, res) {
       });
     }
 
-    const { plan_id, interval, customer_vehicle_id } = req.body || {};
+    const { plan_id, interval, customer_vehicle_id, card_id } = req.body || {};
     if (!["month", "year"].includes(interval)) {
       return res.status(400).json({
         error: "interval must be month or year",
@@ -224,6 +273,8 @@ async function checkout(req, res) {
         code: "MEMBERSHIP_PLAN_NOT_FOUND",
       });
     }
+    // A package is paid by card, so only where its market takes cards.
+    require("../../../clicks-shared/services/countryRegistry").assertCardGateway(await require("../../../clicks-shared/services/countryRegistry").countryOf(plan));
     const sku = findInterval(plan, interval);
     if (!sku) {
       return res.status(400).json({
@@ -248,17 +299,22 @@ async function checkout(req, res) {
       });
     }
 
+    // One live package per category per car: a wash package does not stop
+    // a maintenance package, a second wash package is refused.
     const active = await CustomerSubscription.findOne({
       customer_vehicle_id: vehicle._id,
       status: "active",
+      ...categoryFilter(plan.category),
     });
     if (active) {
       const resolved = active.resolveStatus();
       if (resolved === "active") {
         return res.status(409).json({
-          error: "This vehicle already has an active membership",
+          error: "This car already has a package of this kind",
           code: "MEMBERSHIP_ALREADY_ACTIVE",
+          category: categoryOf(plan),
           subscription_id: active._id.toString(),
+          ends_at: active.endDate || null,
         });
       }
       if (resolved === "expired") {
@@ -271,6 +327,7 @@ async function checkout(req, res) {
     // and must activate. Reuse the one for this plan + interval when SkipCash
     // still considers it payable.
     const fetchImpl = fetchImplFor(req);
+    const card = await cardForCheckout(customerId, card_id);
     const pendingSubs = await CustomerSubscription.find({
       customer_vehicle_id: vehicle._id,
       status: "pending_payment",
@@ -291,6 +348,7 @@ async function checkout(req, res) {
           transactionId: remote.transactionId,
           visaId: remote.visaId,
           payUrl: remote.payUrl,
+          recurringSubscriptionId: remote.recurringSubscriptionId || remote.RecurringSubscriptionId,
         });
         if (settled.state === "paid" && settled.subscription?.status === "active") {
           return res.json({
@@ -307,7 +365,8 @@ async function checkout(req, res) {
           settled.state === "pending" &&
           isReusableStatus(remote.statusId) &&
           (remote.payUrl || attempt.pay_url) &&
-          amountsMatch(attempt.amount, amount)
+          amountsMatch(attempt.amount, amount) &&
+          sameCard(attempt, card)
         ) {
           return res.json({
             already_paid: false,
@@ -320,15 +379,26 @@ async function checkout(req, res) {
             subscription_id: pending._id.toString(),
           });
         }
+        // The same package, paid another way: not while the first link is
+        // being paid.
+        if (sameSku && settled.state === "pending" && !sameCard(attempt, card)) {
+          assertNotMidPayment(remote.statusId);
+        }
       }
     }
 
+    // A package is in its plan's market, priced in that market's currency.
+    const planCountry = await require("../../../clicks-shared/services/countryRegistry").countryOf(plan);
     const sub = await CustomerSubscription.create({
+      countryCode: planCountry.code,
+      currency: planCountry.currency,
       customer_id: customerId,
       customer_vehicle_id: vehicle._id,
       plan_id: plan._id,
       planCode: plan.code,
       planName: plan.name_en,
+      planNameAr: plan.name_ar || "",
+      category: categoryOf(plan),
       interval,
       durationMonths: sku.durationMonths,
       priceQar: sku.priceQar,
@@ -341,19 +411,43 @@ async function checkout(req, res) {
     });
 
     const customer = await Customer.findById(customerId);
-    const created = await createPayment(
-      {
-        amount,
-        customer,
-        job: { _id: sub._id, clientName: `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() },
-        transactionId: buildTransactionId(sub._id),
-        custom1: sub._id.toString(),
-        custom2: "membership",
-        subject: `Clicks ${plan.name_en} membership`,
-        description: `${plan.code} ${interval}`,
-      },
-      { fetchImpl }
-    );
+    let created;
+    try {
+      created = await createCheckoutPayment(
+        {
+          amount,
+          customer,
+          job: { _id: sub._id, clientName: `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() },
+          transactionId: buildTransactionId(sub._id),
+          custom1: sub._id.toString(),
+          custom2: "membership",
+          subject: `Clicks ${plan.name_en} membership`,
+          description: `${plan.code} ${interval}`,
+          recurring: cfg.membershipRecurring
+            ? {
+                planName: `Clicks ${plan.name_en}`,
+                frequency: 1,
+                interval,
+                startDate: ymdQatar(),
+                // SkipCash refuses an end date more than 10 years after the
+                // start ("end date should not be more than 10 years"), and
+                // 120 calendar months counts as more once leap days are in
+                // it. Nine years keeps clear of their limit; the customer can
+                // buy again after that.
+                endDate: ymdQatar(addMonths(new Date(), 108)),
+                allowedFailedAttempts: 3,
+              }
+            : null,
+        },
+        { card, fetchImpl }
+      );
+    } catch (startErr) {
+      // No payment was started (SkipCash refused, or did not answer in time):
+      // the package row made a moment ago has nothing to wait for. Left
+      // behind, every failed try added another "awaiting payment" package.
+      await CustomerSubscription.deleteOne({ _id: sub._id, status: "pending_payment" }).catch(() => {});
+      throw startErr;
+    }
 
     if (!created.payUrl) {
       return res.status(502).json({
@@ -369,6 +463,7 @@ async function checkout(req, res) {
       result: created,
       amount: Number(amount),
       createdBy: { type: "customer", id: customerId },
+      savedCardId: card?._id || null,
     });
     const snap = skipcashSnapshot(created, amount);
     sub.skipcash = snap;
@@ -379,6 +474,7 @@ async function checkout(req, res) {
         source: "create",
         statusId: created.statusId,
         amount: created.amount || amount,
+        recurringSubscriptionId: created.recurringSubscriptionId || created.RecurringSubscriptionId,
       });
       const fresh = settled.subscription || sub;
       return res.json({
@@ -400,6 +496,7 @@ async function checkout(req, res) {
     });
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     return res.status(status).json({
       error: err.message || "Failed to start membership checkout",
       code: err.code || "MEMBERSHIP_CHECKOUT_FAILED",
@@ -481,6 +578,7 @@ async function getStatus(req, res) {
           transactionId: remote.transactionId,
           visaId: remote.visaId,
           payUrl: remote.payUrl,
+          recurringSubscriptionId: remote.recurringSubscriptionId || remote.RecurringSubscriptionId,
         });
       } catch (lookupErr) {
         console.error("membership status lookup failed:", lookupErr.message);
@@ -490,6 +588,7 @@ async function getStatus(req, res) {
     return respond(sub, lastStatusId != null ? { skipcash_status_id: lastStatusId } : {});
   } catch (err) {
     const status = err.status || 500;
+    if (status >= 500) captureHandledError(err, req);
     return res.status(status).json({
       error: err.message || "Failed to check membership status",
       code: err.code || "MEMBERSHIP_STATUS_FAILED",
@@ -565,12 +664,15 @@ async function cancelMine(req, res) {
       data: { ends_at: sub.endDate },
     });
     await sub.save();
+    await cancelProviderRecurring(sub, { fetchImpl: fetchImplFor(req) });
+    const fresh = await CustomerSubscription.findById(sub._id);
     return res.json({
       message: "Membership will end at the close of the current period",
-      ends_at: sub.endDate,
-      subscription: serializeSubscription(sub),
+      ends_at: (fresh || sub).endDate,
+      subscription: serializeSubscription(fresh || sub),
     });
   } catch (err) {
+    captureHandledError(err, req);
     return res.status(500).json({
       error: "Failed to cancel membership",
       details: err.message,

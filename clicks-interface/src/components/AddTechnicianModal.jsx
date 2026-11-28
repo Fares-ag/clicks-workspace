@@ -12,6 +12,12 @@ import {
 } from "../utils/phone";
 import { TECHNICIAN_EXPERTISE_OPTIONS } from "../constants/jobTypes";
 
+// The day picked, as "YYYY-MM-DD" from its local date parts. toISOString()
+// turned Qatar's local midnight into the day before (UTC+3), so a picked 15th
+// was saved as the 14th.
+const localDay = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
 const initialErrors = {
   firstName: "",
   lastName: "",
@@ -140,12 +146,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
       formData.append("licenseFront", fields.licenseFront);
       formData.append("licenseBack", fields.licenseBack);
       formData.append("licenseExpiry", fields.licenseExpiry);
-
-      // Debug: Log FormData contents
-      console.log('AddTechnicianModal - FormData contents:');
-      for (let pair of formData.entries()) {
-        console.log(pair[0] + ': ' + pair[1]);
-      }
+      // Never log this form: it holds the new password.
 
       try {
         await createTechnician(formData).unwrap();
@@ -319,6 +320,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("workPermitFront", e)}
                     />
                   </label>
@@ -335,6 +337,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("workPermitBack", e)}
                     />
                   </label>
@@ -359,7 +362,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
                         <DatePicker
                           value={fields.workPermitExpiry}
                           onChange={(date) => {
-                            const dateString = date instanceof Date ? date.toISOString().split('T')[0] : date;
+                            const dateString = date instanceof Date ? localDay(date) : date;
                             handleChange("workPermitExpiry", dateString);
                             setWorkPermitDatePickerOpen(false);
                           }}
@@ -383,6 +386,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("licenseFront", e)}
                     />
                   </label>
@@ -399,6 +403,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("licenseBack", e)}
                     />
                   </label>
@@ -423,7 +428,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
                         <DatePicker
                           value={fields.licenseExpiry}
                           onChange={(date) => {
-                            const dateString = date instanceof Date ? date.toISOString().split('T')[0] : date;
+                            const dateString = date instanceof Date ? localDay(date) : date;
                             handleChange("licenseExpiry", dateString);
                             setLicenseExpiryDatePickerOpen(false);
                           }}

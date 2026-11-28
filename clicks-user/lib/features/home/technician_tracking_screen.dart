@@ -1,3 +1,6 @@
+import 'package:clicks_user/features/home/cancel_feedback.dart';
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
 import '../../core/config/public_config.dart';
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -207,8 +210,12 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(e.toString().replaceFirst('Exception: ', ''));
+      // Says why, with "Call us" one tap away when calling is the next step.
+      showCancelError(e);
       setState(() => _cancelling = false);
+      // The job may have moved on (started, put on hold, already cancelled):
+      // show the screen it is really on.
+      SessionSync.instance.resync(reason: 'cancel:refused', force: true);
     }
   }
 
@@ -226,6 +233,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       Routes.technicianTracking,
       widget.args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     // A resync (reconnect / resume) that finds this same job refreshes it.
     _syncSub = SessionSync.instance.updates.listen((_) {
@@ -380,6 +388,8 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
       arguments: FindingTechnicianArgs(
         jobId: widget.args.jobId,
         jobReference: jobReference,
+        latitude: _custLat,
+        longitude: _custLng,
       ),
     );
   }
@@ -444,7 +454,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.technicianTracking, widget.args.jobId);
+    ActiveSessionScreen.leave(Routes.technicianTracking, widget.args.jobId, this);
     _syncSub?.cancel();
     _staleTicker?.cancel();
     _animController?.dispose();
@@ -704,16 +714,9 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
     return (distanceKm / 40 * 60).ceil().clamp(1, 999);
   }
 
-  String _monthName(int m) {
-    const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return months[m];
-  }
+  String _monthName(int m) => shortMonthName(m);
 
-  String _formatTime(DateTime dt) {
-    final h = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:${dt.minute.toString().padLeft(2, '0')} $ampm';
-  }
+  String _formatTime(DateTime dt) => formatClock(dt);
 
   Widget _buildMap() {
     if (kIsWeb && !isGoogleMapsAvailable) {
@@ -721,7 +724,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
         color: const Color(0xFFE8E8E8),
         child: Center(
           child: Text(
-            'Map unavailable',
+            'tracking.map_unavailable'.tr(),
             style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
           ),
         ),
@@ -852,20 +855,14 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
             String estimateText = '';
             if (state.estimateTimeMinutes != null && state.estimateTimeMinutes! > 0) {
               final mins = state.estimateTimeMinutes!;
-              if (mins >= 60) {
-                final h = mins ~/ 60;
-                final m = mins % 60;
-                estimateText = m > 0 ? '${h}h ${m}min' : '${h}h';
-              } else {
-                estimateText = '$mins min';
-              }
+              estimateText = formatDurationMinutes(mins);
             }
 
             context.offNamed(
               Routes.jobInProgress,
               arguments: JobProgressArgs(
                 userName:
-                    context.read<SettingsCubit>().profile?.firstName ?? 'N/A',
+                    context.read<SettingsCubit>().profile?.firstName ?? '',
                 bannerTitle: 'home.job_in_progress'.tr(),
                 bannerBody:
                     'job_progress.banner_body'.tr(),
@@ -937,7 +934,7 @@ class _TechnicianTrackingScreenState extends State<TechnicianTrackingScreen>
                     ),
                     if (_canCancelJob)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsetsDirectional.only(end: 8),
                         child: TextButton(
                           onPressed: _cancelJob,
                           child: Text(
@@ -1220,7 +1217,7 @@ class _TechnicianCard extends StatelessWidget {
                         size: 18, color: Color(0xFF6B7280)),
                     const SizedBox(width: 6),
                     Text(
-                      phone,
+                      ltrText(phone),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,

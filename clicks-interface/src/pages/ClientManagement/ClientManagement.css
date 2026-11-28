@@ -87,6 +87,41 @@
   background: var(--color-primary);
 }
 
+.client-activation-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Read-only status for roles that cannot block a client */
+.client-status-label {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-family: var(--font-main);
+  font-size: 12px;
+  font-weight: 500;
+  color: #B42318;
+  background: #FEF3F2;
+  border: 1px solid #FECDCA;
+}
+
+.client-status-label.active {
+  color: #067647;
+  background: #ECFDF3;
+  border-color: #ABEFC6;
+}
+
+.client-page-error {
+  margin-bottom: var(--spacing-md, 12px);
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-family: var(--font-main);
+  font-size: 14px;
+  color: #B42318;
+  background: #FEF3F2;
+  border: 1px solid #FECDCA;
+}
+
 .client-activation-toggle-dot {
   position: absolute;
   top: 2px;

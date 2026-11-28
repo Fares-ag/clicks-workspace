@@ -2,6 +2,7 @@ import React from "react";
 import "./SOSNotification.css";
 import "./BusinessJobNotification.css";
 import NotificationQueueNote from "./NotificationQueueNote.jsx";
+import { curShort } from "../utils/market";
 
 function formatJobWhen(dateTime) {
   if (!dateTime) return "—";
@@ -26,7 +27,15 @@ function BusinessJobNotification({
   queueCount = 0,
 }) {
   const vehicle = jobData.vehicle || {};
-  const location = jobData.location || {};
+  const location =
+    jobData.location && typeof jobData.location === "object" ? jobData.location : {};
+  // Only ever text: an address object with an empty address rendered the
+  // object itself and blanked the whole page (dispatcher QA, 28 Nov).
+  const locationText =
+    (typeof location.address === "string" && location.address.trim()) ||
+    (typeof jobData.location === "string" && jobData.location.trim()) ||
+    (typeof jobData.address === "string" && jobData.address.trim()) ||
+    "Unknown";
   const companyName =
     jobData.businessName?.trim() ||
     jobData.companyName?.trim() ||
@@ -156,7 +165,7 @@ function BusinessJobNotification({
                 <div className="sos-info-group">
                   <span className="sos-info-label">Price</span>
                   <span className="sos-info-value">
-                    {jobData.price != null ? `QR ${jobData.price}` : "—"}
+                    {jobData.price != null ? `${curShort()} ${jobData.price}` : "—"}
                   </span>
                 </div>
               </div>
@@ -171,7 +180,7 @@ function BusinessJobNotification({
           <div className="sos-section">
             <h3 className="sos-section-title">Location</h3>
             <span className="sos-info-value biz-portal-location">
-              {location.address || jobData.location || "Unknown"}
+              {locationText}
             </span>
           </div>
         </div>

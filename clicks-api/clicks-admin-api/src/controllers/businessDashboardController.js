@@ -6,6 +6,7 @@ const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { cutAmountExpr, cutAmountFor } = require("../../../clicks-shared/utils/businessCut");
 
 const { ONGOING_JOB_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const COMPLETED = ["completed"];
 const ONGOING = ONGOING_JOB_STATUSES;
@@ -218,7 +219,7 @@ async function getSummary(req, res) {
         totalAllTime: earningsAllTime,
         today: earningsToday,
         yesterday: earningsYesterday,
-        currency: "QAR",
+        currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
       },
       fleet: {
         vehicles: uniqueVehiclesAgg[0]?.total || 0,
@@ -231,6 +232,7 @@ async function getSummary(req, res) {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch dashboard summary",
       error: err.message,
@@ -276,9 +278,10 @@ async function getEarningsData(req, res) {
       timeframe,
       data: formattedData,
       totalEarnings,
-      currency: "QAR",
+      currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings data", error: err.message });
   }
 }
@@ -316,6 +319,7 @@ async function getJobCompletionData(req, res) {
       })),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch job completion data",
       error: err.message,
@@ -363,6 +367,7 @@ async function getTechnicianPerformance(req, res) {
 
     res.json({ data: performanceData.slice(0, 6) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch technician performance data",
       error: err.message,
@@ -408,9 +413,10 @@ async function getEarningsByDate(req, res) {
       date,
       totalEarnings: Math.round(totalEarnings * 100) / 100,
       jobCount: jobs.length,
-      currency: "QAR",
+      currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings by date", error: err.message });
   }
 }

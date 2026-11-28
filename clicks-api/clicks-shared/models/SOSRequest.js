@@ -8,6 +8,12 @@ function broadcastMs() {
 
 const SOSRequestSchema = new mongoose.Schema(
   {
+    /**
+     * The market this row belongs to (see models/Country.js).
+     * The default only keeps old code paths working: every new row sets it.
+     * Rows from before markets existed have no value and are read as "QA".
+     */
+    countryCode: { type: String, default: "QA", index: true },
     customer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -97,6 +103,12 @@ const SOSRequestSchema = new mongoose.Schema(
     escalation_level: { type: Number, default: 0 },
     last_escalated_at: { type: Date, default: null },
     claim_released_at: { type: Date, default: null },
+    // The holder's last "still on it" (POST /sos/:id/claim/renew): the claim
+    // is released this long after it, not after the first claim.
+    claim_renewed_at: { type: Date, default: null },
+    // Start of the time the SOS has spent unclaimed: the escalation ladder
+    // counts only that time (dispatcher QA, 28 Nov 2026).
+    queue_since: { type: Date, default: null },
     claim_release_count: { type: Number, default: 0 },
   },
   { timestamps: true }
@@ -139,6 +151,9 @@ SOSRequestSchema.pre("save", function (next) {
   }
   next();
 });
+
+// Inside a market, every query on this model only sees that market's rows.
+SOSRequestSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model("SOSRequest", SOSRequestSchema);
 module.exports.broadcastMs = broadcastMs;

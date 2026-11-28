@@ -1,8 +1,14 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'dart:async';
+
+import 'package:clicks_user/core/helper/app_context.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
+import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
+import 'package:clicks_user/features/services/service_waiting_screen.dart';
 import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +24,7 @@ import '../../core/theme/colors_manager.dart';
 import '../../core/theme/text_styles.dart';
 import 'confirm_location_sheet.dart';
 import 'garage_job_card.dart';
+import 'home_session_cards.dart';
 import 'upcoming_booking_card.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -49,7 +56,7 @@ class HomeScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const ClicksLogo(height: 24),
+                          const ClicksLogo(height: 18),
                           const Spacer(),
                           HeaderIconButton(
                             icon: Icons.notifications_outlined,
@@ -74,7 +81,7 @@ class HomeScreen extends StatelessWidget {
                             ? ''
                             : '${p.firstName} ${p.lastName}'.trim();
                         return Text(
-                          name.isEmpty ? 'Clicks' : name,
+                          name.isEmpty ? 'Sanad RSA' : name,
                           style: TextStyles.font20Bold.copyWith(
                             color: ColorsManager.blackColor,
                           ),
@@ -172,7 +179,7 @@ class _SosUnavailableCard extends StatelessWidget {
                 onPressed: PublicConfig.callSupport,
                 icon: const Icon(Icons.phone),
                 label: Text(
-                  '${'realtime.call_us'.tr()}  ${PublicConfig.supportPhone}',
+                  '${'realtime.call_us'.tr()}  ${ltrText(PublicConfig.supportPhone)}',
                 ),
               ),
             ),
@@ -306,34 +313,113 @@ class _SosPulseRingPainter extends CustomPainter {
   }
 }
 
+/// An SOS was refused or failed. The message alone left a stranded driver
+/// with nothing to do next, so it comes with the step that helps: open the
+/// service request that is in the way, or call us.
+void showSosError(SosError state) {
+  if (state.code == 'SERVICE_REQUEST_ALREADY_ACTIVE') {
+    AppSnackBars.errorSnackBar(
+      state.message,
+      duration: const Duration(seconds: 8),
+      actionLabel: 'home.view_request'.tr(),
+      onAction: _openPendingServiceRequest,
+    );
+    return;
+  }
+  AppSnackBars.errorSnackBar(
+    state.message,
+    duration: const Duration(seconds: 6),
+    actionLabel: 'home.call_us_short'.tr(),
+    onAction: PublicConfig.callSupport,
+  );
+}
+
+/// Close the SOS sheet and open the pending service request, where it can
+/// be cancelled.
+Future<void> _openPendingServiceRequest() async {
+  try {
+    final session = await SessionService.getCustomerSession();
+    final context = AppContext.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final request = HomeSessionInfo.activeServiceRequest(session);
+    if (request == null) return;
+    // The vehicle sheet (and nothing else) sits above Home at this point.
+    Navigator.of(context).popUntil((route) => route is! ModalBottomSheetRoute);
+    final nav = AppContext.navigatorKey.currentContext;
+    if (nav == null || !nav.mounted) return;
+    nav.toNamed(
+      Routes.serviceWaiting,
+      arguments: ServiceWaitingArgs.fromBooking(request),
+    );
+  } catch (_) {}
+}
+
+/// The car already on a live job cannot be sent again; null when there is
+/// none or the session could not be read.
+Future<String?> _loadBlockedVehicleId() async {
+  try {
+    final session = await SessionService.getCustomerSession();
+    final fromSession = session['sos_blocked_vehicle_id']?.toString();
+    if (fromSession != null && fromSession.isNotEmpty) return fromSession;
+    if (session['live_job'] is Map) {
+      final cv = (session['live_job'] as Map)['customer_vehicle_id'];
+      if (cv is Map) return cv['_id']?.toString();
+      if (cv != null) return cv.toString();
+    }
+  } catch (_) {}
+  return null;
+}
+
+bool _vehicleSheetOpen = false;
+
 Future<void> openConfirmVehicleBottomSheet(
   BuildContext context,
   String? serviceType, {
   bool isEmergency = true,
   String? serviceLabel,
 }) async {
-  context.read<MyCarsCubit>().selectCar(null);
-  context.read<MyCarsCubit>().getCars();
+  // One sheet at a time, however many times the button is tapped.
+  if (_vehicleSheetOpen) return;
+
+  final carsCubit = context.read<MyCarsCubit>();
+  carsCubit.selectCar(null);
+  carsCubit.getCars();
   context.read<SosCubit>().reset();
 
-  String? blockedVehicleId;
+  // The sheet opens at once. The session can take many seconds on a weak
+  // signal, so the car that is already on a live job is marked when the
+  // answer arrives instead of holding the sheet back for it.
+  final blockedVehicle = ValueNotifier<String?>(null);
+  var sheetClosed = false;
+  unawaited(_loadBlockedVehicleId().then((id) {
+    if (sheetClosed || id == null) return;
+    blockedVehicle.value = id;
+    if (carsCubit.selectedCar?.sId == id) carsCubit.selectCar(null);
+  }));
+
+  _vehicleSheetOpen = true;
   try {
-    final session = await SessionService.getCustomerSession();
-    final fromSession = session['sos_blocked_vehicle_id']?.toString();
-    if (fromSession != null && fromSession.isNotEmpty) {
-      blockedVehicleId = fromSession;
-    } else if (session['live_job'] is Map) {
-      final cv = (session['live_job'] as Map)['customer_vehicle_id'];
-      if (cv is Map) {
-        blockedVehicleId = cv['_id']?.toString();
-      } else if (cv != null) {
-        blockedVehicleId = cv.toString();
-      }
-    }
-  } catch (_) {}
+    await _showConfirmVehicleSheet(
+      context,
+      serviceType,
+      isEmergency: isEmergency,
+      serviceLabel: serviceLabel,
+      blockedVehicle: blockedVehicle,
+    );
+  } finally {
+    sheetClosed = true;
+    _vehicleSheetOpen = false;
+    blockedVehicle.dispose();
+  }
+}
 
-  if (!context.mounted) return;
-
+Future<void> _showConfirmVehicleSheet(
+  BuildContext context,
+  String? serviceType, {
+  required bool isEmergency,
+  required String? serviceLabel,
+  required ValueNotifier<String?> blockedVehicle,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -396,7 +482,7 @@ Future<void> openConfirmVehicleBottomSheet(
                 if (serviceType != null) ...[
                   SizedBox(height: 10.h),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Container(
                       padding: EdgeInsets.symmetric(
                         horizontal: 12.w,
@@ -444,7 +530,18 @@ Future<void> openConfirmVehicleBottomSheet(
                   ],
                 ),
                 SizedBox(height: 10.h),
-                BlocBuilder<MyCarsCubit, MyCarsState>(
+                BlocConsumer<MyCarsCubit, MyCarsState>(
+                  listener: (context, state) {
+                    // With one car there is nothing to choose: select it, so
+                    // "Confirm" works straight away.
+                    if (state is! SuccessGetMyCarsState) return;
+                    final cubit = context.read<MyCarsCubit>();
+                    if (cubit.selectedCar != null || cubit.cars.length != 1) {
+                      return;
+                    }
+                    final only = cubit.cars.first;
+                    if (only.sId != blockedVehicle.value) cubit.selectCar(only);
+                  },
                   builder: (context, state) {
                     if (state is LoadingGetMyCarsState) {
                       return Padding(
@@ -464,31 +561,35 @@ Future<void> openConfirmVehicleBottomSheet(
                       );
                     }
 
-                    return Column(
-                      children: cars.map((v) {
-                        final selected =
-                            context.read<MyCarsCubit>().selectedCar == v;
-                        final blocked = blockedVehicleId != null &&
-                            v.sId == blockedVehicleId;
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 10.h),
-                          child: _VehicleSelectTile(
-                            vehicle: v,
-                            selected: selected && !blocked,
-                            disabled: blocked,
-                            onTap: blocked
-                                ? null
-                                : () =>
-                                    context.read<MyCarsCubit>().selectCar(v),
-                          ),
-                        );
-                      }).toList(),
+                    return ValueListenableBuilder<String?>(
+                      valueListenable: blockedVehicle,
+                      builder: (context, blockedVehicleId, _) => Column(
+                        children: cars.map((v) {
+                          final selected =
+                              context.read<MyCarsCubit>().selectedCar == v;
+                          final blocked = blockedVehicleId != null &&
+                              v.sId == blockedVehicleId;
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: 10.h),
+                            child: _VehicleSelectTile(
+                              vehicle: v,
+                              selected: selected && !blocked,
+                              disabled: blocked,
+                              onTap: blocked
+                                  ? null
+                                  : () => context
+                                      .read<MyCarsCubit>()
+                                      .selectCar(v),
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     );
                   },
                 ),
                 SizedBox(height: 4.h),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     'home.location_note'.tr(),
                     style: TextStyles.font12RegularGrey,
@@ -528,7 +629,7 @@ Future<void> openConfirmVehicleBottomSheet(
                         },
                       );
                     } else if (state is SosError) {
-                      AppSnackBars.errorSnackBar(state.message);
+                      showSosError(state);
                     }
                   },
                   builder: (_, state) {
@@ -572,7 +673,14 @@ Future<void> openConfirmVehicleBottomSheet(
                             onPressed: () {
                               final selectedCar =
                                   context.read<MyCarsCubit>().selectedCar;
-                              if (selectedCar == null) return;
+                              if (selectedCar == null ||
+                                  selectedCar.sId == blockedVehicle.value) {
+                                // Say why nothing happened.
+                                AppSnackBars.errorSnackBar(
+                                  'home.pick_vehicle'.tr(),
+                                );
+                                return;
+                              }
                               context.read<SosCubit>().createSOS(
                                     customerVehicleId: selectedCar.sId,
                                     serviceType: serviceType,
@@ -674,11 +782,11 @@ class _VehicleSelectTile extends StatelessWidget {
                   ),
                   SizedBox(height: 2.h),
                   Text(
-                    'Year - ${vehicle.year}',
+                    'home.year_label'.tr(namedArgs: {'year': '${vehicle.year ?? '—'}'}),
                     style: TextStyles.font12RegularGrey,
                   ),
                   Text(
-                    'Plate Number - ${vehicle.plateNumber}',
+                    'home.plate_label'.tr(namedArgs: {'plate': vehicle.plateNumber ?? '—'}),
                     style: TextStyles.font12RegularGrey,
                   ),
                   if (disabled) ...[
@@ -721,11 +829,23 @@ class _GarageSessionBanner extends StatefulWidget {
 
 class _GarageSessionBannerState extends State<_GarageSessionBanner> {
   Map<String, dynamic> _session = const {};
+  StreamSubscription<Map<String, dynamic>>? _sessionSub;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Every resync (app resumed, socket back) carries a fresh session: keep
+    // the cards in step with it instead of showing what was true at launch.
+    _sessionSub = SessionSync.instance.updates.listen((session) {
+      if (mounted) setState(() => _session = session);
+    });
+  }
+
+  @override
+  void dispose() {
+    _sessionSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -748,6 +868,12 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
         mainAxisSize: MainAxisSize.min,
         children: [
           GarageJobCard(session: _session),
+          // A paused job, an unpaid one and a service request still with
+          // dispatch are shown here and opened from here, over Home. None of
+          // them takes Home (and the SOS button) away from the customer.
+          HeldJobCard(session: _session, onReturn: _load),
+          UnpaidJobCard(session: _session, onReturn: _load),
+          ActiveServiceRequestCard(session: _session, onReturn: _load),
           // A booking outside its active window lives here instead of
           // trapping the customer on the waiting screen (scenario 55).
           UpcomingBookingCard(session: _session),

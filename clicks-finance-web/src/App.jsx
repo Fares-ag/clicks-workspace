@@ -1,22 +1,56 @@
-import React from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useSelector } from "react-redux";
 import ProtectedRoute from "./components/ProtectedRoute";
 import FinanceLayout from "./components/FinanceLayout";
-import Login from "./pages/Login/Login";
-import Dashboard from "./pages/Dashboard/Dashboard";
-import Jobs from "./pages/Jobs/Jobs";
-import JobDetail from "./pages/JobDetail/JobDetail";
-import Vendors from "./pages/Vendors/Vendors";
-import Purchases from "./pages/Purchases/Purchases";
-import Settlements from "./pages/Settlements/Settlements";
-import SettlementDetail from "./pages/Settlements/SettlementDetail";
-import Refunds from "./pages/Refunds/Refunds";
+
+// Each screen is loaded when it is first opened, so signing in does not wait
+// for the code of every page (the dashboard's charts alone are a large part).
+const pages = {
+  login: () => import("./pages/Login/Login"),
+  dashboard: () => import("./pages/Dashboard/Dashboard"),
+  jobs: () => import("./pages/Jobs/Jobs"),
+  job: () => import("./pages/JobDetail/JobDetail"),
+  vendors: () => import("./pages/Vendors/Vendors"),
+  purchases: () => import("./pages/Purchases/Purchases"),
+  settlements: () => import("./pages/Settlements/Settlements"),
+  settlement: () => import("./pages/Settlements/SettlementDetail"),
+  refunds: () => import("./pages/Refunds/Refunds"),
+  cashBox: () => import("./pages/Money/CashBox"),
+  reports: () => import("./pages/Money/Reports"),
+};
+const Login = lazy(pages.login);
+const Dashboard = lazy(pages.dashboard);
+const Jobs = lazy(pages.jobs);
+const JobDetail = lazy(pages.job);
+const Vendors = lazy(pages.vendors);
+const Purchases = lazy(pages.purchases);
+const Settlements = lazy(pages.settlements);
+const SettlementDetail = lazy(pages.settlement);
+const Refunds = lazy(pages.refunds);
+const CashBox = lazy(pages.cashBox);
+const Reports = lazy(pages.reports);
+
+// The screens used all day: fetched quietly once the first page is up, so
+// opening them later is instant.
+const WARM_UP = [pages.jobs, pages.job, pages.settlements, pages.settlement];
 
 function App() {
   const token = useSelector((state) => state.auth.token);
 
+  useEffect(() => {
+    if (!token) return undefined;
+    const warm = () => WARM_UP.forEach((load) => load().catch(() => {}));
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(timer);
+  }, [token]);
+
   return (
+    <Suspense fallback={null}>
     <Routes>
       <Route
         path="/login"
@@ -38,9 +72,12 @@ function App() {
         <Route path="/settlements" element={<Settlements />} />
         <Route path="/settlements/:id" element={<SettlementDetail />} />
         <Route path="/refunds" element={<Refunds />} />
+        <Route path="/cash-box" element={<CashBox />} />
+        <Route path="/reports" element={<Reports />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
+    </Suspense>
   );
 }
 

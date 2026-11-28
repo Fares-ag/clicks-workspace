@@ -1,4 +1,5 @@
 const VehicleMake = require("../models/VehicleMake");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/vehicle-makes
 async function getVehicleMakes(req, res) {
@@ -6,6 +7,7 @@ async function getVehicleMakes(req, res) {
     const makes = await VehicleMake.find().sort({ makeName: 1 });
     res.json({ makes });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle makes", error: err.message });
   }
 }
@@ -22,6 +24,7 @@ async function createVehicleMake(req, res) {
     const make = await VehicleMake.create({ makeName, isActive });
     res.status(201).json({ make });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create vehicle make", error: err.message });
   }
 }
@@ -33,6 +36,7 @@ async function getVehicleMakeById(req, res) {
     if (!make) return res.status(404).json({ message: "Make not found" });
     res.json({ make });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch vehicle make", error: err.message });
   }
 }
@@ -48,6 +52,7 @@ async function updateVehicleMake(req, res) {
     if (!make) return res.status(404).json({ message: "Make not found" });
     res.json({ make });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to update vehicle make", error: err.message });
   }
 }
@@ -59,6 +64,7 @@ async function deleteVehicleMake(req, res) {
     if (!make) return res.status(404).json({ message: "Make not found" });
     res.json({ message: "Vehicle make deleted" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to delete vehicle make", error: err.message });
   }
 }

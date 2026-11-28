@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useCreateJobMutation } from "../../store/jobApi";
+import { useCreateJobMutation, useGetInspectionFeeSettingQuery } from "../../store/jobApi";
+import LocationPreview from "../../components/LocationPreview.jsx";
+import { marketTimeZone } from "../../utils/marketTime";
+import { useSosClaimKeepAlive } from "../../hooks/useSosClaimKeepAlive";
+import { dispatchFeeNote } from "../../utils/inspectionFee.js";
+import "../../components/InspectionFee.css";
 import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import { useGetSourcesQuery } from "../../store/sourceApi";
 import { useGetVehicleMakesQuery, useGetVehicleModelsByMakeQuery } from "../../store/vehicleConfigApi";
@@ -21,11 +26,33 @@ import {
   matchesJobTypeExpertise,
 } from "../../constants/jobTypes";
 
+function vehicleFieldsFromPayload(vehicle) {
+  if (!vehicle) {
+    return {
+      vehicleMake: "",
+      vehicleModel: "",
+      vehicleYear: "",
+      licensePlate: "",
+    };
+  }
+  return {
+    vehicleMake: vehicle.make && vehicle.make !== "Unknown" ? vehicle.make : "",
+    vehicleModel: vehicle.model && vehicle.model !== "Unknown" ? vehicle.model : "",
+    vehicleYear: vehicle.year && vehicle.year !== "Unknown" ? String(vehicle.year) : "",
+    licensePlate: vehicle.plate && vehicle.plate !== "Unknown" ? vehicle.plate : "",
+  };
+}
+
 function AddNewJob() {
   const navigate = useNavigate();
   const location = useLocation();
   const sosData = location.state?.sosData;
   const serviceRequestData = location.state?.serviceRequestData;
+  // Keeps this dispatcher's claim on the SOS while the form is open (it used
+  // to lapse after 5 minutes and pass to someone else — dispatcher QA, 28 Nov)
+  // and shows a notice if the claim is lost or the SOS closed.
+  const sosClaim = useSosClaimKeepAlive(sosData?.sos_id);
+  const sosClaimLost = Boolean(sosData?.sos_id) && ["lost", "closed"].includes(sosClaim?.state);
 
   const [formData, setFormData] = useState({
     customer_id: "",
@@ -49,7 +76,20 @@ function AddNewJob() {
     subSource: "",
     sos_id: "",
     service_request_id: "",
+    // Words the technician reads beside the pin (gate, floor, landmark).
+    customer_note: "",
+    location_label: "",
   });
+  // The SOS pin the form was filled with: if dispatch changes the place
+  // (the customer moved), the job must follow the typed place, not the old
+  // pin (dispatcher QA, 28 Nov: the typed place was ignored).
+  const [sosPrefillLocation, setSosPrefillLocation] = useState("");
+
+  // SOS jobs wait for the customer's inspection fee unless dispatch says not to.
+  const { data: feeSetting } = useGetInspectionFeeSettingQuery(undefined, { skip: !sosData });
+  const feeNote = sosData ? dispatchFeeNote(feeSetting) : null;
+  const [skipFee, setSkipFee] = useState(false);
+  const [skipFeeReason, setSkipFeeReason] = useState("");
 
   const [dateTimePickerOpen, setDateTimePickerOpen] = useState(false);
   const dateTimeInputRef = useRef(null);
@@ -121,10 +161,15 @@ function AddNewJob() {
       ? "SOS — vehicle not provided by customer"
       : "";
 
+    const sosVehicle = sosData.skip_vehicle ? null : sosData.vehicle;
+
     setFormData((prev) => {
       const sosChanged = prev.sos_id !== sosData.sos_id;
+      if (sosChanged) setSosPrefillLocation(String(sosData.location?.coordinates || ""));
       return {
         ...prev,
+        // An SOS is now: start with the current time, not an empty picker.
+        dateTime: sosChanged || !prev.dateTime ? new Date().toISOString() : prev.dateTime,
         customer_id: sosData.customer_id,
         customer_vehicle_id: sosData.customer_vehicle_id || "",
         clientName: sosData.customer?.name || "",
@@ -132,10 +177,17 @@ function AddNewJob() {
           sosData.customer?.phone || "",
           prev.countryCode || DEFAULT_COUNTRY_CODE
         ),
+        ...(sosVehicle && (sosChanged || !prev.vehicleMake)
+          ? vehicleFieldsFromPayload(sosVehicle)
+          : {}),
         issue: sosChanged ? skipIssue : (prev.issue.trim() ? prev.issue : skipIssue),
         location: sosChanged
           ? sosData.location?.coordinates || ""
           : prev.location || sosData.location?.coordinates || "",
+        jobType:
+          sosChanged && sosData.service_type
+            ? sosData.service_type
+            : prev.jobType,
         source: prev.source || sosSource?._id || "",
         sos_id: sosData.sos_id,
       };
@@ -171,13 +223,7 @@ function AddNewJob() {
           serviceRequestData.customer?.phone || "",
           prev.countryCode || DEFAULT_COUNTRY_CODE
         ),
-        vehicleMake: vehicle.make && vehicle.make !== "Unknown" ? vehicle.make : "",
-        vehicleModel:
-          vehicle.model && vehicle.model !== "Unknown" ? vehicle.model : "",
-        vehicleYear:
-          vehicle.year && vehicle.year !== "Unknown" ? String(vehicle.year) : "",
-        licensePlate:
-          vehicle.plate && vehicle.plate !== "Unknown" ? vehicle.plate : "",
+        ...vehicleFieldsFromPayload(vehicle),
         issue: srChanged ? catalogIssue : (prev.issue.trim() ? prev.issue : catalogIssue),
         location: srChanged
           ? serviceRequestData.location?.coordinates || ""
@@ -188,19 +234,45 @@ function AddNewJob() {
             : prev.dateTime,
         source: prev.source || appSource?._id || "",
         service_request_id: srId,
+        // The customer's own address and note for the technician (they
+        // never reached the job before — dispatcher QA, 28 Nov).
+        location_label:
+          srChanged || !prev.location_label
+            ? String(serviceRequestData.location_label || serviceRequestData.address || "").slice(0, 500)
+            : prev.location_label,
+        customer_note:
+          srChanged || !prev.customer_note
+            ? String(serviceRequestData.customer_note || serviceRequestData.note || "").slice(0, 500)
+            : prev.customer_note,
       };
     });
   }, [serviceRequestData, sourcesData]);
 
+  // A technician picked before a Refresh who is no longer available must not
+  // be sent with the job while the field shows "Select Technician".
+  useEffect(() => {
+    if (!formData.assignedTechnician) return;
+    if (!availableTechnicians.some((t) => t._id === formData.assignedTechnician)) {
+      setFormData((prev) => ({ ...prev, assignedTechnician: "" }));
+    }
+  }, [availableTechnicians, formData.assignedTechnician]);
+
   const handlePhoneChange = (localDigits) => {
     setFormData((prev) => ({ ...prev, clientMobileNumber: localDigits }));
+  };
+
+  // Checked against the prefix as it is now: a pasted "+20…" switches the
+  // prefix in the same change, and checking inside the handler read the old
+  // one and flashed a wrong-length error.
+  useEffect(() => {
     const cc = formData.countryCode || DEFAULT_COUNTRY_CODE;
-    if (localDigits.length > 0 && !isValidLocalPhone(localDigits, cc)) {
+    const digits = formData.clientMobileNumber || "";
+    if (digits.length > 0 && !isValidLocalPhone(digits, cc)) {
       setPhoneError(`Enter the ${localLengthHint(cc)} local number (without ${cc})`);
     } else {
       setPhoneError("");
     }
-  };
+  }, [formData.clientMobileNumber, formData.countryCode]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -221,6 +293,10 @@ function AddNewJob() {
     
     if (!isValidLocalPhone(formData.clientMobileNumber, formData.countryCode)) {
       alert("Enter a valid local phone number (without the country code)");
+      return;
+    }
+    if (feeNote && skipFee && !skipFeeReason.trim()) {
+      alert("Say why this job is confirmed without the inspection fee.");
       return;
     }
 
@@ -249,15 +325,31 @@ function AddNewJob() {
         subSource: formData.subSource
       };
       
+      if (formData.customer_note.trim()) jobData.customer_note = formData.customer_note.trim();
+      if (formData.location_label.trim()) jobData.location_label = formData.location_label.trim();
       if (formData.sos_id) {
         jobData.sos_request_id = formData.sos_id;
+        // The dispatcher changed the pre-filled pin: the customer moved.
+        if (formData.location.trim() !== sosPrefillLocation.trim()) {
+          jobData.use_typed_location = true;
+        }
+        if (feeNote && skipFee) {
+          jobData.inspection_fee_waive_reason = skipFeeReason.trim();
+        }
       }
       if (formData.service_request_id) {
         jobData.service_request_id = formData.service_request_id;
       }
-      
-      await createJob(jobData).unwrap();
-      navigate("/jobs", { state: { successMessage: "Job created successfully" } });
+
+      const created = await createJob(jobData).unwrap();
+      const held = created?.job?.inspection_fee?.status === "due";
+      navigate("/jobs", {
+        state: {
+          successMessage: held
+            ? "Job created. It waits for the customer's inspection fee; the technician is called when it is paid."
+            : "Job created successfully",
+        },
+      });
     } catch (error) {
       console.error("Error creating job:", error);
       alert(error?.data?.message || "Failed to create job. Please try again.");
@@ -447,6 +539,16 @@ function AddNewJob() {
                   placeholder="Address, lat/lng, or Google Maps / Waze link"
                   required
                 />
+                <LocationPreview
+                  value={formData.location}
+                  note={
+                    formData.sos_id
+                      ? formData.location.trim() === sosPrefillLocation.trim()
+                        ? "This is the customer's SOS pin. If they moved, paste their new pin or link here."
+                        : "You changed the SOS pin: the technician goes to the place below."
+                      : null
+                  }
+                />
               </div>
 
               <div className="add-new-job-field" style={{ position: 'relative' }}>
@@ -455,9 +557,10 @@ function AddNewJob() {
                   ref={dateTimeInputRef}
                   type="text"
                   name="dateTime"
-                  value={formData.dateTime ? new Date(formData.dateTime).toLocaleString('en-US', {
-                    month: 'short',
+                  value={formData.dateTime ? new Date(formData.dateTime).toLocaleString('en-GB', {
+                    timeZone: marketTimeZone(),
                     day: 'numeric',
+                    month: 'short',
                     year: 'numeric',
                     hour: 'numeric',
                     minute: '2-digit',
@@ -542,9 +645,9 @@ function AddNewJob() {
                 <CustomSelect
                   value={formData.assignedTechnician}
                   onChange={(value) => setFormData(prev => ({ ...prev, assignedTechnician: value }))}
-                  options={availableTechnicians.map(tech => ({
+                  options={availableTechnicians.map((tech) => ({
                     value: tech._id,
-                    label: `${tech.firstName} ${tech.lastName}${tech.expertise?.length ? ` (${tech.expertise.join(', ')})` : ''}`
+                    label: `${tech.firstName} ${tech.lastName}${tech.currentStatus ? ` · ${tech.currentStatus}` : ""}`,
                   }))}
                   placeholder={formData.jobType ? "Select Technician" : "Select Job Type First"}
                   disabled={!formData.jobType}
@@ -584,6 +687,44 @@ function AddNewJob() {
                 />
               </div>
             </div>
+
+            <div className="add-new-job-row">
+              <div className="add-new-job-field full-width">
+                <label>Note for the technician</label>
+                <textarea
+                  name="customer_note"
+                  value={formData.customer_note}
+                  onChange={handleInputChange}
+                  placeholder="Building, floor, gate code, landmark… (the technician sees this with the location)"
+                  rows={2}
+                  maxLength={500}
+                />
+              </div>
+            </div>
+
+            {feeNote && (
+              <div className="fee-dispatch">
+                <div>{feeNote}</div>
+                <label className="fee-dispatch-check">
+                  <input
+                    type="checkbox"
+                    checked={skipFee}
+                    onChange={(e) => setSkipFee(e.target.checked)}
+                  />
+                  Confirm without the payment (the fee goes on the bill)
+                </label>
+                {skipFee && (
+                  <input
+                    type="text"
+                    className="fee-dispatch-reason"
+                    maxLength={500}
+                    placeholder="Reason, e.g. customer has no card"
+                    value={skipFeeReason}
+                    onChange={(e) => setSkipFeeReason(e.target.value)}
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -591,7 +732,12 @@ function AddNewJob() {
           <button type="button" className="add-new-job-cancel" onClick={handleCancel}>
             Cancel
           </button>
-          <button type="submit" className="add-new-job-submit" disabled={isLoading}>
+          <button
+            type="submit"
+            className="add-new-job-submit"
+            disabled={isLoading || sosClaimLost}
+            title={sosClaimLost ? sosClaim?.message || "This SOS is no longer yours to dispatch" : undefined}
+          >
             {isLoading ? "Creating..." : "Add Job"}
           </button>
         </div>

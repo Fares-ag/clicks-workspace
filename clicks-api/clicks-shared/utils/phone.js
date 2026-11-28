@@ -6,12 +6,51 @@ function normalizePhoneE164(raw, defaultCountryCode = "974") {
   const digits = cleaned.replace(/\D/g, "");
   if (/^\d{8}$/.test(digits)) return `+${defaultCountryCode}${digits}`;
   if (cleaned.startsWith("+")) return cleaned;
+  // International prefix typed as 00 ("0044 7700..." -> "+44 7700...").
+  if (/^00\d+$/.test(cleaned)) return `+${cleaned.slice(2)}`;
   if (/^\d+$/.test(cleaned)) return `+${cleaned}`;
   return cleaned;
 }
 
 function digitsOnly(raw) {
   return String(raw || "").replace(/\D/g, "");
+}
+
+/**
+ * Normalize a number typed in a market to E.164, using that market's calling
+ * code and the length of its national numbers (see models/Country.js).
+ *
+ *   Qatar  (+974, 8 digits):   "5551 2345"     -> "+97455512345"
+ *   Egypt  (+20, 10 digits):   "010 1234 5678" -> "+201012345678"
+ *   UAE    (+971, 9 digits):   "050 123 4567"  -> "+971501234567"
+ *
+ * A number that already carries a country code ("+...", "00...") is kept as
+ * typed, whatever the market: a visitor signs up with their own number. A
+ * bare national number gets the market's code only when its length fits that
+ * market, so Qatar's 8-digit shortcut never touches an Egyptian or Emirati
+ * number.
+ *
+ * @param {{ callingCode: string, nationalLength: {min: number, max: number} }} country
+ */
+function normalizePhoneForCountry(raw, country) {
+  const cleaned = String(raw || "").trim().replace(/[\s()-]/g, "");
+  if (!cleaned) return "";
+  if (cleaned.startsWith("+")) return `+${digitsOnly(cleaned)}`;
+  if (/^00\d+$/.test(cleaned)) return `+${cleaned.slice(2)}`;
+  if (!/^\d+$/.test(cleaned)) return cleaned;
+
+  const code = digitsOnly(country?.callingCode);
+  const min = Number(country?.nationalLength?.min) || 0;
+  const max = Number(country?.nationalLength?.max) || 0;
+  const fits = (n) => min > 0 && n.length >= min && n.length <= max;
+  if (code) {
+    if (fits(cleaned)) return `+${code}${cleaned}`;
+    // Written the local way, with the leading 0 that is dropped abroad.
+    if (cleaned.startsWith("0") && fits(cleaned.slice(1))) return `+${code}${cleaned.slice(1)}`;
+    // The calling code typed without a plus.
+    if (cleaned.startsWith(code) && fits(cleaned.slice(code.length))) return `+${cleaned}`;
+  }
+  return `+${cleaned}`;
 }
 
 /**
@@ -80,29 +119,38 @@ async function findCustomerByPhone(Customer, raw, extra = {}, select) {
   return run({ $or: or });
 }
 
-/**
- * OTP sends are restricted to these prefixes (env OTP_ALLOWED_PREFIXES,
- * comma-separated, default "+974"). Blocks SMS pumping to premium
- * international ranges at launch (scenario 11).
- */
+const {
+  parseOtpAllowedPrefixes,
+  isOtpAllowedE164,
+} = require("./otpAllowlist");
+
+/** @see parseOtpAllowedPrefixes */
 function otpAllowedPrefixes() {
-  const raw = process.env.OTP_ALLOWED_PREFIXES;
-  const list = String(raw == null || raw === "" ? "+974" : raw)
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => (s.startsWith("+") ? s : `+${s}`));
-  return list.length ? list : ["+974"];
+  return parseOtpAllowedPrefixes(process.env.OTP_ALLOWED_PREFIXES);
 }
 
 function isOtpAllowedPhone(raw) {
+  return isOtpAllowedE164(normalizePhoneE164(raw), process.env.OTP_ALLOWED_PREFIXES);
+}
+
+/**
+ * Is this number allowed by the customer phone policy (admin setting
+ * "phone_countries", see services/opsSettings.js)?
+ *   { mode: "all" }               any well-formed international number
+ *   { mode: "list", codes: [..] } only numbers starting with one of the codes
+ */
+function phoneAllowedByPolicy(raw, policy) {
   const e164 = normalizePhoneE164(raw);
-  if (!/^\+\d{8,15}$/.test(e164)) return false;
-  return otpAllowedPrefixes().some((p) => p === "+" || e164.startsWith(p));
+  if (!/^\+[1-9]\d{7,14}$/.test(e164)) return false;
+  if (policy?.mode === "all") return true;
+  const codes = Array.isArray(policy?.codes) ? policy.codes : [];
+  return codes.some((code) => e164.startsWith(code));
 }
 
 module.exports = {
+  phoneAllowedByPolicy,
   normalizePhoneE164,
+  normalizePhoneForCountry,
   digitsOnly,
   isDefaultCountryNumber,
   phoneLookupValues,

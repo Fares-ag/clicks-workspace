@@ -17,6 +17,12 @@ export const JOB_TYPES = [
   "Fuel Bump",
   "Body Work",
   "Car Wash",
+  // App bookings with no older match (dispatcher QA, 28 Nov 2026); the
+  // server's list is clicks-shared/constants/jobTypes.js.
+  "Oil Change",
+  "Full Service",
+  "Car Tinting",
+  "Inspection",
 ];
 
 export const JOB_TYPE_LABELS = {
@@ -36,6 +42,10 @@ export const JOB_TYPE_LABELS = {
   "Fuel Bump": "Fuel Bump",
   "Body Work": "Body Work",
   "Car Wash": "Car Wash",
+  "Oil Change": "Oil Change",
+  "Full Service": "Full Service",
+  "Car Tinting": "Car Tinting",
+  Inspection: "Inspection",
 };
 
 export const PREVIOUS_JOB_TYPES = [
@@ -90,6 +100,10 @@ export const JOB_TYPE_EXPERTISE_ALIASES = {
   "Fuel Bump": ["Fuel Bump"],
   "Body Work": ["Body Work"],
   "Car Wash": ["Car Wash"],
+  "Oil Change": ["Oil Change"],
+  "Full Service": ["Full Service"],
+  "Car Tinting": ["Car Tinting"],
+  Inspection: ["Inspection"],
   "Jump start": ["Jump Start", "Jump start"],
   "Flat tire": ["Flat Tire", "Flat tire", "Tires"],
   Lockout: ["Lock Out", "Lockout", "keyless_car_opening"],

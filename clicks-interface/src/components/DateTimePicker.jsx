@@ -1,16 +1,24 @@
 import React, { useState } from "react";
+import { marketWallClockAsLocalDate, zonedWallClockToDate } from "../utils/marketTime";
 import "./DateTimePicker.css";
 
-function DateTimePicker({ 
-  value, 
-  onChange, 
+function DateTimePicker({
+  value,
+  onChange,
   onClose,
   minDate,
   maxDate,
   showTimePicker = false // Enable time picker for AddJobModal
 }) {
-  const now = new Date();
-  const initialDateTime = value ? new Date(value) : now;
+  // With a time picker the calendar shows and returns the market's wall
+  // clock (Qatar time), whatever the PC's own zone is. The calendar works in
+  // local fields, so the value is moved into them here and back on Apply.
+  const now = showTimePicker ? marketWallClockAsLocalDate(new Date()) : new Date();
+  const initialDateTime = value
+    ? showTimePicker
+      ? marketWallClockAsLocalDate(value)
+      : new Date(value)
+    : now;
   
   const [currentMonth, setCurrentMonth] = useState(initialDateTime);
   const [selectedDate, setSelectedDate] = useState(initialDateTime);
@@ -87,7 +95,7 @@ function DateTimePicker({
   };
 
   const handleReset = () => {
-    const resetDateTime = new Date();
+    const resetDateTime = showTimePicker ? marketWallClockAsLocalDate(new Date()) : new Date();
     setSelectedDate(resetDateTime);
     setCurrentMonth(resetDateTime);
     setSelectedHour(resetDateTime.getHours());
@@ -98,9 +106,20 @@ function DateTimePicker({
     if (selectedDate && onChange) {
       const finalDateTime = new Date(selectedDate);
       if (showTimePicker) {
-        finalDateTime.setHours(selectedHour, selectedMinute, 0, 0);
+        // The picked day and time are the market's clock: turn them into
+        // the real instant (17:05 in Qatar is 14:05 UTC on any PC).
+        onChange(
+          zonedWallClockToDate({
+            year: finalDateTime.getFullYear(),
+            month: finalDateTime.getMonth(),
+            day: finalDateTime.getDate(),
+            hour: selectedHour,
+            minute: selectedMinute,
+          })
+        );
+      } else {
+        onChange(finalDateTime);
       }
-      onChange(finalDateTime);
     }
     if (onClose) {
       onClose();

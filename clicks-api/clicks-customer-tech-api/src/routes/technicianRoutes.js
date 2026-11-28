@@ -3,6 +3,8 @@ const router = express.Router();
 const technicianController = require("../controllers/technicianController");
 const { authenticate } = require("../middleware/auth");
 const { requireApprovedTechnician } = require("../middleware/requireApprovedTechnician");
+const { authenticateInternal } = require("../middleware/internalAuth");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   authLimiter,
   otpLimiter,
@@ -41,6 +43,7 @@ router.post(
   upload.single("homeHero"),
   technicianController.uploadHomeHero
 );
+router.get("/home-hero", approvedTechnician, technicianController.getHomeHero);
 router.post(
   "/subscriptions",
   approvedTechnician,
@@ -50,13 +53,15 @@ router.post(
 router.post(
   "/register",
   authLimiter,
-  upload.fields([
-    { name: "profilePicture" },
-    { name: "licenseFront" },
-    { name: "licenseBack" },
-    { name: "permitFront" },
-    { name: "permitBack" }
-  ]),
+  upload.withClearErrors(
+    upload.fields([
+      { name: "profilePicture" },
+      { name: "licenseFront" },
+      { name: "licenseBack" },
+      { name: "permitFront" },
+      { name: "permitBack" }
+    ])
+  ),
   technicianController.registerTechnician
 );
 router.post("/otp/send", otpLimiter, technicianController.sendOTP);
@@ -66,5 +71,31 @@ router.get(
   applicationStatusLimiter,
   technicianController.getApplicationStatus
 );
+
+/**
+ * Admin API -> here when the office deactivates a technician: drop every
+ * live socket they hold, so the app stops receiving job events at once. Their
+ * REST calls are refused already, and so is a new socket (account check).
+ */
+router.post("/internal/disconnect", authenticateInternal, (req, res) => {
+  const technicianId = String(req.body?.technician_id || "");
+  if (!/^[0-9a-fA-F]{24}$/.test(technicianId)) {
+    return res
+      .status(400)
+      .json({ message: "technician_id is required", code: "TECHNICIAN_ID_REQUIRED" });
+  }
+  const io = req.app.get("io");
+  if (!io) {
+    return res.status(503).json({ message: "Socket service not initialized" });
+  }
+  try {
+    io.of("/technician").in(`user:${technicianId}`).disconnectSockets(true);
+    res.json({ message: "Technician sockets disconnected" });
+  } catch (error) {
+    console.error("technician socket disconnect failed:", error.message);
+    captureHandledError(error, req);
+    res.status(500).json({ message: "Failed to disconnect technician" });
+  }
+});
 
 module.exports = router;

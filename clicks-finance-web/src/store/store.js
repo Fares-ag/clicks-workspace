@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { apiSlice } from "./apiSlice";
 import authReducer, { logout } from "./authSlice";
 import "./portalApi";
+import { setCurrentMarket } from "../utils/market";
 
 const AUTH_KEY = "finance-auth";
 
@@ -50,8 +51,12 @@ const store = configureStore({
   },
 });
 
+// The screens read the country (currency, clock) from utils/market.js.
+setCurrentMarket(store.getState().auth?.market);
 store.subscribe(() => {
-  saveAuthState(store.getState().auth);
+  const auth = store.getState().auth;
+  setCurrentMarket(auth?.market);
+  saveAuthState(auth);
 });
 
 export default store;

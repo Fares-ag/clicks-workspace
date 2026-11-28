@@ -2,11 +2,76 @@ const Job = require("../models/Job");
 const SOSRequest = require("../models/SOSRequest");
 const ServiceRequest = require("../models/ServiceRequest");
 const {
-  resolveJobLocationToGeoPointRequired,
+  resolveJobLocationDetailedRequired,
 } = require("../utils/resolveJobLocation");
-const { formatGeoPointAsLocationString } = require("../utils/parseJobLocation");
+const {
+  formatGeoPointAsLocationString,
+  parseJobLocationDetailed,
+} = require("../utils/parseJobLocation");
+
+/** Metres between two GeoJSON points (haversine). */
+function metresBetween(a, b) {
+  const [lng1, lat1] = a.coordinates;
+  const [lng2, lat2] = b.coordinates;
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLng = rad(lng2 - lng1);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+/** Free text for the technician: trimmed, at most `max` characters. */
+function cleanNote(value, max = 500) {
+  if (value == null) return "";
+  return String(value).replace(/\s+\n/g, "\n").trim().slice(0, max);
+}
 const { applyCanonicalJobFields } = require("../utils/dataCleaning");
 const { createJobLinkedToSos } = require("./linkSosToJob");
+const { currentCountryCode, runUnscoped } = require("../utils/countryContext");
+const {
+  DEFAULT_COUNTRY_CODE,
+  getCountry,
+  countryOf,
+  jobCountryFields,
+} = require("./countryRegistry");
+
+/**
+ * The market of a new job. A job made from an SOS, a booking or a lead is in
+ * the market that request is already in (its pin decided that); any other job
+ * is in the market of whoever creates it.
+ */
+async function countryForNewJob({ sos_request_id, service_request_id, lead_id }, country) {
+  const parents = [
+    [sos_request_id, SOSRequest],
+    [service_request_id, ServiceRequest],
+    [lead_id, require("../models/Lead")],
+  ];
+  for (const [id, Model] of parents) {
+    if (!id) continue;
+    let parent = null;
+    let elsewhere = false;
+    try {
+      parent = await Model.findById(id).select("countryCode").lean();
+      // Not in this market: is it another market's? Then this job must not be
+      // made here pointing at it.
+      if (!parent && currentCountryCode()) {
+        elsewhere = Boolean(await runUnscoped(() => Model.exists({ _id: id })));
+      }
+    } catch (_) {
+      // A malformed id is reported by the code that uses the request itself.
+    }
+    if (elsewhere) {
+      const err = new Error("This request belongs to another country");
+      err.status = 403;
+      err.code = "COUNTRY_FORBIDDEN";
+      throw err;
+    }
+    if (parent) return countryOf(parent);
+  }
+  return country || getCountry(DEFAULT_COUNTRY_CODE);
+}
 
 /** SOS pin as a GeoJSON point, or null when the SOS has no usable coordinates. */
 function sosGeoPoint(sos) {
@@ -24,11 +89,14 @@ function sosGeoPoint(sos) {
  * Handles SOS/SR side effects and optional technician notify via callback.
  *
  * @param {object} body
- * @param {{ notifyTechnicianFn?: Function, adminId?: string }} [opts]
+ * @param {{ notifyTechnicianFn?: Function, adminId?: string, country?: object }} [opts]
  *   adminId: the dispatcher creating the job. For SOS jobs they must hold the
  *   SOS claim (see linkSosToJob).
+ *   country: the market of whoever creates the job (req.country). The job is
+ *   stamped with it unless it comes from an SOS, a booking or a lead, which
+ *   already carry theirs.
  */
-async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
+async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = {}) {
   const {
     customer_id,
     customer_vehicle_id,
@@ -78,10 +146,55 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     throw err;
   }
 
-  let finalStatus = job_status;
-  if (!finalStatus) {
-    finalStatus = assignedTechnician ? "assigned" : "pending";
+  // A new job starts waiting or assigned; later steps have their own routes
+  // (a body status of "completed" made a finished job with no completion,
+  // receipt or credit — dispatcher QA, 28 Nov).
+  if (job_status && !["pending", "assigned"].includes(job_status)) {
+    const err = new Error("A new job starts as pending or assigned");
+    err.status = 400;
+    err.code = "JOB_STATUS_INVALID";
+    throw err;
   }
+  let finalStatus = assignedTechnician ? "assigned" : "pending";
+
+  // A booking the customer cancelled (or that is already done) must not send
+  // a technician (dispatcher QA, 28 Nov: a cancelled booking's lead was
+  // converted and Faisal was rung).
+  if (service_request_id) {
+    const sr = await ServiceRequest.findById(service_request_id).select("status").lean();
+    if (sr && ["cancelled", "completed"].includes(sr.status)) {
+      const err = new Error(
+        sr.status === "cancelled"
+          ? "The customer cancelled this booking, so no job can be made from it"
+          : "This booking is already completed"
+      );
+      err.status = 409;
+      err.code = "SERVICE_REQUEST_CLOSED";
+      throw err;
+    }
+  }
+
+  // SOS inspection fee: the job may have to wait for the customer's payment.
+  // Held, it is created "pending" with no technician; the one dispatch chose
+  // is kept on the fee and assigned when it is paid.
+  // The job's market: decided once, here, and copied onto the job below.
+  const jobCountry = await countryForNewJob(
+    { sos_request_id, service_request_id, lead_id },
+    country
+  );
+
+  const inspectionFee = require("./inspectionFee");
+  const feeDecision = await inspectionFee.decideForNewJob({
+    country: jobCountry,
+    sosRequestId: sos_request_id,
+    customerId: customer_id,
+    vehicleId: customer_vehicle_id,
+    technicianId: assignedTechnician,
+    waiveReason: body.inspection_fee_waive_reason,
+    adminId,
+  });
+  const heldForFee = Boolean(feeDecision?.hold);
+  if (heldForFee) finalStatus = "pending";
 
   const jobData = {
     customer_id: customer_id || null,
@@ -98,12 +211,13 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     location: String(location).trim(),
     dateTime,
     jobType,
-    assignedTechnician: assignedTechnician || null,
+    assignedTechnician: heldForFee ? null : assignedTechnician || null,
     source,
     subSource: subSource || "",
     job_status: finalStatus,
     payment_status: "unpaid",
-    assigned_at: assignedTechnician ? new Date() : null,
+    assigned_at: assignedTechnician && !heldForFee ? new Date() : null,
+    ...(feeDecision ? { inspection_fee: feeDecision.fee } : {}),
     sos_request_id: sos_request_id || null,
     service_request_id: service_request_id || null,
     lead_id: lead_id || null,
@@ -113,6 +227,9 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     businessCutPercent:
       businessCutPercent != null ? Number(businessCutPercent) : undefined,
     created_by_business_user: body.created_by_business_user || null,
+    // Market, currency and legal name are copied onto the job here and never
+    // change afterwards: an old job and its receipt keep what they said.
+    ...jobCountryFields(jobCountry),
   };
   if (parsedPrice != null) {
     jobData.price = parsedPrice;
@@ -140,25 +257,47 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     }
   }
 
+  // Where the technician goes, and the words they read beside the pin.
+  //
   // SOS jobs: the customer's GPS pin is the authoritative coordinate
-  // (scenario 34). Whatever dispatch typed is kept as a label, unless they
-  // explicitly ask to use the typed location (the customer moved).
+  // (scenario 34), unless dispatch moved it: the website sends
+  // use_typed_location when the dispatcher changed the pre-filled place, and
+  // typed coordinates or a map link more than 30 m from the pin count as a
+  // move too (the customer said where they are now). Plain words typed on an
+  // SOS stay a label: they describe the pin, they do not replace it.
+  //
+  // Every other job: the typed place is resolved, and the typed words are
+  // kept as the label (they used to be thrown away, leaving the technician
+  // only "25.26, 51.48" — dispatcher QA, 28 Nov). A label sent with the job
+  // (a booking's address, the dispatcher's own directions) wins.
+  const typedPlace = jobData.location;
+  const explicitLabel = cleanNote(body.location_label);
   let sosPoint = null;
   if (sos_request_id && body.use_typed_location !== true) {
     const sos = await SOSRequest.findById(sos_request_id).select("location").lean();
     sosPoint = sosGeoPoint(sos);
+    if (sosPoint) {
+      const typed = parseJobLocationDetailed(typedPlace);
+      if (typed) {
+        const typedPoint = { type: "Point", coordinates: [typed.lng, typed.lat] };
+        if (metresBetween(sosPoint, typedPoint) > 30) sosPoint = null;
+      }
+    }
   }
   if (sosPoint) {
-    jobData.location_label = jobData.location.slice(0, 500);
     jobData.locationCoordinates = sosPoint;
+    const typed = parseJobLocationDetailed(typedPlace);
+    jobData.location_label = explicitLabel || (typed ? "" : typedPlace.slice(0, 500));
   } else {
-    jobData.locationCoordinates = await resolveJobLocationToGeoPointRequired(
-      jobData.location
-    );
+    const resolved = await resolveJobLocationDetailedRequired(typedPlace);
+    jobData.locationCoordinates = resolved.geo;
+    jobData.location_label = explicitLabel || resolved.label || "";
   }
   jobData.location =
     formatGeoPointAsLocationString(jobData.locationCoordinates) ||
     jobData.location;
+  const customerNote = cleanNote(body.customer_note);
+  if (customerNote) jobData.customer_note = customerNote;
 
   // SOS jobs link atomically: the SOS is claimed for this job before the job
   // exists, so a double submit or a racing cancel cannot create a second job
@@ -167,6 +306,14 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     ? (await createJobLinkedToSos({ sosId: sos_request_id, adminId, jobData })).job
     : await Job.create(jobData);
   await require("./membershipEntitlement").reserveMembershipQuota(job); // WS-E: hold the included visit atomically (never throws)
+  if (heldForFee) {
+    await inspectionFee.announceDue(job);
+  } else if (feeDecision?.onSite && job.assignedTechnician) {
+    // Confirmed without the card payment: the fee goes on the bill.
+    await inspectionFee.addOnSiteLine(job, job.assignedTechnician).catch((err) => {
+      console.error("[createJobRecord] inspection fee line failed:", err.message);
+    });
+  }
 
   const populatedJob = await Job.findById(job._id)
     .populate("assignedTechnician", "firstName lastName phone profilePicture currentLocation")
@@ -184,7 +331,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId } = {}) {
     }
   }
 
-  if (assignedTechnician && typeof notifyTechnicianFn === "function") {
+  if (assignedTechnician && !heldForFee && typeof notifyTechnicianFn === "function") {
     try {
       await notifyTechnicianFn(job._id.toString());
     } catch (e) {

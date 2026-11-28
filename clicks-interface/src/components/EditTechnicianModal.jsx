@@ -13,6 +13,13 @@ import {
   toLocalDigits,
 } from "../utils/phone";
 import { TECHNICIAN_EXPERTISE_OPTIONS } from "../constants/jobTypes";
+import { useAdminRole } from "../utils/adminRoles";
+
+// The day picked, as "YYYY-MM-DD" from its local date parts. toISOString()
+// turned Qatar's local midnight into the day before (UTC+3), so a picked 15th
+// was saved as the 14th.
+const localDay = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export default function EditTechnicianModal({
   open,
@@ -20,6 +27,9 @@ export default function EditTechnicianModal({
   technician,
   onSuccess
 }) {
+  // Email, password, photo and documents are changed by admins only; the
+  // server refuses them from other roles.
+  const { isFullAdmin } = useAdminRole();
   const [fields, setFields] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -138,30 +148,26 @@ export default function EditTechnicianModal({
       const formData = new FormData();
       formData.append("firstName", fields.firstName);
       formData.append("lastName", fields.lastName);
-      formData.append("email", fields.email);
       formData.append(
         "phone",
         toE164(fields.phone, fields.countryCode || DEFAULT_COUNTRY_CODE)
       );
-      
+
       // Always send expertise, even if empty
       if (fields.expertise && fields.expertise.length > 0) {
         fields.expertise.forEach(exp => formData.append("expertise", exp));
       }
-      
-      if (fields.password) formData.append("password", fields.password);
-      if (fields.profileImage) formData.append("profileImage", fields.profileImage);
-      if (fields.workPermitFront) formData.append("workPermitFront", fields.workPermitFront);
-      if (fields.workPermitBack) formData.append("workPermitBack", fields.workPermitBack);
-      if (fields.workPermitExpiry) formData.append("workPermitExpiration", fields.workPermitExpiry);
-      if (fields.licenseFront) formData.append("drivingLicenseFront", fields.licenseFront);
-      if (fields.licenseBack) formData.append("drivingLicenseBack", fields.licenseBack);
-      if (fields.licenseExpiry) formData.append("drivingLicenseExpiration", fields.licenseExpiry);
 
-      // Debug: Log FormData contents
-      console.log('EditTechnicianModal - FormData contents:');
-      for (let pair of formData.entries()) {
-        console.log(pair[0] + ': ' + pair[1]);
+      if (isFullAdmin) {
+        formData.append("email", fields.email);
+        if (fields.password) formData.append("password", fields.password);
+        if (fields.profileImage) formData.append("profileImage", fields.profileImage);
+        if (fields.workPermitFront) formData.append("workPermitFront", fields.workPermitFront);
+        if (fields.workPermitBack) formData.append("workPermitBack", fields.workPermitBack);
+        if (fields.workPermitExpiry) formData.append("workPermitExpiration", fields.workPermitExpiry);
+        if (fields.licenseFront) formData.append("drivingLicenseFront", fields.licenseFront);
+        if (fields.licenseBack) formData.append("drivingLicenseBack", fields.licenseBack);
+        if (fields.licenseExpiry) formData.append("drivingLicenseExpiration", fields.licenseExpiry);
       }
 
       try {
@@ -224,6 +230,8 @@ export default function EditTechnicianModal({
                     className={errors.email && touched.email ? "input-error" : ""}
                     value={fields.email || ""}
                     onChange={e => handleChange("email", e.target.value)}
+                    disabled={!isFullAdmin}
+                    title={isFullAdmin ? undefined : "Only an Admin can change the email"}
                   />
                   {errors.email && touched.email && (
                     <div className="add-tech-modal-error-text">{errors.email}</div>
@@ -260,6 +268,8 @@ export default function EditTechnicianModal({
                   )}
                 </div>
               </div>
+              {isFullAdmin && (
+              <>
               <div className="add-tech-modal-row">
                 <div className="add-tech-modal-field" style={{ width: 612 }}>
                   <label>Profile Image</label>
@@ -323,8 +333,11 @@ export default function EditTechnicianModal({
                   )}
                 </div>
               </div>
+              </>
+              )}
             </div>
           </div>
+          {isFullAdmin && (
           <div className="add-tech-modal-section">
             <div className="add-tech-modal-section-title">Required Documents</div>
             <div className="add-tech-modal-fields">
@@ -340,6 +353,7 @@ export default function EditTechnicianModal({
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("workPermitFront", e)}
                     />
                   </label>
@@ -358,6 +372,7 @@ export default function EditTechnicianModal({
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("workPermitBack", e)}
                     />
                   </label>
@@ -382,7 +397,7 @@ export default function EditTechnicianModal({
                         <DatePicker
                           value={fields.workPermitExpiry}
                           onChange={(date) => {
-                            const dateString = date instanceof Date ? date.toISOString().split('T')[0] : date;
+                            const dateString = date instanceof Date ? localDay(date) : date;
                             handleChange("workPermitExpiry", dateString);
                             setWorkPermitDatePickerOpen(false);
                           }}
@@ -408,6 +423,7 @@ export default function EditTechnicianModal({
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("licenseFront", e)}
                     />
                   </label>
@@ -426,6 +442,7 @@ export default function EditTechnicianModal({
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
                       type="file"
+                      accept="image/*"
                       onChange={e => handleFileChange("licenseBack", e)}
                     />
                   </label>
@@ -450,7 +467,7 @@ export default function EditTechnicianModal({
                         <DatePicker
                           value={fields.licenseExpiry}
                           onChange={(date) => {
-                            const dateString = date instanceof Date ? date.toISOString().split('T')[0] : date;
+                            const dateString = date instanceof Date ? localDay(date) : date;
                             handleChange("licenseExpiry", dateString);
                             setLicenseExpiryDatePickerOpen(false);
                           }}
@@ -466,6 +483,7 @@ export default function EditTechnicianModal({
               </div>
             </div>
           </div>
+          )}
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 24 }}>
             <button className="add-tech-modal-submit" type="submit">
               Update

@@ -1,5 +1,10 @@
+import 'package:clicks_user/core/helper/app_language.dart';
+import 'package:clicks_user/core/helper/date_labels.dart';
+import 'package:clicks_user/core/helper/service_labels.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'dart:async';
 
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/components/clicks_card.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -139,6 +144,22 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
     return false;
   }
 
+  /// True when [job] is the job this request turned into. The customer may
+  /// have another live job (a second car) or an old unpaid one; those must
+  /// not pull this screen away from the booking it is showing.
+  bool _jobIsThisRequest(Map job, Map<String, dynamic> session) {
+    final id = widget.args.requestId;
+    if (id.isEmpty) return true;
+    final ref = job['service_request_id'];
+    final refId = ref is Map
+        ? (ref['_id'] ?? ref['id'])?.toString()
+        : ref?.toString();
+    if (refId != null && refId.isNotEmpty) return refId == id;
+    // A job that names no request: it is ours only if our request is no
+    // longer open (it became this job).
+    return !_requestStillOpen(session);
+  }
+
   Future<void> _checkSession() async {
     if (_navigating) return;
     try {
@@ -147,7 +168,7 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
       final job = session['live_job'] is Map
           ? session['live_job']
           : session['active_job'];
-      if (job is Map) {
+      if (job is Map && _jobIsThisRequest(job, session)) {
         if (job['job_status']?.toString() == 'pending' ||
             job['job_status']?.toString() == 'on_hold') {
           // Job exists but no technician yet: "Finding a technician".
@@ -346,7 +367,14 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
       context.offAllNamed(Routes.home);
     } catch (e) {
       if (!mounted) return;
-      AppSnackBars.errorSnackBar(e.toString().replaceFirst('Exception: ', ''));
+      // A booking dispatch has already accepted cannot be cancelled here;
+      // the message says to call, so put the call one tap away.
+      AppSnackBars.errorSnackBar(
+        bookingThrownMessage(e),
+        duration: const Duration(seconds: 6),
+        actionLabel: 'home.call_us_short'.tr(),
+        onAction: PublicConfig.callSupport,
+      );
       setState(() => _busy = false);
     }
   }
@@ -365,12 +393,8 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
   String _whenLabel(BuildContext context) {
     final when = widget.args.scheduledFor;
     if (when == null) return 'services.as_soon_as_possible'.tr();
-    final locale = context.locale.toString();
-    try {
-      return DateFormat('EEE, MMM d · h:mm a', locale).format(when.toLocal());
-    } catch (_) {
-      return DateFormat('EEE, MMM d · h:mm a').format(when.toLocal());
-    }
+    // Arabic puts the day before the month and takes no comma.
+    return formatWeekdayDateTime(when.toLocal());
   }
 
   String? get _vehicleLine {
@@ -385,7 +409,10 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
   @override
   Widget build(BuildContext context) {
     final isScheduled = widget.args.timing == 'scheduled';
-    final label = widget.args.serviceLabel ?? widget.args.serviceType;
+    final label = serviceTypeLabel(
+      widget.args.serviceType,
+      fallbackLabel: widget.args.serviceLabel,
+    );
     final canPop = Navigator.of(context).canPop();
 
     return Scaffold(
@@ -477,7 +504,8 @@ class _ServiceWaitingScreenState extends State<ServiceWaitingScreen> {
                               if (_shortRequestId.isNotEmpty)
                                 (
                                   label: 'services.detail_request_id'.tr(),
-                                  value: _shortRequestId,
+                                  // "#SR1" stays "#SR1" in Arabic, not "SR1#".
+                                  value: ltrText(_shortRequestId),
                                 ),
                             ];
                             return Column(

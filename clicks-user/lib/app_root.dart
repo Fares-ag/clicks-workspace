@@ -4,7 +4,6 @@ import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -36,8 +35,12 @@ class AppRoot extends StatelessWidget {
             ],
             child: MaterialApp(
               navigatorKey: AppContext.navigatorKey,
-              title: 'Clicks',
+              title: 'Sanad RSA',
               builder: (context, child) {
+                // Dates and month names follow the language the app is in.
+                // Unset, intl falls back to the phone's language: an Arabic
+                // app on an English phone printed "Nov" and "PM".
+                Intl.defaultLocale = context.locale.toLanguageTag();
                 return MediaQuery.withClampedTextScaling(
                   minScaleFactor: 1.0,
                   maxScaleFactor: 1.0,
@@ -144,7 +147,15 @@ class AppRoot extends StatelessWidget {
               supportedLocales: context.supportedLocales,
               locale: context.locale,
               onGenerateRoute: AppRouter.generateRoute,
-              initialRoute: (kDebugMode) ? Routes.splash : Routes.splash,
+              initialRoute: Routes.splash,
+              // Exactly one splash. Left to itself Flutter builds '/' and then
+              // '/splash' for this initial route: two splash screens, each
+              // loading the session and each navigating.
+              onGenerateInitialRoutes: (_) => [
+                AppRouter.generateRoute(
+                  const RouteSettings(name: Routes.splash),
+                ),
+              ],
             ),
           ),
     );

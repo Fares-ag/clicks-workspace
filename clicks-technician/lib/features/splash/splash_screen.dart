@@ -7,7 +7,6 @@ import 'package:clicks_technician/core/helper/cache_helper.dart';
 import 'package:clicks_technician/core/helper/extensions.dart';
 import 'package:clicks_technician/core/theme/colors_manager.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 
 import '../../core/routing/routes.dart';
 
@@ -97,10 +96,12 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       backgroundColor: ColorsManager.mainColor,
       body: Center(
-        child: SvgPicture.asset(
-          AssetsManager.loginIconSvg,
+        child: Image.asset(
+          AssetsManager.logoFor(context, stacked: true),
           width: 180,
           fit: BoxFit.contain,
+          color: Colors.white,
+          colorBlendMode: BlendMode.srcIn,
         ),
       ),
     );

@@ -185,7 +185,12 @@ function mapHistoricalRow(row) {
  * @param {object[]} opts.rows - raw Excel row objects
  * @returns {Promise<{ imported: number, skipped: number, errors: Array<{row: number, legacy_id: *, message: string}> }>}
  */
-async function importHistoricalJobs({ Job, Source, Technician, rows }) {
+async function importHistoricalJobs({ Job, Source, Technician, rows, country }) {
+  // Sheets imported here are one market's history: the caller's, else Qatar's.
+  const registry = require("../services/countryRegistry");
+  const market = registry.jobCountryFields(
+    country || (await registry.getCountry(registry.DEFAULT_COUNTRY_CODE))
+  );
   let source = await Source.findOne({ mainSourceName: "Historical Import" });
   if (!source) {
     source = await Source.create({
@@ -245,6 +250,7 @@ async function importHistoricalJobs({ Job, Source, Technician, rows }) {
     }
 
     doc.source = source._id;
+    Object.assign(doc, market);
     if (techName) {
       const techId = techByFullName.get(
         techName.replace(/\s+/g, " ").trim().toLowerCase()

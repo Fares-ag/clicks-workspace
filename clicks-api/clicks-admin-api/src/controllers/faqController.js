@@ -1,4 +1,5 @@
 const { FAQ } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 // GET /api/faqs
 async function getFAQs(req, res) {
@@ -8,6 +9,7 @@ async function getFAQs(req, res) {
     const faqs = await FAQ.find(query).sort({ order: 1, createdAt: 1 });
     res.json({ faqs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch FAQs failed", details: err.message });
   }
 }
@@ -21,6 +23,7 @@ async function getActiveFAQs(req, res) {
     const faqs = await FAQ.find(query).sort({ order: 1, createdAt: 1 });
     res.json({ faqs });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch active FAQs failed", details: err.message });
   }
 }
@@ -45,6 +48,7 @@ async function createFAQ(req, res) {
     await faq.save();
     res.status(201).json({ message: "FAQ created successfully", faq });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Create FAQ failed", details: err.message });
   }
 }
@@ -66,6 +70,7 @@ async function updateFAQ(req, res) {
     
     res.json({ message: "FAQ updated successfully", faq });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update FAQ failed", details: err.message });
   }
 }
@@ -81,6 +86,7 @@ async function deleteFAQ(req, res) {
     
     res.json({ message: "FAQ deleted successfully" });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Delete FAQ failed", details: err.message });
   }
 }

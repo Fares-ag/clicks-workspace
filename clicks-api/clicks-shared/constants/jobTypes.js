@@ -21,6 +21,14 @@ const JOB_TYPES = [
   "Fuel Bump",
   "Body Work",
   "Car Wash",
+  // Services booked from the app's Services tab that no roadside type covered
+  // (see constants/bookableServices.js for how each booking maps to a type).
+  "Oil Change",
+  "Full Service",
+  "Car Tinting",
+  // A check of the car with nothing to repair, such as the free inspection
+  // offered to customers brought into the app.
+  "Inspection",
 ];
 
 const JOB_TYPE_LABELS = {
@@ -40,6 +48,10 @@ const JOB_TYPE_LABELS = {
   "Fuel Bump": "Fuel Bump",
   "Body Work": "Body Work",
   "Car Wash": "Car Wash",
+  "Oil Change": "Oil Change",
+  "Full Service": "Full Service",
+  "Car Tinting": "Car Tinting",
+  Inspection: "Inspection",
 };
 
 /** Previous canonical strings — still valid on stored jobs. */

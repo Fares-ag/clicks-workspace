@@ -124,7 +124,7 @@ function capChanges(changes) {
 /**
  * Append an admin audit row. Never throws — failures are logged only.
  */
-async function recordAudit({ req, action, entityType, entityId, changes }) {
+async function recordAudit({ req, action, entityType, entityId, changes, countryCode }) {
   try {
     const adminId = req?.user?.id || req?.user?._id;
     if (!adminId) {
@@ -133,6 +133,12 @@ async function recordAudit({ req, action, entityType, entityId, changes }) {
     }
 
     await AdminAuditLog.create({
+      // The market the admin was working in when they did it (or the one
+      // the caller names: entering a market is filed under that market).
+      countryCode:
+        countryCode ||
+        req.country?.code ||
+        require("../../../clicks-shared/services/countryRegistry").DEFAULT_COUNTRY_CODE,
       admin_id: adminId,
       admin_role: req.user?.role || "",
       action,

@@ -129,7 +129,9 @@ function scheduleRefresh(key, ttlMs, compute) {
     });
 }
 
-async function getCachedPayload(key, ttlMs, compute) {
+async function getCachedPayload(rawKey, ttlMs, compute) {
+  // One market's payload is never served to another (see utils/countryContext).
+  const key = require("./countryContext").cacheKeyScope() + rawKey;
   const now = Date.now();
   const hit = cache.get(key);
   if (hit && hit.expiresAt > now) return hit.value;
@@ -164,7 +166,8 @@ function clearPayloadCache() {
   refreshInflight.clear();
 }
 
-async function deletePayloadCacheKey(key) {
+async function deletePayloadCacheKey(rawKey) {
+  const key = require("./countryContext").cacheKeyScope() + rawKey;
   cache.delete(key);
   missInflight.delete(key);
   refreshInflight.delete(key);

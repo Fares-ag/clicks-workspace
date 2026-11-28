@@ -16,6 +16,9 @@ const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { ONGOING_JOB_STATUSES } = require("clicks-shared/constants/jobStatuses");
 const Lead = require("clicks-shared/models/Lead");
 const ServiceRequest = require("clicks-shared/models/ServiceRequest");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const { FULL_ACCESS } = require("../middleware/rbac");
+const { perMarketState, currentTimezone } = require("clicks-shared/utils/countryContext");
 const ONGOING = ONGOING_JOB_STATUSES;
 
 const OPEN_LEAD_STATUSES =
@@ -50,6 +53,21 @@ function completedInWindowMatch(startDate) {
   };
 }
 
+/**
+ * Charts count days and hours on the market's clock (Qatar's by default).
+ * $dateToString used UTC, so a job finished at 01:30 Qatar time was drawn on
+ * the day before, and the 24-hour chart was three hours out.
+ */
+function dateBucket(dateFormat) {
+  return {
+    $dateToString: {
+      format: dateFormat,
+      date: completionDateExpr(),
+      timezone: currentTimezone("Asia/Qatar"),
+    },
+  };
+}
+
 function timeframeWindow(timeframe) {
   const startDate = new Date();
   let dateFormat = "%Y-%m-%d";
@@ -75,51 +93,97 @@ function timeframeWindow(timeframe) {
   return { startDate, dateFormat };
 }
 
-const NAV_BADGES_TTL_MS = 20000;
-const SUMMARY_TTL_MS = 30000;
 const SERIES_TTL_MS = 60000;
 const TECH_PERF_TTL_MS = 60000;
+
+/**
+ * The summary and the sidebar badges are refetched by every open admin tab as
+ * soon as an SOS, a booking or a job event arrives. They were behind a payload
+ * cache that hands out the previous copy past its 20-30 s life (for up to two
+ * minutes) and refreshes in the background, so that refetch got the numbers
+ * from before the event and the screen caught up only one poll later. Now a
+ * one-second memo merges the burst of tabs into one read, and nothing older
+ * is ever served. The counts inside use the same short life.
+ */
+const LIVE_MEMO_MS = 1000;
+const LIVE_COUNT_TTL_MS = 1000;
+const liveMemoStates = [];
+
+/** Forget the memos (between tests). */
+function clearDashboardLiveMemos() {
+  for (const state of liveMemoStates) state.clearAll();
+}
+
+function liveMemo() {
+  const state = perMarketState(() => ({ at: 0, value: null, pending: null }));
+  liveMemoStates.push(state);
+  return function read(load) {
+    const memo = state.value;
+    if (memo.pending) return memo.pending;
+    if (memo.value && Date.now() - memo.at < LIVE_MEMO_MS) return Promise.resolve(memo.value);
+    const pending = load().then(
+      (value) => {
+        if (memo.pending === pending) Object.assign(memo, { at: Date.now(), value, pending: null });
+        return value;
+      },
+      (err) => {
+        // Never serve the previous copy in place of a failed read.
+        if (memo.pending === pending) Object.assign(memo, { at: 0, value: null, pending: null });
+        throw err;
+      }
+    );
+    memo.pending = pending;
+    return pending;
+  };
+}
+
+const readNavBadges = liveMemo();
+const readSummary = liveMemo();
+
+const liveCount = (model, query, key) =>
+  cachedCount(model, query, { ttlMs: LIVE_COUNT_TTL_MS, key });
 
 // GET /api/dashboard/nav-badges — single payload for sidebar badge counts
 async function getNavBadges(req, res) {
   try {
-    const payload = await getCachedPayload(
-      "clicks:admin:payload:nav-badges",
-      NAV_BADGES_TTL_MS,
-      async () => {
-        const [sosPending, sosInCall, servicePending, openLeads] = await Promise.all([
-          cachedCount(SOSRequest, { status: "pending" }, { ttlMs: 15000, key: "nav_sos_pending" }),
-          cachedCount(SOSRequest, { status: "in_call" }, { ttlMs: 15000, key: "nav_sos_in_call" }),
-          cachedCount(ServiceRequest, { status: "pending" }, { ttlMs: 15000, key: "nav_sr_pending" }),
-          cachedCount(
-            Lead,
-            { status: { $in: OPEN_LEAD_STATUSES } },
-            { ttlMs: 30000, key: "nav_leads_open" }
-          ),
-        ]);
-        return {
-          sos: sosPending + sosInCall,
-          serviceRequests: servicePending,
-          openLeads,
-        };
-      }
-    );
+    const payload = await readNavBadges(async () => {
+      const [sosPending, sosInCall, servicePending, openLeads] = await Promise.all([
+        liveCount(SOSRequest, { status: "pending" }, "nav_sos_pending"),
+        liveCount(SOSRequest, { status: "in_call" }, "nav_sos_in_call"),
+        liveCount(ServiceRequest, { status: "pending" }, "nav_sr_pending"),
+        liveCount(Lead, { status: { $in: OPEN_LEAD_STATUSES } }, "nav_leads_open"),
+      ]);
+      return {
+        sos: sosPending + sosInCall,
+        serviceRequests: servicePending,
+        openLeads,
+      };
+    });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch nav badges", error: err.message });
   }
+}
+
+/**
+ * Money is for full admins. The earnings card was hidden from dispatchers on
+ * the website, but the amounts still reached their browser.
+ */
+function summaryForRole(payload, req) {
+  if (FULL_ACCESS.has(req.user?.role)) return payload;
+  const rest = { ...payload };
+  delete rest.earnings;
+  return { ...rest, trends: { completedJobsPct: payload.trends?.completedJobsPct ?? 0 } };
 }
 
 // GET /api/dashboard/summary — ops + KPI snapshot for the admin Dashboard
 async function getDashboardSummary(req, res) {
   try {
-    const payload = await getCachedPayload(
-      "clicks:admin:payload:summary",
-      SUMMARY_TTL_MS,
-      buildDashboardSummary
-    );
-    res.json(payload);
+    const payload = await readSummary(buildDashboardSummary);
+    res.json(summaryForRole(payload, req));
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({
       message: "Failed to fetch dashboard summary",
       error: err.message,
@@ -165,29 +229,29 @@ async function buildDashboardSummary() {
       clientsTotal,
       insuredTotal,
     ] = await Promise.all([
-      Job.estimatedDocumentCount(),
-      cachedCount(Job, { job_status: { $in: COMPLETED } }, { ttlMs: 30000, key: "jobs_completed" }),
-      cachedCount(Job, { job_status: { $in: ONGOING } }, { ttlMs: 30000, key: "jobs_ongoing" }),
-      cachedCount(Job, { job_status: "on_hold" }, { ttlMs: 30000, key: "jobs_on_hold" }),
-      cachedCount(Job, { job_status: "pending" }, { ttlMs: 30000, key: "jobs_pending" }),
-      cachedCount(Job, { job_status: "cancelled" }, { ttlMs: 30000, key: "jobs_cancelled" }),
-      cachedCount(Job, { job_status: "en_route" }, { ttlMs: 30000, key: "jobs_en_route" }),
-      cachedCount(Job, { job_status: "arrived" }, { ttlMs: 30000, key: "jobs_arrived" }),
-      cachedCount(Job, { job_status: "in_progress" }, { ttlMs: 30000, key: "jobs_in_progress" }),
+      cachedCount(Job, {}, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_total" }),
+      cachedCount(Job, { job_status: { $in: COMPLETED } }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_completed" }),
+      cachedCount(Job, { job_status: { $in: ONGOING } }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_ongoing" }),
+      cachedCount(Job, { job_status: "on_hold" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_on_hold" }),
+      cachedCount(Job, { job_status: "pending" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_pending" }),
+      cachedCount(Job, { job_status: "cancelled" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_cancelled" }),
+      cachedCount(Job, { job_status: "en_route" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_en_route" }),
+      cachedCount(Job, { job_status: "arrived" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_arrived" }),
+      cachedCount(Job, { job_status: "in_progress" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_in_progress" }),
       cachedCount(
         Job,
         { "garage.phase": "at_garage" },
-        { ttlMs: 30000, key: "jobs_at_garage" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_at_garage" }
       ),
       cachedCount(
         Job,
         { "garage.phase": "returning" },
-        { ttlMs: 30000, key: "jobs_returning" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "jobs_returning" }
       ),
       cachedCount(
         Job,
         { job_status: { $in: COMPLETED }, completed_at: { $gte: todayStart, $lte: todayEnd } },
-        { ttlMs: 30000, key: "completed_today" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "completed_today" }
       ),
       cachedCount(
         Job,
@@ -195,18 +259,23 @@ async function buildDashboardSummary() {
           job_status: { $in: COMPLETED },
           completed_at: { $gte: yesterdayStart, $lte: yesterdayEnd },
         },
-        { ttlMs: 30000, key: "completed_yesterday" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "completed_yesterday" }
       ),
-      cachedCount(Technician, { isActive: true }, { ttlMs: 30000, key: "techs_active" }),
+      // "Total Active Technicians": approved and switched on, not applicants.
+      cachedCount(
+        Technician,
+        { isActive: true, applicationStatus: "Approved" },
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "techs_active_approved" }
+      ),
       cachedCount(
         Technician,
         { isActive: true, currentStatus: "Online" },
-        { ttlMs: 30000, key: "techs_online" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "techs_online" }
       ),
       cachedCount(
         Technician,
         { isActive: true, currentStatus: "On Job" },
-        { ttlMs: 30000, key: "techs_on_job" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "techs_on_job" }
       ),
       cachedCount(
         Technician,
@@ -214,15 +283,15 @@ async function buildDashboardSummary() {
           isActive: true,
           $or: [{ currentStatus: "Offline" }, { currentStatus: { $exists: false } }],
         },
-        { ttlMs: 30000, key: "techs_offline" }
+        { ttlMs: LIVE_COUNT_TTL_MS, key: "techs_offline" }
       ),
-      cachedCount(SOSRequest, { status: "pending" }, { ttlMs: 30000, key: "sos_pending" }),
-      cachedCount(SOSRequest, { status: "in_call" }, { ttlMs: 30000, key: "sos_in_call" }),
+      cachedCount(SOSRequest, { status: "pending" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "sos_pending" }),
+      cachedCount(SOSRequest, { status: "in_call" }, { ttlMs: LIVE_COUNT_TTL_MS, key: "sos_in_call" }),
       Job.find({ job_status: "pending" })
         .sort({ dateTime: 1 })
         .limit(5)
         .select(
-          "clientName clientMobileNumber issue jobType location dateTime price business_id businessName"
+          "clientName clientMobileNumber issue jobType location dateTime price business_id businessName created_by_technician createdByTechnicianName"
         )
         .lean(),
       SOSRequest.find({ status: { $in: ["pending", "in_call"] } })
@@ -273,8 +342,11 @@ async function buildDashboardSummary() {
       };
     });
 
+    const currency = require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR");
     const payload = {
       generatedAt: new Date().toISOString(),
+      // The market's currency, for every role (the amounts below are full admins').
+      currency,
       stats_computed_at: statsComputedAt ? new Date(statsComputedAt).toISOString() : null,
       jobs: {
         total: jobsTotal,
@@ -308,7 +380,7 @@ async function buildDashboardSummary() {
         totalAllTime: earningsAllTime,
         today: earningsToday,
         yesterday: earningsYesterday,
-        currency: "QAR",
+        currency,
       },
       fleet: {
         vehicles: vehiclesTotal,
@@ -342,9 +414,7 @@ async function getEarningsData(req, res) {
         },
         {
           $group: {
-            _id: {
-              $dateToString: { format: dateFormat, date: completionDateExpr() },
-            },
+            _id: dateBucket(dateFormat),
             totalEarnings: { $sum: { $ifNull: ["$price", 0] } },
             jobCount: { $sum: 1 },
           },
@@ -361,11 +431,12 @@ async function getEarningsData(req, res) {
         timeframe,
         data: formattedData,
         totalEarnings,
-        currency: "QAR",
+        currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
       };
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings data", error: err.message });
   }
 }
@@ -385,9 +456,7 @@ async function getJobCompletionData(req, res) {
         },
         {
           $group: {
-            _id: {
-              $dateToString: { format: dateFormat, date: completionDateExpr() },
-            },
+            _id: dateBucket(dateFormat),
             totalJobs: { $sum: 1 },
           },
         },
@@ -403,6 +472,7 @@ async function getJobCompletionData(req, res) {
     });
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch job completion data", error: err.message });
   }
 }
@@ -462,6 +532,7 @@ async function getTechnicianPerformance(req, res) {
     );
     res.json(payload);
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician performance data", error: err.message });
   }
 }
@@ -516,9 +587,10 @@ async function getEarningsByDate(req, res) {
       date,
       totalEarnings,
       jobCount,
-      currency: "QAR",
+      currency: require("../../../clicks-shared/utils/countryContext").currentCurrency("QAR"),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch earnings by date", error: err.message });
   }
 }
@@ -529,5 +601,6 @@ module.exports = {
   getEarningsData,
   getEarningsByDate,
   getJobCompletionData,
-  getTechnicianPerformance
+  getTechnicianPerformance,
+  clearDashboardLiveMemos,
 };

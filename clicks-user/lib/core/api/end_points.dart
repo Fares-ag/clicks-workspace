@@ -50,8 +50,15 @@ class EndPoints {
   static const String serviceRequestsActive = "/api/service-requests/active";
   static String cancelServiceRequest(String id) =>
       "/api/service-requests/$id/cancel";
+  static const String freeInspection = "/api/free-inspection";
+  static const String freeInspectionConfirm = "/api/free-inspection/confirm";
+  static const String freeInspectionRequestTime =
+      "/api/free-inspection/request-time";
   static String cancelJobByCustomer(String id) =>
       "/api/jobs/$id/cancel-customer";
+
+  /// The customer cancels an SOS over plain HTTP, when the socket is down.
+  static String cancelSos(String id) => "/api/sos/$id/cancel";
 
   static const String notifications = "/api/notifications/customer";
   static const String notificationsUnreadCount =

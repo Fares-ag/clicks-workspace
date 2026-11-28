@@ -7,6 +7,31 @@ import Login from "./pages/Login.jsx";
 
 // Layout & Protection — AdminLayout is lazy so login does not download antd / socket.io
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import MarketGate from "./components/MarketGate.jsx";
+import { detectShell } from "./utils/shell";
+
+// One build, two shells: the address decides (see utils/shell.js).
+const SHELL = detectShell();
+const SuperLayout = lazyPage(() => import("./pages/Super/SuperLayout.jsx"));
+const SuperHome = lazyPage(() => import("./pages/Super/SuperHome.jsx"));
+const SuperOverview = lazyPage(() => import("./pages/Super/SuperOverview.jsx"));
+const SuperMap = lazyPage(() => import("./pages/Super/SuperMap.jsx"));
+const SuperOperations = lazyPage(() => import("./pages/Super/SuperOperations.jsx"));
+const SuperCustomers = lazyPage(() => import("./pages/Super/SuperCustomers.jsx"));
+const SuperFinancials = lazyPage(() => import("./pages/Super/SuperFinancials.jsx"));
+const SuperAlerts = lazyPage(() => import("./pages/Super/SuperAlerts.jsx"));
+const SuperWall = lazyPage(() => import("./pages/Super/SuperWall.jsx"));
+const WallScope = lazyPage(() => import("./pages/Super/WallScope.jsx"));
+const SuperCountries = lazyPage(() => import("./pages/Super/SuperCountries.jsx"));
+const SuperZones = lazyPage(() => import("./pages/Super/SuperZones.jsx"));
+const SuperActivity = lazyPage(() => import("./pages/Super/SuperActivity.jsx"));
+const SuperHealth = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperHealth })));
+const SuperTasks = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperTasks })));
+const SuperHelp = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperHelp })));
+const SuperCountryPage = lazyPage(() => import("./pages/Super/SuperWatch.jsx").then((m) => ({ default: m.SuperCountryPage })));
+const SuperAnnouncements = lazyPage(() => import("./pages/Super/SuperExtras.jsx"));
+const SuperSearch = lazyPage(() => import("./pages/Super/SuperPeople.jsx").then((m) => ({ default: m.SuperSearch })));
+const SuperAccess = lazyPage(() => import("./pages/Super/SuperPeople.jsx").then((m) => ({ default: m.SuperAccess })));
 const AdminLayout = lazyPage(() => import("./components/AdminLayout.jsx"));
 
 const PageFallback = () => (
@@ -56,6 +81,7 @@ const FinanceUsers = lazyPage(() => import("./pages/FinanceUsers/FinanceUsers.js
 const Refunds = lazyPage(() => import("./pages/Payments/Refunds.jsx"));
 const MembershipPlans = lazyPage(() => import("./pages/Memberships/MembershipPlans.jsx"));
 const CustomerMemberships = lazyPage(() => import("./pages/Memberships/CustomerMemberships.jsx"));
+const AppSettings = lazyPage(() => import("./pages/AppSettings/AppSettings.jsx"));
 const PaymentLedger = lazyPage(() => import("./pages/Payments/PaymentLedger.jsx"));
 const FailedEvents = lazyPage(() => import("./pages/Payments/FailedEvents.jsx"));
 const Partners = lazyPage(() => import("./pages/PartnerManagement/Partners.jsx"));
@@ -69,6 +95,9 @@ const Leads = lazyPage(() => import("./pages/LeadManagement/Leads.jsx"));
 const AddNewLead = lazyPage(() => import("./pages/LeadManagement/AddNewLead.jsx"));
 const LeadDetails = lazyPage(() => import("./pages/LeadManagement/LeadDetails.jsx"));
 const ConvertLead = lazyPage(() => import("./pages/LeadManagement/ConvertLead.jsx"));
+const Onboarding = lazyPage(() => import("./pages/Onboarding/Onboarding.jsx"));
+const AddOnboardingCustomer = lazyPage(() => import("./pages/Onboarding/AddOnboardingCustomer.jsx"));
+const OnboardingDetails = lazyPage(() => import("./pages/Onboarding/OnboardingDetails.jsx"));
 
 const PrivacyPolicyPage = lazyPage(() => import("./pages/PrivacyPolicyPage.jsx"));
 const TermsAndConditionsPage = lazyPage(() => import("./pages/TermsAndConditionsPage.jsx"));
@@ -78,14 +107,53 @@ const AccountDeletionPage = lazyPage(() => import("./pages/AccountDeletionPage.j
 function AdminShell() {
   return (
     <ProtectedRoute>
-      <AdminLayout />
+      {/* Inside one country before anything is shown. */}
+      <MarketGate>
+        <AdminLayout />
+      </MarketGate>
     </ProtectedRoute>
+  );
+}
+
+/** Head office: the countries compared, their settings and zones. No dispatch. */
+function SuperApp({ token, location }) {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={token ? <Navigate to="/" replace state={{ from: location }} /> : <Login />}
+      />
+      <Route element={token ? <SuperLayout /> : <Navigate to="/login" replace />}>
+        <Route path="/" element={<SuperOverview />} />
+        <Route path="/map" element={<SuperMap />} />
+        <Route path="/operations" element={<SuperOperations />} />
+        <Route path="/customers" element={<SuperCustomers />} />
+        <Route path="/financials" element={<SuperFinancials />} />
+        <Route path="/alerts" element={<SuperAlerts />} />
+        <Route path="/today" element={<SuperHome />} />
+        <Route path="/wall" element={<SuperWall />} />
+        <Route path="/wall/scope" element={<WallScope />} />
+        <Route path="/countries" element={<SuperCountries />} />
+        <Route path="/zones" element={<SuperZones />} />
+        <Route path="/activity" element={<SuperActivity />} />
+        <Route path="/search" element={<SuperSearch />} />
+        <Route path="/announcements" element={<SuperAnnouncements />} />
+        <Route path="/health" element={<SuperHealth />} />
+        <Route path="/tasks" element={<SuperTasks />} />
+        <Route path="/help" element={<SuperHelp />} />
+        <Route path="/country/:code" element={<SuperCountryPage />} />
+        <Route path="/people" element={<SuperAccess />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
 function App() {
   const token = useSelector((state) => state.auth.token);
   const location = useLocation();
+
+  if (SHELL === "super") return <SuperApp token={token} location={location} />;
 
   return (
     <Routes>
@@ -125,6 +193,7 @@ function App() {
         <Route path="/membership-plans" element={<MembershipPlans />} />
         <Route path="/customer-memberships" element={<CustomerMemberships />} />
         <Route path="/refunds" element={<Refunds />} />
+        <Route path="/app-settings" element={<AppSettings />} />
         <Route path="/payment-ledger" element={<PaymentLedger />} />
         <Route path="/failed-events" element={<FailedEvents />} />
         <Route path="/partners" element={<Partners />} />
@@ -137,6 +206,9 @@ function App() {
         <Route path="/leads/:id/edit" element={<AddNewLead />} />
         <Route path="/leads/:id/convert" element={<ConvertLead />} />
         <Route path="/leads/:id" element={<LeadDetails />} />
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/onboarding/new" element={<AddOnboardingCustomer />} />
+        <Route path="/onboarding/:id" element={<OnboardingDetails />} />
         <Route path="/sos" element={<SOSInbox />} />
         <Route path="/service-requests" element={<ServiceRequestsInbox />} />
         <Route path="/technician-logs" element={<TechnicianLogs />} />
@@ -148,6 +220,10 @@ function App() {
       <Route path="/terms-and-conditions" element={<TermsAndConditionsPage />} />
       <Route path="/support" element={<SupportPage />} />
       <Route path="/account-deletion" element={<AccountDeletionPage />} />
+      <Route
+        path="/account-deletion/customer"
+        element={<AccountDeletionPage app="customer" />}
+      />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );

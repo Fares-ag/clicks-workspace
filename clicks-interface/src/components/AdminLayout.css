@@ -45,3 +45,34 @@
     cursor: pointer;
   }
 }
+
+/* Shown while the browser still blocks sound on this page (no click yet). */
+/* Top centre, in the top bar's empty middle: in the bottom-right corner it
+   sat on top of every form's Save button (dispatcher QA re-test, 28 Nov). */
+.admin-sound-unlock {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10001;
+  max-width: calc(100vw - 180px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #fecdca;
+  border-radius: 999px;
+  background: #fff;
+  color: #b42318;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+  cursor: pointer;
+}
+
+.admin-sound-unlock:hover {
+  background: #fef3f2;
+}

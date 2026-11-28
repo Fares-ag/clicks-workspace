@@ -39,9 +39,9 @@
 
 ## Password used
 
-- Customer: **`Carage123!`** worked first time. `Customer123!` was not needed.
-- Admin `Admin123!` and dispatcher `Dispatch123!` both work.
-- Technician Omar `Tech123!` works, but the login field is `phone` (or `email`), not `phone_number` as the prompt says; `phone_number` returns 400.
+- Customer: **`<password: ask the owner>`** worked first time. `<password: ask the owner>` was not needed.
+- Admin `<password: ask the owner>` and dispatcher `<password: ask the owner>` both work.
+- Technician Omar `<password: ask the owner>` works, but the login field is `phone` (or `email`), not `phone_number` as the prompt says; `phone_number` returns 400.
 
 ## Automated
 

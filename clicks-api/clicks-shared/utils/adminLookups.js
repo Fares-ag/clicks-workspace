@@ -10,6 +10,7 @@
 const Technician = require("../models/Technician");
 const Source = require("../models/Source");
 
+const { perMarketState, currentCountryMatch } = require("./countryContext");
 const TECH_ROSTER_MAX_AGE_MS = 10 * 60 * 1000;
 const SOURCE_ROSTER_MAX_AGE_MS = 30 * 60 * 1000;
 const TECH_PROJECTION = {
@@ -27,11 +28,17 @@ const TECH_PROJECTION = {
   lastHeartbeatAt: 1,
 };
 
-let techRoster = null;
-let techRosterAt = 0;
-let techRosterLoading = null;
-/** Bumped on invalidate so an in-flight roster load cannot overwrite a fresh write. */
-let techRosterGeneration = 0;
+/**
+ * One roster per market: an admin only ever sees their own market's
+ * technicians. `generation` is bumped on invalidate so an in-flight load
+ * cannot overwrite a fresh write.
+ */
+const techRosterState = perMarketState(() => ({
+  roster: null,
+  at: 0,
+  loading: null,
+  generation: 0,
+}));
 let sourceRoster = null;
 let sourceRosterAt = 0;
 let sourceRosterLoading = null;
@@ -91,14 +98,17 @@ async function shrinkTechnicianDocuments() {
 }
 
 async function loadTechnicianRoster() {
-  const gen = techRosterGeneration;
+  const state = techRosterState.value;
+  const gen = state.generation;
   const started = Date.now();
   await shrinkTechnicianDocuments();
+  // Read through the driver for speed, so the market filter the model layer
+  // would add is given here by hand.
   const technicians = await Technician.collection
-    .find({}, { projection: TECH_PROJECTION })
+    .find(currentCountryMatch() || {}, { projection: TECH_PROJECTION })
     .toArray();
-  if (gen !== techRosterGeneration) {
-    return techRoster ?? technicians.map(mapTech);
+  if (gen !== state.generation) {
+    return state.roster ?? technicians.map(mapTech);
   }
   console.log(
     JSON.stringify({
@@ -107,22 +117,24 @@ async function loadTechnicianRoster() {
       n: technicians.length,
     })
   );
-  techRoster = technicians.map(mapTech);
-  techRosterAt = Date.now();
-  return techRoster;
+  state.roster = technicians.map(mapTech);
+  state.at = Date.now();
+  return state.roster;
 }
 
 function refreshTechnicianRoster() {
-  if (techRosterLoading) return techRosterLoading;
-  techRosterLoading = loadTechnicianRoster().finally(() => {
-    techRosterLoading = null;
+  const state = techRosterState.value;
+  if (state.loading) return state.loading;
+  state.loading = loadTechnicianRoster().finally(() => {
+    state.loading = null;
   });
-  return techRosterLoading;
+  return state.loading;
 }
 
 async function getSlimTechnicianRoster() {
-  if (techRoster && Date.now() - techRosterAt < TECH_ROSTER_MAX_AGE_MS) {
-    return techRoster;
+  const state = techRosterState.value;
+  if (state.roster && Date.now() - state.at < TECH_ROSTER_MAX_AGE_MS) {
+    return state.roster;
   }
   // Never serve an expired roster while a refresh runs in the background —
   // that returned stale isActive and made reactivation look like it failed
@@ -131,10 +143,13 @@ async function getSlimTechnicianRoster() {
 }
 
 function invalidateTechnicianRoster() {
-  techRosterGeneration += 1;
-  techRoster = null;
-  techRosterAt = 0;
-  techRosterLoading = null;
+  // Every market's copy: the caller may be head office looking at another one.
+  techRosterState.forEach((state) => {
+    state.generation += 1;
+    state.roster = null;
+    state.at = 0;
+    state.loading = null;
+  });
 }
 
 function technicianRosterMap(roster) {

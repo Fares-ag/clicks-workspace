@@ -1,0 +1,190 @@
+{
+ "at": "2026-11-27T16:38:44.128Z",
+ "passed": 26,
+ "failed": 0,
+ "page_errors": [],
+ "results": [
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Zone by zone: Qatar zone's completed jobs",
+   "shown": "664",
+   "data": 664
+  },
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Zone by zone: Qatar zone's revenue",
+   "shown": "333,255",
+   "data": 333255
+  },
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Zone by zone: the zone is named",
+   "shown": "Qatar Main Zone",
+   "data": "Qatar Main Zone"
+  },
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Worth a second look card",
+   "shown": "shown",
+   "data": ""
+  },
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Dispatchers: every person is listed",
+   "shown": "Clicks Admin, Bacil Bacil",
+   "data": 2
+  },
+  {
+   "ok": true,
+   "page": "Operations",
+   "what": "Technicians: the busiest services are listed",
+   "shown": "Battery Replacement, Flat Tire, Mechanical, Tire Change, Lock Out",
+   "data": 25
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Going quiet: people counted",
+   "shown": "1,065",
+   "data": 1065
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Going quiet: what they spent",
+   "shown": "2,221,352",
+   "data": 2221352
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Going quiet: the biggest spender is in the list",
+   "shown": "first row",
+   "data": 40100
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Business accounts: every account is listed",
+   "shown": "3",
+   "data": 3
+  },
+  {
+   "ok": true,
+   "page": "Customers",
+   "what": "Complaints, low ratings and refunds card",
+   "shown": "shown",
+   "data": ""
+  },
+  {
+   "ok": true,
+   "page": "Financials",
+   "what": "Last year, head-office fee and tax card",
+   "shown": "shown",
+   "data": ""
+  },
+  {
+   "ok": true,
+   "page": "System health",
+   "what": "Messages that failed tile",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "System health",
+   "what": "Messages waiting over 10 minutes tile",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "System health",
+   "what": "Mail account tile",
+   "shown": "Not set up",
+   "data": false
+  },
+  {
+   "ok": true,
+   "page": "System health",
+   "what": "Country by country card",
+   "shown": "shown",
+   "data": ""
+  },
+  {
+   "ok": true,
+   "page": "Tasks",
+   "what": "Open tile",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "Tasks",
+   "what": "Late tile",
+   "shown": "0",
+   "data": 0
+  },
+  {
+   "ok": true,
+   "page": "How it is counted",
+   "what": "the page shows its sections",
+   "shown": "sections",
+   "data": ""
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "Revenue tile",
+   "shown": "333,255",
+   "data": 333254.99
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "Jobs tile",
+   "shown": "976",
+   "data": 976
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "Completed tile",
+   "shown": "664",
+   "data": 664
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "Cancelled tile",
+   "shown": "24%",
+   "data": 24
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "To arrive tile",
+   "shown": "60.8 min",
+   "data": 60.8
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "Scorecard card",
+   "shown": "shown",
+   "data": ""
+  },
+  {
+   "ok": true,
+   "page": "Qatar's page",
+   "what": "This month's money card",
+   "shown": "shown",
+   "data": ""
+  }
+ ]
+}

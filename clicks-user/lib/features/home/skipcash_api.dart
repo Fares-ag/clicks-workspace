@@ -38,6 +38,18 @@ class SkipcashSession {
   }
 }
 
+/// A refused checkout: the server's error [code] and the translated text.
+class SkipcashException implements Exception {
+  const SkipcashException(this.code, this.message);
+  final String? code;
+  final String message;
+
+  bool get cardPaymentOff => code == 'SKIPCASH_DISABLED';
+
+  @override
+  String toString() => message;
+}
+
 class SkipcashApi {
   static Future<SkipcashSession> createSession(String jobId) async {
     final response = await DioHelper.postData(
@@ -46,7 +58,10 @@ class SkipcashApi {
       data: const {},
     );
     if (response.statusCode != 200) {
-      throw Exception(
+      // The code travels with the error: the caller hides the card button
+      // on SKIPCASH_DISABLED, which it could not tell from translated text.
+      throw SkipcashException(
+        DioHelper.errorCode(response),
         errorMessageForResponse(response, fallbackKey: 'errors.card_payment_start_failed'),
       );
     }

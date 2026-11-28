@@ -1,0 +1,727 @@
+ M CLICKS_PRODUCTION_READINESS_AUDIT.md
+ M RELEASE_CHECKLIST_CUSTOMER_HARDENING.md
+ M clicks-admin/assets/logo/SanadLogo.png
+ M clicks-admin/lib/features/auth/login_screen.dart
+ M clicks-admin/lib/features/main/admin_sidebar.dart
+ M clicks-admin/lib/features/splash/splash_screen.dart
+ M clicks-api/LOCAL_TEST.md
+ M clicks-api/RAILWAY_DEPLOY.md
+ M clicks-api/clicks-admin-api/src/controllers/accountDeletionController.js
+ M clicks-api/clicks-admin-api/src/controllers/adminAuditController.js
+ M clicks-api/clicks-admin-api/src/controllers/adminController.js
+ M clicks-api/clicks-admin-api/src/controllers/authController.js
+ M clicks-api/clicks-admin-api/src/controllers/businessAdminController.js
+ M clicks-api/clicks-admin-api/src/controllers/businessDashboardController.js
+ M clicks-api/clicks-admin-api/src/controllers/businessPortalController.js
+ M clicks-api/clicks-admin-api/src/controllers/contactUsAdminController.js
+ M clicks-api/clicks-admin-api/src/controllers/customerController.js
+ M clicks-api/clicks-admin-api/src/controllers/customerSubscriptionController.js
+ M clicks-api/clicks-admin-api/src/controllers/customerVehicleController.js
+ M clicks-api/clicks-admin-api/src/controllers/dashboardController.js
+ M clicks-api/clicks-admin-api/src/controllers/dataAnalysisController.js
+ M clicks-api/clicks-admin-api/src/controllers/faqController.js
+ M clicks-api/clicks-admin-api/src/controllers/financeAdminController.js
+ M clicks-api/clicks-admin-api/src/controllers/financeOverviewController.js
+ M clicks-api/clicks-admin-api/src/controllers/financePortalController.js
+ M clicks-api/clicks-admin-api/src/controllers/financePurchaseController.js
+ M clicks-api/clicks-admin-api/src/controllers/financeSettlementController.js
+ M clicks-api/clicks-admin-api/src/controllers/financeVendorController.js
+ M clicks-api/clicks-admin-api/src/controllers/jobController.js
+ M clicks-api/clicks-admin-api/src/controllers/leadController.js
+ M clicks-api/clicks-admin-api/src/controllers/notificationController.js
+ M clicks-api/clicks-admin-api/src/controllers/opsSettingsController.js
+ M clicks-api/clicks-admin-api/src/controllers/partnerController.js
+ M clicks-api/clicks-admin-api/src/controllers/paymentAdminController.js
+ M clicks-api/clicks-admin-api/src/controllers/performanceController.js
+ M clicks-api/clicks-admin-api/src/controllers/privacyPolicyController.js
+ M clicks-api/clicks-admin-api/src/controllers/receiptController.js
+ M clicks-api/clicks-admin-api/src/controllers/serviceRequestController.js
+ M clicks-api/clicks-admin-api/src/controllers/sosController.js
+ M clicks-api/clicks-admin-api/src/controllers/sourceController.js
+ M clicks-api/clicks-admin-api/src/controllers/subscriptionController.js
+ M clicks-api/clicks-admin-api/src/controllers/subscriptionPlanController.js
+ M clicks-api/clicks-admin-api/src/controllers/technicianActivityController.js
+ M clicks-api/clicks-admin-api/src/controllers/technicianController.js
+ M clicks-api/clicks-admin-api/src/controllers/termsAndConditionsController.js
+ M clicks-api/clicks-admin-api/src/controllers/vehicleController.js
+ M clicks-api/clicks-admin-api/src/controllers/vehicleInsuranceController.js
+ M clicks-api/clicks-admin-api/src/controllers/vehicleMakeController.js
+ M clicks-api/clicks-admin-api/src/controllers/vehicleModelController.js
+ M clicks-api/clicks-admin-api/src/controllers/vehicleTypeController.js
+ M clicks-api/clicks-admin-api/src/createApp.js
+ M clicks-api/clicks-admin-api/src/index.js
+ M clicks-api/clicks-admin-api/src/middleware/auth.js
+ M clicks-api/clicks-admin-api/src/middleware/authenticateBusiness.js
+ M clicks-api/clicks-admin-api/src/middleware/authenticateFinance.js
+ M clicks-api/clicks-admin-api/src/middleware/rateLimiter.js
+ M clicks-api/clicks-admin-api/src/middleware/rbac.js
+ M clicks-api/clicks-admin-api/src/middleware/upload.js
+ M clicks-api/clicks-admin-api/src/middleware/uploadXlsx.js
+ M clicks-api/clicks-admin-api/src/routes/admins.js
+ M clicks-api/clicks-admin-api/src/routes/auth.js
+ M clicks-api/clicks-admin-api/src/routes/businesses.js
+ M clicks-api/clicks-admin-api/src/routes/contactUs.js
+ M clicks-api/clicks-admin-api/src/routes/customerSubscriptions.js
+ M clicks-api/clicks-admin-api/src/routes/dataAnalysis.js
+ M clicks-api/clicks-admin-api/src/routes/financePortal.js
+ M clicks-api/clicks-admin-api/src/routes/jobs.js
+ M clicks-api/clicks-admin-api/src/routes/leads.js
+ M clicks-api/clicks-admin-api/src/routes/opsSettings.js
+ M clicks-api/clicks-admin-api/src/routes/partners.js
+ M clicks-api/clicks-admin-api/src/routes/receipts.js
+ M clicks-api/clicks-admin-api/src/routes/serviceRequests.js
+ M clicks-api/clicks-admin-api/src/routes/sos.js
+ M clicks-api/clicks-admin-api/src/routes/subscriptionPlans.js
+ M clicks-api/clicks-admin-api/src/routes/technicians.js
+ M clicks-api/clicks-admin-api/src/services/dataAnalysisService.js
+ M clicks-api/clicks-admin-api/src/services/statsRefresher.js
+ M clicks-api/clicks-admin-api/src/utils/auditLog.js
+ M clicks-api/clicks-admin-api/src/utils/emailService.js
+ M clicks-api/clicks-admin-api/src/utils/qatarDay.js
+ M clicks-api/clicks-customer-tech-api/.env.example
+ M clicks-api/clicks-customer-tech-api/src/controllers/analyticsController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/contactUsController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/contentController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/customerController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/jobController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/mapsController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/membershipController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/notificationController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/receiptController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/serviceRequestController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/skipcashController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/sosController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/supportController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/technicianController.js
+ M clicks-api/clicks-customer-tech-api/src/controllers/vehicleController.js
+ M clicks-api/clicks-customer-tech-api/src/createApp.js
+ M clicks-api/clicks-customer-tech-api/src/index.js
+ M clicks-api/clicks-customer-tech-api/src/middleware/auth.js
+ M clicks-api/clicks-customer-tech-api/src/middleware/requireApprovedTechnician.js
+ M clicks-api/clicks-customer-tech-api/src/middleware/upload.js
+ M clicks-api/clicks-customer-tech-api/src/routes/configRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/routes/customerRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/routes/jobRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/routes/notificationRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/routes/serviceRequestRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/routes/sosRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/routes/technicianRoutes.js
+ M clicks-api/clicks-customer-tech-api/src/services/fcmService.js
+ M clicks-api/clicks-customer-tech-api/src/services/notificationRecordService.js
+ M clicks-api/clicks-customer-tech-api/src/services/smsService.js
+ M clicks-api/clicks-customer-tech-api/src/services/sosSocketService.js
+ M clicks-api/clicks-customer-tech-api/src/utils/featureFlags.js
+ M clicks-api/clicks-shared/assets/sanad-logo.jpg
+ M clicks-api/clicks-shared/constants/contactUsCategories.js
+ M clicks-api/clicks-shared/constants/customerEvents.js
+ M clicks-api/clicks-shared/constants/jobIssueCatalog.js
+ M clicks-api/clicks-shared/constants/jobTypes.js
+ M clicks-api/clicks-shared/constants/technicianActivityEvents.js
+ M clicks-api/clicks-shared/middleware/sentry.js
+ M clicks-api/clicks-shared/models/AccountDeletionRequest.js
+ M clicks-api/clicks-shared/models/Admin.js
+ M clicks-api/clicks-shared/models/AdminAuditLog.js
+ M clicks-api/clicks-shared/models/Business.js
+ M clicks-api/clicks-shared/models/ContactUs.js
+ M clicks-api/clicks-shared/models/Customer.js
+ M clicks-api/clicks-shared/models/CustomerSubscription.js
+ M clicks-api/clicks-shared/models/CustomerVehicle.js
+ M clicks-api/clicks-shared/models/FinanceAuditLog.js
+ M clicks-api/clicks-shared/models/FinanceUser.js
+ M clicks-api/clicks-shared/models/Job.js
+ M clicks-api/clicks-shared/models/Lead.js
+ M clicks-api/clicks-shared/models/Notification.js
+ M clicks-api/clicks-shared/models/OTPVerification.js
+ M clicks-api/clicks-shared/models/Partner.js
+ M clicks-api/clicks-shared/models/PaymentAttempt.js
+ M clicks-api/clicks-shared/models/Receipt.js
+ M clicks-api/clicks-shared/models/Refund.js
+ M clicks-api/clicks-shared/models/SOSRequest.js
+ M clicks-api/clicks-shared/models/ServiceRequest.js
+ M clicks-api/clicks-shared/models/SubscriptionPlan.js
+ M clicks-api/clicks-shared/models/SupportTicket.js
+ M clicks-api/clicks-shared/models/Technician.js
+ M clicks-api/clicks-shared/models/TechnicianActivityLog.js
+ M clicks-api/clicks-shared/models/TechnicianEarningEntry.js
+ M clicks-api/clicks-shared/models/TechnicianEarnings.js
+ M clicks-api/clicks-shared/models/TechnicianSettlement.js
+ M clicks-api/clicks-shared/models/Vehicle.js
+ M clicks-api/clicks-shared/models/VehicleInsurance.js
+ M clicks-api/clicks-shared/models/Vendor.js
+ M clicks-api/clicks-shared/models/VendorPurchase.js
+ M clicks-api/clicks-shared/models/index.js
+ M clicks-api/clicks-shared/services/cancelJob.js
+ M clicks-api/clicks-shared/services/createJobRecord.js
+ M clicks-api/clicks-shared/services/jobPayment.js
+ M clicks-api/clicks-shared/services/leadFromServiceRequest.js
+ M clicks-api/clicks-shared/services/membershipEntitlement.js
+ M clicks-api/clicks-shared/services/membershipPayment.js
+ M clicks-api/clicks-shared/services/membershipPlans.js
+ M clicks-api/clicks-shared/services/notifyCustomer.js
+ M clicks-api/clicks-shared/services/opsSettings.js
+ M clicks-api/clicks-shared/services/paymentAttempts.js
+ M clicks-api/clicks-shared/services/paymentReconciler.js
+ M clicks-api/clicks-shared/services/receiptPdf.js
+ M clicks-api/clicks-shared/services/receiptPdf.test.js
+ M clicks-api/clicks-shared/services/receipts.js
+ M clicks-api/clicks-shared/services/refunds.js
+ M clicks-api/clicks-shared/services/skipcashClient.js
+ M clicks-api/clicks-shared/services/sosEscalation.js
+ M clicks-api/clicks-shared/services/sosOutcomes.js
+ M clicks-api/clicks-shared/services/technicianActivityLog.js
+ M clicks-api/clicks-shared/utils/adminJobListFilters.js
+ M clicks-api/clicks-shared/utils/adminLookups.js
+ M clicks-api/clicks-shared/utils/cachedCount.js
+ M clicks-api/clicks-shared/utils/customerBookingGuard.js
+ M clicks-api/clicks-shared/utils/customerCancelPolicy.js
+ M clicks-api/clicks-shared/utils/dataCleaning/normalizeJobVehicle.js
+ M clicks-api/clicks-shared/utils/historicalJobImport.js
+ M clicks-api/clicks-shared/utils/mobileJobList.js
+ M clicks-api/clicks-shared/utils/otpSendGuard.js
+ M clicks-api/clicks-shared/utils/parseJobLocation.js
+ M clicks-api/clicks-shared/utils/payloadCache.js
+ M clicks-api/clicks-shared/utils/phone.js
+ M clicks-api/clicks-shared/utils/qatarCoverage.js
+ M clicks-api/clicks-shared/utils/skipcash.js
+ M clicks-api/clicks-shared/utils/skipcash.test.js
+ M clicks-api/clicks-shared/utils/technicianSettlement.js
+ M clicks-api/docs/DATABASE.md
+ M clicks-api/ops/deploy-admin-api-production.ps1
+ M clicks-api/ops/deploy-tech-api-production.ps1
+ M clicks-api/scripts/check-shared-deps.js
+ M clicks-api/scripts/content/privacy-policy-v2.html
+ M clicks-api/scripts/qa-admin-report.md
+ M clicks-api/scripts/qa-customer-intensive.js
+ M clicks-api/scripts/qa-customer-lifecycle-2026-11-13.md
+ M clicks-api/scripts/qa-partner-checklist.md
+ M clicks-api/scripts/qa-play-store-compliance.js
+ M clicks-api/scripts/upsert-privacy-policy.js
+ M clicks-api/tests/helpers/skipcash.js
+ M clicks-api/tests/integration/admin-receipt-download.integration.test.js
+ M clicks-api/tests/integration/contact-us-admin.integration.test.js
+ M clicks-api/tests/integration/customer-price-inbox-receipt-cash.integration.test.js
+ M clicks-api/tests/integration/fcm-payload-shape.integration.test.js
+ M clicks-api/tests/integration/mobile-pagination.integration.test.js
+ M clicks-api/tests/integration/notify-customer.integration.test.js
+ M clicks-api/tests/integration/otp.integration.test.js
+ M clicks-api/tests/integration/service-request-terminal.integration.test.js
+ M clicks-api/tests/integration/socket-reconnect.integration.test.js
+ M clicks-api/tests/integration/technician-multi-job-hold.integration.test.js
+ M clicks-api/tests/setupMocks.js
+ M clicks-business-web/README.md
+ M clicks-business-web/index.html
+ M clicks-business-web/src/components/BusinessSidebar.css
+ M clicks-business-web/src/components/BusinessSidebar.jsx
+ M clicks-business-web/src/pages/Login/Login.css
+ M clicks-business-web/src/pages/Login/Login.jsx
+ M clicks-business/README.md
+ M clicks-business/lib/core/helper/assets_manager.dart
+ M clicks-business/lib/features/auth/login_screen.dart
+ M clicks-business/lib/features/home/home_screen.dart
+ M clicks-business/lib/features/splash/splash_screen.dart
+ M clicks-finance-web/index.html
+ D clicks-finance-web/public/logo/auth.png
+ M clicks-finance-web/src/App.jsx
+ M clicks-finance-web/src/components/AdminLayout.css
+ M clicks-finance-web/src/components/AdminSidebar.css
+ M clicks-finance-web/src/components/DataTable/DataTable.css
+ M clicks-finance-web/src/components/DataTable/DataTable.jsx
+ M clicks-finance-web/src/components/DataTable/TableContent.jsx
+ M clicks-finance-web/src/components/DataTable/TableHeader.jsx
+ M clicks-finance-web/src/components/FinanceLayout.jsx
+ M clicks-finance-web/src/components/FinanceSidebar.jsx
+ M clicks-finance-web/src/components/FinanceTopBar.jsx
+ M clicks-finance-web/src/components/PrimaryButton.jsx
+ M clicks-finance-web/src/index.jsx
+ M clicks-finance-web/src/pages/Dashboard/Dashboard.jsx
+ M clicks-finance-web/src/pages/JobDetail/JobDetail.css
+ M clicks-finance-web/src/pages/JobDetail/JobDetail.jsx
+ M clicks-finance-web/src/pages/Jobs/Jobs.css
+ M clicks-finance-web/src/pages/Jobs/Jobs.jsx
+ M clicks-finance-web/src/pages/Login/Login.css
+ M clicks-finance-web/src/pages/Login/Login.jsx
+ M clicks-finance-web/src/pages/Purchases/Purchases.css
+ M clicks-finance-web/src/pages/Purchases/Purchases.jsx
+ M clicks-finance-web/src/pages/Refunds/JobPayments.jsx
+ M clicks-finance-web/src/pages/Refunds/Refunds.css
+ M clicks-finance-web/src/pages/Refunds/refundUi.jsx
+ M clicks-finance-web/src/pages/Settlements/JobPicker.jsx
+ M clicks-finance-web/src/pages/Settlements/SettlementDetail.jsx
+ M clicks-finance-web/src/pages/Settlements/Settlements.css
+ M clicks-finance-web/src/pages/Settlements/Settlements.jsx
+ M clicks-finance-web/src/pages/Settlements/settlementMath.js
+ M clicks-finance-web/src/pages/Vendors/Vendors.jsx
+ M clicks-finance-web/src/store/authSlice.js
+ M clicks-finance-web/src/store/portalApi.js
+ M clicks-finance-web/src/store/store.js
+ M clicks-finance-web/src/styles/fonts.css
+ M clicks-finance-web/vite.config.mjs
+ M clicks-interface/index.html
+ M clicks-interface/public/logo/SanadLogo.png
+ M clicks-interface/public/privacy-policy.html
+ M clicks-interface/public/terms-and-conditions.html
+ M clicks-interface/src/App.jsx
+ M clicks-interface/src/components/AddAdminModal.jsx
+ M clicks-interface/src/components/AddJobModal.jsx
+ M clicks-interface/src/components/AdminLayout.jsx
+ M clicks-interface/src/components/AdminSidebar.css
+ M clicks-interface/src/components/AdminSidebar.jsx
+ M clicks-interface/src/components/AdminTopBar.jsx
+ M clicks-interface/src/components/BusinessJobNotification.css
+ M clicks-interface/src/components/BusinessJobNotification.jsx
+ M clicks-interface/src/components/CustomSelect.css
+ M clicks-interface/src/components/EditAdminModal.jsx
+ M clicks-interface/src/components/FilterDropdown.jsx
+ M clicks-interface/src/components/HoldRequestNotification.css
+ M clicks-interface/src/components/HoldRequestNotification.jsx
+ M clicks-interface/src/components/JobFilterDropdown.jsx
+ M clicks-interface/src/components/JobStatsStrip.jsx
+ M clicks-interface/src/components/ProtectedRoute.jsx
+ M clicks-interface/src/components/PublicLayout.css
+ M clicks-interface/src/components/PublicLayout.jsx
+ M clicks-interface/src/components/SOSNotification.css
+ M clicks-interface/src/components/SOSNotification.jsx
+ M clicks-interface/src/components/ServiceRequestNotification.jsx
+ M clicks-interface/src/components/SettleBalanceModal.jsx
+ M clicks-interface/src/components/TechnicianJobNotification.jsx
+ M clicks-interface/src/constants/jobTypes.js
+ M clicks-interface/src/pages/AccountDeletionPage.jsx
+ M clicks-interface/src/pages/Dashboard/DashboardCharts.jsx
+ M clicks-interface/src/pages/DataAnalysis/DataAnalysis.css
+ M clicks-interface/src/pages/DataAnalysis/DataAnalysis.jsx
+ M clicks-interface/src/pages/DataAnalysis/DataAnalysisCharts.jsx
+ M clicks-interface/src/pages/Finance/Finance.jsx
+ M clicks-interface/src/pages/JobDetails/JobDetails.css
+ M clicks-interface/src/pages/JobDetails/JobDetails.jsx
+ M clicks-interface/src/pages/JobDetails/JobProgressTimeline.jsx
+ M clicks-interface/src/pages/JobManagement/AddNewJob.jsx
+ M clicks-interface/src/pages/JobManagement/Jobs.jsx
+ M clicks-interface/src/pages/LeadManagement/Leads.jsx
+ M clicks-interface/src/pages/Login.css
+ M clicks-interface/src/pages/Login.jsx
+ M clicks-interface/src/pages/Memberships/MembershipDetailModal.jsx
+ M clicks-interface/src/pages/Memberships/MembershipPlanEditor.jsx
+ M clicks-interface/src/pages/Memberships/Memberships.css
+ M clicks-interface/src/pages/Memberships/planForm.js
+ M clicks-interface/src/pages/Memberships/planForm.test.js
+ M clicks-interface/src/pages/PartnerManagement/PartnerDetails.jsx
+ M clicks-interface/src/pages/PartnerManagement/Partners.jsx
+ M clicks-interface/src/pages/Payments/PaymentLedger.jsx
+ M clicks-interface/src/pages/Payments/paymentUi.jsx
+ M clicks-interface/src/pages/Performance/Performance.jsx
+ M clicks-interface/src/pages/SOSInbox/SOSInbox.css
+ M clicks-interface/src/pages/SOSInbox/SOSInbox.jsx
+ M clicks-interface/src/pages/ServiceRequests/ServiceRequestsInbox.jsx
+ M clicks-interface/src/pages/TechnicianLogs/TechnicianLogs.jsx
+ M clicks-interface/src/pages/TechnicianManagement/TechnicianDetails.jsx
+ M clicks-interface/src/store/apiSlice.js
+ M clicks-interface/src/store/dataAnalysisApi.js
+ M clicks-interface/src/store/jobApi.js
+ M clicks-interface/src/store/leadApi.js
+ M clicks-interface/src/store/serviceRequestApi.js
+ M clicks-interface/src/store/store.js
+ M clicks-interface/src/styles/brand.css
+ M clicks-interface/src/styles/responsive.css
+ M clicks-interface/src/utils/adminRoles.js
+ M clicks-interface/src/utils/notificationUtils.js
+ M clicks-landing
+ M clicks-partner/lib/core/helper/assets_manager.dart
+ M clicks-partner/lib/features/auth/login_screen.dart
+ M clicks-partner/lib/features/home/home_screen.dart
+ M clicks-partner/lib/features/splash/splash_screen.dart
+ M clicks-technician/android/app/build.gradle.kts
+ M clicks-technician/android/app/src/main/AndroidManifest.xml
+ M clicks-technician/android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+ M clicks-technician/android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+ M clicks-technician/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+ M clicks-technician/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+ M clicks-technician/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png
+ M clicks-technician/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png
+ M clicks-technician/ios/Runner/Info.plist
+ M clicks-technician/lib/app_root.dart
+ M clicks-technician/lib/core/helper/assets_manager.dart
+ M clicks-technician/lib/core/permissions/background_location_disclosure.dart
+ M clicks-technician/lib/core/permissions/technician_permissions.dart
+ M clicks-technician/lib/features/auth/login/ui/view/login_screen.dart
+ M clicks-technician/lib/features/home/ui/cubit/home_cubit.dart
+ M clicks-technician/lib/features/home/ui/view/invoice_screen.dart
+ M clicks-technician/lib/features/splash/splash_screen.dart
+ M clicks-technician/lib/features/welcome/ui/welcome_screen.dart
+ M clicks-user/BUILD.md
+ M clicks-user/android/app/build.gradle.kts
+ M clicks-user/android/app/src/main/AndroidManifest.xml
+ M clicks-user/android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+ M clicks-user/android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+ M clicks-user/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+ M clicks-user/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+ M clicks-user/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+ M "clicks-user/assets/images/App icon.png"
+ D clicks-user/assets/images/login_bg.png
+ M clicks-user/assets/images/new_logo.png
+ M clicks-user/assets/legal/terms-and-conditions.ar.html
+ M clicks-user/assets/legal/terms-and-conditions.en.html
+ M clicks-user/assets/translations/ar.json
+ M clicks-user/assets/translations/en.json
+ M clicks-user/ios/Podfile
+ M clicks-user/ios/Runner.xcodeproj/project.pbxproj
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-50x50@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-50x50@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-57x57@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-57x57@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-72x72@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-72x72@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png
+ M clicks-user/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png
+ M clicks-user/ios/Runner/Info.plist
+ M clicks-user/lib/app_root.dart
+ M clicks-user/lib/core/api/auth_session.dart
+ M clicks-user/lib/core/api/dio_helper.dart
+ M clicks-user/lib/core/api/end_points.dart
+ M clicks-user/lib/core/components/app_button.dart
+ M clicks-user/lib/core/components/app_text_field.dart
+ M clicks-user/lib/core/components/clicks_app_header.dart
+ M clicks-user/lib/core/components/clicks_logo.dart
+ M clicks-user/lib/core/config/app_config.dart
+ M clicks-user/lib/core/config/public_config.dart
+ M clicks-user/lib/core/helper/app_snack_bars.dart
+ M clicks-user/lib/core/helper/assets_manager.dart
+ M clicks-user/lib/core/helper/booking_errors.dart
+ M clicks-user/lib/core/helper/content_repository.dart
+ M clicks-user/lib/core/monitoring/sentry_config.dart
+ M clicks-user/lib/core/routing/router.dart
+ M clicks-user/lib/core/services/customer_notification_router.dart
+ M clicks-user/lib/core/services/fcm_notification_service.dart
+ M clicks-user/lib/core/services/session_resume.dart
+ M clicks-user/lib/core/services/session_sync.dart
+ M clicks-user/lib/core/sos_services/customer_socket_service.dart
+ M clicks-user/lib/core/sos_services/sos_cubit.dart
+ M clicks-user/lib/features/activity/activity_details_screen.dart
+ M clicks-user/lib/features/activity/activity_screen.dart
+ M clicks-user/lib/features/activity/cubit/activity_cubit.dart
+ M clicks-user/lib/features/activity/cubit/activity_state.dart
+ M clicks-user/lib/features/activity/models/job_history_response.dart
+ M clicks-user/lib/features/activity/receipt_opener_io.dart
+ M clicks-user/lib/features/activity/widgets/contact_support_sheet.dart
+ M clicks-user/lib/features/auth/forget_password/ui/cubit/forget_password_cubit.dart
+ M clicks-user/lib/features/auth/forget_password/ui/view/forget_password_screen.dart
+ M clicks-user/lib/features/auth/forget_password/ui/view/widgets/forget_password_step_one_view.dart
+ M clicks-user/lib/features/auth/forget_password/ui/view/widgets/forget_password_step_two_view.dart
+ M clicks-user/lib/features/auth/forget_password/ui/view/widgets/forget_password_steps_view.dart
+ M clicks-user/lib/features/auth/login/ui/cubit/login_cubit.dart
+ M clicks-user/lib/features/auth/login/ui/view/login_screen.dart
+ M clicks-user/lib/features/auth/register/ui/cubit/register_cubit.dart
+ M clicks-user/lib/features/auth/register/ui/view/register_screen.dart
+ M clicks-user/lib/features/auth/register/ui/view/widgets/register_step_one_view.dart
+ M clicks-user/lib/features/auth/register/ui/view/widgets/register_step_three_view.dart
+ M clicks-user/lib/features/auth/register/ui/view/widgets/register_step_two_view.dart
+ M clicks-user/lib/features/auth/register/ui/view/widgets/register_steps_view.dart
+ M clicks-user/lib/features/home/confirm_location_sheet.dart
+ M clicks-user/lib/features/home/finding_technician_screen.dart
+ M clicks-user/lib/features/home/garage_job_card.dart
+ M clicks-user/lib/features/home/home_screen.dart
+ M clicks-user/lib/features/home/in_call_screen.dart
+ M clicks-user/lib/features/home/job_cancel_api.dart
+ M clicks-user/lib/features/home/job_in_progress_screen.dart
+ M clicks-user/lib/features/home/job_price.dart
+ M clicks-user/lib/features/home/payment_hold_screen.dart
+ M clicks-user/lib/features/home/rating_bottom_sheet.dart
+ M clicks-user/lib/features/home/skipcash_api.dart
+ M clicks-user/lib/features/home/skipcash_pay.dart
+ M clicks-user/lib/features/home/technician_tracking_screen.dart
+ M clicks-user/lib/features/home/timer_sos_screen.dart
+ M clicks-user/lib/features/home/upcoming_booking_card.dart
+ M clicks-user/lib/features/language/change_language_screen.dart
+ M clicks-user/lib/features/main/ui/view/main_screen.dart
+ M clicks-user/lib/features/membership/membership_hub_screen.dart
+ M clicks-user/lib/features/my_cars/cubit/my_cars_cubit.dart
+ M clicks-user/lib/features/my_cars/cubit/my_cars_state.dart
+ M clicks-user/lib/features/my_cars/my_cars_screen.dart
+ M clicks-user/lib/features/notifications/models/notification_model.dart
+ M clicks-user/lib/features/notifications/notifications_screen.dart
+ M clicks-user/lib/features/services/service_request_api.dart
+ M clicks-user/lib/features/services/service_request_sheet.dart
+ M clicks-user/lib/features/services/service_waiting_screen.dart
+ M clicks-user/lib/features/services/services_screen.dart
+ M clicks-user/lib/features/settings/ui/view/change_password_screen.dart
+ M clicks-user/lib/features/settings/ui/view/contact_us_screen.dart
+ M clicks-user/lib/features/settings/ui/view/edit_profile_screen.dart
+ M clicks-user/lib/features/settings/ui/view/faqs_screen.dart
+ M clicks-user/lib/features/settings/ui/view/my_requests_screen.dart
+ M clicks-user/lib/features/settings/ui/view/privacy_policy_screen.dart
+ M clicks-user/lib/features/settings/ui/view/settings_screen.dart
+ M clicks-user/lib/features/settings/ui/view/terms_conditions_screen.dart
+ M clicks-user/lib/features/splash/splash_screen.dart
+ M clicks-user/lib/features/welcome/ui/welcome_screen.dart
+ M clicks-user/lib/firebase_options.dart
+ M clicks-user/lib/main.dart
+ M clicks-user/pubspec.lock
+ M clicks-user/pubspec.yaml
+ M clicks-user/scripts/build-aab-production.ps1
+ D clicks-user/test/widget_test.dart
+?? clicks-admin/assets/images/sanad_rsa_logo.png
+?? clicks-admin/assets/images/sanad_rsa_logo_header.png
+?? clicks-api/clicks-admin-api/src/controllers/countryController.js
+?? clicks-api/clicks-admin-api/src/controllers/financeCashboxController.js
+?? clicks-api/clicks-admin-api/src/controllers/financeReportController.js
+?? clicks-api/clicks-admin-api/src/controllers/onboardingController.js
+?? clicks-api/clicks-admin-api/src/controllers/superController.js
+?? clicks-api/clicks-admin-api/src/controllers/superExtrasController.js
+?? clicks-api/clicks-admin-api/src/controllers/superInsightsController.js
+?? clicks-api/clicks-admin-api/src/controllers/superPeopleController.js
+?? clicks-api/clicks-admin-api/src/controllers/superWatchController.js
+?? clicks-api/clicks-admin-api/src/middleware/countryGuard.js
+?? clicks-api/clicks-admin-api/src/routes/announcements.js
+?? clicks-api/clicks-admin-api/src/routes/countries.js
+?? clicks-api/clicks-admin-api/src/routes/onboarding.js
+?? clicks-api/clicks-admin-api/src/routes/super.js
+?? clicks-api/clicks-admin-api/src/services/dataAnalysisDashboard.js
+?? clicks-api/clicks-admin-api/src/services/digestScheduler.js
+?? clicks-api/clicks-admin-api/src/services/superActions.js
+?? clicks-api/clicks-admin-api/src/services/superControl.js
+?? clicks-api/clicks-admin-api/src/services/superExtras.js
+?? clicks-api/clicks-admin-api/src/services/superFinance.js
+?? clicks-api/clicks-admin-api/src/services/superInsights.js
+?? clicks-api/clicks-admin-api/src/services/superPeople.js
+?? clicks-api/clicks-admin-api/src/services/superWatch.js
+?? clicks-api/clicks-admin-api/src/utils/twoStep.js
+?? clicks-api/clicks-customer-tech-api/src/controllers/freeInspectionController.js
+?? clicks-api/clicks-customer-tech-api/src/controllers/inspectionFeeController.js
+?? clicks-api/clicks-customer-tech-api/src/controllers/paymentCardController.js
+?? clicks-api/clicks-customer-tech-api/src/routes/freeInspectionRoutes.js
+?? clicks-api/clicks-customer-tech-api/src/routes/paymentCardRoutes.js
+?? clicks-api/clicks-customer-tech-api/src/utils/customerMarket.js
+?? clicks-api/clicks-shared/constants/bookableServices.js
+?? clicks-api/clicks-shared/constants/financeJobIssues.js
+?? clicks-api/clicks-shared/middleware/country.js
+?? clicks-api/clicks-shared/models/Announcement.js
+?? clicks-api/clicks-shared/models/ChartNote.js
+?? clicks-api/clicks-shared/models/Country.js
+?? clicks-api/clicks-shared/models/CountryCost.js
+?? clicks-api/clicks-shared/models/CountryZoneVersion.js
+?? clicks-api/clicks-shared/models/CoverageMiss.js
+?? clicks-api/clicks-shared/models/CustomerOnboarding.js
+?? clicks-api/clicks-shared/models/FinanceCashMovement.js
+?? clicks-api/clicks-shared/models/FreeInspection.js
+?? clicks-api/clicks-shared/models/HeadOfficeSetting.js
+?? clicks-api/clicks-shared/models/HeadOfficeTask.js
+?? clicks-api/clicks-shared/models/SavedCard.js
+?? clicks-api/clicks-shared/models/plugins/
+?? clicks-api/clicks-shared/services/countryRegistry.js
+?? clicks-api/clicks-shared/services/countryZones.js
+?? clicks-api/clicks-shared/services/currencyUsd.js
+?? clicks-api/clicks-shared/services/customerOnboardingClaim.js
+?? clicks-api/clicks-shared/services/eventMarket.js
+?? clicks-api/clicks-shared/services/freeInspection.js
+?? clicks-api/clicks-shared/services/inspectionFee.js
+?? clicks-api/clicks-shared/services/inspectionFeeReport.js
+?? clicks-api/clicks-shared/services/savedCards.js
+?? clicks-api/clicks-shared/services/serviceBooking.js
+?? clicks-api/clicks-shared/services/serviceBookingSweeper.js
+?? clicks-api/clicks-shared/services/serviceBookingWhen.test.js
+?? clicks-api/clicks-shared/services/technicianCashBalance.js
+?? clicks-api/clicks-shared/utils/adminLeadListFilters.js
+?? clicks-api/clicks-shared/utils/adminLeadListFilters.test.js
+?? clicks-api/clicks-shared/utils/businessClock.js
+?? clicks-api/clicks-shared/utils/businessClock.test.js
+?? clicks-api/clicks-shared/utils/countries.js
+?? clicks-api/clicks-shared/utils/countryContext.js
+?? clicks-api/clicks-shared/utils/geoShapes.js
+?? clicks-api/clicks-shared/utils/otpAllowlist.js
+?? clicks-api/clicks-shared/utils/qatarCalendar.js
+?? clicks-api/clicks-shared/utils/serviceAreas.js
+?? clicks-api/clicks-shared/utils/staffAccount.js
+?? clicks-api/docs/APP_SETTINGS.md
+?? clicks-api/ops/set-release-label.ps1
+?? clicks-api/scripts/backdate-october-2026-completions.js
+?? clicks-api/scripts/backfill-country-qa.js
+?? clicks-api/scripts/complete-october-2026-jobs.js
+?? clicks-api/scripts/migrate-country-unique-indexes.js
+?? clicks-api/scripts/migrate-package-categories.js
+?? clicks-api/scripts/qa-otp-gcc-allowlist.js
+?? clicks-api/scripts/seed-staging-countries.js
+?? clicks-api/scripts/send-head-office-digest.js
+?? clicks-api/scripts/trial-country-scripts-on-copy.js
+?? clicks-api/tests/integration/admin-assignment-roster-fresh.integration.test.js
+?? clicks-api/tests/integration/admin-leads-list-filters.integration.test.js
+?? clicks-api/tests/integration/admin-sign-in-steps.integration.test.js
+?? clicks-api/tests/integration/code-sign-in.integration.test.js
+?? clicks-api/tests/integration/country-tenant.integration.test.js
+?? clicks-api/tests/integration/customer-history-total.integration.test.js
+?? clicks-api/tests/integration/customer-onboarding.integration.test.js
+?? clicks-api/tests/integration/data-analysis-dashboard.integration.test.js
+?? clicks-api/tests/integration/finance-audit-ease.integration.test.js
+?? clicks-api/tests/integration/free-inspection.integration.test.js
+?? clicks-api/tests/integration/inspection-fee.integration.test.js
+?? clicks-api/tests/integration/intl-phones-service-areas.integration.test.js
+?? clicks-api/tests/integration/job-step-locations.integration.test.js
+?? clicks-api/tests/integration/membership-recurring.integration.test.js
+?? clicks-api/tests/integration/otp-allowlist.integration.test.js
+?? clicks-api/tests/integration/otp-message-language.integration.test.js
+?? clicks-api/tests/integration/package-renewal-told-to-app.integration.test.js
+?? clicks-api/tests/integration/packages.integration.test.js
+?? clicks-api/tests/integration/saved-cards.integration.test.js
+?? clicks-api/tests/integration/sentry-handled-errors.integration.test.js
+?? clicks-api/tests/integration/service-booking-upgrade.integration.test.js
+?? clicks-api/tests/integration/skipcash-time-limit.integration.test.js
+?? clicks-api/tests/integration/sos-cancel-rest.integration.test.js
+?? clicks-api/tests/integration/super-extras.integration.test.js
+?? clicks-api/tests/integration/super-insights.integration.test.js
+?? clicks-api/tests/integration/super-watch.integration.test.js
+?? clicks-api/tests/integration/technician-dashboard-earnings.integration.test.js
+?? clicks-api/tests/integration/technician-job-solid.integration.test.js
+?? clicks-api/tests/integration/technician-notifications.integration.test.js
+?? clicks-api/tests/integration/technician-qa-1128.integration.test.js
+?? clicks-business-web/public/logo/SanadLogo.png
+?? clicks-business/assets/images/sanad_rsa_logo.png
+?? clicks-business/assets/images/sanad_rsa_logo_header.png
+?? clicks-finance-web/public/logo/SanadLogo.png
+?? clicks-finance-web/public/logo/auth.webp
+?? clicks-finance-web/src/pages/JobDetail/JobDetailIssues.css
+?? clicks-finance-web/src/pages/JobDetail/JobDetailIssues.jsx
+?? clicks-finance-web/src/pages/JobDetail/JobInspectionFee.jsx
+?? clicks-finance-web/src/pages/Jobs/jobFilters.js
+?? clicks-finance-web/src/pages/Money/
+?? clicks-finance-web/src/pages/Settlements/TechnicianCashSummary.jsx
+?? clicks-finance-web/src/styles/reset.css
+?? clicks-finance-web/src/styles/ui.css
+?? clicks-finance-web/src/utils/market.js
+?? clicks-interface/public/logo/sanad-rsa.png
+?? clicks-interface/src/components/AnnouncementBar.css
+?? clicks-interface/src/components/AnnouncementBar.jsx
+?? clicks-interface/src/components/InspectionFee.css
+?? clicks-interface/src/components/InspectionFeePanel.jsx
+?? clicks-interface/src/components/LeadFilterDropdown.jsx
+?? clicks-interface/src/components/LeadStatsStrip.jsx
+?? clicks-interface/src/components/MarketChip.jsx
+?? clicks-interface/src/components/MarketGate.jsx
+?? clicks-interface/src/pages/AppSettings/
+?? clicks-interface/src/pages/Onboarding/
+?? clicks-interface/src/pages/ServiceRequests/ServiceRequests.css
+?? clicks-interface/src/pages/Super/
+?? clicks-interface/src/store/countryApi.js
+?? clicks-interface/src/store/marketSlice.js
+?? clicks-interface/src/store/onboardingApi.js
+?? clicks-interface/src/store/opsSettingsApi.js
+?? clicks-interface/src/store/superInsightsApi.js
+?? clicks-interface/src/utils/inspectionFee.js
+?? clicks-interface/src/utils/inspectionFee.test.js
+?? clicks-interface/src/utils/market.js
+?? clicks-interface/src/utils/shell.js
+?? clicks-partner/assets/images/sanad_rsa_logo.png
+?? clicks-partner/assets/images/sanad_rsa_logo_header.png
+?? clicks-technician/assets/images/sanad_rsa_logo.png
+?? clicks-technician/assets/images/sanad_rsa_logo_ar.png
+?? clicks-technician/assets/images/sanad_rsa_logo_header.png
+?? clicks-user/STORE_DEVICE_CHECKLIST.md
+?? clicks-user/STORE_PRIVACY_ANSWERS.md
+?? clicks-user/android/app/google-services.json.broken
+?? clicks-user/android/app/src/main/res/drawable/ic_stat_clicks.xml
+?? clicks-user/android/app/src/main/res/values/colors.xml
+?? clicks-user/assets/images/auth_bg.jpg
+?? clicks-user/assets/images/sanad_rsa_logo.png
+?? clicks-user/assets/images/sanad_rsa_logo_ar.png
+?? clicks-user/assets/images/sanad_rsa_logo_header.png
+?? clicks-user/assets/images/service_battery.jpg
+?? clicks-user/assets/images/service_breakdown.jpg
+?? clicks-user/assets/images/service_full_service.jpg
+?? clicks-user/assets/images/service_oil.jpg
+?? clicks-user/assets/images/service_tinting.jpg
+?? clicks-user/assets/images/service_tyre.jpg
+?? clicks-user/assets/images/service_wash_exterior.jpg
+?? clicks-user/assets/images/service_wash_full.jpg
+?? clicks-user/assets/images/service_wash_interior.jpg
+?? clicks-user/assets/images/service_wash_polish.jpg
+?? clicks-user/assets/legal/privacy-policy.ar.html
+?? clicks-user/assets/legal/privacy_policy.html
+?? clicks-user/ios/Runner/PrivacyInfo.xcprivacy
+?? clicks-user/ios/Runner/Runner.entitlements
+?? clicks-user/ios/Runner/ar.lproj/
+?? clicks-user/ios/Runner/en.lproj/
+?? clicks-user/lib/core/components/auth/
+?? clicks-user/lib/core/components/ltr.dart
+?? clicks-user/lib/core/components/otp_resend_row.dart
+?? clicks-user/lib/core/components/phone_number_field.dart
+?? clicks-user/lib/core/helper/app_language.dart
+?? clicks-user/lib/core/helper/date_labels.dart
+?? clicks-user/lib/core/helper/input_formatters.dart
+?? clicks-user/lib/core/helper/phone_number.dart
+?? clicks-user/lib/core/helper/sent_code.dart
+?? clicks-user/lib/core/helper/service_labels.dart
+?? clicks-user/lib/core/services/notification_permission.dart
+?? clicks-user/lib/core/sos_services/once_per_connection.dart
+?? clicks-user/lib/features/home/cancel_feedback.dart
+?? clicks-user/lib/features/home/home_session_cards.dart
+?? clicks-user/lib/features/inspection/
+?? clicks-user/scripts/build-ios-production.sh
+?? clicks-user/scripts/run-android-dev.ps1
+?? clicks-user/scripts/sync-privacy-policy.js
+?? clicks-user/test/activity_refresh_test.dart
+?? clicks-user/test/app_language_test.dart
+?? clicks-user/test/arabic_rtl_test.dart
+?? clicks-user/test/auth_followups_test.dart
+?? clicks-user/test/cancel_gaps_test.dart
+?? clicks-user/test/finding_technician_test.dart
+?? clicks-user/test/free_inspection_fixes_test.dart
+?? clicks-user/test/free_inspection_test.dart
+?? clicks-user/test/home_never_trapped_test.dart
+?? clicks-user/test/notification_permission_test.dart
+?? clicks-user/test/phone_number_test.dart
+?? clicks-user/test/predeploy_fixes_test.dart
+?? clicks-user/test/push_notifications_test.dart
+?? clicks-user/test/services_screen_test.dart
+?? clicks-user/test/signup_fixes_test.dart
+?? clicks-user/test/socket_lifecycle_test.dart
+?? clicks-user/test/store_launch_fixes_test.dart
+?? clicks-user/test_visual/
+?? docs/investigations/admin-technician-qa-2026-11-21.md
+?? docs/investigations/country-tenants-phone-test-2026-11-26/
+?? docs/investigations/deploy-2026-11-24/
+?? docs/investigations/deploy-2026-11-25/
+?? docs/investigations/deploy-landing-seo-2026-11-24.md
+?? docs/investigations/dispatcher-qa-2026-11-28.md
+?? docs/investigations/dispatcher-qa-2026-11-28/
+?? docs/investigations/head-office-audit-2026-11-27/
+?? docs/investigations/phone-test-2026-11-22.md
+?? docs/investigations/phone-test-2026-11-22/
+?? docs/investigations/technician-app-full-qa-2026-11-22.md
+?? docs/investigations/technician-app-qa-2026-11-22/
+?? docs/investigations/technician-design-versions-2026-11-22/
+?? docs/investigations/technician-price-complete-qa-2026-11-22.md
+?? docs/investigations/technician-price-qa-2026-11-22/
+?? docs/investigations/technician-qa-2026-11-27.md
+?? docs/investigations/technician-qa-2026-11-27/
+?? docs/investigations/technician-qa-2026-11-28.md
+?? docs/plans/
+?? pitch/
+?? reports/_qfc_dpr_extract.txt
+?? tools/__pycache__/
+?? tools/apply_sanad_rsa_logo.py
+?? tools/brand/
+?? tools/sanad_rsa_logo_variants.py

@@ -142,6 +142,18 @@
   cursor: not-allowed;
 }
 
+/* The server's reason when a save is refused */
+.edit-client-modal-error {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  color: #B42318;
+  background: #FEF3F2;
+  border: 1px solid #FECDCA;
+}
+
 /* Footer */
 .edit-client-modal-footer {
   display: flex;

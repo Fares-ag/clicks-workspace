@@ -1,4 +1,12 @@
 const { SupportTicket } = require("../../../clicks-shared/models");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+
+/** The market of a customer's ticket: the job's, else the one they are in. */
+async function ticketMarket(req, jobId) {
+  const { marketOfEvent } = require("../../../clicks-shared/services/eventMarket");
+  if (jobId) return marketOfEvent({ job_id: jobId });
+  return require("../utils/customerMarket").customerListMarket(req);
+}
 
 const createTicket = async (req, res) => {
   try {
@@ -8,6 +16,8 @@ const createTicket = async (req, res) => {
       return res.status(400).json({ error: "Issue type and description required" });
     }
     const ticket = new SupportTicket({
+      // The market of the job it is about, else the one the customer is in.
+      countryCode: await ticketMarket(req, job_id),
       customer_id,
       job_id,
       issue_type,
@@ -17,6 +27,7 @@ const createTicket = async (req, res) => {
     await ticket.save();
     res.status(201).json({ message: "Support ticket created", ticket });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Create ticket failed", details: err.message });
   }
 };
@@ -27,6 +38,7 @@ const getTickets = async (req, res) => {
     const tickets = await SupportTicket.find({ customer_id });
     res.json({ tickets });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Fetch tickets failed", details: err.message });
   }
 };
@@ -41,6 +53,7 @@ const updateTicket = async (req, res) => {
     }
     res.json({ message: "Ticket updated", ticket });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Update ticket failed", details: err.message });
   }
 };

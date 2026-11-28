@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const FinanceUser = require("../models/FinanceUser");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /**
  * Verify JWT for finance portal users (role: "finance").
@@ -36,9 +37,17 @@ async function authenticateFinance(req, res, next) {
 
     req.user = payload;
     req.financeUser = financeUser;
-    next();
+    // The finance portal keeps one market's books: the market its user was
+    // placed in. Users from before markets have none and keep Qatar's.
+    const registry = require("../../../clicks-shared/services/countryRegistry");
+    req.country =
+      (await registry.getCountry(registry.countryCodeOf(financeUser))) ||
+      (await registry.getCountry(registry.DEFAULT_COUNTRY_CODE)) ||
+      req.country;
+    require("../../../clicks-shared/utils/countryContext").continueInCountryScope(req, next);
   } catch (err) {
     console.error("authenticateFinance error:", err);
+    captureHandledError(err, req);
     return res.status(500).json({ message: "Auth failed" });
   }
 }

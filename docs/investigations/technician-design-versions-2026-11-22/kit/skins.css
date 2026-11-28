@@ -1,0 +1,109 @@
+/* The five versions. Each restyles the same components.
+
+   v1  Customer match   the customer app's finish as it is: white, light grey, thin borders, red accents
+   v2  Photo-led        today's technician look kept (photo Home, Poppins), tidied
+   v3  Red header       deep red headers and status blocks, white cards on a warm ground
+   v4  Night            dark surfaces for night shifts and glare, brighter red
+   v5  Large and clear  bigger type and controls, heavy contrast, least decoration            */
+
+/* ── v1 Customer match ─────────────────────────────────────────────────── */
+.v1 { --font: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.v1 .nav a.on { background: transparent; }
+
+/* ── v2 Photo-led ──────────────────────────────────────────────────────── */
+.v2 { --font: Poppins, Arial, sans-serif; --r-card: 16px; --r-btn: 10px; --r-field: 10px; --bg: #FFFFFF; --line: #EAECF0; --fs-h1: 23px; }
+.v2 .card { background: #F9FAFB; }
+.v2 .nav { background: #5C1515; border-top-color: rgba(255,255,255,.16); }
+.v2 .nav a { color: rgba(255,255,255,.82); }
+.v2 .nav a.on { background: var(--red); color: #fff; border-radius: 6px; }
+.v2 .brandbar, .v2 .appbar { border-bottom-color: transparent; }
+.v2 .iconbtn { border-radius: 999px; }
+.v2 .pill { border-radius: 8px; }
+
+/* ── v3 Red header ─────────────────────────────────────────────────────── */
+.v3 { --bg: #F6F2F1; --line: #E9E2E0; --r-card: 18px; --r-btn: 14px; --r-field: 14px; --shadow: 0 1px 2px rgba(60,20,20,.06), 0 6px 16px rgba(60,20,20,.06); }
+.v3 .brandbar, .v3 .appbar { background: linear-gradient(160deg, #A82424 0%, var(--red-dark) 100%); border-bottom: 0; color: #fff; padding-bottom: 16px; }
+.v3 .brandbar .logo { background: #fff; }
+.v3 .appbar .iconbtn, .v3 .brandbar .iconbtn { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.28); color: #fff; }
+.v3 .card { border-color: transparent; }
+.v3 .nav { border-top: 0; box-shadow: 0 -4px 16px rgba(60,20,20,.08); }
+.v3 .nav a.on { background: var(--red-wash); border-radius: 12px; }
+.v3 .sheet { border-radius: 26px 26px 0 0; }
+.v3 .chip { border-color: transparent; box-shadow: var(--shadow); }
+
+/* ── v4 Night ──────────────────────────────────────────────────────────── */
+.v4 { --font: Poppins, Arial, sans-serif; --bg: #0F1114; --card: #1A1D21; --line: #2A2F36; --ink: #F2F4F7; --muted: #A4ACB9; --faint: #7A8494;
+  --field: #14171A; --field-line: #353B44; --red: #D43A36; --red-dark: #8E1F1F; --red-wash: #2A1414; --red-line: #5A2020;
+  --green: #6CE9A6; --green-bg: #0E2A1C; --amber: #FDB022; --amber-bg: #2B200A; --blue: #84CAFF; --blue-bg: #0E2236; --danger: #FDA29B; --danger-bg: #2D1210;
+  border-color: #000; }
+.v4 .logo { background: #fff; }
+.v4 .iconbtn { color: var(--ink); }
+.v4 .handle { background: #3A404A; }
+.v4 .sheet, .v4 .dialog { box-shadow: 0 -8px 30px rgba(0,0,0,.6); }
+.v4 .map { filter: invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.6); }
+.v4 .maptop .iconbtn, .v4 .mapfab, .v4 .statuschip { background: #1A1D21; color: #F2F4F7; }
+.v4 .statuschip, .v4 .mapfab { color: #FF8A84; }
+.v4 .btn.white { background: #F2F4F7; border-color: #F2F4F7; color: #8E1F1F; }
+.v4 .btn.grey { color: var(--ink); }
+.v4 .bars i { background: #2A2F36; }
+.v4 .bars i.on { background: var(--red); }
+.v4 .sigpad { background: #F2F4F7; }
+.v4 .sigpad svg { stroke: #17181A; }
+.v4 .item .ic, .v4 .avatar { background: #22262B; }
+
+/* ── v5 Large and clear ────────────────────────────────────────────────── */
+.v5 { --fs: 16px; --fs-sm: 13.5px; --fs-h1: 28px; --fs-h2: 20px; --h-btn: 58px; --r-card: 10px; --r-btn: 10px; --r-field: 10px;
+  --bg: #FFFFFF; --line: #C9CDD3; --muted: #3F454D; --faint: #6B7280; --field-line: #17181A; }
+.v5 .btn { font-size: 18px; font-weight: 700; border-width: 2px; }
+.v5 .btn.sm { height: 44px; font-size: 15px; }
+.v5 .card { border-width: 2px; }
+.v5 .input { border-width: 2px; font-size: 18px; }
+.v5 .pill { height: 30px; font-size: 14px; border-radius: 6px; }
+.v5 .chip { height: 42px; font-size: 15px; border-width: 2px; border-radius: 8px; }
+.v5 .nav { border-top: 2px solid #17181A; padding-top: 6px; }
+.v5 .nav a { font-size: 13px; font-weight: 700; color: #17181A; }
+.v5 .nav a.on { background: var(--red); color: #fff; border-radius: 8px; }
+.v5 .nav svg.i { width: 24px; height: 24px; }
+.v5 .iconbtn { width: 48px; height: 48px; border-width: 2px; border-color: #17181A; border-radius: 10px; }
+.v5 .brandbar, .v5 .appbar { border-bottom: 2px solid #17181A; }
+.v5 .price { font-size: 40px; }
+.v5 .pricebox .input { height: 68px; font-size: 34px; }
+.v5 .pay { font-size: 19px; padding: 16px 6px; }
+.v5 .kv { padding: 12px 0; }
+.v5 .item { padding: 16px 0; }
+.v5 .statuschip { height: 46px; font-size: 15px; }
+.v5 .slide { height: 66px; font-size: 18px; border-width: 2px; border-color: #17181A; }
+.v5 .slide .knob { width: 52px; height: 52px; }
+
+/* ── sign-in backdrop per version ───────────────────────────────────────── */
+.v1 .photo.auth, .v4 .photo.auth { background-image: url(assets/road.jpg); }
+.v1 .photo.auth::after { background: linear-gradient(180deg, rgba(0,0,0,.18) 0%, rgba(0,0,0,.12) 38%, rgba(20,8,8,.86) 72%, rgba(20,8,8,.95) 100%); }
+.v4 .photo.auth::after { background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(8,9,11,.82) 45%, #0F1114 78%); }
+.v3 .photo.auth { background: linear-gradient(165deg, #B02828 0%, #7A1A1A 60%, #5C1515 100%); }
+.v3 .photo.auth::after { display: none; }
+.v3 .authform { background: var(--card); color: var(--ink); border-radius: 28px 28px 0 0; padding-top: 26px; box-shadow: 0 -10px 30px rgba(0,0,0,.18); }
+.v3 .authform .field > span { color: var(--muted); }
+.v3 .authtop { padding-top: 60px; }
+.v5 .photo.auth { background: #fff; }
+.v5 .photo.auth::after { display: none; }
+.v5 .authwrap { color: var(--ink); }
+.v5 .authwrap .logo.white { background: var(--red); }
+.v5 .authwrap .field > span { color: var(--muted); }
+
+
+/* ── job sheet heading and status chip per version ──────────────────────── */
+.v2 .statuschip { border-radius: 999px; }
+.v2 .sheet { border-radius: 22px 22px 0 0; }
+.v2 .pricebox .input { background: #F9FAFB; }
+.v3 .sheethead { margin: -10px -16px 0; padding: 22px 16px 16px; border-radius: 26px 26px 0 0; background: linear-gradient(160deg, #A82424 0%, var(--red-dark) 100%); color: #fff; }
+.v3 .sheethead .muted { color: rgba(255,255,255,.82); }
+.v3 .sheet > .handle { position: absolute; top: 8px; left: 50%; margin-left: -20px; background: rgba(255,255,255,.55); z-index: 1; }
+.v3 .statuschip { background: var(--red); color: #fff; }
+.v5 .sheethead .h1 { font-size: 30px; }
+.v5 .sheet { border-top: 2px solid #17181A; border-radius: 0; box-shadow: none; }
+
+
+/* ── Home heading block (v3 only) ───────────────────────────────────────── */
+.v3 .herohead { align-items: flex-start; gap: 10px; padding: 2px 16px 50px; margin-top: -1px; background: linear-gradient(180deg, var(--red-dark) 0%, #6A1616 100%); color: #fff; border-radius: 0 0 26px 26px; }
+.v3 .herohead + .body { margin-top: -46px; position: relative; }
+.v3 .brandbar { background: linear-gradient(160deg, #A82424 0%, var(--red-dark) 100%); padding-bottom: 10px; }

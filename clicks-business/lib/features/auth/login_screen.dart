@@ -69,9 +69,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         SizedBox(height: size.height * 0.28),
                         Align(
                           alignment: AlignmentDirectional.centerStart,
-                          child: SvgPicture.asset(
-                            AssetsManager.loginIconSvg,
-                            height: 56,
+                          child: Image.asset(
+                            AssetsManager.logoHeader,
+                            height: 20,
+                            color: Colors.white,
+                            colorBlendMode: BlendMode.srcIn,
                           ),
                         ),
                         const SizedBox(height: 20),

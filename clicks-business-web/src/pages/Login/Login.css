@@ -24,8 +24,9 @@
 .login-logo {
   margin-top: 70px;
   margin-bottom: 52px;
-  width: 116px;
-  height: 32px;
+  width: auto;
+  height: 34px;
+  object-fit: contain;
 }
 
 .login-title {

@@ -103,7 +103,7 @@ describe("Technician multi-job + on-hold QA matrix (API)", () => {
     expect(second.body.job.job_status).toBe("accepted");
   });
 
-  test("technician cannot hold or resume (admin-only)", async () => {
+  test("technician cannot put a job on hold directly (dispatch decides)", async () => {
     const tech = await seedTechnician();
     const token = technicianToken(tech._id);
     const created = await createAcceptedTechJob(techApp, token);
@@ -114,13 +114,70 @@ describe("Technician multi-job + on-hold QA matrix (API)", () => {
       .set(bearer(token))
       .send({ reason: "Tech attempt" });
     expect(hold.status).toBe(404);
+  });
 
-    await adminHoldJob(jobId, "Admin hold for tech resume test");
-    const resume = await request(techApp)
-      .post(`/api/jobs/${jobId}/resume`)
-      .set(bearer(token))
-      .send({});
-    expect(resume.status).toBe(404);
+  // Owner, 27 Nov 2026: the technician takes a job off hold themselves, and
+  // it is in progress again.
+  describe("the technician resumes their own held job", () => {
+    const techResume = (jobId, token) =>
+      request(techApp).post(`/api/jobs/${jobId}/resume`).set(bearer(token)).send({});
+
+    test("held while in progress: in progress again, and the technician is On Job", async () => {
+      const tech = await seedTechnician();
+      const token = technicianToken(tech._id);
+      const jobId = (await createAcceptedTechJob(techApp, token)).body.job._id;
+      expect((await advanceToInProgress(techApp, token, jobId)).status).toBe(200);
+      expect((await adminHoldJob(jobId, "Waiting for a part")).status).toBe(200);
+
+      const resumed = await techResume(jobId, token);
+      expect(resumed.status).toBe(200);
+      expect(resumed.body.job_status).toBe("in_progress");
+      expect(resumed.body.job.job_status).toBe("in_progress");
+
+      const stored = await Job.findById(jobId);
+      expect(stored.job_status).toBe("in_progress");
+      expect(stored.resumed_at).toBeInstanceOf(Date);
+      // The reason stays for the record.
+      expect(stored.hold_reason).toBe("Waiting for a part");
+      const Technician = require("../../clicks-shared/models/Technician");
+      expect((await Technician.findById(tech._id)).currentStatus).toBe("On Job");
+    });
+
+    test("held before the work began: back to the stage it was held at", async () => {
+      const tech = await seedTechnician();
+      const token = technicianToken(tech._id);
+      const jobId = (await createAcceptedTechJob(techApp, token)).body.job._id;
+      await adminHoldJob(jobId, "Customer asked for later");
+
+      const resumed = await techResume(jobId, token);
+      expect(resumed.status).toBe(200);
+      expect(resumed.body.job_status).toBe("accepted");
+    });
+
+    test("refused while busy with another job, for a job not on hold, and for someone else's job", async () => {
+      const tech = await seedTechnician();
+      const token = technicianToken(tech._id);
+      const held = (await createAcceptedTechJob(techApp, token, { clientName: "Held" })).body.job._id;
+      await advanceToInProgress(techApp, token, held);
+      await adminHoldJob(held, "Waiting for a part");
+      const other = (await createAcceptedTechJob(techApp, token, { clientName: "Other" })).body.job._id;
+
+      const busy = await techResume(held, token);
+      expect(busy.status).toBe(409);
+      expect(busy.body.code).toBe("TECHNICIAN_BUSY");
+      expect((await Job.findById(held)).job_status).toBe("on_hold");
+
+      const notHeld = await techResume(other, token);
+      expect(notHeld.status).toBe(400);
+      expect(notHeld.body.code).toBe("JOB_NOT_ON_HOLD");
+
+      const stranger = await seedTechnician({
+        email: "other.tech@example.com",
+        phone: "+97455500999",
+      });
+      const theirs = await techResume(held, technicianToken(stranger._id));
+      expect(theirs.status).toBe(403);
+    });
   });
 
   test("create is allowed after admin puts the active job on hold", async () => {

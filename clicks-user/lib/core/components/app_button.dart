@@ -90,10 +90,15 @@ class AppButton extends StatelessWidget {
     );
 
     if (isLoading) {
-      return Shimmer.fromColors(
-        baseColor: ColorsManager.mainColor,
-        highlightColor: const Color.fromARGB(255, 190, 62, 62),
-        child: button,
+      // Taps are ignored while loading, so a second tap cannot send the
+      // request again. The button keeps its look (a disabled button would
+      // turn grey under the shimmer).
+      return AbsorbPointer(
+        child: Shimmer.fromColors(
+          baseColor: ColorsManager.mainColor,
+          highlightColor: const Color.fromARGB(255, 190, 62, 62),
+          child: button,
+        ),
       );
     }
 

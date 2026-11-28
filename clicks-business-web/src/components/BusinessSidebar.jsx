@@ -38,7 +38,7 @@ function BusinessSidebar({ isOpen = true, onNavigate }) {
     <aside className={`business-sidebar${isOpen ? "" : " sidebar-collapsed"}`}>
       <div className="sidebar-logo">
         <NavLink to="/" onClick={onNavigate} end>
-          <img src="/logo/Logo.svg" alt="Clicks Logo" className="logo-img" />
+          <img src="/logo/SanadLogo.png" alt="Sanad RSA" className="logo-img" />
         </NavLink>
       </div>
       <nav className="sidebar-nav">

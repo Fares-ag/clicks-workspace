@@ -11,13 +11,45 @@ function flag(name, defaultValue = false) {
 function getLaunchFlags() {
   const isProd = process.env.NODE_ENV === "production";
   const { getSkipcashConfig } = require("../../../clicks-shared/utils/skipcash");
+  const gateway = getSkipcashConfig();
+  const customerMembership = flag("LAUNCH_CUSTOMER_MEMBERSHIP", !isProd);
   return {
     publicSos: flag("LAUNCH_PUBLIC_SOS", !isProd),
     publicSignup: flag("LAUNCH_PUBLIC_SIGNUP", !isProd),
-    customerMembership: flag("LAUNCH_CUSTOMER_MEMBERSHIP", !isProd),
+    customerMembership,
     region: process.env.LAUNCH_REGION || "QA",
-    skipcash: getSkipcashConfig().enabled,
+    // Card payment for JOBS. The app shows "pay by card" on a job from this.
+    skipcash: gateway.jobPayments,
+    // Card payment for PACKAGES: the gateway is on and packages are sold.
+    membershipCard: gateway.enabled && customerMembership,
+    // A package bought by card renews by itself: SkipCash charges the card
+    // again each period until the customer cancels. The app says so before
+    // the customer pays. Off with SKIPCASH_MEMBERSHIP_RECURRING=false.
+    membershipAutoRenew: gateway.membershipRecurring && customerMembership,
+    // Customers can keep a card on SkipCash's page and pay with it next time.
+    savedCards: gateway.savedCards,
+    // Sign in with a code by text message. On unless switched off
+    // (CUSTOMER_CODE_SIGN_IN=false), e.g. while the text provider is down:
+    // the app then asks for the password first again.
+    codeSignIn: flag("CUSTOMER_CODE_SIGN_IN", true),
   };
+}
+
+/**
+ * Accounts that always sign in with their password, never with a code:
+ * CUSTOMER_PASSWORD_ONLY_PHONES, full numbers separated by commas.
+ *
+ * For the account given to Apple's and Google's reviewers. They cannot
+ * receive a text message, and that account's number is the company's own
+ * support line, so a code would only reach whoever holds that phone. Asked
+ * for a code, the server answers "use the password" and the app shows the
+ * password form by itself.
+ */
+function passwordOnlyPhones() {
+  return String(process.env.CUSTOMER_PASSWORD_ONLY_PHONES || "")
+    .split(",")
+    .map((p) => p.replace(/[^+0-9]/g, ""))
+    .filter(Boolean);
 }
 
 function requirePublicSos(req, res, next) {
@@ -54,6 +86,7 @@ function requireCustomerMembership(req, res, next) {
 }
 
 module.exports = {
+  passwordOnlyPhones,
   getLaunchFlags,
   requirePublicSos,
   requirePublicSignup,

@@ -9,6 +9,7 @@ import {
 } from "../../store/paymentsApi";
 import "../../components/ConfirmationModal.css";
 import "./Payments.css";
+import { curCode } from "../../utils/market";
 
 /** Roles the server lets approve or reject refunds (never the requester). */
 export const REFUND_APPROVER_ROLES = ["Super Admin"];
@@ -36,7 +37,7 @@ export function Badge({ tone = "muted", children }) {
 export function formatMoney(value) {
   const n = Number(value);
   if (value == null || value === "" || !Number.isFinite(n)) return "—";
-  return `QAR ${n.toFixed(2)}`;
+  return `${curCode()} ${n.toFixed(2)}`;
 }
 
 export function formatDateTime(raw) {
@@ -227,7 +228,7 @@ export function RequestRefundModal({ jobId, attemptId, label, onClose, onDone })
       fields={[
         {
           key: "amount",
-          label: "Amount (QAR)",
+          label: `Amount (${curCode()})`,
           type: "number",
           hint: "Leave empty to refund everything still refundable",
         },

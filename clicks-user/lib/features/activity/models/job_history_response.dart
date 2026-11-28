@@ -1,3 +1,5 @@
+import 'package:clicks_user/features/home/job_price.dart';
+
 enum JobStatus { ongoing, completed, cancelled }
 
 JobStatus jobStatusFromApi(String v) {
@@ -13,14 +15,27 @@ JobStatus jobStatusFromApi(String v) {
 
 class JobsHistoryResponse {
   final List<JobDto> jobs;
+
+  /// Service requests still waiting for a technician. Only the first page
+  /// includes them; later pages leave this empty.
+  final List<Map<String, dynamic>> pendingBookings;
   final bool hasMore;
-  JobsHistoryResponse({required this.jobs, this.hasMore = false});
+  JobsHistoryResponse({
+    required this.jobs,
+    this.pendingBookings = const [],
+    this.hasMore = false,
+  });
 
   factory JobsHistoryResponse.fromJson(Map<String, dynamic> json) {
     final list = (json['jobs'] as List? ?? []);
+    final pending = (json['pending_bookings'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
     return JobsHistoryResponse(
       jobs:
           list.map((e) => JobDto.fromJson(e as Map<String, dynamic>)).toList(),
+      pendingBookings: pending,
       hasMore: json['has_more'] == true,
     );
   }
@@ -51,6 +66,10 @@ class JobDto {
   final String? vehiclePlateNumber;
   final String? paymentStatus;
   final String? paymentMethod;
+
+  /// What the customer was (or will be) charged: base price plus parts,
+  /// less any membership cover. [price] is only the base price.
+  final num? total;
   final String? businessName;
   final String? businessCutType;
   final double? businessCutPercent;
@@ -61,6 +80,9 @@ class JobDto {
   final int? totalJobTimeMinutes;
   final int? rating;
   final String? serviceDescription;
+
+  /// A job exists but nobody has been assigned yet.
+  final bool awaitingTechnician;
 
   const JobDto({
     required this.id,
@@ -82,6 +104,7 @@ class JobDto {
     this.vehiclePlateNumber,
     this.paymentStatus,
     this.paymentMethod,
+    this.total,
     this.businessName,
     this.businessCutType,
     this.businessCutPercent,
@@ -91,6 +114,7 @@ class JobDto {
     this.rating,
     this.serviceDescription,
     required this.rejectionReasons,
+    this.awaitingTechnician = false,
   });
 
   factory JobDto.fromJson(Map<String, dynamic> json) {
@@ -155,6 +179,7 @@ class JobDto {
       }
     }
 
+    final rawStatus = (json['job_status'] ?? '').toString();
     return JobDto(
       id: json['_id'] ?? '',
       jobReference: json['job_reference']?.toString(),
@@ -178,6 +203,7 @@ class JobDto {
       vehiclePlateNumber: vPlate,
       paymentStatus: json['payment_status'],
       paymentMethod: json['payment_method'],
+      total: jobPayableTotal(json),
       businessName: json['businessName'] ?? businessJson?['name'],
       businessCutType: json['businessCutType'],
       businessCutPercent:
@@ -200,6 +226,8 @@ class JobDto {
           (json['rejection_reasons'] as List? ?? [])
               .map((e) => e.toString())
               .toList(),
+      awaitingTechnician:
+          rawStatus == 'pending' && (techId == null || techId.isEmpty),
     );
   }
 }

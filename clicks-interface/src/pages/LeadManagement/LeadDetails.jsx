@@ -1,12 +1,28 @@
 import React, { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   useGetLeadByIdQuery,
   useUpdateLeadMutation,
   useMarkLeadLostMutation,
 } from "../../store/leadApi";
+import { currentMarket, marketPlace } from "../../utils/market";
 import "../SOSInbox/SOSInbox.css";
 import "../JobManagement/AddNewJob.css";
+
+/** A time on the market's clock (Qatar), whatever the browser's clock is. */
+function formatMarketWhen(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-GB", {
+    timeZone: currentMarket().timezone || "Asia/Qatar",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 const STATUS_OPTIONS = [
   { value: "new", label: "New" },
@@ -17,6 +33,8 @@ const STATUS_OPTIONS = [
 function LeadDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // Set by Add New Lead when the caller already has an open lead.
+  const possibleDuplicate = useLocation().state?.possibleDuplicate || null;
   const { data, isLoading, refetch } = useGetLeadByIdQuery(id);
   const [updateLead, { isLoading: updating }] = useUpdateLeadMutation();
   const [markLost, { isLoading: markingLost }] = useMarkLeadLostMutation();
@@ -77,6 +95,28 @@ function LeadDetails() {
         <h1 className="add-new-job-title">Lead #{String(lead.lead_id || id).slice(-8).toUpperCase()}</h1>
       </div>
 
+      {possibleDuplicate && possibleDuplicate.lead_id !== id && (
+        <div
+          className="add-new-job-card"
+          role="status"
+          style={{ marginBottom: 16, borderLeft: "4px solid #F79009", background: "#FFFAEB" }}
+        >
+          <p style={{ margin: 0 }}>
+            <strong>This caller may already be logged.</strong> An open lead for{" "}
+            {possibleDuplicate.clientMobileNumber} exists: {possibleDuplicate.clientName}
+            {possibleDuplicate.inquiry ? `, “${possibleDuplicate.inquiry}”` : ""}
+            {possibleDuplicate.createdAt ? `, received ${formatMarketWhen(possibleDuplicate.createdAt)}` : ""}.{" "}
+            <button
+              type="button"
+              className="sos-action-btn"
+              onClick={() => navigate(`/leads/${possibleDuplicate.lead_id}`)}
+            >
+              Open that lead
+            </button>
+          </p>
+        </div>
+      )}
+
       <div className="add-new-job-card" style={{ marginBottom: 24 }}>
         <div className="add-new-job-section">
           <h2 className="add-new-job-section-title">Summary</h2>
@@ -89,6 +129,17 @@ function LeadDetails() {
           )}
           <p><strong>Source:</strong> {sourceName}{lead.subSource ? ` / ${lead.subSource}` : ""}</p>
           {lead.location && <p><strong>Location:</strong> {lead.location}</p>}
+          {lead.location_label && (
+            <p><strong>Address for the technician:</strong> {lead.location_label}</p>
+          )}
+          {lead.customer_note && (
+            <p><strong>Note for the technician:</strong> {lead.customer_note}</p>
+          )}
+          {lead.preferredDateTime && (
+            <p>
+              <strong>Preferred time:</strong> {formatMarketWhen(lead.preferredDateTime)} ({marketPlace()} time)
+            </p>
+          )}
           {(lead.vehicleMake || lead.vehicleModel || lead.licensePlate) && (
             <p>
               <strong>Vehicle:</strong>{" "}
@@ -98,7 +149,12 @@ function LeadDetails() {
             </p>
           )}
           {lead.serviceType && (
-            <p><strong>Service type:</strong> {lead.serviceType}</p>
+            <p>
+              <strong>Service type:</strong> {lead.serviceType}
+              {lead.suggestedJobType && lead.suggestedJobType !== lead.serviceType
+                ? ` (becomes a ${lead.suggestedJobType} job)`
+                : ""}
+            </p>
           )}
           {lead.status === "converted" && lead.job_id && (
             <p>

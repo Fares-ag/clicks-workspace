@@ -55,7 +55,7 @@ describe("Mobile job history pagination", () => {
     const token = technicianToken(tech._id);
 
     const res = await request(techApp)
-      .get("/api/technicians/jobs")
+      .get("/api/technicians/jobs?with_total=1")
       .set(bearer(token));
 
     expect(res.status).toBe(200);
@@ -64,7 +64,7 @@ describe("Mobile job history pagination", () => {
     expect(res.body.total).toBe(25);
   });
 
-  test("total is null on page 2", async () => {
+  test("no total unless asked for (the app pages on has_more)", async () => {
     const tech = await seedTechnician();
     await seedManyJobs(tech, 25);
     const token = technicianToken(tech._id);
@@ -74,8 +74,9 @@ describe("Mobile job history pagination", () => {
       .set(bearer(token));
 
     expect(res.status).toBe(200);
-    expect(res.body.total).toBeNull();
+    expect(res.body).not.toHaveProperty("total");
     expect(res.body.page).toBe(2);
+    expect(res.body.has_more).toBe(false);
   });
 
   test("limit>50 clamps to 50", async () => {

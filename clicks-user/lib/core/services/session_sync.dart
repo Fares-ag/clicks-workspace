@@ -7,7 +7,7 @@ import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:clicks_user/features/home/rating_bottom_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
 
 void _log(String msg) {
@@ -28,21 +28,67 @@ class ActiveSessionScreen {
   static String? _route;
   static String? _id;
   static bool Function()? _isCurrent;
+  static Object? _owner;
 
-  static String? get route => _route;
+  // Home is the default: whenever no session screen is registered and a Home
+  // is mounted, Home is the registered screen. It used to register like the
+  // others, and lost its registration two ways: a replacement Home registered
+  // first and the old Home's dispose then cleared it, and a session screen
+  // popped back to Home never re-registered it. Resync and push taps then
+  // stopped working on Home until the app was restarted.
+  static Object? _homeOwner;
+  static bool Function()? _homeIsCurrent;
+
+  static void enterHome(Object owner, bool Function() isCurrent) {
+    _homeOwner = owner;
+    _homeIsCurrent = isCurrent;
+  }
+
+  /// Only the Home that registered last can unregister.
+  static void leaveHome(Object owner) {
+    if (identical(_homeOwner, owner)) {
+      _homeOwner = null;
+      _homeIsCurrent = null;
+    }
+  }
+
+  static String? get route =>
+      _route ?? (_homeOwner != null ? Routes.home : null);
   static String? get id => _id;
-  static String? get key =>
-      _route == null ? null : SessionTarget.keyFor(_route!, _id);
+  static String? get key {
+    final r = route;
+    return r == null ? null : SessionTarget.keyFor(r, _id);
+  }
 
   /// False when another route (notifications, checkout...) is pushed over the
   /// registered screen — a resync must not yank the customer off it.
-  static bool get isOnTop => _route != null && (_isCurrent?.call() ?? true);
+  static bool get isOnTop {
+    if (_route != null) return _isCurrent?.call() ?? true;
+    return _homeOwner != null && (_homeIsCurrent?.call() ?? true);
+  }
+
+  @visibleForTesting
+  static void resetForTest() {
+    _route = null;
+    _id = null;
+    _isCurrent = null;
+    _owner = null;
+    _homeOwner = null;
+    _homeIsCurrent = null;
+  }
 
   /// [isCurrent] is usually `() => ModalRoute.of(context)?.isCurrent ?? true`.
-  static void enter(String route, [String? id, bool Function()? isCurrent]) {
+  /// [owner] is the screen's State; pass the same object to [leave].
+  static void enter(
+    String route, [
+    String? id,
+    bool Function()? isCurrent,
+    Object? owner,
+  ]) {
     _route = route;
     _id = (id == null || id.isEmpty) ? null : id;
     _isCurrent = isCurrent;
+    _owner = owner;
   }
 
   /// Update the id once the screen learns it (e.g. the SOS id after create).
@@ -52,13 +98,23 @@ class ActiveSessionScreen {
 
   /// Only clears when the leaving screen is still the registered one (a
   /// replacement route's initState runs before the old one's dispose).
-  static void leave(String route, [String? id]) {
-    final normalized = (id == null || id.isEmpty) ? null : id;
-    if (_route == route && _id == normalized) {
-      _route = null;
-      _id = null;
-      _isCurrent = null;
+  ///
+  /// Route and id are not enough to tell: the same job's screen is re-opened
+  /// over itself by a notification tap or a resync. The old copy then cleared
+  /// the new copy's registration, and from then on every push for the job on
+  /// screen also popped up as a banner. With an owner, only the screen that
+  /// registered last can unregister.
+  static void leave(String route, [String? id, Object? owner]) {
+    if (owner != null && _owner != null) {
+      if (!identical(owner, _owner)) return;
+    } else {
+      final normalized = (id == null || id.isEmpty) ? null : id;
+      if (_route != route || _id != normalized) return;
     }
+    _route = null;
+    _id = null;
+    _isCurrent = null;
+    _owner = null;
   }
 
   /// True when the visible screen is about this job or SOS.
@@ -146,6 +202,12 @@ class SessionSync with WidgetsBindingObserver {
       if (context == null || !context.mounted) return;
       final latest = ActiveSessionScreen.key;
       if (latest == null || !ActiveSessionScreen.isOnTop) return;
+      // A parked job (on hold, at the garage) or an unpaid one is shown as a
+      // card on Home, which just received this session: nothing to open.
+      if (target.overHome && ActiveSessionScreen.route == Routes.home) {
+        _lastTargetKey = target.key;
+        return;
+      }
       // A screen that has not learned its id yet counts as the same screen
       // when the route matches (no re-push loop).
       final sameScreen = target.key == latest ||

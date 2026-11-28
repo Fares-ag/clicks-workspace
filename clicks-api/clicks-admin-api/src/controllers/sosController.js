@@ -11,6 +11,7 @@ const {
   closeSosAsNotAJob,
 } = require("../../../clicks-shared/services/sosOutcomes");
 const { upcomingBookingsForCustomer } = require("../../../clicks-shared/utils/customerBookingGuard");
+const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const {
   getOncallPhones,
   getSupportPhone,
@@ -125,6 +126,9 @@ function mapSos(doc) {
         ? { id: o.claimed_by.toString() }
         : null,
     claimed_at: o.claimed_at,
+    // Last sign of life from the holder; the claim is released when this is
+    // older than SOS_CLAIM_RELEASE_MS (5 min).
+    claim_renewed_at: o.claim_renewed_at || null,
     cancel_reason: o.cancel_reason,
     job_id: jobId,
     outcome: o.outcome || null,
@@ -148,6 +152,8 @@ function mapSos(doc) {
       source: o.location_source || null,
     },
     upcoming_bookings: o.upcoming_bookings || [],
+    service_type: o.service_type || null,
+    skip_vehicle: !o.customer_vehicle_id,
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
   };
@@ -185,6 +191,10 @@ function populateSos(id) {
     .populate("job_id", "job_status");
 }
 
+// Every claim (and a re-claim by the same dispatcher) also counts as a sign
+// of life: the auto-release clock runs from claim_renewed_at (see
+// clicks-shared/services/sosEscalation.js). A pipeline update, so the field is
+// stored even where the schema does not list it.
 function claimUpdate(claimerId, now) {
   return [
     {
@@ -193,9 +203,101 @@ function claimUpdate(claimerId, now) {
         claimed_by: claimerId,
         in_call_at: { $ifNull: ["$in_call_at", now] },
         claimed_at: { $ifNull: ["$claimed_at", now] },
+        claim_renewed_at: now,
       },
     },
   ];
+}
+
+const FULL_ADMIN_ROLES = new Set(["Super Admin", "Admin", "Country GM"]);
+
+function adminObjectId(req) {
+  return new mongoose.Types.ObjectId(String(req.user.id || req.user._id));
+}
+
+function personName(admin) {
+  if (!admin || typeof admin !== "object") return "";
+  return `${admin.firstName || ""} ${admin.lastName || ""}`.trim() || admin.email || "";
+}
+
+/**
+ * Why the caller does not hold an open claim on this SOS, as [status, body].
+ * Shared by renew and release, so the website hears one set of answers.
+ */
+async function explainNotHeld(sosId, adminId) {
+  const current = await SOSRequest.findById(sosId)
+    .select("status claimed_by job_id")
+    .populate("claimed_by", "firstName lastName email")
+    .lean();
+  if (!current) return [404, { error: "SOS not found", code: "SOS_NOT_FOUND" }];
+  if (current.job_id) {
+    return [
+      409,
+      {
+        error: "A job already exists for this SOS",
+        code: "SOS_ALREADY_HANDLED",
+        job_id: String(current.job_id),
+        status: current.status,
+      },
+    ];
+  }
+  if (!["pending", "in_call"].includes(current.status)) {
+    return [
+      409,
+      {
+        error: "This SOS is closed and can no longer be worked on",
+        code: "SOS_UNAVAILABLE",
+        status: current.status,
+      },
+    ];
+  }
+  const holder = current.claimed_by;
+  const holderId = holder?._id ? String(holder._id) : holder ? String(holder) : null;
+  if (holderId && holderId !== String(adminId)) {
+    return [
+      409,
+      {
+        error: "Another dispatcher holds this SOS",
+        code: "SOS_ALREADY_CLAIMED",
+        claimed_by: { id: holderId, name: personName(holder) },
+        status: current.status,
+      },
+    ];
+  }
+  return [
+    409,
+    {
+      error: "You no longer hold this SOS. It went back to the queue.",
+      code: "SOS_NOT_CLAIMED",
+      status: current.status,
+    },
+  ];
+}
+
+/**
+ * Close and schedule are for the dispatcher who holds the claim. An open SOS
+ * nobody holds is claimed for the caller in the same atomic step, so two
+ * dispatchers cannot close/schedule/create a job on the same SOS at once.
+ * A full admin may act on an SOS someone else holds (supervisor).
+ * Returns [status, body] when the caller must be refused, else null (and any
+ * other reason, such as a closed SOS, is explained by sosOutcomes).
+ */
+async function holdForOutcome(req, sosId) {
+  if (FULL_ADMIN_ROLES.has(String(req.user?.role || ""))) return null;
+  const me = adminObjectId(req);
+  const held = await SOSRequest.findOneAndUpdate(
+    {
+      _id: sosId,
+      status: { $in: ["pending", "in_call"] },
+      job_id: null,
+      $or: [{ claimed_by: null }, { claimed_by: me }],
+    },
+    claimUpdate(me, new Date()),
+    { new: true }
+  ).lean();
+  if (held) return null;
+  const [status, body] = await explainNotHeld(sosId, me);
+  return body.code === "SOS_ALREADY_CLAIMED" ? [status, body] : null;
 }
 
 async function finishClaim({ req, sos, claimerId, adminId, now }) {
@@ -274,11 +376,18 @@ const getSOSRequests = async (req, res) => {
       .limit(limit)
       .lean();
 
+    // The open queue is counted live: the "Pending N" chip and "Take next
+    // oldest" were read from a 15 s cache and disagreed with the rows shown
+    // beside them (dispatcher QA, 28 Nov). Open SOS are few and the counts use
+    // the status index. The full register (all statuses, searches) stays cached.
+    const openList = status === "pending" || status === "in_call";
     const [rows, total, pending, inCall, oncallPhones, supportPhone] = await Promise.all([
       query.exec(),
-      cachedCount(SOSRequest, filter, { ttlMs: 15000, key: `sos:${status || "all"}:${search}` }),
-      cachedCount(SOSRequest, { status: "pending" }, { ttlMs: 15000, key: "nav_sos_pending" }),
-      cachedCount(SOSRequest, { status: "in_call" }, { ttlMs: 15000, key: "nav_sos_in_call" }),
+      openList
+        ? SOSRequest.countDocuments(filter)
+        : cachedCount(SOSRequest, filter, { ttlMs: 15000, key: `sos:${status || "all"}:${search}` }),
+      SOSRequest.countDocuments({ status: "pending" }),
+      SOSRequest.countDocuments({ status: "in_call" }),
       getOncallPhones().catch(() => []),
       getSupportPhone().catch(() => null),
     ]);
@@ -303,6 +412,7 @@ const getSOSRequests = async (req, res) => {
       },
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to list SOS requests", details: err.message });
   }
 };
@@ -316,6 +426,7 @@ const getSOSById = async (req, res) => {
     }
     res.json({ request: await attachUpcoming(mapSos(sos)) });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to fetch SOS", details: err.message });
   }
 };
@@ -375,6 +486,7 @@ const claimSOS = async (req, res) => {
       request: mapSos(populated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to claim SOS", details: err.message });
   }
 };
@@ -407,6 +519,7 @@ const claimNextSOS = async (req, res) => {
       request: mapSos(populated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to claim next SOS", details: err.message });
   }
 };
@@ -434,6 +547,7 @@ const takeoverSOS = async (req, res) => {
             claimed_by: takerId,
             claimed_at: now,
             in_call_at: { $ifNull: ["$in_call_at", now] },
+            claim_renewed_at: now,
           },
         },
       ],
@@ -476,6 +590,7 @@ const takeoverSOS = async (req, res) => {
       request: mapSos(populated),
     });
   } catch (err) {
+    captureHandledError(err, req);
     res.status(500).json({ error: "Failed to take over SOS", details: err.message });
   }
 };
@@ -483,6 +598,21 @@ const takeoverSOS = async (req, res) => {
 const scheduleSOS = async (req, res) => {
   try {
     const { service_type, scheduled_for, customer_vehicle_id } = req.body || {};
+    // Checked before the claim below, so a bad date never leaves the SOS held.
+    const when = scheduled_for ? new Date(scheduled_for) : null;
+    if (!when || Number.isNaN(when.getTime())) {
+      return res
+        .status(400)
+        .json({ error: "scheduled_for is required", code: "SCHEDULED_FOR_REQUIRED" });
+    }
+    if (when.getTime() < Date.now() - 60_000) {
+      return res
+        .status(400)
+        .json({ error: "scheduled_for must be in the future", code: "SCHEDULED_FOR_PAST" });
+    }
+    const refused = await holdForOutcome(req, req.params.id);
+    if (refused) return res.status(refused[0]).json(refused[1]);
+
     const { sos, serviceRequest } = await scheduleSosAsBooking({
       sosId: req.params.id,
       serviceType: service_type,
@@ -509,6 +639,13 @@ const scheduleSOS = async (req, res) => {
         scheduled_for: serviceRequest.scheduled_for,
       },
     });
+    // Takes the popup down on every other dispatcher's screen (the tech API
+    // reads the SOS and sends `sosHandled`).
+    await notifyClaim({
+      sos_id: sos._id.toString(),
+      admin_id: String(req.user.id || req.user._id),
+      customer_id: String(sos.customer_id),
+    });
 
     res.json({
       message: "SOS converted to scheduled booking",
@@ -516,6 +653,7 @@ const scheduleSOS = async (req, res) => {
       service_request_id: serviceRequest._id.toString(),
     });
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Failed to schedule SOS",
       code: err.code,
@@ -526,6 +664,12 @@ const scheduleSOS = async (req, res) => {
 const closeSOS = async (req, res) => {
   try {
     const { reason } = req.body || {};
+    if (!String(reason || "").trim()) {
+      return res.status(400).json({ error: "reason is required", code: "REASON_REQUIRED" });
+    }
+    const refused = await holdForOutcome(req, req.params.id);
+    if (refused) return res.status(refused[0]).json(refused[1]);
+
     const { sos } = await closeSosAsNotAJob({
       sosId: req.params.id,
       reason,
@@ -549,16 +693,108 @@ const closeSOS = async (req, res) => {
         outcome: "not_a_job",
       },
     });
+    await notifyClaim({
+      sos_id: sos._id.toString(),
+      admin_id: String(req.user.id || req.user._id),
+      customer_id: String(sos.customer_id),
+    });
 
     res.json({
       message: "SOS closed as not a job",
       request: mapSos(sos),
     });
   } catch (err) {
+    if ((err.status || 500) >= 500) captureHandledError(err, req);
     res.status(err.status || 500).json({
       error: err.message || "Failed to close SOS",
       code: err.code,
     });
+  }
+};
+
+/**
+ * POST /api/sos/:id/claim/renew
+ * The dispatcher who holds the claim says "still on it" (the job form sends
+ * this every minute while it is open). Moves the auto-release clock on.
+ * 409 when someone else holds it, when it went back to the queue, or when it
+ * is closed or already has a job; the body's `code` says which.
+ */
+const renewSOSClaim = async (req, res) => {
+  try {
+    const me = adminObjectId(req);
+    const now = new Date();
+    const renewed = await SOSRequest.findOneAndUpdate(
+      { _id: req.params.id, status: "in_call", job_id: null, claimed_by: me },
+      [{ $set: { claim_renewed_at: now } }],
+      { new: true, projection: { _id: 1, claimed_at: 1, claim_renewed_at: 1 } }
+    ).lean();
+    if (!renewed) {
+      const [status, body] = await explainNotHeld(req.params.id, me);
+      return res.status(status).json(body);
+    }
+    const { escalationConfig } = require("../../../clicks-shared/services/sosEscalation");
+    const { claimReleaseMs } = escalationConfig();
+    res.json({
+      message: "Claim kept",
+      sos_id: String(renewed._id),
+      claimed_at: renewed.claimed_at || null,
+      claim_renewed_at: now,
+      claim_expires_at: new Date(now.getTime() + claimReleaseMs),
+      // How often the form should say "still on it": well inside the window.
+      renew_every_ms: Math.max(15_000, Math.min(60_000, Math.floor(claimReleaseMs / 3))),
+    });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ error: "Failed to keep the claim", details: err.message });
+  }
+};
+
+/**
+ * POST /api/sos/:id/release
+ * The dispatcher who holds the claim hands the SOS back to the queue (wrong
+ * person picked it up, going off shift). Only the holder; a supervisor uses
+ * take-over. Every dispatcher is alerted again (sosClaimReleased) and the
+ * unclaimed clock carries on from where it stopped at the claim.
+ */
+const releaseSOS = async (req, res) => {
+  try {
+    const me = adminObjectId(req);
+    const now = new Date();
+    const { releaseClaimUpdate } = require("../../../clicks-shared/services/sosEscalation");
+    const prior = await SOSRequest.findOneAndUpdate(
+      { _id: req.params.id, status: "in_call", job_id: null, claimed_by: me },
+      releaseClaimUpdate(now),
+      { new: false }
+    ).lean();
+    if (!prior) {
+      const [status, body] = await explainNotHeld(req.params.id, me);
+      return res.status(status).json(body);
+    }
+
+    await recordAudit({
+      req,
+      action: "sos.release",
+      entityType: "sos",
+      entityId: prior._id,
+      changes: computeChanges(
+        { status: prior.status, claimed_by: prior.claimed_by, claimed_at: prior.claimed_at },
+        { status: "pending", claimed_by: null, claimed_at: null },
+        ["status", "claimed_by", "claimed_at"]
+      ),
+    });
+
+    // The tech API reads the SOS (pending again) and alerts every dispatcher.
+    await notifyClaim({
+      sos_id: prior._id.toString(),
+      admin_id: String(me),
+      customer_id: String(prior.customer_id),
+    });
+
+    const populated = await populateSos(prior._id);
+    res.json({ message: "SOS handed back to the queue", request: mapSos(populated) });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ error: "Failed to release SOS", details: err.message });
   }
 };
 
@@ -570,4 +806,6 @@ module.exports = {
   takeoverSOS,
   scheduleSOS,
   closeSOS,
+  renewSOSClaim,
+  releaseSOS,
 };

@@ -30,6 +30,11 @@ const generateOTP = (phone) => {
   return otp;
 };
 
+/** True when the text holds anything a plain (ASCII) text message cannot. */
+function needsUnicode(message) {
+  return /[^\x00-\x7F]/.test(String(message || ""));
+}
+
 /** Digits only, country code included, no leading + (SMSala requirement). */
 function normalizePhone(to) {
   const digits = String(to || "").replace(/\D/g, "");
@@ -86,7 +91,11 @@ async function sendViaSmsala(to, message) {
       apiToken,
       // 1=Promotional 2=Transactional 3=OTP — Qatar rejects unapproved sender IDs
       messageType: process.env.SMSALA_MESSAGE_TYPE || "3",
-      messageEncoding: process.env.SMSALA_MESSAGE_ENCODING || "1",
+      // SMSala's table: 1 = ASCII, 8 = UCS2. Arabic (anything outside ASCII)
+      // must go as UCS2 or its letters arrive as "?".
+      messageEncoding: needsUnicode(message)
+        ? process.env.SMSALA_UNICODE_ENCODING || "8"
+        : process.env.SMSALA_MESSAGE_ENCODING || "1",
       destinationAddress,
       sourceAddress,
       messageText: message,

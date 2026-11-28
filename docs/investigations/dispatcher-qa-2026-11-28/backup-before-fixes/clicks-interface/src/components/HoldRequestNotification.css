@@ -1,0 +1,7 @@
+.hold-request-reason {
+  grid-column: 1 / -1;
+}
+
+.hold-request-reason .sos-info-value {
+  white-space: pre-wrap;
+}

@@ -15,6 +15,9 @@ import { usePageVisible } from "../../hooks/usePageVisible";
 import "./Dashboard.css";
 
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
+
+// How often the summary is fetched again; the subtitle says the same number.
+const SUMMARY_POLL_MS = 45000;
 const JobStatusPie = lazy(() =>
   import("./DashboardCharts.jsx").then((m) => ({ default: m.JobStatusPie }))
 );
@@ -69,7 +72,7 @@ function Dashboard() {
     isSuccess: summaryOk,
     isLoading: summaryLoading,
   } = useGetDashboardSummaryQuery(undefined, {
-    pollingInterval: pageVisible ? 45000 : 0,
+    pollingInterval: pageVisible ? SUMMARY_POLL_MS : 0,
     refetchOnFocus: false,
   });
   
@@ -197,7 +200,8 @@ function Dashboard() {
       <div className="dashboard-page-header">
         <h1 className="dashboard-title">Dashboard</h1>
         <p className="dashboard-subtitle">
-          Live ops snapshot{summaryOk ? " · auto-refreshes every 30s" : ""}
+          Live ops snapshot
+          {summaryOk ? ` · auto-refreshes every ${Math.round(SUMMARY_POLL_MS / 1000)}s` : ""}
         </p>
       </div>
 
@@ -409,13 +413,16 @@ function Dashboard() {
             <div className="dashboard-card dashboard-sources-card">
               <div className="dashboard-card-header dashboard-sources-card-header">
                 <h3 className="dashboard-card-title">Job Sources</h3>
-                <button
-                  type="button"
-                  className="dashboard-filter-btn"
-                  onClick={() => navigate("/sources")}
-                >
-                  Manage
-                </button>
+                {/* Sources is an admin page: a dispatcher was bounced to the Dashboard. */}
+                {isFullAdmin && (
+                  <button
+                    type="button"
+                    className="dashboard-filter-btn"
+                    onClick={() => navigate("/sources")}
+                  >
+                    Manage
+                  </button>
+                )}
               </div>
               <div className="dashboard-sources-list">
                 {jobSources.length > 0 ? (
@@ -448,13 +455,16 @@ function Dashboard() {
             <div className="dashboard-card dashboard-sources-card">
               <div className="dashboard-card-header dashboard-sources-card-header">
                 <h3 className="dashboard-card-title">Job Sub-Sources</h3>
-                <button
-                  type="button"
-                  className="dashboard-filter-btn"
-                  onClick={() => navigate("/sources")}
-                >
-                  Manage
-                </button>
+                {/* Sources is an admin page: a dispatcher was bounced to the Dashboard. */}
+                {isFullAdmin && (
+                  <button
+                    type="button"
+                    className="dashboard-filter-btn"
+                    onClick={() => navigate("/sources")}
+                  >
+                    Manage
+                  </button>
+                )}
               </div>
               <div className="dashboard-sources-list">
                 {jobSubSources.length > 0 ? (
@@ -635,11 +645,12 @@ function Dashboard() {
           </div>
         </div>
 
-        {/* Top Technicians - Full Width */}
+        {/* Top Technicians - Full Width. Its data is for admins only: the card
+            was always empty for a dispatcher. */}
+        {isFullAdmin && (
         <div className="dashboard-card dashboard-technicians-card">
           <div className="dashboard-card-header">
             <h3 className="dashboard-card-title">Technician Rankings</h3>
-            <button className="dashboard-filter-btn">Filter</button>
           </div>
           <div className="dashboard-technicians-table">
             <div className="dashboard-table-header">
@@ -659,6 +670,7 @@ function Dashboard() {
             ))}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

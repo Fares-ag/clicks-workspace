@@ -17,6 +17,9 @@ const TTL_DAYS = Number(process.env.TECHNICIAN_ACTIVITY_LOG_TTL_DAYS ?? 180);
 
 const TechnicianActivityLogSchema = new mongoose.Schema(
   {
+    /** The market this row belongs to (see models/Country.js). Rows from
+     *  before markets have no value and are read as "QA". */
+    countryCode: { type: String, default: "QA", index: true },
     technician_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Technician",
@@ -80,6 +83,9 @@ if (Number.isFinite(TTL_DAYS) && TTL_DAYS > 0) {
     { expireAfterSeconds: Math.round(TTL_DAYS * 24 * 60 * 60) }
   );
 }
+
+// Inside a market, every query on this model only sees that market's rows.
+TechnicianActivityLogSchema.plugin(require("./plugins/countryScope"));
 
 module.exports = mongoose.model(
   "TechnicianActivityLog",

@@ -11,6 +11,7 @@ jest.mock("../clicks-customer-tech-api/src/services/smsService", () => ({
 jest.mock("../clicks-customer-tech-api/src/services/fcmService", () => ({
   sendCustomerPush: jest.fn(async () => {}),
   sendJobAssignedPush: jest.fn(async () => {}),
+  sendJobCancelledPush: jest.fn(async () => true),
   sendTechnicianPush: jest.fn(async () => {}),
   sendAdminDispatchPush: jest.fn(async () => false),
   CUSTOMER_PUSH_EVENTS: {},

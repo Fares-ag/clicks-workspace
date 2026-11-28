@@ -1,24 +1,97 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useGetCustomersQuery } from "../../store/customerApi";
+import { useGetCustomersQuery, useUpdateCustomerMutation } from "../../store/customerApi";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useAdminRole } from "../../utils/adminRoles";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import SuccessModal from "../../components/SuccessModal.jsx";
-import FilterDropdown from "../../components/FilterDropdown.jsx";
+import ConfirmationModal from "../../components/ConfirmationModal.jsx";
+import CustomSelect from "../../components/CustomSelect.jsx";
 import EditClientModal from "../../components/EditClientModal.jsx";
+import "../../components/FilterDropdown.css";
 import "./ClientManagement.css";
 
-function ClientStatusToggle({ active, onToggle }) {
+const PAGE_SIZE = 10;
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All clients" },
+  { value: "Active", label: "Active" },
+  { value: "Inactive", label: "Blocked" }
+];
+
+/** Only a full admin can block a client (the server refuses anyone else). */
+function ClientStatusToggle({ active, onToggle, disabled }) {
   return (
     <button
+      type="button"
       className={`client-activation-toggle${active ? " active" : ""}`}
       onClick={onToggle}
+      disabled={disabled}
+      aria-pressed={active}
+      aria-label={active ? "Active: click to block" : "Blocked: click to unblock"}
     >
       <span
         className="client-activation-toggle-dot"
         style={{ left: active ? 22 : 4 }}
       />
     </button>
+  );
+}
+
+/** What everyone else sees instead of the switch. */
+function ClientStatusLabel({ active }) {
+  return (
+    <span className={`client-status-label${active ? " active" : ""}`}>
+      {active ? "Active" : "Blocked"}
+    </span>
+  );
+}
+
+function ClientFilterDropdown({ open, value, onClose, onApply }) {
+  const [status, setStatus] = useState(value);
+  if (!open) return null;
+  return (
+    <>
+      <div className="filter-overlay" onClick={onClose} />
+      <div className="filter-dropdown">
+        <div className="filter-header">
+          <span className="filter-title">Filter</span>
+        </div>
+        <div className="filter-subtitle">Select your filter by:</div>
+        <div className="filter-field">
+          <label className="filter-label">Status</label>
+          <CustomSelect
+            value={status}
+            onChange={setStatus}
+            options={STATUS_OPTIONS}
+            placeholder="All clients"
+          />
+        </div>
+        <div className="filter-actions-row">
+          <button
+            type="button"
+            className="filter-clear-btn"
+            onClick={() => {
+              setStatus("");
+              onApply("");
+              onClose();
+            }}
+          >
+            Clear
+          </button>
+          <button
+            type="button"
+            className="filter-apply-btn"
+            onClick={() => {
+              onApply(status);
+              onClose();
+            }}
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -45,43 +118,55 @@ function ClientUserCell({ client }) {
 function ClientActions({ onEdit, onView }) {
   return (
     <div className="client-actions">
-      <button className="client-action-btn" onClick={onEdit}>
-        <img src="/icons/pencil.svg" alt="Edit" />
+      <button className="client-action-btn" onClick={onEdit} aria-label="Edit client">
+        <img src="/icons/pencil.svg" alt="" />
       </button>
-      <button className="client-action-btn" onClick={onView}>
-        <img src="/icons/eye.svg" alt="View" />
+      <button className="client-action-btn" onClick={onView} aria-label="View client">
+        <img src="/icons/eye.svg" alt="" />
       </button>
     </div>
   );
 }
 
+function errorText(err, fallback) {
+  if (err?.status === "FETCH_ERROR" || err?.status === "TIMEOUT_ERROR") {
+    return "No connection to the server. Check the internet and try again.";
+  }
+  return err?.data?.message || fallback;
+}
+
 function ClientManagement() {
   const navigate = useNavigate();
+  const { isFullAdmin } = useAdminRole();
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
-  const debouncedSearch = useDebouncedValue(searchInput, 400);
+  const debouncedSearch = useDebouncedValue(searchInput.trim(), 400);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filters, setFilters] = useState({});
+  const [statusFilter, setStatusFilter] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editClientId, setEditClientId] = useState(null);
+  const [toggleTarget, setToggleTarget] = useState(null);
+  const [pageError, setPageError] = useState("");
+  const [updateCustomer, { isLoading: toggling }] = useUpdateCustomerMutation();
 
-  const { data, isLoading, refetch } = useGetCustomersQuery({
+  const { data, isLoading, isFetching, error, refetch } = useGetCustomersQuery({
     page,
-    limit: 5,
-    search: debouncedSearch
+    limit: PAGE_SIZE,
+    search: debouncedSearch,
+    status: statusFilter || undefined
   });
 
   const customers = data?.customers || [];
   const total = data?.total || 0;
 
-  const handleToggleActive = async (clientId) => {
+  const handleToggleActive = async (client) => {
+    setPageError("");
+    const next = client.status === "Active" ? "Inactive" : "Active";
     try {
-      // API call to toggle client status
-      console.log("Toggle client status:", clientId);
-      refetch();
+      await updateCustomer({ id: client._id, status: next }).unwrap();
     } catch (err) {
-      console.error("Error toggling client status:", err);
+      setPageError(errorText(err, "The client's status could not be changed."));
     }
   };
 
@@ -93,6 +178,11 @@ function ClientManagement() {
   const handleSuccess = () => {
     setShowSuccess(true);
     refetch();
+  };
+
+  const handleSearch = (value) => {
+    setSearchInput(value);
+    setPage(1);
   };
 
   const columns = [
@@ -137,12 +227,16 @@ function ClientManagement() {
       key: "status",
       dataIndex: "status",
       width: "15%",
-      render: (row) => (
-        <ClientStatusToggle
-          active={row.status === "Active"}
-          onToggle={() => handleToggleActive(row._id)}
-        />
-      )
+      render: (row) =>
+        isFullAdmin ? (
+          <ClientStatusToggle
+            active={row.status === "Active"}
+            disabled={toggling}
+            onToggle={() => setToggleTarget(row)}
+          />
+        ) : (
+          <ClientStatusLabel active={row.status === "Active"} />
+        )
     },
     {
       title: "Action",
@@ -158,10 +252,10 @@ function ClientManagement() {
     }
   ];
 
-  const handleFilterApply = (newFilters) => {
-    setFilters(newFilters);
-    console.log("Filters applied:", newFilters);
-  };
+  const blocking = toggleTarget?.status === "Active";
+  const targetName = toggleTarget
+    ? `${toggleTarget.first_name || ""} ${toggleTarget.last_name || ""}`.trim() || "this client"
+    : "";
 
   return (
     <div className="client-management-container">
@@ -170,22 +264,37 @@ function ClientManagement() {
           Client Management
         </span>
       </div>
+      {(pageError || error) && (
+        <div className="client-page-error" role="alert">
+          {pageError || errorText(error, "The clients could not be loaded. Try again.")}
+        </div>
+      )}
       <DataTable
         columns={columns}
         data={customers}
         loading={isLoading}
+        fetching={isFetching && !isLoading}
+        onSearch={handleSearch}
+        searchValue={searchInput}
+        searchPlaceholder="Phone, name, email or client ID"
         onFilter={() => setFilterOpen(!filterOpen)}
+        filterButtonText={statusFilter ? `Filter: ${STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label}` : "Filter"}
         filterDropdown={
-          <FilterDropdown
+          <ClientFilterDropdown
+            key={statusFilter}
             open={filterOpen}
+            value={statusFilter}
             onClose={() => setFilterOpen(false)}
-            onApply={handleFilterApply}
+            onApply={(value) => {
+              setStatusFilter(value);
+              setPage(1);
+            }}
           />
         }
         pagination={{
           current: page,
           total: total,
-          pageSize: 5,
+          pageSize: PAGE_SIZE,
           onChange: (newPage) => setPage(newPage)
         }}
         title="Clients"
@@ -195,6 +304,17 @@ function ClientManagement() {
         onClose={() => setEditModalOpen(false)}
         clientId={editClientId}
         onSuccess={handleSuccess}
+      />
+      <ConfirmationModal
+        open={Boolean(toggleTarget)}
+        onClose={() => setToggleTarget(null)}
+        onConfirm={() => handleToggleActive(toggleTarget)}
+        title={blocking ? "Block this client?" : "Unblock this client?"}
+        message={
+          blocking
+            ? `${targetName} will be cut off from the app, SOS and bookings included, until unblocked.`
+            : `${targetName} will be able to use the app again.`
+        }
       />
       <SuccessModal
         open={showSuccess}

@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
@@ -66,10 +67,12 @@ class SettingsScreen extends StatelessWidget {
 
                   /// Profile Section
                   ProfileCard(
-                    name:
-                        "${context.read<SettingsCubit>().profile?.firstName} ${context.read<SettingsCubit>().profile?.lastName}",
+                    name: profileDisplayName(
+                      context.read<SettingsCubit>().profile?.firstName,
+                      context.read<SettingsCubit>().profile?.lastName,
+                    ),
                     phone:
-                        "${context.read<SettingsCubit>().profile?.phoneNumber}",
+                        context.read<SettingsCubit>().profile?.phoneNumber ?? '',
                   ),
 
                   SizedBox(height: 12.h),
@@ -198,8 +201,17 @@ class SettingsScreen extends StatelessWidget {
                             // longer be posted back onto the account we are
                             // leaving. Without this the next account signing
                             // in here inherits this account's pushes.
-                            await FCMNotificationService.instance
-                                .deleteToken();
+                            // Guarded and bounded, like every other sign-out
+                            // path: when Firebase is not initialised (push
+                            // not set up on this build) merely reaching the
+                            // push service throws, and an uncaught error here
+                            // left the customer on Settings with the session
+                            // already gone.
+                            try {
+                              await FCMNotificationService.instance
+                                  .deleteToken()
+                                  .timeout(const Duration(seconds: 3));
+                            } catch (_) {}
 
                             if (context.mounted) {
                               AppSnackBars.successSnackBar(
@@ -219,7 +231,22 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
 
-                  SizedBox(height: 24.h),
+                  // The stores require account deletion to be easy to find:
+                  // one tap from Settings, not inside the profile menu only.
+                  SizedBox(height: 8.h),
+                  TextButton(
+                    onPressed: () => startDeleteAccount(context),
+                    child: Text(
+                      'settings.delete_account'.tr(),
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(height: 16.h),
                 ],
               ),
             ),
@@ -229,6 +256,13 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
+
+/// First and last name without the "null null" a missing profile used to
+/// print; empty when neither is known yet.
+String profileDisplayName(String? first, String? last) => [first, last]
+    .map((p) => (p ?? '').trim())
+    .where((p) => p.isNotEmpty)
+    .join(' ');
 
 class ProfileCard extends StatelessWidget {
   final String name;
@@ -267,7 +301,7 @@ class ProfileCard extends StatelessWidget {
                       .copyWith(fontWeight: FontWeight.w700),
                 ),
                 SizedBox(height: 4.h),
-                Text(phone, style: TextStyles.font12RegularGrey),
+                Text(ltrText(phone), style: TextStyles.font12RegularGrey),
               ],
             ),
           ),
@@ -289,7 +323,7 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 6.h),
       child: Text(
         title,
@@ -377,7 +411,7 @@ class SettingsTile extends StatelessWidget {
                     style: TextStyles.font14RegularGrey.copyWith(fontSize: 12.sp),
                   ),
             trailing: Icon(
-              Icons.chevron_right,
+              Icons.arrow_forward,
               size: 22.sp,
               color: ColorsManager.listTileArrowForward,
             ),
@@ -407,12 +441,12 @@ void showProfileDialog(BuildContext context) {
             children: [
               /// Name & Email
               Text(
-                fullName.isNotEmpty ? fullName : 'N/A',
+                fullName.isNotEmpty ? fullName : '—',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
               Text(
-                email.isNotEmpty ? email : 'N/A',
+                email.isNotEmpty ? email : '—',
                 style: TextStyle(color: Colors.grey[600]),
               ),
 
@@ -493,7 +527,7 @@ Future<bool?> showLogoutBottomSheet(
             ),
             const SizedBox(height: 16),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text(
                 'settings.logout'.tr(),
                 style: theme.textTheme.titleLarge?.copyWith(
@@ -505,7 +539,7 @@ Future<bool?> showLogoutBottomSheet(
             const Divider(height: 1),
             const SizedBox(height: 16),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('settings.logout_confirm'.tr()),
             ),
             const SizedBox(height: 50),
@@ -547,7 +581,11 @@ Future<void> openPayNow(BuildContext context) async {
   try {
     final session = await SessionService.getCustomerSession();
     if (!context.mounted) return;
-    await SessionResume.go(context, session);
+    // An unpaid job is opened over this screen, the way its Home card opens
+    // it. Routed the default way it only goes to Home (already underneath),
+    // so "Pay now" did nothing.
+    final overHome = SessionResume.resolve(session).overHome;
+    await SessionResume.go(context, session, replace: !overHome);
   } catch (_) {
     AppSnackBars.errorSnackBar('errors.generic'.tr());
   }
@@ -702,7 +740,7 @@ Future<DeleteAccountResult?> showDeleteAccountSheet(
               const SizedBox(height: 12),
             ],
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: Text('settings.provide_reason'.tr()),
             ),
             const SizedBox(height: 4),

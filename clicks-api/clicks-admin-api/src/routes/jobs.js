@@ -1,5 +1,8 @@
 const express = require("express");
 const router = express.Router();
+const { guardCountry } = require("../middleware/countryGuard");
+// A row of another market named in the address is refused (403).
+router.param("id", guardCountry(require("../../../clicks-shared/models/Job")));
 const authenticateToken = require("../middleware/auth");
 const { requireOps, requireFullAdmin } = require("../middleware/rbac");
 const uploadXlsx = require("../middleware/uploadXlsx");
@@ -9,7 +12,15 @@ const jobHeatmapController = require("../controllers/jobHeatmapController");
 router.get("/stats", authenticateToken, requireOps, jobController.getJobListStats);
 router.get("/", authenticateToken, requireOps, jobController.getJobs);
 router.post("/", authenticateToken, requireOps, jobController.createJob);
+// Where a typed place puts the pin, before saving (used by every job form).
+router.post("/resolve-location", authenticateToken, requireOps, jobController.resolveLocationPreview);
 // Must be registered before /:id so named paths are not captured as an id
+router.get(
+  "/inspection-fee/setting",
+  authenticateToken,
+  requireOps,
+  jobController.getInspectionFeeSetting
+);
 router.get(
   "/heatmap",
   authenticateToken,
@@ -40,6 +51,13 @@ router.get("/:id", authenticateToken, requireOps, jobController.getJobById);
 router.put("/:id", authenticateToken, requireOps, jobController.updateJob);
 router.post("/:id/cancel", authenticateToken, requireOps, jobController.cancelJobByAdmin);
 router.post("/:id/reassign", authenticateToken, requireOps, jobController.reassignJob);
+// Confirm a held SOS job without the inspection fee payment (reason required).
+router.post(
+  "/:id/inspection-fee/waive",
+  authenticateToken,
+  requireOps,
+  jobController.waiveInspectionFee
+);
 router.post("/:id/hold", authenticateToken, requireOps, jobController.holdJob);
 router.post("/:id/resume", authenticateToken, requireOps, jobController.resumeJob);
 router.post("/:id/garage", authenticateToken, requireOps, jobController.sendAdminJobToGarage);

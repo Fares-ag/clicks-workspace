@@ -1,4 +1,5 @@
 import 'package:clicks_user/core/constants/job_status_labels.dart';
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 class NotificationModel {
@@ -26,8 +27,16 @@ class NotificationModel {
     return NotificationModel(
       id: json['_id'] ?? json['id'] ?? '',
       customerId: json['customer_id']?.toString() ?? '',
-      title: json['title'] ?? '',
-      message: json['body'] ?? json['message'] ?? '',
+      // Arabic when the app is in Arabic (the server stores both).
+      title: localizedNotificationText(
+        json['data'] is Map ? {...json, ...(json['data'] as Map)} : json,
+        'title',
+      ),
+      message: localizedNotificationText(
+        json['data'] is Map ? {...json, ...(json['data'] as Map)} : json,
+        'body',
+        fallback: json['message']?.toString() ?? '',
+      ),
       type: json['type'] ?? '',
       isRead: json['read'] == true,
       createdAt: json['createdAt'] != null

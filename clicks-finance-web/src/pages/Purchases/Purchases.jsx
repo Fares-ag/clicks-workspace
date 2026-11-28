@@ -12,13 +12,15 @@ import {
   useVoidPurchaseMutation,
 } from "../../store/portalApi";
 import "./Purchases.css";
+import { cur, tz } from "../../utils/market";
+import { countryDay } from "../Jobs/jobFilters";
 
 const PAGE_SIZE = 15;
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 function formatMoney(value) {
   if (value == null || value === "") return "—";
-  return `QAR ${Number(value).toLocaleString(undefined, {
+  return `${cur()} ${Number(value).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -29,16 +31,16 @@ function formatDate(value) {
   return new Date(value).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "Asia/Qatar",
+    timeZone: tz(),
   });
 }
 
+// Today in the portal's own country.
 function qatarToday() {
-  const now = new Date();
-  const qatar = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
-  const month = String(qatar.getMonth() + 1).padStart(2, "0");
-  const day = String(qatar.getDate()).padStart(2, "0");
-  return `${qatar.getFullYear()}-${month}-${day}`;
+  const today = countryDay(new Date(), tz());
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${today.getFullYear()}-${month}-${day}`;
 }
 
 const emptyForm = {
@@ -49,6 +51,7 @@ const emptyForm = {
   quantity: 1,
   unit_cost: "",
   receipt_ref: "",
+  purchased_at: "",
   notes: "",
 };
 
@@ -90,7 +93,18 @@ function Purchases() {
   });
 
   const { data: vendorData } = useListVendorsQuery({ isActive: true });
-  const { data: jobsData } = useListJobsQuery({ page: 1, limit: 50 });
+  // Any job can be found by typing its ID, the client or a phone number;
+  // audited jobs are locked, so only jobs still open for costs are offered.
+  const [jobSearch, setJobSearch] = useState("");
+  const { data: jobsData, isFetching: jobsLoading } = useListJobsQuery(
+    {
+      page: 1,
+      limit: 50,
+      finance_status: "pending",
+      ...(jobSearch.trim() ? { search: jobSearch.trim() } : {}),
+    },
+    { skip: !modalOpen }
+  );
   const [createPurchase, { isLoading: creating }] = useCreateJobPurchaseMutation();
   const [voidPurchase, { isLoading: voiding }] = useVoidPurchaseMutation();
 
@@ -175,6 +189,8 @@ function Purchases() {
         quantity: Number(form.quantity),
         unit_cost: Number(form.unit_cost),
         receipt_ref: form.receipt_ref.trim(),
+        // Midday Qatar time, so the day never slips across midnight.
+        ...(form.purchased_at ? { purchased_at: `${form.purchased_at}T12:00:00+03:00` } : {}),
         notes: form.notes.trim(),
       }).unwrap();
       setModalOpen(false);
@@ -384,6 +400,7 @@ function Purchases() {
         columns={columns}
         data={purchases}
         loading={isLoading || isFetching}
+        hideSearch
         hideFilterIcon
         filterButtonText=""
         pagination={{
@@ -404,21 +421,48 @@ function Purchases() {
             <h2 className="purchases-modal-title">Record purchase</h2>
             <div className="purchases-form-grid">
               <div className="purchases-form-group purchases-form-group--full">
-                <label htmlFor="purchase-job">Job</label>
+                <label htmlFor="purchase-job-search">Job</label>
+                <input
+                  id="purchase-job-search"
+                  type="search"
+                  placeholder="Type a Job ID, client name or phone to find the job"
+                  value={jobSearch}
+                  onChange={(e) => setJobSearch(e.target.value)}
+                  autoFocus
+                />
                 <select
                   id="purchase-job"
                   value={form.jobId}
                   onChange={(e) => setForm({ ...form, jobId: e.target.value })}
                   required
                 >
-                  <option value="">Select job…</option>
+                  <option value="">
+                    {jobsLoading
+                      ? "Searching…"
+                      : jobs.length
+                        ? `Select job… (${jobs.length}${jobs.length === 50 ? "+" : ""} found)`
+                        : "No unaudited job matches"}
+                  </option>
                   {jobs.map((job) => (
                     <option key={job._id} value={job._id}>
-                      {(job.job_reference || `#${String(job._id).slice(-6)}`) +
-                        (job.finance_status === "audited" ? " (audited — locked)" : "")}
+                      {[
+                        job.job_reference || `#${String(job._id).slice(-6)}`,
+                        job.clientName,
+                        job.completed_at
+                          ? new Date(job.completed_at).toLocaleDateString(undefined, {
+                              dateStyle: "medium",
+                              timeZone: tz(),
+                            })
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </option>
                   ))}
                 </select>
+                <small className="purchases-field-hint">
+                  Audited jobs are locked and not listed. Re-audit the job to add a purchase to it.
+                </small>
               </div>
               <div className="purchases-form-group purchases-form-group--full">
                 <label htmlFor="purchase-vendor">Vendor</label>
@@ -475,7 +519,7 @@ function Purchases() {
                 />
               </div>
               <div className="purchases-form-group">
-                <label htmlFor="purchase-unit">Unit cost (QAR)</label>
+                <label htmlFor="purchase-unit">Unit cost ({cur()})</label>
                 <input
                   id="purchase-unit"
                   type="number"
@@ -489,6 +533,17 @@ function Purchases() {
               <div className="purchases-form-group">
                 <label>Line total</label>
                 <div className="purchases-line-total">{formatMoney(lineTotal)}</div>
+              </div>
+              <div className="purchases-form-group">
+                <label htmlFor="purchase-date">Bought on</label>
+                <input
+                  id="purchase-date"
+                  type="date"
+                  value={form.purchased_at}
+                  max={qatarToday()}
+                  onChange={(e) => setForm({ ...form, purchased_at: e.target.value })}
+                />
+                <small className="purchases-field-hint">Leave empty for today.</small>
               </div>
               <div className="purchases-form-group purchases-form-group--full">
                 <label htmlFor="purchase-notes">Notes</label>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import {
   useCreateLeadMutation,
@@ -9,16 +9,166 @@ import { useGetSourcesQuery } from "../../store/sourceApi";
 import { useGetVehicleMakesQuery, useGetVehicleModelsByMakeQuery } from "../../store/vehicleConfigApi";
 import CustomSelect from "../../components/CustomSelect.jsx";
 import PhoneInput from "../../components/PhoneInput.jsx";
+import LocationPreview from "../../components/LocationPreview.jsx";
 import { JOB_TYPE_OPTIONS } from "../../constants/jobTypes";
 import {
   DEFAULT_COUNTRY_CODE,
+  OTHER_COUNTRY_CODE,
   countryCodeFromPhone,
   isValidLocalPhone,
   localLengthHint,
   toE164,
   toLocalDigits,
 } from "../../utils/phone";
+import { marketPlace } from "../../utils/market";
+import { wallClockInZone, zonedWallClockToDate } from "../../utils/marketTime";
 import "../JobManagement/AddNewJob.css";
+
+/** The same empty list on every render, so effects that read it stay still. */
+const NO_ROWS = [];
+
+const EMPTY_FORM = {
+  clientName: "",
+  countryCode: DEFAULT_COUNTRY_CODE,
+  clientMobileNumber: "",
+  clientEmail: "",
+  inquiry: "",
+  internalNotes: "",
+  serviceType: "",
+  timing: "",
+  preferredDateTime: "",
+  location: "",
+  location_label: "",
+  customer_note: "",
+  vehicleMake: "",
+  vehicleModel: "",
+  vehicleYear: "",
+  licensePlate: "",
+  vinNumber: "",
+  source: "",
+  subSource: "",
+  customer_id: "",
+  customer_vehicle_id: "",
+  service_request_id: "",
+};
+
+const TIMING_OPTIONS = [
+  { value: "", label: "Not said" },
+  { value: "immediate", label: "Now" },
+  { value: "scheduled", label: "At a chosen time" },
+];
+
+// ---------------------------------------------------------------------------
+// The preferred time is shown and typed in the market's own clock (Qatar),
+// whatever the browser's clock is. It used to be shown in UTC, 3 hours early,
+// and sent back without a zone (dispatcher QA, 28 Nov 2026).
+// ---------------------------------------------------------------------------
+
+const pad = (n) => String(n).padStart(2, "0");
+
+/** An instant as "YYYY-MM-DDTHH:mm" on the market's clock, for a datetime-local box. */
+function toMarketInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const w = wallClockInZone(date);
+  return `${w.year}-${pad(w.month + 1)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
+}
+
+/** "YYYY-MM-DDTHH:mm" on the market's clock → the instant, as ISO (with its zone). */
+function fromMarketInput(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(text || ""));
+  if (!m) return null;
+  const date = zonedWallClockToDate({
+    year: Number(m[1]),
+    month: Number(m[2]) - 1,
+    day: Number(m[3]),
+    hour: Number(m[4]),
+    minute: Number(m[5]),
+  });
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** The form as it opens for a saved lead. */
+function formFromLead(lead) {
+  const sourceId =
+    typeof lead.source === "object" ? lead.source?._id || "" : lead.source || "";
+  const countryCode = countryCodeFromPhone(lead.clientMobileNumber, DEFAULT_COUNTRY_CODE);
+  return {
+    ...EMPTY_FORM,
+    clientName: lead.clientName || "",
+    countryCode,
+    clientMobileNumber: toLocalDigits(lead.clientMobileNumber || "", countryCode),
+    clientEmail: lead.clientEmail || "",
+    inquiry: lead.inquiry || "",
+    internalNotes: lead.internalNotes || "",
+    serviceType: lead.suggestedJobType || lead.serviceType || "",
+    timing: lead.timing || "",
+    preferredDateTime: toMarketInput(lead.preferredDateTime),
+    location: lead.location || "",
+    location_label: lead.location_label || "",
+    customer_note: lead.customer_note || "",
+    vehicleMake: lead.vehicleMake || "",
+    vehicleModel: lead.vehicleModel || "",
+    vehicleYear: lead.vehicleYear != null ? String(lead.vehicleYear) : "",
+    licensePlate: lead.licensePlate || "",
+    vinNumber: lead.vinNumber || "",
+    source: sourceId,
+    subSource: lead.subSource || "",
+    customer_id: lead.customer_id || "",
+    customer_vehicle_id: lead.customer_vehicle_id || "",
+    service_request_id: lead.service_request_id || "",
+  };
+}
+
+/** What the server is sent for these form values. */
+function payloadFromForm(form) {
+  return {
+    clientName: form.clientName.trim(),
+    clientMobileNumber: toE164(form.clientMobileNumber, form.countryCode),
+    clientEmail: form.clientEmail,
+    inquiry: form.inquiry.trim(),
+    internalNotes: form.internalNotes,
+    serviceType: form.serviceType,
+    timing: form.timing || null,
+    preferredDateTime: fromMarketInput(form.preferredDateTime),
+    location: form.location,
+    location_label: form.location_label.trim(),
+    customer_note: form.customer_note.trim(),
+    vehicleMake: form.vehicleMake,
+    vehicleModel: form.vehicleModel,
+    // An emptied year box clears the year.
+    vehicleYear: form.vehicleYear ? Number(form.vehicleYear) : null,
+    licensePlate: form.licensePlate,
+    vinNumber: form.vinNumber,
+    source: form.source,
+    subSource: form.subSource,
+  };
+}
+
+/**
+ * Only the fields the user changed. Sending the whole form re-saved values
+ * the form had only read, so an edit to the notes could rewrite the phone
+ * number (dispatcher QA, 28 Nov 2026).
+ */
+function changedFields(form, initial) {
+  const now = payloadFromForm(form);
+  const before = payloadFromForm(initial);
+  const out = {};
+  for (const key of Object.keys(now)) {
+    if (now[key] !== before[key]) out[key] = now[key];
+  }
+  return out;
+}
+
+function phoneProblem(form) {
+  if (!form.clientMobileNumber) return "";
+  if (isValidLocalPhone(form.clientMobileNumber, form.countryCode)) return "";
+  if (form.countryCode === OTHER_COUNTRY_CODE) {
+    return "Type the full number, starting with its country code (e.g. 447700900123)";
+  }
+  return `Enter the ${localLengthHint(form.countryCode)} local number (without ${form.countryCode})`;
+}
 
 function AddNewLead() {
   const navigate = useNavigate();
@@ -27,29 +177,7 @@ function AddNewLead() {
   const isEdit = Boolean(leadId);
   const serviceRequestData = location.state?.serviceRequestData;
 
-  const [formData, setFormData] = useState({
-    clientName: "",
-    countryCode: DEFAULT_COUNTRY_CODE,
-    clientMobileNumber: "",
-    clientEmail: "",
-    inquiry: "",
-    internalNotes: "",
-    serviceType: "",
-    timing: "",
-    preferredDateTime: "",
-    location: "",
-    vehicleMake: "",
-    vehicleModel: "",
-    vehicleYear: "",
-    licensePlate: "",
-    vinNumber: "",
-    source: "",
-    subSource: "",
-    customer_id: "",
-    customer_vehicle_id: "",
-    service_request_id: "",
-  });
-  const [phoneError, setPhoneError] = useState("");
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [createLead, { isLoading: creating }] = useCreateLeadMutation();
   const [updateLead, { isLoading: updating }] = useUpdateLeadMutation();
   const isSaving = creating || updating;
@@ -60,111 +188,86 @@ function AddNewLead() {
   const { data: sourcesData } = useGetSourcesQuery();
   const { data: vehicleMakesData } = useGetVehicleMakesQuery();
 
-  const sources = sourcesData?.sources || [];
+  // Memoised: a new [] on every render re-ran the booking prefill below on
+  // every render, which set state, which rendered again ("Maximum update
+  // depth exceeded" when opened from the booking popup).
+  const sources = useMemo(() => sourcesData?.sources || NO_ROWS, [sourcesData]);
   const selectedSource = sources.find((s) => s._id === formData.source);
-  const subSources = selectedSource?.subSources || [];
-  const selectedMakeObj = vehicleMakesData?.makes?.find(
+  const subSources = selectedSource?.subSources || NO_ROWS;
+  const vehicleMakes = vehicleMakesData?.makes || NO_ROWS;
+  const selectedMakeObj = vehicleMakes.find(
     (m) => m.makeName === formData.vehicleMake || m._id === formData.vehicleMake
   );
   const { data: vehicleModelsData } = useGetVehicleModelsByMakeQuery(
     selectedMakeObj?._id,
     { skip: !selectedMakeObj?._id }
   );
-  const vehicleMakes = vehicleMakesData?.makes || [];
-  const vehicleModels = vehicleModelsData?.models || [];
+  const vehicleModels = vehicleModelsData?.models || NO_ROWS;
 
+  // A booking opened as a new lead: fill the form once.
+  const prefilledFromBooking = useRef(false);
   useEffect(() => {
-    if (!serviceRequestData) return;
-    const appSource =
-      sources.find((s) => s.mainSourceName?.toLowerCase() === "app") ||
-      sources.find((s) => s.mainSourceName?.toLowerCase() === "mobile") ||
-      sources[0];
+    if (!serviceRequestData || prefilledFromBooking.current) return;
+    prefilledFromBooking.current = true;
     const vehicle = serviceRequestData.vehicle || {};
+    const phone = serviceRequestData.customer?.phone || "";
+    const countryCode = countryCodeFromPhone(phone, DEFAULT_COUNTRY_CODE);
     const scheduled =
-      serviceRequestData.timing === "scheduled" &&
-      serviceRequestData.scheduled_for
-        ? new Date(serviceRequestData.scheduled_for)
-        : null;
+      serviceRequestData.timing === "scheduled" ? serviceRequestData.scheduled_for : null;
+    const known = (v) => (v && v !== "Unknown" ? String(v) : "");
 
     setFormData((prev) => ({
       ...prev,
       customer_id: serviceRequestData.customer_id || "",
       customer_vehicle_id: serviceRequestData.customer_vehicle_id || "",
       clientName: serviceRequestData.customer?.name || "",
-      clientMobileNumber: toLocalDigits(
-        serviceRequestData.customer?.phone || "",
-        prev.countryCode || DEFAULT_COUNTRY_CODE
-      ),
+      countryCode,
+      clientMobileNumber: toLocalDigits(phone, countryCode),
       inquiry: serviceRequestData.service_type || "",
       serviceType: serviceRequestData.service_type || "",
       timing: serviceRequestData.timing || "",
-      preferredDateTime:
-        scheduled && !Number.isNaN(scheduled.getTime())
-          ? scheduled.toISOString().slice(0, 16)
-          : "",
+      preferredDateTime: toMarketInput(scheduled),
       location: serviceRequestData.location?.coordinates || "",
-      vehicleMake: vehicle.make && vehicle.make !== "Unknown" ? vehicle.make : "",
-      vehicleModel:
-        vehicle.model && vehicle.model !== "Unknown" ? vehicle.model : "",
-      vehicleYear:
-        vehicle.year && vehicle.year !== "Unknown" ? String(vehicle.year) : "",
-      licensePlate:
-        vehicle.plate && vehicle.plate !== "Unknown" ? vehicle.plate : "",
-      source: appSource?._id || prev.source,
+      location_label: serviceRequestData.location?.address || "",
+      customer_note: serviceRequestData.note || "",
+      vehicleMake: known(vehicle.make),
+      vehicleModel: known(vehicle.model),
+      vehicleYear: known(vehicle.year),
+      licensePlate: known(vehicle.plate),
       service_request_id:
         serviceRequestData.service_request_id ||
         serviceRequestData._id ||
         "",
     }));
+  }, [serviceRequestData]);
+
+  // ...and the app source, once the sources have loaded.
+  useEffect(() => {
+    if (!serviceRequestData || !sources.length) return;
+    const appSource =
+      sources.find((s) => s.mainSourceName?.toLowerCase() === "app") ||
+      sources.find((s) => s.mainSourceName?.toLowerCase() === "mobile") ||
+      sources[0];
+    if (!appSource) return;
+    setFormData((prev) => (prev.source ? prev : { ...prev, source: appSource._id }));
   }, [serviceRequestData, sources]);
 
+  // Editing: fill the form once per lead. A refetch (another tab, a socket
+  // event) must not wipe what is being typed; only changed fields are saved.
+  const hydratedFor = useRef(null);
+  const initialForm = useRef(EMPTY_FORM);
   useEffect(() => {
-    if (!lead) return;
-    const sourceId =
-      typeof lead.source === "object" ? lead.source._id : lead.source || "";
-    const countryCode = countryCodeFromPhone(
-      lead.clientMobileNumber,
-      DEFAULT_COUNTRY_CODE
-    );
-    const scheduled = lead.preferredDateTime
-      ? new Date(lead.preferredDateTime)
-      : null;
-    setFormData({
-      clientName: lead.clientName || "",
-      countryCode,
-      clientMobileNumber: toLocalDigits(lead.clientMobileNumber || "", countryCode),
-      clientEmail: lead.clientEmail || "",
-      inquiry: lead.inquiry || "",
-      internalNotes: lead.internalNotes || "",
-      serviceType: lead.serviceType || "",
-      timing: lead.timing || "",
-      preferredDateTime:
-        scheduled && !Number.isNaN(scheduled.getTime())
-          ? scheduled.toISOString().slice(0, 16)
-          : "",
-      location: lead.location || "",
-      vehicleMake: lead.vehicleMake || "",
-      vehicleModel: lead.vehicleModel || "",
-      vehicleYear: lead.vehicleYear != null ? String(lead.vehicleYear) : "",
-      licensePlate: lead.licensePlate || "",
-      vinNumber: lead.vinNumber || "",
-      source: sourceId,
-      subSource: lead.subSource || "",
-      customer_id: lead.customer_id || "",
-      customer_vehicle_id: lead.customer_vehicle_id || "",
-      service_request_id: lead.service_request_id || "",
-    });
-    setPhoneError("");
+    if (!lead || hydratedFor.current === lead.lead_id) return;
+    const next = formFromLead(lead);
+    hydratedFor.current = lead.lead_id;
+    initialForm.current = next;
+    setFormData(next);
   }, [lead]);
+
+  const phoneError = phoneProblem(formData);
 
   const handlePhoneChange = (localDigits) => {
     setFormData((prev) => ({ ...prev, clientMobileNumber: localDigits }));
-    const cc = formData.countryCode || DEFAULT_COUNTRY_CODE;
-    if (localDigits.length > 0 && !isValidLocalPhone(localDigits, cc)) {
-      setPhoneError(`Enter the ${localLengthHint(cc)} local number (without ${cc})`);
-    } else {
-      setPhoneError("");
-    }
   };
 
   const handleInputChange = (e) => {
@@ -179,52 +282,45 @@ function AddNewLead() {
       return;
     }
     if (!isValidLocalPhone(formData.clientMobileNumber, formData.countryCode)) {
-      alert("Enter a valid local phone number (without the country code)");
+      alert(phoneProblem(formData) || "Enter a valid phone number");
       return;
     }
     if (!formData.source) {
       alert("Source is required");
       return;
     }
-
-    const payload = {
-      clientName: formData.clientName,
-      clientMobileNumber: toE164(
-        formData.clientMobileNumber,
-        formData.countryCode
-      ),
-      clientEmail: formData.clientEmail,
-      inquiry: formData.inquiry.trim(),
-      internalNotes: formData.internalNotes,
-      serviceType: formData.serviceType,
-      timing: formData.timing || undefined,
-      preferredDateTime: formData.preferredDateTime || null,
-      location: formData.location,
-      vehicleMake: formData.vehicleMake,
-      vehicleModel: formData.vehicleModel,
-      vehicleYear: formData.vehicleYear
-        ? Number(formData.vehicleYear)
-        : undefined,
-      licensePlate: formData.licensePlate,
-      vinNumber: formData.vinNumber,
-      source: formData.source,
-      subSource: formData.subSource,
-    };
+    if (formData.preferredDateTime && !fromMarketInput(formData.preferredDateTime)) {
+      alert("The preferred date and time is not valid");
+      return;
+    }
 
     try {
       if (isEdit) {
-        await updateLead({ id: leadId, ...payload }).unwrap();
+        const patch = changedFields(formData, initialForm.current);
+        if (Object.keys(patch).length) {
+          await updateLead({ id: leadId, ...patch }).unwrap();
+        }
         navigate(`/leads/${leadId}`, {
-          state: { successMessage: "Lead updated" },
+          state: { successMessage: Object.keys(patch).length ? "Lead updated" : "No changes" },
         });
         return;
       }
-      await createLead({
+      const payload = payloadFromForm(formData);
+      const result = await createLead({
         ...payload,
+        timing: payload.timing || undefined,
         customer_id: formData.customer_id || undefined,
         customer_vehicle_id: formData.customer_vehicle_id || undefined,
         service_request_id: formData.service_request_id || undefined,
       }).unwrap();
+      const newId = result?.lead?.lead_id || result?.lead?._id;
+      if (result?.possible_duplicate && newId) {
+        // Saved anyway; the lead page says which open lead it may repeat.
+        navigate(`/leads/${newId}`, {
+          state: { possibleDuplicate: result.possible_duplicate },
+        });
+        return;
+      }
       navigate("/leads", { state: { successMessage: "Lead created successfully" } });
     } catch (error) {
       alert(error?.data?.message || (isEdit ? "Failed to update lead" : "Failed to create lead"));
@@ -233,6 +329,15 @@ function AddNewLead() {
 
   const lockContactFromSr = Boolean(serviceRequestData) && !isEdit;
   const backTo = isEdit ? `/leads/${leadId}` : "/leads";
+  // A booking's service name the list does not hold ("Oil Change" before the
+  // list knows it) still shows as chosen.
+  const serviceTypeOptions = useMemo(() => {
+    const options = JOB_TYPE_OPTIONS.map(({ value, label }) => ({ value, label }));
+    if (formData.serviceType && !options.some((o) => o.value === formData.serviceType)) {
+      options.unshift({ value: formData.serviceType, label: formData.serviceType });
+    }
+    return options;
+  }, [formData.serviceType]);
 
   if (isEdit && leadLoading) {
     return <div className="add-new-job-container">Loading lead…</div>;
@@ -300,6 +405,9 @@ function AddNewLead() {
                   required
                   error={!!phoneError}
                 />
+                {phoneError && (
+                  <div style={{ color: "#B42318", fontSize: 12, marginTop: 4 }}>{phoneError}</div>
+                )}
               </div>
               <div className="add-new-job-field">
                 <label>Client Email</label>
@@ -371,6 +479,31 @@ function AddNewLead() {
                   onChange={handleInputChange}
                   placeholder="Address, lat/lng, or Google Maps / Waze link"
                 />
+                <LocationPreview value={formData.location} />
+              </div>
+            </div>
+            <div className="add-new-job-row">
+              <div className="add-new-job-field">
+                <label>Address for the technician (optional)</label>
+                <input
+                  type="text"
+                  name="location_label"
+                  value={formData.location_label}
+                  onChange={handleInputChange}
+                  maxLength={500}
+                  placeholder="Tower 12, The Pearl"
+                />
+              </div>
+              <div className="add-new-job-field" style={{ flex: "2 1 0" }}>
+                <label>Note for the technician (optional)</label>
+                <input
+                  type="text"
+                  name="customer_note"
+                  value={formData.customer_note}
+                  onChange={handleInputChange}
+                  maxLength={500}
+                  placeholder="Basement B2, slot 45, gate code 1234"
+                />
               </div>
             </div>
             <div className="add-new-job-row">
@@ -381,15 +514,34 @@ function AddNewLead() {
                   onChange={(value) =>
                     setFormData((prev) => ({ ...prev, serviceType: value }))
                   }
-                  options={JOB_TYPE_OPTIONS.map(({ value, label }) => ({
-                    value,
-                    label,
-                  }))}
+                  options={serviceTypeOptions}
                   placeholder="Select service type"
                   searchable
                 />
               </div>
               <div className="add-new-job-field">
+                <label>When</label>
+                <CustomSelect
+                  value={formData.timing}
+                  onChange={(value) =>
+                    setFormData((prev) => ({ ...prev, timing: value }))
+                  }
+                  options={TIMING_OPTIONS}
+                  placeholder="Not said"
+                />
+              </div>
+              <div className="add-new-job-field">
+                <label>Preferred date & time ({marketPlace()} time)</label>
+                <input
+                  type="datetime-local"
+                  name="preferredDateTime"
+                  value={formData.preferredDateTime}
+                  onChange={handleInputChange}
+                />
+              </div>
+            </div>
+            <div className="add-new-job-row">
+              <div className="add-new-job-field" style={{ flex: "1 1 100%" }}>
                 <label>Internal notes</label>
                 <textarea
                   name="internalNotes"

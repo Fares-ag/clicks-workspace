@@ -1,3 +1,4 @@
+const mongoose = require("../../../clicks-shared/mongoose");
 const jwt = require("jsonwebtoken");
 const {
   Admin,
@@ -34,6 +35,7 @@ const {
 const { sendAdminDispatchPush } = require("./fcmService");
 const {
   recordAdminNotificationFireAndForget,
+  recordTechnicianNotificationFireAndForget,
 } = require("./notificationRecordService");
 const {
   notifyCustomer,
@@ -65,6 +67,7 @@ function assertSocketJobAccess(job, socket) {
 const ADMIN_ROLES = new Set([
   "Super Admin",
   "Admin",
+  "Country GM",
   "Job Dispatcher",
   "Coordinator",
   "Call Center Agent",
@@ -73,6 +76,11 @@ const ADMIN_ROLES = new Set([
 function isAllowedAdminRole(role) {
   if (role == null) return false;
   return ADMIN_ROLES.has(String(role));
+}
+
+/** The token's sign-in version is the admin's current one (missing = 0). */
+function adminTokenVersionMatches(decoded, admin) {
+  return (Number(decoded?.authTokenVersion) || 0) === (Number(admin?.authTokenVersion) || 0);
 }
 
 function attachNamespaceAuth(namespace, expectedRole) {
@@ -90,8 +98,28 @@ function attachNamespaceAuth(namespace, expectedRole) {
         }
         // The role claim alone is forgeable across portals that share JWT_SECRET —
         // confirm the subject really is an active Admin document.
-        const isAdmin = await Admin.exists({ _id: decoded.id, isActive: true });
-        if (!isAdmin) return next(new Error("Unauthorized"));
+        const admin = await Admin.findOne({ _id: decoded.id, isActive: true })
+          .select("role countryCode authTokenVersion")
+          .lean();
+        if (!admin) return next(new Error("Unauthorized"));
+        // A sign-in that was revoked (password change, sign out everywhere,
+        // head office switching the account off) is refused here as on REST
+        // (clicks-admin-api/src/middleware/auth.js). Missing counts as 0.
+        if (!adminTokenVersionMatches(decoded, admin)) {
+          return next(new Error("Unauthorized"));
+        }
+        // The market this socket is in: the admin's own. Only a Super Admin
+        // may ask for another one (the same rule as X-Country on the REST API).
+        const registry = require("../../../clicks-shared/services/countryRegistry");
+        let market = registry.countryCodeOf(admin);
+        const asked = registry.normalizeCode(
+          socket.handshake.auth?.country || socket.handshake.query?.country
+        );
+        if (asked && asked !== market && admin.role === "Super Admin") {
+          if (!(await registry.getCountry(asked))) return next(new Error("Unauthorized"));
+          market = asked;
+        }
+        socket.countryCode = market;
       } else if (decoded.role !== expectedRole) {
         return next(new Error("Unauthorized"));
       } else if (expectedRole === "customer") {
@@ -119,7 +147,7 @@ function attachNamespaceAuth(namespace, expectedRole) {
         // isActive:true filter in the sweeps meant nothing reconciled them off.
         if (!decoded.id) return next(new Error("Unauthorized"));
         const technician = await Technician.findById(decoded.id).select(
-          "applicationStatus isActive"
+          "applicationStatus isActive countryCode"
         );
         if (
           !technician ||
@@ -128,6 +156,9 @@ function attachNamespaceAuth(namespace, expectedRole) {
         ) {
           return next(new Error("Unauthorized"));
         }
+        // Hired into one market; everything this socket does stays in it.
+        socket.countryCode =
+          require("../../../clicks-shared/services/countryRegistry").countryCodeOf(technician);
       }
       socket.user = decoded;
       next();
@@ -226,6 +257,34 @@ function buildAdminTechnicianPayload(technician) {
   };
 }
 
+/**
+ * The customer's booked services, small enough for the dispatcher's SOS popup
+ * ("this customer already has a booking"). Never fails the SOS.
+ */
+async function slimUpcomingBookings(customerId) {
+  try {
+    const {
+      upcomingBookingsForCustomer,
+    } = require("../../../clicks-shared/utils/customerBookingGuard");
+    const rows = await upcomingBookingsForCustomer(String(customerId));
+    return (rows || []).slice(0, 5).map((b) => ({
+      id: String(b._id || b.id || ""),
+      service_type: b.service_type || "",
+      scheduled_for: b.scheduled_for || null,
+      overdue: !!b.overdue,
+    }));
+  } catch (err) {
+    console.error("upcoming bookings for SOS popup not loaded:", err.message);
+    return [];
+  }
+}
+
+/** "Fares Ahmed" from a technician document, or "". */
+function technicianName(technician) {
+  if (!technician) return "";
+  return `${technician.firstName || ""} ${technician.lastName || ""}`.trim();
+}
+
 function initializeSOSSocket(io) {
   // Customer namespace
   const customerNamespace = io.of("/customer");
@@ -237,6 +296,90 @@ function initializeSOSSocket(io) {
   attachNamespaceAuth(customerNamespace, "customer");
   attachNamespaceAuth(technicianNamespace, "technician");
   attachNamespaceAuth(adminNamespace, "admin");
+
+  // ---------------------------------------------------------------------
+  // Markets. Staff only hear about their own market's SOS, jobs, bookings
+  // and technicians.
+  //
+  // Room names the clients know are unchanged: a client never names a room,
+  // the server puts each socket in its market's rooms when it connects. And
+  // while only one market exists, events go to the whole admin namespace
+  // exactly as before, with no extra work.
+  // ---------------------------------------------------------------------
+  const countryRegistry = require("../../../clicks-shared/services/countryRegistry");
+  const countryContext = require("../../../clicks-shared/utils/countryContext");
+  const adminMarketRoom = (code) => `market:${code}`;
+  const liveMapMarketRoom = (code) => `live-map:${code}`;
+
+  // If the list of markets cannot be read, the last answer stands (one market
+  // until proven otherwise), so a database blip never silences a live SOS.
+  let knownSeveralMarkets = false;
+  async function severalMarkets() {
+    try {
+      knownSeveralMarkets = (await countryRegistry.listCountries()).length > 1;
+    } catch (err) {
+      console.error("market list unavailable, using the last answer:", err.message);
+    }
+    return knownSeveralMarkets;
+  }
+
+  // Which market an event or a technician belongs to (shared lookups).
+  const {
+    marketOfEvent: marketOfAdminEvent,
+    marketOfTechnician,
+    rememberTechnicianMarket,
+  } = require("../../../clicks-shared/services/eventMarket");
+
+  /** Tells the admins of the market the event belongs to. */
+  function emitToAdmins(event, payload) {
+    severalMarkets()
+      .then(async (several) => {
+        if (!several) return adminNamespace.emit(event, payload);
+        const code = await marketOfAdminEvent(payload);
+        return adminNamespace.to(adminMarketRoom(code)).emit(event, payload);
+      })
+      .catch((err) => {
+        // Never fall back to telling everyone: that is the leak this prevents.
+        console.error(`emitToAdmins(${event}) failed:`, err.message);
+        captureException(err);
+      });
+  }
+
+  /** The Live Map feed of the market each technician works in. */
+  function emitToLiveMap(event, payload) {
+    severalMarkets()
+      .then(async (several) => {
+        if (!several) return liveMap().emit(event, payload);
+        if (Array.isArray(payload?.updates)) {
+          const byMarket = new Map();
+          for (const update of payload.updates) {
+            const code = await marketOfTechnician(update.technician_id);
+            if (!byMarket.has(code)) byMarket.set(code, []);
+            byMarket.get(code).push(update);
+          }
+          for (const [code, updates] of byMarket) {
+            adminNamespace.to(liveMapMarketRoom(code)).emit(event, { ...payload, updates });
+          }
+          return undefined;
+        }
+        const technicianId = payload?.technician_id || payload?._id || payload?.id;
+        const code = technicianId
+          ? await marketOfTechnician(technicianId)
+          : countryRegistry.DEFAULT_COUNTRY_CODE;
+        return adminNamespace.to(liveMapMarketRoom(code)).emit(event, payload);
+      })
+      .catch((err) => {
+        console.error(`emitToLiveMap(${event}) failed:`, err.message);
+        captureException(err);
+      });
+  }
+
+  /** Every event this socket sends is handled inside the socket's market. */
+  function keepSocketInMarket(socket) {
+    const code = socket.countryCode || countryRegistry.DEFAULT_COUNTRY_CODE;
+    socket.use((_packet, next) => countryContext.runInCountryScope(code, () => next()));
+    return code;
+  }
 
   /** Per-user Socket.IO rooms (`user:${jwtUserId}`) — Redis-adapter safe across instances. */
   /** Grace timers so brief reconnects don't yank Offline on Live Map */
@@ -291,6 +434,101 @@ function initializeSOSSocket(io) {
     }
   }
 
+  /**
+   * The customer cancels their own SOS. One rule for both ways in: the
+   * `cancelSOS` socket event and POST /api/sos/:id/cancel, which the app
+   * falls back to when its socket is down.
+   *
+   * Nothing is told to anyone until the caller runs `announce()`, so the
+   * caller can answer the customer first.
+   *
+   * @returns {Promise<
+   *   { ok: true, payload: object, announce: () => void } |
+   *   { ok: false, status: number, payload: { message: string, code: string } }
+   * >}
+   */
+  async function cancelSosByCustomer({ sosId, user, reason } = {}) {
+    const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+
+    if (
+      !trimmedReason ||
+      trimmedReason === "cancelled_by_customer" ||
+      trimmedReason === "other"
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        payload: {
+          message: "Cancellation reason is required",
+          code: "SOS_CANCEL_REASON_REQUIRED",
+        },
+      };
+    }
+
+    const customerId = String(user.id);
+    const sos = await SOSRequest.findOneAndUpdate(
+      {
+        _id: sosId,
+        customer_id: customerId,
+        status: { $in: ["pending", "in_call"] },
+        job_id: null,
+      },
+      {
+        $set: {
+          status: "cancelled",
+          outcome: "cancelled",
+          cancel_reason: trimmedReason.slice(0, 500),
+        },
+      },
+      { new: true }
+    );
+
+    if (!sos) {
+      const current = sosId
+        ? await SOSRequest.findById(sosId).select("customer_id status job_id")
+        : null;
+      const own = current && assertSosAccess(current, user);
+      return {
+        ok: false,
+        status: 409,
+        payload: {
+          message:
+            own && current.job_id
+              ? "A technician has already been dispatched for this SOS"
+              : "SOS cannot be cancelled at this stage",
+          code: own && current.job_id ? "SOS_JOB_CREATED" : "SOS_NOT_CANCELLABLE",
+          ...(own ? { sos_id: String(current._id), status: current.status } : {}),
+          ...(own && current.job_id ? { job_id: String(current.job_id) } : {}),
+        },
+      };
+    }
+
+    clearSosTimers(sos._id);
+    const cancelledPayload = {
+      sos_id: sos._id.toString(),
+      status: "cancelled",
+      cancel_reason: trimmedReason,
+    };
+    return {
+      ok: true,
+      payload: cancelledPayload,
+      announce: () => {
+        emitToUser(customerNamespace, customerId, "sosCancelled", cancelledPayload);
+        emitToAdmins("sosCancelled", {
+          sos_id: sos._id.toString(),
+          customer_id: String(sos.customer_id),
+          cancel_reason: trimmedReason,
+        });
+        recordAdminNotificationFireAndForget({
+          type: "sos.cancelled",
+          title: "SOS cancelled",
+          body: trimmedReason || "A customer cancelled their SOS request.",
+          data: { sos_id: sos._id.toString() },
+        });
+      },
+    };
+  }
+
   async function markSosExpired(sos, message) {
     // Kept for explicit cancel/admin tools — auto-expiry is disabled.
     // SOS stays pending/in_call until claimed, cancelled, or converted to a job.
@@ -310,7 +548,7 @@ function initializeSOSSocket(io) {
         "No dispatcher accepted your SOS request in time. Please try again or call support.",
     };
     await notifyCustomer(customerId, "sosExpired", payload);
-    adminNamespace.emit("sosExpired", payload);
+    emitToAdmins("sosExpired", payload);
     recordAdminNotificationFireAndForget({
       type: "sos.expired",
       title: "SOS expired",
@@ -372,6 +610,11 @@ function initializeSOSSocket(io) {
   // "On Job" is deliberately excluded — that flow surfaces a stale location
   // instead of flipping the technician Offline mid-job.
   const OFFLINE_SWEEP_MS = durationEnv("TECH_OFFLINE_SWEEP_MS", 60000);
+  // A reconnect undoes an auto-Offline only this soon after it. A technician
+  // swept Offline days ago who opens the app has not come back on shift: on
+  // 28 Nov one auto-Offlined on 27 Nov was put back Online (dispatchable) just
+  // by opening the app.
+  const AUTO_OFFLINE_RESTORE_MS = durationEnv("TECH_AUTO_OFFLINE_RESTORE_MS", 60 * 60 * 1000);
 
   /**
    * Auto-Offline: the technician did not choose this, we inferred it from a
@@ -401,6 +644,15 @@ function initializeSOSSocket(io) {
       if (tech.currentStatus !== "Offline") {
         // Something already moved them on (e.g. a job assignment) — just clear.
         await Technician.updateOne({ _id: technicianId }, { autoOfflineAt: null });
+        return;
+      }
+
+      const offlineForMs = Date.now() - new Date(tech.autoOfflineAt).getTime();
+      if (!(offlineForMs <= AUTO_OFFLINE_RESTORE_MS)) {
+        // Too long ago to be a signal gap: they stay Offline until they go
+        // Online themselves, and this old stamp is not undone later either.
+        await Technician.updateOne({ _id: technicianId }, { autoOfflineAt: null });
+        devLog(`Technician ${technicianId} auto-Offline too old to restore — left Offline`);
         return;
       }
 
@@ -487,7 +739,7 @@ function initializeSOSSocket(io) {
   function emitAdminTechnicianLocationStale(technician_id, lastLocationAt) {
     const id = technician_id.toString();
     staleLocationEmittedFor.add(id);
-    liveMap().emit("technicianLocationStale", {
+    emitToLiveMap("technicianLocationStale", {
       technician_id: id,
       lastLocationAt: lastLocationAt
         ? new Date(lastLocationAt).toISOString()
@@ -538,7 +790,7 @@ function initializeSOSSocket(io) {
     if (adminLocationBatch.size === 0) return;
     const updates = [...adminLocationBatch.values()];
     adminLocationBatch.clear();
-    liveMap().emit("technicianLocationBatch", {
+    emitToLiveMap("technicianLocationBatch", {
       updates,
       ts: new Date().toISOString(),
     });
@@ -597,7 +849,7 @@ function initializeSOSSocket(io) {
     });
 
     if (ADMIN_MAP_LEGACY_EVENTS) {
-      liveMap().emit("technicianLocationUpdate", {
+      emitToLiveMap("technicianLocationUpdate", {
         technician_id: id,
         latitude,
         longitude,
@@ -650,7 +902,7 @@ function initializeSOSSocket(io) {
         // otherwise the next flush re-adds them to the map.
         adminLocationBatch.delete(id);
         offlineTechnicians.add(id);
-        liveMap().emit("technicianOffline", { technician_id: id });
+        emitToLiveMap("technicianOffline", { technician_id: id });
         return;
       }
 
@@ -674,14 +926,14 @@ function initializeSOSSocket(io) {
         const offId = technician._id.toString();
         adminLocationBatch.delete(offId);
         offlineTechnicians.add(offId);
-        liveMap().emit("technicianOffline", { technician_id: offId });
+        emitToLiveMap("technicianOffline", { technician_id: offId });
         return;
       }
 
       // Back on the map — allow their location fanout again.
       offlineTechnicians.delete(technician._id.toString());
 
-      liveMap().emit(
+      emitToLiveMap(
         "technicianOnline",
         buildAdminTechnicianPayload(technician)
       );
@@ -694,6 +946,7 @@ function initializeSOSSocket(io) {
   // Admin namespace handlers
   adminNamespace.on("connection", (socket) => {
     devLog("Admin connected:", socket.id);
+    socket.join(adminMarketRoom(keepSocketInMarket(socket)));
 
     socket.on("register", () => {
       const adminId = String(socket.user.id);
@@ -703,13 +956,35 @@ function initializeSOSSocket(io) {
     });
 
     // Opt in to the technician location/presence feed. Only the Live Map does.
-    socket.on("joinLiveMap", () => {
+    socket.on("joinLiveMap", async () => {
+      // An admin socket can stay open for a whole shift: before it gets the
+      // whole fleet's positions, check the sign-in is still good (account
+      // still active, not revoked since the socket connected). A database
+      // blip does not lock the map: only a definite "no" refuses.
+      try {
+        const admin = await Admin.findOne({ _id: socket.user?.id, isActive: true })
+          .select("authTokenVersion")
+          .lean();
+        if (!admin || !adminTokenVersionMatches(socket.user, admin)) {
+          socket.emit("error", { message: "Session expired", code: "SESSION_REVOKED" });
+          socket.disconnect(true);
+          return;
+        }
+      } catch (err) {
+        console.error("joinLiveMap session check failed:", err.message);
+      }
       socket.join(LIVE_MAP_ROOM);
+      socket.join(
+        liveMapMarketRoom(socket.countryCode || countryRegistry.DEFAULT_COUNTRY_CODE)
+      );
       devLog(`Admin ${socket.user?.id} joined the live map feed`);
     });
 
     socket.on("leaveLiveMap", () => {
       socket.leave(LIVE_MAP_ROOM);
+      socket.leave(
+        liveMapMarketRoom(socket.countryCode || countryRegistry.DEFAULT_COUNTRY_CODE)
+      );
     });
 
     // Admin claims SOS (Create Job) — first claim wins
@@ -735,10 +1010,13 @@ function initializeSOSSocket(io) {
             ],
           },
           {
-            $set: { status: "in_call", claimed_by: adminId },
+            // A claim is also a sign of life: the auto-release clock runs
+            // from claim_renewed_at (clicks-shared/services/sosEscalation.js).
+            $set: { status: "in_call", claimed_by: adminId, claim_renewed_at: now },
             $min: { in_call_at: now, claimed_at: now },
           },
-          { new: true }
+          // strict: false keeps claim_renewed_at where the schema does not list it.
+          { new: true, strict: false }
         );
 
         if (!sos) {
@@ -752,16 +1030,14 @@ function initializeSOSSocket(io) {
             current.claimed_by &&
             String(current.claimed_by) !== String(adminId)
           ) {
+            // Only the loser hears about it. Everyone else already got
+            // `sosClaimed` from the winning claim; sending it again made every
+            // dispatcher's screen chime for a claim that changed nothing.
             socket.emit("error", {
               message: "SOS already claimed by another dispatcher",
               code: "SOS_ALREADY_CLAIMED",
               sos_id,
               claimed_by: current.claimed_by.toString(),
-            });
-            adminNamespace.emit("sosClaimed", {
-              sos_id: current._id.toString(),
-              admin_id: current.claimed_by.toString(),
-              customer_id: String(current.customer_id),
             });
             return;
           }
@@ -776,7 +1052,7 @@ function initializeSOSSocket(io) {
         clearSosTimers(sos._id);
         scheduleInCallExpiry(sos);
 
-        adminNamespace.emit("sosClaimed", {
+        emitToAdmins("sosClaimed", {
           sos_id: sos._id.toString(),
           admin_id: String(adminId),
           customer_id: String(sos.customer_id),
@@ -794,6 +1070,58 @@ function initializeSOSSocket(io) {
         console.error("Error handling sosAccepted:", err);
         captureException(err);
         socket.emit("error", { message: "Failed to claim SOS" });
+      }
+    });
+
+    // A dispatcher's screen says "I just handled this" (declined a booking,
+    // decided a hold request) so the same popup comes down on every other
+    // dispatcher's screen at once. The admin API has no socket of its own.
+    // Nothing is taken on trust: the row is read here and the popup is only
+    // withdrawn when the booking or the hold request really is no longer open.
+    socket.on("adminHandled", async (data, ack) => {
+      const reply = (payload) => {
+        if (typeof ack === "function") {
+          try {
+            ack(payload);
+          } catch (_) {
+            /* ignore */
+          }
+        }
+      };
+      try {
+        const kind = String(data?.kind || "");
+        const id = String(data?.id || "");
+        if (!mongoose.isValidObjectId(id)) return reply({ ok: false, code: "BAD_ID" });
+        if (kind === "service_request") {
+          const sr = await ServiceRequest.findById(id).select("status job_id").lean();
+          if (!sr || (sr.status === "pending" && !sr.job_id)) {
+            return reply({ ok: false, code: "STILL_OPEN" });
+          }
+          emitToAdmins("serviceRequestCancelled", {
+            service_request_id: id,
+            status: sr.status,
+            job_id: sr.job_id ? String(sr.job_id) : null,
+            handled: true,
+          });
+          return reply({ ok: true });
+        }
+        if (kind === "hold_request") {
+          const job = await Job.findById(id).select("hold_request job_status").lean();
+          if (!job || job.hold_request?.status === "pending") {
+            return reply({ ok: false, code: "STILL_OPEN" });
+          }
+          emitToAdmins("holdRequestResolved", {
+            job_id: id,
+            status: job.hold_request?.status || null,
+            job_status: job.job_status,
+          });
+          return reply({ ok: true });
+        }
+        return reply({ ok: false, code: "UNKNOWN_KIND" });
+      } catch (err) {
+        console.error("Error handling adminHandled:", err);
+        captureException(err);
+        return reply({ ok: false, code: "FAILED" });
       }
     });
 
@@ -1007,9 +1335,27 @@ function initializeSOSSocket(io) {
           return;
         }
 
+        // The market of an SOS is where its pin is.
+        let sosCountry;
         try {
-          const { assertInQatar } = require("../../../clicks-shared/utils/qatarCoverage");
-          assertInQatar(latitude, longitude);
+          const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
+          sosCountry = (await countryFromPoint(latitude, longitude, "sos")).country;
+          require("../utils/customerMarket").rememberCustomerMarket(
+            socket.user.id,
+            sosCountry.code
+          );
+          // SOS can be on in one market and off in another.
+          const marketSos = countryRegistry.marketFlags(
+            sosCountry,
+            require("../utils/featureFlags").getLaunchFlags()
+          ).publicSos;
+          if (!marketSos) {
+            emitSosError({
+              message: "SOS is temporarily disabled",
+              code: "LAUNCH_PUBLIC_SOS_OFF",
+            });
+            return;
+          }
         } catch (coverageErr) {
           emitSosError({
             message: coverageErr.message,
@@ -1145,6 +1491,7 @@ function initializeSOSSocket(io) {
         const hours = stampBusinessHours();
 
         const sos = new SOSRequest({
+          countryCode: sosCountry.code,
           customer_id,
           ...(vehicle ? { customer_vehicle_id: vehicle._id } : {}),
           location: {
@@ -1243,11 +1590,16 @@ function initializeSOSSocket(io) {
           escalation_level: 0,
           outstanding_balance: outstanding.outstanding_balance,
           outstanding_job_ids: outstanding.outstanding_job_ids.map(String),
+          // The dispatcher's popup shows these; it used to read them from a
+          // payload that never carried them.
+          after_hours: !!hours.after_hours,
+          next_open_at: hours.next_open_at || null,
+          upcoming_bookings: await slimUpcomingBookings(customer._id),
           createdAt: sos.createdAt,
         };
 
         devLog(`Broadcasting SOS ${sos._id} to admin namespace`);
-        adminNamespace.emit('newSOSRequest', sosData);
+        emitToAdmins('newSOSRequest', sosData);
         recordAdminNotificationFireAndForget({
           type: "sos.new",
           title: "New SOS request",
@@ -1290,78 +1642,18 @@ function initializeSOSSocket(io) {
       };
       try {
         const { sos_id, reason } = data || {};
-        const trimmedReason = typeof reason === "string" ? reason.trim() : "";
-
-        if (
-          !trimmedReason ||
-          trimmedReason === "cancelled_by_customer" ||
-          trimmedReason === "other"
-        ) {
-          const payload = {
-            message: "Cancellation reason is required",
-            code: "SOS_CANCEL_REASON_REQUIRED",
-          };
-          socket.emit("error", payload);
-          reply({ ok: false, ...payload });
+        const result = await cancelSosByCustomer({
+          sosId: sos_id,
+          user: socket.user,
+          reason,
+        });
+        if (!result.ok) {
+          socket.emit("error", result.payload);
+          reply({ ok: false, ...result.payload });
           return;
         }
-
-        const customerId = String(socket.user.id);
-        const sos = await SOSRequest.findOneAndUpdate(
-          {
-            _id: sos_id,
-            customer_id: customerId,
-            status: { $in: ["pending", "in_call"] },
-            job_id: null,
-          },
-          {
-            $set: {
-              status: "cancelled",
-              outcome: "cancelled",
-              cancel_reason: trimmedReason.slice(0, 500),
-            },
-          },
-          { new: true }
-        );
-
-        if (!sos) {
-          const current = sos_id
-            ? await SOSRequest.findById(sos_id).select("customer_id status job_id")
-            : null;
-          const own = current && assertSosAccess(current, socket.user);
-          const payload = {
-            message:
-              own && current.job_id
-                ? "A technician has already been dispatched for this SOS"
-                : "SOS cannot be cancelled at this stage",
-            code: own && current.job_id ? "SOS_JOB_CREATED" : "SOS_NOT_CANCELLABLE",
-            ...(own ? { sos_id: String(current._id), status: current.status } : {}),
-            ...(own && current.job_id ? { job_id: String(current.job_id) } : {}),
-          };
-          socket.emit("error", payload);
-          reply({ ok: false, ...payload });
-          return;
-        }
-
-        clearSosTimers(sos._id);
-        const cancelledPayload = {
-          sos_id: sos._id.toString(),
-          status: "cancelled",
-          cancel_reason: trimmedReason,
-        };
-        reply({ ok: true, ...cancelledPayload });
-        emitToUser(customerNamespace, customerId, "sosCancelled", cancelledPayload);
-        adminNamespace.emit("sosCancelled", {
-          sos_id: sos._id.toString(),
-          customer_id: String(sos.customer_id),
-          cancel_reason: trimmedReason,
-        });
-        recordAdminNotificationFireAndForget({
-          type: "sos.cancelled",
-          title: "SOS cancelled",
-          body: trimmedReason || "A customer cancelled their SOS request.",
-          data: { sos_id: sos._id.toString() },
-        });
+        reply({ ok: true, ...result.payload });
+        result.announce();
       } catch (err) {
         console.error("Error cancelling SOS:", err);
         captureException(err);
@@ -1381,6 +1673,7 @@ function initializeSOSSocket(io) {
   // Technician namespace handlers
   technicianNamespace.on("connection", (socket) => {
     devLog("Technician connected:", socket.id);
+    rememberTechnicianMarket(socket.user.id, keepSocketInMarket(socket));
 
     // Technician registers their ID (from JWT — ignore client-supplied id)
     socket.on("register", async (data) => {
@@ -1478,7 +1771,11 @@ function initializeSOSSocket(io) {
         }
 
         if (result.coordsChanged && job_id) {
-          const job = await Job.findById(job_id);
+          // Every moving fix lands here: read only the two ids the check and
+          // the emit need, not the whole job (inline signatures and photos).
+          const job = await Job.findById(job_id)
+            .select("assignedTechnician customer_id")
+            .lean();
           if (
             job &&
             assertSocketJobAccess(job, socket) &&
@@ -1997,9 +2294,16 @@ function initializeSOSSocket(io) {
         ? `${job.customer_id.first_name || ''} ${job.customer_id.last_name || ''}`.trim()
         : (job.clientName || '');
 
+      // Which assignment this is. The app keys its "already handled" list by
+      // job id + assigned_at, so a job given back to the same technician
+      // later rings again instead of passing as a repeat of the old alert.
+      const assignedAtRaw = job.assigned_at || job.updatedAt;
+      const assignedAt = assignedAtRaw ? new Date(assignedAtRaw).toISOString() : null;
+
       // Build job data to send to technician
       const jobData = {
         job_id: job._id.toString(),
+        assigned_at: assignedAt,
         sos_id: job.sos_request_id?.toString() || null,
         customer: {
           id: job.customer_id?._id?.toString() || null,
@@ -2014,12 +2318,33 @@ function initializeSOSSocket(io) {
           plate: job.customer_vehicle_id.plate_number || 'Unknown'
         } : null,
         location: job.location,
+        // The pin as well as the address: the app works out the drive time,
+        // draws its map and marks arrival by GPS from the pin, and until
+        // its next refresh this event was all it had.
+        locationCoordinates: job.locationCoordinates || undefined,
+        // What dispatch typed beside the pin (address, villa, gate) and the
+        // customer's note: the pin alone lost both (dispatcher QA, 28 Nov).
+        location_label: job.location_label || "",
+        customer_note: job.customer_note || "",
         issue: job.issue,
         price: job.price,
         dateTime: job.dateTime,
         status: job.job_status
       };
       
+      // History line for the app's Notifications list. Not awaited: the live
+      // event and the push below must never wait for it.
+      recordTechnicianNotificationFireAndForget({
+        technicianId,
+        type: "job.assigned",
+        title: "New job",
+        body: [job.issue || job.jobType, customerName].filter(Boolean).join(" · "),
+        data: { job_id: jobData.job_id },
+        dedupeKey: `tech:${technicianId}:assigned:${jobData.job_id}:${new Date(
+          job.assigned_at || job.updatedAt || 0
+        ).getTime()}`,
+      });
+
       let socketOk = false;
 
       if (await userHasLiveSockets(technicianNamespace, technicianId)) {
@@ -2037,6 +2362,7 @@ function initializeSOSSocket(io) {
         await sendJobAssignedPush(job.assignedTechnician, {
           type: "job_assigned",
           job_id: jobData.job_id,
+          assigned_at: assignedAt,
           issue: jobData.issue || "",
           location: typeof jobData.location === "string"
             ? jobData.location
@@ -2088,6 +2414,14 @@ function initializeSOSSocket(io) {
         reason: reason || "",
         message: "This job has been reassigned to another technician",
       };
+
+      recordTechnicianNotificationFireAndForget({
+        technicianId: prevId,
+        type: "job.reassigned",
+        title: "Job given to another technician",
+        body: payload.reason ? `Reason: ${payload.reason}` : "",
+        data: { job_id: payload.job_id },
+      });
 
       if (await userHasLiveSockets(technicianNamespace, prevId)) {
         emitToUser(technicianNamespace, prevId, "jobReassigned", payload);
@@ -2145,19 +2479,79 @@ function initializeSOSSocket(io) {
     return notifyCustomerJobEvent(customerId, "technicianAccepted", data);
   }
 
+  /**
+   * The admin API reports every change of hands on an SOS here (POST
+   * /api/sos/notify-claim): a claim, a take-over, a hand-back ("Release"), a
+   * close or a schedule. What dispatch is told is read from the SOS itself,
+   * not from the request, so a late or retried call never contradicts it:
+   *   in_call          -> sosClaimed (and the customer hears "in call")
+   *   pending          -> sosClaimReleased: back in the queue, alert everyone
+   *   anything else    -> sosHandled: take the popup down everywhere
+   */
   async function notifySosClaimed({ sos_id, admin_id, customer_id }) {
     const sos = await SOSRequest.findById(sos_id);
     if (!sos) return false;
 
     clearSosTimers(sos._id);
-    if (sos.status === "in_call" && !sos.job_id) {
+    const customerId = String(customer_id || sos.customer_id);
+
+    if (sos.status === "pending") {
+      const now = new Date();
+      const {
+        unclaimedSeconds,
+      } = require("../../../clicks-shared/services/sosEscalation");
+      emitToAdmins("sosClaimReleased", {
+        sos_id: String(sos_id),
+        customer_id: customerId,
+        previous_admin_id: admin_id ? String(admin_id) : null,
+        status: "pending",
+        reason: "handed_back",
+        age_seconds: Math.max(
+          0,
+          Math.round((now.getTime() - new Date(sos.createdAt).getTime()) / 1000)
+        ),
+        waiting_seconds: unclaimedSeconds(sos.toObject(), now),
+        escalation_level: sos.escalation_level || 0,
+        outstanding_balance: sos.outstanding_balance || 0,
+      });
+      recordAdminNotificationFireAndForget({
+        type: "sos.claim_released",
+        title: "SOS handed back",
+        body: "A dispatcher handed an SOS back to the queue. Take it from the SOS inbox.",
+        data: { sos_id: String(sos_id), previous_admin_id: admin_id ? String(admin_id) : undefined },
+      });
+      sendAdminDispatchPush("admin_sos", {
+        sos_id: String(sos_id),
+        customer_id: customerId,
+        claim_released: "1",
+      }).catch((err) => {
+        console.error("[fcm] admin SOS hand-back push failed:", err.message);
+      });
+      return true;
+    }
+
+    if (sos.status !== "in_call") {
+      emitToAdmins("sosHandled", {
+        sos_id: String(sos_id),
+        customer_id: customerId,
+        status: sos.status,
+        job_id: sos.job_id ? String(sos.job_id) : null,
+        admin_id: admin_id ? String(admin_id) : null,
+      });
+      return true;
+    }
+
+    if (!sos.job_id) {
       scheduleInCallExpiry(sos);
     }
 
-    adminNamespace.emit("sosClaimed", {
+    // The holder as stored, not as reported: a claim that was taken over or
+    // handed back and re-claimed before this call landed names the new one.
+    const holder = String(sos.claimed_by || admin_id || "");
+    emitToAdmins("sosClaimed", {
       sos_id: String(sos_id),
-      admin_id: String(admin_id || sos.claimed_by || ""),
-      customer_id: String(customer_id || sos.customer_id),
+      admin_id: holder,
+      customer_id: customerId,
     });
     recordAdminNotificationFireAndForget({
       type: "sos.claimed",
@@ -2165,8 +2559,8 @@ function initializeSOSSocket(io) {
       body: "An operator claimed an SOS request.",
       data: {
         sos_id: String(sos_id),
-        admin_id: String(admin_id || sos.claimed_by || ""),
-        customer_id: String(customer_id || sos.customer_id),
+        admin_id: holder,
+        customer_id: customerId,
       },
     });
 
@@ -2190,10 +2584,44 @@ function initializeSOSSocket(io) {
     return true;
   }
 
+  /**
+   * Every cancel of a job with a technician goes through clicks-shared
+   * cancelJob, which tells the technician through notifyTechnicianJobEvent
+   * (directly in this API, through /api/sos/notify-job-cancelled from the
+   * admin API). The socket reaches an open app only; a closed or background
+   * one still has the new-job alert ringing. This data-only push takes it
+   * down. Not awaited, and a failure never reaches the cancel.
+   */
+  function sendJobCancelledPushFireAndForget(technicianId, jobId) {
+    Promise.resolve()
+      .then(async () => {
+        const { sendJobCancelledPush } = require("./fcmService");
+        if (typeof sendJobCancelledPush !== "function") return;
+        const tech = await Technician.findById(technicianId).select("fcm_token").lean();
+        if (!tech?.fcm_token) return;
+        await sendJobCancelledPush(tech, { job_id: jobId });
+      })
+      .catch((err) => {
+        console.error("[fcm] job_cancelled push error:", err?.message || err);
+      });
+  }
+
   async function notifyTechnicianJobEvent(technicianId, event, data) {
     try {
       if (!technicianId || !event) return false;
       emitToUser(technicianNamespace, String(technicianId), event, data);
+      if (event === "jobCancelled" && data?.job_id) {
+        // One line per cancelled job, however many times the cancel is reported.
+        recordTechnicianNotificationFireAndForget({
+          technicianId: String(technicianId),
+          type: "job.cancelled",
+          title: "Job cancelled",
+          body: data.reason ? `Reason: ${data.reason}` : "",
+          data: { job_id: String(data.job_id) },
+          dedupeKey: `tech:${technicianId}:cancelled:${data.job_id}`,
+        });
+        sendJobCancelledPushFireAndForget(String(technicianId), String(data.job_id));
+      }
       return true;
     } catch (error) {
       console.error(`Error emitting ${event} to technician:`, error);
@@ -2208,7 +2636,7 @@ function initializeSOSSocket(io) {
       devLog(
         `Broadcasting business lead ${payload?.lead_id} to admin namespace`
       );
-      adminNamespace.emit("newBusinessLead", payload);
+      emitToAdmins("newBusinessLead", payload);
       recordAdminNotificationFireAndForget({
         type: "lead.new",
         title: "New business lead",
@@ -2236,7 +2664,7 @@ function initializeSOSSocket(io) {
         `Broadcasting business job ${payload?.job_id || payload?.lead_id} to admin namespace`
       );
       if (payload?.lead_id) {
-        adminNamespace.emit("newBusinessLead", payload);
+        emitToAdmins("newBusinessLead", payload);
         recordAdminNotificationFireAndForget({
           type: "lead.new",
           title: "New business lead",
@@ -2247,7 +2675,7 @@ function initializeSOSSocket(io) {
           },
         });
       } else {
-        adminNamespace.emit("newBusinessJob", payload);
+        emitToAdmins("newBusinessJob", payload);
         recordAdminNotificationFireAndForget({
           type: "job.business",
           title: "New business job",
@@ -2272,7 +2700,7 @@ function initializeSOSSocket(io) {
       devLog(
         `Broadcasting technician job ${payload?.job_id} to admin namespace`
       );
-      adminNamespace.emit("newTechnicianJob", payload);
+      emitToAdmins("newTechnicianJob", payload);
       recordAdminNotificationFireAndForget({
         type: "job.tech_created",
         title: "New technician job",
@@ -2294,13 +2722,41 @@ function initializeSOSSocket(io) {
     }
   }
 
+  /**
+   * The job number and the technician's name, for the hold-request popup: the
+   * caller sends only ids, and the popup showed the raw database id.
+   */
+  async function withHoldRequestLabels(payload = {}) {
+    if (payload.job_reference && payload.technician_name) return payload;
+    try {
+      const [job, technician] = await Promise.all([
+        payload.job_id && mongoose.isValidObjectId(String(payload.job_id))
+          ? Job.findById(String(payload.job_id)).select("job_reference clientName").lean()
+          : null,
+        payload.technician_id && mongoose.isValidObjectId(String(payload.technician_id))
+          ? Technician.findById(String(payload.technician_id)).select("firstName lastName").lean()
+          : null,
+      ]);
+      return {
+        ...payload,
+        job_reference: payload.job_reference || job?.job_reference || null,
+        clientName: payload.clientName || job?.clientName || "",
+        technician_name: payload.technician_name || technicianName(technician) || null,
+      };
+    } catch (err) {
+      console.error("hold request labels not loaded:", err.message);
+      return payload;
+    }
+  }
+
   /** Technician hold request → admin review queue. */
-  function notifyAdminHoldRequest(payload) {
+  async function notifyAdminHoldRequest(rawPayload) {
     try {
       devLog(
-        `Broadcasting hold request for job ${payload?.job_id} to admin namespace`
+        `Broadcasting hold request for job ${rawPayload?.job_id} to admin namespace`
       );
-      adminNamespace.emit("holdRequestPending", payload);
+      const payload = await withHoldRequestLabels(rawPayload);
+      emitToAdmins("holdRequestPending", payload);
       recordAdminNotificationFireAndForget({
         type: "job.hold_request",
         title: "Hold request pending",
@@ -2327,13 +2783,24 @@ function initializeSOSSocket(io) {
       devLog(
         `Broadcasting service request ${payload?.id || payload?._id} to admin namespace`
       );
-      adminNamespace.emit("newServiceRequest", payload);
+      emitToAdmins("newServiceRequest", payload);
+      // The same alert is raised again when a booking has waited too long
+      // (`unanswered`) or the customer moved it to another time.
+      const who = payload.customer?.name || "A customer";
       recordAdminNotificationFireAndForget({
         type: "service_request.new",
-        title: "New service request",
-        body: payload.customer?.name
-          ? `Service request from ${payload.customer.name}`
-          : "A customer submitted a new service request.",
+        title: payload.unanswered
+          ? "Service request still waiting"
+          : payload.rescheduled
+            ? "Service request rescheduled"
+            : "New service request",
+        body: payload.unanswered
+          ? `${who} has waited ${payload.waiting_minutes} min for a reply.`
+          : payload.rescheduled
+            ? `${who} changed the time of a booking.`
+            : payload.customer?.name
+              ? `Service request from ${payload.customer.name}`
+              : "A customer submitted a new service request.",
         data: {
           service_request_id: String(
             payload?.service_request_id || payload?.id || payload?._id || ""
@@ -2362,7 +2829,7 @@ function initializeSOSSocket(io) {
   function notifyAdminJobStatus(payload) {
     try {
       if (!payload?.job_id || !payload?.status) return false;
-      adminNamespace.emit("jobStatusUpdated", payload);
+      emitToAdmins("jobStatusUpdated", payload);
       return true;
     } catch (error) {
       console.error("Error emitting jobStatusUpdated to admin:", error);
@@ -2373,7 +2840,7 @@ function initializeSOSSocket(io) {
 
   function notifyAdminServiceRequestCancelled(payload) {
     try {
-      adminNamespace.emit("serviceRequestCancelled", payload);
+      emitToAdmins("serviceRequestCancelled", payload);
       recordAdminNotificationFireAndForget({
         type: "service_request.cancelled",
         title: "Service request cancelled",
@@ -2413,8 +2880,8 @@ function initializeSOSSocket(io) {
         reason: reason || "",
         status: "pending",
       };
-      adminNamespace.emit("jobNeedsRedispatch", payload);
-      adminNamespace.emit("jobStatusUpdated", { ...payload, status: "pending" });
+      emitToAdmins("jobNeedsRedispatch", payload);
+      emitToAdmins("jobStatusUpdated", { ...payload, status: "pending" });
       recordAdminNotificationFireAndForget({
         type: "job.redispatch",
         title: "Job needs a new technician",
@@ -2454,7 +2921,7 @@ function initializeSOSSocket(io) {
   /** Delivery side of the SOS escalation sweeper (clicks-shared/services/sosEscalation). */
   const sosEscalationNotifier = {
     adminAlert: (event, payload) => {
-      adminNamespace.emit(event, payload);
+      emitToAdmins(event, payload);
     },
     adminPush: (type, payload) => sendAdminDispatchPush(type, payload),
     recordAdminNotification: (row) => recordAdminNotificationFireAndForget(row),
@@ -2481,6 +2948,7 @@ function initializeSOSSocket(io) {
     notifyAdminTechnicianLocation: emitAdminTechnicianLocation,
     notifySosClaimed,
     notifySosOutcome,
+    cancelSosByCustomer,
     notifyTechnicianJobEvent,
     notifyAdminBusinessLead,
     notifyAdminBusinessJob,

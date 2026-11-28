@@ -565,14 +565,18 @@ function LiveMap() {
   // A filter pinned to a technician who has since gone Offline (or a vehicle
   // whose technician has) left the map blank with no affordance explaining why
   // and no way to un-toggle it.
+  // Only once the list has really loaded: opened from a job's link
+  // (/live-map?tech=…) the filter was dropped before the first answer came,
+  // and every other technician showed too (dispatcher QA, 28 Nov).
   useEffect(() => {
+    if (!liveMapData || isLoading || isFetching) return;
     if (
       selectedTechFilter &&
       !visibleTechnicians.some((t) => t._id === selectedTechFilter)
     ) {
       setSelectedTechFilter(null);
     }
-  }, [visibleTechnicians, selectedTechFilter]);
+  }, [visibleTechnicians, selectedTechFilter, liveMapData, isLoading, isFetching]);
 
   useEffect(() => {
     if (

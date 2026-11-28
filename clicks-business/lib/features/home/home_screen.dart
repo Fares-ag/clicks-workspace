@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
@@ -50,7 +49,12 @@ class _MainShellState extends State<_MainShell> {
       appBar: AppBar(
         title: Row(
           children: [
-            SvgPicture.asset(AssetsManager.clicksLogoSvg, height: 24),
+            Image.asset(
+              AssetsManager.logoHeader,
+              height: 18,
+              color: AppColors.primary,
+              colorBlendMode: BlendMode.srcIn,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

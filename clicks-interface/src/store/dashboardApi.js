@@ -15,7 +15,8 @@ export const dashboardApi = apiSlice.injectEndpoints({
         url: "/dashboard/summary",
         method: "GET",
       }),
-      providesTags: ["Dashboard", "SOS"],
+      // Job events refetch it too, so the job counts move with the SOS ones.
+      providesTags: ["Dashboard", "SOS", "Job"],
       keepUnusedDataFor: 60,
     }),
     getEarningsData: builder.query({

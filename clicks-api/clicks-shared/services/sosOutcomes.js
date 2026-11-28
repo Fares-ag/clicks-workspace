@@ -80,6 +80,8 @@ async function scheduleSosAsBooking({
   let serviceRequest;
   try {
     serviceRequest = await ServiceRequest.create({
+      // A booking made from an SOS stays in the SOS's market.
+      countryCode: require("./countryRegistry").countryCodeOf(claimed),
       customer_id: claimed.customer_id,
       ...(vehicleId || claimed.customer_vehicle_id
         ? { customer_vehicle_id: vehicleId || claimed.customer_vehicle_id }

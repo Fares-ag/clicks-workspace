@@ -6,13 +6,18 @@ import SuccessModal from "../../components/SuccessModal.jsx";
 import VehicleFilterDropdown from "../../components/VehicleFilterDropdown.jsx";
 import AddVehicleModal from "../../components/AddVehicleModal.jsx";
 import EditVehicleModal from "../../components/EditVehicleModal.jsx";
+import { useAdminRole } from "../../utils/adminRoles";
 import "./Vehicles.css";
 
-function VehicleStatusToggle({ active, onToggle }) {
+function VehicleStatusToggle({ active, onToggle, busy = false }) {
   return (
     <button
+      type="button"
       className={`vehicle-activation-toggle${active ? " active" : ""}`}
       onClick={onToggle}
+      disabled={busy}
+      aria-pressed={!!active}
+      style={busy ? { opacity: 0.5, cursor: "wait" } : undefined}
     >
       <span
         className="vehicle-activation-toggle-dot"
@@ -46,7 +51,7 @@ function AssignedTechnicianCell({ technician, navigate }) {
       onClick={() => navigate(`/technicians/${technician._id}`)}
     >
       <img
-        src={technician.profileImage || "/icons/user.svg"}
+        src={technician.profilePicture || "/icons/user.svg"}
         alt="Technician"
         className="vehicle-tech-img"
       />
@@ -72,6 +77,7 @@ function VehicleActions({ onEdit, onView }) {
 
 function Vehicles() {
   const navigate = useNavigate();
+  const { isFullAdmin } = useAdminRole();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const filterButtonRef = useRef(null);
@@ -89,16 +95,24 @@ function Vehicles() {
     status: filters.status || undefined
   });
   const [toggleStatus] = useToggleVehicleStatusMutation();
+  // Vehicles whose switch is being saved: a second click waits for the first.
+  const [toggleBusy, setToggleBusy] = useState({});
 
   const vehicles = data?.vehicles || [];
   const total = data?.total || 0;
 
-  const handleToggleActive = async (vehicleId) => {
+  const handleToggleActive = async (vehicle) => {
+    const id = vehicle._id;
+    if (toggleBusy[id]) return;
+    setToggleBusy((prev) => ({ ...prev, [id]: true }));
     try {
-      await toggleStatus(vehicleId).unwrap();
+      // The wanted state, so a retry or a double click cannot flip it back.
+      await toggleStatus({ id, isActive: vehicle.isActive === false }).unwrap();
     } catch (err) {
       console.error("Error toggling vehicle status:", err);
-      alert("Failed to toggle vehicle status");
+      alert(err?.data?.message || "Failed to change the vehicle's status");
+    } finally {
+      setToggleBusy((prev) => ({ ...prev, [id]: false }));
     }
   };
 
@@ -168,7 +182,8 @@ function Vehicles() {
       render: (row) => (
         <VehicleStatusToggle
           active={row.isActive}
-          onToggle={() => handleToggleActive(row._id)}
+          busy={!!toggleBusy[row._id]}
+          onToggle={() => handleToggleActive(row)}
         />
       )
     },
@@ -206,12 +221,15 @@ function Vehicles() {
           <button className="vehicles-add-btn" onClick={() => setModalOpen(true)}>
             + Add New Vehicle
           </button>
-          <button 
-            className="vehicles-config-btn" 
-            onClick={() => navigate('/vehicle-makes')}
-          >
-            Vehicle Configuration
-          </button>
+          {/* Makes and models are admin pages: a dispatcher was bounced to the Dashboard. */}
+          {isFullAdmin && (
+            <button
+              className="vehicles-config-btn"
+              onClick={() => navigate('/vehicle-makes')}
+            >
+              Vehicle Configuration
+            </button>
+          )}
         </div>
       </div>
       <DataTable

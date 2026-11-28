@@ -146,6 +146,7 @@ const TECHNICIAN_ACTIVITY_EVENTS = {
     label: "Cancelled hold request",
     severity: "info",
   },
+  "job.resumed": { category: "job", label: "Took job off hold", severity: "info" },
 };
 
 /** Label for the admin table; unknown events fall back to the raw key. */

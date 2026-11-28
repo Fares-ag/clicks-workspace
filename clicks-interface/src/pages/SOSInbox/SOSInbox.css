@@ -45,6 +45,39 @@
   min-width: 220px;
 }
 
+.sos-inbox-container .jobs-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 24px;
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--border-radius-md);
+  color: var(--color-bg-white);
+  font-family: var(--font-main);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sos-inbox-container .job-datetime-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sos-inbox-container .job-date {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.sos-inbox-container .job-time {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
 .sos-refresh-btn,
 .sos-action-btn {
   height: 40px;
@@ -216,4 +249,71 @@
   .jobs-add-btn {
     width: 100%;
   }
+}
+
+/* Who holds a claimed SOS ("With you", "With Mariam S."). */
+.sos-holder {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary, #475467);
+}
+
+.sos-balance-chip {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  color: #93370d;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.sos-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.sos-link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sos-link-btn:disabled {
+  color: var(--color-text-secondary, #98a2b3);
+  cursor: not-allowed;
+}
+
+.sos-outcome-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.sos-outcome-field input,
+.sos-outcome-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--color-input-border, #d0d5dd);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.sos-outcome-error {
+  margin: 10px 0 0;
+  color: #b42318;
+  font-size: 13px;
 }

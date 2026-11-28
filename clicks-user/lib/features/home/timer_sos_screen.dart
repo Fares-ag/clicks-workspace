@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/helper/app_language.dart';
 import 'dart:math' as math;
 import 'package:clicks_user/core/components/app_button.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/helper/app_snack_bars.dart';
+import 'cancel_feedback.dart';
 import '../../core/routing/routes.dart';
 import '../../core/services/session_sync.dart';
 import '../../core/sos_services/event_scope.dart';
@@ -56,7 +58,7 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.timerSos, _sosId);
+    ActiveSessionScreen.leave(Routes.timerSos, _sosId, this);
     super.dispose();
   }
 
@@ -67,6 +69,7 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
       Routes.timerSos,
       _sosId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     final cubit = context.read<SosCubit>();
     // Picks up the served support number and any outstanding balance when
@@ -92,8 +95,22 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
             // call card now, with the number the server sent (S38/40).
             setState(() => _showCallCard = true);
           } else if (state is SosInCall) {
-            context.pop();
-            context.toNamed(Routes.inCall);
+            // Close whatever sits above the timer (cancel or call sheet) and
+            // replace the timer itself, so it is never left under the live
+            // screens.
+            final nav = Navigator.of(context);
+            final self = ModalRoute.of(context);
+            if (self == null) {
+              context.pop();
+              context.toNamed(Routes.inCall);
+            } else {
+              nav.popUntil((route) => route == self || route.isFirst);
+              if (self.isCurrent) {
+                nav.pushReplacementNamed(Routes.inCall);
+              } else {
+                nav.pushNamed(Routes.inCall);
+              }
+            }
           } else if (state is JobCancelled ||
               state is SosCancelled ||
               state is SosClosed) {
@@ -117,11 +134,7 @@ class _TimerSosScreenState extends State<TimerSosScreen> {
             // The server answers a rejected cancel with an `error` event
             // instead of `sosCancelled` — surface it, otherwise the sheet just
             // closes and the user gets no feedback and no way to retry.
-            AppSnackBars.errorSnackBar(
-              state.message.trim().isEmpty
-                  ? 'home.cancel_failed'.tr()
-                  : state.message,
-            );
+            showSosCancelRefused(state);
           }
         },
         child: SizedBox(
@@ -377,7 +390,7 @@ class StillConnectingCallCard extends StatelessWidget {
                 ),
               ),
               label: Text(
-                '${'dispatch.call_us_now'.tr()}  ${SosSupportContact.phone}',
+                '${'dispatch.call_us_now'.tr()}  ${ltrText(SosSupportContact.phone)}',
                 style: TextStyles.font14Regular.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -479,7 +492,7 @@ Future showCancelSOSSheet(
                 const Divider(height: 1),
                 const SizedBox(height: 12),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Text('home.please_provide_reason'.tr()),
                 ),
                 const SizedBox(height: 4),

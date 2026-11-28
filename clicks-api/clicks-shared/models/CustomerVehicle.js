@@ -7,7 +7,8 @@ const CustomerVehicleSchema = new mongoose.Schema(
     vehicle_type: { type: mongoose.Schema.Types.ObjectId, ref: "VehicleType", required: true },
     vehicle_model: { type: mongoose.Schema.Types.ObjectId, ref: "VehicleModel", required: true },
     year: { type: Number, required: true },
-    vehicle_color: { type: String, required: true },
+    // May be empty: staff adding a car for a customer need not know it.
+    vehicle_color: { type: String, default: "" },
     plate_number: { type: String, default: "" },
     vin_number: { type: String, default: "" },
   },

@@ -36,7 +36,9 @@ export default function ApproveApplicationModal({ open, onClose, technician, onS
     } catch (err) {
       console.error("Failed to update application status:", err);
       // Show error message in success modal (can be styled as error)
-      setSuccessMessage("Failed to update application status. Please try again.");
+      setSuccessMessage(
+        err?.data?.message || "Failed to update application status. Please try again."
+      );
       setShowSuccess(true);
     }
   };
@@ -115,7 +117,15 @@ export default function ApproveApplicationModal({ open, onClose, technician, onS
             <span className="approve-app-modal-expiry-label">Expiry Date*</span>
             <div className="approve-app-modal-date-display">
               <img src="/icons/configurator.svg" alt="Calendar" className="approve-app-modal-calendar-icon" />
-              <span>{technician.workPermitExpiration || technician.drivingLicenseExpiration || "Not set"}</span>
+              <span>
+                {[
+                  ["Work permit", technician.workPermitExpiration],
+                  ["Licence", technician.drivingLicenseExpiration],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value]) => `${label}: ${new Date(value).toLocaleDateString()}`)
+                  .join(" · ") || "Not set"}
+              </span>
             </div>
           </div>
 

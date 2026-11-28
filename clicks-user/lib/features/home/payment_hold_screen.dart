@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
+import 'package:clicks_user/core/config/public_config.dart';
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -48,6 +52,12 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   var _cashChosen = false;
   num? _total;
 
+  /// The job is usually paid somewhere else — the technician's card machine,
+  /// a Fawran transfer, the payment link — so this page checks by itself and
+  /// closes when the payment has been recorded.
+  static const Duration _checkEvery = Duration(seconds: 15);
+  Timer? _checkTimer;
+
   PaymentHoldArgs get args => widget.args;
 
   @override
@@ -59,14 +69,20 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
       Routes.paymentHold,
       args.jobId,
       () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      this,
     );
     _total = args.price;
     _refreshTotal();
+    _checkTimer = Timer.periodic(_checkEvery, (_) {
+      if (!mounted) return;
+      SessionSync.instance.resync(reason: 'payment:poll');
+    });
   }
 
   @override
   void dispose() {
-    ActiveSessionScreen.leave(Routes.paymentHold, args.jobId);
+    _checkTimer?.cancel();
+    ActiveSessionScreen.leave(Routes.paymentHold, args.jobId, this);
     super.dispose();
   }
 
@@ -87,6 +103,9 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
       case SkipcashPayResult.paid:
         _leavePaid();
       case SkipcashPayResult.unavailable:
+        // SkipcashPay cleared PublicConfig.cardPayments if the server has
+        // card payment off; rebuild so the button goes.
+        setState(() {});
         _showError('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         _showError('home.payment_failed'.tr());
@@ -121,10 +140,8 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   }
 
   void _leavePaid() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('home.payment_success'.tr())),
-    );
-    context.offNamed(Routes.home);
+    AppSnackBars.successSnackBar('home.payment_success'.tr());
+    context.offAllNamed(Routes.home);
   }
 
   void _showError(String message) {
@@ -137,20 +154,29 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+      // Opened over Home, so this bar carries the way back.
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+      ),
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 24.w),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(height: 32.h),
+              SizedBox(height: 8.h),
               Text(
                 'home.payment_needed_title'.tr(),
                 style: TextStyles.font28Bold.copyWith(fontSize: 26.sp),
               ),
               SizedBox(height: 12.h),
               Text(
-                'home.payment_needed_body'.tr(),
+                (PublicConfig.cardPayments
+                        ? 'home.payment_needed_body'
+                        : 'home.payment_needed_body_cash')
+                    .tr(),
                 style: TextStyles.font14RegularGrey,
               ),
               if (args.jobReference.isNotEmpty) ...[
@@ -169,27 +195,30 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 ),
               ],
               const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                height: 50.h,
-                child: FilledButton(
-                  onPressed: _paying ? null : _payNow,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: ColorsManager.mainColor,
+              // Card payment switched off on the server: cash and support only.
+              if (PublicConfig.cardPayments) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 50.h,
+                  child: FilledButton(
+                    onPressed: _paying ? null : _payNow,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ColorsManager.mainColor,
+                    ),
+                    child: _paying
+                        ? SizedBox(
+                            width: 20.w,
+                            height: 20.w,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text('home.pay_now'.tr()),
                   ),
-                  child: _paying
-                      ? SizedBox(
-                          width: 20.w,
-                          height: 20.w,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text('home.pay_now'.tr()),
                 ),
-              ),
-              SizedBox(height: 12.h),
+                SizedBox(height: 12.h),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 50.h,
@@ -222,8 +251,8 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 width: double.infinity,
                 height: 50.h,
                 child: TextButton(
-                  onPressed: () => context.offNamed(Routes.activity),
-                  child: Text('activity.activity'.tr()),
+                  onPressed: () => context.offAllNamed(Routes.home),
+                  child: Text('home.back_to_home'.tr()),
                 ),
               ),
               SizedBox(height: 24.h),
