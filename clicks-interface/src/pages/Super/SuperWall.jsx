@@ -75,6 +75,9 @@ const JOB_STEP = 1000;
 const CUSTOMER_STEP = 500;
 // A customer waiting this long with no technician is a black hole.
 const HOLE_MINUTES = 2;
+// Five-star words crossing the sky: off by the owner's choice (28 Nov 2026), as
+// a name a customer writes inside a review cannot be taken out reliably.
+const SHOW_REVIEWS = false;
 // How much of a technician's road the aurora keeps.
 const TRAIL_MS = 30 * 60000;
 // The usual pace is the average of these many days before today.
@@ -541,7 +544,10 @@ function SuperWall() {
   }, [momentOn, moment, shownYear]);
 
   // ── Five-star words crossing the sky, one now and then, never during a moment.
-  const reviews = useMemo(() => (road?.countries || []).filter((c) => open.some((o) => o.code === c.code)).flatMap((c) => c.reviews || []), [road, open]);
+  const reviews = useMemo(
+    () => (SHOW_REVIEWS ? (road?.countries || []).filter((c) => open.some((o) => o.code === c.code)).flatMap((c) => c.reviews || []) : []),
+    [road, open]
+  );
   const [shooting, setShooting] = useState(null);
   const reviewTurn = useRef(0);
   useEffect(() => {
