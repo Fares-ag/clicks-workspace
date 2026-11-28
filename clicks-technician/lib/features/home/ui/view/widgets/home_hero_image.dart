@@ -90,6 +90,17 @@ class HomeHeroImage extends StatelessWidget {
         headers: token == null || token.isEmpty
             ? null
             : {'Authorization': 'Bearer $token'},
+        // Until the photo has arrived (2-3 s on a phone), keep the default
+        // picture: the Home screen went blank dark red in between.
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
+            frame == null && !wasSynchronouslyLoaded
+                ? Image.asset(
+                    fallbackAsset,
+                    fit: fit,
+                    cacheWidth: cacheWidth,
+                    cacheHeight: cacheHeight,
+                  )
+                : child,
         fit: fit,
         cacheWidth: cacheWidth,
         cacheHeight: cacheHeight,
