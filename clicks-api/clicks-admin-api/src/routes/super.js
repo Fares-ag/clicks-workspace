@@ -19,6 +19,11 @@ router.get("/insights/operations", ...hq, insights.operations);
 router.get("/insights/customers", ...hq, insights.customers);
 router.get("/insights/map/live", ...hq, insights.liveMap);
 router.get("/insights/map/heat", ...hq, insights.heatMap);
+// The wall screen: its own extra layers, and the phone that points it.
+router.get("/insights/wall", ...hq, insights.wall);
+router.get("/insights/wall/live", ...hq, insights.wallLive);
+router.get("/wall/aim", ...hq, insights.wallAim);
+router.post("/wall/aim", ...hq, insights.setWallAim);
 router.get("/insights/financials", ...hq, insights.financials);
 router.get("/insights/financials/trend", ...hq, insights.financeTrend);
 router.get("/insights/alerts", ...hq, insights.alerts);

@@ -26,6 +26,7 @@ const { listCountries, countryMatch } = require("../../../clicks-shared/services
 const { runInCountryScope, runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { startOfBusinessDay, DAY_MS } = require("../../../clicks-shared/utils/businessClock");
 const { money, sumUsd, round2 } = require("../../../clicks-shared/services/currencyUsd");
+const { jobTypeLabel } = require("../../../clicks-shared/constants/jobTypes");
 
 const OPEN_JOB_STATUSES = ["assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
 const MAX_DAYS = 366;
@@ -938,6 +939,190 @@ async function heatMap(country, period, { layer = "demand", service = null, hour
 }
 
 // ---------------------------------------------------------------------------
+// The wall screen
+// ---------------------------------------------------------------------------
+
+/** The four kinds of work the wall colours its stars by. */
+const WALL_FAMILIES = ["rescue", "repair", "wash", "inspection"];
+const REPAIR_TYPES = new Set(["Electrical", "Mechanical", "Gear Box", "Body Work", "Engines", "Gearbox"]);
+
+/** Which of the wall's four kinds a job type is. Everything on the road is rescue. */
+function familyOf(jobType) {
+  const label = jobTypeLabel(jobType || "");
+  if (label === "Car Wash") return "wash";
+  if (label === "Inspection") return "inspection";
+  if (REPAIR_TYPES.has(jobType) || REPAIR_TYPES.has(label)) return "repair";
+  return "rescue";
+}
+
+/**
+ * A customer's words, fit for a screen visitors can read: no phone numbers,
+ * email addresses or links, and short. Names cannot be told from other words,
+ * so the wall shows no name it was given and keeps only what was written.
+ */
+function cleanReview(text, max = 140) {
+  let words = String(text || "")
+    .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, " ")
+    .replace(/(?:\+|00)?[\d٠-٩][\d٠-٩\s-]{5,}[\d٠-٩]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (words.length > max) {
+    const cut = words.slice(0, max);
+    const space = cut.lastIndexOf(" ");
+    words = `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:-]+$/, "")}…`;
+  }
+  return words.length >= 8 ? words : "";
+}
+
+const WALL_GRID = 0.01;
+const WALL_LIVE_HOURS = 6;
+const WALL_REVIEW_DAYS = 14;
+const WALL_DONE_MINUTES = 15;
+
+/**
+ * What the wall draws that the maps do not carry, for one country:
+ *   cells     the period's jobs on the map grid, by month and by kind of work
+ *             (the year told again in order, and the stars coloured by kind)
+ *   live      open jobs made in the last few hours: which technician has each,
+ *             how long ago it was made (the comets, and the jobs still waiting)
+ *   reviews   recent five-star words, cleaned of anything that names or reaches
+ *             a person
+ * No names, phone numbers or addresses.
+ */
+async function wallFeed(country, period, { withCells = true } = {}) {
+  const { start, end } = boundsFor(country, period);
+  const now = Date.now();
+  const lng = { $arrayElemAt: ["$locationCoordinates.coordinates", 0] };
+  const lat = { $arrayElemAt: ["$locationCoordinates.coordinates", 1] };
+  const [rows, open, finished, rated, everJobs, everCustomers, busiestDays] = await Promise.all([
+    !withCells ? [] : Job.aggregate([
+      { $match: { createdAt: { $gte: start, $lt: end }, "locationCoordinates.coordinates.0": { $exists: true } } },
+      { $match: { $expr: { $and: [{ $ne: [lat, 0] }, { $ne: [lng, 0] }] } } },
+      {
+        $group: {
+          _id: {
+            gx: { $floor: { $divide: [lat, WALL_GRID] } },
+            gy: { $floor: { $divide: [lng, WALL_GRID] } },
+            month: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: country.timezone } },
+            type: "$jobType",
+          },
+          jobs: { $sum: 1 },
+          lat: { $avg: lat },
+          lng: { $avg: lng },
+        },
+      },
+      { $limit: 60000 },
+    ]),
+    Job.find({
+      job_status: { $in: ["pending", ...OPEN_JOB_STATUSES] },
+      createdAt: { $gte: new Date(now - WALL_LIVE_HOURS * 3600000) },
+    })
+      .select("job_status jobType locationCoordinates createdAt dateTime assignedTechnician")
+      .sort({ createdAt: -1 })
+      .limit(500)
+      .lean(),
+    // Finished in the last quarter of an hour: the wall marks each with a flare.
+    Job.find({ job_status: "completed", completed_at: { $gte: new Date(now - WALL_DONE_MINUTES * 60000) } })
+      .select("job_status jobType locationCoordinates createdAt assignedTechnician")
+      .sort({ completed_at: -1 })
+      .limit(200)
+      .lean(),
+    Job.find({
+      rating: 5,
+      rated_at: { $gte: new Date(now - WALL_REVIEW_DAYS * DAY_MS) },
+      rating_description: { $nin: [null, ""] },
+    })
+      .select("rating_description rated_at jobType")
+      .sort({ rated_at: -1 })
+      .limit(40)
+      .lean(),
+    // For the milestones: every job and customer there has ever been, and the busiest days.
+    Job.countDocuments({}),
+    Customer.countDocuments({ ...countryMatch(country.code), deleted_at: null }),
+    Job.aggregate([
+      { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: country.timezone } }, jobs: { $sum: 1 } } },
+      { $sort: { jobs: -1 } },
+      { $limit: 3 },
+    ]),
+  ]);
+  const today = localDayOf(country.timezone, new Date(now));
+  const before = busiestDays.find((d) => d._id !== today);
+
+  // One cell per grid square: where it is, its months, its kinds of work.
+  const byCell = new Map();
+  const months = new Set();
+  for (const r of rows) {
+    const key = `${r._id.gx}:${r._id.gy}`;
+    let cell = byCell.get(key);
+    if (!cell) {
+      cell = { lat: 0, lng: 0, jobs: 0, months: {}, kinds: {} };
+      byCell.set(key, cell);
+    }
+    cell.lat += r.lat * r.jobs;
+    cell.lng += r.lng * r.jobs;
+    cell.jobs += r.jobs;
+    cell.months[r._id.month] = (cell.months[r._id.month] || 0) + r.jobs;
+    const kind = familyOf(r._id.type);
+    cell.kinds[kind] = (cell.kinds[kind] || 0) + r.jobs;
+    months.add(r._id.month);
+  }
+  const cells = [...byCell.values()]
+    .map((c) => ({ ...c, lat: c.lat / c.jobs, lng: c.lng / c.jobs }))
+    .sort((a, b) => b.jobs - a.jobs);
+  const kinds = Object.fromEntries(WALL_FAMILIES.map((k) => [k, cells.reduce((n, c) => n + (c.kinds[k] || 0), 0)]));
+
+  const reviews = [];
+  for (const r of rated) {
+    const words = cleanReview(r.rating_description);
+    if (words) reviews.push({ words, kind: familyOf(r.jobType), at: r.rated_at });
+    if (reviews.length >= 12) break;
+  }
+
+  return {
+    ...head(country),
+    center: { lat: country.mapCenter?.lat, lng: country.mapCenter?.lng },
+    grid: WALL_GRID,
+    months: [...months].sort(),
+    kinds,
+    cells,
+    ever: {
+      jobs: everJobs,
+      customers: everCustomers,
+      // The busiest day before today, which a record day has to beat.
+      record_day: before ? { day: before._id, jobs: before.jobs } : null,
+    },
+    live: [...open, ...finished]
+      .filter((j) => hasFix(j.locationCoordinates?.coordinates))
+      // A booking for later is not a customer waiting now.
+      .filter((j) => !(j.job_status === "pending" && j.dateTime && new Date(j.dateTime).getTime() > now + 30 * 60000))
+      .map((j) => ({
+        id: String(j._id),
+        status: j.job_status,
+        kind: familyOf(j.jobType),
+        technician: j.assignedTechnician ? String(j.assignedTechnician) : null,
+        lat: j.locationCoordinates.coordinates[1],
+        lng: j.locationCoordinates.coordinates[0],
+        made_minutes_ago: Math.max(0, Math.round((now - new Date(j.createdAt).getTime()) / 60000)),
+      })),
+    reviews,
+  };
+}
+
+async function wallAnswer(query = {}) {
+  const period = parsePeriod(query);
+  const countries = await eachCountry((country) => wallFeed(country, period), { only: parseOnly(query.countries) });
+  return { period, families: WALL_FAMILIES, live_hours: WALL_LIVE_HOURS, countries };
+}
+
+/** The wall's live part only (no year of cells), light enough to ask for every few seconds. */
+async function wallLiveAnswer(query = {}) {
+  const period = parsePeriod(query);
+  const countries = await eachCountry((country) => wallFeed(country, period, { withCells: false }), { only: parseOnly(query.countries) });
+  return { at: new Date().toISOString(), families: WALL_FAMILIES, live_hours: WALL_LIVE_HOURS, done_minutes: WALL_DONE_MINUTES, countries };
+}
+
+// ---------------------------------------------------------------------------
 // Whole answers
 // ---------------------------------------------------------------------------
 
@@ -1160,12 +1345,18 @@ module.exports = {
   crossCountryCustomers,
   liveMap,
   heatMap,
+  wallFeed,
+  familyOf,
+  cleanReview,
+  WALL_FAMILIES,
   // whole answers
   overview,
   operations,
   customersAnswer,
   liveMapAnswer,
   heatMapAnswer,
+  wallAnswer,
+  wallLiveAnswer,
   HEAT_LAYERS,
   OPEN_JOB_STATUSES,
 };

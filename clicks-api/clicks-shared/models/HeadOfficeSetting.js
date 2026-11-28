@@ -29,6 +29,18 @@ const HeadOfficeSettingSchema = new mongoose.Schema(
       /** Urgent alerts already emailed: "2026-11-27|QA|sos_waiting". */
       urgentSent: { type: [String], default: [] },
     },
+    /**
+     * Where a phone is pointing the wall screen (the "telescope"), kept in the
+     * row with key "wall". The wall follows it while it is fresh.
+     */
+    wallAim: {
+      country: { type: String, default: null },
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      km: { type: Number, default: null },
+      at: { type: Date, default: null },
+      by_name: { type: String, default: "" },
+    },
     updated_by_name: { type: String, default: "" },
   },
   { timestamps: true }
