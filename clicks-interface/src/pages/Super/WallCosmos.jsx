@@ -37,8 +37,24 @@ export const STAR_LIMIT = 20000;
 // How many stars the room was first tuned with; more are drawn fainter to match.
 const STAR_LOOK = 9000;
 const VEIN_PLACES = 150;
-const DUST = 1700;
+const DUST = 900;
 const TAU = Math.PI * 2;
+
+/**
+ * The wall tells one thing at a time (a chapter, chosen by SuperWall), and
+ * lets the rest go quiet behind it, so the room can be read at a glance:
+ *  - now:  who is out, who is on the way, who is waiting;
+ *  - year: every job of the last year, and the red lines between the busiest places;
+ *  - next: where jobs usually come in next hour (an estimate).
+ * With no chapter (a moment playing, or a phone pointing) everything shows.
+ * How strongly each layer shows in each chapter, 0 to 1.
+ */
+const FOCUS = {
+  now: { stars: 0.4, veins: 0.18, mist: 0, live: 1 },
+  year: { stars: 1, veins: 1, mist: 0, live: 0.35 },
+  next: { stars: 0.3, veins: 0.12, mist: 1, live: 0.35 },
+  all: { stars: 1, veins: 0.8, mist: 0.3, live: 1 },
+};
 
 /** The colours of the four kinds of work, when the stars gather by kind. */
 export const KIND_COLOURS = { rescue: "#ff6a5c", repair: "#ffc46b", wash: "#6fd3ff", inspection: "#c59bff" };
@@ -128,6 +144,8 @@ function drawingOf(place) {
         phase: random() * TAU,
         speed: 0.5 + random() * 1.8,
         tone: pick < 0.1 + dense * 0.22 ? 1 : pick > 0.95 ? 2 : 0,
+        // Where jobs crowd, each star is drawn softer, so the busiest part keeps its stars and does not burn white.
+        crowd: dense,
         month: feed ? monthIndex.get(months[at]) ?? 0 : -1,
         kind,
         orbit: Math.sqrt(random()),
@@ -240,10 +258,15 @@ function spiralOf(code) {
   });
 }
 
-function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pulse = null, neighbours = [] }) {
+function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pulse = null, neighbours = [], chapter = null }) {
   const canvasRef = useRef(null);
-  const latest = useRef({ places, onShow, moment, sky, aim, pulse, neighbours });
-  latest.current = { places, onShow, moment, sky, aim, pulse, neighbours };
+  const latest = useRef({ places, onShow, moment, sky, aim, pulse, neighbours, chapter });
+  latest.current = { places, onShow, moment, sky, aim, pulse, neighbours, chapter };
+  // With no motion wanted the room is drawn only now and then; a new chapter draws it at once.
+  const redraw = useRef(null);
+  useEffect(() => {
+    redraw.current?.();
+  }, [chapter]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -260,6 +283,8 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
     // The camera, eased toward where each frame wants to look, so a moment or
     // a phone taking over the view glides there.
     const cam = { scale: 0, x: 0, y: 0, code: null };
+    // How strongly each layer shows now, eased toward the chapter's wish.
+    const focus = { ...FOCUS.all };
     const started = performance.now();
 
     // The mist's soft blob, drawn once and then stamped: far cheaper than a new gradient each frame.
@@ -332,7 +357,9 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
     const draw = (now) => {
       const seconds = (now - started) / 1000;
       const wall = Date.now();
-      const { places: list = [], moment: m, sky, aim: pointing, pulse: beat, neighbours: others = [] } = latest.current;
+      const { places: list = [], moment: m, sky, aim: pointing, pulse: beat, neighbours: others = [], chapter } = latest.current;
+      const wish = FOCUS[chapter] || FOCUS.all;
+      for (const key of Object.keys(focus)) focus[key] = still ? wish[key] : mix(focus[key], wish[key], 0.035);
       const night = sky?.night || "9, 5, 19";
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
@@ -461,7 +488,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
 
         // Next hour's mist: where jobs usually come in (an estimate, said on the wall).
         const mist = place.forecast || [];
-        if (mist.length && replay < 0) {
+        if (mist.length && replay < 0 && focus.mist > 0.01) {
           const most = mist[0].perHour || 1;
           for (const c of mist) {
             const [kx, ky] = d.toKm(c.lat, c.lng);
@@ -470,8 +497,12 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
             if (x < -80 || y < -80 || x > width + 80 || y > height + 80) continue;
             const r = (10 + 46 * Math.sqrt(c.perHour / most)) * (0.6 + eased * 0.8);
             const sway = 0.75 + 0.25 * Math.sin(seconds * 0.35 + kx);
-            ctx.globalAlpha = breath * (1 - held * 0.95) * sway;
-            ctx.drawImage(mistBlob, x - r, y - r, r * 2, r * 2);
+            // Stamped twice when it is the chapter, so the haze reads plainly over the quietened stars.
+            const strength = breath * (1 - held * 0.95) * sway * focus.mist * 2;
+            for (let k = 0; k < Math.ceil(strength); k += 1) {
+              ctx.globalAlpha = Math.min(1, strength - k);
+              ctx.drawImage(mistBlob, x - r, y - r, r * 2, r * 2);
+            }
           }
         }
 
@@ -506,12 +537,14 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         // Every job a star.
         const grow = 0.75 + eased * 0.85;
         // Far away the stars crowd together, so each one is dimmer.
-        const dim = (0.1 + eased * 0.26) * (1 + thump * 0.2);
+        // During a moment the stars are the story, so they keep their full light.
+        const starsShown = mix(focus.stars, 1, held);
+        const dim = (0.1 + eased * 0.22) * (1 + thump * 0.2) * starsShown;
         let tone = "";
         for (const s of d.stars) {
           let x = sx(s.x);
           let y = sy(s.y);
-          let light = s.light * (0.5 + 0.5 * Math.sin(seconds * s.speed + s.phase)) * dim * breath;
+          let light = s.light * (0.5 + 0.5 * Math.sin(seconds * s.speed + s.phase)) * dim * breath * (1 - 0.7 * s.crowd * eased);
           if (lit !== Infinity) {
             if (s.month >= lit) continue;
             // The month just reached flashes as it comes in.
@@ -580,7 +613,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         }
 
         // The veins, growing out from the busiest place. They rest while a moment plays.
-        const veinsShown = breath * (1 - held) * (1 + thump * 0.5);
+        const veinsShown = breath * (1 - held) * (1 + thump * 0.5) * focus.veins;
         const reach = still ? d.deepest + 1 : clamp(inJourney / 16, 0, 1) * (d.deepest + 1);
         const throb = 0.82 + 0.18 * Math.sin(seconds * 0.8);
         ctx.lineCap = "round";
@@ -634,7 +667,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         // A technician whose phone has not been heard from for five minutes is drawn faint, where it was last.
         const lights = (place.technicians || []).map((t) => ({ id: t.id, at: d.toKm(t.lat, t.lng), job: t.status === "On Job", quiet: t.stale })).map((t) => ({ id: t.id, x: sx(t.at[0]), y: sy(t.at[1]), job: t.job, quiet: t.quiet }));
         const calls = (place.sos || []).map((s) => d.toKm(s.lat, s.lng)).map(([x, y]) => ({ x: sx(x), y: sy(y) }));
-        const live = breath * (1 - held * 0.85);
+        const live = breath * (1 - held * 0.85) * focus.live;
 
         // Each technician's road of the last half hour: a fading aurora, no names.
         for (const trail of place.trails || []) {
@@ -661,7 +694,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
         // Dust in the current: it turns about the heart of the city and curls round each technician.
         if (!still) {
           for (const warm of [false, true]) {
-            ctx.globalAlpha = (warm ? 0.36 : 0.27) * breath;
+            ctx.globalAlpha = (warm ? 0.22 : 0.16) * breath * mix(0.5, 1, focus.live);
             ctx.strokeStyle = warm ? "#ff7d6a" : "#c9d6ff";
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -744,7 +777,7 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.lineDashOffset = 0;
-          if (h.minutes >= 1) text(`${Math.round(h.minutes)} min`, h.x, h.y + h.r + 16, { size: 12, weight: 600, alpha: 0.75 * live, color: "#ffc9a6" });
+          if (h.minutes >= 1) text(`waiting ${Math.round(h.minutes)} min`, h.x, h.y + h.r + 16, { size: 12, weight: 600, alpha: 0.75 * live, color: "#ffc9a6" });
         }
 
         // Comets: from a technician to the job they are on their way to.
@@ -826,18 +859,24 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
 
         for (const l of lights) {
           if (l.x < -60 || l.y < -60 || l.x > width + 60 || l.y > height + 60) continue;
-          const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 34);
-          g.addColorStop(0, l.job ? "rgba(120, 170, 255, 0.5)" : "rgba(120, 255, 196, 0.5)");
+          // A small glow and a clear dot in the technician's colour, so a crowd of them at a base stays a set of dots and not one white blaze.
+          const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 22);
+          g.addColorStop(0, l.job ? "rgba(110, 160, 255, 0.4)" : "rgba(90, 240, 180, 0.4)");
           g.addColorStop(1, "rgba(0, 0, 0, 0)");
           const faint = l.quiet ? 0.3 : 1;
           ctx.globalAlpha = (0.55 + 0.25 * Math.sin(seconds * 1.6 + l.x)) * live * faint;
           ctx.fillStyle = g;
-          ctx.fillRect(l.x - 34, l.y - 34, 68, 68);
+          ctx.fillRect(l.x - 22, l.y - 22, 44, 44);
+          ctx.globalCompositeOperation = "source-over";
           ctx.globalAlpha = live * (l.quiet ? 0.45 : 1);
-          ctx.fillStyle = l.job ? "#cfe0ff" : "#d6ffec";
+          ctx.fillStyle = l.job ? "#8fb8ff" : "#7dffc4";
           ctx.beginPath();
-          ctx.arc(l.x, l.y, 3.2, 0, TAU);
+          ctx.arc(l.x, l.y, 4.2, 0, TAU);
           ctx.fill();
+          ctx.strokeStyle = "rgba(9, 5, 19, 0.9)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.globalCompositeOperation = "lighter";
         }
         for (const c of calls) {
           for (const ring of [0, 0.5]) {
@@ -854,6 +893,26 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
           ctx.beginPath();
           ctx.arc(c.x, c.y, 4.5, 0, TAU);
           ctx.fill();
+          text("SOS", c.x, c.y - 20, { size: 13, weight: 700, alpha: 0.9 * live, color: "#ff8a8a" });
+        }
+
+        // In the next-hour chapter, the likeliest place is named as such (an estimate, as the key says).
+        if (mist.length && focus.mist > 0.5 && replay < 0) {
+          const [kx, ky] = d.toKm(mist[0].lat, mist[0].lng);
+          const x = sx(kx);
+          const y = sy(ky);
+          if (x > 40 && y > 40 && x < width - 40 && y < height - 40) {
+            const a = (focus.mist - 0.5) * 2 * breath * (1 - held);
+            ctx.globalAlpha = a * 0.8;
+            ctx.strokeStyle = "#d9ccff";
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([3, 4]);
+            ctx.beginPath();
+            ctx.arc(x, y, 30, 0, TAU);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            text("likeliest next hour", x, y + 46, { size: 14, weight: 600, alpha: a, color: "#e4dbff" });
+          }
         }
 
         // The supernova: a flash at the heart, rays, and the ring of light going out.
@@ -924,11 +983,13 @@ function WallCosmos({ places, onShow, moment = null, sky = null, aim = null, pul
     };
 
     if (still) {
-      // No motion wanted: one finished picture, drawn again when the figures change.
+      // No motion wanted: one finished picture, drawn again when the figures or the chapter change.
       const timer = setInterval(() => draw(performance.now()), 15000);
+      redraw.current = () => draw(performance.now());
       draw(performance.now());
       return () => {
         clearInterval(timer);
+        redraw.current = null;
         window.removeEventListener("resize", size);
       };
     }

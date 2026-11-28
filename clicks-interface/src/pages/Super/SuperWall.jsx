@@ -84,6 +84,8 @@ const TRAIL_MS = 30 * 60000;
 const USUAL_DAYS = 28;
 // The forecast looks at the same hour on these many days before today.
 const FORECAST_DAYS = 56;
+// The wall tells one thing at a time, this many seconds each: right now, the last year, next hour.
+const CHAPTER_SECONDS = 24;
 const MOVING = ["assigned", "accepted", "en_route"];
 const THERE = ["arrived", "in_progress", "on_hold"];
 
@@ -209,6 +211,40 @@ function Stat({ label, value, sub, hot = false }) {
       <div className="wall-stat-label">{label}</div>
       {sub && <div className="wall-stat-sub">{sub}</div>}
     </div>
+  );
+}
+
+/**
+ * What the room is showing now, in words, with a key beside it: a title, one
+ * line with the real figures, and what each mark on the screen means. Only the
+ * marks of this chapter are listed, so the key is short and sits next to them.
+ */
+function Chapter({ chapter, turn, order }) {
+  if (!chapter) return null;
+  return (
+    <section key={turn} className="wall-chapter" aria-live="polite">
+      <div className="wall-chapter-steps" aria-hidden="true">
+        {order.map((name) => (
+          <i key={name} className={name === chapter.name ? "is-on" : ""} />
+        ))}
+      </div>
+      <div className="wall-chapter-kicker">{chapter.kicker}</div>
+      <div className="wall-chapter-title">{chapter.title}</div>
+      {chapter.line && <div className="wall-chapter-line">{chapter.line}</div>}
+      <ul className="wall-chapter-keys">
+        {chapter.keys.map((k) => (
+          <li key={k.words}>
+            <i className={`wall-key wall-key--${k.mark}`} aria-hidden="true" />
+            <span>{k.words}</span>
+            {k.count != null && <b>{k.count}</b>}
+          </li>
+        ))}
+      </ul>
+      {chapter.note && <div className="wall-chapter-note">{chapter.note}</div>}
+      <div className="wall-chapter-time" aria-hidden="true">
+        <span style={{ animationDuration: `${CHAPTER_SECONDS}s` }} />
+      </div>
+    </section>
   );
 }
 
@@ -642,6 +678,54 @@ function SuperWall() {
   const holes = places.reduce((n, p) => n + p.holes.length, 0);
   const shownName = open.find((c) => c.code === (showing || open[0]?.code))?.name;
 
+  // ── One thing at a time: which chapter is being told, by the clock, so every wall screen agrees.
+  // A moment or a phone pointing the view takes the room, and the chapters wait.
+  const order = expected != null ? ["now", "year", "next"] : ["now", "year"];
+  const turn = Math.floor(second / 1000 / CHAPTER_SECONDS);
+  const chapterName = momentOn || aim ? null : order[turn % order.length];
+  const drawnHere = (heat?.countries || []).find((c) => c.code === (showing || open[0]?.code))?.jobs ?? null;
+  const free = live ? live.total.online : null;
+  const onJob = live ? live.total.on_job : null;
+  const chapter =
+    chapterName === "now"
+      ? {
+          name: "now",
+          kicker: `Right now${one ? ` in ${one.name}` : ", every country"}`,
+          title: live ? `${num(free + onJob)} technician${free + onJob === 1 ? "" : "s"} out` : "Technicians out",
+          line: live ? `${num(onJob)} on a job · ${num(free)} free` : null,
+          keys: [
+            { mark: "free", words: "Free, ready for a job", count: free == null ? null : num(free) },
+            { mark: "job", words: "On a job", count: onJob == null ? null : num(onJob) },
+            ...(!noRoad && road ? [{ mark: "comet", words: "Driving to a customer", count: num(comets) }] : []),
+            { mark: "sos", words: "SOS waiting", count: live ? num(sos) : null },
+            ...(!noRoad && road ? [{ mark: "hole", words: `Customer waiting ${HOLE_MINUTES}+ min, no technician`, count: num(holes) }] : []),
+            { mark: "trail", words: "Where a technician drove, last half hour" },
+          ],
+          note: quiet ? `Faint dot: phone not heard from in 5 min (${num(quiet)})` : null,
+        }
+      : chapterName === "year"
+        ? {
+            name: "year",
+            kicker: `The last year${shownName ? ` in ${shownName}` : ""}`,
+            title: drawnHere != null ? `${num(drawnHere)} jobs` : "Every job",
+            line: (drawnHere || 0) <= STAR_LIMIT ? "Each dot is one job, where it happened" : `Each dot is about ${num(drawnHere / STAR_LIMIT, 1)} jobs, where they happened`,
+            keys: [
+              { mark: "star", words: "A job" },
+              { mark: "vein", words: "Joins the busiest places" },
+            ],
+            note: "Brighter and thicker where there is more work",
+          }
+        : chapterName === "next"
+          ? {
+              name: "next",
+              kicker: `Next hour · ${hourWords}`,
+              title: expected < 1 ? "Under one job" : `About ${num(expected, 1)} jobs`,
+              line: expected < 1 ? "A quiet hour, usually. If one comes, most likely where the haze is" : "Most likely where the haze is",
+              keys: [{ mark: "mist", words: "Where jobs usually come in at this hour" }],
+              note: `An estimate, from the same hour over the last ${FORECAST_DAYS / 7} weeks`,
+            }
+          : null;
+
   // What needs attention, one line at a time.
   useEffect(() => {
     if (pressing.length < 2) return undefined;
@@ -655,7 +739,7 @@ function SuperWall() {
 
   return (
     <div className={`wall${momentOn ? ` is-moment is-moment--${moment.kind}` : ""}${aim ? " is-aimed" : ""}`}>
-      <WallCosmos places={places} onShow={setShowing} moment={momentOn ? moment : null} sky={sky} aim={aim} pulse={pulse} neighbours={neighbours} />
+      <WallCosmos places={places} onShow={setShowing} moment={momentOn ? moment : null} sky={sky} aim={aim} pulse={pulse} neighbours={neighbours} chapter={chapterName} />
       <div className="wall-haze" aria-hidden="true" />
       {/* The low sun: a warm glow along the bottom, on the side it is on (east to the right). */}
       {sky.glow > 0.02 && <div className="wall-sun" aria-hidden="true" style={{ "--wall-sun-side": `${Math.round(sky.side * 100)}%`, opacity: Math.min(1, sky.glow) }} />}
@@ -717,6 +801,8 @@ function SuperWall() {
           <div className="wall-moment-small">{moment.title.small}</div>
         </div>
       )}
+
+      <Chapter chapter={chapter} turn={turn} order={order} />
 
       <ShootingStar review={shooting} />
 
@@ -787,22 +873,10 @@ function SuperWall() {
         ) : (
           <div className="wall-line wall-line--calm">Nothing needs attention.</div>
         )}
+        {/* The key for each picture sits beside it (the chapter); here only what is always true. */}
         <div className="wall-caption">
-          {heat ? starWords : "Every star is a job of the last year, where it happened"} · the red veins join the busiest places ·
-          <i className="wall-key wall-key--free" /> technician free <i className="wall-key wall-key--job" /> on a job{quiet ? " (faint: phone not heard from)" : ""} <i className="wall-key wall-key--sos" /> SOS waiting
-          {!noRoad && road && (
-            <>
-              {" "}
-              · <i className="wall-key wall-key--comet" /> on the way to a job{comets ? ` (${num(comets)})` : ""} · <i className="wall-key wall-key--hole" /> a customer waiting {HOLE_MINUTES}+ min with no technician{holes ? ` (${num(holes)})` : ""}
-            </>
-          )}
-          {expected != null && (
-            <>
-              {" "}
-              · <i className="wall-key wall-key--mist" /> mist: where jobs usually come in {hourWords}, about {num(expected, 1)} (an estimate from the last {FORECAST_DAYS / 7} weeks)
-            </>
-          )}
-          {" "}· the lines behind technicians are their last half hour · the sky follows the sun{shownName ? ` over ${shownName}` : ""}{sky.words ? ` (${sky.words})` : ""}
+          {chapterName ? "" : `${heat ? starWords : "Every star is a job of the last year, where it happened"} · `}
+          The sky follows the sun{shownName ? ` over ${shownName}` : ""}{sky.words ? ` (${sky.words})` : ""}
           {pulse ? " · the galaxy beats with today's pace" : ""}
           {heard ? " · a bell rings for each new job" : ""}
         </div>
