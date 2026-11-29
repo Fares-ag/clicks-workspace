@@ -1841,32 +1841,14 @@
   min-width: 0;
 }
 
-/* The wall's name: the logo, lit white, with "Universe" set beside it. */
-.wall-mark {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  flex-shrink: 0;
-}
-
+/* The wall's name: "Sanad RSA" with "Universe" under it (one picture, made like
+   the technician logo), lit white. */
 .wall-brand img {
   display: block;
-  height: 34px;
+  height: 64px;
   width: auto;
+  flex-shrink: 0;
   filter: brightness(0) invert(1) drop-shadow(0 0 14px rgba(255, 111, 92, 0.55));
-}
-
-.wall-mark span {
-  color: var(--wall-ink);
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: 0.38em;
-  line-height: 1;
-  text-transform: uppercase;
-  /* Sits on the logo's baseline; the last letter's spacing is taken back. */
-  margin: 0 -0.38em 2px 0;
-  text-shadow: 0 0 14px rgba(255, 111, 92, 0.55);
-  white-space: nowrap;
 }
 
 /* A thin line between the name and today's date. */

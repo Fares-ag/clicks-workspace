@@ -752,10 +752,7 @@ function SuperWall() {
 
       <header className="wall-top">
         <div className="wall-brand">
-          <div className="wall-mark" role="img" aria-label="Sanad RSA Universe">
-            <img src="/logo/sanad-rsa.png" alt="" />
-            <span>Universe</span>
-          </div>
+          <img className="wall-mark" src="/logo/sanad-rsa-universe.png" alt="Sanad RSA Universe" />
           <div className="wall-today">
             <h1>Today{several ? ", every country" : ""}</h1>
             <p>{now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: zone })}</p>
