@@ -12,6 +12,45 @@ router.get("/", authenticate(["customer"]), sosController.getSOSRequests);
 // Technician routes - get history (static path before /:id)
 router.get("/technician/history", authenticate(["technician"]), sosController.getTechnicianSOSRequests);
 
+// How each refusal of POST /api/sos is answered. Anything not listed is 409:
+// the request is understood but cannot be accepted as things stand.
+const CREATE_SOS_STATUS = {
+  SOS_LOCATION_REQUIRED: 422,
+  SOS_VEHICLE_REQUIRED: 422,
+  SOS_VEHICLE_NOT_FOUND: 404,
+  OUTSIDE_COVERAGE: 422,
+  SERVICE_NOT_AVAILABLE_IN_AREA: 422,
+  COUNTRY_INACTIVE: 422,
+  SOS_THROTTLED: 429,
+  LAUNCH_PUBLIC_SOS_OFF: 503,
+  SOS_CREATE_FAILED: 500,
+};
+
+// The customer creates an SOS over plain HTTP: a watch (Wear OS, Apple Watch),
+// or the app when its socket is down. It runs the same handler as the
+// `createSOS` socket event, so the rules and the answers are the same, and
+// the customer's other devices and dispatch hear about it the same way.
+// Send the same client_request_id again after a lost answer: it resolves to
+// the request already made, never a second one.
+router.post("/", authenticate(["customer"]), async (req, res) => {
+  try {
+    const createSosOverHttp = req.app.get("createSosOverHttp");
+    if (typeof createSosOverHttp !== "function") {
+      return res
+        .status(503)
+        .json({ ok: false, message: "Socket service not initialized", code: "SERVICE_UNAVAILABLE" });
+    }
+    const answer = await createSosOverHttp({ user: req.user, body: req.body });
+    if (answer?.ok) return res.status(answer.duplicate ? 200 : 201).json(answer);
+    const code = answer?.code || "SOS_CREATE_FAILED";
+    res.status(CREATE_SOS_STATUS[code] || 409).json({ ...answer, ok: false, code });
+  } catch (error) {
+    console.error("Error creating SOS over HTTP:", error);
+    captureHandledError(error, req);
+    res.status(500).json({ ok: false, message: "Failed to create SOS request", code: "SOS_CREATE_FAILED" });
+  }
+});
+
 // The customer cancels their own SOS over plain HTTP. The app normally sends
 // `cancelSOS` on its socket; this is what it falls back to when the socket is
 // down, so a customer on a bad connection is not left unable to cancel. Same

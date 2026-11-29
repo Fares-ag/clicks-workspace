@@ -120,6 +120,7 @@ function createTechApp(opts = {}) {
   app.use("/api/technicians", technicianRoutes);
   app.use("/api/vehicles", vehicleRoutes);
   app.use("/api/sos", sosRoutes);
+  app.use("/api/watch", require("./routes/watchRoutes"));
   app.use("/api/service-requests", require("./routes/serviceRequestRoutes"));
   app.use("/api/free-inspection", require("./routes/freeInspectionRoutes"));
   app.use("/api/jobs", jobRoutes);
@@ -196,6 +197,7 @@ function wireSosNotifyHandlers(app, sosHandlers) {
   app.set("notifySosClaimed", sosHandlers.notifySosClaimed);
   app.set("notifySosOutcome", sosHandlers.notifySosOutcome);
   app.set("cancelSosByCustomer", sosHandlers.cancelSosByCustomer);
+  app.set("createSosOverHttp", sosHandlers.createSosOverHttp);
   app.set("notifyTechnicianJobEvent", sosHandlers.notifyTechnicianJobEvent);
   app.set("notifyAdminBusinessJob", sosHandlers.notifyAdminBusinessJob);
   app.set("notifyAdminBusinessLead", sosHandlers.notifyAdminBusinessLead);

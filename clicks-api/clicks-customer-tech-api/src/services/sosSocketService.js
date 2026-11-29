@@ -1220,14 +1220,62 @@ function initializeSOSSocket(io) {
       devLog(`Customer ${customerId} registered with socket ${socket.id}`);
     });
 
-    // Customer creates SOS request.
+    // Creating an SOS lives in handleCreateSOS (below), so the plain HTTP
+    // route (POST /api/sos) runs exactly the same code.
+    socket.on("createSOS", (data, ack) => handleCreateSOS(socket, data, ack));
+
+    // Customer cancels SOS. Conditional update (scenario 43): only an open
+    // SOS with no job can be cancelled, so a job created a moment earlier
+    // wins and the customer is told instead of being sent Home.
+    socket.on("cancelSOS", async (data, ack) => {
+      const reply = (payload) => {
+        if (typeof ack === "function") {
+          try {
+            ack(payload);
+          } catch (_) {
+            /* ignore */
+          }
+        }
+      };
+      try {
+        const { sos_id, reason } = data || {};
+        const result = await cancelSosByCustomer({
+          sosId: sos_id,
+          user: socket.user,
+          reason,
+        });
+        if (!result.ok) {
+          socket.emit("error", result.payload);
+          reply({ ok: false, ...result.payload });
+          return;
+        }
+        reply({ ok: true, ...result.payload });
+        result.announce();
+      } catch (err) {
+        console.error("Error cancelling SOS:", err);
+        captureException(err);
+        const payload = { message: "Failed to cancel SOS", details: err.message };
+        socket.emit("error", payload);
+        reply({ ok: false, ...payload });
+      }
+    });
+
+    socket.on("disconnect", () => {
+      if (socket.customerId) {
+        devLog(`Customer ${socket.customerId} disconnected`);
+      }
+    });
+  });
+
+    // Customer creates SOS request. `socket` is the customer's socket, or a
+    // stand-in with the same `user` when the request came over HTTP.
     //
     // Handshake (scenario 30): the client passes an ack callback and waits up
     // to 10 s for it; `sosCreated` also goes to the customer's room so every
     // device (and a reconnected socket) hears it. Idempotency (scenario 29):
     // a repeat with the same client_request_id, or a second device racing
     // into the unique "one live SOS" index, resolves to the existing SOS.
-    socket.on("createSOS", async (data, ack) => {
+    async function handleCreateSOS(socket, data, ack) {
       const reply = (payload) => {
         if (typeof ack === "function") {
           try {
@@ -1483,6 +1531,9 @@ function initializeSOSSocket(io) {
         const locationSource = ["gps", "manual_pin"].includes(body.location_source)
           ? body.location_source
           : null;
+        const createdVia = ["wear_os", "apple_watch"].includes(body.created_via)
+          ? body.created_via
+          : "app";
 
         const expiresAt = new Date(Date.now() + broadcastMs());
         const {
@@ -1508,6 +1559,7 @@ function initializeSOSSocket(io) {
           accuracy_m: accuracyM,
           fix_time: fixTime,
           location_source: locationSource,
+          created_via: createdVia,
           outstanding_balance: outstanding.outstanding_balance,
           outstanding_job_ids: outstanding.outstanding_job_ids,
         });
@@ -1584,6 +1636,7 @@ function initializeSOSSocket(io) {
             fix_time: fixTime,
             source: locationSource,
           },
+          created_via: createdVia,
           service_type,
           expires_at: expiresAt,
           status: "pending",
@@ -1625,50 +1678,34 @@ function initializeSOSSocket(io) {
         socket.emit("error", payload);
         reply({ ok: false, code: "SOS_CREATE_FAILED", ...payload });
       }
-    });
+    }
 
-    // Customer cancels SOS. Conditional update (scenario 43): only an open
-    // SOS with no job can be cancelled, so a job created a moment earlier
-    // wins and the customer is told instead of being sent Home.
-    socket.on("cancelSOS", async (data, ack) => {
-      const reply = (payload) => {
-        if (typeof ack === "function") {
-          try {
-            ack(payload);
-          } catch (_) {
-            /* ignore */
-          }
-        }
+  /**
+   * Creates an SOS over plain HTTP (POST /api/sos): a watch, or the app when
+   * its socket is down. Same rules and same answers as the `createSOS` socket
+   * event, because it runs the same handler.
+   *
+   * @returns {Promise<object>} the handler's answer: `{ ok: true, sos_id, ... }`
+   *   or `{ ok: false, code, message }`.
+   */
+  function createSosOverHttp({ user, body } = {}) {
+    return new Promise((resolve) => {
+      let answered = false;
+      const answer = (payload) => {
+        if (answered) return;
+        answered = true;
+        resolve(payload);
       };
-      try {
-        const { sos_id, reason } = data || {};
-        const result = await cancelSosByCustomer({
-          sosId: sos_id,
-          user: socket.user,
-          reason,
-        });
-        if (!result.ok) {
-          socket.emit("error", result.payload);
-          reply({ ok: false, ...result.payload });
-          return;
-        }
-        reply({ ok: true, ...result.payload });
-        result.announce();
-      } catch (err) {
-        console.error("Error cancelling SOS:", err);
-        captureException(err);
-        const payload = { message: "Failed to cancel SOS", details: err.message };
-        socket.emit("error", payload);
-        reply({ ok: false, ...payload });
-      }
+      const standIn = { id: "http", user, emit() {}, join() {} };
+      handleCreateSOS(standIn, body, answer)
+        .catch((err) => {
+          captureException(err);
+        })
+        .then(() =>
+          answer({ ok: false, code: "SOS_CREATE_FAILED", message: "Failed to create SOS request" })
+        );
     });
-
-    socket.on("disconnect", () => {
-      if (socket.customerId) {
-        devLog(`Customer ${socket.customerId} disconnected`);
-      }
-    });
-  });
+  }
 
   // Technician namespace handlers
   technicianNamespace.on("connection", (socket) => {
@@ -2949,6 +2986,7 @@ function initializeSOSSocket(io) {
     notifySosClaimed,
     notifySosOutcome,
     cancelSosByCustomer,
+    createSosOverHttp,
     notifyTechnicianJobEvent,
     notifyAdminBusinessLead,
     notifyAdminBusinessJob,

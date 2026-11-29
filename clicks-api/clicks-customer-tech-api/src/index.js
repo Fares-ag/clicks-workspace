@@ -117,6 +117,7 @@ async function bootstrap() {
   app.set("notifySosClaimed", sosHandlers.notifySosClaimed);
   app.set("notifySosOutcome", sosHandlers.notifySosOutcome);
   app.set("cancelSosByCustomer", sosHandlers.cancelSosByCustomer);
+  app.set("createSosOverHttp", sosHandlers.createSosOverHttp);
   app.set("notifyTechnicianJobEvent", sosHandlers.notifyTechnicianJobEvent);
   app.set("notifyAdminBusinessJob", sosHandlers.notifyAdminBusinessJob);
   app.set("notifyAdminBusinessLead", sosHandlers.notifyAdminBusinessLead);

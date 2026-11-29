@@ -93,6 +93,12 @@ const SOSRequestSchema = new mongoose.Schema(
       enum: ["gps", "manual_pin", null],
       default: null,
     },
+    // Where the customer asked from: the phone app or a watch.
+    created_via: {
+      type: String,
+      enum: ["app", "wear_os", "apple_watch"],
+      default: "app",
+    },
     // Debt the customer still owes when they raised this SOS (scenario 91).
     // Shown to dispatch; it never blocks the SOS.
     outstanding_balance: { type: Number, default: 0 },
