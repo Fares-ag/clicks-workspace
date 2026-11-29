@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 // Auth — keep eager for fast login
@@ -65,6 +65,15 @@ const VehicleModels = lazyPage(() => import("./pages/VehicleManagement/VehicleMo
 const Jobs = lazyPage(() => import("./pages/JobManagement/Jobs.jsx"));
 const AddNewJob = lazyPage(() => import("./pages/JobManagement/AddNewJob.jsx"));
 const JobDetails = lazyPage(() => import("./pages/JobDetails/JobDetails.jsx"));
+
+// One fresh job page per job. Moving straight from one job to another (a
+// notification pop-up does) used to keep the previous job's page: its open
+// "Edit location" box still held the previous job's place, and saving it
+// moved this job's pin there (location QA, 29 Nov 2026).
+function JobDetailsForId() {
+  const { id } = useParams();
+  return <JobDetails key={id} />;
+}
 const ClientManagement = lazyPage(() => import("./pages/ClientManagement/ClientManagement.jsx"));
 const ClientDetails = lazyPage(() => import("./pages/ClientManagement/ClientDetails.jsx"));
 const Performance = lazyPage(() => import("./pages/Performance/Performance.jsx"));
@@ -200,7 +209,7 @@ function App() {
         <Route path="/partners/:id" element={<PartnerDetails />} />
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/jobs/new" element={<AddNewJob />} />
-        <Route path="/jobs/:id" element={<JobDetails />} />
+        <Route path="/jobs/:id" element={<JobDetailsForId />} />
         <Route path="/leads" element={<Leads />} />
         <Route path="/leads/new" element={<AddNewLead />} />
         <Route path="/leads/:id/edit" element={<AddNewLead />} />

@@ -1597,8 +1597,44 @@ async function rejectHoldRequestJob(req, res) {
 }
 
 // POST /api/jobs/:id/complete — dispatch override (no payment/signature gate)
+/** How far back a job counts when checking for a shared exact place. */
+const SAME_PLACE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
 /**
- * POST /api/jobs/resolve-location { location }
+ * Other customers' jobs from the last two weeks whose pin is exactly `geo`.
+ * The same customer's other jobs do not count: a customer can need help
+ * twice at home. At most three, newest first.
+ */
+async function sameExactPlaceJobs(geo, jobId) {
+  const mongoose = require("mongoose");
+  if (!mongoose.isValidObjectId(jobId)) return [];
+  const [lng, lat] = geo?.coordinates || [];
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return [];
+  const current = await Job.findById(jobId).select("customer_id clientMobileNumber").lean();
+  if (!current) return [];
+  const sameCustomer = [];
+  if (current.customer_id) sameCustomer.push({ customer_id: current.customer_id });
+  if (current.clientMobileNumber) sameCustomer.push({ clientMobileNumber: current.clientMobileNumber });
+  const rows = await Job.find({
+    _id: { $ne: current._id },
+    "locationCoordinates.coordinates": [lng, lat],
+    createdAt: { $gte: new Date(Date.now() - SAME_PLACE_WINDOW_MS) },
+    ...(sameCustomer.length ? { $nor: sameCustomer } : {}),
+  })
+    .select("job_reference job_status clientName createdAt")
+    .sort({ createdAt: -1 })
+    .limit(3)
+    .lean();
+  return rows.map((j) => ({
+    id: String(j._id),
+    job_reference: j.job_reference || String(j._id).slice(-6),
+    job_status: j.job_status,
+    client_name: j.clientName || "",
+  }));
+}
+
+/**
+ * POST /api/jobs/resolve-location { location, job_id? }
  * Where a typed place will put the technician's pin, before the job is saved:
  * the coordinates, how they were found (typed coordinates, a map link, or
  * Google's reading of an address), whether Google only knows the area, and
@@ -1626,6 +1662,13 @@ async function resolveLocationPreview(req, res) {
       formatted_address: resolved.formatted_address || "",
       label: resolved.label || "",
       maps_url: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
+      // Other customers' recent jobs on exactly this point (when the job being
+      // edited is named): the job page asks before saving one, because the
+      // usual way to get there is another job's place carried over by mistake
+      // (location QA, 29 Nov 2026).
+      same_place_jobs: req.body?.job_id
+        ? await sameExactPlaceJobs(resolved.geo, req.body.job_id).catch(() => [])
+        : [],
     });
   } catch (err) {
     captureHandledError(err, req);

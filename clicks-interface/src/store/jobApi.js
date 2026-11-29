@@ -106,11 +106,13 @@ export const jobApi = apiSlice.injectEndpoints({
       invalidatesTags: ["Job"]
     }),
     // Where a typed place will put the technician's pin. Saves nothing.
+    // With a job id: also lists other customers' recent jobs on exactly the
+    // same point, so the job page can ask before saving one.
     resolveJobLocation: builder.mutation({
-      query: (location) => ({
+      query: (arg) => ({
         url: "/jobs/resolve-location",
         method: "POST",
-        body: { location },
+        body: typeof arg === "string" ? { location: arg } : { location: arg?.location, job_id: arg?.jobId },
       }),
     }),
     // A job back from the garage: returns it to the technician.

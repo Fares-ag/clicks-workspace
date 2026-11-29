@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useGetJobByIdQuery, useGetJobRepairsQuery, useUpdateJobMutation, useLazyDownloadJobReceiptQuery, useHoldJobMutation, useResumeJobMutation, useCompleteJobMutation, useCancelJobMutation, useApproveHoldRequestMutation, useRejectHoldRequestMutation, useMarkGarageReadyMutation } from "../../store/jobApi";
+import { useGetJobByIdQuery, useGetJobRepairsQuery, useUpdateJobMutation, useLazyDownloadJobReceiptQuery, useHoldJobMutation, useResumeJobMutation, useCompleteJobMutation, useCancelJobMutation, useApproveHoldRequestMutation, useRejectHoldRequestMutation, useMarkGarageReadyMutation, useResolveJobLocationMutation } from "../../store/jobApi";
 import LocationPreview from "../../components/LocationPreview.jsx";
 import { marketTimeZone } from "../../utils/marketTime";
 import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
@@ -101,6 +101,7 @@ function JobDetails() {
   const { data: repairsData } = useGetJobRepairsQuery(id);
   const { data: techniciansData, refetch: refetchTechnicians } = useGetAssignmentRosterQuery();
   const [updateJob] = useUpdateJobMutation();
+  const [resolveJobLocation] = useResolveJobLocationMutation();
   const [holdJob] = useHoldJobMutation();
   const [resumeJob] = useResumeJobMutation();
   const [completeJob] = useCompleteJobMutation();
@@ -374,8 +375,37 @@ function JobDetails() {
       const body = { id: job._id };
       const placeChanged = next !== String(job?.location || "").trim();
       if (placeChanged) body.location = next;
-      if (labelValue.trim() !== String(job?.location_label || "").trim() || placeChanged) {
+      // The words beside the pin go only when they were edited. Sending them
+      // back unchanged with a new place kept the OLD place's words next to the
+      // new pin; left out, the server takes the words of the new place.
+      if (labelValue.trim() !== String(job?.location_label || "").trim()) {
         body.location_label = labelValue.trim();
+      }
+      // Another customer's job on exactly this point is almost always a place
+      // carried over by mistake: ask first (location QA, 29 Nov 2026).
+      if (placeChanged) {
+        let others = [];
+        try {
+          const preview = await resolveJobLocation({ location: next, jobId: job._id }).unwrap();
+          others = preview?.same_place_jobs || [];
+        } catch (_) {
+          // The save below reports an unreadable place in its own words.
+        }
+        if (others.length) {
+          const list = others
+            .map((o) => `#${o.job_reference}${o.client_name ? ` (${o.client_name})` : ""}`)
+            .join(", ");
+          const ok = window.confirm(
+            `This is exactly the same place as job ${list}, another customer's job.
+
+` +
+              "Save it for this job anyway?"
+          );
+          if (!ok) {
+            setSavingLocation(false);
+            return;
+          }
+        }
       }
       if (noteValue.trim() !== String(job?.customer_note || "").trim()) {
         body.customer_note = noteValue.trim();
