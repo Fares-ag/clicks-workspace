@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:easy_localization/easy_localization.dart';
+import '../l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
