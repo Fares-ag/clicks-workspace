@@ -1,6 +1,6 @@
 # Building the Apple Watch app
 
-You are building the Apple Watch version of an app that already exists for Wear OS. Read [SPEC.md](SPEC.md) first (what it does) and [API.md](API.md) (what it talks to). This page is only about what is different on Apple's side.
+You are building the Apple Watch version of an app that already exists for Wear OS. Read [SPEC.md](SPEC.md) first (what it does), [DESIGN.md](DESIGN.md) (exactly how each screen looks) and [API.md](API.md) (what it talks to). This page is only about what is different on Apple's side.
 
 The goal is the same behaviour and the same look. Where this page and SPEC.md disagree, SPEC.md wins.
 
@@ -95,7 +95,7 @@ A watchOS app target (SwiftUI, watchOS 10 or later), in the same Xcode workspace
 1. Run `node scripts/watch-demo-server.js` in `clicks-api` (API.md, section 6).
 2. Start the watch app in the simulator with the demo token and `http://localhost:5055`.
 3. Walk the thirteen checks in SPEC.md, section 8, moving the request along with the `__demo/step/...` addresses.
-4. Put your screens beside `design/` and the Wear OS captures in `design/wear-os-real/`. They should be hard to tell apart.
+4. Put each of your screens beside its picture in `design/screens-en/` and `design/screens-ar/`, and check its measurements against DESIGN.md. They should be hard to tell apart.
 
 ## Order of work
 
@@ -106,5 +106,5 @@ A watchOS app target (SwiftUI, watchOS 10 or later), in the same Xcode workspace
 5. Watch: the problem screens.
 6. Watch: the relay route.
 7. Watch: the sonar ping, haptics, Arabic.
-8. Watch: the look, matched to the design sheets.
+8. Watch: the look, matched screen by screen to DESIGN.md.
 9. Widget.

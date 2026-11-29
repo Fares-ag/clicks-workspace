@@ -4,7 +4,8 @@ This is what the customer's watch app does, screen by screen and rule by rule. T
 
 - **Server contract:** [API.md](API.md)
 - **Building it for Apple Watch:** [APPLE-WATCH.md](APPLE-WATCH.md)
-- **Design sheets:** [design/](design/)
+- **The exact design, screen by screen with measurements:** [DESIGN.md](DESIGN.md)
+- **Pictures of every screen:** [design/](design/)
 - **Wording in both languages, and the sound:** [assets/](assets/)
 - **Reference implementation (Wear OS, Kotlin):** `clicks-user/wear/` on branch `feat/watch-sos-app`
 
@@ -185,7 +186,7 @@ Swiping back (the system back gesture) leaves any step of asking and returns to 
 
 ## 7. Look
 
-The design sheets in `design/` are the reference; the Wear OS build matches them.
+The exact design is in [DESIGN.md](DESIGN.md): a real capture of every screen with its measurements, colours and type. This table is only a summary.
 
 | | |
 |---|---|
@@ -198,7 +199,7 @@ The design sheets in `design/` are the reference; the Wear OS build matches them
 | Sizes | Drawn for a 192-point round screen and scaled in proportion to the real screen. Text does not grow with the system text-size setting: the round layouts have no room. |
 | Map | Dark: land `#1B1F25`, roads `#3A424D`, parks `#1C3A2A`, water `#14304A`, no labels on roads, no points of interest. |
 
-Exact positions and sizes are in the reference implementation: `clicks-user/wear/app/src/main/kotlin/com/roya/clicks_user/watch/ui/Screens.kt` (every `At(n)` is a distance from the top in 192-point units).
+Exact positions and sizes are in [DESIGN.md](DESIGN.md), taken from the reference implementation (`clicks-user/wear/app/src/main/kotlin/com/roya/clicks_user/watch/ui/Screens.kt`, where every `At(n)` is a distance from the top in 192-point units).
 
 ## 8. What to test
 
