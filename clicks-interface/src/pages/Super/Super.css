@@ -1841,12 +1841,38 @@
   min-width: 0;
 }
 
-/* The logo, lit white. */
+/* The wall's name: the logo, lit white, with "Universe" set beside it. */
+.wall-mark {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
 .wall-brand img {
   display: block;
   height: 34px;
   width: auto;
   filter: brightness(0) invert(1) drop-shadow(0 0 14px rgba(255, 111, 92, 0.55));
+}
+
+.wall-mark span {
+  color: var(--wall-ink);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.38em;
+  line-height: 1;
+  text-transform: uppercase;
+  /* Sits on the logo's baseline; the last letter's spacing is taken back. */
+  margin: 0 -0.38em 2px 0;
+  text-shadow: 0 0 14px rgba(255, 111, 92, 0.55);
+  white-space: nowrap;
+}
+
+/* A thin line between the name and today's date. */
+.wall-today {
+  padding-left: 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .wall-brand h1 {
@@ -2887,6 +2913,16 @@ button.wall-leave {
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 18px;
+  }
+
+  .wall-brand {
+    flex-wrap: wrap;
+    row-gap: 14px;
+  }
+
+  .wall-today {
+    padding-left: 0;
+    border-left: 0;
   }
 
   .wall-stats {
