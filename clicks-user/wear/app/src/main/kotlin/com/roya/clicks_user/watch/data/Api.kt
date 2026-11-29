@@ -65,6 +65,7 @@ class Api(private val context: Context, private val store: SessionStore) : Messa
 
     private suspend fun call(method: String, path: String, body: JSONObject?): Reply {
         val session = store.session.value
+        var refused = false
         if (session.signedIn && online()) {
             var direct = http(session, method, path, body)
             if (direct.status == 401) {
@@ -73,9 +74,11 @@ class Api(private val context: Context, private val store: SessionStore) : Messa
                 if (renewed != null) direct = http(renewed, method, path, body)
             }
             if (direct.status != Reply.UNREACHABLE && direct.status != 401) return direct
+            refused = direct.status == 401
         }
+        // The server refused the watch's sign-in, or was not reached: the phone has its own.
         return relay(method, path, body)
-            ?: Reply(if (session.signedIn) Reply.UNREACHABLE else Reply.SIGNED_OUT, null)
+            ?: Reply(if (session.signedIn && !refused) Reply.UNREACHABLE else Reply.SIGNED_OUT, null)
     }
 
     private fun online(): Boolean {

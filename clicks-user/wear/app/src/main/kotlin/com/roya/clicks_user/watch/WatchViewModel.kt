@@ -95,10 +95,18 @@ class WatchViewModel(app: Application) : AndroidViewModel(app) {
         }
         poll?.cancel()
         poll = viewModelScope.launch {
+            // Every 5 seconds while a request is running, every 30 otherwise. The
+            // wait is counted second by second, so it shortens the moment a
+            // request starts instead of finishing a long wait first.
+            var waited = 0L
             while (true) {
+                delay(1_000)
+                waited += 1_000
                 val busy = _screen.value is Screen.Live || _screen.value is Screen.CancelAsk
-                delay(if (busy) 5_000 else 30_000)
-                if (visible) refresh()
+                if (visible && waited >= if (busy) 5_000 else 30_000) {
+                    waited = 0
+                    refresh()
+                }
             }
         }
     }
