@@ -18,7 +18,6 @@
 require("../tests/setupEnv");
 const path = require("path");
 const { connectTestDb } = require("../tests/helpers/db");
-const { customerToken } = require("../tests/helpers/tokens");
 
 const PORT = Number(process.env.PORT || 5055);
 const DOHA = { lat: 25.2854, lng: 51.531 };
@@ -68,7 +67,9 @@ const DOHA = { lat: 25.2854, lng: 51.531 };
   });
   const source = await require("../tests/helpers/seed").seedSource("Demo");
 
-  const token = customerToken(customer._id);
+  // A day long, so a person testing by hand is not signed out mid-test.
+  const jwt = require(require.resolve("jsonwebtoken", { paths: [path.join(__dirname, "..", "clicks-customer-tech-api")] }));
+  const token = jwt.sign({ id: String(customer._id), role: "customer" }, process.env.JWT_SECRET, { expiresIn: "24h" });
 
   async function liveJob() {
     return Job.findOne({ customer_id: customer._id, job_status: { $nin: ["completed", "cancelled"] } }).sort({ createdAt: -1 });
@@ -140,6 +141,37 @@ const DOHA = { lat: 25.2854, lng: 51.531 };
     res.json({ ok: true, cars: count });
   });
   app.get("/__demo/token", (req, res) => res.json({ token }));
+  // A page with one button per step, so a person can drive the request by hand.
+  app.get("/__demo", (req, res) => {
+    const steps = [
+      ["assigned", "Technician assigned"],
+      ["en_route", "On the way"],
+      ["arrived", "Arrived"],
+      ["in_progress", "In progress"],
+      ["on_hold", "Paused"],
+      ["fee_due", "Inspection fee due"],
+      ["completed", "Complete"],
+      ["reset", "Reset (nothing running)"],
+    ];
+    const cars = [[0, "No car"], [1, "One car"], [2, "Two cars"]];
+    const btn = (href, label) =>
+      `<button onclick="go('${href}')">${label}</button>`;
+    res.type("html").send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watch test controls</title><style>
+body{font-family:system-ui,sans-serif;background:#f5f0ed;color:#1c1c1e;margin:0;padding:24px;max-width:560px}
+h1{font-size:22px;margin:0 0 4px}p{color:#5d5a58;margin:0 0 18px;font-size:14px;line-height:1.45}
+h2{font-size:15px;margin:22px 0 8px}
+button{display:block;width:100%;margin:0 0 8px;padding:12px 14px;font-size:15px;text-align:left;border:0;border-radius:10px;background:#fff;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+button:hover{background:#fdeceb}#out{margin-top:16px;font-size:13px;color:#981f1f;min-height:18px}
+</style></head><body>
+<h1>Watch test controls</h1>
+<p>Stands in for dispatch and the technician. First send an SOS from the watch, then press the steps in order. The watch updates within 5 seconds.</p>
+<h2>The request</h2>${steps.map(([s, l]) => btn("step/" + s, l)).join("")}
+<h2>The customer's cars</h2>${cars.map(([n, l]) => btn("cars/" + n, l)).join("")}
+<div id="out"></div>
+<script>async function go(p){const r=await fetch('/__demo/'+p);const j=await r.json();document.getElementById('out').textContent=j.result||('cars: '+j.cars)||JSON.stringify(j);}</script>
+</body></html>`);
+  });
 
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`WATCH DEMO SERVER READY on http://localhost:${PORT}`);
