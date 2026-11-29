@@ -39,7 +39,7 @@ android {
         // (Wearable Data Layer) when the id and the signing key both match.
         applicationId = "com.roya.clicks_user"
         minSdk = 30 // Wear OS 3
-        targetSdk = 34
+        targetSdk = 35 // Google Play requires 35 for Wear OS since 31 Aug 2026
         // Google Play wants a number no other upload of this app has used,
         // phone or watch. Watch builds count up from one million.
         versionCode = 1_000_001
@@ -96,6 +96,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
+    // The Maps library brings an old Fragment, which breaks the permission prompt.
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     // The link to the phone, the watch's own location, and the map.
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
