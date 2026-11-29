@@ -43,15 +43,17 @@ const TAU = Math.PI * 2;
 
 /**
  * How finely the room is drawn. The wall starts at the top and, when a screen
- * cannot keep up (a TV, an older laptop, a phone), steps down by itself: fewer
- * pixels, less dust, part of the stars, then fewer frames. It steps back up when
- * there is room again. `ratio` is canvas pixels per screen pixel (at most the screen's own).
+ * cannot keep up (a TV, an older laptop, a phone), steps down by itself: no
+ * extra sharpness, less dust, part of the stars, then fewer frames. It steps back
+ * up when there is room again. `ratio` is canvas pixels per screen pixel (at most
+ * the screen's own). It never goes below 1: a canvas smaller than the screen is
+ * stretched to fit, and the stars and town names turn blurry on a plain screen.
  */
 const QUALITY = [
   { ratio: 1.5, dust: 1, stars: 1, fps: 60 },
   { ratio: 1, dust: 1, stars: 1, fps: 60 },
-  { ratio: 0.85, dust: 0.6, stars: 0.7, fps: 60 },
-  { ratio: 0.7, dust: 0.4, stars: 0.5, fps: 30 },
+  { ratio: 1, dust: 0.5, stars: 0.6, fps: 60 },
+  { ratio: 1, dust: 0.25, stars: 0.4, fps: 30 },
 ];
 
 /**
