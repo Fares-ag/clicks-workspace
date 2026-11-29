@@ -13,6 +13,18 @@ class CacheHelper {
   /// after [init] has loaded secure storage.
   static String? _cachedAuthToken;
 
+  /// Told whenever the sign-in changes (signed in, refreshed, signed out),
+  /// so the customer's watch can be given the same sign-in (WatchBridge).
+  static void Function(String? token)? onAuthTokenChanged;
+
+  static void _setCachedAuthToken(String? value) {
+    if (_cachedAuthToken == value) return;
+    _cachedAuthToken = value;
+    try {
+      onAuthTokenChanged?.call(value);
+    } catch (_) {}
+  }
+
   /// Plain-SharedPreferences marker that this install has run before.
   ///
   /// SharedPreferences is wiped on uninstall on both platforms, but the iOS
@@ -45,7 +57,7 @@ class CacheHelper {
       // without its key) used to throw before runApp and crash every
       // launch. Reset to a signed-out state instead.
       await _safeDeleteAllSecure();
-      _cachedAuthToken = null;
+      _setCachedAuthToken(null);
     }
   }
 
@@ -67,7 +79,7 @@ class CacheHelper {
   }
 
   static Future<void> _loadSecureTokensIntoCache() async {
-    _cachedAuthToken = await _secureStorage.read(key: authTokenKey);
+    _setCachedAuthToken(await _secureStorage.read(key: authTokenKey));
   }
 
   static Future<bool> secureWrite(String key, String value) async {
@@ -92,18 +104,18 @@ class CacheHelper {
   static String? getAuthToken() => _cachedAuthToken;
 
   static void _updateSecureCache(String key, String? value) {
-    if (key == authTokenKey) _cachedAuthToken = value;
+    if (key == authTokenKey) _setCachedAuthToken(value);
   }
 
   static void _clearSecureCacheKey(String key) {
-    if (key == authTokenKey) _cachedAuthToken = null;
+    if (key == authTokenKey) _setCachedAuthToken(null);
   }
 
   static Future<void> _clearSecureTokens() async {
     for (final key in _secureKeys) {
       await _secureStorage.delete(key: key);
     }
-    _cachedAuthToken = null;
+    _setCachedAuthToken(null);
   }
 
   /// Save a value dynamically based on its type (non-sensitive prefs only).

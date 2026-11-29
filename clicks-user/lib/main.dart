@@ -9,6 +9,7 @@ import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/customer_notification_router.dart';
 import 'package:clicks_user/core/services/fcm_notification_service.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
+import 'package:clicks_user/core/services/watch_bridge.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -71,6 +72,8 @@ Future<void> _bootstrap() async {
   // Re-fetch the session on socket reconnect and on app resume, so a screen
   // never stays on "en route" after the technician arrived (scenarios 58, 65).
   SessionSync.instance.attach(CustomerSocketService());
+  // The customer's watch is given the same sign-in, and told when it ends.
+  WatchBridge.instance.attach();
 
   // Flutter web: inject Maps JS (same key as admin / tech apps).
   await ensureGoogleMapsLoaded(AppConfig.googleMapsApiKey);

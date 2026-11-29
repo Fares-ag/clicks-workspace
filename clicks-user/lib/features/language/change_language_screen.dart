@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/services/watch_bridge.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -92,6 +93,8 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                 ),
                 onPressed: () async {
                   await context.setLocale(Locale(_selected));
+                  // The watch follows the phone's language.
+                  WatchBridge.instance.sync();
                   Intl.defaultLocale = Locale(_selected).toLanguageTag();
                   // Lock-screen notifications follow the app's language.
                   FCMNotificationService.instance.registerWithBackend();
