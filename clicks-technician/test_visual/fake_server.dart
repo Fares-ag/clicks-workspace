@@ -119,6 +119,7 @@ class FakeServer implements HttpClientAdapter {
   void reset() {
     session = emptySession();
     history = [];
+    moneyRequests = sampleMoneyRequests();
     jobTotal = 320;
     applicationStatus = 'Pending';
     rejectionReason = '';
@@ -162,6 +163,10 @@ class FakeServer implements HttpClientAdapter {
           return {'message': 'OK', 'job': _findJob(id)};
       }
     }
+    final money =
+        RegExp(r'^/api/technicians/money-requests(?:/([^/]+))?(/.*)?$')
+            .firstMatch(path);
+    if (money != null) return moneyAnswer(method, money.group(1), money.group(2) ?? '', query);
     final receipt = RegExp(r'^/api/receipts/job/([^/]+)$').firstMatch(path);
     if (receipt != null) return {'receipt': receiptFor(receipt.group(1)!)};
 
@@ -254,6 +259,110 @@ class FakeServer implements HttpClientAdapter {
         };
     }
     return null;
+  }
+
+  /// GET/POST /api/technicians/money-requests…: the sample requests.
+  List<Map<String, dynamic>> moneyRequests = sampleMoneyRequests();
+
+  Object? moneyAnswer(
+      String method, String? id, String rest, Map<String, String> query) {
+    if (id == null) {
+      if (method == 'POST') return {'request': moneyRequests.first};
+      final status = query['status'] ?? 'all';
+      final rows = moneyRequests.where((r) {
+        final s = r['status'];
+        return switch (status) {
+          'waiting' => s == 'waiting',
+          'sent' => s == 'sent',
+          'refused' => s == 'refused' || s == 'cancelled',
+          _ => true,
+        };
+      }).toList();
+      return {
+        'requests': rows,
+        'page': 1,
+        'limit': int.tryParse(query['limit'] ?? '') ?? 20,
+        'total': rows.length,
+        'summary': {'waiting': 1, 'approved': 1, 'sent_this_week': 1},
+      };
+    }
+    final row = moneyRequests.firstWhere((r) => r['id'] == id,
+        orElse: () => moneyRequests.first);
+    if (rest == '/photo') return {'photo': ''};
+    if (rest == '/cancel') return {'request': {...row, 'status': 'cancelled'}};
+    return {'request': row};
+  }
+
+  static List<Map<String, dynamic>> sampleMoneyRequests() {
+    final now = DateTime.now().toUtc();
+    String ago(Duration d) => now.subtract(d).toIso8601String();
+    Map<String, dynamic> row(
+      String id,
+      int number,
+      String purpose,
+      String status,
+      num asked, {
+      num? approved,
+      num? sent,
+      bool job = false,
+      String shop = '',
+      String note = '',
+      String financeNote = '',
+      String reason = '',
+      required Duration age,
+    }) =>
+        {
+          'id': id,
+          'number': number,
+          'label': 'MR-$number',
+          'purpose': purpose,
+          'status': status,
+          'currency': 'QAR',
+          'amount_requested': asked,
+          'amount_approved': approved,
+          'amount_sent': sent,
+          'job': job ? {'id': jobIdOf(1), 'reference': 'SAN-4821'} : null,
+          'shop': shop,
+          'note': note,
+          'has_photo': job,
+          'finance_note': financeNote,
+          'refused_reason': reason,
+          'fawran_reference': sent == null ? '' : 'FW-30418827',
+          'sent_date': '',
+          'created_at': ago(age),
+          'approved_at': approved == null ? null : ago(age - const Duration(minutes: 12)),
+          'sent_at': sent == null ? null : ago(age - const Duration(minutes: 25)),
+          'refused_at': status == 'refused' ? ago(age - const Duration(hours: 1)) : null,
+          'cancelled_at': null,
+        };
+    return [
+      row('mr12', 12, 'job_part', 'waiting', 350,
+          job: true,
+          shop: 'Al Attiyah Auto Parts',
+          note: 'Alternator for the Land Cruiser. Customer agreed to the price.',
+          age: const Duration(minutes: 20)),
+      row('mr11', 11, 'battery_stock', 'sent', 1200,
+          approved: 1200,
+          sent: 1200,
+          note: '6 batteries, 70Ah. Two left in the van.',
+          age: const Duration(days: 1, hours: 2)),
+      row('mr10', 10, 'petrol', 'approved', 100,
+          approved: 100,
+          note: 'Tank nearly empty, two jobs left today.',
+          age: const Duration(days: 2, hours: 5)),
+      row('mr9', 9, 'tool', 'refused', 120,
+          note: 'Torque wrench.',
+          reason: 'There is one in the store, pick it up.',
+          age: const Duration(days: 4)),
+      row('mr8', 8, 'job_part', 'sent', 350,
+          approved: 300,
+          sent: 300,
+          job: true,
+          shop: 'Al Attiyah Auto Parts',
+          note: 'Alternator for the Land Cruiser. Customer agreed to the price.',
+          financeNote: 'Our usual supplier has it for 300. Buy it there.',
+          age: const Duration(days: 5)),
+    ];
   }
 
   Map<String, dynamic>? _findJob(String id) {

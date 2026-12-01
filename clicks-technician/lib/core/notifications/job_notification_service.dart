@@ -17,6 +17,7 @@ import '../helper/cache_helper.dart';
 import '../l10n/tr.dart';
 import '../../firebase_options.dart';
 import 'urgent_alarm_volume.dart';
+import '../../features/money_requests/logic/money_request_events.dart';
 
 /// Bumped channel id when sound / insistent behavior changes (Android channels
 /// are immutable after first create). v5 (28 Nov 2026): Sanad's own new-job
@@ -132,6 +133,9 @@ void _log(String msg) {
   }
 }
 
+/// The push finance's answer to a money request comes as.
+const String kMoneyRequestPushType = 'money_request_updated';
+
 /// Top-level FCM background handler (must be entry-point).
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -143,6 +147,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     _log('background Firebase init failed (continuing with local notif): $e');
   }
   final type = message.data['type']?.toString() ?? '';
+  // Finance answered a money request: the phone shows the push itself (it
+  // carries a notification). Nothing to ring, nothing to wake.
+  if (type == kMoneyRequestPushType) return;
   if (type == 'job_reassigned' || type == 'job_cancelled') {
     // The job is no longer this technician's. With the app closed its alert
     // stayed up, still offering Accept for a job that had gone elsewhere.
@@ -288,6 +295,13 @@ class JobNotificationService {
 
     FirebaseMessaging.onMessage.listen((message) async {
       final type = message.data['type']?.toString() ?? '';
+      if (type == kMoneyRequestPushType) {
+        // The app is open: the money screens read again and a short notice
+        // says what finance did (once, though the live connection usually
+        // brings the same news).
+        MoneyRequestEvents.receive(message.data);
+        return;
+      }
       if (type.isNotEmpty && type != 'job_assigned') return;
 
       if (_appInForeground) {
@@ -307,6 +321,11 @@ class JobNotificationService {
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      if (message.data['type']?.toString() == kMoneyRequestPushType) {
+        MoneyRequestEvents.receive(message.data, notice: false);
+        MoneyRequestEvents.open(MoneyRequestEvents.requestIdOf(message.data));
+        return;
+      }
       final jobId = message.data['job_id']?.toString();
       if (jobId != null && jobId.isNotEmpty) {
         CacheHelper.save(kPendingJobIdKey, jobId);
@@ -318,7 +337,12 @@ class JobNotificationService {
     });
 
     final initial = await FirebaseMessaging.instance.getInitialMessage();
-    if (initial != null) {
+    if (initial != null &&
+        initial.data['type']?.toString() == kMoneyRequestPushType) {
+      // Opened from a money push while the app was closed: the request opens
+      // once the signed-in app is on screen.
+      MoneyRequestEvents.openLater(MoneyRequestEvents.requestIdOf(initial.data));
+    } else if (initial != null) {
       final jobId = initial.data['job_id']?.toString();
       if (jobId != null && jobId.isNotEmpty) {
         await CacheHelper.save(kPendingJobIdKey, jobId);

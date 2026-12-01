@@ -7,6 +7,7 @@ import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
+import 'package:clicks_technician/features/money_requests/ui/money_requests_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -29,6 +30,9 @@ class _EarningsTabState extends State<EarningsTab> {
 
   bool _loading = false;
   bool _loadedOnce = false;
+
+  /// Counts pull-to-refresh, so the money requests card reads again too.
+  int _refreshes = 0;
   String? _error;
   Map<String, dynamic> _perf = {};
 
@@ -137,6 +141,7 @@ class _EarningsTabState extends State<EarningsTab> {
             child: RefreshIndicator(
               color: SanadColors.red,
               onRefresh: () async {
+                setState(() => _refreshes++);
                 await _load();
                 if (mounted) await cubit.fetchHomeMeta();
               },
@@ -197,6 +202,12 @@ class _EarningsTabState extends State<EarningsTab> {
                                   ),
                                 ),
                               ],
+                            ),
+                            SizedBox(height: 12.h),
+                            // Purchase money asked from finance.
+                            MoneyRequestsCard(
+                              visible: widget.visible,
+                              refreshTick: _refreshes,
                             ),
                             SizedBox(height: 12.h),
                             _CompletedJobsCard(

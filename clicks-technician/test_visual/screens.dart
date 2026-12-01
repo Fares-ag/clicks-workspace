@@ -20,6 +20,7 @@ import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_top_banner.dart';
 import 'package:clicks_technician/features/main/ui/view/main_shell.dart';
+import 'package:clicks_technician/features/money_requests/ui/money_request_detail_screen.dart';
 import 'package:clicks_technician/features/status/ui/cubit/status_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -495,6 +496,38 @@ final List<ShotScreen> screens = [
   ShotScreen('earnings', (s) async {
     await s.openShell(s.home());
     await s.tapText('Earnings');
+  }),
+  // ── Money requests (purchase money asked from finance) ────────────────
+  ShotScreen('money-form-job', (s) async {
+    final job = _job('in_progress');
+    await s.openJob(s.home(job: job, queue: [job]));
+    await s.tap(find.byKey(const ValueKey('request-money')));
+    await s.tester.enterText(find.byType(TextField).at(0), '350');
+    await s.tester.enterText(find.byType(TextField).at(1), 'Al Attiyah Auto Parts');
+    await s.tester.enterText(find.byType(TextField).at(2),
+        'Alternator for the Land Cruiser. Customer agreed to the price.');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await s.settle(s.tester);
+  }),
+  ShotScreen('money-form-mistakes', (s) async {
+    await s.openShell(s.home());
+    await s.tapText('Earnings');
+    await s.tapText('Request money');
+    await s.tapText('Send request');
+  }),
+  ShotScreen('money-list', (s) async {
+    await s.openShell(s.home());
+    await s.tapText('Earnings');
+    await s.tapText('See all');
+  }),
+  ShotScreen('money-sent', (s) async {
+    await s.push(const MoneyRequestDetailScreen(requestId: 'mr8'));
+  }),
+  ShotScreen('money-waiting', (s) async {
+    await s.push(const MoneyRequestDetailScreen(requestId: 'mr12'));
+  }),
+  ShotScreen('money-refused', (s) async {
+    await s.push(const MoneyRequestDetailScreen(requestId: 'mr9'));
   }),
   ShotScreen('notifications', (s) async {
     await s.openShell(s.home());

@@ -23,6 +23,7 @@ import '../../../../core/l10n/tr.dart';
 import '../../../../core/notifications/job_notification_service.dart';
 import '../../../../core/monitoring/sentry_config.dart';
 import '../../../../core/sos_services/technician_socket_service.dart';
+import '../../../money_requests/logic/money_request_events.dart';
 
 part 'home_state.dart';
 
@@ -462,6 +463,9 @@ class HomeCubit extends Cubit<HomeState> {
     _socketService.onJobUpdated = (_) {
       if (!isClosed) fetchSession();
     };
+    // Finance answered a money request: the money screens read again and
+    // the technician is told with a short notice.
+    _socketService.onMoneyRequestUpdated = MoneyRequestEvents.receive;
     _socketService.onJobReassigned =
         (data) => _onJobTakenAway(data, reassigned: true);
 

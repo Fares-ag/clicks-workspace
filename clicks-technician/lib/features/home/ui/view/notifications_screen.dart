@@ -6,6 +6,8 @@ import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:clicks_technician/features/money_requests/logic/money_request_events.dart';
+import 'package:clicks_technician/features/money_requests/ui/money_request_detail_screen.dart';
 
 /// Thin technician notification inbox (GET /api/notifications/technician).
 class NotificationsScreen extends StatefulWidget {
@@ -161,7 +163,11 @@ class _NotificationRow extends StatelessWidget {
     final when = notificationWhen(item['createdAt']);
     final titleLayout = contentLayout(title);
     final bodyLayout = contentLayout(body);
-    return Container(
+    // A row about a money request opens that request.
+    final moneyId = item['type']?.toString() == 'money_request'
+        ? MoneyRequestEvents.requestIdOf(item['data'])
+        : '';
+    final row = Container(
       padding: EdgeInsets.symmetric(vertical: 12.h),
       decoration: BoxDecoration(
         border: last
@@ -195,6 +201,12 @@ class _NotificationRow extends StatelessWidget {
           ],
         ],
       ),
+    );
+    if (moneyId.isEmpty) return row;
+    return InkWell(
+      onTap: () => Navigator.of(context)
+          .push(MoneyRequestDetailScreen.route(moneyId)),
+      child: row,
     );
   }
 }

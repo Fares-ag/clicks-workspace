@@ -6,6 +6,7 @@ import 'ar/ar_activity.dart';
 import 'ar/ar_auth.dart';
 import 'ar/ar_core.dart';
 import 'ar/ar_job.dart';
+import 'ar/ar_money.dart';
 
 export 'app_lang.dart';
 
@@ -50,6 +51,7 @@ final Map<String, String> arabicStrings = {
   ...arAuth,
   ...arJob,
   ...arActivity,
+  ...arMoney,
 };
 
 /// English sentences that were asked for in Arabic and had none (debug

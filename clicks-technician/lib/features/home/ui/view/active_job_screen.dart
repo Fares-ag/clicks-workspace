@@ -18,6 +18,9 @@ import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
+import 'package:clicks_technician/features/money_requests/ui/money_request_form_screen.dart';
+import 'package:clicks_technician/features/money_requests/ui/money_request_parts.dart'
+    show moneyIcon;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -385,6 +388,12 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     _Actions(cubit: cubit, priceDraft: _priceDraft),
                     SizedBox(height: 12.h),
                     _HoldRequestPanel(cubit: cubit),
+                    // Money for a part, asked from finance (no more
+                    // WhatsApp): once at the car, until the job ends.
+                    if (status == 'arrived' || status == 'in_progress') ...[
+                      SizedBox(height: 10.h),
+                      _RequestMoneyButton(cubit: cubit),
+                    ],
                     if (compactEnRoute) ...[
                       SizedBox(height: 12.h),
                       Text(
@@ -1069,6 +1078,47 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
       textColor: SanadColors.red,
       borderColor: SanadColors.red,
       height: SanadSizes.buttonHeight.h,
+    );
+  }
+}
+
+/// "Request money for this job": a white button with a hairline border,
+/// quieter than the red ones above it. Opens the request form with the part
+/// for this job chosen.
+class _RequestMoneyButton extends StatelessWidget {
+  const _RequestMoneyButton({required this.cubit});
+
+  final HomeCubit cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final job = cubit.activeJob ?? const <String, dynamic>{};
+    final radius = BorderRadius.circular(SanadRadius.button.r);
+    return SizedBox(
+      height: SanadSizes.buttonHeight.h,
+      child: OutlinedButton.icon(
+        key: const ValueKey('request-money'),
+        onPressed: () {
+          final id = cubit.jobId;
+          if (id == null) return;
+          Navigator.of(context).push(MoneyRequestFormScreen.route(
+            jobId: id,
+            jobReference: JobDisplay.ocId(job),
+            vehicle: JobDisplay.vehicleLine(job),
+          ));
+        },
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: SanadColors.ink,
+          side: const BorderSide(color: SanadColors.fieldLine),
+          shape: RoundedRectangleBorder(borderRadius: radius),
+        ),
+        icon: Icon(moneyIcon, size: 20.r, color: SanadColors.red),
+        label: Text(
+          t('Request money for this job'),
+          style: _sheetText(15, FontWeight.w600, SanadColors.ink),
+        ),
+      ),
     );
   }
 }

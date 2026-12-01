@@ -71,6 +71,14 @@ class EndPoints {
   static const String mapsDirections = "/api/maps/directions";
   static const String mapsGeocode = "/api/maps/geocode";
 
+  //! Money requests: purchase money asked from finance (sent by Fawran).
+  static const String moneyRequests = "/api/technicians/money-requests";
+  static String moneyRequest(String id) => "/api/technicians/money-requests/$id";
+  static String moneyRequestPhoto(String id) =>
+      "/api/technicians/money-requests/$id/photo";
+  static String cancelMoneyRequest(String id) =>
+      "/api/technicians/money-requests/$id/cancel";
+
   //! Notifications (thin technician stubs)
   static const String technicianNotifications = "/api/notifications/technician";
   static const String technicianNotificationsUnread =

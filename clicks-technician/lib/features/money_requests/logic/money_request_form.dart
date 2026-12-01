@@ -1,0 +1,95 @@
+import 'package:clicks_technician/core/helper/price_input.dart';
+import 'package:clicks_technician/core/l10n/tr.dart';
+
+import '../data/money_request.dart';
+
+/// The rules of the request form, the same as the server's
+/// (docs/specs/money-requests.md), so a mistake is shown at once instead of
+/// after a round trip.
+class MoneyRequestForm {
+  MoneyRequestForm._();
+
+  static const num maxAmount = 100000;
+  static const int noteMin = 3;
+  static const int noteMax = 500;
+  static const int shopMax = 120;
+
+  /// The photo is kept inside the database record when the server has no
+  /// file storage; it refuses one over 600 KB. The app stays well under.
+  static const int maxPhotoBytes = 450 * 1024;
+
+  /// Longest side and JPEG quality the picker saves a photo at. A phone
+  /// photo of several megabytes comes out at 150–350 KB.
+  static const double photoMaxSide = 1280;
+  static const int photoQuality = 70;
+
+  /// The typed amount, or null when it is not a plain amount (150, 150.50,
+  /// Arabic digits included).
+  static double? parseAmount(String typed) => PriceInput.parse(typed);
+
+  static String? purposeProblem(MoneyPurpose? purpose, {String? jobId}) {
+    if (purpose == null) return t('Choose what the money is for.');
+    if (purpose == MoneyPurpose.jobPart && (jobId == null || jobId.isEmpty)) {
+      return t('A part for a job needs its job. Ask from the job screen.');
+    }
+    return null;
+  }
+
+  static String? amountProblem(String typed) {
+    if (typed.trim().isEmpty) return t('Enter the amount.');
+    final amount = parseAmount(typed);
+    if (amount == null || amount <= 0) {
+      return t('Enter an amount above zero, up to 100,000.');
+    }
+    if (amount > maxAmount) {
+      return t('Enter an amount above zero, up to 100,000.');
+    }
+    return null;
+  }
+
+  static String? noteProblem(String typed) {
+    final note = typed.trim();
+    if (note.length < noteMin) {
+      return t('Write a short note: what you are buying and why.');
+    }
+    if (note.length > noteMax) {
+      return t('Keep the note under 500 letters.');
+    }
+    return null;
+  }
+
+  static String? shopProblem(String typed) {
+    if (typed.trim().length > shopMax) {
+      return t('Keep the shop name under 120 letters.');
+    }
+    return null;
+  }
+
+  static String? photoProblem(int bytes) {
+    if (bytes > maxPhotoBytes) {
+      return t(
+          'This photo is still too large after shrinking. Take it again closer up, or send the request without a photo.');
+    }
+    return null;
+  }
+
+  /// Every problem with the form, by field; empty when it can be sent.
+  static Map<String, String> problems({
+    required MoneyPurpose? purpose,
+    required String amount,
+    required String note,
+    String shop = '',
+    String? jobId,
+  }) {
+    final out = <String, String>{};
+    final p = purposeProblem(purpose, jobId: jobId);
+    if (p != null) out['purpose'] = p;
+    final a = amountProblem(amount);
+    if (a != null) out['amount'] = a;
+    final n = noteProblem(note);
+    if (n != null) out['note'] = n;
+    final s = shopProblem(shop);
+    if (s != null) out['shop'] = s;
+    return out;
+  }
+}
