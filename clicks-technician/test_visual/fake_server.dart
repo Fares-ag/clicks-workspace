@@ -1,6 +1,7 @@
 // Stands in for the technician API while screens are rendered: every path the
 // app asks for is answered with sample JSON in the shape the screens parse.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -31,6 +32,63 @@ class Sample {
 /// The id of sample job [n] (Mongo-style, 24 hex characters).
 String jobIdOf(int n) => '6741a0c2f1e2d3b4a5c6${n.toString().padLeft(4, '0')}';
 
+/// SHOT_STORE=1: pictures for the store listing. The sample people, numbers
+/// and places read like real ones, and in Arabic they are written in Arabic.
+final bool storeShots = Platform.environment['SHOT_STORE'] == '1';
+final bool _storeArabic =
+    (Platform.environment['SHOT_LANG'] ?? '').trim().toLowerCase() == 'ar';
+
+const _storeWords = <String, String>{
+  '5000 0001': '5551 2087',
+  '5000 0002': '5512 7840',
+  '5000 0003': '6634 2291',
+  '123456': '384721',
+};
+
+const _storeArabicWords = <String, String>{
+  'Ahmed Mohamed': 'أحمد المنصوري',
+  'Sara Al-Kuwari': 'سارة الكواري',
+  'Toyota': 'تويوتا',
+  'Land Cruiser': 'لاند كروزر',
+  'Al Sadd, behind the metro station': 'السد، خلف محطة المترو',
+  'Silver car in the basement parking, second level.':
+      'سيارة فضية في مواقف القبو، الطابق الثاني.',
+  'Al Sadd, Doha': 'السد، الدوحة',
+  'Al Waab, Doha': 'الوعب، الدوحة',
+  'Khalid': 'خالد',
+  'Hassan': 'حسن',
+  'Flat Tire service': 'خدمة إطار مثقوب',
+  'Tyre plug repair': 'إصلاح ثقب الإطار',
+  'Wheel balancing': 'ترصيص العجلات',
+  'Front left tyre flat on the way to work. Tyre plugged and '
+          'pressure checked on all four wheels.':
+      'إطار أمامي مثقوب في الطريق إلى العمل. تم إصلاح الثقب وفحص ضغط الإطارات الأربعة.',
+};
+
+/// [text] as the store pictures show it. Unchanged outside SHOT_STORE.
+String storeText(String text) {
+  if (!storeShots) return text;
+  var out = text;
+  _storeWords.forEach((from, to) => out = out.replaceAll(from, to));
+  if (_storeArabic) {
+    _storeArabicWords.forEach((from, to) => out = out.replaceAll(from, to));
+  }
+  return out;
+}
+
+/// Every text inside [value] through [storeText].
+dynamic storeData(dynamic value) {
+  if (!storeShots) return value;
+  if (value is String) return storeText(value);
+  if (value is Map) {
+    return <String, dynamic>{
+      for (final e in value.entries) '${e.key}': storeData(e.value),
+    };
+  }
+  if (value is List) return [for (final v in value) storeData(v)];
+  return value;
+}
+
 /// A job as the session, the queue and the jobs list send it.
 Map<String, dynamic> sampleJob({
   int n = 1,
@@ -49,7 +107,7 @@ Map<String, dynamic> sampleJob({
   final at = (when ?? DateTime.now().subtract(const Duration(minutes: 12)))
       .toUtc()
       .toIso8601String();
-  return {
+  return storeData(<String, dynamic>{
     '_id': jobIdOf(n),
     if (reference != null) 'job_reference': reference,
     'job_status': status,
@@ -61,6 +119,8 @@ Map<String, dynamic> sampleJob({
     'issue': issue,
     'jobType': Sample.jobType,
     'location': place,
+    'location_label': 'Al Sadd, behind the metro station',
+    'customer_note': 'Silver car in the basement parking, second level.',
     'locationCoordinates': {
       'type': 'Point',
       'coordinates': [Sample.placeLng, Sample.placeLat],
@@ -84,7 +144,7 @@ Map<String, dynamic> sampleJob({
       'customerSignedAt': at,
     },
     if (status == 'completed') 'completed_at': at,
-  };
+  }) as Map<String, dynamic>;
 }
 
 /// What the server answers. Fields are changed per screen.
@@ -501,7 +561,7 @@ class FakeServer implements HttpClientAdapter {
 
   static ResponseBody _json(int status, Object body) {
     return ResponseBody.fromString(
-      jsonEncode(body),
+      jsonEncode(storeData(body)),
       status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],

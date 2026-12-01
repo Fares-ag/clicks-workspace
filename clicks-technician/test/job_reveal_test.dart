@@ -293,6 +293,73 @@ void main() {
     });
   });
 
+  // Dispatcher QA, 28 Nov 2026: the server keeps the pin as coordinates, so
+  // the words dispatch typed (villa, building) and the customer's note (gate
+  // code) now come as location_label / customer_note. They are part of the
+  // place: hidden until Start En Route, never in the new-job popup.
+  group("the dispatcher's words and the customer's note", () {
+    const words = 'Tower 12, The Pearl';
+    const note = 'Basement B2 slot 45, gate code 1234';
+    Map<String, dynamic> withWords(String status) => _job(status, extra: {
+          'location': '${_pin.lat}, ${_pin.lng}',
+          'location_label': words,
+          'customer_note': note,
+        });
+    Finder anyWords() => find.byWidgetPredicate((w) {
+          if (w is! Text) return false;
+          final t = w.data ?? '';
+          return t.contains('Tower 12') || t.contains('gate code');
+        });
+
+    testWidgets('the new-job popup shows neither', (tester) async {
+      usePhoneScreen(tester);
+      final cubit = _cubit(withWords('assigned'));
+      await tester.pumpWidget(
+        testApp(home: Scaffold(body: IncomingJobModal(cubit: cubit))),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(anyWords(), findsNothing);
+    });
+
+    testWidgets('accepted: the job screen shows neither', (tester) async {
+      final cubit = _cubit(withWords('accepted'));
+      await _openJob(tester, cubit);
+      await _toLocationCard(tester);
+      expect(find.byKey(const ValueKey('location-hidden')), findsOneWidget);
+      expect(anyWords(), findsNothing);
+      expect(find.byKey(const ValueKey('location-note')), findsNothing);
+    });
+
+    testWidgets('en route: the words, the pin under them and the note show',
+        (tester) async {
+      final cubit = _cubit(withWords('en_route'));
+      await _openJob(tester, cubit);
+      await _toLocationCard(tester);
+      expect(find.text(words), findsOneWidget);
+      expect(find.byKey(const ValueKey('location-pin')), findsOneWidget);
+      expect(find.text('Note: $note'), findsOneWidget);
+      expect(find.text('Navigate'), findsOneWidget);
+    });
+
+    testWidgets('a job with no words still shows its place as before',
+        (tester) async {
+      final cubit = _cubit(_job('en_route'));
+      await _openJob(tester, cubit);
+      await _toLocationCard(tester);
+      expect(find.text(_address), findsOneWidget);
+      expect(find.byKey(const ValueKey('location-pin')), findsNothing);
+      expect(find.byKey(const ValueKey('location-note')), findsNothing);
+    });
+
+    test('the cubit reads both fields, trimmed', () {
+      final cubit = _cubit(withWords('en_route'));
+      expect(cubit.jobPlaceWords, words);
+      expect(cubit.jobCustomerNote, note);
+      expect(cubit.jobAddress, words);
+    });
+  });
+
   group('the job screen', () {
     testWidgets('accepted: drive time only, no place, no Navigate, no price',
         (tester) async {

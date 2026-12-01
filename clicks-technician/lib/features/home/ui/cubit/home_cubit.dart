@@ -1185,7 +1185,22 @@ class HomeCubit extends Cubit<HomeState> {
   /// The job's place as words: the address as dispatch or the customer
   /// wrote it, when there is one. The pin's numbers only when there is
   /// nothing else to show. The map and Navigate go by [jobLocation].
+  /// The place in words dispatch typed beside the pin (villa, street,
+  /// building) or the customer's booking address. The server keeps the pin
+  /// as coordinates, so without these words the technician saw only
+  /// "25.26, 51.48" (dispatcher QA, 28 Nov 2026). Empty when none.
+  String get jobPlaceWords =>
+      (activeJob?['location_label'] ?? '').toString().trim();
+
+  /// The customer's or caller's note for the technician (gate code, floor,
+  /// landmark). Shown with the place, under the same rule: never before
+  /// Start En Route, never in the lock-screen alert. Empty when none.
+  String get jobCustomerNote =>
+      (activeJob?['customer_note'] ?? '').toString().trim();
+
   String get jobAddress {
+    final words = jobPlaceWords;
+    if (words.isNotEmpty) return words;
     final raw = activeJob?['location'];
     if (raw is String) {
       final text = raw.trim();

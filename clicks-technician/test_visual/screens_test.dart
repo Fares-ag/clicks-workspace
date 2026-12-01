@@ -117,8 +117,8 @@ void main() {
     // A signed-out phone: the app opens on Welcome, never on a live session.
     SharedPreferences.setMockInitialValues(<String, Object>{
       'technician_id': Sample.techId,
-      'technician_name': Sample.techName,
-      'technician_phone': Sample.techPhone,
+      'technician_name': storeText(Sample.techName),
+      'technician_phone': storeText(Sample.techPhone),
       'technician_email': Sample.techEmail,
     });
     FlutterSecureStorage.setMockInitialValues({});
@@ -139,8 +139,12 @@ void main() {
     // A 390 x 844 phone at 2x, with an Android status bar.
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2.0;
-    tester.view.padding = const FakeViewPadding(top: 48);
-    tester.view.viewPadding = const FakeViewPadding(top: 48);
+    // The store pictures get a phone's full status bar and gesture bar.
+    final insets = storeShots
+        ? const FakeViewPadding(top: 92, bottom: 40)
+        : const FakeViewPadding(top: 48);
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
     addTearDown(tester.view.reset);
 
     final problems = <String>[];
@@ -192,6 +196,7 @@ void main() {
       // Every screen starts from a cold app, so nothing one screen leaves
       // behind (an open dialog, a broken widget tree) reaches the next.
       server.reset();
+      mapTechAtPin = screen.id == 'job-arrived';
       await mountApp();
       problems.clear();
       final shot = Shot(tester, server, geo, settle);

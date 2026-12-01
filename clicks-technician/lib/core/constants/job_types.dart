@@ -27,6 +27,10 @@ const kJobTypes = <JobTypeOption>[
   JobTypeOption(value: 'Fuel Bump', label: 'Fuel Bump'),
   JobTypeOption(value: 'Body Work', label: 'Body Work'),
   JobTypeOption(value: 'Car Wash', label: 'Car Wash'),
+  // App bookings with no older match (dispatcher QA, 28 Nov 2026).
+  JobTypeOption(value: 'Oil Change', label: 'Oil Change'),
+  JobTypeOption(value: 'Full Service', label: 'Full Service'),
+  JobTypeOption(value: 'Car Tinting', label: 'Car Tinting'),
 ];
 
 const _legacyJobTypeLabels = <String, String>{

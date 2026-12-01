@@ -935,9 +935,33 @@ class _LocationBlock extends StatelessWidget {
         label: Text(t('Navigate'),
             style: _sheetText(14, FontWeight.w700, SanadColors.red)),
       ),
-      child: Text(
-        JobDisplay.place(cubit.jobAddress),
-        style: _sheetText(14, FontWeight.w700, SanadColors.ink),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            JobDisplay.place(cubit.jobAddress),
+            key: const ValueKey('location-place'),
+            style: _sheetText(14, FontWeight.w700, SanadColors.ink),
+          ),
+          // The dispatcher's words replace the coordinates above; the pin
+          // stays one tap away under Navigate.
+          if (cubit.jobPlaceWords.isNotEmpty && cubit.jobLatLng() != null) ...[
+            SizedBox(height: 2.h),
+            Text(
+              JobDisplay.place(cubit.jobLocation),
+              key: const ValueKey('location-pin'),
+              style: _sheetText(12, FontWeight.w400, SanadColors.muted),
+            ),
+          ],
+          if (cubit.jobCustomerNote.isNotEmpty) ...[
+            SizedBox(height: 6.h),
+            Text(
+              '${t('Note')}: ${cubit.jobCustomerNote}',
+              key: const ValueKey('location-note'),
+              style: _sheetText(14, FontWeight.w400, SanadColors.ink),
+            ),
+          ],
+        ],
       ),
     );
   }
