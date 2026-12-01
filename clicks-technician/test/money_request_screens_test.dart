@@ -45,20 +45,17 @@ void main() {
     await startFakeApi(api, token: 'token');
   });
 
-  testWidgets('from a job: Part is chosen and its job ID filled in',
+  testWidgets('from a job: Parts is chosen and its job ID filled in',
       (tester) async {
     await open(
       tester,
       const MoneyRequestFormScreen(jobId: 'job1', jobReference: 'SAN-4821'),
     );
-    for (final label in [
-      'Part',
-      'Battery stock',
-      'Petrol',
-      'Tool',
-      'General purchase',
-    ]) {
-      expect(find.text(label), findsOneWidget);
+    // Purchases are parts and battery stock only (owner, 1 Dec 2026).
+    expect(find.text('Parts'), findsOneWidget);
+    expect(find.text('Battery stock'), findsOneWidget);
+    for (final gone in ['Petrol', 'Tool', 'General purchase', 'Part']) {
+      expect(find.text(gone), findsNothing);
     }
     final job = tester.widget<TextField>(find.byKey(const ValueKey('money-job')));
     expect(job.controller!.text, 'SAN-4821');
@@ -74,7 +71,7 @@ void main() {
   testWidgets('from Earnings: no job choice; mistakes shown on Send',
       (tester) async {
     await open(tester, const MoneyRequestFormScreen());
-    expect(find.text('General purchase'), findsOneWidget);
+    expect(find.text('Parts'), findsOneWidget);
     // Nothing chosen yet: no job ID box.
     expect(find.byKey(const ValueKey('money-job')), findsNothing);
 
@@ -85,6 +82,15 @@ void main() {
     expect(find.text('Write a short note: what you are buying and why.'),
         findsOneWidget);
     expect(api.requests, isEmpty);
+
+    // Parts brings the (empty) job ID box; Battery stock takes it away.
+    await tester.tap(find.text('Parts'));
+    await settle(tester);
+    final job = tester.widget<TextField>(find.byKey(const ValueKey('money-job')));
+    expect(job.controller!.text, isEmpty);
+    await tester.tap(find.text('Battery stock'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('money-job')), findsNothing);
     await closeMessages(tester);
   });
 
@@ -118,7 +124,7 @@ void main() {
     expect(find.text('You asked for QAR 350'), findsOneWidget);
     // The transfer reference is finance's record, not shown here.
     expect(find.textContaining('FW-30418827'), findsNothing);
-    expect(find.text('Part for job SAN-4821'), findsOneWidget);
+    expect(find.text('Parts for job SAN-4821'), findsOneWidget);
     expect(find.text('Our usual supplier has it for 300.'), findsOneWidget);
     // Answered by finance: it can no longer be cancelled.
     expect(find.text('Cancel request'), findsNothing);

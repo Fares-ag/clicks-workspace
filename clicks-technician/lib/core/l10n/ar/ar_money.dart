@@ -16,13 +16,9 @@ const Map<String, String> arMoney = {
   'Ask finance for money to buy parts.': 'اطلب من المالية مبلغًا لشراء القطع.',
 
   // What the money is for, and the job it may name.
-  'Part': 'قطعة',
-  'Part for job {id}': 'قطعة للمهمة {id}',
+  'Parts': 'قطع غيار',
+  'Parts for job {id}': 'قطع غيار للمهمة {id}',
   'Battery stock': 'مخزون بطاريات',
-  'Petrol': 'بنزين',
-  'Tool': 'أداة',
-  'General purchase': 'مشتريات عامة',
-  'job {id}': 'المهمة {id}',
 
   // Where a request is.
   'Waiting': 'بانتظار الرد',

@@ -17,9 +17,10 @@ import '../logic/money_requests_cubit.dart';
 import 'money_request_detail_screen.dart';
 import 'money_request_parts.dart';
 
-/// Asks finance for purchase money: a part, battery stock, petrol, a tool
-/// or a general purchase. A part, a tool or a general purchase may name a
-/// job (optional). Opened from a job, that job's ID is already filled in.
+/// Asks finance for purchase money: parts or battery stock (owner, 1 Dec
+/// 2026). Parts may name a job (optional); opened from a job, Parts is
+/// chosen and that job's ID is already filled in. From Earnings nothing is
+/// chosen: the two go on different settlement lines, so the technician picks.
 class MoneyRequestFormScreen extends StatelessWidget {
   const MoneyRequestFormScreen({
     super.key,
@@ -154,7 +155,7 @@ class _FormViewState extends State<_FormView> {
   Widget build(BuildContext context) {
     final state = context.watch<MoneyFormCubit>().state;
     final cubit = context.read<MoneyFormCubit>();
-    // Always the same five, in this order (owner, 1 Dec 2026).
+    // Parts and Battery stock, in that order.
     const purposes = MoneyPurpose.values;
     final showJob = state.purpose?.takesJob ?? false;
 

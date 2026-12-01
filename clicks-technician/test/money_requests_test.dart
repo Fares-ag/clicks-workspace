@@ -90,6 +90,17 @@ void main() {
       expect(r.amountChanged, isTrue);
     });
 
+    test('an older purpose (petrol, tool, general) still shows, as Parts', () {
+      for (final old in ['petrol', 'tool', 'other']) {
+        final r = MoneyRequest.tryParse({'id': old, 'purpose': old})!;
+        expect(r.purpose, MoneyPurpose.jobPart, reason: old);
+      }
+      expect(MoneyPurpose.values.map((p) => p.wire),
+          ['job_part', 'battery_stock']);
+      expect(MoneyPurpose.jobPart.takesJob, isTrue);
+      expect(MoneyPurpose.batteryStock.takesJob, isFalse);
+    });
+
     test('no id is not a request; unknown words read safely', () {
       expect(MoneyRequest.tryParse({'number': 3}), isNull);
       expect(MoneyRequest.tryParse('nonsense'), isNull);
@@ -102,7 +113,7 @@ void main() {
         'job': null,
       })!;
       expect(r.label, 'MR-7');
-      expect(r.purpose, MoneyPurpose.other);
+      expect(r.purpose, MoneyPurpose.jobPart);
       expect(r.status, MoneyStatus.waiting);
       expect(r.amountRequested, 120);
       expect(r.jobId, isNull);
@@ -146,7 +157,7 @@ void main() {
       expect(MoneyRequestForm.jobProblem('x' * 61), isNotNull);
       // Typed on an Arabic keyboard, sent as the office searches it.
       expect(MoneyRequestForm.jobText(' SAN-٤٨٢١ '), 'SAN-4821');
-      expect(MoneyRequestForm.purposeProblem(MoneyPurpose.petrol), isNull);
+      expect(MoneyRequestForm.purposeProblem(MoneyPurpose.batteryStock), isNull);
       expect(MoneyRequestForm.photoProblem(400 * 1024), isNull);
       expect(MoneyRequestForm.photoProblem(451 * 1024), isNotNull);
     });
@@ -193,9 +204,9 @@ void main() {
     test('a photo goes as multipart, in the field "photo"', () async {
       api.answer = (_) => json(201, {'request': requestJson()});
       await MoneyRequestsApi.create(MoneyRequestDraft(
-        purpose: MoneyPurpose.petrol,
-        amount: 100,
-        note: 'Tank empty',
+        purpose: MoneyPurpose.batteryStock,
+        amount: 1200,
+        note: 'Six 70Ah',
         photo: Uint8List.fromList([1, 2, 3]),
       ));
       final sent = api.to('/api/technicians/money-requests').single;
@@ -212,14 +223,14 @@ void main() {
             'error': 'Too many',
           });
       final result = await MoneyRequestsApi.create(const MoneyRequestDraft(
-          purpose: MoneyPurpose.tool, amount: 20, note: 'Spanner'));
+          purpose: MoneyPurpose.jobPart, amount: 20, note: 'Fuse'));
       expect(result.ok, isFalse);
       expect(result.code, 'TOO_MANY_WAITING');
       expect(result.error, contains('5 requests waiting'));
 
       api.answer = (_) => json(413, {'code': 'FILE_TOO_LARGE', 'error': 'x'});
       final big = await MoneyRequestsApi.create(const MoneyRequestDraft(
-          purpose: MoneyPurpose.tool, amount: 20, note: 'Spanner'));
+          purpose: MoneyPurpose.jobPart, amount: 20, note: 'Fuse'));
       expect(big.error, contains('too large'));
     });
 
@@ -262,7 +273,7 @@ void main() {
           containsAll(['purpose', 'amount', 'note']));
       expect(api.requests, isEmpty);
       // Choosing a purpose clears that problem only.
-      cubit.choose(MoneyPurpose.petrol);
+      cubit.choose(MoneyPurpose.batteryStock);
       expect(cubit.state.problems.containsKey('purpose'), isFalse);
       expect(cubit.state.problems.containsKey('amount'), isTrue);
     });
@@ -283,15 +294,15 @@ void main() {
       expect(changed['job'], '#c60013');
       expect(changed.containsKey('job_id'), isFalse);
 
-      final general = MoneyFormCubit()..choose(MoneyPurpose.other);
-      await general.submit(amount: '85', note: 'Degreaser', job: 'SAN-4790');
+      final fromEarnings = MoneyFormCubit()..choose(MoneyPurpose.jobPart);
+      await fromEarnings.submit(amount: '85', note: 'Fuses', job: 'SAN-4790');
       final typed = api.requests.last.data as Map;
-      expect(typed['purpose'], 'other');
+      expect(typed['purpose'], 'job_part');
       expect(typed['job'], 'SAN-4790');
       expect(typed.containsKey('job_id'), isFalse);
     });
 
-    test('a cleared job ID, or battery stock and petrol, send no job',
+    test('a cleared job ID, or battery stock, send no job',
         () async {
       final cleared = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
       await cleared.submit(amount: '350', note: 'Alternator', job: '');
@@ -307,8 +318,8 @@ void main() {
 
     test('a job ID that is not theirs is shown at the Job ID box', () async {
       api.answer = (_) => json(404, {'code': 'JOB_NOT_FOUND', 'error': 'x'});
-      final cubit = MoneyFormCubit()..choose(MoneyPurpose.tool);
-      await cubit.submit(amount: '20', note: 'Spanner', job: 'SAN-9999');
+      final cubit = MoneyFormCubit()..choose(MoneyPurpose.jobPart);
+      await cubit.submit(amount: '20', note: 'Fuse', job: 'SAN-9999');
       expect(cubit.state.problems['job'], contains('not one of your jobs'));
       expect(cubit.state.error, isNull);
     });
@@ -325,8 +336,8 @@ void main() {
 
     test('a field code from the server is shown at the field', () async {
       api.answer = (_) => json(400, {'code': 'NOTE_REQUIRED', 'error': 'x'});
-      final cubit = MoneyFormCubit()..choose(MoneyPurpose.tool);
-      await cubit.submit(amount: '20', note: 'Spanner');
+      final cubit = MoneyFormCubit()..choose(MoneyPurpose.batteryStock);
+      await cubit.submit(amount: '20', note: 'Battery');
       expect(cubit.state.problems['note'], contains('short note'));
       expect(cubit.state.error, isNull);
       expect(cubit.state.sending, isFalse);

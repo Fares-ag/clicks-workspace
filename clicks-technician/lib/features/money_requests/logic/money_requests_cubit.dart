@@ -401,9 +401,9 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
     }
     emit(state.copyWith(sending: true, problems: const {}, clearError: true));
     final purpose = state.purpose!;
-    // Battery stock and petrol are never for a job. Otherwise the typed job
-    // ID goes as written; the job's server id goes with it only while the
-    // box still holds the job the form was opened from.
+    // Battery stock is never for a job. For parts the typed job ID goes as
+    // written; the job's server id goes with it only while the box still
+    // holds the job the form was opened from.
     final typed = purpose.takesJob ? MoneyRequestForm.jobText(job) : '';
     final sameJob = jobId != null &&
         typed.isNotEmpty &&

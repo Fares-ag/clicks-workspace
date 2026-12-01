@@ -7,20 +7,19 @@
 library;
 
 /// What the money is for. The wire value is the server's word.
+///
+/// Purchases are parts and battery stock only (owner, 1 Dec 2026).
 enum MoneyPurpose {
   jobPart('job_part'),
-  batteryStock('battery_stock'),
-  petrol('petrol'),
-  tool('tool'),
-  other('other');
+  batteryStock('battery_stock');
 
   const MoneyPurpose(this.wire);
 
   final String wire;
 
-  /// A part, a tool or a general purchase may name the job it is for
-  /// (optional); battery stock and petrol are for the van, never a job.
-  bool get takesJob => this != batteryStock && this != petrol;
+  /// Parts may name the job they are for (optional); battery stock is for
+  /// the van, never a job.
+  bool get takesJob => this == jobPart;
 
   static MoneyPurpose? fromWire(Object? raw) {
     final value = raw?.toString().trim() ?? '';
@@ -158,8 +157,9 @@ class MoneyRequest {
       id: id,
       number: number,
       label: label.isNotEmpty ? label : (number > 0 ? 'MR-$number' : ''),
-      // An unknown purpose from a newer server reads as "Other".
-      purpose: MoneyPurpose.fromWire(json['purpose']) ?? MoneyPurpose.other,
+      // Any other purpose (an older request: petrol, a tool, a general
+      // purchase) still shows, as Parts.
+      purpose: MoneyPurpose.fromWire(json['purpose']) ?? MoneyPurpose.jobPart,
       status: MoneyStatus.fromWire(json['status']),
       currency: currency,
       amountRequested: _number(json['amount_requested']) ?? 0,

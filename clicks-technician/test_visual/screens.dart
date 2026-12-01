@@ -510,16 +510,16 @@ final List<ShotScreen> screens = [
     FocusManager.instance.primaryFocus?.unfocus();
     await s.settle(s.tester);
   }),
-  // From Earnings: a general purchase with a job ID typed by hand.
+  // From Earnings: parts, with a job ID typed by hand.
   ShotScreen('money-form-typed', (s) async {
     await s.openShell(s.home());
     await s.tapText('Earnings');
     await s.tapText('Request money');
-    await s.tapText('General purchase');
+    await s.tapText('Parts');
     await s.tester.enterText(find.byKey(const ValueKey('money-job')), '#c60013');
     await s.tester.enterText(find.byType(TextField).at(1), '85');
     await s.tester.enterText(find.byType(TextField).at(3),
-        'Degreaser and cloths: the engine bay was covered in oil.');
+        'Two fuses and a relay for the headlights.');
     FocusManager.instance.primaryFocus?.unfocus();
     await s.settle(s.tester);
   }),
@@ -540,8 +540,17 @@ final List<ShotScreen> screens = [
   ShotScreen('money-waiting', (s) async {
     await s.push(const MoneyRequestDetailScreen(requestId: 'mr12'));
   }),
-  ShotScreen('money-general', (s) async {
-    await s.push(const MoneyRequestDetailScreen(requestId: 'mr13'));
+  // Battery stock, from Earnings.
+  ShotScreen('money-form-battery', (s) async {
+    await s.openShell(s.home());
+    await s.tapText('Earnings');
+    await s.tapText('Request money');
+    await s.tapText('Battery stock');
+    await s.tester.enterText(find.byType(TextField).at(0), '1200');
+    await s.tester.enterText(find.byType(TextField).at(2),
+        'Six 70Ah batteries. Two left in the van.');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await s.settle(s.tester);
   }),
   ShotScreen('money-refused', (s) async {
     await s.push(const MoneyRequestDetailScreen(requestId: 'mr9'));

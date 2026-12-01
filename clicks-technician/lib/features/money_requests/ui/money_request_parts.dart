@@ -11,25 +11,18 @@ import '../data/money_request.dart';
 /// Words and small pieces the money request screens share.
 
 String purposeLabel(MoneyPurpose purpose) => switch (purpose) {
-      MoneyPurpose.jobPart => t('Part'),
+      MoneyPurpose.jobPart => t('Parts'),
       MoneyPurpose.batteryStock => t('Battery stock'),
-      MoneyPurpose.petrol => t('Petrol'),
-      MoneyPurpose.tool => t('Tool'),
-      MoneyPurpose.other => t('General purchase'),
     };
 
-/// What it is for, with its job when it has one: "Part for job SAN-4821",
-/// "Part", "Tool · job SAN-4821", "General purchase".
+/// What it is for, with its job when it has one: "Parts for job SAN-4821",
+/// "Parts", "Battery stock".
 String purposeWithJob(MoneyRequest r) {
   final ref = r.jobReference;
-  if (r.purpose == MoneyPurpose.jobPart) {
-    return ref.isEmpty
-        ? t('Part')
-        : t('Part for job {id}', {'id': ltrCode(ref)});
+  if (r.purpose == MoneyPurpose.jobPart && ref.isNotEmpty) {
+    return t('Parts for job {id}', {'id': ltrCode(ref)});
   }
-  final label = purposeLabel(r.purpose);
-  if (ref.isEmpty || !r.purpose.takesJob) return label;
-  return '$label$moneySep${t('job {id}', {'id': ltrCode(ref)})}';
+  return purposeLabel(r.purpose);
 }
 
 String statusLabel(MoneyStatus status) => switch (status) {
