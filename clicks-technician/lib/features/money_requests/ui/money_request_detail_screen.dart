@@ -24,8 +24,13 @@ class MoneyRequestDetailScreen extends StatelessWidget {
   final String requestId;
   final MoneyRequest? initial;
 
+  /// The route's name for request [requestId], so the app can tell that
+  /// this request is already the screen on top.
+  static String routeName(String requestId) => 'money-request/$requestId';
+
   static Route<void> route(String requestId, {MoneyRequest? initial}) =>
       MaterialPageRoute<void>(
+        settings: RouteSettings(name: routeName(requestId)),
         builder: (_) =>
             MoneyRequestDetailScreen(requestId: requestId, initial: initial),
       );

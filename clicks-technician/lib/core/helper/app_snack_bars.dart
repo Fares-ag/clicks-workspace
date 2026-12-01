@@ -108,6 +108,11 @@ class AppSnackBars {
         onPressed: onAction,
       )
           : null,
+      // Flutter keeps a bar with a button on screen until it is tapped
+      // unless told otherwise. These are short notices: they close after
+      // their time like the others, or the next notice would wait forever
+      // behind one nobody tapped.
+      persist: false,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),

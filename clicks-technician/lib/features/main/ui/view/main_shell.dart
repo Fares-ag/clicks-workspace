@@ -48,6 +48,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _openMoneyRequest(NavigatorState nav, String id) {
+    // Already the screen on top (Open tapped on a notice while looking at
+    // that request): it reads the news by itself, so no second copy.
+    Route<dynamic>? top;
+    nav.popUntil((route) {
+      top = route;
+      return true;
+    });
+    if (top?.settings.name == MoneyRequestDetailScreen.routeName(id)) return;
     // ignore: discarded_futures
     nav.push(MoneyRequestDetailScreen.route(id));
   }
