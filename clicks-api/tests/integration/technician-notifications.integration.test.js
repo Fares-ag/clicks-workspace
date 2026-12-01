@@ -73,7 +73,10 @@ describe("technician notifications list", () => {
       read: false,
       job_id: String(job._id),
     });
-    expect(body.notifications[0].body).toContain("Flat tire");
+    // What the job is shows once the technician accepts it (owner, 2 Dec
+    // 2026): the row is listed before that, so it does not say.
+    expect(body.notifications[0].body).not.toContain("Flat tire");
+    expect(JSON.stringify(body.notifications[0])).not.toMatch(/flat tire/i);
     expect(body.count).toBe(1);
   });
 

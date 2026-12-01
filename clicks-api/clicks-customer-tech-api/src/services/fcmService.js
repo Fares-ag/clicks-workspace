@@ -321,16 +321,18 @@ function formatJobAssignedLocation(raw) {
   return location;
 }
 
-function buildJobAssignedNotificationCopy(jobPayload = {}) {
-  // The alert names the work only. Where the customer is shows in the app
-  // once the technician starts en route (owner, 27 Nov 2026), so it is not
-  // written on the lock screen either.
-  const issue = String(jobPayload.issue || "New job").trim() || "New job";
-  const body = issue;
+// Said on the new-job alert instead of what the job is.
+const JOB_ASSIGNED_BODY = "Accept the job to see what it is.";
+
+function buildJobAssignedNotificationCopy() {
+  // The alert says only that a job came. Where the customer is shows in the
+  // app once the technician starts en route (owner, 27 Nov 2026), and what
+  // the job is once they accept it (owner, 2 Dec 2026), so neither is
+  // written on the lock screen.
   return {
     title: "New job assigned",
     title_ar: "مهمة جديدة",
-    body: body.slice(0, 240),
+    body: JOB_ASSIGNED_BODY,
   };
 }
 
@@ -353,9 +355,17 @@ async function sendJobAssignedPush(technician, jobPayload) {
     return false;
   }
 
-  const copy = buildJobAssignedNotificationCopy(jobPayload);
+  const copy = buildJobAssignedNotificationCopy();
   const data = buildPushData({
     ...(jobPayload || {}),
+    // Technician apps up to 1.2.9 write the alarm's text from `issue`: they
+    // get the same sentence instead of the job's issue. Newer apps write
+    // their own words and do not read it.
+    issue: copy.body,
+    // Nor the type under another name, should a caller pass one.
+    jobType: undefined,
+    job_type: undefined,
+    service: undefined,
     // Which assignment the alert is for (the app keys "already handled" by job
     // id + assigned_at). An ISO string: a Date would go out JSON-quoted.
     assigned_at: isoDateOrNull(jobPayload && jobPayload.assigned_at),

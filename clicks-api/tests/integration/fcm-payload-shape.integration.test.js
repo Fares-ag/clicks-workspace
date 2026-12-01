@@ -280,4 +280,23 @@ describe("technician pushes (firebase mocked)", () => {
       expect(send.mock.calls[0][0].android.notification.channelId).toBe("clicks_job_urgent_v5");
     });
   });
+
+  test("the new-job alert does not say what the job is (owner, 2 Dec 2026)", async () => {
+    await withTechnicianFirebase(async (real, send) => {
+      await real.sendJobAssignedPush(
+        { fcm_token: TOKEN },
+        { type: "job_assigned", job_id: JOB_A, issue: "Flat tire", jobType: "Flat Tire" }
+      );
+      const sent = send.mock.calls[0][0];
+      expect(sent.notification).toEqual({
+        title: "New job assigned",
+        body: "Accept the job to see what it is.",
+      });
+      expect(sent.apns.payload.aps.alert.body).toBe("Accept the job to see what it is.");
+      // Apps up to 1.2.9 write their alarm from `issue`: it carries the
+      // same sentence, never the job's issue.
+      expect(sent.data.issue).toBe("Accept the job to see what it is.");
+      expect(JSON.stringify(sent)).not.toMatch(/flat tire/i);
+    });
+  });
 });

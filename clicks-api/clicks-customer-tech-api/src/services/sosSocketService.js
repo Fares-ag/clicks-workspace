@@ -2375,7 +2375,9 @@ function initializeSOSSocket(io) {
         technicianId,
         type: "job.assigned",
         title: "New job",
-        body: [job.issue || job.jobType, customerName].filter(Boolean).join(" · "),
+        // Not what the job is: the technician sees that once they accept it
+        // (owner, 2 Dec 2026), and this row is listed before that.
+        body: customerName || "",
         data: { job_id: jobData.job_id },
         dedupeKey: `tech:${technicianId}:assigned:${jobData.job_id}:${new Date(
           job.assigned_at || job.updatedAt || 0
