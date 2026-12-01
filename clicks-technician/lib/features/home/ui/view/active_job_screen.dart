@@ -409,6 +409,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                       style: _sheetText(12, FontWeight.w700, SanadColors.muted),
                     ),
                     SizedBox(height: 10.h),
+                    _IssueBlock(cubit: cubit),
+                    SizedBox(height: SanadSizes.gap.h),
                     _ClientBlock(cubit: cubit),
                     SizedBox(height: SanadSizes.gap.h),
                     _VehicleBlock(cubit: cubit),
@@ -652,6 +654,34 @@ class _ClientBlock extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// What the job is, first in Job details: the technician sees it once they
+/// have accepted the job (owner, 2 Dec 2026).
+class _IssueBlock extends StatelessWidget {
+  const _IssueBlock({required this.cubit});
+  final HomeCubit cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final job = cubit.activeJob ?? <String, dynamic>{};
+    final visible = cubit.typeVisibleFor(job);
+    final work = JobDisplay.workLine(job);
+    return _InfoCard(
+      title: t('Issue'),
+      child: Text(
+        !visible
+            ? JobReveal.typeHiddenText
+            : work.isEmpty
+                ? t('Roadside assistance')
+                : work,
+        key: const ValueKey('job-issue'),
+        style: visible
+            ? _sheetText(14, FontWeight.w700, SanadColors.ink)
+            : _sheetText(12, FontWeight.w400, SanadColors.muted),
       ),
     );
   }

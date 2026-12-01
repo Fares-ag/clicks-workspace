@@ -392,14 +392,38 @@ void main() {
         (tester) async {
       final cubit = _cubit(_job('accepted'));
       await _openJob(tester, cubit);
-      // No car on this job: the Vehicle card names the work instead.
+      // First card under Job details.
       await tester.dragUntilVisible(
-        find.text('Vehicle'),
+        find.byKey(const ValueKey('job-issue')),
         find.byType(ListView),
         const Offset(0, -150),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(_anyType, findsWidgets);
+      final issue = tester.widget<Text>(find.byKey(const ValueKey('job-issue')));
+      expect(issue.data, 'Flat Tire · Flat tyre');
+    });
+
+    testWidgets('before Accept, the job screen card keeps it hidden',
+        (tester) async {
+      final cubit = _cubit(_job('assigned'));
+      await _openJob(tester, cubit);
+      await tester.dragUntilVisible(
+        find.byKey(const ValueKey('job-issue')),
+        find.byType(ListView),
+        const Offset(0, -150),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      final issue = tester.widget<Text>(find.byKey(const ValueKey('job-issue')));
+      expect(issue.data, JobReveal.typeHiddenText);
+      expect(_anyType, findsNothing);
+    });
+
+    test('the work line does not repeat the type the issue already names', () {
+      expect(
+          JobDisplay.workLine({'issue': 'Jump Start needed', 'jobType': 'Jump Start'}),
+          'Jump Start needed');
+      expect(JobDisplay.workLine({'jobType': 'Jump Start'}), 'Jump Start');
+      expect(JobDisplay.workLine(const {}), '');
     });
   });
 

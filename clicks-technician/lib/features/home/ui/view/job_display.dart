@@ -62,6 +62,21 @@ class JobDisplay {
     return shown(location);
   }
 
+  /// What the job is: the issue as written, with the job type in front
+  /// when the issue does not already say it. Empty when neither is known.
+  /// Callers show it only once the type may show ([JobReveal.typeVisible]).
+  static String workLine(Map<String, dynamic> job) {
+    final issue = (job['issue'] ?? '').toString().trim();
+    final type = (job['jobType'] ?? job['job_type'] ?? '').toString().trim();
+    if (issue.isEmpty) return type.isEmpty ? '' : jobTypeLabel(type);
+    if (type.isEmpty ||
+        issue.toLowerCase().contains(type.toLowerCase()) ||
+        issue.toLowerCase().contains(jobTypeLabel(type).toLowerCase())) {
+      return shown(issue);
+    }
+    return '${jobTypeLabel(type)} · ${shown(issue)}';
+  }
+
   /// The car, or what the job is when the car is not known. The second
   /// only once the job type may show ([typeVisible], else by [JobReveal]):
   /// before the technician accepts, a missing car stays "unavailable".
