@@ -7,7 +7,9 @@
 const MoneyRequest = require("../../../clicks-shared/models/MoneyRequest");
 const Job = require("../../../clicks-shared/models/Job");
 const Technician = require("../../../clicks-shared/models/Technician");
+const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const {
+  JOB_PURPOSES,
   MAX_WAITING_PER_TECHNICIAN,
   MAX_AMOUNT,
   ensureMoneyRequestIndexes,
@@ -49,6 +51,33 @@ function startOfWeek() {
   const today = new Date(`${marketToday()}T00:00:00Z`);
   const day = (today.getUTCDay() + 6) % 7;
   return new Date(today.getTime() - day * 24 * 60 * 60 * 1000 - 3 * 60 * 60 * 1000);
+}
+
+/**
+ * One of this technician's jobs (not cancelled), by its id or by the job ID
+ * as the app shows it: the job reference ("SAN-4821", any case) or, for a job
+ * without one, "#" and the last six characters of its id ("#c60013").
+ */
+async function findOwnJob(technicianId, { jobId, typed }) {
+  const own = { assignedTechnician: technicianId, job_status: { $ne: "cancelled" } };
+  if (jobId) {
+    if (!isObjectId(jobId)) return null;
+    return Job.findOne({ ...own, _id: jobId }).select("_id job_reference").lean();
+  }
+  const wanted = typed.replace(/^job\s*(id)?\s*:?\s*/i, "").trim();
+  if (!wanted) return null;
+  const byReference = await Job.findOne({
+    ...own,
+    job_reference: { $regex: `^${escapeRegex(wanted)}$`, $options: "i" },
+  })
+    .select("_id job_reference")
+    .lean();
+  if (byReference) return byReference;
+  const suffix = wanted.replace(/^#/, "").toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(suffix)) return null;
+  const candidates = await Job.find(own).select("_id job_reference").sort({ createdAt: -1 }).limit(2000).lean();
+  const matches = candidates.filter((candidate) => String(candidate._id).endsWith(suffix));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 async function findOwn(req) {
@@ -115,19 +144,24 @@ async function createMoneyRequest(req, res) {
     }
     const shop = text(body.shop, 120);
 
+    // The job is optional (owner, 1 Dec): a part, a tool or a general
+    // purchase may name one, by the job ID the technician types or by the job
+    // the form was opened from. Battery stock and petrol never do.
     let job = null;
-    if (purpose === "job_part") {
-      const jobId = String(body.job_id || "");
-      if (!jobId) return fail(res, 400, "JOB_REQUIRED", "A part must be for one of your jobs.");
-      if (!isObjectId(jobId)) return fail(res, 404, "JOB_NOT_FOUND", "That job was not found.");
-      job = await Job.findOne({
-        _id: jobId,
-        assignedTechnician: technicianId,
-        job_status: { $ne: "cancelled" },
-      })
-        .select("_id job_reference")
-        .lean();
-      if (!job) return fail(res, 404, "JOB_NOT_FOUND", "That job is not one of your jobs.");
+    if (JOB_PURPOSES.includes(purpose)) {
+      const jobId = String(body.job_id || "").trim();
+      const typed = text(body.job, 64);
+      if (jobId || typed) {
+        job = await findOwnJob(technicianId, { jobId, typed });
+        if (!job) {
+          return fail(
+            res,
+            404,
+            "JOB_NOT_FOUND",
+            "That job ID is not one of your jobs. Check it or leave it empty."
+          );
+        }
+      }
     }
 
     const waiting = await MoneyRequest.countDocuments({ technician_id: technicianId, status: "waiting" });

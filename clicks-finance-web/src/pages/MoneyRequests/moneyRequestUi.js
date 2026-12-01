@@ -2,21 +2,33 @@ import { formatMoney } from "../Jobs/jobFilters";
 import { cur, tz } from "../../utils/market";
 
 export const PURPOSE_LABELS = {
-  job_part: "Part for job",
+  job_part: "Part",
   battery_stock: "Battery stock",
   petrol: "Petrol",
   tool: "Tool",
-  other: "Other",
+  other: "General purchase",
 };
 
+/** Purposes whose money, with a job given, also becomes a cost on that job. */
+export const JOB_COST_PURPOSES = ["job_part", "tool", "other"];
+
 export function purposeLabel(request) {
-  return PURPOSE_LABELS[request?.purpose] || "Other";
+  return PURPOSE_LABELS[request?.purpose] || PURPOSE_LABELS.other;
 }
 
-/** "Part for job SAN-4821", "Battery stock". */
+/**
+ * How the job is joined to the purpose: "Part for job SAN-4821",
+ * "General purchase · job SAN-4821". Empty when the request has no job.
+ */
+export function jobJoiner(request) {
+  if (!request?.job) return "";
+  return request.purpose === "job_part" ? " for job " : " · job ";
+}
+
+/** "Part for job SAN-4821", "General purchase · job SAN-4821", "Battery stock". */
 export function purposeWithJob(request) {
-  if (request?.purpose === "job_part" && request?.job?.reference) {
-    return `${purposeLabel(request)} ${request.job.reference}`;
+  if (request?.job?.reference) {
+    return `${purposeLabel(request)}${jobJoiner(request)}${request.job.reference}`;
   }
   return purposeLabel(request);
 }

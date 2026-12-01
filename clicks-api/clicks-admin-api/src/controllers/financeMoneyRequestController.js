@@ -22,7 +22,7 @@ const {
   ensureMoneyRequestIndexes,
   serializeForTechnician,
   addSentRequestToSettlement,
-  addJobPartCost,
+  addJobCost,
 } = require("../../../clicks-shared/services/moneyRequests");
 const { roundMoney } = require("../../../clicks-shared/utils/technicianSettlement");
 const { currentCountryCode, currentCurrency } = require("../../../clicks-shared/utils/countryContext");
@@ -298,10 +298,8 @@ async function markMoneyRequestSent(req, res) {
     if (amount === null) {
       return res.status(400).json({ code: "INVALID_AMOUNT", message: "Enter the amount sent" });
     }
+    // Optional (owner, 1 Dec): finance does not have to type the transfer's reference.
     const reference = str(req.body?.reference, { maxLength: 60 }).trim();
-    if (!reference) {
-      return res.status(400).json({ code: "REFERENCE_REQUIRED", message: "Enter the Fawran reference" });
-    }
     const rawDate = str(req.body?.date).trim();
     const today = marketToday();
     const date = rawDate || today;
@@ -341,7 +339,7 @@ async function markMoneyRequestSent(req, res) {
     }
     let jobCost = { added: null, note: "" };
     try {
-      jobCost = await addJobPartCost(sent);
+      jobCost = await addJobCost(sent);
     } catch (err) {
       captureHandledError(err, req);
       jobCost = { added: false, note: "The cost could not be added to the job. Add it on the job page." };

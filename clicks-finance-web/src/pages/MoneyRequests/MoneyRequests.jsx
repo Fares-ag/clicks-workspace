@@ -11,6 +11,7 @@ import {
   STALE_MESSAGE,
   askedAt,
   formatDay,
+  jobJoiner,
   money,
   purposeLabel,
   requestLabel,
@@ -61,11 +62,11 @@ function ForCell({ request }) {
     <td data-label="For" className="mr-for">
       <div className="mr-strong">
         {purposeLabel(request)}
-        {request.purpose === "job_part" && request.job?.id ? (
+        {request.job?.id ? (
           <>
-            {" "}
-            <Link to={`/jobs/${request.job.id}`} className="money-link">
-              {request.job.reference || "job"}
+            {jobJoiner(request)}
+            <Link to={`/jobs/${request.job.id}`} className="money-link mr-nowrap">
+              {request.job.reference || "open"}
             </Link>
           </>
         ) : null}
@@ -136,10 +137,8 @@ function OutcomeCell({ request, onAction }) {
   if (request.status === "sent") {
     return (
       <td className="mr-outcome" data-label="Sent">
-        <div>
-          <span className="mr-strong">{request.fawran_reference || "—"}</span>
-          {request.sent_date ? <span className="mr-sub"> · {formatDay(request.sent_date)}</span> : null}
-        </div>
+        <div className="mr-strong">{request.sent_date ? formatDay(request.sent_date) : "Sent"}</div>
+        {request.fawran_reference ? <div className="mr-sub">Fawran {request.fawran_reference}</div> : null}
         {request.sent_by_name ? <div className="mr-sub">Sent by {request.sent_by_name}</div> : null}
         <div className="mr-sub">
           {request.settlement?.id ? (
@@ -150,7 +149,7 @@ function OutcomeCell({ request, onAction }) {
             "Goes into the next settlement"
           )}
         </div>
-        {request.purpose === "job_part" ? (
+        {request.job ? (
           <div className={`mr-sub${request.job_cost_added ? " mr-ok" : " mr-warn"}`}>
             {request.job_cost_added ? "Added to job costs" : request.job_cost_note || "Not added to job costs"}
           </div>
@@ -181,12 +180,12 @@ function RequestRow({ request, onAction, onPhoto, now }) {
   return (
     <tr>
       <td data-label="Asked">
-        <div className="mr-strong">{askedAt(request.created_at)}</div>
+        <div className="mr-strong mr-nowrap">{askedAt(request.created_at)}</div>
         <div className="mr-sub">{timeAgo(request.created_at, now)}</div>
       </td>
       <td data-label="Technician">
         <div className="mr-strong">{request.technician?.name || "—"}</div>
-        {request.technician?.phone ? <div className="mr-sub">{request.technician.phone}</div> : null}
+        {request.technician?.phone ? <div className="mr-sub mr-nowrap">{request.technician.phone}</div> : null}
       </td>
       <ForCell request={request} />
       <td className="mr-note" data-label="Note">

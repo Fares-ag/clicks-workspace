@@ -52,7 +52,8 @@ export const moneyRequestsApi = withTags.injectEndpoints({
       query: ({ id, amount, reference, date }) => ({
         url: `/finance/money-requests/${id}/sent`,
         method: "POST",
-        body: { amount, reference, date },
+        // The Fawran reference is optional (owner, 1 Dec): sent only when typed.
+        body: { amount, date, ...(reference ? { reference } : {}) },
       }),
       invalidatesTags: [listTag, countsTag, "Settlements", "Jobs", "Job", "Dashboard"],
     }),

@@ -3,7 +3,8 @@
 Technicians ask finance for purchase money from the technician app instead of WhatsApp.
 Owner decisions (1 Dec 2026): the money always goes by Fawran transfer from the company; only
 finance approves; no receipt is required; finance is alerted by a badge and a sound on the
-finance portal page. Design canvas: https://claude.ai/artifact/8zbtuG6ibm36C1sC9CMo46 (private).
+finance portal page. After seeing the first build (1 Dec): no Fawran reference is needed; the
+technician may type a job ID but does not have to; some requests are general purchases. Design canvas: https://claude.ai/artifact/8zbtuG6ibm36C1sC9CMo46 (private).
 
 ## Lifecycle
 
@@ -16,7 +17,7 @@ waiting ──approve──▶ approved ──mark sent──▶ sent
 
 - `waiting`: the technician asked. The technician may cancel it.
 - `approved`: finance approved an amount (may differ from the amount asked) with an optional note.
-- `sent`: finance sent the Fawran transfer and typed its reference. Final.
+- `sent`: finance sent the Fawran transfer (reference optional). Final.
 - `refused`: finance refused, with a reason. Final.
 - `cancelled`: the technician took it back while it was waiting. Final.
 
@@ -34,9 +35,9 @@ button cannot both succeed (the second gets `409`).
    frees its requests for the next one. Adding entries bumps the settlement's `revision`, so a
    finance user with that settlement open gets the usual "changed meanwhile" message on save
    instead of silently removing the new lines.
-2. **Job cost.** A job part is added to that job's `finance_extra_costs`
-   (label `Part (money request MR-12)`, `receipt_ref` = Fawran reference), so the job's gross
-   profit is right. A job already audited by finance is not changed; the request records
+2. **Job cost.** A part, tool or general purchase that names a job is added to that job's
+   `finance_extra_costs` (label `Part (money request MR-12)`, `General purchase (…)`, …;
+   `receipt_ref` = the Fawran reference if one was typed), so the job's gross profit is right. A job already audited by finance is not changed; the request records
    `job_cost_added: false` with the reason, and finance adds it by re-auditing if wanted.
 3. **Technician told**: inbox notification, socket event and push (below).
 
@@ -47,7 +48,8 @@ before closing.
 
 Market-scoped (`countryCode`, countryScope plugin with `stamp`). Fields: `number` (global
 sequence, shown as `MR-<number>`), `technician_id`, `purpose`
-(`job_part | battery_stock | petrol | tool | other`), `job_id`, `job_reference`,
+(`job_part` "Part" | `battery_stock` | `petrol` | `tool` | `other` "General purchase"),
+`job_id`, `job_reference` (optional; only for part, tool and general purchase),
 `amount_requested`, `amount_approved`, `amount_sent`, `shop`, `note`, `photo` (data URL or
 storage URL, `select: false`), `has_photo`, `status`, `finance_note`, `refused_reason`,
 `fawran_reference`, `sent_date` (YYYY-MM-DD, Qatar day), `approved_by/at`, `refused_by/at`,
@@ -60,7 +62,7 @@ Request JSON (technician view), used by every endpoint below:
 ```json
 {
   "id": "…", "number": 12, "label": "MR-12",
-  "purpose": "job_part", "purpose_label": "Part for a job",
+  "purpose": "job_part", "purpose_label": "Part",
   "status": "waiting",
   "currency": "QAR",
   "amount_requested": 350, "amount_approved": null, "amount_sent": null,
@@ -75,11 +77,15 @@ Request JSON (technician view), used by every endpoint below:
   → `{ requests: [...], page, limit, total, summary: { waiting, approved, sent_this_week } }`
   (`refused` also lists `cancelled`; newest first).
 - `POST /money-requests`: `multipart/form-data` (or JSON without a photo). Fields `purpose`,
-  `amount` (number > 0, at most 100000), `job_id` (required for `job_part`, must be this
-  technician's job and not cancelled), `shop` (optional, ≤ 120), `note` (required, 3–500),
-  `photo` (optional image file). → `201 { request }`.
-  Errors: `400 { code }` with `INVALID_PURPOSE`, `INVALID_AMOUNT`, `JOB_REQUIRED`,
-  `NOTE_REQUIRED`; `404 JOB_NOT_FOUND`; `409 TOO_MANY_WAITING` (5 waiting already);
+  `amount` (number > 0, at most 100000), `shop` (optional, ≤ 120), `note` (required, 3–500),
+  `photo` (optional image file), and an optional job for `job_part`, `tool` and `other`
+  (ignored for battery stock and petrol): `job_id` (the job's id, sent when the form was opened
+  from the job screen) or `job` (the job ID typed as the app shows it: the job reference such
+  as `SAN-4821` in any case, or `#` and the last six characters of the id; a leading
+  "Job Id:" is ignored). It must be this technician's job and not cancelled.
+  → `201 { request }`.
+  Errors: `400 { code }` with `INVALID_PURPOSE`, `INVALID_AMOUNT`, `NOTE_REQUIRED`;
+  `404 JOB_NOT_FOUND`; `409 TOO_MANY_WAITING` (5 waiting already);
   `413 PHOTO_TOO_LARGE` (stored photo over 600 KB: the app must shrink it first, target
   1280 px longest side, JPEG quality 70).
 - `GET /money-requests/:id` → `{ request }` (404 `NOT_FOUND` for another technician's).
@@ -98,6 +104,7 @@ Telling the app (admin API → tech API internal call through the outbox):
 Copy (English; the app shows its own Arabic for the same status):
 - approved: "Money request approved" / "Finance approved QAR 300 for your request MR-12."
 - sent: "Money sent" / "Finance sent QAR 300 to you by Fawran (MR-12)."
+  (No reference in any copy.)
 - refused: "Money request refused" / "MR-12 was refused: <reason>"
 
 ## Finance API (clicks-admin-api, `/api/finance`, finance token, the finance user's market)
@@ -117,7 +124,7 @@ purpose has no job), `job_cost_note`.
 - `POST /money-requests/:id/approve` `{ amount, note }` → `{ request }`; `409 NOT_WAITING`.
 - `POST /money-requests/:id/refuse` `{ reason }` (required, 3–300) → `{ request }`;
   `409 NOT_OPEN` unless waiting or approved.
-- `POST /money-requests/:id/sent` `{ amount, reference, date }` (reference required ≤ 60; date
+- `POST /money-requests/:id/sent` `{ amount, date, reference? }` (reference optional ≤ 60; date
   YYYY-MM-DD, default today in Qatar) → `{ request, settlement: { id, number } | null }`;
   `409 NOT_APPROVED`.
 

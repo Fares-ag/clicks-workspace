@@ -8,6 +8,7 @@ import {
 } from "../../store/moneyRequestsApi";
 import { qatarToday } from "../Jobs/jobFilters";
 import {
+  JOB_COST_PURPOSES,
   actionError,
   money,
   purposeWithJob,
@@ -240,11 +241,10 @@ export function SentDialog({ request, onClose }) {
   const approved = Number(request.amount_approved ?? request.amount_requested) || 0;
   const [amount, setAmount] = useState(String(approved || ""));
   const [date, setDate] = useState(qatarToday());
-  const [reference, setReference] = useState("");
   const [error, setError] = useState("");
   const value = amountFrom(amount);
   const shown = value ?? approved;
-  const ref = reference.trim();
+  const addsJobCost = Boolean(request.job?.reference) && JOB_COST_PURPOSES.includes(request.purpose);
 
   const submit = async () => {
     setError("");
@@ -252,12 +252,8 @@ export function SentDialog({ request, onClose }) {
       setError("Enter the amount sent.");
       return;
     }
-    if (!ref) {
-      setError("Type the Fawran reference from the transfer.");
-      return;
-    }
     try {
-      const result = await markSent({ id: request.id, amount: value, reference: ref, date }).unwrap();
+      const result = await markSent({ id: request.id, amount: value, date }).unwrap();
       const settlement = result?.settlement;
       onClose({
         message: settlement
@@ -275,7 +271,7 @@ export function SentDialog({ request, onClose }) {
     <Modal titleId="mr-sent-title" busy={isLoading} onCancel={() => onClose(null)} onSubmit={submit}>
       <Heading
         id="mr-sent-title"
-        title="Mark as sent by Fawran"
+        title="Mark as sent"
         request={request}
         extra={`approved ${money(approved, request.currency)}`}
       />
@@ -290,6 +286,7 @@ export function SentDialog({ request, onClose }) {
             inputMode="decimal"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
+            autoFocus
             required
           />
         </div>
@@ -301,18 +298,6 @@ export function SentDialog({ request, onClose }) {
             value={date}
             max={qatarToday()}
             onChange={(event) => setDate(event.target.value)}
-            required
-          />
-        </div>
-        <div className="settlement-form-group settlement-form-group--full">
-          <label htmlFor="mr-sent-ref">Fawran reference</label>
-          <input
-            id="mr-sent-ref"
-            type="text"
-            maxLength={60}
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-            autoFocus
             required
           />
         </div>
@@ -329,11 +314,11 @@ export function SentDialog({ request, onClose }) {
         </div>
         <p className="mr-lines-note">
           They cancel out: the cash to collect from {firstName(request)} does not change.
-          {request.purpose === "job_part" && request.job?.reference ? (
+          {addsJobCost ? (
             <>
               {" "}
               <span className="mr-nowrap">{money(shown, request.currency)}</span> is also added to job{" "}
-              {request.job.reference}'s costs.
+              <span className="mr-nowrap">{request.job.reference}'s</span> costs.
             </>
           ) : null}{" "}
           With no open settlement, the lines go into the next one.
@@ -349,7 +334,7 @@ export function SentDialog({ request, onClose }) {
         >
           Cancel
         </button>
-        <PrimaryButton type="submit" disabled={isLoading || value === null || !ref}>
+        <PrimaryButton type="submit" disabled={isLoading || value === null}>
           {isLoading ? "Saving…" : "Mark as sent"}
         </PrimaryButton>
       </div>

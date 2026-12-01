@@ -152,9 +152,10 @@ describe("technician side", () => {
     expect((await ask(tech, { purpose: "petrol", amount: 50, note: "" })).body.code).toBe(
       "NOTE_REQUIRED"
     );
-    expect((await ask(tech, { purpose: "job_part", amount: 50, note: "part" })).body.code).toBe(
-      "JOB_REQUIRED"
-    );
+    // A job ID that is not one of mine.
+    const typo = await ask(tech, { purpose: "job_part", amount: 50, note: "part", job: "SAN-9999" });
+    expect(typo.status).toBe(404);
+    expect(typo.body.code).toBe("JOB_NOT_FOUND");
 
     // Someone else's job.
     const other = await seedTechnician({ phone: "+97455550000", email: "other@test.local" });
@@ -188,6 +189,35 @@ describe("technician side", () => {
     expect(tooBig.status).toBe(413);
     expect(tooBig.body.code).toBe("PHOTO_TOO_LARGE");
     expect(await MoneyRequest.countDocuments()).toBe(0);
+  });
+
+  test("the job is optional, and can be typed as the app shows it", async () => {
+    const { tech, job } = await setup();
+    // A general purchase with no job.
+    const general = await ask(tech, { purpose: "other", amount: 45, note: "Gloves and rags" });
+    expect(general.status).toBe(201);
+    expect(general.body.request).toMatchObject({ purpose: "other", purpose_label: "General purchase", job: null });
+    // A part with no job.
+    const loosePart = await ask(tech, { purpose: "job_part", amount: 30, note: "Fuses for the van" });
+    expect(loosePart.status).toBe(201);
+    expect(loosePart.body.request.job).toBeNull();
+    // A job ID typed in another case, with the app's "Job Id:" in front.
+    const typed = await ask(tech, { purpose: "tool", amount: 80, note: "Puller", job: "Job Id: san-4821" });
+    expect(typed.status).toBe(201);
+    expect(typed.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
+    // Battery stock and petrol never belong to a job: a job ID is ignored.
+    const stock = await ask(tech, { purpose: "battery_stock", amount: 400, note: "2 batteries", job: "SAN-4821" });
+    expect(stock.status).toBe(201);
+    expect(stock.body.request.job).toBeNull();
+  });
+
+  test("a job without a reference is found by # and the end of its id", async () => {
+    const { tech, technician } = await setup();
+    const other = await seedArrivedJob({ technician });
+    const short = `#${String(other._id).slice(-6)}`;
+    const res = await ask(tech, { purpose: "job_part", amount: 60, note: "Clamp", job: short });
+    expect(res.status).toBe(201);
+    expect(res.body.request.job.id).toBe(String(other._id));
   });
 
   test("at most five waiting requests", async () => {
@@ -445,6 +475,23 @@ describe("finance side", () => {
     expect(again.entries.filter((e) => e.money_request_id === asked.id)).toHaveLength(2);
   });
 
+  test("a general purchase for a job goes on the job's costs; without a job it does not", async () => {
+    const { tech, job } = await setup();
+    const finance = await financeAuth();
+    const forJob = (await ask(tech, { purpose: "other", amount: 70, note: "Coolant", job: "SAN-4821" })).body.request;
+    const result = await approveAndSend(finance, forJob.id, { approve: 70, reference: "" });
+    expect(result.request.job_cost_added).toBe(true);
+    const costs = (await Job.findById(job._id).lean()).finance_extra_costs;
+    expect(costs).toHaveLength(1);
+    expect(costs[0]).toMatchObject({ amount: 70, receipt_ref: "" });
+    expect(costs[0].label).toMatch(/^General purchase \(money request MR-\d+\)/);
+
+    const noJob = (await ask(tech, { purpose: "other", amount: 20, note: "Water" })).body.request;
+    const plain = await approveAndSend(finance, noJob.id, { approve: 20, reference: "" });
+    expect(plain.request.job_cost_added).toBeNull();
+    expect((await Job.findById(job._id).lean()).finance_extra_costs).toHaveLength(1);
+  });
+
   test("a part for a job finance already audited leaves the job alone and says why", async () => {
     const { tech, job } = await setup();
     const finance = await financeAuth();
@@ -468,7 +515,6 @@ describe("finance side", () => {
       .send({ amount: 100 });
     const send = (body) =>
       request(adminApp).post(`/api/finance/money-requests/${asked.id}/sent`).set(finance).send(body);
-    expect((await send({ amount: 100, reference: "" })).body.code).toBe("REFERENCE_REQUIRED");
     expect((await send({ amount: -5, reference: "FW" })).body.code).toBe("INVALID_AMOUNT");
     expect((await send({ amount: 100, reference: "FW", date: "2999-01-01" })).body.code).toBe(
       "INVALID_DATE"
@@ -476,6 +522,10 @@ describe("finance side", () => {
     expect((await send({ amount: 100, reference: "FW", date: "yesterday" })).body.code).toBe(
       "INVALID_DATE"
     );
+    // The Fawran reference is not needed (owner, 1 Dec).
+    const sent = await send({ amount: 100 });
+    expect(sent.status).toBe(200);
+    expect(sent.body.request).toMatchObject({ status: "sent", fawran_reference: "" });
   });
 
   test("another country's request is not in this finance portal", async () => {

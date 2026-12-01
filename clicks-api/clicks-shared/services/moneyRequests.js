@@ -14,12 +14,18 @@ const { computeSettlementTotals, roundMoney } = require("../utils/technicianSett
 const { currentCurrency, currentTimezone } = require("../utils/countryContext");
 
 const PURPOSE_LABELS = {
-  job_part: "Part for a job",
+  job_part: "Part",
   battery_stock: "Battery stock",
   petrol: "Petrol",
   tool: "Tool",
-  other: "Other",
+  other: "General purchase",
 };
+
+/**
+ * Purposes that may name a job (optional). Battery stock and petrol are the
+ * van's own running costs and never belong to one job.
+ */
+const JOB_PURPOSES = ["job_part", "tool", "other"];
 
 /**
  * The settlement line that books what the sent money was spent on. It is a
@@ -109,7 +115,7 @@ function settlementEntriesFor(request) {
   const amount = roundMoney(request.amount_sent);
   const label = requestLabel(request.number);
   const what = PURPOSE_LABELS[request.purpose] || "Purchase";
-  const forJob = request.job_reference ? ` ${request.job_reference}` : "";
+  const forJob = request.job_reference ? ` for job ${request.job_reference}` : "";
   const reference = request.fawran_reference ? ` · Fawran ${request.fawran_reference}` : "";
   const shop = request.shop ? ` · ${request.shop}` : "";
   return [
@@ -222,15 +228,16 @@ async function releaseFromSettlement(settlementId) {
 }
 
 /**
- * A job part's cost goes on the job's finance costs, so its gross profit is
- * right. A job finance has already audited is left as it is (its figures are
- * locked); finance adds the cost by re-auditing if they want it there.
- * Returns { added, note }.
+ * A purchase made for a job goes on that job's finance costs, so its gross
+ * profit is right. A job finance has already audited is left as it is (its
+ * figures are locked); finance adds the cost by re-auditing if they want it
+ * there. Returns { added, note }; added is null when no job was named.
  */
-async function addJobPartCost(request) {
-  if (request.purpose !== "job_part" || !request.job_id) return { added: null, note: "" };
+async function addJobCost(request) {
+  if (!JOB_PURPOSES.includes(request.purpose) || !request.job_id) return { added: null, note: "" };
+  const what = PURPOSE_LABELS[request.purpose] || "Purchase";
   const cost = {
-    label: `Part (money request ${requestLabel(request.number)})${
+    label: `${what} (money request ${requestLabel(request.number)})${
       request.shop ? `: ${request.shop}` : ""
     }`.slice(0, 200),
     amount: roundMoney(request.amount_sent),
@@ -247,7 +254,7 @@ async function addJobPartCost(request) {
   if (!exists) return { added: false, note: "The job no longer exists." };
   return {
     added: false,
-    note: "The job was already audited, so its costs were not changed. Re-audit the job to add this part.",
+    note: "The job was already audited, so its costs were not changed. Re-audit the job to add this purchase.",
   };
 }
 
@@ -257,6 +264,7 @@ function isObjectId(value) {
 
 module.exports = {
   PURPOSE_LABELS,
+  JOB_PURPOSES,
   SPENT_ENTRY_TYPE,
   MAX_WAITING_PER_TECHNICIAN,
   MAX_AMOUNT,
@@ -268,6 +276,6 @@ module.exports = {
   addSentRequestToSettlement,
   attachWaitingRequests,
   releaseFromSettlement,
-  addJobPartCost,
+  addJobCost,
   isObjectId,
 };
