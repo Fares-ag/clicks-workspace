@@ -22,6 +22,11 @@ import 'package:url_launcher/url_launcher.dart';
 /// Read-only Activity Details — Figma-style sections + Continue / View Receipt.
 // The place and the price follow the same rule as the live job screen:
 // see `JobReveal`.
+/// What the job is shows once the technician accepted it (owner, 2 Dec
+/// 2026); an assigned job opened from Activity keeps it hidden.
+bool _typeVisible(Map<String, dynamic> job, [HomeCubit? cubit]) =>
+    cubit?.typeVisibleFor(job) ?? JobReveal.typeVisible(job);
+
 class ActivityDetailsScreen extends StatefulWidget {
   const ActivityDetailsScreen({
     super.key,
@@ -253,7 +258,9 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               icon: Icons.directions_car_outlined,
                               title: t('Vehicle Details:'),
                               child: Text(
-                                JobDisplay.vehicleLine(job),
+                                JobDisplay.vehicleLine(job,
+                                    typeVisible:
+                                        _typeVisible(job, widget.cubit)),
                                 style: _text(14, SanadColors.ink),
                               ),
                             ),
@@ -262,12 +269,14 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               icon: Icons.build_outlined,
                               title: t('Job Description:'),
                               child: _ContentText(
-                                JobDisplay.shown(
-                                  (job['task_description'] ??
-                                          job['issue'] ??
-                                          '—')
-                                      .toString(),
-                                ),
+                                _typeVisible(job, widget.cubit)
+                                    ? JobDisplay.shown(
+                                        (job['task_description'] ??
+                                                job['issue'] ??
+                                                '—')
+                                            .toString(),
+                                      )
+                                    : JobReveal.typeHiddenText,
                                 style: _text(14, SanadColors.ink, height: 1.4),
                               ),
                             ),
@@ -387,8 +396,11 @@ class _JobStatusCard extends StatelessWidget {
           Text(
             // A job type the app knows is named in the app's language; any
             // other wording is shown as it was written.
+            // Until the job is accepted only "Service" (owner, 2 Dec 2026).
             jobTypeLabel(
-              (job['issue'] ?? job['jobType'] ?? t('Service')).toString(),
+              _typeVisible(job)
+                  ? (job['issue'] ?? job['jobType'] ?? t('Service')).toString()
+                  : t('Service'),
             ),
             style: _text(14, SanadColors.ink),
           ),

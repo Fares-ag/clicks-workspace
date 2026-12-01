@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/constants/job_status_labels.dart';
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:flutter/material.dart';
@@ -61,7 +62,10 @@ class JobDisplay {
     return shown(location);
   }
 
-  static String vehicleLine(Map<String, dynamic> job) {
+  /// The car, or what the job is when the car is not known. The second
+  /// only once the job type may show ([typeVisible], else by [JobReveal]):
+  /// before the technician accepts, a missing car stays "unavailable".
+  static String vehicleLine(Map<String, dynamic> job, {bool? typeVisible}) {
     final v = job['customer_vehicle_id'];
     if (v is Map) {
       final make = v['vehicle_make'] is Map
@@ -95,6 +99,9 @@ class JobDisplay {
     );
     if (snapLine.isNotEmpty) return snapLine;
 
+    if (!(typeVisible ?? JobReveal.typeVisible(job))) {
+      return t('Vehicle details unavailable');
+    }
     final issue = (job['issue'] ?? '').toString();
     final type = (job['jobType'] ?? '').toString();
     if (issue.isNotEmpty && type.isNotEmpty) {

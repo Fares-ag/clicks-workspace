@@ -3,7 +3,7 @@
   "notif": {
     "job_assigned": {
       "title": "New job assigned",
-      "body": "{issue}",
+      "body": "Accept the job to see what it is.",
       "accept": "Accept Job"
     }
   }

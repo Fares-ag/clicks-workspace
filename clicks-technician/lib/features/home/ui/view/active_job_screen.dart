@@ -587,8 +587,11 @@ class _ClientBlock extends StatelessWidget {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  t('Issue: {issue}',
-                      {'issue': JobDisplay.shown(cubit.jobIssue)}),
+                  t('Issue: {issue}', {
+                    'issue': cubit.typeVisibleFor()
+                        ? JobDisplay.shown(cubit.jobIssue)
+                        : JobReveal.typeHiddenText,
+                  }),
                   style: body,
                 ),
                 SizedBox(height: 12.h),
@@ -665,7 +668,7 @@ class _VehicleBlock extends StatelessWidget {
       title: t('Vehicle'),
       onEdit: () => _showVehicleSheet(context, job),
       child: Text(
-        JobDisplay.vehicleLine(job),
+        JobDisplay.vehicleLine(job, typeVisible: cubit.typeVisibleFor(job)),
         style: _sheetText(14, FontWeight.w700, SanadColors.ink),
       ),
     );
@@ -795,7 +798,8 @@ class _VehicleEditSheetState extends State<_VehicleEditSheet> {
             SizedBox(height: 16.h),
             if (!widget.canEdit) ...[
               Text(
-                JobDisplay.vehicleLine(job),
+                JobDisplay.vehicleLine(job,
+                    typeVisible: widget.cubit.typeVisibleFor(job)),
                 style: _sheetText(14, FontWeight.w400, SanadColors.ink),
               ),
               SizedBox(height: 12.h),

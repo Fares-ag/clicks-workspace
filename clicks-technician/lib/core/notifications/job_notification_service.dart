@@ -872,14 +872,10 @@ class JobNotificationService {
     final isAr = language.toLowerCase().startsWith('ar');
     final strings = _localized(isAr);
 
-    // The alert names the work only. The place shows in the app after
-    // Start En Route, so it is not written on the lock screen either.
-    final issue = data['issue']?.toString() ?? '';
-    final body = (strings['body'] ?? '{issue}')
-        .replaceAll('{issue}', issue.isEmpty ? '—' : issue)
-        .replaceAll(' — {location}', '')
-        .replaceAll('{location}', '')
-        .trim();
+    // The alert says only that a job came. Where it is shows in the app
+    // after Start En Route, and what it is once the technician accepts it
+    // (owner, 2 Dec 2026), so neither is written on the lock screen.
+    final body = (strings['body'] ?? '').trim();
 
     final payload = jsonEncode({
       'type': 'job_assigned',
@@ -1230,13 +1226,13 @@ class JobNotificationService {
     if (isAr) {
       return {
         'title': 'مهمة جديدة',
-        'body': '{issue}',
+        'body': 'اقبل المهمة لتعرف نوعها.',
         'accept': 'قبول المهمة',
       };
     }
     return {
       'title': 'New job assigned',
-      'body': '{issue}',
+      'body': 'Accept the job to see what it is.',
       'accept': 'Accept Job',
     };
   }

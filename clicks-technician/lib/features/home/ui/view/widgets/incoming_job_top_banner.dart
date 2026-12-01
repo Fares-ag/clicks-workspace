@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
@@ -39,9 +40,12 @@ class IncomingJobTopBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final issue = cubit.jobIssue.trim().isEmpty
-        ? t('New assignment')
-        : JobDisplay.shown(cubit.jobIssue);
+    // What the job is shows once it is accepted (owner, 2 Dec 2026).
+    final issue = !cubit.typeVisibleFor()
+        ? JobReveal.typeHiddenText
+        : cubit.jobIssue.trim().isEmpty
+            ? t('New assignment')
+            : JobDisplay.shown(cubit.jobIssue);
     final job = cubit.activeJob ?? <String, dynamic>{};
     final radius = BorderRadius.circular(SanadRadius.card.r);
 

@@ -527,13 +527,13 @@ class HomeCubit extends Cubit<HomeState> {
     fetchHistory();
   }
 
-  /// What the alert needs to show a job: id, issue and where.
+  /// What the alert needs: which job. It names neither the work nor the
+  /// place (see [JobReveal]).
   Map<String, dynamic> _alertData(Map<String, dynamic> job, String id) {
     final location = job['location'];
     return {
       'type': 'job_assigned',
       'job_id': id,
-      'issue': (job['issue'] ?? '').toString(),
       'location': location is String ? location : '',
       'assigned_at': (job['assigned_at'] ?? '').toString(),
     };
@@ -752,6 +752,12 @@ class HomeCubit extends Cubit<HomeState> {
   bool priceVisibleFor([Map<String, dynamic>? job]) {
     final j = job ?? activeJob;
     return JobReveal.priceVisible(j, ownJob: isOwnCreated(j));
+  }
+
+  /// Whether the job type (the issue) may show for [job]: once accepted.
+  bool typeVisibleFor([Map<String, dynamic>? job]) {
+    final j = job ?? activeJob;
+    return JobReveal.typeVisible(j, ownJob: isOwnCreated(j));
   }
 
   static const String _ownJobsKey = 'own_created_job_ids';

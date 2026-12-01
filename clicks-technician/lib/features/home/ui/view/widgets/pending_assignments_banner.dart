@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/config/job_fulfill_status.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
@@ -218,7 +219,10 @@ class _PendingJobRow extends StatelessWidget {
             (live is Map ? live['name'] : null) ??
             t('Customer'))
         .toString();
-    final issue = JobDisplay.shown((job['issue'] ?? '').toString());
+    // What the job is shows once it is accepted (owner, 2 Dec 2026).
+    final issue = cubit.typeVisibleFor(job)
+        ? JobDisplay.shown((job['issue'] ?? '').toString())
+        : JobReveal.typeHiddenText;
 
     return SanadCard(
       padding: EdgeInsets.all(14.w),

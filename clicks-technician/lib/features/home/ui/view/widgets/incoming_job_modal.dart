@@ -1,3 +1,4 @@
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
@@ -124,10 +125,18 @@ class IncomingJobModal extends StatelessWidget {
                       style: _text(14, FontWeight.w700, SanadColors.ink),
                     ),
                   ),
-                  SanadKeyValue(t('Issue'), JobDisplay.shown(cubit.jobIssue)),
+                  // What the job is shows once it is accepted (owner,
+                  // 2 Dec 2026).
+                  SanadKeyValue(
+                    t('Issue'),
+                    cubit.typeVisibleFor(job)
+                        ? JobDisplay.shown(cubit.jobIssue)
+                        : JobReveal.typeHiddenText,
+                  ),
                   SanadKeyValue(
                     t('Vehicle'),
-                    JobDisplay.vehicleLine(job),
+                    JobDisplay.vehicleLine(job,
+                        typeVisible: cubit.typeVisibleFor(job)),
                     last: true,
                   ),
                   SizedBox(height: 16.h),

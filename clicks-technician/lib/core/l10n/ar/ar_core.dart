@@ -100,6 +100,7 @@ const Map<String, String> arCore = {
   'The map shows when you start en route.':
       'تظهر الخريطة بعد الضغط على «بدء التوجّه».',
   'The price shows when you arrive.': 'يظهر السعر عند وصولك.',
+  'The job type shows when you accept the job.': 'يظهر نوع المهمة عند قبولها.',
   'Location not provided': 'الموقع غير محدد',
 
   // Sign-in, sign-up and password problems (`AccountErrors`).

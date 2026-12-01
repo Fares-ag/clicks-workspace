@@ -14,7 +14,10 @@ import 'package:clicks_technician/core/helper/job_eta.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/active_job_screen.dart';
+import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_modal.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_top_banner.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/pending_assignments_banner.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:dio/dio.dart';
@@ -102,6 +105,13 @@ Finder get _anyPlace => find.byWidgetPredicate((w) {
           t.contains('Street 840') ||
           t.contains('25.2632') ||
           t.contains('51.4419');
+    });
+
+/// Text anywhere on screen that says what the job is.
+Finder get _anyType => find.byWidgetPredicate((w) {
+      if (w is! Text) return false;
+      final t = w.data ?? '';
+      return t.contains('Flat tyre') || t.contains('Flat Tire');
     });
 
 Finder get _anyPrice => find.byWidgetPredicate((w) {
@@ -284,12 +294,112 @@ void main() {
 
       expect(find.text('ETA'), findsOneWidget);
       expect(find.text('12 min'), findsOneWidget);
-      expect(find.text('Flat tyre'), findsOneWidget);
+      // What the job is waits for Accept too (owner, 2 Dec 2026).
+      expect(find.text(JobReveal.typeHiddenText), findsOneWidget);
+      expect(_anyType, findsNothing);
       expect(find.text('Khalid Hassan'), findsOneWidget);
       expect(find.text('Location'), findsNothing);
       expect(find.text('Price'), findsNothing);
       expect(_anyPlace, findsNothing);
       expect(_anyPrice, findsNothing);
+    });
+  });
+
+  // Owner, 2 Dec 2026: "techncians shouldnt be able to see the job type
+  // until they accept the job".
+  group('the job type', () {
+    test('hidden until the technician accepts', () {
+      for (final status in ['pending', 'assigned', '']) {
+        expect(JobReveal.typeVisible(_job(status)), isFalse, reason: status);
+      }
+      for (final status in [
+        'accepted', 'en_route', 'arrived', 'in_progress', 'completed',
+      ]) {
+        expect(JobReveal.typeVisible(_job(status)), isTrue, reason: status);
+      }
+      expect(JobReveal.typeVisible(null), isFalse);
+    });
+
+    test('a job given on after someone else accepted it waits for this one',
+        () {
+      final job = _job('assigned', extra: {'accepted_at': '2026-12-02T08:00:00Z'});
+      expect(JobReveal.typeVisible(job), isFalse);
+    });
+
+    test('a hold keeps what was shown; a cancelled job never accepted hides it',
+        () {
+      expect(
+          JobReveal.typeVisible(
+              _job('on_hold', extra: {'status_before_hold': 'en_route'})),
+          isTrue);
+      expect(JobReveal.typeVisible(_job('on_hold')), isTrue);
+      expect(
+          JobReveal.typeVisible(
+              _job('on_hold', extra: {'status_before_hold': 'assigned'})),
+          isFalse);
+      expect(JobReveal.typeVisible(_job('cancelled')), isFalse);
+      expect(
+          JobReveal.typeVisible(
+              _job('cancelled', extra: {'accepted_at': '2026-12-02T08:00:00Z'})),
+          isTrue);
+    });
+
+    test("the technician's own job shows it from the start", () {
+      expect(JobReveal.typeVisible(_job('assigned'), ownJob: true), isTrue);
+    });
+
+    test('with no car known, the vehicle line does not fall back to the work',
+        () {
+      expect(JobDisplay.vehicleLine(_job('assigned')),
+          'Vehicle details unavailable');
+      expect(JobDisplay.vehicleLine(_job('accepted')), contains('Flat tyre'));
+    });
+
+    testWidgets('the top banner does not say what the job is', (tester) async {
+      usePhoneScreen(tester);
+      final cubit = _cubit(_job('assigned'));
+      await tester.pumpWidget(testApp(
+        home: Scaffold(
+          body: IncomingJobTopBanner(cubit: cubit, onExpand: () {}),
+        ),
+      ));
+      await tester.pump();
+      expect(find.text(JobReveal.typeHiddenText), findsOneWidget);
+      expect(_anyType, findsNothing);
+    });
+
+    testWidgets('the list of jobs waiting does not say what they are',
+        (tester) async {
+      usePhoneScreen(tester);
+      final cubit = _cubit(_job('assigned'));
+      cubit.activeJobs = [
+        cubit.activeJob!,
+        _job('assigned', extra: {'_id': 'job-2', 'clientName': 'Sara Ali'}),
+      ];
+      await tester.pumpWidget(testApp(
+        home: Scaffold(body: PendingAssignmentsBanner(cubit: cubit)),
+      ));
+      await tester.pump();
+      await tester.tap(find.byType(PendingAssignmentsBanner));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Sara Ali'), findsOneWidget);
+      expect(find.text(JobReveal.typeHiddenText), findsWidgets);
+      expect(_anyType, findsNothing);
+    });
+
+    testWidgets('once accepted, the job screen says what the job is',
+        (tester) async {
+      final cubit = _cubit(_job('accepted'));
+      await _openJob(tester, cubit);
+      // No car on this job: the Vehicle card names the work instead.
+      await tester.dragUntilVisible(
+        find.text('Vehicle'),
+        find.byType(ListView),
+        const Offset(0, -150),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_anyType, findsWidgets);
     });
   });
 
