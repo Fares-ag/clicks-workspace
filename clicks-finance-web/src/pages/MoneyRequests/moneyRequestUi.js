@@ -1,31 +1,28 @@
 import { formatMoney } from "../Jobs/jobFilters";
 import { cur, tz } from "../../utils/market";
 
+// Technicians buy only two things with this money (owner, 1 Dec): parts and
+// battery stock.
 export const PURPOSE_LABELS = {
-  job_part: "Part",
+  job_part: "Parts",
   battery_stock: "Battery stock",
-  petrol: "Petrol",
-  tool: "Tool",
-  other: "General purchase",
 };
 
 /** Purposes whose money, with a job given, also becomes a cost on that job. */
-export const JOB_COST_PURPOSES = ["job_part", "tool", "other"];
+export const JOB_COST_PURPOSES = ["job_part"];
 
+/** The label of a purpose; an unknown one (an old row) reads "Purchase". */
 export function purposeLabel(request) {
-  return PURPOSE_LABELS[request?.purpose] || PURPOSE_LABELS.other;
+  return PURPOSE_LABELS[request?.purpose] || "Purchase";
 }
 
-/**
- * How the job is joined to the purpose: "Part for job SAN-4821",
- * "General purchase · job SAN-4821". Empty when the request has no job.
- */
+/** How the job is joined to the purpose: "Parts for job SAN-4821". Empty without a job. */
 export function jobJoiner(request) {
   if (!request?.job) return "";
   return request.purpose === "job_part" ? " for job " : " · job ";
 }
 
-/** "Part for job SAN-4821", "General purchase · job SAN-4821", "Battery stock". */
+/** "Parts for job SAN-4821", "Parts", "Battery stock". */
 export function purposeWithJob(request) {
   if (request?.job?.reference) {
     return `${purposeLabel(request)}${jobJoiner(request)}${request.job.reference}`;
@@ -39,7 +36,6 @@ export function purposeWithJob(request) {
  */
 export function spendLineLabel(purpose) {
   if (purpose === "battery_stock") return "Battery restock — Fawran";
-  if (purpose === "petrol") return "Petrol";
   return "Work expense — Fawran";
 }
 

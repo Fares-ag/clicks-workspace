@@ -14,18 +14,12 @@ const { computeSettlementTotals, roundMoney } = require("../utils/technicianSett
 const { currentCurrency, currentTimezone } = require("../utils/countryContext");
 
 const PURPOSE_LABELS = {
-  job_part: "Part",
+  job_part: "Parts",
   battery_stock: "Battery stock",
-  petrol: "Petrol",
-  tool: "Tool",
-  other: "General purchase",
 };
 
-/**
- * Purposes that may name a job (optional). Battery stock and petrol are the
- * van's own running costs and never belong to one job.
- */
-const JOB_PURPOSES = ["job_part", "tool", "other"];
+/** Purposes that may name a job (optional). Battery stock is the van's own. */
+const JOB_PURPOSES = ["job_part"];
 
 /**
  * The settlement line that books what the sent money was spent on. It is a
@@ -34,10 +28,7 @@ const JOB_PURPOSES = ["job_part", "tool", "other"];
  */
 const SPENT_ENTRY_TYPE = {
   job_part: "work_expense_fawran",
-  tool: "work_expense_fawran",
-  other: "work_expense_fawran",
   battery_stock: "battery_restock_fawran",
-  petrol: "petrol",
 };
 
 /** At most this many waiting requests per technician. */

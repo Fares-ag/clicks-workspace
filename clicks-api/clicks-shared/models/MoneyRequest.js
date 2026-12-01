@@ -1,12 +1,13 @@
 const mongoose = require("mongoose");
 
 /**
- * A technician asking finance for purchase money (a part for a job, van
- * battery stock, petrol, a tool). Finance approves it, sends the money by
- * Fawran and marks it sent; sending puts the matching lines into the
- * technician's settlement. See docs/specs/money-requests.md.
+ * A technician asking finance for purchase money: parts (for a job, or not)
+ * or the van's battery stock (owner, 1 Dec: "purchases will only be Parts and
+ * Battery Stock"). Finance approves it, sends the money by Fawran and marks it
+ * sent; sending puts the matching lines into the technician's settlement.
+ * See docs/specs/money-requests.md.
  */
-const MONEY_REQUEST_PURPOSES = ["job_part", "battery_stock", "petrol", "tool", "other"];
+const MONEY_REQUEST_PURPOSES = ["job_part", "battery_stock"];
 const MONEY_REQUEST_STATUSES = ["waiting", "approved", "sent", "refused", "cancelled"];
 
 const MoneyRequestHistorySchema = new mongoose.Schema(
@@ -35,7 +36,7 @@ const MoneyRequestSchema = new mongoose.Schema(
       required: true,
     },
     purpose: { type: String, enum: MONEY_REQUEST_PURPOSES, required: true },
-    // Only for job_part: the technician's job the part is for.
+    // Parts only, optional: the technician's job the parts are for.
     job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null },
     job_reference: { type: String, default: "" },
 

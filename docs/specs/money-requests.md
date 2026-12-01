@@ -4,7 +4,9 @@ Technicians ask finance for purchase money from the technician app instead of Wh
 Owner decisions (1 Dec 2026): the money always goes by Fawran transfer from the company; only
 finance approves; no receipt is required; finance is alerted by a badge and a sound on the
 finance portal page. After seeing the first build (1 Dec): no Fawran reference is needed; the
-technician may type a job ID but does not have to; some requests are general purchases. Design canvas: https://claude.ai/artifact/8zbtuG6ibm36C1sC9CMo46 (private).
+technician may type a job ID but does not have to; some requests are general purchases.
+Then: "purchases will only be Parts and Battery Stock" — so there are two purposes, and parts
+may be for a job or general. Design canvas: https://claude.ai/artifact/8zbtuG6ibm36C1sC9CMo46 (private).
 
 ## Lifecycle
 
@@ -28,15 +30,14 @@ button cannot both succeed (the second gets `409`).
 
 1. **Settlement.** Two money movements go into the technician's open (draft) settlement:
    `fawran_from_company` (owed by the technician) and a matching credit of the same amount:
-   `work_expense_fawran` for a job part, tool or other, `battery_restock_fawran` for battery stock,
-   `petrol` for petrol. They cancel out, so Cash To Collect does not change. Both entries carry
+   `work_expense_fawran` for parts, `battery_restock_fawran` for battery stock. They cancel out, so Cash To Collect does not change. Both entries carry
    `money_request_id`. With no draft settlement, the request waits (`settlement_id: null`) and
    is added to the next settlement created for that technician. Deleting a draft settlement
    frees its requests for the next one. Adding entries bumps the settlement's `revision`, so a
    finance user with that settlement open gets the usual "changed meanwhile" message on save
    instead of silently removing the new lines.
-2. **Job cost.** A part, tool or general purchase that names a job is added to that job's
-   `finance_extra_costs` (label `Part (money request MR-12)`, `General purchase (…)`, …;
+2. **Job cost.** Parts that name a job are added to that job's
+   `finance_extra_costs` (label `Parts (money request MR-12)`;
    `receipt_ref` = the Fawran reference if one was typed), so the job's gross profit is right. A job already audited by finance is not changed; the request records
    `job_cost_added: false` with the reason, and finance adds it by re-auditing if wanted.
 3. **Technician told**: inbox notification, socket event and push (below).
@@ -48,8 +49,8 @@ before closing.
 
 Market-scoped (`countryCode`, countryScope plugin with `stamp`). Fields: `number` (global
 sequence, shown as `MR-<number>`), `technician_id`, `purpose`
-(`job_part` "Part" | `battery_stock` | `petrol` | `tool` | `other` "General purchase"),
-`job_id`, `job_reference` (optional; only for part, tool and general purchase),
+(`job_part` "Parts" | `battery_stock` "Battery stock"),
+`job_id`, `job_reference` (optional; parts only),
 `amount_requested`, `amount_approved`, `amount_sent`, `shop`, `note`, `photo` (data URL or
 storage URL, `select: false`), `has_photo`, `status`, `finance_note`, `refused_reason`,
 `fawran_reference`, `sent_date` (YYYY-MM-DD, Qatar day), `approved_by/at`, `refused_by/at`,
@@ -62,7 +63,7 @@ Request JSON (technician view), used by every endpoint below:
 ```json
 {
   "id": "…", "number": 12, "label": "MR-12",
-  "purpose": "job_part", "purpose_label": "Part",
+  "purpose": "job_part", "purpose_label": "Parts",
   "status": "waiting",
   "currency": "QAR",
   "amount_requested": 350, "amount_approved": null, "amount_sent": null,
@@ -78,8 +79,8 @@ Request JSON (technician view), used by every endpoint below:
   (`refused` also lists `cancelled`; newest first).
 - `POST /money-requests`: `multipart/form-data` (or JSON without a photo). Fields `purpose`,
   `amount` (number > 0, at most 100000), `shop` (optional, ≤ 120), `note` (required, 3–500),
-  `photo` (optional image file), and an optional job for `job_part`, `tool` and `other`
-  (ignored for battery stock and petrol): `job_id` (the job's id, sent when the form was opened
+  `photo` (optional image file), and an optional job for `job_part` (ignored for battery
+  stock): `job_id` (the job's id, sent when the form was opened
   from the job screen) or `job` (the job ID typed as the app shows it: the job reference such
   as `SAN-4821` in any case, or `#` and the last six characters of the id; a leading
   "Job Id:" is ignored). It must be this technician's job and not cancelled.

@@ -146,10 +146,10 @@ describe("technician side", () => {
     expect((await ask(tech, { purpose: "lunch", amount: 10, note: "food" })).body.code).toBe(
       "INVALID_PURPOSE"
     );
-    expect((await ask(tech, { purpose: "petrol", amount: 0, note: "tank" })).body.code).toBe(
+    expect((await ask(tech, { purpose: "battery_stock", amount: 0, note: "tank" })).body.code).toBe(
       "INVALID_AMOUNT"
     );
-    expect((await ask(tech, { purpose: "petrol", amount: 50, note: "" })).body.code).toBe(
+    expect((await ask(tech, { purpose: "battery_stock", amount: 50, note: "" })).body.code).toBe(
       "NOTE_REQUIRED"
     );
     // A job ID that is not one of mine.
@@ -182,7 +182,7 @@ describe("technician side", () => {
     const tooBig = await request(techApp)
       .post("/api/technicians/money-requests")
       .set(tech)
-      .field("purpose", "tool")
+      .field("purpose", "battery_stock")
       .field("amount", "80")
       .field("note", "Jack")
       .attach("photo", Buffer.alloc(700 * 1024, 1), { filename: "big.jpg", contentType: "image/jpeg" });
@@ -194,21 +194,24 @@ describe("technician side", () => {
   test("the job is optional, and can be typed as the app shows it", async () => {
     const { tech, job } = await setup();
     // A general purchase with no job.
-    const general = await ask(tech, { purpose: "other", amount: 45, note: "Gloves and rags" });
-    expect(general.status).toBe(201);
-    expect(general.body.request).toMatchObject({ purpose: "other", purpose_label: "General purchase", job: null });
-    // A part with no job.
+    // Parts with no job (a general purchase).
     const loosePart = await ask(tech, { purpose: "job_part", amount: 30, note: "Fuses for the van" });
     expect(loosePart.status).toBe(201);
-    expect(loosePart.body.request.job).toBeNull();
+    expect(loosePart.body.request).toMatchObject({ purpose: "job_part", purpose_label: "Parts", job: null });
+    // Only parts and battery stock are asked for (owner, 1 Dec).
+    for (const gone of ["petrol", "tool", "other"]) {
+      expect((await ask(tech, { purpose: gone, amount: 10, note: "something" })).body.code).toBe(
+        "INVALID_PURPOSE"
+      );
+    }
     // A job ID typed in another case, with the app's "Job Id:" in front.
-    const typed = await ask(tech, { purpose: "tool", amount: 80, note: "Puller", job: "Job Id: san-4821" });
+    const typed = await ask(tech, { purpose: "job_part", amount: 80, note: "Puller", job: "Job Id: san-4821" });
     expect(typed.status).toBe(201);
     expect(typed.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
     // Typed with Arabic digits.
-    const arabic = await ask(tech, { purpose: "other", amount: 15, note: "Tape", job: "SAN-٤٨٢١" });
+    const arabic = await ask(tech, { purpose: "job_part", amount: 15, note: "Tape", job: "SAN-٤٨٢١" });
     expect(arabic.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
-    // Battery stock and petrol never belong to a job: a job ID is ignored.
+    // Battery stock never belongs to a job: a job ID is ignored.
     const stock = await ask(tech, { purpose: "battery_stock", amount: 400, note: "2 batteries", job: "SAN-4821" });
     expect(stock.status).toBe(201);
     expect(stock.body.request.job).toBeNull();
@@ -226,9 +229,9 @@ describe("technician side", () => {
   test("at most five waiting requests", async () => {
     const { tech } = await setup();
     for (let i = 0; i < 5; i += 1) {
-      expect((await ask(tech, { purpose: "petrol", amount: 50, note: `tank ${i}` })).status).toBe(201);
+      expect((await ask(tech, { purpose: "battery_stock", amount: 50, note: `tank ${i}` })).status).toBe(201);
     }
-    const sixth = await ask(tech, { purpose: "petrol", amount: 50, note: "tank 6" });
+    const sixth = await ask(tech, { purpose: "battery_stock", amount: 50, note: "tank 6" });
     expect(sixth.status).toBe(409);
     expect(sixth.body.code).toBe("TOO_MANY_WAITING");
   });
@@ -236,14 +239,14 @@ describe("technician side", () => {
   test("cancels while waiting, not after finance answered", async () => {
     const { tech } = await setup();
     const finance = await financeAuth();
-    const first = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const first = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     const cancelled = await request(techApp)
       .post(`/api/technicians/money-requests/${first.id}/cancel`)
       .set(tech);
     expect(cancelled.status).toBe(200);
     expect(cancelled.body.request.status).toBe("cancelled");
 
-    const second = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const second = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     await request(adminApp)
       .post(`/api/finance/money-requests/${second.id}/approve`)
       .set(finance)
@@ -264,7 +267,7 @@ describe("technician side", () => {
 
   test("a technician cannot read another technician's request", async () => {
     const { tech } = await setup();
-    const mine = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const mine = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     const other = await seedTechnician({ phone: "+97455550001", email: "other2@test.local" });
     const res = await request(techApp)
       .get(`/api/technicians/money-requests/${mine.id}`)
@@ -277,7 +280,7 @@ describe("finance side", () => {
   test("approve with another amount tells the technician; a second approve is refused", async () => {
     const { tech, technician } = await setup();
     const finance = await financeAuth();
-    const asked = (await ask(tech, { purpose: "tool", amount: 350, note: "Torque wrench" })).body.request;
+    const asked = (await ask(tech, { purpose: "job_part", amount: 350, note: "Torque wrench" })).body.request;
 
     const counts = await request(adminApp).get("/api/finance/money-requests/counts").set(finance);
     expect(counts.body).toMatchObject({ waiting: 1, approved: 0 });
@@ -322,7 +325,7 @@ describe("finance side", () => {
     expect(again.body.code).toBe("NOT_WAITING");
 
     // Mark sent needs an approved request: a waiting one is refused.
-    const waitingOne = (await ask(tech, { purpose: "petrol", amount: 60, note: "tank" })).body.request;
+    const waitingOne = (await ask(tech, { purpose: "battery_stock", amount: 60, note: "tank" })).body.request;
     const early = await request(adminApp)
       .post(`/api/finance/money-requests/${waitingOne.id}/sent`)
       .set(finance)
@@ -334,7 +337,7 @@ describe("finance side", () => {
   test("refuse needs a reason and works from approved", async () => {
     const { tech } = await setup();
     const finance = await financeAuth();
-    const asked = (await ask(tech, { purpose: "tool", amount: 120, note: "Jack" })).body.request;
+    const asked = (await ask(tech, { purpose: "job_part", amount: 120, note: "Jack" })).body.request;
     const noReason = await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/refuse`)
       .set(finance)
@@ -359,7 +362,7 @@ describe("finance side", () => {
     expect(seen.body.request.status).toBe("refused");
 
     // The portal's Refused tab lists refused and cancelled together.
-    const cancelledOne = (await ask(tech, { purpose: "petrol", amount: 40, note: "tank" })).body.request;
+    const cancelledOne = (await ask(tech, { purpose: "battery_stock", amount: 40, note: "tank" })).body.request;
     await request(techApp).post(`/api/technicians/money-requests/${cancelledOne.id}/cancel`).set(tech);
     const both = await request(adminApp)
       .get("/api/finance/money-requests")
@@ -454,7 +457,7 @@ describe("finance side", () => {
   test("with no open settlement the money waits for the next one; deleting it frees them", async () => {
     const { tech, technician } = await setup();
     const finance = await financeAuth();
-    const asked = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const asked = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     const result = await approveAndSend(finance, asked.id, { approve: 100 });
     expect(result.settlement).toBeNull();
     expect(result.request.settlement).toBeNull();
@@ -462,7 +465,7 @@ describe("finance side", () => {
     const created = await createDraftSettlement(finance, technician);
     expect(created.entries.map((e) => [e.type, e.amount, e.money_request_id])).toEqual([
       ["fawran_from_company", 100, asked.id],
-      ["petrol", 100, asked.id],
+      ["battery_restock_fawran", 100, asked.id],
     ]);
     expect((await MoneyRequest.findById(asked.id).lean()).settlement_id.toString()).toBe(
       String(created._id)
@@ -478,18 +481,18 @@ describe("finance side", () => {
     expect(again.entries.filter((e) => e.money_request_id === asked.id)).toHaveLength(2);
   });
 
-  test("a general purchase for a job goes on the job's costs; without a job it does not", async () => {
+  test("parts for a job go on the job's costs; parts without a job do not", async () => {
     const { tech, job } = await setup();
     const finance = await financeAuth();
-    const forJob = (await ask(tech, { purpose: "other", amount: 70, note: "Coolant", job: "SAN-4821" })).body.request;
+    const forJob = (await ask(tech, { purpose: "job_part", amount: 70, note: "Coolant", job: "SAN-4821" })).body.request;
     const result = await approveAndSend(finance, forJob.id, { approve: 70, reference: "" });
     expect(result.request.job_cost_added).toBe(true);
     const costs = (await Job.findById(job._id).lean()).finance_extra_costs;
     expect(costs).toHaveLength(1);
     expect(costs[0]).toMatchObject({ amount: 70, receipt_ref: "" });
-    expect(costs[0].label).toMatch(/^General purchase \(money request MR-\d+\)/);
+    expect(costs[0].label).toMatch(/^Parts \(money request MR-\d+\)/);
 
-    const noJob = (await ask(tech, { purpose: "other", amount: 20, note: "Water" })).body.request;
+    const noJob = (await ask(tech, { purpose: "job_part", amount: 20, note: "Fuses" })).body.request;
     const plain = await approveAndSend(finance, noJob.id, { approve: 20, reference: "" });
     expect(plain.request.job_cost_added).toBeNull();
     expect((await Job.findById(job._id).lean()).finance_extra_costs).toHaveLength(1);
@@ -511,7 +514,7 @@ describe("finance side", () => {
   test("mark sent checks the reference, amount and day", async () => {
     const { tech } = await setup();
     const finance = await financeAuth();
-    const asked = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const asked = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/approve`)
       .set(finance)
@@ -537,7 +540,7 @@ describe("finance side", () => {
     const egypt = await MoneyRequest.collection.insertOne({
       number: 9001,
       technician_id: technician._id,
-      purpose: "petrol",
+      purpose: "battery_stock",
       amount_requested: 200,
       status: "waiting",
       countryCode: "EG",
@@ -559,7 +562,7 @@ describe("finance side", () => {
 
   test("photo and lists need a finance sign-in", async () => {
     const { tech } = await setup();
-    const asked = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const asked = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     expect((await request(adminApp).get("/api/finance/money-requests")).status).toBe(401);
     expect(
       (await request(adminApp).post(`/api/finance/money-requests/${asked.id}/approve`).send({ amount: 1 }))

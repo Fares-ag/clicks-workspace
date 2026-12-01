@@ -1,6 +1,6 @@
 /**
- * Technician app: ask finance for purchase money (a part for a job, battery
- * stock, petrol, a tool) instead of asking on WhatsApp. Finance approves,
+ * Technician app: ask finance for purchase money (parts, for a job or not, and
+ * the van's battery stock) instead of asking on WhatsApp. Finance approves,
  * sends it by Fawran and marks it sent from the finance portal.
  * See docs/specs/money-requests.md.
  */
@@ -149,9 +149,9 @@ async function createMoneyRequest(req, res) {
     }
     const shop = text(body.shop, 120);
 
-    // The job is optional (owner, 1 Dec): a part, a tool or a general
-    // purchase may name one, by the job ID the technician types or by the job
-    // the form was opened from. Battery stock and petrol never do.
+    // The job is optional (owner, 1 Dec): parts may name one, by the job ID
+    // the technician types or by the job the form was opened from. Battery
+    // stock never does.
     let job = null;
     if (JOB_PURPOSES.includes(purpose)) {
       const jobId = String(body.job_id || "").trim();
