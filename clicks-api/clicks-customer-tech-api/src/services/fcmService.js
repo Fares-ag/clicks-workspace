@@ -735,11 +735,56 @@ async function sendJobUpdatedPush(technician, { job_id, reason } = {}) {
   }
 }
 
+/**
+ * Finance approved, sent or refused a technician's money request. A visible
+ * notice on the job-updates channel (never the new-job alarm); an open app
+ * also gets the socket event and reloads the request.
+ */
+async function sendMoneyRequestPush(technician, { request_id, status, title, body } = {}) {
+  const msg = initFirebase();
+  if (!msg) return false;
+  const token =
+    typeof technician === "string"
+      ? technician
+      : technician?.fcm_token || technician?.fcmToken;
+  if (!token || !request_id || !title) return false;
+  try {
+    await msg.send({
+      token,
+      notification: { title, body: body || "" },
+      data: buildPushData({
+        type: "money_request_updated",
+        request_id: String(request_id),
+        status: String(status || ""),
+        title,
+        body: body || "",
+      }),
+      android: {
+        priority: "high",
+        notification: {
+          channelId: TECH_JOB_UPDATES_CHANNEL,
+          priority: "default",
+          tag: `money_request_${request_id}`,
+        },
+      },
+      apns: {
+        headers: { "apns-priority": "10" },
+        payload: { aps: { alert: { title, body: body || "" }, sound: "default" } },
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error("[fcm] money_request_updated send failed:", err.message);
+    return false;
+  }
+}
+
 module.exports = {
   sendJobAssignedPush,
   sendJobReassignedPush,
   sendJobCancelledPush,
   sendJobUpdatedPush,
+  sendMoneyRequestPush,
   jobUpdatedCopy,
   sendPartnerAccrualPush,
   sendCustomerPush,

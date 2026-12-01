@@ -37,6 +37,32 @@ router.post("/cashbox/movements", authenticateFinance, financeCashboxController.
 router.delete("/cashbox/movements/:id", authenticateFinance, financeCashboxController.voidMovement);
 
 router.get("/reports/monthly", authenticateFinance, financeReportController.monthlyReport);
+
+// Technicians' money requests: approve, refuse, mark sent after the Fawran
+// transfer. "/counts" is declared before the ":id" routes.
+const financeMoneyRequestController = require("../controllers/financeMoneyRequestController");
+router.get("/money-requests", authenticateFinance, financeMoneyRequestController.listMoneyRequests);
+router.get("/money-requests/counts", authenticateFinance, financeMoneyRequestController.moneyRequestCounts);
+router.get(
+  "/money-requests/:id/photo",
+  authenticateFinance,
+  financeMoneyRequestController.getMoneyRequestPhoto
+);
+router.post(
+  "/money-requests/:id/approve",
+  authenticateFinance,
+  financeMoneyRequestController.approveMoneyRequest
+);
+router.post(
+  "/money-requests/:id/refuse",
+  authenticateFinance,
+  financeMoneyRequestController.refuseMoneyRequest
+);
+router.post(
+  "/money-requests/:id/sent",
+  authenticateFinance,
+  financeMoneyRequestController.markMoneyRequestSent
+);
 // The receipt for a job's inspection fee (card payment apart from the bill).
 router.get(
   "/jobs/:id/inspection-fee/receipt",

@@ -44,6 +44,33 @@ router.post(
   technicianController.uploadHomeHero
 );
 router.get("/home-hero", approvedTechnician, technicianController.getHomeHero);
+
+// Money requests: the technician asks finance for purchase money.
+const moneyRequestController = require("../controllers/moneyRequestController");
+router.get("/money-requests", approvedTechnician, moneyRequestController.listMoneyRequests);
+router.post(
+  "/money-requests",
+  approvedTechnician,
+  upload.withClearErrors(upload.single("photo")),
+  moneyRequestController.createMoneyRequest
+);
+router.get("/money-requests/:id", approvedTechnician, moneyRequestController.getMoneyRequest);
+router.get(
+  "/money-requests/:id/photo",
+  approvedTechnician,
+  moneyRequestController.getMoneyRequestPhoto
+);
+router.post(
+  "/money-requests/:id/cancel",
+  approvedTechnician,
+  moneyRequestController.cancelMoneyRequest
+);
+// Admin API -> here (outbox) after finance approved, sent or refused a request.
+router.post(
+  "/internal/money-request-updated",
+  authenticateInternal,
+  moneyRequestController.notifyMoneyRequestUpdated
+);
 router.post(
   "/subscriptions",
   approvedTechnician,

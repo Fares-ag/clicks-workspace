@@ -26,6 +26,12 @@ const SettlementEntrySchema = new mongoose.Schema({
   // Qatar calendar day, YYYY-MM-DD; optional.
   date: { type: String, default: "" },
   note: { type: String, default: "", maxlength: 500 },
+  // Set on the two lines a sent technician money request puts here.
+  money_request_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "MoneyRequest",
+    default: null,
+  },
 });
 
 const SettlementHistorySchema = new mongoose.Schema(

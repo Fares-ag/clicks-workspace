@@ -4,7 +4,13 @@ const {
   Job,
   RepairProcedure,
   FinanceUser,
+  MoneyRequest,
 } = require("../../../clicks-shared/models");
+const {
+  attachWaitingRequests,
+  releaseFromSettlement,
+  requestLabel,
+} = require("../../../clicks-shared/services/moneyRequests");
 const {
   SETTLEMENT_PAYMENT_METHODS,
   SETTLEMENT_ENTRY_TYPES,
@@ -160,7 +166,10 @@ function parseEntries(rows) {
     if (Number.isNaN(amount)) return { error: "Entry amounts must be zero or more" };
     if (date && !isCalendarDay(date)) return { error: "Invalid entry date" };
 
-    entries.push({ type, amount, date, note });
+    // The two lines a sent money request put here keep their link when the
+    // accountant saves the settlement.
+    const moneyRequestId = objectId(src.money_request_id);
+    entries.push({ type, amount, date, note, money_request_id: moneyRequestId || null });
   }
   return { entries };
 }
@@ -343,8 +352,11 @@ async function serializeSettlement(doc) {
   ].filter(Boolean);
 
   const linkedJobIds = (doc.jobs || []).map((line) => line.job_id).filter(Boolean);
+  const moneyRequestIds = (doc.entries || [])
+    .map((entry) => entry.money_request_id)
+    .filter(Boolean);
 
-  const [technician, users, linkedJobs, carryForward] = await Promise.all([
+  const [technician, users, linkedJobs, carryForward, moneyRequests] = await Promise.all([
     Technician.findById(doc.technician_id).select("firstName lastName").lean(),
     userIds.length
       ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
@@ -353,7 +365,13 @@ async function serializeSettlement(doc) {
       ? Job.find({ _id: { $in: linkedJobIds } }).select("clientName").lean()
       : [],
     doc.status === "closed" ? null : carryForwardFor(doc),
+    moneyRequestIds.length
+      ? MoneyRequest.find({ _id: { $in: moneyRequestIds } }).select("number").lean()
+      : [],
   ]);
+  const requestLabelById = new Map(
+    moneyRequests.map((request) => [String(request._id), requestLabel(request.number)])
+  );
   const nameById = new Map(users.map((user) => [String(user._id), user.name || ""]));
   const userName = (id) => (id ? nameById.get(String(id)) || "" : "");
   const clientByJob = new Map(linkedJobs.map((job) => [String(job._id), job.clientName || ""]));
@@ -390,6 +408,10 @@ async function serializeSettlement(doc) {
       amount: Number(entry.amount) || 0,
       date: entry.date || "",
       note: entry.note || "",
+      money_request_id: entry.money_request_id ? String(entry.money_request_id) : null,
+      money_request_label: entry.money_request_id
+        ? requestLabelById.get(String(entry.money_request_id)) || ""
+        : "",
     })),
     totals: {
       ...totals,
@@ -757,7 +779,16 @@ async function createSettlement(req, res) {
       return res.status(409).json({ message: "Could not assign a settlement number. Try again." });
     }
 
-    res.status(201).json({ settlement: await serializeSettlement(created.toObject()) });
+    // Money the company already sent this technician for purchases (sent
+    // money requests that are in no settlement yet) goes into the new one.
+    let settlement = created.toObject();
+    try {
+      settlement = await attachWaitingRequests(settlement);
+    } catch (attachErr) {
+      captureHandledError(attachErr, req);
+    }
+
+    res.status(201).json({ settlement: await serializeSettlement(settlement) });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to create settlement", error: err.message });
@@ -976,6 +1007,8 @@ async function deleteSettlement(req, res) {
         .status(409)
         .json({ message: "A closed settlement cannot be deleted. Reopen it first." });
     }
+    // Its money requests go into the technician's next settlement instead.
+    await releaseFromSettlement(id);
     res.json({ message: "Settlement deleted" });
   } catch (err) {
     captureHandledError(err, req);

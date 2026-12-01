@@ -1,0 +1,537 @@
+/**
+ * Technician money requests (docs/specs/money-requests.md): the technician
+ * asks in the app, finance approves or refuses, marks it sent after the
+ * Fawran transfer, and sending books two lines in the technician's
+ * settlement (cancelling out) and a part's cost on the job.
+ */
+const request = require("supertest");
+
+jest.mock("../../clicks-admin-api/src/utils/techApiNotify", () => ({
+  postToTechApi: jest.fn(async () => true),
+}));
+const { postToTechApi } = require("../../clicks-admin-api/src/utils/techApiNotify");
+const { connectTestDb, disconnectTestDb, clearCollections } = require("../helpers/db");
+const { listenServer, closeServer } = require("../helpers/socket");
+const {
+  seedArrivedJob,
+  seedFinanceUser,
+  seedSource,
+  seedTechnician,
+} = require("../helpers/seed");
+const { technicianToken, bearer } = require("../helpers/tokens");
+const {
+  Job,
+  MoneyRequest,
+  Notification,
+  TechnicianSettlement,
+} = require("../../clicks-shared/models");
+
+let techApp;
+let server;
+let adminApp;
+
+beforeAll(async () => {
+  await connectTestDb();
+  await TechnicianSettlement.createIndexes();
+  const { createTechAppWithSocket } = require("../../clicks-customer-tech-api/src/createApp");
+  ({ app: techApp, server } = await createTechAppWithSocket());
+  await listenServer(server);
+  adminApp = require("../../clicks-admin-api/src/createApp").createAdminApp();
+});
+
+afterAll(async () => {
+  await closeServer(server);
+  await disconnectTestDb();
+});
+
+beforeEach(async () => {
+  await clearCollections();
+  postToTechApi.mockClear();
+});
+
+function qatarToday() {
+  return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+async function financeAuth() {
+  const password = "money-request-pass";
+  const user = await seedFinanceUser(password);
+  const res = await request(adminApp)
+    .post("/api/finance/auth/login")
+    .send({ email: user.email, password });
+  expect(res.status).toBe(200);
+  return { Authorization: `Bearer ${res.body.accessToken}` };
+}
+
+async function setup() {
+  const technician = await seedTechnician();
+  const source = await seedSource();
+  const job = await seedArrivedJob({ technician, source });
+  await Job.updateOne({ _id: job._id }, { $set: { job_reference: "SAN-4821" } });
+  return { technician, job, tech: bearer(technicianToken(technician._id)) };
+}
+
+async function ask(tech, fields) {
+  return request(techApp).post("/api/technicians/money-requests").set(tech).send(fields);
+}
+
+async function createDraftSettlement(finance, technician) {
+  const today = qatarToday();
+  const res = await request(adminApp)
+    .post("/api/finance/settlements")
+    .set(finance)
+    .send({ technician_id: technician._id, period_from: today, period_to: today });
+  expect(res.status).toBe(201);
+  return res.body.settlement;
+}
+
+async function approveAndSend(finance, id, { approve = 300, sent = approve, reference = "FW-30418827" } = {}) {
+  const approved = await request(adminApp)
+    .post(`/api/finance/money-requests/${id}/approve`)
+    .set(finance)
+    .send({ amount: approve, note: "Our usual supplier has it for 300." });
+  expect(approved.status).toBe(200);
+  const done = await request(adminApp)
+    .post(`/api/finance/money-requests/${id}/sent`)
+    .set(finance)
+    .send({ amount: sent, reference });
+  expect(done.status).toBe(200);
+  return done.body;
+}
+
+describe("technician side", () => {
+  test("asks for a job part with a photo and sees it waiting", async () => {
+    const { job, tech } = await setup();
+    const res = await request(techApp)
+      .post("/api/technicians/money-requests")
+      .set(tech)
+      .field("purpose", "job_part")
+      .field("amount", "350")
+      .field("job_id", String(job._id))
+      .field("shop", "Al Attiyah Auto Parts")
+      .field("note", "Alternator for the Land Cruiser.")
+      .attach("photo", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]), {
+        filename: "part.jpg",
+        contentType: "image/jpeg",
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.request).toMatchObject({
+      purpose: "job_part",
+      status: "waiting",
+      amount_requested: 350,
+      job: { id: String(job._id), reference: "SAN-4821" },
+      shop: "Al Attiyah Auto Parts",
+      has_photo: true,
+      currency: "QAR",
+    });
+    expect(res.body.request.label).toMatch(/^MR-\d+$/);
+    expect(res.body.request.photo).toBeUndefined();
+
+    const list = await request(techApp).get("/api/technicians/money-requests").set(tech);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(1);
+    expect(list.body.requests[0].photo).toBeUndefined();
+    expect(list.body.summary).toEqual({ waiting: 1, approved: 0, sent_this_week: 0 });
+
+    const photo = await request(techApp)
+      .get(`/api/technicians/money-requests/${res.body.request.id}/photo`)
+      .set(tech);
+    expect(photo.status).toBe(200);
+    // The test setup stands in for file storage with a fixed URL.
+    expect(photo.body.photo).toBeTruthy();
+  });
+
+  test("refuses bad requests with a code the app can show", async () => {
+    const { tech, job } = await setup();
+    expect((await ask(tech, { purpose: "lunch", amount: 10, note: "food" })).body.code).toBe(
+      "INVALID_PURPOSE"
+    );
+    expect((await ask(tech, { purpose: "petrol", amount: 0, note: "tank" })).body.code).toBe(
+      "INVALID_AMOUNT"
+    );
+    expect((await ask(tech, { purpose: "petrol", amount: 50, note: "" })).body.code).toBe(
+      "NOTE_REQUIRED"
+    );
+    expect((await ask(tech, { purpose: "job_part", amount: 50, note: "part" })).body.code).toBe(
+      "JOB_REQUIRED"
+    );
+
+    // Someone else's job.
+    const other = await seedTechnician({ phone: "+97455550000", email: "other@test.local" });
+    const otherJob = await seedArrivedJob({ technician: other });
+    const notMine = await ask(tech, {
+      purpose: "job_part",
+      amount: 50,
+      note: "part",
+      job_id: String(otherJob._id),
+    });
+    expect(notMine.status).toBe(404);
+    expect(notMine.body.code).toBe("JOB_NOT_FOUND");
+
+    // A cancelled job of mine.
+    await Job.updateOne({ _id: job._id }, { $set: { job_status: "cancelled" } });
+    const cancelledJob = await ask(tech, {
+      purpose: "job_part",
+      amount: 50,
+      note: "part",
+      job_id: String(job._id),
+    });
+    expect(cancelledJob.body.code).toBe("JOB_NOT_FOUND");
+
+    const tooBig = await request(techApp)
+      .post("/api/technicians/money-requests")
+      .set(tech)
+      .field("purpose", "tool")
+      .field("amount", "80")
+      .field("note", "Jack")
+      .attach("photo", Buffer.alloc(700 * 1024, 1), { filename: "big.jpg", contentType: "image/jpeg" });
+    expect(tooBig.status).toBe(413);
+    expect(tooBig.body.code).toBe("PHOTO_TOO_LARGE");
+    expect(await MoneyRequest.countDocuments()).toBe(0);
+  });
+
+  test("at most five waiting requests", async () => {
+    const { tech } = await setup();
+    for (let i = 0; i < 5; i += 1) {
+      expect((await ask(tech, { purpose: "petrol", amount: 50, note: `tank ${i}` })).status).toBe(201);
+    }
+    const sixth = await ask(tech, { purpose: "petrol", amount: 50, note: "tank 6" });
+    expect(sixth.status).toBe(409);
+    expect(sixth.body.code).toBe("TOO_MANY_WAITING");
+  });
+
+  test("cancels while waiting, not after finance answered", async () => {
+    const { tech } = await setup();
+    const finance = await financeAuth();
+    const first = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const cancelled = await request(techApp)
+      .post(`/api/technicians/money-requests/${first.id}/cancel`)
+      .set(tech);
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.request.status).toBe("cancelled");
+
+    const second = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    await request(adminApp)
+      .post(`/api/finance/money-requests/${second.id}/approve`)
+      .set(finance)
+      .send({ amount: 100 });
+    const late = await request(techApp)
+      .post(`/api/technicians/money-requests/${second.id}/cancel`)
+      .set(tech);
+    expect(late.status).toBe(409);
+    expect(late.body.code).toBe("NOT_WAITING");
+
+    // The "refused" filter also lists cancelled ones.
+    const refused = await request(techApp)
+      .get("/api/technicians/money-requests")
+      .query({ status: "refused" })
+      .set(tech);
+    expect(refused.body.requests.map((r) => r.status)).toEqual(["cancelled"]);
+  });
+
+  test("a technician cannot read another technician's request", async () => {
+    const { tech } = await setup();
+    const mine = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const other = await seedTechnician({ phone: "+97455550001", email: "other2@test.local" });
+    const res = await request(techApp)
+      .get(`/api/technicians/money-requests/${mine.id}`)
+      .set(bearer(technicianToken(other._id)));
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("finance side", () => {
+  test("approve with another amount tells the technician; a second approve is refused", async () => {
+    const { tech, technician } = await setup();
+    const finance = await financeAuth();
+    const asked = (await ask(tech, { purpose: "tool", amount: 350, note: "Torque wrench" })).body.request;
+
+    const counts = await request(adminApp).get("/api/finance/money-requests/counts").set(finance);
+    expect(counts.body).toMatchObject({ waiting: 1, approved: 0 });
+    expect(counts.body.latest_waiting_at).toBeTruthy();
+
+    const list = await request(adminApp).get("/api/finance/money-requests").set(finance);
+    expect(list.status).toBe(200);
+    expect(list.body.counts.waiting).toBe(1);
+    expect(list.body.requests[0].technician.name).toBeTruthy();
+
+    const approved = await request(adminApp)
+      .post(`/api/finance/money-requests/${asked.id}/approve`)
+      .set(finance)
+      .send({ amount: 300, note: "Buy the 300 one." });
+    expect(approved.status).toBe(200);
+    expect(approved.body.request).toMatchObject({
+      status: "approved",
+      amount_requested: 350,
+      amount_approved: 300,
+      finance_note: "Buy the 300 one.",
+    });
+    expect(approved.body.request.approved_by_name).toBeTruthy();
+
+    expect(postToTechApi).toHaveBeenCalledWith(
+      "/api/technicians/internal/money-request-updated",
+      expect.objectContaining({
+        technician_id: String(technician._id),
+        request_id: asked.id,
+        status: "approved",
+        title: "Money request approved",
+      })
+    );
+    const inbox = await Notification.find({ audience: "technician", technician_id: technician._id }).lean();
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ type: "money_request", data: { request_id: asked.id, status: "approved" } });
+
+    const again = await request(adminApp)
+      .post(`/api/finance/money-requests/${asked.id}/approve`)
+      .set(finance)
+      .send({ amount: 300 });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("NOT_WAITING");
+
+    // Mark sent needs an approved request: a waiting one is refused.
+    const waitingOne = (await ask(tech, { purpose: "petrol", amount: 60, note: "tank" })).body.request;
+    const early = await request(adminApp)
+      .post(`/api/finance/money-requests/${waitingOne.id}/sent`)
+      .set(finance)
+      .send({ amount: 60, reference: "FW-1" });
+    expect(early.status).toBe(409);
+    expect(early.body.code).toBe("NOT_APPROVED");
+  });
+
+  test("refuse needs a reason and works from approved", async () => {
+    const { tech } = await setup();
+    const finance = await financeAuth();
+    const asked = (await ask(tech, { purpose: "tool", amount: 120, note: "Jack" })).body.request;
+    const noReason = await request(adminApp)
+      .post(`/api/finance/money-requests/${asked.id}/refuse`)
+      .set(finance)
+      .send({ reason: "" });
+    expect(noReason.status).toBe(400);
+    await request(adminApp)
+      .post(`/api/finance/money-requests/${asked.id}/approve`)
+      .set(finance)
+      .send({ amount: 120 });
+    const refused = await request(adminApp)
+      .post(`/api/finance/money-requests/${asked.id}/refuse`)
+      .set(finance)
+      .send({ reason: "There is one in the store, pick it up." });
+    expect(refused.status).toBe(200);
+    expect(refused.body.request).toMatchObject({
+      status: "refused",
+      refused_reason: "There is one in the store, pick it up.",
+    });
+    const seen = await request(techApp).get(`/api/technicians/money-requests/${asked.id}`).set(
+      bearer(technicianToken((await MoneyRequest.findById(asked.id).lean()).technician_id))
+    );
+    expect(seen.body.request.status).toBe("refused");
+
+    // The portal's Refused tab lists refused and cancelled together.
+    const cancelledOne = (await ask(tech, { purpose: "petrol", amount: 40, note: "tank" })).body.request;
+    await request(techApp).post(`/api/technicians/money-requests/${cancelledOne.id}/cancel`).set(tech);
+    const both = await request(adminApp)
+      .get("/api/finance/money-requests")
+      .query({ status: "refused,cancelled" })
+      .set(finance);
+    expect(both.body.total).toBe(2);
+    expect(both.body.requests.map((r) => r.status).sort()).toEqual(["cancelled", "refused"]);
+  });
+
+  test("sent: two lines in the open settlement that cancel out, and the part on the job", async () => {
+    const { tech, technician, job } = await setup();
+    const finance = await financeAuth();
+    const draft = await createDraftSettlement(finance, technician);
+    const before = draft.totals.cash_to_collect;
+
+    const asked = (
+      await ask(tech, {
+        purpose: "job_part",
+        amount: 350,
+        note: "Alternator",
+        shop: "Al Attiyah Auto Parts",
+        job_id: String(job._id),
+      })
+    ).body.request;
+    const result = await approveAndSend(finance, asked.id, { approve: 300 });
+    expect(result.request).toMatchObject({
+      status: "sent",
+      amount_sent: 300,
+      fawran_reference: "FW-30418827",
+      sent_date: qatarToday(),
+      job_cost_added: true,
+    });
+    expect(result.settlement).toEqual({ id: String(draft._id), number: draft.number });
+    expect(result.request.settlement).toMatchObject({ id: String(draft._id), number: draft.number });
+
+    const settlement = (
+      await request(adminApp).get(`/api/finance/settlements/${draft._id}`).set(finance)
+    ).body.settlement;
+    expect(settlement.revision).toBe(draft.revision + 1);
+    const lines = settlement.entries.filter((e) => e.money_request_id === asked.id);
+    expect(lines.map((e) => [e.type, e.amount])).toEqual([
+      ["fawran_from_company", 300],
+      ["work_expense_fawran", 300],
+    ]);
+    expect(lines.every((e) => e.money_request_label === asked.label)).toBe(true);
+    expect(settlement.totals.cash_to_collect).toBe(before);
+
+    const savedJob = await Job.findById(job._id).lean();
+    expect(savedJob.finance_extra_costs).toHaveLength(1);
+    expect(savedJob.finance_extra_costs[0]).toMatchObject({
+      amount: 300,
+      receipt_ref: "Fawran FW-30418827",
+    });
+    expect(savedJob.finance_extra_costs[0].label).toContain(asked.label);
+
+    // Saving the settlement keeps the link on both lines.
+    const resaved = await request(adminApp)
+      .patch(`/api/finance/settlements/${draft._id}`)
+      .set(finance)
+      .send({ revision: settlement.revision, entries: settlement.entries });
+    expect(resaved.status).toBe(200);
+    expect(
+      resaved.body.settlement.entries.filter((e) => e.money_request_id === asked.id)
+    ).toHaveLength(2);
+
+    // A save from a page opened before the lines came in is refused, not lost.
+    const stale = await request(adminApp)
+      .patch(`/api/finance/settlements/${draft._id}`)
+      .set(finance)
+      .send({ revision: draft.revision, entries: [] });
+    expect(stale.status).toBe(409);
+
+    const sentEvent = postToTechApi.mock.calls.find(([, body]) => body.status === "sent");
+    expect(sentEvent[1]).toMatchObject({ title: "Money sent", request_id: asked.id });
+  });
+
+  test("battery stock books a battery restock line; cash to collect still unchanged", async () => {
+    const { tech, technician } = await setup();
+    const finance = await financeAuth();
+    const draft = await createDraftSettlement(finance, technician);
+    const asked = (await ask(tech, { purpose: "battery_stock", amount: 1200, note: "6 batteries" })).body
+      .request;
+    const result = await approveAndSend(finance, asked.id, { approve: 1200 });
+    expect(result.request.job_cost_added).toBeNull();
+    const settlement = (
+      await request(adminApp).get(`/api/finance/settlements/${draft._id}`).set(finance)
+    ).body.settlement;
+    expect(settlement.entries.map((e) => e.type)).toEqual(["fawran_from_company", "battery_restock_fawran"]);
+    expect(settlement.totals.cash_to_collect).toBe(draft.totals.cash_to_collect);
+  });
+
+  test("with no open settlement the money waits for the next one; deleting it frees them", async () => {
+    const { tech, technician } = await setup();
+    const finance = await financeAuth();
+    const asked = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    const result = await approveAndSend(finance, asked.id, { approve: 100 });
+    expect(result.settlement).toBeNull();
+    expect(result.request.settlement).toBeNull();
+
+    const created = await createDraftSettlement(finance, technician);
+    expect(created.entries.map((e) => [e.type, e.amount, e.money_request_id])).toEqual([
+      ["fawran_from_company", 100, asked.id],
+      ["petrol", 100, asked.id],
+    ]);
+    expect((await MoneyRequest.findById(asked.id).lean()).settlement_id.toString()).toBe(
+      String(created._id)
+    );
+
+    const deleted = await request(adminApp)
+      .delete(`/api/finance/settlements/${created._id}`)
+      .set(finance);
+    expect(deleted.status).toBe(200);
+    expect((await MoneyRequest.findById(asked.id).lean()).settlement_id).toBeNull();
+
+    const again = await createDraftSettlement(finance, technician);
+    expect(again.entries.filter((e) => e.money_request_id === asked.id)).toHaveLength(2);
+  });
+
+  test("a part for a job finance already audited leaves the job alone and says why", async () => {
+    const { tech, job } = await setup();
+    const finance = await financeAuth();
+    await Job.updateOne({ _id: job._id }, { $set: { finance_status: "audited" } });
+    const asked = (
+      await ask(tech, { purpose: "job_part", amount: 90, note: "Fuse", job_id: String(job._id) })
+    ).body.request;
+    const result = await approveAndSend(finance, asked.id, { approve: 90 });
+    expect(result.request.job_cost_added).toBe(false);
+    expect(result.request.job_cost_note).toMatch(/audited/);
+    expect((await Job.findById(job._id).lean()).finance_extra_costs).toHaveLength(0);
+  });
+
+  test("mark sent checks the reference, amount and day", async () => {
+    const { tech } = await setup();
+    const finance = await financeAuth();
+    const asked = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    await request(adminApp)
+      .post(`/api/finance/money-requests/${asked.id}/approve`)
+      .set(finance)
+      .send({ amount: 100 });
+    const send = (body) =>
+      request(adminApp).post(`/api/finance/money-requests/${asked.id}/sent`).set(finance).send(body);
+    expect((await send({ amount: 100, reference: "" })).body.code).toBe("REFERENCE_REQUIRED");
+    expect((await send({ amount: -5, reference: "FW" })).body.code).toBe("INVALID_AMOUNT");
+    expect((await send({ amount: 100, reference: "FW", date: "2999-01-01" })).body.code).toBe(
+      "INVALID_DATE"
+    );
+    expect((await send({ amount: 100, reference: "FW", date: "yesterday" })).body.code).toBe(
+      "INVALID_DATE"
+    );
+  });
+
+  test("another country's request is not in this finance portal", async () => {
+    const { technician } = await setup();
+    const finance = await financeAuth();
+    const egypt = await MoneyRequest.collection.insertOne({
+      number: 9001,
+      technician_id: technician._id,
+      purpose: "petrol",
+      amount_requested: 200,
+      status: "waiting",
+      countryCode: "EG",
+      history: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const list = await request(adminApp).get("/api/finance/money-requests").set(finance);
+    expect(list.body.total).toBe(0);
+    expect(list.body.counts.waiting).toBe(0);
+    const counts = await request(adminApp).get("/api/finance/money-requests/counts").set(finance);
+    expect(counts.body.waiting).toBe(0);
+    const approve = await request(adminApp)
+      .post(`/api/finance/money-requests/${egypt.insertedId}/approve`)
+      .set(finance)
+      .send({ amount: 200 });
+    expect(approve.status).toBe(404);
+  });
+
+  test("photo and lists need a finance sign-in", async () => {
+    const { tech } = await setup();
+    const asked = (await ask(tech, { purpose: "petrol", amount: 100, note: "tank" })).body.request;
+    expect((await request(adminApp).get("/api/finance/money-requests")).status).toBe(401);
+    expect(
+      (await request(adminApp).post(`/api/finance/money-requests/${asked.id}/approve`).send({ amount: 1 }))
+        .status
+    ).toBe(401);
+  });
+});
+
+describe("telling the technician's app", () => {
+  test("the internal endpoint needs the shared secret", async () => {
+    const res = await request(techApp)
+      .post("/api/technicians/internal/money-request-updated")
+      .send({ technician_id: "507f1f77bcf86cd799439011", request_id: "507f1f77bcf86cd799439012" });
+    expect([401, 403]).toContain(res.status);
+
+    const ok = await request(techApp)
+      .post("/api/technicians/internal/money-request-updated")
+      .set("x-internal-secret", process.env.INTERNAL_API_SECRET)
+      .send({
+        technician_id: "507f1f77bcf86cd799439011",
+        request_id: "507f1f77bcf86cd799439012",
+        status: "sent",
+        title: "Money sent",
+        body: "Finance sent QAR 300 to you by Fawran (MR-1).",
+      });
+    expect(ok.status).toBe(200);
+  });
+});

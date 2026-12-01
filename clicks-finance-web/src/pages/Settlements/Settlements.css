@@ -206,6 +206,24 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* A money movement added by a technician's money request. */
+.settlement-request-tag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fdf1f1;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.settlement-request-tag:hover {
+  text-decoration: underline;
+}
+
 .settlement-card-actions {
   display: flex;
   align-items: center;

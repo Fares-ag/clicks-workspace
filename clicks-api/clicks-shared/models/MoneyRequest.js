@@ -1,0 +1,101 @@
+const mongoose = require("mongoose");
+
+/**
+ * A technician asking finance for purchase money (a part for a job, van
+ * battery stock, petrol, a tool). Finance approves it, sends the money by
+ * Fawran and marks it sent; sending puts the matching lines into the
+ * technician's settlement. See docs/specs/money-requests.md.
+ */
+const MONEY_REQUEST_PURPOSES = ["job_part", "battery_stock", "petrol", "tool", "other"];
+const MONEY_REQUEST_STATUSES = ["waiting", "approved", "sent", "refused", "cancelled"];
+
+const MoneyRequestHistorySchema = new mongoose.Schema(
+  {
+    action: {
+      type: String,
+      enum: ["create", "approve", "refuse", "sent", "cancel"],
+      required: true,
+    },
+    at: { type: Date, default: Date.now },
+    // A finance user for approve/refuse/sent; null when the technician acted.
+    finance_user_id: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
+    amount: { type: Number, default: null },
+    note: { type: String, default: "", maxlength: 500 },
+  },
+  { _id: false }
+);
+
+const MoneyRequestSchema = new mongoose.Schema(
+  {
+    // One series for every market; shown as MR-<number>.
+    number: { type: Number, required: true },
+    technician_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Technician",
+      required: true,
+    },
+    purpose: { type: String, enum: MONEY_REQUEST_PURPOSES, required: true },
+    // Only for job_part: the technician's job the part is for.
+    job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null },
+    job_reference: { type: String, default: "" },
+
+    amount_requested: { type: Number, required: true, min: 0 },
+    amount_approved: { type: Number, default: null, min: 0 },
+    amount_sent: { type: Number, default: null, min: 0 },
+
+    shop: { type: String, default: "", trim: true, maxlength: 120 },
+    note: { type: String, default: "", trim: true, maxlength: 500 },
+    // Data URL while there is no file storage (see fileUploadService). Kept
+    // out of every list: it is read on its own by the photo endpoints.
+    photo: { type: String, default: "", select: false },
+    has_photo: { type: Boolean, default: false },
+
+    status: { type: String, enum: MONEY_REQUEST_STATUSES, default: "waiting" },
+
+    finance_note: { type: String, default: "", maxlength: 500 },
+    refused_reason: { type: String, default: "", maxlength: 300 },
+    fawran_reference: { type: String, default: "", trim: true, maxlength: 60 },
+    // Qatar calendar day the transfer was sent, YYYY-MM-DD.
+    sent_date: { type: String, default: "" },
+
+    approved_by: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
+    approved_at: { type: Date, default: null },
+    refused_by: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
+    refused_at: { type: Date, default: null },
+    sent_by: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
+    sent_at: { type: Date, default: null },
+    cancelled_at: { type: Date, default: null },
+
+    // The settlement whose money movements hold this request's two lines.
+    // Null on a sent request means: goes into the next settlement created.
+    settlement_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TechnicianSettlement",
+      default: null,
+    },
+    // A job part's cost added to the job's finance costs (false: why not, in
+    // job_cost_note). Null until sent, and for purposes without a job.
+    job_cost_added: { type: Boolean, default: null },
+    job_cost_note: { type: String, default: "" },
+
+    history: { type: [MoneyRequestHistorySchema], default: [] },
+  },
+  { timestamps: true }
+);
+
+// The technician's own list, newest first, by status.
+MoneyRequestSchema.index({ technician_id: 1, status: 1, createdAt: -1 });
+// Finance queue per status, and the badge count.
+MoneyRequestSchema.index({ status: 1, createdAt: 1 });
+// Sent requests not yet in a settlement, per technician.
+MoneyRequestSchema.index({ technician_id: 1, settlement_id: 1, status: 1 });
+MoneyRequestSchema.index({ number: 1 }, { unique: true });
+
+// The market this row belongs to: the technician's market, whose finance
+// approves it. Every query inside a market only sees that market's rows.
+MoneyRequestSchema.add({ countryCode: { type: String, index: true } });
+MoneyRequestSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+
+module.exports = mongoose.model("MoneyRequest", MoneyRequestSchema);
+module.exports.MONEY_REQUEST_PURPOSES = MONEY_REQUEST_PURPOSES;
+module.exports.MONEY_REQUEST_STATUSES = MONEY_REQUEST_STATUSES;

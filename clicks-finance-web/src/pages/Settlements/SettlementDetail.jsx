@@ -108,6 +108,10 @@ function formFromSettlement(settlement) {
       amount: moneyField(entry.amount),
       date: entry.date || "",
       note: entry.note || "",
+      // A line added by a technician's money request keeps its link, so a
+      // save sends it back and the request stays tied to this settlement.
+      money_request_id: entry.money_request_id ? String(entry.money_request_id) : "",
+      money_request_label: entry.money_request_label || "",
     })),
   };
 }
@@ -132,6 +136,7 @@ function buildPayload(form, revision) {
       amount: toNumber(row.amount),
       date: row.date,
       note: row.note.trim(),
+      ...(row.money_request_id ? { money_request_id: row.money_request_id } : {}),
     })),
   };
 }
@@ -876,6 +881,15 @@ function SettlementDetail() {
                           disabled={locked}
                           onChange={(e) => updateEntry(row.key, { note: e.target.value })}
                         />
+                        {row.money_request_id ? (
+                          <Link
+                            to="/money-requests?status=sent"
+                            className="settlement-request-tag"
+                            title="Added when finance marked this technician's money request as sent"
+                          >
+                            Money request {row.money_request_label || ""}
+                          </Link>
+                        ) : null}
                       </td>
                       {!locked && (
                         <td>
