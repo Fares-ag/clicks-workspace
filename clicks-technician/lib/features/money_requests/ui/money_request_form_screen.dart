@@ -17,48 +17,41 @@ import '../logic/money_requests_cubit.dart';
 import 'money_request_detail_screen.dart';
 import 'money_request_parts.dart';
 
-/// Asks finance for purchase money. From a job (a part for that job) or from
-/// Earnings (battery stock, petrol, a tool, anything else).
+/// Asks finance for purchase money: a part, battery stock, petrol, a tool
+/// or a general purchase. A part, a tool or a general purchase may name a
+/// job (optional). Opened from a job, that job's ID is already filled in.
 class MoneyRequestFormScreen extends StatelessWidget {
   const MoneyRequestFormScreen({
     super.key,
     this.jobId,
     this.jobReference = '',
-    this.vehicle = '',
   });
 
-  /// The job it was opened from; null from Earnings.
+  /// The server id of the job it was opened from; null from Earnings.
   final String? jobId;
-  final String jobReference;
-  final String vehicle;
 
-  static Route<void> route({
-    String? jobId,
-    String jobReference = '',
-    String vehicle = '',
-  }) =>
+  /// That job's ID as the app shows it ("SAN-4821").
+  final String jobReference;
+
+  static Route<void> route({String? jobId, String jobReference = ''}) =>
       MaterialPageRoute<void>(
-        builder: (_) => MoneyRequestFormScreen(
-          jobId: jobId,
-          jobReference: jobReference,
-          vehicle: vehicle,
-        ),
+        builder: (_) =>
+            MoneyRequestFormScreen(jobId: jobId, jobReference: jobReference),
       );
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => MoneyFormCubit(jobId: jobId),
-      child: _FormView(jobReference: jobReference, vehicle: vehicle),
+      create: (_) => MoneyFormCubit(jobId: jobId, jobReference: jobReference),
+      child: _FormView(jobReference: jobReference),
     );
   }
 }
 
 class _FormView extends StatefulWidget {
-  const _FormView({required this.jobReference, required this.vehicle});
+  const _FormView({required this.jobReference});
 
   final String jobReference;
-  final String vehicle;
 
   @override
   State<_FormView> createState() => _FormViewState();
@@ -68,12 +61,14 @@ class _FormViewState extends State<_FormView> {
   final _amount = TextEditingController();
   final _shop = TextEditingController();
   final _note = TextEditingController();
+  late final _job = TextEditingController(text: widget.jobReference);
 
   @override
   void dispose() {
     _amount.dispose();
     _shop.dispose();
     _note.dispose();
+    _job.dispose();
     super.dispose();
   }
 
@@ -145,6 +140,7 @@ class _FormViewState extends State<_FormView> {
       amount: _amount.text,
       note: _note.text,
       shop: _shop.text,
+      job: _job.text,
     );
     if (!ok || !mounted) return;
     final created = cubit.state.created!;
@@ -158,14 +154,9 @@ class _FormViewState extends State<_FormView> {
   Widget build(BuildContext context) {
     final state = context.watch<MoneyFormCubit>().state;
     final cubit = context.read<MoneyFormCubit>();
-    final fromJob = cubit.jobId != null;
-    final purposes = [
-      if (fromJob) MoneyPurpose.jobPart,
-      MoneyPurpose.batteryStock,
-      MoneyPurpose.petrol,
-      MoneyPurpose.tool,
-      MoneyPurpose.other,
-    ];
+    // Always the same five, in this order (owner, 1 Dec 2026).
+    const purposes = MoneyPurpose.values;
+    final showJob = state.purpose?.takesJob ?? false;
 
     return Scaffold(
       backgroundColor: SanadColors.ground,
@@ -173,10 +164,6 @@ class _FormViewState extends State<_FormView> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16.w, 4.h, 16.w, 24.h),
         children: [
-          if (fromJob) ...[
-            _JobCard(reference: widget.jobReference, vehicle: widget.vehicle),
-            SizedBox(height: 16.h),
-          ],
           SanadLabel(t('What is it for?')),
           SizedBox(height: 8.h),
           Wrap(
@@ -195,6 +182,27 @@ class _FormViewState extends State<_FormView> {
             SizedBox(height: 6.h),
             Text(state.problems['purpose']!,
                 style: moneyText(12, SanadColors.danger)),
+          ],
+          if (showJob) ...[
+            SizedBox(height: 16.h),
+            _OptionalLabel(t('Job ID')),
+            SizedBox(height: 6.h),
+            TextField(
+              key: const ValueKey('money-job'),
+              controller: _job,
+              enabled: !state.sending,
+              maxLength: MoneyRequestForm.jobMax,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              // A code: written left to right in Arabic too.
+              textDirection: TextDirection.ltr,
+              style: moneyText(15, SanadColors.ink),
+              onChanged: (_) => cubit.edited('job'),
+              decoration: moneyFieldDecoration(
+                hint: t('For example SAN-4821'),
+                error: state.problems['job'],
+              ).copyWith(counterText: ''),
+            ),
           ],
           SizedBox(height: 16.h),
           SanadLabel(t('Amount')),
@@ -279,54 +287,6 @@ class _FormViewState extends State<_FormView> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _JobCard extends StatelessWidget {
-  const _JobCard({required this.reference, required this.vehicle});
-
-  final String reference;
-  final String vehicle;
-
-  @override
-  Widget build(BuildContext context) {
-    return SanadCard(
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
-      child: Row(
-        children: [
-          Container(
-            width: 38.r,
-            height: 38.r,
-            decoration: BoxDecoration(
-              color: SanadColors.redWash,
-              borderRadius: BorderRadius.circular(SanadRadius.button.r),
-            ),
-            child: Icon(Icons.build_outlined,
-                color: SanadColors.red, size: 20.r),
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t('Job Id: {id}', {'id': ltrCode(reference)}),
-                  style:
-                      moneyText(14, SanadColors.ink, weight: FontWeight.w700),
-                ),
-                if (vehicle.isNotEmpty)
-                  Text(
-                    vehicle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: moneyText(13, SanadColors.muted),
-                  ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

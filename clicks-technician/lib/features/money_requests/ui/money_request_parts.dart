@@ -10,15 +10,27 @@ import '../data/money_request.dart';
 
 /// Words and small pieces the money request screens share.
 
-String purposeLabel(MoneyPurpose purpose, {bool fromJob = true}) =>
-    switch (purpose) {
-      MoneyPurpose.jobPart =>
-        fromJob ? t('Part for this job') : t('Part for a job'),
+String purposeLabel(MoneyPurpose purpose) => switch (purpose) {
+      MoneyPurpose.jobPart => t('Part'),
       MoneyPurpose.batteryStock => t('Battery stock'),
       MoneyPurpose.petrol => t('Petrol'),
       MoneyPurpose.tool => t('Tool'),
-      MoneyPurpose.other => t('Other'),
+      MoneyPurpose.other => t('General purchase'),
     };
+
+/// What it is for, with its job when it has one: "Part for job SAN-4821",
+/// "Part", "Tool · job SAN-4821", "General purchase".
+String purposeWithJob(MoneyRequest r) {
+  final ref = r.jobReference;
+  if (r.purpose == MoneyPurpose.jobPart) {
+    return ref.isEmpty
+        ? t('Part')
+        : t('Part for job {id}', {'id': ltrCode(ref)});
+  }
+  final label = purposeLabel(r.purpose);
+  if (ref.isEmpty || !r.purpose.takesJob) return label;
+  return '$label$moneySep${t('job {id}', {'id': ltrCode(ref)})}';
+}
 
 String statusLabel(MoneyStatus status) => switch (status) {
       MoneyStatus.waiting => t('Waiting'),
@@ -51,9 +63,7 @@ String get moneySep => appIsArabic ? '، ' : ' · ';
 
 /// What a card says under the amount: the purpose, and the job or the shop.
 String requestLine(MoneyRequest r) {
-  final purpose = r.purpose == MoneyPurpose.jobPart && r.jobReference.isNotEmpty
-      ? t('Part for job {id}', {'id': ltrCode(r.jobReference)})
-      : purposeLabel(r.purpose, fromJob: false);
+  final purpose = purposeWithJob(r);
   final extra = switch (r.status) {
     MoneyStatus.sent => t('sent by Fawran'),
     MoneyStatus.approved => t('finance is sending it'),

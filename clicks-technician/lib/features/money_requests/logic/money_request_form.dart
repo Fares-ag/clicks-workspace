@@ -27,13 +27,25 @@ class MoneyRequestForm {
   /// Arabic digits included).
   static double? parseAmount(String typed) => PriceInput.parse(typed);
 
-  static String? purposeProblem(MoneyPurpose? purpose, {String? jobId}) {
+  static const int jobMax = 60;
+
+  /// The job ID is optional for every purpose (owner, 1 Dec 2026: often a
+  /// purchase is general, not for one job).
+  static String? purposeProblem(MoneyPurpose? purpose) {
     if (purpose == null) return t('Choose what the money is for.');
-    if (purpose == MoneyPurpose.jobPart && (jobId == null || jobId.isEmpty)) {
-      return t('A part for a job needs its job. Ask from the job screen.');
+    return null;
+  }
+
+  static String? jobProblem(String typed) {
+    if (typed.trim().length > jobMax) {
+      return t('Keep the job ID under 60 letters.');
     }
     return null;
   }
+
+  /// The job ID as typed, ready to send: trimmed, Arabic digits as Western
+  /// ones (the office searches "4821", not "٤٨٢١").
+  static String jobText(String typed) => storedDigits(typed.trim());
 
   static String? amountProblem(String typed) {
     if (typed.trim().isEmpty) return t('Enter the amount.');
@@ -79,10 +91,10 @@ class MoneyRequestForm {
     required String amount,
     required String note,
     String shop = '',
-    String? jobId,
+    String job = '',
   }) {
     final out = <String, String>{};
-    final p = purposeProblem(purpose, jobId: jobId);
+    final p = purposeProblem(purpose);
     if (p != null) out['purpose'] = p;
     final a = amountProblem(amount);
     if (a != null) out['amount'] = a;
@@ -90,6 +102,8 @@ class MoneyRequestForm {
     if (n != null) out['note'] = n;
     final s = shopProblem(shop);
     if (s != null) out['shop'] = s;
+    final j = jobProblem(job);
+    if (j != null && (purpose?.takesJob ?? true)) out['job'] = j;
     return out;
   }
 }

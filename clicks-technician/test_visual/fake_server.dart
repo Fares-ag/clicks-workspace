@@ -336,6 +336,12 @@ class FakeServer implements HttpClientAdapter {
           'cancelled_at': null,
         };
     return [
+      row('mr13', 13, 'other', 'sent', 85,
+          approved: 85,
+          sent: 85,
+          shop: 'Lulu Hypermarket',
+          note: 'Microfibre cloths and a bottle of degreaser for the van.',
+          age: const Duration(minutes: 5)),
       row('mr12', 12, 'job_part', 'waiting', 350,
           job: true,
           shop: 'Al Attiyah Auto Parts',

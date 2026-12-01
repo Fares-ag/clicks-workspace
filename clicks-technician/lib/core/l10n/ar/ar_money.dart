@@ -15,13 +15,14 @@ const Map<String, String> arMoney = {
   '{count} sent this week': '{count} أُرسلت هذا الأسبوع',
   'Ask finance for money to buy parts.': 'اطلب من المالية مبلغًا لشراء القطع.',
 
-  // What the money is for.
-  'Part for this job': 'قطعة لهذه المهمة',
-  'Part for a job': 'قطعة لمهمة',
+  // What the money is for, and the job it may name.
+  'Part': 'قطعة',
   'Part for job {id}': 'قطعة للمهمة {id}',
   'Battery stock': 'مخزون بطاريات',
   'Petrol': 'بنزين',
   'Tool': 'أداة',
+  'General purchase': 'مشتريات عامة',
+  'job {id}': 'المهمة {id}',
 
   // Where a request is.
   'Waiting': 'بانتظار الرد',
@@ -32,6 +33,9 @@ const Map<String, String> arMoney = {
 
   // The form.
   'What is it for?': 'لأي غرض؟',
+  'Job ID': 'رقم المهمة',
+  'For example SAN-4821': 'مثال: SAN-4821',
+  'Keep the job ID under 60 letters.': 'اجعل رقم المهمة أقل من 60 حرفًا.',
   'Shop': 'المحل',
   'Where you will buy it': 'من أين ستشتريه',
   'Note': 'ملاحظة',
@@ -57,12 +61,10 @@ const Map<String, String> arMoney = {
   'Choose what the money is for.': 'اختر الغرض من المبلغ.',
   'Enter an amount above zero, up to 100,000.':
       'أدخل مبلغًا أكبر من صفر وحتى 100,000.',
-  'A part for a job needs its job. Ask from the job screen.':
-      'طلب قطعة لمهمة يحتاج إلى المهمة. اطلبه من شاشة المهمة.',
   'Write a short note: what you are buying and why.':
       'اكتب ملاحظة قصيرة: ماذا ستشتري ولماذا.',
-  'This job is not yours any more, so you cannot ask money for it.':
-      'هذه المهمة لم تعد لك، لذا لا يمكنك طلب مبلغ لها.',
+  'That job ID is not one of your jobs. Check it or leave it empty.':
+      'رقم المهمة هذا ليس من مهامك. تحقق منه أو اتركه فارغًا.',
   'You already have 5 requests waiting. Wait for finance to answer them first.':
       'لديك 5 طلبات بانتظار الرد. انتظر رد المالية عليها أولًا.',
   'The photo is too large. Take it again, or send the request without it.':
@@ -113,7 +115,6 @@ const Map<String, String> arMoney = {
   'Finance approves': 'موافقة المالية',
   'Sent by Fawran': 'الإرسال عبر فورا',
   'Finance approved {amount}': 'وافقت المالية على {amount}',
-  'Reference {ref}': 'المرجع {ref}',
   'Finance refused it': 'رفضته المالية',
   'You cancelled it': 'ألغيته',
   'Request': 'الطلب',

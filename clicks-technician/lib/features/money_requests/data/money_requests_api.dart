@@ -31,6 +31,7 @@ class MoneyRequestDraft {
     required this.amount,
     required this.note,
     this.shop = '',
+    this.job = '',
     this.jobId,
     this.photo,
     this.photoName = 'photo.jpg',
@@ -40,6 +41,12 @@ class MoneyRequestDraft {
   final num amount;
   final String note;
   final String shop;
+
+  /// The job ID as the technician typed it ("SAN-4821", "#c60013"), or ''.
+  final String job;
+
+  /// The job's server id, only when the form was opened from that job and
+  /// its ID was left as it was.
   final String? jobId;
   final Uint8List? photo;
   final String photoName;
@@ -53,12 +60,10 @@ class MoneyRequestsApi {
   static String? messageForCode(String code) => switch (code) {
         'INVALID_PURPOSE' => t('Choose what the money is for.'),
         'INVALID_AMOUNT' => t('Enter an amount above zero, up to 100,000.'),
-        'JOB_REQUIRED' =>
-          t('A part for a job needs its job. Ask from the job screen.'),
         'NOTE_REQUIRED' =>
           t('Write a short note: what you are buying and why.'),
         'JOB_NOT_FOUND' =>
-          t('This job is not yours any more, so you cannot ask money for it.'),
+          t('That job ID is not one of your jobs. Check it or leave it empty.'),
         'TOO_MANY_WAITING' => t(
             'You already have 5 requests waiting. Wait for finance to answer them first.'),
         // The second is the upload filter's own word for the same thing.
@@ -136,6 +141,7 @@ class MoneyRequestsApi {
       'amount': draft.amount.toString(),
       'note': draft.note.trim(),
       if (draft.shop.trim().isNotEmpty) 'shop': draft.shop.trim(),
+      if (draft.job.trim().isNotEmpty) 'job': draft.job.trim(),
       if (draft.jobId != null && draft.jobId!.isNotEmpty) 'job_id': draft.jobId,
     };
     try {

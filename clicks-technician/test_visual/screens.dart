@@ -502,10 +502,24 @@ final List<ShotScreen> screens = [
     final job = _job('in_progress');
     await s.openJob(s.home(job: job, queue: [job]));
     await s.tap(find.byKey(const ValueKey('request-money')));
-    await s.tester.enterText(find.byType(TextField).at(0), '350');
-    await s.tester.enterText(find.byType(TextField).at(1), 'Al Attiyah Auto Parts');
-    await s.tester.enterText(find.byType(TextField).at(2),
+    // Job ID (filled in from the job), amount, shop, note.
+    await s.tester.enterText(find.byType(TextField).at(1), '350');
+    await s.tester.enterText(find.byType(TextField).at(2), 'Al Attiyah Auto Parts');
+    await s.tester.enterText(find.byType(TextField).at(3),
         'Alternator for the Land Cruiser. Customer agreed to the price.');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await s.settle(s.tester);
+  }),
+  // From Earnings: a general purchase with a job ID typed by hand.
+  ShotScreen('money-form-typed', (s) async {
+    await s.openShell(s.home());
+    await s.tapText('Earnings');
+    await s.tapText('Request money');
+    await s.tapText('General purchase');
+    await s.tester.enterText(find.byKey(const ValueKey('money-job')), '#c60013');
+    await s.tester.enterText(find.byType(TextField).at(1), '85');
+    await s.tester.enterText(find.byType(TextField).at(3),
+        'Degreaser and cloths: the engine bay was covered in oil.');
     FocusManager.instance.primaryFocus?.unfocus();
     await s.settle(s.tester);
   }),
@@ -525,6 +539,9 @@ final List<ShotScreen> screens = [
   }),
   ShotScreen('money-waiting', (s) async {
     await s.push(const MoneyRequestDetailScreen(requestId: 'mr12'));
+  }),
+  ShotScreen('money-general', (s) async {
+    await s.push(const MoneyRequestDetailScreen(requestId: 'mr13'));
   }),
   ShotScreen('money-refused', (s) async {
     await s.push(const MoneyRequestDetailScreen(requestId: 'mr9'));

@@ -346,14 +346,18 @@ class MoneyFormState {
 }
 
 class MoneyFormCubit extends Cubit<MoneyFormState> {
-  MoneyFormCubit({this.jobId, MoneyPurpose? purpose})
+  MoneyFormCubit({this.jobId, this.jobReference = '', MoneyPurpose? purpose})
       : super(MoneyFormState(
           purpose:
               purpose ?? (jobId == null ? null : MoneyPurpose.jobPart),
         ));
 
-  /// The job the form was opened from; null from Earnings.
+  /// The server id of the job the form was opened from; null from Earnings.
   final String? jobId;
+
+  /// That job's ID as the app shows it ("SAN-4821"): the Job ID box starts
+  /// with it, and the technician may change or clear it.
+  final String jobReference;
 
   void choose(MoneyPurpose purpose) {
     final problems = Map<String, String>.of(state.problems)..remove('purpose');
@@ -381,6 +385,7 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
     required String amount,
     required String note,
     String shop = '',
+    String job = '',
   }) async {
     if (state.sending || state.created != null) return false;
     final problems = MoneyRequestForm.problems(
@@ -388,7 +393,7 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
       amount: amount,
       note: note,
       shop: shop,
-      jobId: jobId,
+      job: job,
     );
     if (problems.isNotEmpty) {
       emit(state.copyWith(problems: problems, clearError: true));
@@ -396,13 +401,20 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
     }
     emit(state.copyWith(sending: true, problems: const {}, clearError: true));
     final purpose = state.purpose!;
+    // Battery stock and petrol are never for a job. Otherwise the typed job
+    // ID goes as written; the job's server id goes with it only while the
+    // box still holds the job the form was opened from.
+    final typed = purpose.takesJob ? MoneyRequestForm.jobText(job) : '';
+    final sameJob = jobId != null &&
+        typed.isNotEmpty &&
+        typed == MoneyRequestForm.jobText(jobReference);
     final result = await MoneyRequestsApi.create(MoneyRequestDraft(
       purpose: purpose,
       amount: MoneyRequestForm.parseAmount(amount)!,
       note: note,
       shop: shop,
-      // Only a part for a job carries the job.
-      jobId: purpose == MoneyPurpose.jobPart ? jobId : null,
+      job: typed,
+      jobId: sameJob ? jobId : null,
       photo: state.photo,
       photoName: state.photoName,
     ));
@@ -413,7 +425,8 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
       final field = switch (result.code) {
         'INVALID_AMOUNT' => 'amount',
         'NOTE_REQUIRED' => 'note',
-        'INVALID_PURPOSE' || 'JOB_REQUIRED' => 'purpose',
+        'INVALID_PURPOSE' => 'purpose',
+        'JOB_NOT_FOUND' => 'job',
         _ => null,
       };
       if (field != null) {

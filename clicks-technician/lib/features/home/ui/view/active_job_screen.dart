@@ -1103,8 +1103,8 @@ class _RequestMoneyButton extends StatelessWidget {
           if (id == null) return;
           Navigator.of(context).push(MoneyRequestFormScreen.route(
             jobId: id,
+            // The ID as the app shows it; the technician may change it.
             jobReference: JobDisplay.ocId(job),
-            vehicle: JobDisplay.vehicleLine(job),
           ));
         },
         style: OutlinedButton.styleFrom(

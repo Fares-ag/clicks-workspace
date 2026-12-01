@@ -140,10 +140,12 @@ void main() {
       expect(MoneyRequestForm.noteProblem('Alternator'), isNull);
       expect(MoneyRequestForm.noteProblem('x' * 501), isNotNull);
       expect(MoneyRequestForm.purposeProblem(null), isNotNull);
-      expect(MoneyRequestForm.purposeProblem(MoneyPurpose.jobPart), isNotNull);
-      expect(
-          MoneyRequestForm.purposeProblem(MoneyPurpose.jobPart, jobId: 'j1'),
-          isNull);
+      // A part needs no job (owner, 1 Dec 2026: the job ID is optional).
+      expect(MoneyRequestForm.purposeProblem(MoneyPurpose.jobPart), isNull);
+      expect(MoneyRequestForm.jobProblem('SAN-4821'), isNull);
+      expect(MoneyRequestForm.jobProblem('x' * 61), isNotNull);
+      // Typed on an Arabic keyboard, sent as the office searches it.
+      expect(MoneyRequestForm.jobText(' SAN-٤٨٢١ '), 'SAN-4821');
       expect(MoneyRequestForm.purposeProblem(MoneyPurpose.petrol), isNull);
       expect(MoneyRequestForm.photoProblem(400 * 1024), isNull);
       expect(MoneyRequestForm.photoProblem(451 * 1024), isNotNull);
@@ -171,6 +173,7 @@ void main() {
         amount: 350,
         note: ' Alternator ',
         shop: 'Al Attiyah',
+        job: 'SAN-4821',
         jobId: 'job1',
       ));
       expect(result.ok, isTrue);
@@ -182,6 +185,7 @@ void main() {
         'amount': '350',
         'note': 'Alternator',
         'shop': 'Al Attiyah',
+        'job': 'SAN-4821',
         'job_id': 'job1',
       });
     });
@@ -261,6 +265,52 @@ void main() {
       cubit.choose(MoneyPurpose.petrol);
       expect(cubit.state.problems.containsKey('purpose'), isFalse);
       expect(cubit.state.problems.containsKey('amount'), isTrue);
+    });
+
+    test('from a job, its ID left as it was: the job goes with its id',
+        () async {
+      final cubit = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
+      await cubit.submit(amount: '350', note: 'Alternator', job: ' SAN-4821 ');
+      final sent = api.requests.single.data as Map;
+      expect(sent['job'], 'SAN-4821');
+      expect(sent['job_id'], 'job1');
+    });
+
+    test('a job ID typed or changed goes as text only', () async {
+      final fromJob = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
+      await fromJob.submit(amount: '350', note: 'Alternator', job: '#c60013');
+      final changed = api.requests.last.data as Map;
+      expect(changed['job'], '#c60013');
+      expect(changed.containsKey('job_id'), isFalse);
+
+      final general = MoneyFormCubit()..choose(MoneyPurpose.other);
+      await general.submit(amount: '85', note: 'Degreaser', job: 'SAN-4790');
+      final typed = api.requests.last.data as Map;
+      expect(typed['purpose'], 'other');
+      expect(typed['job'], 'SAN-4790');
+      expect(typed.containsKey('job_id'), isFalse);
+    });
+
+    test('a cleared job ID, or battery stock and petrol, send no job',
+        () async {
+      final cleared = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
+      await cleared.submit(amount: '350', note: 'Alternator', job: '');
+      expect((api.requests.last.data as Map).containsKey('job'), isFalse);
+      expect((api.requests.last.data as Map).containsKey('job_id'), isFalse);
+
+      final battery = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821')
+        ..choose(MoneyPurpose.batteryStock);
+      await battery.submit(amount: '1200', note: 'Six 70Ah', job: 'SAN-4821');
+      expect((api.requests.last.data as Map).containsKey('job'), isFalse);
+      expect((api.requests.last.data as Map).containsKey('job_id'), isFalse);
+    });
+
+    test('a job ID that is not theirs is shown at the Job ID box', () async {
+      api.answer = (_) => json(404, {'code': 'JOB_NOT_FOUND', 'error': 'x'});
+      final cubit = MoneyFormCubit()..choose(MoneyPurpose.tool);
+      await cubit.submit(amount: '20', note: 'Spanner', job: 'SAN-9999');
+      expect(cubit.state.problems['job'], contains('not one of your jobs'));
+      expect(cubit.state.error, isNull);
     });
 
     test('a good form is sent once and the request kept', () async {

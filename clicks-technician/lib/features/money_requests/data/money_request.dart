@@ -18,6 +18,10 @@ enum MoneyPurpose {
 
   final String wire;
 
+  /// A part, a tool or a general purchase may name the job it is for
+  /// (optional); battery stock and petrol are for the van, never a job.
+  bool get takesJob => this != batteryStock && this != petrol;
+
   static MoneyPurpose? fromWire(Object? raw) {
     final value = raw?.toString().trim() ?? '';
     for (final purpose in MoneyPurpose.values) {

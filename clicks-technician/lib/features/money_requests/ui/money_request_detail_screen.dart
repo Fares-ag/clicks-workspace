@@ -245,15 +245,11 @@ class _Steps extends StatelessWidget {
           state: _StepState.done,
         ));
         steps.add(r.status == MoneyStatus.sent
+            // Only the day: the transfer reference is finance's own
+            // record (owner, 1 Dec 2026), not shown to the technician.
             ? _Step(
                 title: t('Sent by Fawran'),
-                when: [
-                  moneyWhen(r.sentAt),
-                  if (r.fawranReference.isNotEmpty)
-                    t('Reference {ref}', {'ref': ltrCode(r.fawranReference)}),
-                  // The reference on its own line: it is what the
-                  // technician checks against the bank app.
-                ].where((s) => s.isNotEmpty).join('\n'),
+                when: moneyWhen(r.sentAt),
                 state: _StepState.done,
               )
             : _Step(title: t('Sent by Fawran'), state: _StepState.next));
@@ -418,12 +414,7 @@ class _Details extends StatelessWidget {
     }
 
     add(t('Request'), ltrCode(r.label));
-    add(
-      t('For'),
-      r.purpose == MoneyPurpose.jobPart && r.jobReference.isNotEmpty
-          ? t('Part for job {id}', {'id': ltrCode(r.jobReference)})
-          : purposeLabel(r.purpose, fromJob: false),
-    );
+    add(t('For'), purposeWithJob(r));
     if (r.shop.isNotEmpty) add(t('Shop'), r.shop);
     if (r.note.isNotEmpty) {
       final layout = contentLayout(r.note);
