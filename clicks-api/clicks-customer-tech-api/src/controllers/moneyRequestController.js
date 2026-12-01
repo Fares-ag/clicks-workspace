@@ -64,7 +64,12 @@ async function findOwnJob(technicianId, { jobId, typed }) {
     if (!isObjectId(jobId)) return null;
     return Job.findOne({ ...own, _id: jobId }).select("_id job_reference").lean();
   }
-  const wanted = typed.replace(/^job\s*(id)?\s*:?\s*/i, "").trim();
+  const wanted = typed
+    // Arabic-Indic and Persian digits, as an Arabic keyboard types them.
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/^job\s*(id)?\s*:?\s*/i, "")
+    .trim();
   if (!wanted) return null;
   const byReference = await Job.findOne({
     ...own,

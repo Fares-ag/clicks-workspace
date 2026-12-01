@@ -205,6 +205,9 @@ describe("technician side", () => {
     const typed = await ask(tech, { purpose: "tool", amount: 80, note: "Puller", job: "Job Id: san-4821" });
     expect(typed.status).toBe(201);
     expect(typed.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
+    // Typed with Arabic digits.
+    const arabic = await ask(tech, { purpose: "other", amount: 15, note: "Tape", job: "SAN-٤٨٢١" });
+    expect(arabic.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
     // Battery stock and petrol never belong to a job: a job ID is ignored.
     const stock = await ask(tech, { purpose: "battery_stock", amount: 400, note: "2 batteries", job: "SAN-4821" });
     expect(stock.status).toBe(201);
