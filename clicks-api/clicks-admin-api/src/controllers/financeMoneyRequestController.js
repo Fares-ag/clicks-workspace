@@ -33,9 +33,11 @@ const {
 const { roundMoney } = require("../../../clicks-shared/utils/technicianSettlement");
 const { currentCountryCode, currentCurrency } = require("../../../clicks-shared/utils/countryContext");
 const { str, objectId } = require("../../../clicks-shared/utils/coerce");
+const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { postToTechApi } = require("../utils/techApiNotify");
 const { recordAudit } = require("../utils/auditLog");
+const { technicianSearchFilter } = require("./technicianController");
 
 const STATUSES = ["waiting", "approved", "sent", "refused", "cancelled"];
 const MAX_LIMIT = 100;
@@ -186,6 +188,39 @@ async function tellTechnician(request, req) {
   });
 }
 
+/**
+ * The list's filters (owner, 3 Dec 2026: filters on the Sent tab):
+ *   purpose      job_part | battery_stock
+ *   sent_from    YYYY-MM-DD, first day sent (market day, inclusive)
+ *   sent_to      YYYY-MM-DD, last day sent (inclusive)
+ *   search       MR-123 or 123, a job reference, or a technician's name or phone
+ * Returns the conditions to add to the list's filter (none when no filter is set).
+ */
+async function listFilterConditions(query) {
+  const conditions = [];
+  const purpose = str(query.purpose).trim();
+  if (PURPOSE_LABELS[purpose]) conditions.push({ purpose });
+
+  const from = str(query.sent_from).trim();
+  const to = str(query.sent_to).trim();
+  const range = {};
+  if (ISO_DATE_RE.test(from)) range.$gte = from;
+  if (ISO_DATE_RE.test(to)) range.$lte = to;
+  if (Object.keys(range).length) conditions.push({ sent_date: range });
+
+  const search = str(query.search, { maxLength: 64 }).trim();
+  if (search) {
+    const or = [{ job_reference: new RegExp(escapeRegex(search.replace(/^#/, "")), "i") }];
+    const number = search.match(/^(?:MR[-\s]?)?#?(\d{1,9})$/i);
+    if (number) or.push({ number: Number(number[1]) });
+    // A technician the same way the Technicians list finds one: name or phone.
+    const techs = await Technician.find(technicianSearchFilter(search)).select("_id").limit(500).lean();
+    if (techs.length) or.push({ technician_id: { $in: techs.map((tech) => tech._id) } });
+    conditions.push({ $or: or });
+  }
+  return conditions;
+}
+
 /** Why a guarded change matched nothing. */
 async function notFoundOrConflict(res, id, code, message) {
   const exists = await MoneyRequest.exists({ _id: id });
@@ -208,23 +243,35 @@ async function listMoneyRequests(req, res) {
     const filter = { status: statuses.length === 1 ? statuses[0] : { $in: statuses } };
     const technicianId = objectId(req.query.technician_id);
     if (technicianId) filter.technician_id = technicianId;
+    const conditions = await listFilterConditions(req.query);
+    if (conditions.length) filter.$and = conditions;
+    const onlySent = statuses.length === 1 && statuses[0] === "sent";
     // Waiting and approved are a queue: oldest first. The rest: newest first.
     const queue = statuses.every((s) => s === "waiting" || s === "approved");
     const sort = queue ? { createdAt: 1 } : { updatedAt: -1 };
 
     const countFilter = technicianId ? { technician_id: technicianId } : {};
-    const [docs, total, grouped] = await Promise.all([
+    const [docs, total, grouped, sentSum] = await Promise.all([
       MoneyRequest.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       MoneyRequest.countDocuments(filter),
       MoneyRequest.aggregate([
         { $match: countFilter },
         { $group: { _id: "$status", n: { $sum: 1 } } },
       ]),
+      // The Sent list adds up what was sent, across every page of the filter.
+      onlySent
+        ? MoneyRequest.aggregate([
+            { $match: filter },
+            { $group: { _id: null, sum: { $sum: { $ifNull: ["$amount_sent", 0] } } } },
+          ])
+        : null,
     ]);
     const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
     for (const row of grouped) if (row._id in counts) counts[row._id] = row.n;
 
-    res.json({ requests: await serializeForFinance(docs), page, limit, total, counts });
+    const body = { requests: await serializeForFinance(docs), page, limit, total, counts };
+    if (onlySent) body.sent_total = roundMoney(sentSum?.[0]?.sum || 0);
+    res.json(body);
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to load money requests", error: err.message });

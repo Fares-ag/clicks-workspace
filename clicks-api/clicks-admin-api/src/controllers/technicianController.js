@@ -1640,6 +1640,7 @@ async function assignVehicle(req, res) {
 
 module.exports = {
   TECHNICIAN_UPLOAD_FIELDS,
+  technicianSearchFilter,
   getTechnicians,
   getLiveMapTechnicians,
   getAssignmentRoster,

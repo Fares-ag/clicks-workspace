@@ -73,11 +73,16 @@ export const financeApi = apiSlice.injectEndpoints({
     // Technicians' money requests: the list finance sees. Full admins can
     // also approve, refuse and mark them sent (owner, 3 Dec 2026).
     getAdminMoneyRequests: builder.query({
-      query: ({ status = "waiting", page = 1, limit = 20 } = {}) => {
+      // search, purpose, from, to: the Sent tab's filters (from/to = day sent).
+      query: ({ status = "waiting", page = 1, limit = 20, search, purpose, from, to } = {}) => {
         const params = new URLSearchParams();
         params.set("status", status);
         params.set("page", String(page));
         params.set("limit", String(limit));
+        if (search) params.set("search", search);
+        if (purpose) params.set("purpose", purpose);
+        if (from) params.set("sent_from", from);
+        if (to) params.set("sent_to", to);
         return { url: `/finance-overview/money-requests?${params.toString()}`, method: "GET" };
       },
       providesTags: ["FinanceOverview"],

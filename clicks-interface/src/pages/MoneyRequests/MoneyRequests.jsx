@@ -5,6 +5,7 @@ import {
   useLazyGetAdminMoneyRequestPhotoQuery,
 } from "../../store/financeApi";
 import { usePageVisible } from "../../hooks/usePageVisible";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { currentMarket } from "../../utils/market";
 import {
   ApproveDialog,
@@ -40,6 +41,9 @@ const EMPTY = {
 };
 
 const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery stock" };
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The Sent tab's filters, kept in the address so a filtered list can be shared. */
+const FILTER_KEYS = ["q", "purpose", "from", "to"];
 
 function purposeLabel(request) {
   return request?.purpose_label || PURPOSE_LABELS[request?.purpose] || "Purchase";
@@ -310,6 +314,60 @@ function RequestRow({ request, onPhoto, onAction, withActions, now }) {
   );
 }
 
+/** The Sent tab's filters (owner, 3 Dec 2026: "in money request in sent add filters"). */
+function SentFilters({ searchText, onSearchText, purpose, from, to, today, onChange, onClear, active }) {
+  return (
+    <div className="amr-filters" role="search" aria-label="Filter sent requests">
+      <div className="amr-filter amr-filter--search">
+        <label htmlFor="amr-filter-search">Search</label>
+        <input
+          id="amr-filter-search"
+          type="search"
+          placeholder="MR number, job, technician name or phone"
+          value={searchText}
+          maxLength={64}
+          onChange={(event) => onSearchText(event.target.value)}
+        />
+      </div>
+      <div className="amr-filter">
+        <label htmlFor="amr-filter-purpose">For</label>
+        <select id="amr-filter-purpose" value={purpose} onChange={(event) => onChange({ purpose: event.target.value })}>
+          <option value="">Everything</option>
+          {Object.entries(PURPOSE_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="amr-filter">
+        <label htmlFor="amr-filter-from">Sent from</label>
+        <input
+          id="amr-filter-from"
+          type="date"
+          value={from}
+          max={to || today}
+          onChange={(event) => onChange({ from: event.target.value })}
+        />
+      </div>
+      <div className="amr-filter">
+        <label htmlFor="amr-filter-to">Sent to</label>
+        <input
+          id="amr-filter-to"
+          type="date"
+          value={to}
+          min={from || undefined}
+          max={today}
+          onChange={(event) => onChange({ to: event.target.value })}
+        />
+      </div>
+      <button type="button" className="amr-act-btn amr-act-btn--ghost amr-filter-clear" disabled={!active} onClick={onClear}>
+        Clear
+      </button>
+    </div>
+  );
+}
+
 function errorText(error) {
   if (error?.status === 401 || error?.status === 403) return "Full admin access is required.";
   return error?.data?.message || "Could not load the requests. Try again.";
@@ -319,6 +377,15 @@ function MoneyRequests() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("status");
   const tab = TAB_KEYS.includes(asked) ? asked : "waiting";
+  const onSent = tab === "sent";
+  // Sent tab filters: search is typed (sent after a pause), the rest go at once.
+  const q = params.get("q") || "";
+  const purpose = PURPOSE_LABELS[params.get("purpose")] ? params.get("purpose") : "";
+  const from = DAY_RE.test(params.get("from") || "") ? params.get("from") : "";
+  const to = DAY_RE.test(params.get("to") || "") ? params.get("to") : "";
+  const [searchText, setSearchText] = useState(q);
+  const typedSearch = useDebouncedValue(searchText.trim(), 400);
+  const filtering = onSent && Boolean(q || purpose || from || to);
   const [page, setPage] = useState(1);
   const [photo, setPhoto] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -328,7 +395,12 @@ function MoneyRequests() {
 
   // The Refused tab lists refused and cancelled together (one server list).
   const { data, isLoading, isFetching, error, refetch } = useGetAdminMoneyRequestsQuery(
-    { status: tab === "refused" ? "refused,cancelled" : tab, page, limit: PAGE_SIZE },
+    {
+      status: tab === "refused" ? "refused,cancelled" : tab,
+      page,
+      limit: PAGE_SIZE,
+      ...(onSent ? { search: q, purpose, from, to } : {}),
+    },
     { pollingInterval: pageVisible ? 60000 : 0, refetchOnMountOrArgChange: true }
   );
 
@@ -349,8 +421,38 @@ function MoneyRequests() {
   const switchTab = (key) => {
     setPage(1);
     setNotice(null);
+    setSearchText("");
     setParams(key === "waiting" ? {} : { status: key }, { replace: true });
   };
+
+  const changeFilters = (changes) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setPage(1);
+    setParams(next, { replace: true });
+  };
+
+  const clearFilters = () => {
+    setSearchText("");
+    const next = new URLSearchParams(params);
+    FILTER_KEYS.forEach((key) => next.delete(key));
+    setPage(1);
+    setParams(next, { replace: true });
+  };
+
+  // The search box goes into the address once typing pauses.
+  useEffect(() => {
+    if (!onSent || typedSearch === q) return;
+    changeFilters({ q: typedSearch });
+  }, [typedSearch]);
+
+  // Back and forward in the browser bring their own search with them.
+  useEffect(() => {
+    if (q !== typedSearch) setSearchText(q);
+  }, [q]);
 
   const closeDialog = (result) => {
     setDialog(null);
@@ -408,6 +510,36 @@ function MoneyRequests() {
         </p>
       ) : null}
 
+      {onSent ? (
+        <>
+          <SentFilters
+            searchText={searchText}
+            onSearchText={setSearchText}
+            purpose={purpose}
+            from={from}
+            to={to}
+            today={dayKey(new Date())}
+            onChange={changeFilters}
+            onClear={clearFilters}
+            active={filtering || Boolean(searchText.trim())}
+          />
+          {data && !error ? (
+            <p className="amr-sent-summary" aria-live="polite">
+              <strong>
+                {total} request{total === 1 ? "" : "s"}
+              </strong>
+              {filtering ? (total === 1 ? " matches" : " match") : " sent in all"}
+              {typeof data.sent_total === "number" ? (
+                <>
+                  {" · "}
+                  <strong className="amr-num">{money(data.sent_total, currentMarket().currency)}</strong> sent
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
       <div className={`amr-card${isFetching && !isLoading ? " amr-fetching" : ""}`}>
         <div className="amr-table-wrap">
           <table className="amr-table responsive-table">
@@ -433,7 +565,18 @@ function MoneyRequests() {
               ) : requests.length === 0 ? (
                 <tr>
                   <td colSpan={columns} className="amr-empty">
-                    {error ? "—" : EMPTY[tab]}
+                    {error ? (
+                      "—"
+                    ) : filtering ? (
+                      <>
+                        No sent requests match these filters.{" "}
+                        <button type="button" className="amr-link-btn" onClick={clearFilters}>
+                          Clear the filters
+                        </button>
+                      </>
+                    ) : (
+                      EMPTY[tab]
+                    )}
                   </td>
                 </tr>
               ) : (

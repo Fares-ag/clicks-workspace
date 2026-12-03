@@ -593,6 +593,105 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Sent tab filters (3 Dec 2026) ---- */
+
+.amr-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  background: var(--color-bg-white);
+}
+
+.amr-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 140px;
+}
+
+.amr-filter--search {
+  flex: 1 1 260px;
+}
+
+.amr-filter label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.amr-filter input,
+.amr-filter select {
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-white);
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+
+.amr-filter input:focus,
+.amr-filter select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-bg-nav-highlight, #fdf1f1);
+}
+
+.amr-filter-clear {
+  height: 36px;
+}
+
+.amr-sent-summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+
+.amr-sent-summary strong {
+  color: var(--color-text-primary);
+}
+
+.amr-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Phone cards (shared rule: label left, value right). A cell here can hold
+   several lines (pill, by whom, settlement): stack them on the right instead
+   of side by side, so a sent request's card fits the screen. */
+@media (max-width: 900px) {
+  .amr-table.responsive-table td {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 2px;
+    justify-items: end;
+  }
+
+  .amr-table.responsive-table td::before {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    justify-self: start;
+  }
+
+  .amr-table.responsive-table td > * {
+    grid-column: 2;
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 720px) {
   .amr-action-cell {
     text-align: left;
@@ -600,5 +699,14 @@
 
   .amr-field-row {
     grid-template-columns: 1fr;
+  }
+
+  .amr-filter {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .amr-filter--search {
+    flex-basis: 100%;
   }
 }
