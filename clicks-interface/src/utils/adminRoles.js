@@ -39,6 +39,8 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/app-settings",
   "/refunds",
   "/payment-ledger",
+  // Technicians' money requests: finance's, read-only here.
+  "/money-requests",
   "/failed-events",
   "/membership-plans",
   "/customer-memberships",

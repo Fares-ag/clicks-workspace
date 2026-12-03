@@ -16,6 +16,7 @@ const { startOfQatarDay, endOfQatarDay } = require("../utils/qatarDay");
 const { ONGOING_JOB_STATUSES } = require("clicks-shared/constants/jobStatuses");
 const Lead = require("clicks-shared/models/Lead");
 const ServiceRequest = require("clicks-shared/models/ServiceRequest");
+const MoneyRequest = require("clicks-shared/models/MoneyRequest");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { FULL_ACCESS } = require("../middleware/rbac");
 const { perMarketState, currentTimezone } = require("clicks-shared/utils/countryContext");
@@ -147,19 +148,24 @@ const liveCount = (model, query, key) =>
 async function getNavBadges(req, res) {
   try {
     const payload = await readNavBadges(async () => {
-      const [sosPending, sosInCall, servicePending, openLeads] = await Promise.all([
+      const [sosPending, sosInCall, servicePending, openLeads, moneyWaiting] = await Promise.all([
         liveCount(SOSRequest, { status: "pending" }, "nav_sos_pending"),
         liveCount(SOSRequest, { status: "in_call" }, "nav_sos_in_call"),
         liveCount(ServiceRequest, { status: "pending" }, "nav_sr_pending"),
         liveCount(Lead, { status: { $in: OPEN_LEAD_STATUSES } }, "nav_leads_open"),
+        liveCount(MoneyRequest, { status: "waiting" }, "nav_money_waiting"),
       ]);
       return {
         sos: sosPending + sosInCall,
         serviceRequests: servicePending,
         openLeads,
+        moneyRequestsWaiting: moneyWaiting,
       };
     });
-    res.json(payload);
+    // Money requests are finance's: only full admins see them in the menu.
+    if (FULL_ACCESS.has(req.user?.role)) return res.json(payload);
+    const { moneyRequestsWaiting, ...forOps } = payload;
+    res.json(forOps);
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch nav badges", error: err.message });

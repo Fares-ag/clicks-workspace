@@ -87,6 +87,7 @@ const AddBusiness = lazyPage(() => import("./pages/BusinessManagement/AddBusines
 const BusinessDetails = lazyPage(() => import("./pages/BusinessManagement/BusinessDetails.jsx"));
 const Finance = lazyPage(() => import("./pages/Finance/Finance.jsx"));
 const FinanceUsers = lazyPage(() => import("./pages/FinanceUsers/FinanceUsers.jsx"));
+const MoneyRequests = lazyPage(() => import("./pages/MoneyRequests/MoneyRequests.jsx"));
 const Refunds = lazyPage(() => import("./pages/Payments/Refunds.jsx"));
 const MembershipPlans = lazyPage(() => import("./pages/Memberships/MembershipPlans.jsx"));
 const CustomerMemberships = lazyPage(() => import("./pages/Memberships/CustomerMemberships.jsx"));
@@ -199,6 +200,7 @@ function App() {
         <Route path="/businesses/:id" element={<BusinessDetails />} />
         <Route path="/finance" element={<Finance />} />
         <Route path="/finance-users" element={<FinanceUsers />} />
+        <Route path="/money-requests" element={<MoneyRequests />} />
         <Route path="/membership-plans" element={<MembershipPlans />} />
         <Route path="/customer-memberships" element={<CustomerMemberships />} />
         <Route path="/refunds" element={<Refunds />} />

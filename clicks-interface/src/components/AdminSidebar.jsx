@@ -87,6 +87,12 @@ const navSections = [
     label: "Finance",
     items: [
       { label: "Finance", icon: "/icons/earnings-chart.svg", to: "/finance" },
+      {
+        label: "Money Requests",
+        icon: "/icons/earnings-chart.svg",
+        to: "/money-requests",
+        badge: "money",
+      },
       { label: "Refunds", icon: "/icons/earnings-chart.svg", to: "/refunds" },
       {
         label: "Payment Ledger",
@@ -162,6 +168,7 @@ function badgeCount(item, counts) {
   if (item.badge === "sos") return counts.sos;
   if (item.badge === "service") return counts.service;
   if (item.badge === "leads") return counts.leads;
+  if (item.badge === "money") return counts.money;
   return 0;
 }
 
@@ -195,6 +202,9 @@ function NavItem({ item, counts, prefetchNav, onNavigate }) {
         <NavBadge count={count} label={`${count} pending service requests`} />
       )}
       {item.badge === "leads" && <NavBadge count={count} label={`${count} open leads`} />}
+      {item.badge === "money" && (
+        <NavBadge count={count} label={`${count} money requests waiting for finance`} />
+      )}
     </NavLink>
   );
 }
@@ -242,6 +252,7 @@ function AdminSidebar({ isOpen = true, onNavigate }) {
     sos: navBadges?.sos ?? 0,
     service: navBadges?.serviceRequests ?? 0,
     leads: navBadges?.openLeads ?? 0,
+    money: navBadges?.moneyRequestsWaiting ?? 0,
   };
 
   const prefetchNav = (to) => {
