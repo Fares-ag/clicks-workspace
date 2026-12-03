@@ -101,3 +101,55 @@ test("stats base filters strip kpi so cards are not self-filtered", () => {
   assert.ok(!filterKeyParts.some((p) => p.startsWith("kpi:")));
   assert.equal(query.job_status, undefined);
 });
+
+// Owner, 3 Dec 2026: the Jobs snapshot shows today's data unless dates are picked.
+const DAY = {
+  start: new Date("2026-12-03T00:00:00+03:00"),
+  end: new Date("2026-12-03T23:59:59.999+03:00"),
+};
+
+test("no dates picked: a status card lists only the jobs scheduled that day", () => {
+  const { query, filterKeyParts, scheduledDayApplied } = buildAdminJobListFilters(
+    { kpi: "open" },
+    { scheduledDay: DAY }
+  );
+  assert.equal(scheduledDayApplied, true);
+  assert.deepEqual(query.dateTime, { $gte: DAY.start, $lte: DAY.end });
+  // Not a filter part, so the snapshot keeps its "Today" wording.
+  assert.deepEqual(filterKeyParts, ["kpi:open"]);
+});
+
+test("no dates picked: the stats base (status cards, Unpaid) is that day too", () => {
+  const { query, filterKeyParts, scheduledDayApplied } = buildAdminJobStatsBaseFilters(
+    { kpi: "pending" },
+    { scheduledDay: DAY }
+  );
+  assert.equal(scheduledDayApplied, true);
+  assert.deepEqual(query.dateTime, { $gte: DAY.start, $lte: DAY.end });
+  assert.deepEqual(filterKeyParts, []);
+});
+
+test("picked dates win over the default day", () => {
+  const { query, scheduledDayApplied } = buildAdminJobListFilters(
+    { kpi: "open", dateFrom: "2026-11-01", dateTo: "2026-11-30" },
+    { scheduledDay: DAY }
+  );
+  assert.equal(scheduledDayApplied, false);
+  assert.ok(query.dateTime.$gte < DAY.start);
+  assert.ok(query.dateTime.$lte < DAY.start);
+});
+
+test("event cards keep their own day and never filter on the scheduled time", () => {
+  const { query, scheduledDayApplied } = buildAdminJobListFilters(
+    { kpi: "completedToday" },
+    { scheduledDay: DAY }
+  );
+  assert.equal(scheduledDayApplied, false);
+  assert.equal(JSON.stringify(query).includes("dateTime"), false);
+});
+
+test("without a default day nothing changes (the plain job list)", () => {
+  const { query, scheduledDayApplied } = buildAdminJobListFilters({ kpi: "open" });
+  assert.equal(scheduledDayApplied, false);
+  assert.equal(query.dateTime, undefined);
+});

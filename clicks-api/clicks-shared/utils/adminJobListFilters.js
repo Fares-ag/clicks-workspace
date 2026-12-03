@@ -217,9 +217,17 @@ function resolveTechnicianFilter(technicianParam, technicianIdParam, techRoster)
 
 /**
  * Builds Mongo query fragments for GET /api/jobs (admin list).
- * @returns {{ query: object, exprClauses: object[], filterKeyParts: string[] }}
+ *
+ * `scheduledDay` ({ start, end }) is the day used when no dates are picked:
+ * the status cards and Unpaid then count, and list, only the jobs scheduled
+ * that day (owner, 3 Dec 2026: "show today's data unless I play with the
+ * filter dates"). Picked dates always win, and the event cards (created,
+ * completed, cancelled, revenue) keep their own day.
+ *
+ * @returns {{ query: object, sort: object, filterKeyParts: string[],
+ *   hasListFilters: boolean, scheduledDayApplied: boolean }}
  */
-function buildAdminJobListFilters(rawQuery, { techRoster } = {}) {
+function buildAdminJobListFilters(rawQuery, { techRoster, scheduledDay } = {}) {
   const {
     search = "",
     status,
@@ -345,6 +353,15 @@ function buildAdminJobListFilters(rawQuery, { techRoster } = {}) {
     if (toBounds) filterKeyParts.push(`dt:${dateTo}`);
   }
 
+  // Not a key part: the snapshot still reads "Today", not "Filtered". Callers
+  // that cache must add the day to their key themselves.
+  const scheduledDayApplied = Boolean(
+    !hasDateFilter && !isEventKpi && scheduledDay && scheduledDay.start && scheduledDay.end
+  );
+  if (scheduledDayApplied) {
+    query.dateTime = { $gte: scheduledDay.start, $lte: scheduledDay.end };
+  }
+
   const fromMin = parseTimeMinutes(timeFrom);
   const toMin = parseTimeMinutes(timeTo);
   if (!isEventKpi && (fromMin != null || toMin != null)) {
@@ -386,6 +403,7 @@ function buildAdminJobListFilters(rawQuery, { techRoster } = {}) {
         businessPortal === "1" ||
         businessPortal === "true"
     ),
+    scheduledDayApplied,
   };
 }
 

@@ -98,6 +98,10 @@ function JobStatsStrip({
   const fmt = (value) => n(value).toLocaleString();
 
   const revenueToday = Number(earnings.today) || 0;
+  // Every card counts today's jobs until dates are picked (owner, 3 Dec 2026).
+  // With dates the section title says so; the hint stays short.
+  const scoped = (text) =>
+    scopedByDate ? text.charAt(0).toUpperCase() + text.slice(1) : `Today: ${text}`;
   const createdOrScheduled = n(jobs.createdToday ?? jobs.total);
   const cancelledToday = n(jobs.cancelledToday ?? jobs.cancelled);
 
@@ -110,10 +114,10 @@ function JobStatsStrip({
           </h2>
           <p className="jobs-stats-panel-subtitle">
             {scopedByDate
-              ? "Today cards follow the selected dates. Live cards are open jobs in that range. Tap a card to list the same jobs."
+              ? "Every card follows the selected dates. Tap a card to list the same jobs."
               : scopedByFilters
-                ? "Counts match your search and filters. Tap a card to list the same jobs."
-                : `Today cards use ${marketPlace()} time. Live cards are open jobs right now. Tap a card to list the same jobs.`}
+                ? `Today's jobs (${marketPlace()} time) that match your search and filters. Pick dates in Filter to see other days. Tap a card to list the same jobs.`
+                : `Every card counts today's jobs (${marketPlace()} time). Pick dates in Filter to see other days. Tap a card to list the same jobs.`}
             {updatedAt ? (
               <span className="jobs-stats-updated">
                 {" "}
@@ -188,7 +192,7 @@ function JobStatsStrip({
           />
           <StatChip
             label="Unpaid"
-            hint="Open or completed jobs still unpaid (not cancelled)"
+            hint={scoped("not paid yet (not cancelled)")}
             value={fmt(jobs.unpaid)}
             active={activeFilter === "unpaid"}
             onClick={() => toggle("unpaid")}
@@ -215,11 +219,13 @@ function JobStatsStrip({
       </div>
 
       <div className="jobs-stats-section">
-        <h3 className="jobs-stats-section-title">Live pipeline</h3>
-        <div className="jobs-stats-grid" role="group" aria-label="Live job counts">
+        <h3 className="jobs-stats-section-title">
+          {scopedByDate ? "By status, in selected dates" : "Today by status"}
+        </h3>
+        <div className="jobs-stats-grid" role="group" aria-label="Job counts by status">
           <StatChip
             label="Open"
-            hint="Pending through on hold — not completed or cancelled"
+            hint={scoped("not completed or cancelled")}
             value={fmt(jobs.open)}
             active={activeFilter === "open"}
             onClick={() => toggle("open")}
@@ -227,7 +233,7 @@ function JobStatsStrip({
           />
           <StatChip
             label="Pending"
-            hint="Awaiting technician assignment"
+            hint={scoped("waiting for a technician")}
             value={fmt(jobs.pending)}
             active={activeFilter === "pending"}
             onClick={() => toggle("pending")}
@@ -236,7 +242,7 @@ function JobStatsStrip({
           />
           <StatChip
             label={getJobStatusLabel("assigned")}
-            hint="Assigned, not yet accepted"
+            hint={scoped("assigned, not yet accepted")}
             value={fmt(jobs.assigned)}
             active={activeFilter === "assigned"}
             onClick={() => toggle("assigned")}
@@ -244,7 +250,7 @@ function JobStatsStrip({
           />
           <StatChip
             label={getJobStatusLabel("accepted")}
-            hint="Accepted by technician (not returning from workshop)"
+            hint={scoped("accepted by the technician")}
             value={fmt(jobs.accepted)}
             active={activeFilter === "accepted"}
             onClick={() => toggle("accepted")}
@@ -252,7 +258,7 @@ function JobStatsStrip({
           />
           <StatChip
             label={getJobStatusLabel("en_route")}
-            hint="Technician on the way"
+            hint={scoped("technician on the way")}
             value={fmt(jobs.enRoute)}
             active={activeFilter === "en_route"}
             onClick={() => toggle("en_route")}
@@ -261,7 +267,7 @@ function JobStatsStrip({
           />
           <StatChip
             label={getJobStatusLabel("arrived")}
-            hint="Technician on site"
+            hint={scoped("technician on site")}
             value={fmt(jobs.arrived)}
             active={activeFilter === "arrived"}
             onClick={() => toggle("arrived")}
@@ -270,7 +276,7 @@ function JobStatsStrip({
           />
           <StatChip
             label={getJobStatusLabel("in_progress")}
-            hint="Work started"
+            hint={scoped("work started")}
             value={fmt(jobs.inProgress)}
             active={activeFilter === "in_progress"}
             onClick={() => toggle("in_progress")}
@@ -279,7 +285,7 @@ function JobStatsStrip({
           />
           <StatChip
             label="On hold"
-            hint="Paused on site (excludes workshop)"
+            hint={scoped("paused on site (not workshop)")}
             value={fmt(jobs.onHold)}
             active={activeFilter === "on_hold"}
             onClick={() => toggle("on_hold")}
@@ -288,7 +294,7 @@ function JobStatsStrip({
           />
           <StatChip
             label="At garage"
-            hint="Vehicle at workshop"
+            hint={scoped("vehicle at the workshop")}
             value={fmt(jobs.atGarage)}
             active={activeFilter === "at_garage"}
             onClick={() => toggle("at_garage")}
@@ -297,7 +303,7 @@ function JobStatsStrip({
           />
           <StatChip
             label="Returning"
-            hint="Ready for drop-off"
+            hint={scoped("ready for drop-off")}
             value={fmt(jobs.returning)}
             active={activeFilter === "returning"}
             onClick={() => toggle("returning")}

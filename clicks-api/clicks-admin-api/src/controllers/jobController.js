@@ -135,10 +135,17 @@ async function getJobListStats(req, res) {
     );
     const techRosterForFilter = needsTechRoster ? await getSlimTechnicianRoster() : [];
 
-    const { query: baseQuery, filterKeyParts } = buildAdminJobStatsBaseFilters(
-      req.query,
-      { techRoster: techRosterForFilter }
-    );
+    // With no dates picked, every card is today's (owner, 3 Dec 2026): the
+    // status cards and Unpaid count the jobs scheduled today, not all jobs.
+    const scheduledDay = { start: startOfQatarDay(), end: endOfQatarDay() };
+    const {
+      query: baseQuery,
+      filterKeyParts,
+      scheduledDayApplied,
+    } = buildAdminJobStatsBaseFilters(req.query, {
+      techRoster: techRosterForFilter,
+      scheduledDay,
+    });
     const query = applyJobSearchToQuery({ ...baseQuery }, search);
     const hasDateFilter = Boolean(
       str(req.query.dateFrom).trim() || str(req.query.dateTo).trim()
@@ -160,7 +167,8 @@ async function getJobListStats(req, res) {
       { techRoster: techRosterForFilter }
     );
     const queryNoDates = applyJobSearchToQuery({ ...baseNoDates }, search);
-    const cacheKey = `clicks:admin:payload:job-stats:${str(search)}|${filterKeyParts.join(",")}`;
+    const dayKey = scheduledDayApplied ? `|day:${scheduledDay.start.toISOString()}` : "";
+    const cacheKey = `clicks:admin:payload:job-stats:${str(search)}|${filterKeyParts.join(",")}${dayKey}`;
 
     const payload = await getCachedPayload(cacheKey, 15000, async () => {
       const kpiCtx = { rangeStart, rangeEnd };
@@ -268,12 +276,21 @@ async function getJobs(req, res) {
     );
     const techRosterForFilter = needsTechRoster ? await getSlimTechnicianRoster() : [];
 
+    // A tapped card lists what it counted: with no dates picked, today's jobs.
+    // The plain list (no card) still shows every job.
+    const scheduledDay = str(req.query.kpi).trim()
+      ? { start: startOfQatarDay(), end: endOfQatarDay() }
+      : null;
     const {
       query: filterQuery,
       filterKeyParts,
       hasListFilters,
       sort: listSort,
-    } = buildAdminJobListFilters(req.query, { techRoster: techRosterForFilter });
+      scheduledDayApplied,
+    } = buildAdminJobListFilters(req.query, {
+      techRoster: techRosterForFilter,
+      scheduledDay,
+    });
 
     let query = { ...filterQuery };
 
@@ -282,7 +299,8 @@ async function getJobs(req, res) {
     }
 
     const hasFilter = Boolean(str(search).trim() || hasListFilters);
-    const countKey = `admin_jobs:${str(search)}|${filterKeyParts.join(",")}`;
+    const dayKey = scheduledDayApplied ? `|day:${scheduledDay.start.toISOString()}` : "";
+    const countKey = `admin_jobs:${str(search)}|${filterKeyParts.join(",")}${dayKey}`;
     const skip = (page - 1) * limitNum;
     const cacheKey = `clicks:admin:payload:job-list:${page}:${limitNum}:${countKey}`;
 
