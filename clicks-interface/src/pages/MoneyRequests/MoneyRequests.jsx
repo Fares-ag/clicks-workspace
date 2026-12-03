@@ -6,15 +6,25 @@ import {
 } from "../../store/financeApi";
 import { usePageVisible } from "../../hooks/usePageVisible";
 import { currentMarket } from "../../utils/market";
+import {
+  ApproveDialog,
+  RefuseDialog,
+  STALE_MESSAGE,
+  SentDialog,
+  money,
+  requestLabel,
+} from "./MoneyRequestDialogs.jsx";
 import "./MoneyRequests.css";
 
 /**
- * Technicians' money requests, as the finance portal lists them, to read only.
- * Only finance approves, refuses and marks a request sent (owner, 1 Dec 2026).
+ * Technicians' money requests, as the finance portal lists them. Full admins
+ * can approve, refuse and mark them sent here too (owner, 3 Dec 2026: "admin
+ * should also have a functionality for money requests"); until then only
+ * finance could (owner, 1 Dec 2026).
  */
 
 const TABS = [
-  { key: "waiting", label: "Waiting for finance", counted: true },
+  { key: "waiting", label: "Waiting", counted: true },
   { key: "approved", label: "Approved, to send", counted: true },
   { key: "sent", label: "Sent" },
   { key: "refused", label: "Refused" },
@@ -23,7 +33,7 @@ const TAB_KEYS = TABS.map((tab) => tab.key);
 const PAGE_SIZE = 20;
 
 const EMPTY = {
-  waiting: "No requests waiting for finance.",
+  waiting: "No requests waiting.",
   approved: "Nothing approved and waiting to be sent.",
   sent: "No requests sent yet.",
   refused: "No refused or cancelled requests.",
@@ -33,20 +43,6 @@ const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery stock" };
 
 function purposeLabel(request) {
   return request?.purpose_label || PURPOSE_LABELS[request?.purpose] || "Purchase";
-}
-
-function requestLabel(request) {
-  if (request?.label) return request.label;
-  return request?.number ? `MR-${request.number}` : "Request";
-}
-
-function money(value, currency) {
-  const num = Number(value);
-  if (value === null || value === undefined || !Number.isFinite(num)) return "—";
-  return `${currency || currentMarket().currency || "QAR"} ${num.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
 }
 
 function timeZone() {
@@ -196,12 +192,12 @@ function AmountCell({ request }) {
   );
 }
 
-/** Where the request stands, and who in finance moved it. */
+/** Where the request stands, and who moved it (finance, or an admin). */
 function StatusCell({ request, now }) {
   if (request.status === "waiting") {
     return (
       <td data-label="Status">
-        <span className="amr-pill amr-pill--amber">Waiting for finance</span>
+        <span className="amr-pill amr-pill--amber">Waiting for approval</span>
         <div className="amr-sub">for {timeAgo(request.created_at, now).replace(" ago", "") || "a moment"}</div>
       </td>
     );
@@ -254,7 +250,30 @@ function StatusCell({ request, now }) {
   );
 }
 
-function RequestRow({ request, onPhoto, now }) {
+/** Buttons for an open request: refuse, and approve or mark as sent. */
+function ActionCell({ request, onAction }) {
+  if (request.status !== "waiting" && request.status !== "approved") return <td className="amr-action-cell" />;
+  return (
+    <td className="amr-action-cell" data-label="Action">
+      <div className="amr-actions">
+        <button type="button" className="amr-act-btn amr-act-btn--ghost" onClick={() => onAction("refuse", request)}>
+          Refuse
+        </button>
+        {request.status === "waiting" ? (
+          <button type="button" className="amr-act-btn" onClick={() => onAction("approve", request)}>
+            Approve
+          </button>
+        ) : (
+          <button type="button" className="amr-act-btn" onClick={() => onAction("sent", request)}>
+            Mark as sent
+          </button>
+        )}
+      </div>
+    </td>
+  );
+}
+
+function RequestRow({ request, onPhoto, onAction, withActions, now }) {
   return (
     <tr>
       <td data-label="Request">
@@ -268,7 +287,7 @@ function RequestRow({ request, onPhoto, now }) {
       <ForCell request={request} />
       <td className="amr-note" data-label="Note">
         <div>{request.note || "—"}</div>
-        {request.finance_note ? <div className="amr-sub">Finance: {request.finance_note}</div> : null}
+        {request.finance_note ? <div className="amr-sub">Note to technician: {request.finance_note}</div> : null}
       </td>
       <td data-label="Photo">
         {request.has_photo ? (
@@ -286,6 +305,7 @@ function RequestRow({ request, onPhoto, now }) {
       </td>
       <AmountCell request={request} />
       <StatusCell request={request} now={now} />
+      {withActions ? <ActionCell request={request} onAction={onAction} /> : null}
     </tr>
   );
 }
@@ -301,11 +321,13 @@ function MoneyRequests() {
   const tab = TAB_KEYS.includes(asked) ? asked : "waiting";
   const [page, setPage] = useState(1);
   const [photo, setPhoto] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [notice, setNotice] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const pageVisible = usePageVisible();
 
   // The Refused tab lists refused and cancelled together (one server list).
-  const { data, isLoading, isFetching, error } = useGetAdminMoneyRequestsQuery(
+  const { data, isLoading, isFetching, error, refetch } = useGetAdminMoneyRequestsQuery(
     { status: tab === "refused" ? "refused,cancelled" : tab, page, limit: PAGE_SIZE },
     { pollingInterval: pageVisible ? 60000 : 0, refetchOnMountOrArgChange: true }
   );
@@ -320,10 +342,25 @@ function MoneyRequests() {
   const total = data?.total || 0;
   const counts = data?.counts || {};
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  // Open requests can be acted on: those two tabs get the Action column.
+  const withActions = tab === "waiting" || tab === "approved";
+  const columns = withActions ? 8 : 7;
 
   const switchTab = (key) => {
     setPage(1);
+    setNotice(null);
     setParams(key === "waiting" ? {} : { status: key }, { replace: true });
+  };
+
+  const closeDialog = (result) => {
+    setDialog(null);
+    if (!result) return;
+    if (result.stale) {
+      setNotice({ kind: "error", text: STALE_MESSAGE });
+      refetch();
+      return;
+    }
+    if (result.message) setNotice({ kind: "ok", text: result.message });
   };
 
   return (
@@ -332,11 +369,11 @@ function MoneyRequests() {
         <div>
           <h1 className="amr-title">Money requests</h1>
           <p className="amr-subtitle">
-            What technicians asked finance for from their app: parts and battery stock, sent by Fawran.
+            What technicians asked for in their app: parts and battery stock, sent by Fawran.
           </p>
         </div>
         <span className="amr-readonly-note">
-          Read-only. Finance approves and sends them in the finance portal.
+          Finance sees the same list in the finance portal. Whoever acts first, the other sees it.
         </span>
       </div>
 
@@ -362,6 +399,14 @@ function MoneyRequests() {
       </div>
 
       {error ? <p className="amr-error">{errorText(error)}</p> : null}
+      {notice ? (
+        <p className={notice.kind === "ok" ? "amr-notice" : "amr-error"} role="status">
+          {notice.text}
+          <button type="button" className="amr-notice-close" aria-label="Dismiss" onClick={() => setNotice(null)}>
+            ×
+          </button>
+        </p>
+      ) : null}
 
       <div className={`amr-card${isFetching && !isLoading ? " amr-fetching" : ""}`}>
         <div className="amr-table-wrap">
@@ -375,24 +420,35 @@ function MoneyRequests() {
                 <th>Photo</th>
                 <th className="amr-num">Amount</th>
                 <th>Status</th>
+                {withActions ? <th className="amr-action-head">Action</th> : null}
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="amr-empty">
+                  <td colSpan={columns} className="amr-empty">
                     Loading…
                   </td>
                 </tr>
               ) : requests.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="amr-empty">
+                  <td colSpan={columns} className="amr-empty">
                     {error ? "—" : EMPTY[tab]}
                   </td>
                 </tr>
               ) : (
                 requests.map((request) => (
-                  <RequestRow key={request.id} request={request} now={now} onPhoto={setPhoto} />
+                  <RequestRow
+                    key={request.id}
+                    request={request}
+                    now={now}
+                    onPhoto={setPhoto}
+                    withActions={withActions}
+                    onAction={(kind, row) => {
+                      setNotice(null);
+                      setDialog({ kind, request: row });
+                    }}
+                  />
                 ))
               )}
             </tbody>
@@ -415,6 +471,9 @@ function MoneyRequests() {
       ) : null}
 
       {photo ? <PhotoViewer request={photo} onClose={() => setPhoto(null)} /> : null}
+      {dialog?.kind === "approve" ? <ApproveDialog request={dialog.request} onClose={closeDialog} /> : null}
+      {dialog?.kind === "refuse" ? <RefuseDialog request={dialog.request} onClose={closeDialog} /> : null}
+      {dialog?.kind === "sent" ? <SentDialog request={dialog.request} onClose={closeDialog} /> : null}
     </div>
   );
 }

@@ -70,7 +70,8 @@ export const financeApi = apiSlice.injectEndpoints({
       },
       providesTags: ["FinanceOverview"],
     }),
-    // Technicians' money requests, read-only (finance acts on them).
+    // Technicians' money requests: the list finance sees. Full admins can
+    // also approve, refuse and mark them sent (owner, 3 Dec 2026).
     getAdminMoneyRequests: builder.query({
       query: ({ status = "waiting", page = 1, limit = 20 } = {}) => {
         const params = new URLSearchParams();
@@ -85,6 +86,30 @@ export const financeApi = apiSlice.injectEndpoints({
       query: (id) => ({ url: `/finance-overview/money-requests/${id}/photo`, method: "GET" }),
       keepUnusedDataFor: 300,
     }),
+    approveAdminMoneyRequest: builder.mutation({
+      query: ({ id, amount, note }) => ({
+        url: `/finance-overview/money-requests/${id}/approve`,
+        method: "POST",
+        body: { amount, note },
+      }),
+      invalidatesTags: ["FinanceOverview", "NavBadges"],
+    }),
+    refuseAdminMoneyRequest: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: `/finance-overview/money-requests/${id}/refuse`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: ["FinanceOverview", "NavBadges"],
+    }),
+    markAdminMoneyRequestSent: builder.mutation({
+      query: ({ id, amount, date }) => ({
+        url: `/finance-overview/money-requests/${id}/sent`,
+        method: "POST",
+        body: { amount, date },
+      }),
+      invalidatesTags: ["FinanceOverview", "NavBadges"],
+    }),
   }),
 });
 
@@ -97,4 +122,7 @@ export const {
   useGetFinanceOverviewJobsQuery,
   useGetAdminMoneyRequestsQuery,
   useLazyGetAdminMoneyRequestPhotoQuery,
+  useApproveAdminMoneyRequestMutation,
+  useRefuseAdminMoneyRequestMutation,
+  useMarkAdminMoneyRequestSentMutation,
 } = financeApi;

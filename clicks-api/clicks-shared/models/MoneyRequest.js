@@ -5,6 +5,8 @@ const mongoose = require("mongoose");
  * or the van's battery stock (owner, 1 Dec: "purchases will only be Parts and
  * Battery Stock"). Finance approves it, sends the money by Fawran and marks it
  * sent; sending puts the matching lines into the technician's settlement.
+ * A full admin may do the same from the admin website (owner, 3 Dec 2026);
+ * who acted is then an Admin, in the *_by_admin fields.
  * See docs/specs/money-requests.md.
  */
 const MONEY_REQUEST_PURPOSES = ["job_part", "battery_stock"];
@@ -18,8 +20,10 @@ const MoneyRequestHistorySchema = new mongoose.Schema(
       required: true,
     },
     at: { type: Date, default: Date.now },
-    // A finance user for approve/refuse/sent; null when the technician acted.
+    // Who approved, refused or marked sent: a finance user, or a full admin
+    // on the admin website. Both null when the technician acted.
     finance_user_id: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
+    admin_id: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     amount: { type: Number, default: null },
     note: { type: String, default: "", maxlength: 500 },
   },
@@ -65,6 +69,10 @@ const MoneyRequestSchema = new mongoose.Schema(
     refused_at: { type: Date, default: null },
     sent_by: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
     sent_at: { type: Date, default: null },
+    // The same, when a full admin acted on the admin website instead of finance.
+    approved_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    refused_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    sent_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     cancelled_at: { type: Date, default: null },
 
     // The settlement whose money movements hold this request's two lines.

@@ -4,13 +4,19 @@
  * Sending books the money in the technician's settlement and, for a part, on
  * the job's costs. See docs/specs/money-requests.md.
  *
+ * A full admin can do the same from the admin website (owner, 3 Dec 2026:
+ * "admin should also have a functionality for money requests"); those routes
+ * are in routes/financeOverview.js and reuse these handlers. Who acted is
+ * kept apart: a finance user in *_by, an admin in *_by_admin.
+ *
  * Every change is a guarded update on the status it starts from, so two
- * finance users pressing the same button cannot both succeed.
+ * people pressing the same button cannot both succeed.
  */
 const {
   MoneyRequest,
   Technician,
   FinanceUser,
+  Admin,
   TechnicianSettlement,
   Notification,
 } = require("../../../clicks-shared/models");
@@ -29,6 +35,7 @@ const { currentCountryCode, currentCurrency } = require("../../../clicks-shared/
 const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { postToTechApi } = require("../utils/techApiNotify");
+const { recordAudit } = require("../utils/auditLog");
 
 const STATUSES = ["waiting", "approved", "sent", "refused", "cancelled"];
 const MAX_LIMIT = 100;
@@ -51,26 +58,64 @@ function formatAmount(value) {
   return `${currency} ${text}`;
 }
 
+/**
+ * Who is acting: a finance user signed in to the finance portal, or a full
+ * admin on the admin website. The fields each one is written into.
+ */
+function actorOf(req) {
+  if (req.financeUser?._id) {
+    const id = req.financeUser._id;
+    return { admin: false, by: (field) => ({ [field]: id, [`${field}_admin`]: null }), history: { finance_user_id: id } };
+  }
+  const id = objectId(req.user?.id || req.user?._id);
+  if (!id) return null;
+  return { admin: true, by: (field) => ({ [field]: null, [`${field}_admin`]: id }), history: { admin_id: id } };
+}
+
+/** An admin's action, in the admin audit log (finance keeps the request's history). */
+function auditAdminAction(req, actor, request, action, changes) {
+  if (!actor?.admin) return;
+  recordAudit({
+    req,
+    action: `money_request.${action}`,
+    entityType: "MoneyRequest",
+    entityId: request._id,
+    changes: { label: requestLabel(request.number), ...changes },
+    countryCode: request.countryCode,
+  });
+}
+
+const USER_FIELDS = ["approved_by", "sent_by", "refused_by"];
+
 /** Requests as the finance portal shows them: the technician's view plus who acted. */
 async function serializeForFinance(docs) {
   const technicianIds = [...new Set(docs.map((doc) => String(doc.technician_id)))];
-  const userIds = [
-    ...new Set(
-      docs.flatMap((doc) => [doc.approved_by, doc.sent_by, doc.refused_by]).filter(Boolean).map(String)
-    ),
+  const idsOf = (fields) => [
+    ...new Set(docs.flatMap((doc) => fields.map((field) => doc[field])).filter(Boolean).map(String)),
   ];
+  const userIds = idsOf(USER_FIELDS);
+  const adminIds = idsOf(USER_FIELDS.map((field) => `${field}_admin`));
   const settlementIds = [...new Set(docs.map((doc) => doc.settlement_id).filter(Boolean).map(String))];
-  const [technicians, users, settlements] = await Promise.all([
+  const [technicians, users, admins, settlements] = await Promise.all([
     technicianIds.length
       ? Technician.find({ _id: { $in: technicianIds } }).select("firstName lastName phone").lean()
       : [],
     userIds.length ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean() : [],
+    adminIds.length ? Admin.find({ _id: { $in: adminIds } }).select("firstName lastName").lean() : [],
     settlementIds.length
       ? TechnicianSettlement.find({ _id: { $in: settlementIds } }).select("number status").lean()
       : [],
   ]);
   const techById = new Map(technicians.map((tech) => [String(tech._id), tech]));
-  const userName = (id) => (id ? users.find((u) => String(u._id) === String(id))?.name || "" : "");
+  const financeNames = new Map(users.map((u) => [String(u._id), u.name || ""]));
+  // "(admin)" so finance can tell an admin did it, in both portals.
+  const adminNames = new Map(
+    admins.map((a) => [String(a._id), `${technicianName(a) || "An admin"} (admin)`])
+  );
+  const actedBy = (doc, field) => {
+    if (doc[`${field}_admin`]) return adminNames.get(String(doc[`${field}_admin`])) || "An admin";
+    return doc[field] ? financeNames.get(String(doc[field])) || "" : "";
+  };
   const settlementById = new Map(settlements.map((s) => [String(s._id), s]));
 
   return docs.map((doc) => {
@@ -83,9 +128,12 @@ async function serializeForFinance(docs) {
         name: technicianName(tech) || "Unknown technician",
         phone: tech?.phone || "",
       },
-      approved_by_name: userName(doc.approved_by),
-      sent_by_name: userName(doc.sent_by),
-      refused_by_name: userName(doc.refused_by),
+      approved_by_name: actedBy(doc, "approved_by"),
+      sent_by_name: actedBy(doc, "sent_by"),
+      refused_by_name: actedBy(doc, "refused_by"),
+      approved_by_admin: Boolean(doc.approved_by_admin),
+      sent_by_admin: Boolean(doc.sent_by_admin),
+      refused_by_admin: Boolean(doc.refused_by_admin),
       settlement: settlement
         ? { id: String(settlement._id), number: settlement.number, status: settlement.status }
         : null,
@@ -225,6 +273,8 @@ async function approveMoneyRequest(req, res) {
       return res.status(400).json({ code: "INVALID_AMOUNT", message: "Enter an amount above 0" });
     }
     const note = str(req.body?.note, { maxLength: 500 }).trim();
+    const actor = actorOf(req);
+    if (!actor) return res.status(401).json({ message: "Sign in again" });
     const now = new Date();
     const updated = await MoneyRequest.findOneAndUpdate(
       { _id: id, status: "waiting" },
@@ -233,11 +283,11 @@ async function approveMoneyRequest(req, res) {
           status: "approved",
           amount_approved: amount,
           finance_note: note,
-          approved_by: req.financeUser._id,
+          ...actor.by("approved_by"),
           approved_at: now,
         },
         $push: {
-          history: { action: "approve", at: now, finance_user_id: req.financeUser._id, amount, note },
+          history: { action: "approve", at: now, ...actor.history, amount, note },
         },
       },
       { new: true, lean: true }
@@ -245,6 +295,11 @@ async function approveMoneyRequest(req, res) {
     if (!updated) {
       return notFoundOrConflict(res, id, "NOT_WAITING", "This request is no longer waiting.");
     }
+    auditAdminAction(req, actor, updated, "approve", {
+      amount_requested: updated.amount_requested,
+      amount_approved: amount,
+      note,
+    });
     await tellTechnician(updated, req);
     const [request] = await serializeForFinance([updated]);
     res.json({ request });
@@ -263,6 +318,8 @@ async function refuseMoneyRequest(req, res) {
     if (reason.length < 3) {
       return res.status(400).json({ code: "REASON_REQUIRED", message: "Write the reason for the technician" });
     }
+    const actor = actorOf(req);
+    if (!actor) return res.status(401).json({ message: "Sign in again" });
     const now = new Date();
     const updated = await MoneyRequest.findOneAndUpdate(
       { _id: id, status: { $in: ["waiting", "approved"] } },
@@ -270,16 +327,17 @@ async function refuseMoneyRequest(req, res) {
         $set: {
           status: "refused",
           refused_reason: reason,
-          refused_by: req.financeUser._id,
+          ...actor.by("refused_by"),
           refused_at: now,
         },
-        $push: { history: { action: "refuse", at: now, finance_user_id: req.financeUser._id, note: reason } },
+        $push: { history: { action: "refuse", at: now, ...actor.history, note: reason } },
       },
       { new: true, lean: true }
     );
     if (!updated) {
       return notFoundOrConflict(res, id, "NOT_OPEN", "This request was already sent, refused or cancelled.");
     }
+    auditAdminAction(req, actor, updated, "refuse", { reason });
     await tellTechnician(updated, req);
     const [request] = await serializeForFinance([updated]);
     res.json({ request });
@@ -307,6 +365,8 @@ async function markMoneyRequestSent(req, res) {
       return res.status(400).json({ code: "INVALID_DATE", message: "Enter the day it was sent (not in the future)" });
     }
 
+    const actor = actorOf(req);
+    if (!actor) return res.status(401).json({ message: "Sign in again" });
     const now = new Date();
     const sent = await MoneyRequest.findOneAndUpdate(
       { _id: id, status: "approved" },
@@ -316,11 +376,11 @@ async function markMoneyRequestSent(req, res) {
           amount_sent: amount,
           fawran_reference: reference,
           sent_date: date,
-          sent_by: req.financeUser._id,
+          ...actor.by("sent_by"),
           sent_at: now,
         },
         $push: {
-          history: { action: "sent", at: now, finance_user_id: req.financeUser._id, amount, note: reference },
+          history: { action: "sent", at: now, ...actor.history, amount, note: reference },
         },
       },
       { new: true, lean: true }
@@ -349,6 +409,12 @@ async function markMoneyRequestSent(req, res) {
       { $set: { job_cost_added: jobCost.added, job_cost_note: jobCost.note } },
       { new: true, lean: true }
     );
+    auditAdminAction(req, actor, final, "sent", {
+      amount_sent: amount,
+      sent_date: date,
+      settlement: settlement?.number ?? null,
+      job_cost_added: jobCost.added,
+    });
 
     await tellTechnician(final, req);
     const [request] = await serializeForFinance([final]);
