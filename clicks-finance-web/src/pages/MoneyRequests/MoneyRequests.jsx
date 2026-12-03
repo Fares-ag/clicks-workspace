@@ -8,6 +8,7 @@ import {
 import { playChime, useSoundOn } from "../../utils/requestChime";
 import { ApproveDialog, PhotoDialog, RefuseDialog, SentDialog } from "./MoneyRequestDialogs.jsx";
 import {
+  PURPOSE_LABELS,
   STALE_MESSAGE,
   askedAt,
   formatDay,
@@ -16,6 +17,7 @@ import {
   purposeLabel,
   requestLabel,
   timeAgo,
+  todayKey,
 } from "./moneyRequestUi";
 import "../Settlements/Settlements.css";
 import "../Money/Money.css";
@@ -29,6 +31,9 @@ const TABS = [
 ];
 const TAB_KEYS = TABS.map((tab) => tab.key);
 const PAGE_SIZE = 20;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** The Sent tab's filters, kept in the address so a filtered list can be shared. */
+const FILTER_KEYS = ["q", "purpose", "from", "to"];
 
 const EMPTY = {
   waiting: "No requests waiting. New ones appear here with a sound.",
@@ -181,7 +186,10 @@ function RequestRow({ request, onAction, onPhoto, now }) {
     <tr>
       <td data-label="Asked">
         <div className="mr-strong mr-nowrap">{askedAt(request.created_at)}</div>
-        <div className="mr-sub">{timeAgo(request.created_at, now)}</div>
+        <div className="mr-sub">
+          {request.number ? <span className="mr-nowrap">{requestLabel(request)} · </span> : null}
+          {timeAgo(request.created_at, now)}
+        </div>
       </td>
       <td data-label="Technician">
         <div className="mr-strong">{request.technician?.name || "—"}</div>
@@ -212,10 +220,93 @@ function RequestRow({ request, onAction, onPhoto, now }) {
   );
 }
 
+/**
+ * The Sent tab's filters (owner, 3 Dec 2026: the admin website's Sent filters,
+ * on the finance portal too).
+ */
+function SentFilters({ searchText, onSearchText, purpose, from, to, onChange, onClear, active }) {
+  const today = todayKey();
+  return (
+    <div className="mr-filters" role="search" aria-label="Filter sent requests">
+      <div className="mr-filter mr-filter--search">
+        <label className="mr-filter-label" htmlFor="mr-filter-search">
+          Search
+        </label>
+        <input
+          id="mr-filter-search"
+          type="search"
+          className="mr-filter-input"
+          placeholder="Technician name or phone, job, Fawran reference, MR number"
+          value={searchText}
+          maxLength={64}
+          onChange={(event) => onSearchText(event.target.value)}
+        />
+      </div>
+      <div className="mr-filter">
+        <label className="mr-filter-label" htmlFor="mr-filter-purpose">
+          For
+        </label>
+        <select
+          id="mr-filter-purpose"
+          className="mr-filter-input"
+          value={purpose}
+          onChange={(event) => onChange({ purpose: event.target.value })}
+        >
+          <option value="">Everything</option>
+          {Object.entries(PURPOSE_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="mr-filter">
+        <label className="mr-filter-label" htmlFor="mr-filter-from">
+          Sent from
+        </label>
+        <input
+          id="mr-filter-from"
+          type="date"
+          className="mr-filter-input"
+          value={from}
+          max={to || today}
+          onChange={(event) => onChange({ from: event.target.value })}
+        />
+      </div>
+      <div className="mr-filter">
+        <label className="mr-filter-label" htmlFor="mr-filter-to">
+          Sent to
+        </label>
+        <input
+          id="mr-filter-to"
+          type="date"
+          className="mr-filter-input"
+          value={to}
+          min={from || undefined}
+          max={today}
+          onChange={(event) => onChange({ to: event.target.value })}
+        />
+      </div>
+      <button type="button" className="mr-filter-clear" disabled={!active} onClick={onClear}>
+        Clear
+      </button>
+    </div>
+  );
+}
+
 function MoneyRequests() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("status");
   const tab = TAB_KEYS.includes(asked) ? asked : "waiting";
+  const onSent = tab === "sent";
+  // Sent tab filters: search is typed (sent after a pause), the rest go at once.
+  const q = params.get("q") || "";
+  const purpose = PURPOSE_LABELS[params.get("purpose")] ? params.get("purpose") : "";
+  const from = DAY_RE.test(params.get("from") || "") ? params.get("from") : "";
+  const to = DAY_RE.test(params.get("to") || "") ? params.get("to") : "";
+  const [searchText, setSearchText] = useState(q);
+  const [typedSearch, setTypedSearch] = useState(q.trim());
+  const filtering = onSent && Boolean(q || purpose || from || to);
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null);
   const [photo, setPhoto] = useState(null);
@@ -228,6 +319,7 @@ function MoneyRequests() {
     status: tab === "refused" ? "refused,cancelled" : tab,
     page,
     limit: PAGE_SIZE,
+    ...(onSent ? { search: q, purpose, from, to } : {}),
   });
 
   // The menu polls the counts; a change there means the list is out of date.
@@ -258,8 +350,46 @@ function MoneyRequests() {
   const switchTab = (key) => {
     setPage(1);
     setNotice(null);
+    setSearchText("");
     setParams(key === "waiting" ? {} : { status: key }, { replace: true });
   };
+
+  const changeFilters = (changes) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setPage(1);
+    setParams(next, { replace: true });
+  };
+
+  const clearFilters = () => {
+    setSearchText("");
+    const next = new URLSearchParams(params);
+    FILTER_KEYS.forEach((key) => next.delete(key));
+    setPage(1);
+    setParams(next, { replace: true });
+  };
+
+  // The search box waits for a pause in typing.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTypedSearch(searchText.trim()), 400);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
+
+  // Then it goes into the address (and so to the server).
+  useEffect(() => {
+    if (!onSent || typedSearch === q) return;
+    changeFilters({ q: typedSearch });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typedSearch]);
+
+  // Back and forward in the browser bring their own search with them.
+  useEffect(() => {
+    if (q !== typedSearch) setSearchText(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
 
   const refreshList = () => main.refetch();
 
@@ -338,6 +468,35 @@ function MoneyRequests() {
         <p className="money-error">{error?.data?.message || "Could not load the requests. Try again."}</p>
       ) : null}
 
+      {onSent ? (
+        <>
+          <SentFilters
+            searchText={searchText}
+            onSearchText={setSearchText}
+            purpose={purpose}
+            from={from}
+            to={to}
+            onChange={changeFilters}
+            onClear={clearFilters}
+            active={filtering || Boolean(searchText.trim())}
+          />
+          {main.data && !error ? (
+            <p className="mr-sent-summary" aria-live="polite">
+              <strong>
+                {total} request{total === 1 ? "" : "s"}
+              </strong>
+              {filtering ? (total === 1 ? " matches" : " match") : " sent in all"}
+              {typeof main.data.sent_total === "number" ? (
+                <>
+                  {" · "}
+                  <strong className="mr-num">{money(main.data.sent_total)}</strong> sent
+                </>
+              ) : null}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
       <div className={`money-card mr-card${isFetching && !isLoading ? " mr-fetching" : ""}`}>
         <div className="money-table-wrap">
           <table className="money-table mr-table">
@@ -362,7 +521,16 @@ function MoneyRequests() {
               ) : requests.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="money-empty">
-                    {EMPTY[tab]}
+                    {filtering ? (
+                      <>
+                        No sent requests match these filters.{" "}
+                        <button type="button" className="mr-link-btn" onClick={clearFilters}>
+                          Clear the filters
+                        </button>
+                      </>
+                    ) : (
+                      EMPTY[tab]
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -395,7 +563,7 @@ function MoneyRequests() {
             ← Previous
           </button>
           <span>
-            Page {page} of {pages}
+            Page {page} of {pages} · {total} request{total === 1 ? "" : "s"}
           </span>
           <button
             type="button"

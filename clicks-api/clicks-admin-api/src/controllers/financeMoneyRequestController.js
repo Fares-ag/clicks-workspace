@@ -193,7 +193,8 @@ async function tellTechnician(request, req) {
  *   purpose      job_part | battery_stock
  *   sent_from    YYYY-MM-DD, first day sent (market day, inclusive)
  *   sent_to      YYYY-MM-DD, last day sent (inclusive)
- *   search       MR-123 or 123, a job reference, or a technician's name or phone
+ *   search       MR-123 or 123, a job reference, a Fawran reference, or a
+ *                technician's name or phone
  * Returns the conditions to add to the list's filter (none when no filter is set).
  */
 async function listFilterConditions(query) {
@@ -210,7 +211,8 @@ async function listFilterConditions(query) {
 
   const search = str(query.search, { maxLength: 64 }).trim();
   if (search) {
-    const or = [{ job_reference: new RegExp(escapeRegex(search.replace(/^#/, "")), "i") }];
+    const text = new RegExp(escapeRegex(search.replace(/^#/, "")), "i");
+    const or = [{ job_reference: text }, { fawran_reference: text }];
     const number = search.match(/^(?:MR[-\s]?)?#?(\d{1,9})$/i);
     if (number) or.push({ number: Number(number[1]) });
     // A technician the same way the Technicians list finds one: name or phone.

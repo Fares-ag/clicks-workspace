@@ -11,13 +11,18 @@ const countsTag = { type: "MoneyRequests", id: "COUNTS" };
 export const moneyRequestsApi = withTags.injectEndpoints({
   endpoints: (builder) => ({
     listMoneyRequests: builder.query({
-      query: ({ status, page = 1, limit = 20, technicianId } = {}) => ({
+      // search, purpose, from, to: the Sent tab's filters (from/to = day sent).
+      query: ({ status, page = 1, limit = 20, technicianId, search, purpose, from, to } = {}) => ({
         url: "/finance/money-requests",
         params: {
           page,
           limit,
           ...(status ? { status } : {}),
           ...(technicianId ? { technician_id: technicianId } : {}),
+          ...(search ? { search } : {}),
+          ...(purpose ? { purpose } : {}),
+          ...(from ? { sent_from: from } : {}),
+          ...(to ? { sent_to: to } : {}),
         },
       }),
       providesTags: [listTag],

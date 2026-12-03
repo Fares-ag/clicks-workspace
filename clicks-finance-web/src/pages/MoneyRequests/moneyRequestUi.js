@@ -58,6 +58,11 @@ function dayKey(date) {
   }).format(date);
 }
 
+/** Today in the market's calendar, YYYY-MM-DD. */
+export function todayKey() {
+  return dayKey(new Date());
+}
+
 /** "10:40 AM" today, "1 Dec, 10:40 AM" before. In the market's clock. */
 export function askedAt(iso) {
   if (!iso) return "—";

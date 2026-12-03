@@ -1,7 +1,7 @@
 /**
  * Filters on the money request list (owner, 3 Dec 2026: "in money request in
  * sent add filters"): purpose, the day sent (from and to), and a search by
- * request number, job, or technician name or phone. The Sent list also gives
+ * request number, job, Fawran reference, or technician name or phone. The Sent list also gives
  * the total sent across every page of the filter. The same list serves the
  * finance portal, so both are checked.
  */
@@ -47,7 +47,7 @@ async function setup() {
   });
   await MoneyRequest.create([
     sent(2001, omar, "job_part", 350, "2026-11-28", { job_reference: "SAN-4821" }),
-    sent(2002, omar, "battery_stock", 1200, "2026-12-01"),
+    sent(2002, omar, "battery_stock", 1200, "2026-12-01", { fawran_reference: "FWR88213" }),
     sent(2003, ravi, "job_part", 80.5, "2026-12-02", { job_reference: "SAN-5007" }),
     sent(2004, ravi, "battery_stock", 600, "2026-12-03"),
     // Not sent: never in the Sent list, whatever the filter.
@@ -87,11 +87,12 @@ test("purpose, day sent from and to (inclusive), and bad values ignored", async 
   expect(numbers(await list(admin, "status=sent&purpose=fuel&sent_from=yesterday"))).toEqual([2001, 2002, 2003, 2004]);
 });
 
-test("search by request number, job, technician name or phone", async () => {
+test("search by request number, job, Fawran reference, technician name or phone", async () => {
   const { admin } = await setup();
   expect(numbers(await list(admin, "status=sent&search=MR-2003"))).toEqual([2003]);
   expect(numbers(await list(admin, "status=sent&search=2002"))).toEqual([2002]);
   expect(numbers(await list(admin, "status=sent&search=san-4821"))).toEqual([2001]);
+  expect(numbers(await list(admin, "status=sent&search=fwr882"))).toEqual([2002]);
   expect(numbers(await list(admin, "status=sent&search=ravi"))).toEqual([2003, 2004]);
   expect(numbers(await list(admin, "status=sent&search=Omar%20Kh"))).toEqual([2001, 2002]);
   expect(numbers(await list(admin, "status=sent&search=6669"))).toEqual([2003, 2004]);
