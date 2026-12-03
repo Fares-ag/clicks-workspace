@@ -70,6 +70,21 @@ export const financeApi = apiSlice.injectEndpoints({
       },
       providesTags: ["FinanceOverview"],
     }),
+    // Technicians' money requests, read-only (finance acts on them).
+    getAdminMoneyRequests: builder.query({
+      query: ({ status = "waiting", page = 1, limit = 20 } = {}) => {
+        const params = new URLSearchParams();
+        params.set("status", status);
+        params.set("page", String(page));
+        params.set("limit", String(limit));
+        return { url: `/finance-overview/money-requests?${params.toString()}`, method: "GET" };
+      },
+      providesTags: ["FinanceOverview"],
+    }),
+    getAdminMoneyRequestPhoto: builder.query({
+      query: (id) => ({ url: `/finance-overview/money-requests/${id}/photo`, method: "GET" }),
+      keepUnusedDataFor: 300,
+    }),
   }),
 });
 
@@ -80,4 +95,6 @@ export const {
   useResetFinanceUserPasswordMutation,
   useGetFinanceOverviewSummaryQuery,
   useGetFinanceOverviewJobsQuery,
+  useGetAdminMoneyRequestsQuery,
+  useLazyGetAdminMoneyRequestPhotoQuery,
 } = financeApi;
