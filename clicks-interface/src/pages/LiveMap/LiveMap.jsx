@@ -25,6 +25,7 @@ import {
   googleMapsLoaderOptions,
 } from "../../config/googleMapsLoader";
 import "./LiveMap.css";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 const SOCKET_DOWN_POLL_MS = 10000;
 /** Floor between on-demand REST re-reads, so a burst of triggers costs one request. */
@@ -846,11 +847,12 @@ function LiveMap() {
                   }}
                 >
                   <div className="lm-tech-avatar-wrap">
-                    {t.profilePicture ? (
-                      <img src={t.profilePicture} alt="" className="lm-tech-avatar" />
-                    ) : (
-                      <div className="lm-tech-avatar-initials">{getInitials(t.firstName, t.lastName)}</div>
-                    )}
+                    <TechnicianAvatar
+                      technician={t}
+                      alt=""
+                      className="lm-tech-avatar"
+                      fallback={<div className="lm-tech-avatar-initials">{getInitials(t.firstName, t.lastName)}</div>}
+                    />
                     <span className={`lm-tech-status-dot ${getStatusClass(t.currentStatus)}`} />
                   </div>
                   <div className="lm-tech-info">

@@ -316,7 +316,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
   }
 
   const populatedJob = await Job.findById(job._id)
-    .populate("assignedTechnician", "firstName lastName phone profilePicture currentLocation")
+    .populate("assignedTechnician", "firstName lastName phone currentLocation")
     .populate("customer_id", "first_name last_name phone_number");
 
   if (service_request_id) {

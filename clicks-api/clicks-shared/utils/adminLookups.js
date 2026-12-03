@@ -6,6 +6,10 @@
  *   1. unset that array once per process
  *   2. keep the slim roster in process memory (~10 min)
  * Expired roster data is refreshed before serving lists; toggle-active warms cache after writes.
+ *
+ * The roster carries no profile photo (3 Dec 2026): photos are saved inside
+ * the record as text, and reading them made every refresh take about 8
+ * seconds. The website gets photos once, from utils/technicianAvatars.js.
  */
 const Technician = require("../models/Technician");
 const Source = require("../models/Source");
@@ -17,7 +21,6 @@ const TECH_PROJECTION = {
   firstName: 1,
   lastName: 1,
   phone: 1,
-  profilePicture: 1,
   currentStatus: 1,
   applicationStatus: 1,
   isActive: 1,
@@ -57,7 +60,6 @@ function mapTech(tech) {
     firstName: tech.firstName,
     lastName: tech.lastName,
     phone: tech.phone,
-    profilePicture: tech.profilePicture,
     currentStatus: tech.currentStatus,
     applicationStatus: tech.applicationStatus,
     isActive: tech.isActive,
@@ -143,6 +145,8 @@ async function getSlimTechnicianRoster() {
 }
 
 function invalidateTechnicianRoster() {
+  // A changed photo shows at once too.
+  require("./technicianAvatars").invalidateTechnicianAvatars();
   // Every market's copy: the caller may be head office looking at another one.
   techRosterState.forEach((state) => {
     state.generation += 1;

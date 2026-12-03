@@ -6,15 +6,12 @@ import DataTable from "../../components/DataTable/DataTable.jsx";
 import SuccessModal from "../../components/SuccessModal.jsx";
 import "./Performance.css";
 import { curCode } from "../../utils/market";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 function PerformanceNameCell({ technician, navigate }) {
   return (
     <div className="performance-name-cell" onClick={() => navigate(`/technicians/${technician._id}`)}>
-      <img
-        src={technician.profileImage || "/icons/user.svg"}
-        alt="Technician"
-        className="performance-name-img"
-      />
+      <TechnicianAvatar technician={technician} className="performance-name-img" />
       <span className="performance-name-text">
         {technician.firstName} {technician.lastName}
       </span>

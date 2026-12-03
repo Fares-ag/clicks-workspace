@@ -20,7 +20,7 @@ async function getAllPerformance(req, res) {
     
     // Get all technicians with search
     const technicians = await Technician.find(searchQuery)
-      .select("firstName lastName profilePicture email")
+      .select("firstName lastName email")
       .skip((page - 1) * limit)
       .limit(Number(limit))
       .sort({ firstName: 1 });
@@ -85,7 +85,6 @@ async function getAllPerformance(req, res) {
         _id: tech._id,
         firstName: tech.firstName,
         lastName: tech.lastName,
-        profileImage: tech.profilePicture,
         email: tech.email,
         totalEarnings: earnings?.total_earned || 0,
         completedJobs: completedJobs,
@@ -111,7 +110,7 @@ async function exportPerformanceCSV(req, res) {
   try {
     // Get all technicians (no pagination for export)
     const technicians = await Technician.find()
-      .select("firstName lastName profilePicture email")
+      .select("firstName lastName email")
       .sort({ firstName: 1 });
     
     // Get all technician IDs for efficient queries

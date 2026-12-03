@@ -8,6 +8,7 @@ import AddVehicleModal from "../../components/AddVehicleModal.jsx";
 import EditVehicleModal from "../../components/EditVehicleModal.jsx";
 import { useAdminRole } from "../../utils/adminRoles";
 import "./Vehicles.css";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 function VehicleStatusToggle({ active, onToggle, busy = false }) {
   return (
@@ -50,11 +51,7 @@ function AssignedTechnicianCell({ technician, navigate }) {
       className="vehicle-tech-cell"
       onClick={() => navigate(`/technicians/${technician._id}`)}
     >
-      <img
-        src={technician.profilePicture || "/icons/user.svg"}
-        alt="Technician"
-        className="vehicle-tech-img"
-      />
+      <TechnicianAvatar technician={technician} className="vehicle-tech-img" />
       <span className="vehicle-tech-name">
         {technician.firstName} {technician.lastName}
       </span>

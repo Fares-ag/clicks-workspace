@@ -177,7 +177,10 @@ async function setTechnicianStatus(technicianOrId, status) {
   const tech =
     technicianOrId && technicianOrId.save
       ? technicianOrId
-      : await Technician.findById(technicianOrId);
+      : // Without the pictures saved inside the record (up to 880 KB): a
+        // status change read them every time and took seconds. Saving a
+        // record read this way writes only what changed; the pictures stay.
+        await Technician.findById(technicianOrId).select("-profilePicture -homeHeroUrl");
   if (!tech) return null;
 
   const prev = tech.currentStatus;

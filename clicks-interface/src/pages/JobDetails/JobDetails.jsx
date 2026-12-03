@@ -15,6 +15,7 @@ import { jobTypeLabel, matchesJobTypeExpertise } from "../../constants/jobTypes"
 import { isSourceLockedJob, formatJobSourceLabel } from "../../utils/jobOrigin.js";
 import { getJobStatusCssClass, getJobStatusLabel } from "../../utils/jobStatusLabels";
 import { curCode, curShort, currentMarket } from "../../utils/market";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 const HOLDABLE_STATUSES = ["accepted", "en_route", "arrived", "in_progress"];
 const COMPLETABLE_STATUSES = ["pending", "assigned", "accepted", "en_route", "arrived", "in_progress", "on_hold"];
@@ -1288,9 +1289,8 @@ function JobDetails() {
                 >
                   {selectedTechnician && (
                     <>
-                      <img 
-                        src={selectedTechnician.profilePicture || "/icons/user.svg"} 
-                        alt="Technician" 
+                      <TechnicianAvatar
+                        technician={selectedTechnician}
                         className="job-details-tech-avatar"
                       />
                       <span className="job-details-select-text">
@@ -1339,8 +1339,8 @@ function JobDetails() {
                           className="job-details-tech-item"
                           onClick={() => handleTechnicianSelect(tech)}
                         >
-                          <img 
-                            src={tech.profilePicture || "/icons/user.svg"} 
+                          <TechnicianAvatar
+                            technician={tech}
                             alt={tech.firstName}
                             className="job-details-tech-item-avatar"
                           />

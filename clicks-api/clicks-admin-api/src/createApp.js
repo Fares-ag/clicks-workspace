@@ -58,6 +58,12 @@ function createAdminApp() {
       // filename from Content-Disposition; without this the header is invisible
       // to fetch() and the server can never rename the download.
       exposedHeaders: ["Content-Disposition"],
+      // The websites live on another origin, so the browser asks permission
+      // (an OPTIONS request) before nearly every call. Without this it asked
+      // again every 5 seconds: a second round trip to Europe on each click.
+      // Now it remembers the answer for 2 hours (Chrome's ceiling; Safari and
+      // Firefox keep it for less).
+      maxAge: 7200,
     })
   );
   app.use(compression());

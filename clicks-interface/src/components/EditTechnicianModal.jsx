@@ -277,7 +277,7 @@ export default function EditTechnicianModal({
                     <span className="add-tech-modal-upload-text">
                       {fields.profileImage
                         ? fields.profileImage.name
-                        : (technician.profilePicture ? "Current Image" : "Upload File here")}
+                        : (technician.profilePicture || technician.picturesOnFile?.profilePicture ? "Current Image" : "Upload File here")}
                     </span>
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
@@ -348,7 +348,7 @@ export default function EditTechnicianModal({
                     <span className="add-tech-modal-upload-text">
                       {fields.workPermitFront
                         ? fields.workPermitFront.name
-                        : (technician.workPermitFront ? "Current File" : "Upload File here")}
+                        : (technician.workPermitFront || technician.documentsOnFile?.workPermitFront ? "Current File" : "Upload File here")}
                     </span>
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
@@ -367,7 +367,7 @@ export default function EditTechnicianModal({
                     <span className="add-tech-modal-upload-text">
                       {fields.workPermitBack
                         ? fields.workPermitBack.name
-                        : (technician.workPermitBack ? "Current File" : "Upload File here")}
+                        : (technician.workPermitBack || technician.documentsOnFile?.workPermitBack ? "Current File" : "Upload File here")}
                     </span>
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
@@ -418,7 +418,7 @@ export default function EditTechnicianModal({
                     <span className="add-tech-modal-upload-text">
                       {fields.licenseFront
                         ? fields.licenseFront.name
-                        : (technician.drivingLicenseFront ? "Current File" : "Upload File here")}
+                        : (technician.drivingLicenseFront || technician.documentsOnFile?.drivingLicenseFront ? "Current File" : "Upload File here")}
                     </span>
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input
@@ -437,7 +437,7 @@ export default function EditTechnicianModal({
                     <span className="add-tech-modal-upload-text">
                       {fields.licenseBack
                         ? fields.licenseBack.name
-                        : (technician.drivingLicenseBack ? "Current File" : "Upload File here")}
+                        : (technician.drivingLicenseBack || technician.documentsOnFile?.drivingLicenseBack ? "Current File" : "Upload File here")}
                     </span>
                     <img src="/icons/job.svg" alt="Upload" className="add-tech-modal-upload-icon" />
                     <input

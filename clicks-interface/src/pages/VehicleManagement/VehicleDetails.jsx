@@ -5,6 +5,7 @@ import EditVehicleModal from "../../components/EditVehicleModal";
 import ConfirmationModal from "../../components/ConfirmationModal";
 import SuccessModal from "../../components/SuccessModal";
 import "./VehicleDetails.css";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 export default function VehicleDetails() {
   const { id } = useParams();
@@ -127,8 +128,8 @@ export default function VehicleDetails() {
                 <>
                   <div className="vehicle-details-technician-display">
                     <div className="vehicle-details-tech-avatar">
-                      <img 
-                        src={vehicle.assignedTechnician.profilePicture || "/icons/user.svg"} 
+                      <TechnicianAvatar
+                        technician={vehicle.assignedTechnician}
                         alt={vehicle.assignedTechnician.firstName}
                       />
                     </div>

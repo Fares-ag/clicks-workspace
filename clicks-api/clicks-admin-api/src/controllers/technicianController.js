@@ -220,7 +220,6 @@ function toLiveMapTechnician(t) {
     lastName: t.lastName,
     phone: t.phone,
     currentStatus: t.currentStatus,
-    profilePicture: t.profilePicture,
     location: { latitude, longitude },
     lastLocationAt,
     lastHeartbeatAt,
@@ -237,8 +236,10 @@ function toLiveMapTechnician(t) {
   };
 }
 
+// No profile photo: it is read every few seconds here, and a photo saved
+// inside the record made each read take seconds. See getAvatars below.
 const LIVE_MAP_FIELDS =
-  "firstName lastName phone profilePicture currentStatus isActive assignedVehicle currentLocation lastLocationAt lastHeartbeatAt";
+  "firstName lastName phone currentStatus isActive assignedVehicle currentLocation lastLocationAt lastHeartbeatAt";
 /** Coalesces a burst of admin tabs into one read. Short enough to be invisible. */
 const LIVE_MAP_MEMO_MS = 2000;
 // One copy per market.
@@ -521,7 +522,32 @@ function clearTechnicianReadMemos() {
 }
 
 const LIST_FIELDS =
-  "firstName lastName phone applicationStatus currentStatus isActive assignedVehicle profilePicture expertise";
+  "firstName lastName phone applicationStatus currentStatus isActive assignedVehicle expertise";
+
+/**
+ * The pictures saved inside a technician's record (profile photo, the app's
+ * home picture) are up to 0.5 MB of text each. A read that does not show them
+ * leaves them out: the primary sends large answers very slowly.
+ */
+const WITHOUT_PICTURES = "-profilePicture -homeHeroUrl";
+
+// GET /api/technicians/avatars: every technician photo of this market, by id.
+// The lists and the map carry no photo; the website asks for them here once.
+async function getAvatars(req, res) {
+  try {
+    const { getTechnicianAvatars } = require("../../../clicks-shared/utils/technicianAvatars");
+    const { avatars, etag } = await getTechnicianAvatars();
+    // The browser keeps the photos and asks only whether they changed: the
+    // answer is then a few bytes (304), not every photo again.
+    res.set("Cache-Control", "private, no-cache");
+    res.set("ETag", etag);
+    if (req.headers["if-none-match"] === etag) return res.status(304).end();
+    res.json({ avatars });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to fetch technician photos" });
+  }
+}
 
 async function getTechnicians(req, res) {
   try {
@@ -709,43 +735,93 @@ async function createTechnician(req, res) {
   }
 }
 
-/** Which of the four documents are on file, without reading the scans themselves. */
-async function documentsOnFile(technicianId) {
+const PICTURE_FIELDS = ["profilePicture", "homeHeroUrl"];
+
+/** Which of the given files are on record, without reading the files themselves. */
+async function filesOnRecord(technicianId, fields = DOCUMENT_FIELDS) {
   const [row] = await Technician.aggregate([
     { $match: { _id: new mongoose.Types.ObjectId(String(technicianId)) } },
     {
       $project: Object.fromEntries(
-        DOCUMENT_FIELDS.map((field) => [
+        fields.map((field) => [
           field,
           { $gt: [{ $strLenBytes: { $ifNull: [`$${field}`, ""] } }, 0] },
         ])
       ),
     },
   ]);
-  return Object.fromEntries(DOCUMENT_FIELDS.map((field) => [field, !!row?.[field]]));
+  return Object.fromEntries(fields.map((field) => [field, !!row?.[field]]));
+}
+
+/**
+ * The pictures and scans kept inside a technician's record: megabytes of
+ * text. Read apart from the rest of the record, and from a replica when there
+ * is one: a replica sends them about 14 times faster than the primary (3 Dec
+ * 2026), and the technician page took minutes for someone with four scans.
+ */
+async function readTechnicianFiles(technicianId, full) {
+  const fields = [...PICTURE_FIELDS, ...(full ? DOCUMENT_FIELDS : [])];
+  const row = await Technician.findById(technicianId)
+    .select(fields.map((field) => (DOCUMENT_FIELDS.includes(field) ? `+${field}` : field)).join(" "))
+    .read("secondaryPreferred")
+    .lean();
+  const files = {};
+  for (const field of fields) {
+    if (row && row[field] != null) files[field] = row[field];
+  }
+  return files;
 }
 
 // GET /api/technicians/:id
+//   ?files=0  the record without its pictures and scans, at once; the website
+//             then asks GET /api/technicians/:id/files for those.
 async function getTechnicianById(req, res) {
   try {
     const full = isFullAdminRequest(req);
+    const withFiles = req.query.files !== "0";
     // The scans are `select: false`, and "-password" alone kept them out, so
     // the Documents section always said "No document" even to an admin.
-    const projection = full
-      ? `-password -fcm_token ${DOCUMENT_FIELDS.map((field) => `+${field}`).join(" ")}`
-      : "-password -fcm_token";
-    const technician = await Technician.findById(req.params.id).select(projection).lean();
-    if (!technician) return res.status(404).json({ message: "Technician not found" });
+    const [light, files] = await Promise.all([
+      Technician.findById(req.params.id).select(`-password -fcm_token ${WITHOUT_PICTURES}`).lean(),
+      withFiles ? readTechnicianFiles(req.params.id, full) : null,
+    ]);
+    if (!light) return res.status(404).json({ message: "Technician not found" });
+    const technician = { ...light, ...(files || {}) };
 
-    const onFile = full
-      ? Object.fromEntries(DOCUMENT_FIELDS.map((field) => [field, !!technician[field]]))
-      : await documentsOnFile(technician._id);
-    const out = technicianForResponse(full ? addSASToTechnician(technician) : technician, req);
-    out.documentsOnFile = onFile;
+    const onFile =
+      full && withFiles
+        ? Object.fromEntries(DOCUMENT_FIELDS.map((field) => [field, !!technician[field]]))
+        : await filesOnRecord(
+            technician._id,
+            withFiles ? DOCUMENT_FIELDS : [...DOCUMENT_FIELDS, ...PICTURE_FIELDS]
+          );
+    const out = technicianForResponse(full && withFiles ? addSASToTechnician(technician) : technician, req);
+    out.documentsOnFile = Object.fromEntries(DOCUMENT_FIELDS.map((field) => [field, !!onFile[field]]));
+    if (!withFiles) {
+      out.picturesOnFile = Object.fromEntries(PICTURE_FIELDS.map((field) => [field, !!onFile[field]]));
+    }
     res.json({ technician: out });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technician", error: err.message });
+  }
+}
+
+// GET /api/technicians/:id/files: the photo and home picture, and for a full
+// admin the four scans. The technician page shows first and these fill in.
+async function getTechnicianFiles(req, res) {
+  try {
+    const full = isFullAdminRequest(req);
+    const [exists, files] = await Promise.all([
+      Technician.exists({ _id: req.params.id }),
+      readTechnicianFiles(req.params.id, full),
+    ]);
+    if (!exists) return res.status(404).json({ message: "Technician not found" });
+    // Signed links for files that are links; a file kept as text is left as it is.
+    res.json({ files: full ? addSASToTechnician(files) : files });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to fetch technician files", error: err.message });
   }
 }
 
@@ -911,13 +987,13 @@ async function updateTechnician(req, res) {
           current._id,
           { $set: updateData },
           { new: true, runValidators: true }
-        )
-      : await Technician.findById(current._id);
+        ).select(WITHOUT_PICTURES)
+      : await Technician.findById(current._id).select(WITHOUT_PICTURES);
     if (!technician) return res.status(404).json({ message: "Technician not found" });
 
     if (activation && !activation.to) {
       await takeDeactivatedTechnicianOffShift(technician._id, req);
-      technician = (await Technician.findById(technician._id)) || technician;
+      technician = (await Technician.findById(technician._id).select(WITHOUT_PICTURES)) || technician;
     }
     // The technician list is served from an in-process roster; without this an
     // edit did not show in the table for up to ten minutes.
@@ -961,7 +1037,7 @@ async function updateTechnician(req, res) {
         changes: {
           applicationStatus: { from: current.applicationStatus, to: status },
           rejectionReason: updateData.rejectionReason ?? current.rejectionReason ?? null,
-          documentsOnFile: await documentsOnFile(technician._id),
+          documentsOnFile: await filesOnRecord(technician._id),
         },
       });
     }
@@ -1037,7 +1113,7 @@ async function uploadDocuments(req, res) {
       current._id,
       { $set: updateData },
       { new: true }
-    );
+    ).select(WITHOUT_PICTURES);
     if (!technician) return res.status(404).json({ message: "Technician not found" });
     clearTechnicianReadMemos();
     await recordAudit({
@@ -1080,7 +1156,7 @@ async function getPerformance(req, res) {
 
 async function toggleActiveStatus(req, res) {
   try {
-    const technician = await Technician.findById(req.params.id);
+    const technician = await Technician.findById(req.params.id).select(WITHOUT_PICTURES);
     if (!technician) return res.status(404).json({ message: "Technician not found" });
 
     const wasActive = technician.isActive !== false;
@@ -1125,7 +1201,9 @@ async function toggleActiveStatus(req, res) {
     // Deactivating changed the status and the push token after the save.
     res.json({
       technician: technicianForResponse(
-        nextActive ? technician : (await Technician.findById(technician._id)) || technician,
+        nextActive
+          ? technician
+          : (await Technician.findById(technician._id).select(WITHOUT_PICTURES)) || technician,
         req
       ),
     });
@@ -1552,7 +1630,7 @@ async function assignVehicle(req, res) {
       },
     });
 
-    const updatedTech = await Technician.findById(id).populate("assignedVehicle");
+    const updatedTech = await Technician.findById(id).select(WITHOUT_PICTURES).populate("assignedVehicle");
     res.json({ technician: technicianForResponse(updatedTech, req) });
   } catch (err) {
     captureHandledError(err, req);
@@ -1565,6 +1643,8 @@ module.exports = {
   getTechnicians,
   getLiveMapTechnicians,
   getAssignmentRoster,
+  getAvatars,
+  getTechnicianFiles,
   createTechnician,
   getTechnicianById,
   updateTechnician,

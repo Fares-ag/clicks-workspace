@@ -1,4 +1,5 @@
 import { apiSlice } from "./apiSlice";
+import { toDisplayPhotos } from "../utils/technicianPhotos";
 
 export const technicianApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -39,7 +40,7 @@ export const technicianApi = apiSlice.injectEndpoints({
         method: "POST",
         body: formData
       }),
-      invalidatesTags: ["Technician"]
+      invalidatesTags: ["Technician", "TechnicianPhotos"]
     }),
     updateTechnician: builder.mutation({
       query: ({ id, formData, ...updateData }) => {
@@ -59,7 +60,7 @@ export const technicianApi = apiSlice.injectEndpoints({
           body: JSON.stringify(updateData)
         };
       },
-      invalidatesTags: ["Technician"]
+      invalidatesTags: ["Technician", "TechnicianFiles", "TechnicianPhotos"]
     }),
     deleteTechnician: builder.mutation({
       query: (id) => ({
@@ -68,12 +69,38 @@ export const technicianApi = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ["Technician"]
     }),
+    // The record without its pictures and scans (megabytes), so the page
+    // opens at once. getTechnicianFiles brings those after.
     getTechnicianById: builder.query({
       query: (id) => ({
-        url: `/technicians/${id}`,
+        url: `/technicians/${id}?files=0`,
         method: "GET"
       }),
       providesTags: ["Technician"]
+    }),
+    // Photo, home picture and (for an admin) the four scans of one technician.
+    // Asked again only after a change to the files, not after every edit.
+    getTechnicianFiles: builder.query({
+      query: (id) => ({
+        url: `/technicians/${id}/files`,
+        method: "GET"
+      }),
+      transformResponse: (response) => response?.files || {},
+      providesTags: ["TechnicianFiles"],
+      keepUnusedDataFor: 60,
+    }),
+    // Every technician photo, by technician id. Lists and job pages carry no
+    // photo; they show the one from here (see components/TechnicianAvatar).
+    // The browser keeps the answer and the server replies "not changed" in a
+    // few bytes, so asking again is cheap.
+    getTechnicianAvatars: builder.query({
+      query: () => ({
+        url: "/technicians/avatars",
+        method: "GET"
+      }),
+      transformResponse: (response) => toDisplayPhotos(response?.avatars),
+      providesTags: ["TechnicianPhotos"],
+      keepUnusedDataFor: 3600,
     }),
     uploadDocuments: builder.mutation({
       query: ({ id, formData }) => ({
@@ -82,7 +109,7 @@ export const technicianApi = apiSlice.injectEndpoints({
         body: formData,
         formData: true
       }),
-      invalidatesTags: ["Technician"]
+      invalidatesTags: ["Technician", "TechnicianFiles", "TechnicianPhotos"]
     }),
     getTechnicianPerformance: builder.query({
       query: (id) => ({
@@ -160,6 +187,8 @@ export const {
   useUpdateTechnicianMutation,
   useDeleteTechnicianMutation,
   useGetTechnicianByIdQuery,
+  useGetTechnicianFilesQuery,
+  useGetTechnicianAvatarsQuery,
   useUploadDocumentsMutation,
   useGetTechnicianPerformanceQuery,
   useGetTechnicianStatsQuery,

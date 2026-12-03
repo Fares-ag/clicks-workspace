@@ -13,6 +13,7 @@ import DatePicker from "../../components/DatePicker";
 import { useAdminRole } from "../../utils/adminRoles";
 import { usePageVisible } from "../../hooks/usePageVisible";
 import "./Dashboard.css";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 
@@ -662,7 +663,7 @@ function Dashboard() {
               <div key={tech._id} className="dashboard-table-row">
                 <span className="dashboard-table-number">{index + 1}.</span>
                 <div className="dashboard-table-tech">
-                  <img src={tech.profilePicture || "/icons/user.svg"} alt="" className="dashboard-tech-avatar" />
+                  <TechnicianAvatar technician={tech} alt="" className="dashboard-tech-avatar" />
                   <span className="dashboard-tech-name">{tech.firstName} {tech.lastName}</span>
                 </div>
                 <span className="dashboard-table-rate">{tech.acceptanceRate}%</span>

@@ -19,6 +19,7 @@ import {
 } from "../../utils/formatJobLocationDisplay.js";
 import "./Jobs.css";
 import { curShort } from "../../utils/market";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 function PaymentStatusPill({ status }) {
   return (
@@ -77,11 +78,7 @@ function AssignedTechnicianCell({ job, navigate }) {
         className="job-tech-cell"
         onClick={() => navigate(`/technicians/${technician._id}`)}
       >
-        <img
-          src={technician.profilePicture || technician.profileImage || "/icons/user.svg"}
-          alt="Technician"
-          className="job-tech-img"
-        />
+        <TechnicianAvatar technician={technician} className="job-tech-img" />
         <span className="job-tech-name">
           {technician.firstName} {technician.lastName}
         </span>

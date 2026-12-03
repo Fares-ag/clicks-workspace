@@ -11,6 +11,7 @@ import { useAdminRole } from "../../utils/adminRoles";
 import "./Technicians.css";
 import AddTechnicianModal from "../../components/AddTechnicianModal.jsx";
 import EditTechnicianModal from "../../components/EditTechnicianModal.jsx";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 function TechnicianVehicleDropdown({ technicianId, assignedVehicle, onAssign }) {
   const [open, setOpen] = useState(false);
@@ -410,11 +411,7 @@ function Technicians() {
       mobile: { featured: true, order: 0 },
       render: (row) => (
         <div className="tech-profile-photo-cell">
-          <img
-            src={row.profilePicture || "/icons/user.svg"}
-            alt="Technician"
-            className="tech-name-img"
-          />
+          <TechnicianAvatar technician={row} className="tech-name-img" />
         </div>
       )
     },

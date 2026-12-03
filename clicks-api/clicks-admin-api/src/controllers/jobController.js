@@ -431,10 +431,26 @@ async function createJob(req, res) {
 async function getJobById(req, res) {
   try {
     const JobArchive = require("../../../clicks-shared/models/JobArchive");
+    const { RepairProcedure, Receipt } = require("../../../clicks-shared/models");
+    // The job, its repair lines and its receipt are asked for together, not
+    // one after the other: each question is a round trip to the database.
+    const validId = /^[0-9a-fA-F]{24}$/.test(String(req.params.id));
+    const repairsPromise = validId
+      ? RepairProcedure.find({ job_id: req.params.id })
+          .populate("technician_id", "firstName lastName")
+          .sort({ created_at: 1 })
+          .exec()
+      : Promise.resolve([]);
+    const receiptPromise = validId
+      ? Receipt.findOne({ job_id: req.params.id }).sort({ issued_at: -1 }).exec()
+      : Promise.resolve(null);
+    // Never an unhandled rejection if the job read fails first.
+    repairsPromise.catch(() => {});
+    receiptPromise.catch(() => {});
     let job = await Job.findById(req.params.id)
       .populate({
         path: "assignedTechnician",
-        select: "firstName lastName phone profilePicture currentStatus assignedVehicle currentLocation lastLocationAt",
+        select: "firstName lastName phone currentStatus assignedVehicle currentLocation lastLocationAt",
         populate: {
           path: "assignedVehicle",
           select: "plateNumber make model year",
@@ -466,7 +482,7 @@ async function getJobById(req, res) {
       job = await JobArchive.findById(req.params.id)
         .populate({
           path: "assignedTechnician",
-          select: "firstName lastName phone profilePicture currentStatus assignedVehicle currentLocation lastLocationAt",
+          select: "firstName lastName phone currentStatus assignedVehicle currentLocation lastLocationAt",
           populate: {
             path: "assignedVehicle",
             populate: [{ path: "make" }, { path: "model" }],
@@ -485,12 +501,8 @@ async function getJobById(req, res) {
 
     if (!job) return res.status(404).json({ message: "Job not found" });
 
-    const { RepairProcedure, Receipt } = require("../../../clicks-shared/models");
     const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
-    const repairs = await RepairProcedure.find({ job_id: job._id })
-      .populate("technician_id", "firstName lastName")
-      .sort({ created_at: 1 });
-    const receipt = await Receipt.findOne({ job_id: job._id }).sort({ issued_at: -1 });
+    const [repairs, receipt] = await Promise.all([repairsPromise, receiptPromise]);
     const pricing = computeJobPricing(job, repairs);
 
     const { addSASTokenIfNeeded } = require("../utils/sasHelper");
@@ -837,7 +849,7 @@ async function updateJob(req, res) {
         { $set: setFields, $unset },
         { new: true, runValidators: true }
       )
-        .populate('assignedTechnician', 'firstName lastName phone profilePicture')
+        .populate('assignedTechnician', 'firstName lastName phone')
         .populate('source', 'mainSourceName');
     } else {
       // A first assignment only lands on a job that is still waiting: two
@@ -847,7 +859,7 @@ async function updateJob(req, res) {
         ? { _id: req.params.id, job_status: "pending", assignedTechnician: null }
         : { _id: req.params.id };
       job = await Job.findOneAndUpdate(filter, update, { new: true, runValidators: true })
-        .populate('assignedTechnician', 'firstName lastName phone profilePicture')
+        .populate('assignedTechnician', 'firstName lastName phone')
         .populate('source', 'mainSourceName');
       if (!job && isNewTechnicianAssignment) {
         return res.status(409).json({
@@ -1066,7 +1078,7 @@ async function cancelJobByAdmin(req, res) {
     });
 
     const job = await Job.findById(result.job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
     res.json({
       message: "Job cancelled",
@@ -1101,7 +1113,7 @@ async function reassignJob(req, res) {
     });
 
     const job = await Job.findById(result.job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("reassignment_history.from_technician", "firstName lastName")
       .populate("reassignment_history.to_technician", "firstName lastName")
       .populate("source", "mainSourceName");
@@ -1186,7 +1198,7 @@ async function waiveInspectionFee(req, res) {
       },
     });
     const job = await Job.findById(result.job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
     res.json({
       message: result.assigned
@@ -1443,7 +1455,7 @@ async function holdJob(req, res) {
     });
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({
@@ -1510,7 +1522,7 @@ async function resumeJob(req, res) {
     });
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({
@@ -1557,7 +1569,7 @@ async function approveHoldRequestJob(req, res) {
     });
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({
@@ -1597,7 +1609,7 @@ async function rejectHoldRequestJob(req, res) {
     });
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({
@@ -1797,7 +1809,7 @@ async function completeJob(req, res) {
     });
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({
@@ -1849,7 +1861,7 @@ async function sendAdminJobToGarage(req, res) {
     await tellTechnicianJobChanged(job, "sent_to_garage");
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({ message: "Job sent to garage", job: populated });
@@ -1888,7 +1900,7 @@ async function markAdminGarageReady(req, res) {
     await tellTechnicianJobChanged(job, "garage_ready");
 
     const populated = await Job.findById(job._id)
-      .populate("assignedTechnician", "firstName lastName phone profilePicture")
+      .populate("assignedTechnician", "firstName lastName phone")
       .populate("source", "mainSourceName");
 
     res.json({ message: "Garage marked ready", job: populated });

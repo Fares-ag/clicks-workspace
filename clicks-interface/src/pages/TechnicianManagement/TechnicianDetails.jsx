@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { 
   useGetTechnicianByIdQuery,
+  useGetTechnicianFilesQuery,
   useGetTechnicianStatsQuery,
   useGetRecentJobsQuery,
   useGetSettlementsQuery
@@ -15,6 +16,7 @@ import { formatJobLocationDisplay } from "../../utils/formatJobLocationDisplay.j
 import { getJobStatusLabel } from "../../utils/jobStatusLabels";
 import "./TechnicianDetails.css";
 import { curShort } from "../../utils/market";
+import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
 function StatusPill({ status }) {
   const tone =
@@ -95,7 +97,9 @@ function JobStatusPill({ job }) {
 
 /** "Document uploaded" with a View link for admins; "On file" for everyone else. */
 function DocumentField({ label, url, onFile, canView }) {
-  const present = canView ? !!url : !!onFile;
+  // The scan itself arrives a moment after the page; until then "on file"
+  // already says there is one, and View shows when it is here.
+  const present = !!url || !!onFile;
   return (
     <div style={{ flex: 1 }}>
       <div className="tech-details-docs-label">{label}</div>
@@ -159,6 +163,8 @@ export default function TechnicianDetails() {
   const [approveModalOpen, setApproveModalOpen] = useState(false);
 
   const { data, isLoading, error, refetch } = useGetTechnicianByIdQuery(id);
+  // Pictures and scans come apart from the record, so the page does not wait for them.
+  const { data: files } = useGetTechnicianFilesQuery(id);
   const { data: statsData, refetch: refetchStats } = useGetTechnicianStatsQuery(id);
   const { data: jobsData, refetch: refetchJobs } = useGetRecentJobsQuery({ id, limit: 10 });
   const { data: settlementsData, refetch: refetchSettlements } = useGetSettlementsQuery(
@@ -180,7 +186,7 @@ export default function TechnicianDetails() {
       </div>
     );
   }
-  const technician = data.technician;
+  const technician = { ...data.technician, ...(files || {}) };
   const stats = statsData?.stats || {};
   const recentJobs = jobsData?.jobs || [];
   const settlements = settlementsData?.settlements || [];
@@ -287,11 +293,7 @@ export default function TechnicianDetails() {
         <div className="tech-details-section">
         {/* Left: Image + Name + Email/Phone */}
         <div className="tech-details-profile">
-          <img
-            src={technician.profilePicture || "/icons/user.svg"}
-            alt="Technician"
-            className="tech-details-profile-img"
-          />
+          <TechnicianAvatar technician={technician} className="tech-details-profile-img" />
           <div className="tech-details-profile-info">
             <div className="tech-details-profile-name">{technician.firstName + " " + technician.lastName}</div>
             <div className="tech-details-profile-contact">

@@ -36,7 +36,7 @@ const EDITABLE_FIELDS = [
 const VEHICLE_FILE_FIELDS = ["vehicleImage", "estimaraFront", "estimaraBack"];
 
 /** The technician as a vehicle answer shows them: never the whole record. */
-const TECHNICIAN_SUMMARY = "firstName lastName email phone profilePicture currentStatus";
+const TECHNICIAN_SUMMARY = "firstName lastName email phone currentStatus";
 
 function editableFieldsFrom(body = {}) {
   const out = {};
@@ -150,7 +150,7 @@ async function getVehicles(req, res) {
         .select("plateNumber make model year color isActive assignedTechnician vinNumber estimaraExpiration vehicleImage")
         .populate("make", "makeName")
         .populate("model", "modelName")
-        .populate("assignedTechnician", "firstName lastName profilePicture")
+        .populate("assignedTechnician", "firstName lastName")
         .sort({ _id: 1 })
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum)

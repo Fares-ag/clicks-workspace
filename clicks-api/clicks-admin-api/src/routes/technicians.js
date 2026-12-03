@@ -28,6 +28,9 @@ router.get(
   technicianController.getAssignmentRoster
 );
 
+// GET /api/technicians/avatars: technician photos by id. MUST be before /:id
+router.get("/avatars", authenticateToken, requireOps, technicianController.getAvatars);
+
 // GET /api/technicians/live-map — MUST be before /:id
 router.get(
   "/live-map",
@@ -47,6 +50,9 @@ router.post(
 
 // GET /api/technicians/:id (documents to full admins only)
 router.get("/:id", authenticateToken, requireOps, technicianController.getTechnicianById);
+
+// GET /api/technicians/:id/files: photo, home picture, and scans for full admins
+router.get("/:id/files", authenticateToken, requireOps, technicianController.getTechnicianFiles);
 
 // PUT /api/technicians/:id (email, password, files, expiry dates, approval: full admin only)
 router.put(

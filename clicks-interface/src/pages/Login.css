@@ -181,7 +181,7 @@
 .login-right {
   flex: 1;
   min-width: 0;
-  background: url("/logo/auth.png") center center no-repeat;
+  background: url("/logo/auth.webp") center center no-repeat;
   background-size: cover;
   display: flex;
   align-items: center;
