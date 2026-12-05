@@ -20,6 +20,8 @@ const AdminAuditLogSchema = new mongoose.Schema({
   },
   changes: { type: mongoose.Schema.Types.Mixed, default: null },
   ip: { type: String, default: "" },
+  /** Which app did it, when not the website: "qtree-hq" (head office phone app). */
+  source: { type: String, default: undefined },
   at: { type: Date, default: Date.now, index: true },
 });
 

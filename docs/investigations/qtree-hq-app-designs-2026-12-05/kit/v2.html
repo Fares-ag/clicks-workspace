@@ -1,0 +1,833 @@
+<style>
+/* ===== Version 2: Red header (Poppins) ===== */
+.v2 .scr {
+  --red: #981F1F; --red-d: #5E1212; --ink: #1D2433; --body: #344054; --dim: #5B6472;
+  --good: #12805C; --warn: #DC6803; --bad: #B42318; --info: #1F5FAD;
+  --surf: #F5F6F8; --line: #ECEEF1;
+  position: absolute; inset: 0; background: #fff; overflow: hidden;
+  font-family: Poppins, sans-serif; color: var(--ink);
+}
+.v2 .scr * { font-family: inherit; }
+.v2 .scr .ms { font-family: "Material Symbols Rounded"; }
+.v2 .status { font-family: Inter, sans-serif; }
+
+/* Red header */
+.v2 .hdr {
+  position: absolute; left: 0; right: 0; top: 0; overflow: hidden; color: #fff;
+  background: linear-gradient(165deg, #A82727 0%, #981F1F 48%, #821A1A 100%);
+}
+.v2 .hdr::before {
+  content: ""; position: absolute; width: 340px; height: 340px; border-radius: 50%;
+  right: -150px; top: -170px; background: rgba(255,255,255,.07);
+}
+.v2 .hdr::after {
+  content: ""; position: absolute; width: 220px; height: 220px; border-radius: 50%;
+  left: -110px; bottom: -40px; background: rgba(0,0,0,.06);
+}
+.v2 .hdr > * { position: absolute; z-index: 1; }
+.v2 .top { left: 20px; right: 20px; top: 44px; display: flex; align-items: center; justify-content: space-between; }
+.v2 .hello { font-size: 13.5px; font-weight: 500; color: rgba(255,255,255,.78); line-height: 18px; }
+.v2 .title { font-size: 27px; font-weight: 600; line-height: 34px; letter-spacing: -.3px; color: #fff; }
+.v2 .btns { display: flex; gap: 10px; }
+.v2 .ibtn {
+  position: relative; width: 44px; height: 44px; border-radius: 50%;
+  background: rgba(255,255,255,.15); display: grid; place-items: center; color: #fff;
+}
+.v2 .ibtn .ms { font-size: 23px; }
+.v2 .ibtn .dot {
+  position: absolute; top: 10px; right: 11px; width: 9px; height: 9px; border-radius: 50%;
+  background: #FFC247; box-shadow: 0 0 0 2px #9C2121;
+}
+
+/* Segmented control in a translucent white track */
+.v2 .segw {
+  left: 20px; right: 20px; height: 44px; border-radius: 22px; padding: 4px;
+  background: rgba(0,0,0,.16); display: flex;
+}
+.v2 .segw div {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 18px;
+  font-size: 14px; font-weight: 500; color: rgba(255,255,255,.86);
+}
+.v2 .segw div.on { background: #fff; color: var(--red); font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.v2 .segw div i {
+  font-style: normal; font-size: 12px; font-weight: 600; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 10px; background: rgba(255,255,255,.18); display: grid; place-items: center; color: #fff;
+}
+.v2 .segw div.on i { background: var(--red); color: #fff; }
+
+/* Hero number in the header */
+.v2 .hero { left: 20px; right: 20px; }
+.v2 .hero .lbl { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.82); line-height: 20px; }
+.v2 .hero .bigrow { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.v2 .hero .big { font-size: 46px; font-weight: 600; line-height: 54px; letter-spacing: -1px; }
+.v2 .hero .hcap { font-size: 13.5px; color: rgba(255,255,255,.78); line-height: 20px; }
+.v2 .wchip {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 8px; border-radius: 14px;
+  background: rgba(255,255,255,.18); font-size: 13.5px; font-weight: 600; color: #fff;
+}
+.v2 .wchip .ms { font-size: 18px; }
+
+/* Header bar chart */
+.v2 .bars { left: 20px; right: 20px; display: flex; align-items: flex-end; gap: 4px; }
+.v2 .bars b { flex: 1; border-radius: 3px 3px 1px 1px; background: rgba(255,255,255,.30); }
+.v2 .bars b.hi { background: #fff; }
+
+/* The white sheet that slides over the header */
+.v2 .sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; background: #fff;
+  border-radius: 30px 30px 0 0; padding: 22px 20px 0; box-shadow: 0 -6px 22px rgba(60,10,10,.10);
+}
+.v2 .grab { width: 40px; height: 4px; border-radius: 2px; background: #DADDE2; margin: -10px auto 14px; }
+
+.v2 .sec { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 12px; }
+.v2 .sec h3 { font-size: 18px; font-weight: 600; line-height: 24px; color: var(--ink); }
+.v2 .sec .aux { font-size: 13.5px; font-weight: 500; color: var(--dim); }
+.v2 .sec .pager { display: flex; gap: 5px; }
+.v2 .sec .pager i { width: 6px; height: 6px; border-radius: 3px; background: #D5D8DD; }
+.v2 .sec .pager i.on { width: 18px; background: var(--red); }
+
+/* Round tinted icons */
+.v2 .ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.v2 .ic .ms { font-size: 21px; }
+.v2 .ic.red { background: #F8E9E9; color: var(--red); }
+.v2 .ic.blue { background: #E8F0FA; color: var(--info); }
+.v2 .ic.green { background: #E5F4EE; color: var(--good); }
+.v2 .ic.amber { background: #FDF0E3; color: var(--warn); }
+.v2 .ic.grey { background: #EEF0F3; color: var(--body); }
+.v2 .ic.solid-red { background: var(--bad); color: #fff; }
+.v2 .ic.solid-amber { background: var(--warn); color: #fff; }
+.v2 .ic.solid-blue { background: var(--info); color: #fff; }
+
+/* Stat tiles */
+.v2 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.v2 .tile { background: var(--surf); border-radius: 22px; padding: 14px 14px 14px 14px; }
+.v2 .tile .th { display: flex; align-items: center; gap: 9px; }
+.v2 .tile .th .ic { width: 34px; height: 34px; }
+.v2 .tile .th .ic .ms { font-size: 19px; }
+.v2 .tile .tl { font-size: 13.5px; font-weight: 500; color: var(--body); line-height: 18px; }
+.v2 .tile .tv { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+.v2 .tile .num { font-size: 28px; font-weight: 600; line-height: 32px; letter-spacing: -.5px; }
+.v2 .tile .sub { font-size: 12.5px; color: var(--dim); line-height: 18px; margin-top: 2px; }
+.v2 .chip {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px;
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.v2 .chip.up { background: #E5F4EE; color: var(--good); }
+.v2 .chip.down { background: #FBEAE8; color: var(--bad); }
+.v2 .chip.mute { background: #E9EBEF; color: var(--body); font-weight: 500; }
+.v2 .chip.ok { background: #E5F4EE; color: var(--good); }
+.v2 .chip.ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 6px; }
+.v2 .chip.urg { background: var(--bad); color: #fff; }
+
+/* Big list rows */
+.v2 .row { display: flex; align-items: center; gap: 14px; min-height: 64px; position: relative; }
+.v2 .row .rt { flex: 1; min-width: 0; }
+.v2 .row .rt b { display: block; font-size: 15.5px; font-weight: 600; line-height: 22px; color: var(--ink); }
+.v2 .row .rt span { display: block; font-size: 13.5px; color: var(--dim); line-height: 19px; }
+.v2 .row .chev { color: #A0A6B1; font-size: 24px; }
+.v2 .row .amt { font-size: 18px; font-weight: 600; letter-spacing: -.2px; text-align: right; }
+.v2 .list .row + .row::before {
+  content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--line);
+}
+.v2 .list .row .ic { width: 44px; height: 44px; }
+.v2 .list .row .ic .ms { font-size: 22px; }
+
+/* Attention row */
+.v2 .attn { background: var(--surf); border-radius: 22px; padding: 12px 12px 12px 12px; display: flex; align-items: center; gap: 14px; }
+.v2 .attn .cnt {
+  width: 46px; height: 46px; border-radius: 50%; background: var(--red); color: #fff;
+  display: grid; place-items: center; font-size: 20px; font-weight: 600; flex: none;
+  box-shadow: 0 6px 14px rgba(152,31,31,.28);
+}
+.v2 .attn .rt { flex: 1; }
+.v2 .attn .rt b { display: block; font-size: 16px; font-weight: 600; line-height: 22px; }
+.v2 .attn .rt span { display: block; font-size: 13.5px; color: var(--dim); line-height: 19px; }
+.v2 .attn .chev { color: #A0A6B1; }
+
+/* Country carousel */
+.v2 .car { display: flex; gap: 12px; margin-right: -20px; }
+.v2 .cc {
+  flex: none; width: 314px; background: #fff; border-radius: 24px; padding: 16px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.09);
+}
+.v2 .cc .cch { display: flex; align-items: center; gap: 12px; }
+.v2 .flag {
+  width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font-size: 14px; font-weight: 600; letter-spacing: .3px;
+}
+.v2 .flag.qa { background: var(--red); color: #fff; }
+.v2 .flag.ae { background: #EEF0F3; color: var(--body); }
+.v2 .flag.eg { background: #EEF0F3; color: var(--body); }
+.v2 .cc .nm { flex: 1; font-size: 18px; font-weight: 600; line-height: 24px; }
+.v2 .cc .cols { display: flex; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.v2 .cc .cl { flex: 1; }
+.v2 .cc .cl:first-child { flex: 1.45; }
+.v2 .cc .cl + .cl { padding-left: 12px; }
+.v2 .cc .k { font-size: 12.5px; color: var(--dim); line-height: 17px; }
+.v2 .cc .v { font-size: 16.5px; font-weight: 600; line-height: 24px; letter-spacing: -.2px; white-space: nowrap; }
+.v2 .cc .s { font-size: 12.5px; color: var(--dim); line-height: 17px; white-space: nowrap; }
+.v2 .cc .s.g { color: var(--good); font-weight: 600; }
+.v2 .cc.off .v { color: #B3B8C1; }
+
+/* Bottom bar with the raised Map button */
+.v2 .tabs {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 84px; z-index: 40; background: #fff;
+  display: flex; padding: 0 6px 20px; box-shadow: 0 -1px 0 #E9EBEE, 0 -12px 28px rgba(16,24,40,.07);
+}
+.v2 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+  font-size: 12px; font-weight: 500; color: #6B7280; position: relative; }
+.v2 .tab .ti { position: relative; height: 28px; display: grid; place-items: center; }
+.v2 .tab .ms { font-size: 26px; }
+.v2 .tab.on { color: var(--red); font-weight: 600; }
+.v2 .tab.on .ms { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.v2 .tab .badge {
+  position: absolute; top: -4px; left: 15px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  background: var(--bad); color: #fff; font-size: 11.5px; font-weight: 600; display: grid; place-items: center;
+  box-shadow: 0 0 0 2px #fff; font-style: normal;
+}
+.v2 .tab.mid .fab {
+  position: absolute; top: -28px; width: 62px; height: 62px; border-radius: 50%;
+  background: linear-gradient(160deg, #AC2828, #861A1A); color: #fff; display: grid; place-items: center;
+  box-shadow: 0 0 0 6px #fff, 0 10px 22px rgba(152,31,31,.38);
+}
+.v2 .tab.mid .fab .ms { font-size: 28px; font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+
+/* ===== PIN ===== */
+.v2 .pin .hdr { height: 400px; }
+.v2 .appicon {
+  left: 50%; top: 70px; transform: translateX(-50%); width: 72px; height: 72px; border-radius: 22px;
+  background: linear-gradient(150deg, #B62C2C, #6E1515); display: grid; place-items: center;
+  font-size: 26px; font-weight: 700; letter-spacing: .5px; color: #fff;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.35), 0 12px 26px rgba(40,0,0,.35);
+}
+.v2 .pin .ptitle { left: 24px; right: 24px; top: 166px; text-align: center; font-size: 23px; font-weight: 600; line-height: 30px; }
+.v2 .pin .ptext { left: 36px; right: 36px; top: 206px; text-align: center; font-size: 15px; line-height: 23px; color: rgba(255,255,255,.84); }
+.v2 .pin .dots { left: 0; right: 0; top: 286px; display: flex; justify-content: center; gap: 22px; }
+.v2 .pin .dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); }
+.v2 .pin .dots i.f { background: #fff; border-color: #fff; }
+.v2 .pin .dots i.cur { border-color: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.16); }
+.v2 .pin .sheet { top: 360px; padding-top: 30px; }
+.v2 .keys { display: grid; grid-template-columns: repeat(3, 84px); justify-content: space-between; row-gap: 14px; padding: 0 26px; }
+.v2 .key {
+  width: 84px; height: 84px; border-radius: 50%; background: var(--surf); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font-size: 30px; font-weight: 500; color: var(--ink); line-height: 34px;
+}
+.v2 .key small { font-size: 10.5px; font-weight: 600; letter-spacing: 1.6px; color: #98A0AB; line-height: 12px; margin-top: 1px; }
+.v2 .key.plain { background: transparent; }
+.v2 .key .ms { font-size: 30px; }
+.v2 .key.fp { background: #F8E9E9; color: var(--red); }
+.v2 .key.fp .ms { font-size: 34px; }
+.v2 .signout { text-align: center; margin-top: 26px; font-size: 15.5px; font-weight: 600; color: var(--red); }
+
+/* ===== OVERVIEW ===== */
+.v2 .ov .hdr { height: 360px; }
+.v2 .ov .sheet { top: 328px; }
+
+/* ===== ALERTS ===== */
+.v2 .al .hdr { height: 210px; }
+.v2 .al .sheet { top: 180px; }
+.v2 .gseg { height: 44px; border-radius: 22px; padding: 4px; background: #EFF1F4; display: flex; }
+.v2 .gseg div { flex: 1; display: grid; place-items: center; border-radius: 18px; font-size: 14px; font-weight: 500; color: var(--body); }
+.v2 .gseg div.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 3px 8px rgba(16,24,40,.08); }
+.v2 .ahead { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: 15px; font-weight: 600; line-height: 22px; }
+.v2 .ahead i { width: 8px; height: 8px; border-radius: 50%; }
+.v2 .acard { background: var(--surf); border-radius: 22px; padding: 14px 10px 14px 14px; display: flex; align-items: center; gap: 13px; }
+.v2 .acard .ic { width: 46px; height: 46px; }
+.v2 .acard .ic .ms { font-size: 24px; font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.v2 .acard .rt { flex: 1; }
+.v2 .acard .rt em { display: block; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--dim); line-height: 17px; }
+.v2 .acard .rt b { display: block; font-size: 15.5px; font-weight: 600; line-height: 22px; letter-spacing: -.1px; white-space: nowrap; }
+.v2 .acard .rt span { display: block; font-size: 13.5px; color: var(--dim); line-height: 20px; margin-top: 1px; }
+.v2 .acard .chev { color: #A0A6B1; }
+.v2 .acard.urgent { background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.08), 0 10px 28px rgba(16,24,40,.12); }
+.v2 .summary { display: flex; align-items: center; gap: 14px; margin-top: 26px; padding: 14px 12px 14px 14px; border-radius: 22px; background: var(--surf); }
+.v2 .summary .rt { flex: 1; font-size: 15.5px; font-weight: 600; }
+.v2 .summary .chev { color: #A0A6B1; }
+
+/* ===== MAP ===== */
+.v2 .mp .map {
+  position: absolute; inset: 0; background: url("assets/map-doha.jpg") center / cover no-repeat;
+}
+.v2 .mp .bar {
+  position: absolute; left: 0; right: 0; top: 0; height: 104px; z-index: 20; color: #fff;
+  background: linear-gradient(165deg, #A82727 0%, #981F1F 55%, #861A1A 100%);
+  border-radius: 0 0 26px 26px; box-shadow: 0 8px 22px rgba(70,10,10,.25);
+}
+.v2 .mp .bar .t { position: absolute; left: 20px; top: 44px; }
+.v2 .mp .bar .t b { display: block; font-size: 22px; font-weight: 600; line-height: 28px; }
+.v2 .mp .bar .t span { display: block; font-size: 13px; color: rgba(255,255,255,.82); line-height: 19px; }
+.v2 .cswitch {
+  position: absolute; right: 18px; top: 50px; height: 40px; padding: 0 8px 0 14px; border-radius: 20px;
+  background: #fff; color: var(--ink); display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0,0,0,.18);
+}
+.v2 .cswitch i { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+.v2 .cswitch .ms { font-size: 22px; color: var(--dim); }
+.v2 .layers { position: absolute; left: 0; right: 0; top: 116px; z-index: 15; display: flex; gap: 6px; padding: 0 12px; }
+.v2 .lchip {
+  flex: none; height: 40px; border-radius: 20px; background: #fff; display: flex; align-items: center; gap: 6px;
+  padding: 0 12px 0 9px; font-size: 13.5px; font-weight: 500; color: var(--ink);
+  box-shadow: 0 1px 2px rgba(16,24,40,.10), 0 4px 14px rgba(16,24,40,.14);
+}
+.v2 .lchip b { font-weight: 600; }
+.v2 .lchip .ms { font-size: 20px; font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.v2 .lchip.heat { position: absolute; right: 16px; top: 494px; z-index: 15; height: 44px; border-radius: 22px; padding: 0 16px 0 12px; font-weight: 600; }
+.v2 .zone { position: absolute; left: 0; top: 0; z-index: 2; }
+.v2 .mk { position: absolute; z-index: 5; transform: translate(-50%, -50%); }
+.v2 .mk.van img { width: 38px; height: 38px; display: block; filter: drop-shadow(0 3px 5px rgba(0,0,0,.28)); }
+.v2 .mk.van.silent img { opacity: .5; filter: grayscale(1) drop-shadow(0 2px 3px rgba(0,0,0,.2)); }
+.v2 .mk.van.sel img { width: 48px; height: 48px; }
+.v2 .mk.van.sel::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%,-50%);
+  border-radius: 50%; background: rgba(18,128,92,.16); z-index: -1;
+}
+.v2 .mk.job {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--warn); border: 3px solid #fff; display: grid; place-items: center;
+  color: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.25);
+}
+.v2 .mk.job .ms { font-size: 15px; font-variation-settings: "FILL" 1, "wght" 600, "GRAD" 0, "opsz" 20; }
+.v2 .mk.sos { width: 120px; height: 120px; display: grid; place-items: center; }
+.v2 .mk.sos .r1 { position: absolute; inset: 0; border-radius: 50%; background: rgba(180,35,24,.14); border: 1.5px solid rgba(180,35,24,.30); }
+.v2 .mk.sos .r2 { position: absolute; inset: 24px; border-radius: 50%; background: rgba(180,35,24,.22); }
+.v2 .mk.sos .core {
+  position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--bad); color: #fff;
+  border: 3px solid #fff; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(120,10,10,.45);
+}
+.v2 .mk.sos .core .ms { font-size: 24px; font-variation-settings: "FILL" 1, "wght" 600, "GRAD" 0, "opsz" 24; }
+.v2 .tag {
+  position: absolute; z-index: 6; transform: translateX(-50%); background: var(--ink); color: #fff;
+  font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 10px; white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0,0,0,.25);
+}
+.v2 .tag::after {
+  content: ""; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%) rotate(45deg);
+  width: 10px; height: 10px; background: var(--ink); border-radius: 2px; z-index: -1;
+}
+.v2 .mp .msheet {
+  position: absolute; left: 0; right: 0; bottom: 0; top: 548px; z-index: 30; background: #fff;
+  border-radius: 28px 28px 0 0; padding: 10px 20px 0; box-shadow: 0 -8px 26px rgba(16,24,40,.16);
+}
+.v2 .mp .grab { margin: 0 auto 14px; }
+.v2 .counts { display: flex; }
+.v2 .counts div { flex: 1; text-align: center; }
+.v2 .counts div + div { border-left: 1px solid var(--line); }
+.v2 .counts b { display: block; font-size: 24px; font-weight: 600; line-height: 30px; }
+.v2 .counts span { display: block; font-size: 12.5px; color: var(--dim); line-height: 17px; white-space: nowrap; }
+.v2 .tech { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.v2 .tech .av { width: 48px; height: 48px; flex: none; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,.18)); }
+.v2 .tech .rt { flex: 1; }
+.v2 .tech .rt b { display: block; font-size: 16.5px; font-weight: 600; line-height: 22px; }
+.v2 .tech .rt span { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--good); font-weight: 500; line-height: 20px; }
+.v2 .tech .rt span i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(18,128,92,.18); }
+.v2 .callb { width: 46px; height: 46px; border-radius: 50%; background: #E5F4EE; color: var(--good); display: grid; place-items: center; flex: none; }
+.v2 .callb .ms { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.v2 .pbtn {
+  height: 50px; border-radius: 25px; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15.5px; font-weight: 600; box-shadow: 0 6px 16px rgba(152,31,31,.28);
+}
+.v2 .pbtn .ms { font-size: 20px; }
+.v2 .btnrow { display: flex; gap: 10px; margin-top: 14px; }
+.v2 .btnrow .sbtn {
+  height: 50px; border-radius: 25px; background: #E5F4EE; color: var(--good); display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15.5px; font-weight: 600; padding: 0 22px;
+}
+.v2 .btnrow .sbtn .ms { font-size: 20px; font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.v2 .btnrow .pbtn { flex: 1; }
+
+/* ===== MONEY ===== */
+.v2 .mo .hdr { height: 384px; }
+.v2 .mo .sheet { top: 352px; }
+.v2 .month { left: 20px; right: 20px; height: 48px; border-radius: 24px; background: rgba(0,0,0,.16); display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+.v2 .month .rb { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; color: #fff; }
+.v2 .month .rb.dis { background: rgba(255,255,255,.06); color: rgba(255,255,255,.32); }
+.v2 .month b { font-size: 15.5px; font-weight: 600; }
+.v2 .mbars { left: 20px; right: 20px; display: flex; gap: 10px; align-items: flex-end; }
+.v2 .mbars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.v2 .mbars .bw { width: 34px; height: 62px; display: flex; align-items: flex-end; position: relative; }
+.v2 .mbars b { display: block; width: 100%; border-radius: 8px 8px 4px 4px; background: rgba(255,255,255,.28); }
+.v2 .mbars .hi b { background: #fff; }
+.v2 .mbars .ghost { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 8px 8px 4px 4px; border: 1.5px dashed rgba(255,255,255,.75); }
+.v2 .mbars span { font-size: 12.5px; color: rgba(255,255,255,.72); line-height: 16px; }
+.v2 .mbars .hi span { color: #fff; font-weight: 600; }
+.v2 .note { display: flex; align-items: center; gap: 12px; background: #FFF6EB; border-radius: 18px; padding: 12px 14px; }
+.v2 .note .ic { width: 38px; height: 38px; background: #fff; color: var(--warn); }
+.v2 .note .ic .ms { font-size: 20px; }
+.v2 .note p { flex: 1; font-size: 13.5px; line-height: 19px; color: #7A3A06; }
+.v2 .note p b { font-weight: 600; }
+.v2 .amt.warn { color: var(--warn); }
+.v2 .budget .br { margin-bottom: 18px; }
+.v2 .budget .bt { display: flex; justify-content: space-between; align-items: baseline; }
+.v2 .budget .bt b { font-size: 15.5px; font-weight: 600; }
+.v2 .budget .bt span { font-size: 15px; font-weight: 600; }
+.v2 .budget .bt span em { font-style: normal; font-weight: 400; color: var(--dim); }
+.v2 .track { position: relative; height: 10px; border-radius: 5px; background: #EEF0F3; margin: 10px 0 8px; }
+.v2 .track b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--red); }
+.v2 .track .proj { position: absolute; top: 0; bottom: 0; border-radius: 0 5px 5px 0; background: repeating-linear-gradient(90deg, rgba(152,31,31,.35) 0 3px, transparent 3px 6px); }
+.v2 .budget .bs { font-size: 13px; color: var(--dim); }
+.v2 .budget .bs b { color: var(--ink); font-weight: 600; }
+
+/* ===== MORE ===== */
+.v2 .mr .hdr { height: 214px; }
+.v2 .mr .sheet { top: 182px; }
+.v2 .avatar {
+  width: 52px; height: 52px; border-radius: 50%; background: #fff; color: var(--red); display: grid; place-items: center;
+  font-size: 18px; font-weight: 600; box-shadow: 0 0 0 3px rgba(255,255,255,.25); flex: none;
+}
+.v2 .mr .who { left: 20px; right: 20px; top: 104px; display: flex; align-items: center; gap: 14px; }
+.v2 .mr .who .nm b { display: block; font-size: 17px; font-weight: 600; line-height: 24px; }
+.v2 .mr .who .nm span { display: block; font-size: 13px; color: rgba(255,255,255,.8); line-height: 18px; }
+.v2 .task { display: flex; align-items: center; gap: 14px; background: #FFF6EB; border-radius: 22px; padding: 12px 12px 12px 12px; }
+.v2 .task .cnt { width: 46px; height: 46px; border-radius: 50%; background: var(--warn); color: #fff; display: grid; place-items: center; font-size: 20px; font-weight: 600; flex: none; }
+.v2 .task .rt { flex: 1; }
+.v2 .task .rt b { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; line-height: 22px; }
+.v2 .task .rt > span { display: block; font-size: 13.5px; color: #7A3A06; line-height: 19px; }
+.v2 .task .late { display: inline-block; font-size: 12px; font-weight: 600; color: #fff; background: var(--warn); border-radius: 10px; padding: 0 9px; line-height: 21px; }
+.v2 .task .chev { color: #C2894E; }
+.v2 .mr .sec { margin: 22px 0 2px; }
+.v2 .mr .list .ic { background: #F2F3F5; color: var(--red); }
+
+/* ===== COUNTRY ===== */
+.v2 .co .hdr { height: 344px; }
+.v2 .co .sheet { top: 314px; }
+.v2 .co .sec { margin: 22px 0 10px; }
+.v2 .co .track { margin: 8px 0 6px; }
+.v2 .co .minis { margin-top: 14px; }
+.v2 .co .timing .tr + .tr { margin-top: 12px; }
+.v2 .co .topc { left: 16px; right: 20px; top: 44px; display: flex; align-items: center; gap: 12px; }
+.v2 .co .topc .tt { flex: 1; }
+.v2 .co .topc .tt .title { display: flex; align-items: center; gap: 10px; }
+.v2 .open {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px;
+  background: rgba(255,255,255,.18); font-size: 12.5px; font-weight: 600; letter-spacing: 0;
+}
+.v2 .open i { width: 7px; height: 7px; border-radius: 50%; background: #5BE3A8; }
+.v2 .qact { left: 0; right: 0; display: flex; justify-content: space-around; padding: 0 30px; }
+.v2 .qact div { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 96px; }
+.v2 .qact .rb { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.v2 .qact .rb .ms { font-size: 25px; }
+.v2 .qact span { font-size: 12.5px; font-weight: 500; color: rgba(255,255,255,.9); line-height: 16px; text-align: center; white-space: nowrap; }
+.v2 .tile.ct .tl { display: flex; align-items: center; justify-content: space-between; height: 24px; white-space: nowrap; }
+.v2 .tile.ct .tl .chip { height: 22px; padding: 0 8px; font-size: 12px; }
+.v2 .tile.ct .tv { margin-top: 6px; }
+.v2 .tile.ct .ic { width: 38px; height: 38px; }
+.v2 .tile.ct .ic .ms { font-size: 20px; }
+.v2 .tile.ct .sub { margin-top: 4px; }
+.v2 .tile.sos { background: #fff; box-shadow: 0 1px 3px rgba(16,24,40,.08), 0 10px 28px rgba(16,24,40,.12); }
+.v2 .tile.sos .num { color: var(--bad); }
+.v2 .timing { padding: 0; }
+.v2 .timing .tr + .tr { margin-top: 16px; }
+.v2 .timing .tt2 { display: flex; justify-content: space-between; align-items: baseline; }
+.v2 .timing .tt2 b { font-size: 15.5px; font-weight: 600; }
+.v2 .timing .tt2 span { font-size: 20px; font-weight: 600; letter-spacing: -.3px; }
+.v2 .timing .tt2 span small { font-size: 13px; font-weight: 500; color: var(--dim); }
+.v2 .timing .ts { font-size: 13px; color: var(--dim); }
+.v2 .minis { display: flex; gap: 8px; margin-top: 16px; }
+.v2 .minis div { flex: 1; background: var(--surf); border-radius: 16px; padding: 10px 12px; }
+.v2 .minis b { display: block; font-size: 18px; font-weight: 600; line-height: 24px; }
+.v2 .minis span { display: block; font-size: 12.5px; color: var(--dim); line-height: 17px; }
+</style>
+
+<!-- ============ PIN ============ -->
+<template data-screen="pin" data-version="v2">
+<div class="scr pin">
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="hdr">
+    <div class="appicon">HQ</div>
+    <div class="ptitle">Choose a PIN for this phone</div>
+    <div class="ptext">QTree HQ locks after 5 minutes away. The PIN, or your fingerprint, opens it again.</div>
+    <div class="dots"><i class="f"></i><i class="f"></i><i class="cur"></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="sheet">
+    <div class="keys">
+      <div class="key">1<small>&nbsp;</small></div><div class="key">2<small>ABC</small></div><div class="key">3<small>DEF</small></div>
+      <div class="key">4<small>GHI</small></div><div class="key">5<small>JKL</small></div><div class="key">6<small>MNO</small></div>
+      <div class="key">7<small>PQRS</small></div><div class="key">8<small>TUV</small></div><div class="key">9<small>WXYZ</small></div>
+      <div class="key fp"><span class="ms">fingerprint</span></div><div class="key">0<small>&nbsp;</small></div><div class="key plain"><span class="ms">backspace</span></div>
+    </div>
+    <div class="signout">Sign out</div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</template>
+
+<!-- ============ OVERVIEW ============ -->
+<template data-screen="overview" data-version="v2">
+<div class="scr ov">
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="hdr">
+    <div class="top">
+      <div><div class="hello">Good evening, Tarek</div><div class="title">Overview</div></div>
+      <div class="btns"><div class="ibtn"><span class="ms">search</span></div><div class="ibtn"><span class="ms">notifications</span><i class="dot"></i></div></div>
+    </div>
+    <div class="segw" style="top:104px"><div>Today</div><div>7 days</div><div class="on">30 days</div><div>90 days</div></div>
+    <div class="hero" style="top:166px">
+      <div class="lbl">Revenue, all countries</div>
+      <div class="bigrow"><div class="big tnum">$61,235</div><span class="wchip"><span class="ms">trending_down</span>-2%</span></div>
+      <div class="hcap">Completed jobs in the last 30 days</div>
+    </div>
+    <div class="bars" style="top:262px;height:46px">
+      <b style="height:46%"></b><b style="height:50%"></b><b style="height:44%"></b><b style="height:52%"></b><b style="height:49%"></b>
+      <b style="height:55%"></b><b style="height:51%"></b><b style="height:57%"></b><b style="height:54%"></b><b style="height:59%"></b>
+      <b style="height:56%"></b><b style="height:60%"></b><b style="height:63%"></b><b style="height:58%"></b><b style="height:65%"></b>
+      <b style="height:62%"></b><b style="height:67%"></b><b style="height:64%"></b><b style="height:70%"></b><b style="height:66%"></b>
+      <b style="height:72%"></b><b style="height:75%"></b><b style="height:70%"></b><b style="height:77%"></b><b style="height:74%"></b>
+      <b style="height:80%"></b><b style="height:77%"></b><b style="height:84%"></b><b style="height:81%"></b><b class="hi" style="height:90%"></b>
+    </div>
+  </div>
+  <div class="sheet">
+    <div class="attn">
+      <div class="cnt">2</div>
+      <div class="rt"><b>Needs attention</b><span>1 urgent · 1 to look at, in Qatar</span></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+    <div class="sec"><h3>Countries</h3><span class="pager"><i class="on"></i><i></i><i></i></span></div>
+    <div class="car">
+      <div class="cc">
+        <div class="cch"><span class="flag qa">QA</span><span class="nm">Qatar</span><span class="chip ok">Open</span></div>
+        <div class="cols">
+          <div class="cl"><div class="k">Revenue</div><div class="v tnum">QAR 221,000</div><div class="s">$60,714</div></div>
+          <div class="cl"><div class="k">Jobs</div><div class="v tnum">800</div><div class="s g">+8%</div></div>
+          <div class="cl"><div class="k">To arrive</div><div class="v tnum">24 min</div><div class="s">assign 4 min</div></div>
+        </div>
+      </div>
+      <div class="cc off">
+        <div class="cch"><span class="flag ae">AE</span><span class="nm">UAE</span><span class="chip mute">Not open yet</span></div>
+        <div class="cols">
+          <div class="cl"><div class="k">Revenue</div><div class="v">—</div><div class="s">&nbsp;</div></div>
+          <div class="cl"><div class="k">Jobs</div><div class="v">—</div></div>
+          <div class="cl"><div class="k">To arrive</div><div class="v">—</div></div>
+        </div>
+      </div>
+      <div class="cc off">
+        <div class="cch"><span class="flag eg">EG</span><span class="nm">Egypt</span><span class="chip mute">Not open yet</span></div>
+      </div>
+    </div>
+    <div class="sec"><h3>Last 30 days</h3></div>
+    <div class="grid">
+      <div class="tile">
+        <div class="th"><span class="ic blue"><span class="ms">work</span></span><span class="tl">Jobs</span></div>
+        <div class="tv"><span class="num tnum">812</span><span class="chip up">+8%</span></div>
+      </div>
+      <div class="tile">
+        <div class="th"><span class="ic green"><span class="ms">task_alt</span></span><span class="tl">Completed</span></div>
+        <div class="tv"><span class="num tnum">640</span><span class="chip up">+5%</span></div>
+      </div>
+      <div class="tile">
+        <div class="th"><span class="ic red"><span class="ms">block</span></span><span class="tl">Cancelled</span></div>
+        <div class="tv"><span class="num tnum">11%</span><span class="chip mute">91 jobs</span></div>
+      </div>
+      <div class="tile">
+        <div class="th"><span class="ic grey"><span class="ms">person_add</span></span><span class="tl">New customers</span></div>
+        <div class="tv"><span class="num tnum">210</span><span class="chip mute">15,890 in all</span></div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <div class="tab on"><span class="ti"><span class="ms">space_dashboard</span></span>Overview</div>
+    <div class="tab"><span class="ti"><span class="ms">warning</span><i class="badge">2</i></span>Alerts</div>
+    <div class="tab mid"><span class="fab"><span class="ms">map</span></span><span class="ti"></span>Map</div>
+    <div class="tab"><span class="ti"><span class="ms">payments</span></span>Money</div>
+    <div class="tab"><span class="ti"><span class="ms">grid_view</span></span>More</div>
+  </nav>
+  <div class="gesture"></div>
+</div>
+</template>
+
+<!-- ============ ALERTS ============ -->
+<template data-screen="alerts" data-version="v2">
+<div class="scr al">
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="hdr">
+    <div class="top">
+      <div><div class="hello">Checked every minute · 12:14</div><div class="title">Alerts</div></div>
+    </div>
+    <div class="segw" style="top:108px"><div class="on">All <i>3</i></div><div>Urgent <i>1</i></div><div>Look <i>1</i></div><div>Info <i>1</i></div></div>
+  </div>
+  <div class="sheet">
+    <div class="gseg"><div class="on">Every country</div><div>Qatar</div><div>Egypt</div></div>
+
+    <div class="ahead"><i style="background:var(--bad)"></i>Urgent</div>
+    <div class="acard urgent">
+      <span class="ic solid-red"><span class="ms">e911_emergency</span></span>
+      <div class="rt"><em>Qatar</em><b>An SOS has waited 16 minutes</b><span>Nobody has taken it.</span></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+
+    <div class="ahead"><i style="background:var(--warn)"></i>Look at this</div>
+    <div class="acard">
+      <span class="ic solid-amber"><span class="ms">warning</span></span>
+      <div class="rt"><em>Qatar</em><b>12 jobs unpaid</b><span>QAR 4,200 in all.</span></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+
+    <div class="ahead"><i style="background:var(--info)"></i>For information</div>
+    <div class="acard">
+      <span class="ic solid-blue"><span class="ms">info</span></span>
+      <div class="rt"><em>Egypt</em><b>No dollar rate</b><span>Set it on the website.</span></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+
+    <div class="summary">
+      <span class="ic amber" style="width:46px;height:46px"><span class="ms" style="font-size:24px">wb_twilight</span></span>
+      <div class="rt">Yesterday's summary</div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+  <nav class="tabs">
+    <div class="tab"><span class="ti"><span class="ms">space_dashboard</span></span>Overview</div>
+    <div class="tab on"><span class="ti"><span class="ms">warning</span><i class="badge">2</i></span>Alerts</div>
+    <div class="tab mid"><span class="fab"><span class="ms">map</span></span><span class="ti"></span>Map</div>
+    <div class="tab"><span class="ti"><span class="ms">payments</span></span>Money</div>
+    <div class="tab"><span class="ti"><span class="ms">grid_view</span></span>More</div>
+  </nav>
+  <div class="gesture"></div>
+</div>
+</template>
+
+<!-- ============ MAP ============ -->
+<template data-screen="map" data-version="v2">
+<div class="scr mp">
+  <div class="map"></div>
+  <svg class="zone" width="412" height="892" viewBox="0 0 412 892">
+    <path d="M58 262 L246 236 L338 300 L356 452 L300 548 L132 560 L64 470 Z" fill="rgba(152,31,31,.07)" stroke="#981F1F" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="0"/>
+  </svg>
+  <div class="mk sos" style="left:176px;top:448px"><i class="r1"></i><i class="r2"></i><span class="core"><span class="ms">sos</span></span></div>
+  <div class="mk van" style="left:96px;top:330px"><img src="assets/marker-van-free.png"></div>
+  <div class="mk van" style="left:300px;top:362px"><img src="assets/marker-van-busy.png"></div>
+  <div class="mk van" style="left:262px;top:502px"><img src="assets/marker-van-free.png"></div>
+  <div class="mk van" style="left:110px;top:510px"><img src="assets/marker-van-busy.png"></div>
+  <div class="mk van silent" style="left:356px;top:250px"><img src="assets/marker-van-free.png"></div>
+  <div class="mk van" style="left:36px;top:430px"><img src="assets/marker-van-free.png"></div>
+  <div class="mk van sel" style="left:240px;top:282px"><img src="assets/marker-van-free.png"></div>
+  <div class="tag" style="left:240px;top:232px">Ali K</div>
+  <div class="mk job" style="left:326px;top:452px"><span class="ms">build</span></div>
+  <div class="mk job" style="left:196px;top:520px"><span class="ms">build</span></div>
+  <div class="mk job" style="left:150px;top:286px"><span class="ms">build</span></div>
+
+  <div class="bar">
+    <div class="t"><b>Live map</b><span>Qatar · updated 12:14, every 15 s</span></div>
+    <div class="cswitch"><i></i>QA<span class="ms">expand_more</span></div>
+  </div>
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="layers">
+    <div class="lchip"><span class="ms" style="color:var(--good)">airport_shuttle</span>Vans <b>16</b></div>
+    <div class="lchip"><span class="ms" style="color:var(--bad)">sos</span>SOS <b>1</b></div>
+    <div class="lchip"><span class="ms" style="color:var(--warn)">build_circle</span>Jobs <b>8</b></div>
+    <div class="lchip"><span class="ms" style="color:var(--red)">pentagon</span>Zones</div>
+  </div>
+  <div class="lchip heat"><span class="ms" style="color:var(--warn)">local_fire_department</span>Heat map</div>
+
+  <div class="msheet">
+    <div class="grab"></div>
+    <div class="counts">
+      <div><b style="color:var(--good)">10</b><span>free</span></div>
+      <div><b style="color:var(--info)">6</b><span>on a job</span></div>
+      <div><b>1</b><span>silent 5 min+</span></div>
+      <div><b>1</b><span>no GPS</span></div>
+    </div>
+    <div class="tech">
+      <img class="av" src="assets/marker-van-free.png">
+      <div class="rt"><b>Ali K</b><span><i></i>free · live now</span></div>
+    </div>
+    <div class="btnrow">
+      <div class="sbtn"><span class="ms">call</span>Call</div>
+      <div class="pbtn"><span class="ms">open_in_new</span>Open in Qatar admin</div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <div class="tab"><span class="ti"><span class="ms">space_dashboard</span></span>Overview</div>
+    <div class="tab"><span class="ti"><span class="ms">warning</span><i class="badge">2</i></span>Alerts</div>
+    <div class="tab mid on"><span class="fab"><span class="ms">map</span></span><span class="ti"></span>Map</div>
+    <div class="tab"><span class="ti"><span class="ms">payments</span></span>Money</div>
+    <div class="tab"><span class="ti"><span class="ms">grid_view</span></span>More</div>
+  </nav>
+  <div class="gesture"></div>
+</div>
+</template>
+
+<!-- ============ MONEY ============ -->
+<template data-screen="money" data-version="v2">
+<div class="scr mo">
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="hdr">
+    <div class="top">
+      <div><div class="hello">This month so far</div><div class="title">Money</div></div>
+      <div class="btns"><div class="ibtn"><span class="ms">ios_share</span></div></div>
+    </div>
+    <div class="month" style="top:102px">
+      <span class="rb"><span class="ms">chevron_left</span></span><b>December 2026</b><span class="rb dis"><span class="ms">chevron_right</span></span>
+    </div>
+    <div class="hero" style="top:166px">
+      <div class="lbl">Revenue, all countries</div>
+      <div class="bigrow"><div class="big tnum">$60,714</div><span class="wchip"><span class="ms">trending_up</span>+5%</span></div>
+      <div class="hcap">Heading for $61,000 by the end of the month</div>
+    </div>
+    <div class="mbars" style="top:262px">
+      <div><span class="bw"><b style="height:72%"></b></span><span>Jul</span></div>
+      <div><span class="bw"><b style="height:80%"></b></span><span>Aug</span></div>
+      <div><span class="bw"><b style="height:77%"></b></span><span>Sep</span></div>
+      <div><span class="bw"><b style="height:88%"></b></span><span>Oct</span></div>
+      <div><span class="bw"><b style="height:94%"></b></span><span>Nov</span></div>
+      <div class="hi"><span class="bw"><i class="ghost" style="height:96%"></i><b style="height:60%"></b></span><span>Dec</span></div>
+    </div>
+  </div>
+  <div class="sheet">
+    <div class="note">
+      <span class="ic"><span class="ms">currency_exchange</span></span>
+      <p>Left out of the dollar total: <b>EG</b>. Set their dollar rate on the website.</p>
+    </div>
+    <div class="list" style="margin-top:8px">
+      <div class="row"><span class="ic green"><span class="ms">trending_up</span></span><div class="rt"><b>Profit</b><span>after $8,000 running costs</span></div><span class="amt tnum">$22,714</span></div>
+      <div class="row"><span class="ic blue"><span class="ms">pie_chart</span></span><div class="rt"><b>Margin</b><span>gross profit $30,714</span></div><span class="amt tnum">51%</span></div>
+      <div class="row"><span class="ic grey"><span class="ms">account_balance_wallet</span></span><div class="rt"><b>Cash with technicians</b><span>in cash boxes $5,400</span></div><span class="amt tnum">$2,100</span></div>
+      <div class="row"><span class="ic amber"><span class="ms">receipt_long</span></span><div class="rt"><b>Unpaid jobs</b><span>finished, not paid yet</span></div><span class="amt warn tnum">$900</span></div>
+    </div>
+    <div class="sec"><h3>Budget</h3></div>
+    <div class="budget">
+      <div class="br">
+        <div class="bt"><b>Revenue</b><span class="tnum">$60,714 <em>of $70,000</em></span></div>
+        <div class="track"><b style="width:87%"></b><i class="proj" style="left:87%;width:2%"></i></div>
+        <div class="bs"><b>87% reached</b> · heading for 89%</div>
+      </div>
+      <div class="br">
+        <div class="bt"><b>Jobs</b><span class="tnum">640 <em>of 800</em></span></div>
+        <div class="track"><b style="width:80%"></b><i class="proj" style="left:80%;width:8%"></i></div>
+        <div class="bs"><b>80% reached</b> · heading for 88%</div>
+      </div>
+    </div>
+    <div class="sec"><h3>Countries</h3></div>
+    <div class="list">
+      <div class="row"><span class="flag qa">QA</span><div class="rt"><b>Qatar</b><span>100% of the total</span></div><span class="amt tnum">$60,714</span></div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <div class="tab"><span class="ti"><span class="ms">space_dashboard</span></span>Overview</div>
+    <div class="tab"><span class="ti"><span class="ms">warning</span><i class="badge">2</i></span>Alerts</div>
+    <div class="tab mid"><span class="fab"><span class="ms">map</span></span><span class="ti"></span>Map</div>
+    <div class="tab on"><span class="ti"><span class="ms">payments</span></span>Money</div>
+    <div class="tab"><span class="ti"><span class="ms">grid_view</span></span>More</div>
+  </nav>
+  <div class="gesture"></div>
+</div>
+</template>
+
+<!-- ============ MORE ============ -->
+<template data-screen="more" data-version="v2">
+<div class="scr mr">
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="hdr">
+    <div class="top">
+      <div><div class="title">More</div></div>
+      <div class="btns"><div class="ibtn"><span class="ms">search</span></div></div>
+    </div>
+    <div class="who"><span class="avatar">TS</span><div class="nm"><b>Tarek S</b></div></div>
+  </div>
+  <div class="sheet">
+    <div class="task">
+      <div class="cnt">1</div>
+      <div class="rt"><b>Open tasks <span class="late">1 late</span></b><span>Chase Qatar's unpaid jobs</span></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+    <div class="sec"><h3>The business</h3></div>
+    <div class="list">
+      <div class="row"><span class="ic red"><span class="ms">monitoring</span></span><div class="rt"><b>Operations</b><span>Flow, hours, quality</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic red"><span class="ms">groups</span></span><div class="rt"><b>Customers</b><span>Sign-ups, packages, leads</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic red"><span class="ms">public</span></span><div class="rt"><b>Countries</b><span>Open, today, checklists</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic red"><span class="ms">wb_twilight</span></span><div class="rt"><b>Morning summary</b><span>Yesterday everywhere</span></div><span class="ms chev">chevron_right</span></div>
+    </div>
+    <div class="sec"><h3>Head office</h3></div>
+    <div class="list">
+      <div class="row"><span class="ic grey"><span class="ms">checklist</span></span><div class="rt"><b>Tasks</b><span>Shared with the website</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic grey"><span class="ms">campaign</span></span><div class="rt"><b>Announcements</b><span>To country staff</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic grey"><span class="ms">badge</span></span><div class="rt"><b>People</b><span>Access, on and off</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic grey"><span class="ms">manage_history</span></span><div class="rt"><b>Activity</b><span>Sensitive actions</span></div><span class="ms chev">chevron_right</span></div>
+    </div>
+    <div class="sec"><h3>Systems</h3></div>
+    <div class="list">
+      <div class="row"><span class="ic grey"><span class="ms">monitor_heart</span></span><div class="rt"><b>Health</b><span>Mail, pushes, payments</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic grey"><span class="ms">cast</span></span><div class="rt"><b>Wall remote</b><span>Point the wall screen</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic grey"><span class="ms">settings</span></span><div class="rt"><b>Settings</b><span>PIN, alerts, sign out</span></div><span class="ms chev">chevron_right</span></div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <div class="tab"><span class="ti"><span class="ms">space_dashboard</span></span>Overview</div>
+    <div class="tab"><span class="ti"><span class="ms">warning</span><i class="badge">2</i></span>Alerts</div>
+    <div class="tab mid"><span class="fab"><span class="ms">map</span></span><span class="ti"></span>Map</div>
+    <div class="tab"><span class="ti"><span class="ms">payments</span></span>Money</div>
+    <div class="tab on"><span class="ti"><span class="ms">grid_view</span></span>More</div>
+  </nav>
+  <div class="gesture"></div>
+</div>
+</template>
+
+<!-- ============ COUNTRY ============ -->
+<template data-screen="country" data-version="v2">
+<div class="scr co">
+  <div class="status light"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="hdr">
+    <div class="topc">
+      <div class="ibtn"><span class="ms">arrow_back</span></div>
+      <div class="tt"><div class="hello">Today · updated 12:14</div><div class="title">Qatar <span class="open"><i></i>Open</span></div></div>
+    </div>
+    <div class="hero" style="top:112px">
+      <div class="lbl">Money taken today</div>
+      <div class="bigrow"><div class="big tnum">QAR 7,020</div><span class="wchip"><span class="ms">trending_down</span>-28%</span></div>
+      <div class="hcap">Yesterday QAR 9,800</div>
+    </div>
+    <div class="qact" style="top:216px">
+      <div><span class="rb"><span class="ms">map</span></span><span>Live map</span></div>
+      <div><span class="rb"><span class="ms">local_fire_department</span></span><span>Heat map</span></div>
+      <div><span class="rb"><span class="ms">open_in_new</span></span><span>Open Qatar admin</span></div>
+    </div>
+  </div>
+  <div class="sheet">
+    <div class="grid">
+      <div class="tile ct">
+        <div class="tl">Jobs made today</div>
+        <div class="tv"><span class="num tnum">800</span><span class="ic blue"><span class="ms">work</span></span></div>
+        <div class="sub">9 under way now</div>
+      </div>
+      <div class="tile ct">
+        <div class="tl">Completed today</div>
+        <div class="tv"><span class="num tnum">20</span><span class="ic green"><span class="ms">task_alt</span></span></div>
+        <div class="sub">yesterday 31</div>
+      </div>
+      <div class="tile ct sos">
+        <div class="tl">SOS waiting <span class="chip urg">Urgent</span></div>
+        <div class="tv"><span class="num tnum">1</span><span class="ic solid-red"><span class="ms">sos</span></span></div>
+        <div class="sub">oldest since 12:10</div>
+      </div>
+      <div class="tile ct">
+        <div class="tl">Technicians online</div>
+        <div class="tv"><span class="num tnum">16</span><span class="ic grey"><span class="ms">engineering</span></span></div>
+        <div class="sub">10 free · 6 on a job</div>
+      </div>
+    </div>
+    <div class="sec"><h3>Today's timings</h3></div>
+    <div class="timing">
+      <div class="tr">
+        <div class="tt2"><b>Time to assign</b><span class="tnum">4 <small>min</small></span></div>
+        <div class="track"><b style="width:12%"></b></div>
+        <div class="ts">job made to technician assigned</div>
+      </div>
+      <div class="tr">
+        <div class="tt2"><b>Time to arrive</b><span class="tnum">24 <small>min</small></span></div>
+        <div class="track"><b style="width:42%"></b></div>
+        <div class="ts">assigned to arrived</div>
+      </div>
+      <div class="minis">
+        <div><b class="tnum">760</b><span>assigned</span></div>
+        <div><b class="tnum">700</b><span>arrived</span></div>
+        <div><b class="tnum">4.7</b><span>rating</span></div>
+      </div>
+    </div>
+    <div class="sec"><h3>Alerts in Qatar</h3></div>
+    <div class="list">
+      <div class="row"><span class="ic solid-red"><span class="ms">e911_emergency</span></span><div class="rt"><b>An SOS has waited 16 minutes</b><span>Nobody has taken it.</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic solid-amber"><span class="ms">warning</span></span><div class="rt"><b>12 jobs unpaid</b><span>QAR 4,200 in all.</span></div><span class="ms chev">chevron_right</span></div>
+      <div class="row"><span class="ic solid-blue"><span class="ms">info</span></span><div class="rt"><b>No dollar rate</b><span>Set it on the website.</span></div><span class="ms chev">chevron_right</span></div>
+    </div>
+  </div>
+  <div class="gesture"></div>
+</div>
+</template>

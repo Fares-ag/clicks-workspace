@@ -1,0 +1,57 @@
+/* Shared by every version: the phone frame, status bar, gesture bar, icons.
+   Each version keeps its own styles inside its own v1.html .. v4.html,
+   every rule scoped under its class (.v1, .v2, ...). */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700;8..144,800&display=block");
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..700,0..1,0&display=block");
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9EAEE; -webkit-font-smoothing: antialiased; }
+
+/* A phone screen: 412 x 892 CSS px, the size of the owner's Galaxy A16
+   (1080 x 2340 at 2.625). Everything inside is positioned against it. */
+.phone {
+  position: relative;
+  width: 412px;
+  height: 892px;
+  overflow: hidden;
+  border-radius: 34px;
+  background: #fff;
+  box-shadow: 0 0 0 9px #111316, 0 20px 50px -10px rgba(16, 24, 40, .45);
+  font-family: Inter, system-ui, sans-serif;
+  color: #1D2433;
+}
+
+/* Status bar: 36 px tall. Put <div class="status">...</div> first in a screen
+   (or <div class="status light"> on a dark/red background). */
+.status {
+  position: absolute; top: 0; left: 0; right: 0; height: 36px; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px 0 26px; font: 600 14px Inter, sans-serif; color: #111;
+  pointer-events: none;
+}
+.status.light { color: #fff; }
+.status .sicons { display: flex; gap: 5px; align-items: center; }
+.status .sicons .ms { font-size: 17px; }
+
+/* Android gesture bar: put <div class="gesture"></div> last in a screen. */
+.gesture {
+  position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%);
+  width: 108px; height: 4px; border-radius: 4px; background: rgba(0, 0, 0, .78); z-index: 60;
+}
+.gesture.light { background: rgba(255, 255, 255, .85); }
+
+/* Icons: <span class="ms">notifications</span>. Material Symbols Rounded,
+   any name from fonts.google.com/icons. Add .fill for the filled form. */
+.ms {
+  font-family: "Material Symbols Rounded";
+  font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal;
+  text-transform: none; display: inline-block; white-space: nowrap; direction: ltr;
+  font-feature-settings: "liga"; -webkit-font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 450, "GRAD" 0, "opsz" 24;
+  font-size: 24px;
+}
+.ms.fill { font-variation-settings: "FILL" 1, "wght" 450, "GRAD" 0, "opsz" 24; }
+
+/* Numbers line up in columns. */
+.tnum { font-variant-numeric: tabular-nums; }

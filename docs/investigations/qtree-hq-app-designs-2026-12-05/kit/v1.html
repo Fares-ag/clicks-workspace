@@ -1,0 +1,614 @@
+<style>
+/* ===== Version 1: Clean lists (Inter). Apple-like grouped inset lists, red only as the accent. ===== */
+.v1 .scr { position: absolute; inset: 0; background: #F2F2F7; font-family: Inter, system-ui, sans-serif; color: #1D2433; }
+.v1 .scr.white { background: #fff; }
+
+/* header: eyebrow + large title + round buttons */
+.v1 .hdr { position: absolute; left: 20px; right: 16px; top: 46px; }
+.v1 .eyebrow { font: 600 15px/20px Inter, sans-serif; color: #5B6472; }
+.v1 .ttl { font: 800 34px/42px Inter, sans-serif; letter-spacing: -.028em; color: #1D2433; margin-top: 1px; }
+.v1 .hbtns { position: absolute; right: 0; top: 13px; display: flex; gap: 10px; }
+.v1 .rbtn { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; color: #1D2433; position: relative; box-shadow: 0 1px 3px rgba(16,24,40,.08); flex: none; }
+.v1 .rbtn .ms { font-size: 23px; }
+.v1 .rbtn .dot { position: absolute; top: 10px; right: 11px; width: 10px; height: 10px; border-radius: 50%; background: #981F1F; border: 2px solid #fff; }
+.v1 .rbtn.off { color: #B6BAC3; box-shadow: none; background: rgba(255,255,255,.55); }
+
+.v1 .body { position: absolute; left: 0; right: 0; top: 126px; }
+.v1 .body > * { margin-top: 12px; }
+.v1 .body > *:first-child { margin-top: 0; }
+.v1 .mx { margin-left: 16px; margin-right: 16px; }
+
+/* segmented control: grey track, white sliding thumb */
+.v1 .seg { display: flex; height: 40px; padding: 3px; border-radius: 12px; background: #E3E3E9; }
+.v1 .seg > span { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 9px; font: 500 15px/1 Inter, sans-serif; color: #344054; white-space: nowrap; }
+.v1 .seg > span::before { content: ""; position: absolute; left: -.5px; top: 10px; bottom: 10px; width: 1px; background: #C9CAD2; }
+.v1 .seg > span:first-child::before, .v1 .seg > span.on::before, .v1 .seg > span.on + span::before { display: none; }
+.v1 .seg > span.on { background: #fff; color: #1D2433; font-weight: 600; box-shadow: 0 3px 8px rgba(16,24,40,.12), 0 1px 1px rgba(16,24,40,.05); }
+.v1 .seg em { font-style: normal; color: #5B6472; font-weight: 500; }
+.v1 .seg > span.on em { color: #981F1F; font-weight: 700; }
+.v1 .seg .ms { font-size: 18px; color: #5B6472; }
+.v1 .seg .mf { width: 18px; height: 18px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px rgba(16,24,40,.1); display: block; flex: none; }
+.v1 .seg .mf svg { display: block; width: 18px; height: 18px; }
+
+/* inset group */
+.v1 .grp { background: #fff; border-radius: 20px; margin-left: 16px; margin-right: 16px; position: relative; }
+.v1 .sh { font: 700 21px/26px Inter, sans-serif; letter-spacing: -.02em; color: #1D2433; padding: 0 20px; }
+.v1 .body > .sh { margin-top: 28px; margin-bottom: -4px; }
+
+/* the big number block */
+.v1 .rev { padding: 18px 18px 14px; }
+.v1 .revtop { display: flex; justify-content: space-between; align-items: center; }
+.v1 .lbl { font: 600 15px/20px Inter, sans-serif; color: #5B6472; }
+.v1 .delta { display: inline-flex; align-items: center; gap: 3px; font: 700 15px/20px Inter, sans-serif; }
+.v1 .delta .ms { font-size: 19px; }
+.v1 .good { color: #12805C; }
+.v1 .bad { color: #B42318; }
+.v1 .warn { color: #DC6803; }
+.v1 .big { font: 800 46px/54px Inter, sans-serif; letter-spacing: -.035em; color: #111827; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.v1 .cap { font: 400 15px/20px Inter, sans-serif; color: #5B6472; margin-top: 1px; }
+.v1 .spark { display: block; margin-top: 14px; }
+.v1 .axis { display: flex; justify-content: space-between; font: 500 12px/16px Inter, sans-serif; color: #7A818C; margin-top: 6px; }
+
+/* four figures in one group, hairline cross */
+.v1 .quad { display: grid; grid-template-columns: 1fr 1fr; }
+.v1 .quad .q { padding: 15px 18px 13px; }
+.v1 .quad .vl { position: absolute; left: 50%; top: 16px; bottom: 16px; width: 1px; background: #ECECF1; }
+.v1 .quad .hl { position: absolute; top: 50%; left: 18px; right: 18px; height: 1px; background: #ECECF1; }
+.v1 .ql { display: flex; align-items: center; gap: 6px; font: 600 14px/18px Inter, sans-serif; color: #5B6472; white-space: nowrap; }
+.v1 .ql .ms { font-size: 18px; color: #8A909B; }
+.v1 .ql .ms.bad { color: #B42318; }
+.v1 .qn { font: 700 30px/36px Inter, sans-serif; letter-spacing: -.025em; color: #1D2433; margin-top: 5px; font-variant-numeric: tabular-nums; }
+.v1 .qs { font: 500 14px/18px Inter, sans-serif; color: #5B6472; margin-top: 2px; }
+.v1 .qs.good { color: #12805C; font-weight: 600; }
+
+/* list rows */
+.v1 .row { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 10px 14px 10px 16px; position: relative; }
+.v1 .list > * + .row::before { content: ""; position: absolute; top: 0; left: 64px; right: 0; height: 1px; background: #ECECF1; }
+.v1 .tile { width: 34px; height: 34px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; }
+.v1 .tile .ms { font-size: 21px; }
+.v1 .rt { flex: 1; min-width: 0; }
+.v1 .rt b { display: block; font: 600 17px/22px Inter, sans-serif; color: #1D2433; letter-spacing: -.01em; }
+.v1 .rt small { display: block; font: 400 14px/19px Inter, sans-serif; color: #5B6472; margin-top: 2px; }
+.v1 .chev { font-size: 22px; color: #B6BAC3; flex: none; margin-right: -4px; }
+.v1 .pill { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px; background: #981F1F; color: #fff; font: 700 14px/26px Inter, sans-serif; text-align: center; flex: none; }
+.v1 .val { font: 700 17px/22px Inter, sans-serif; color: #1D2433; flex: none; font-variant-numeric: tabular-nums; }
+
+/* round flags */
+.v1 .flag { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; flex: none; box-shadow: 0 0 0 1px rgba(16,24,40,.08); }
+.v1 .flag svg { display: block; width: 38px; height: 38px; }
+.v1 .flag.sm, .v1 .flag.sm svg { width: 34px; height: 34px; }
+
+.v1 .st { display: inline-flex; align-items: center; gap: 6px; font: 500 15px/20px Inter, sans-serif; color: #5B6472; flex: none; }
+.v1 .st.open { color: #12805C; font-weight: 600; }
+.v1 .st i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+.v1 .cstats { display: grid; grid-template-columns: 1.4fr 1fr 1.1fr; gap: 10px; padding: 0 16px 16px 16px; }
+.v1 .cstats small { display: block; font: 500 13px/17px Inter, sans-serif; color: #5B6472; }
+.v1 .cstats b { display: block; font: 700 17px/22px Inter, sans-serif; color: #1D2433; margin-top: 3px; letter-spacing: -.01em; white-space: nowrap; }
+.v1 .cstats em { display: block; font: 500 13px/17px Inter, sans-serif; font-style: normal; color: #5B6472; margin-top: 1px; white-space: nowrap; }
+.v1 .cstats em.good { color: #12805C; font-weight: 600; }
+
+/* scroll-edge fade under the floating tab bar */
+.v1 .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 128px; z-index: 30; background: linear-gradient(rgba(242,242,247,0) 0%, rgba(242,242,247,.82) 42%, #F2F2F7 78%); pointer-events: none; }
+.v1 .num { font: 700 22px/28px Inter, sans-serif; letter-spacing: -.02em; color: #1D2433; flex: none; font-variant-numeric: tabular-nums; }
+.v1 .num.warn { color: #DC6803; }
+.v1 .rt b { text-wrap: balance; }
+
+/* frosted floating tab bar */
+.v1 .tabbar { position: absolute; left: 14px; right: 14px; bottom: 22px; height: 66px; border-radius: 33px; background: rgba(255,255,255,.74); backdrop-filter: blur(18px) saturate(1.8); -webkit-backdrop-filter: blur(18px) saturate(1.8); box-shadow: 0 10px 30px rgba(16,24,40,.14), 0 0 0 1px rgba(16,24,40,.05); display: flex; align-items: center; padding: 0 6px; z-index: 40; }
+.v1 .tab { flex: 1; height: 54px; border-radius: 27px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 12px/14px Inter, sans-serif; color: #5B6472; position: relative; }
+.v1 .tab .ms { font-size: 25px; }
+.v1 .tab.on { color: #981F1F; background: rgba(16,24,40,.06); }
+.v1 .tab.on .ms { font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 24; }
+.v1 .tab .badge { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #981F1F; color: #fff; font: 700 12px/18px Inter, sans-serif; text-align: center; border: 2px solid #fff; font-style: normal; }
+
+/* ---------- PIN ---------- */
+.v1 .pin { position: absolute; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; font-family: Inter, sans-serif; }
+.v1 .appic { width: 78px; height: 78px; border-radius: 22px; background: linear-gradient(160deg, #B12B2B 0%, #981F1F 45%, #6E1515 100%); color: #fff; display: flex; align-items: center; justify-content: center; font: 800 29px Inter, sans-serif; letter-spacing: -.02em; margin-top: 92px; box-shadow: 0 10px 24px rgba(152,31,31,.22), inset 0 1px 0 rgba(255,255,255,.2); }
+.v1 .pttl { font: 800 26px/32px Inter, sans-serif; letter-spacing: -.025em; margin-top: 26px; color: #1D2433; }
+.v1 .ptxt { font: 400 16px/23px Inter, sans-serif; color: #5B6472; text-align: center; margin-top: 10px; width: 330px; }
+.v1 .dots { display: flex; gap: 22px; margin-top: 34px; }
+.v1 .dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #C3C6CE; }
+.v1 .dots i.f { background: #1D2433; border-color: #1D2433; }
+.v1 .keys { display: grid; grid-template-columns: repeat(3, 80px); gap: 16px 30px; margin-top: 54px; }
+.v1 .key { width: 80px; height: 80px; border-radius: 50%; background: #F2F2F7; display: flex; align-items: center; justify-content: center; font: 500 32px Inter, sans-serif; color: #1D2433; }
+.v1 .key.plain { background: none; }
+.v1 .key .ms { font-size: 30px; color: #344054; }
+.v1 .key.fp .ms { font-size: 36px; color: #981F1F; }
+.v1 .signout { font: 600 16px Inter, sans-serif; color: #981F1F; margin-top: 30px; padding: 12px 20px; }
+
+/* ---------- Map ---------- */
+.v1 .map { position: absolute; inset: 0; overflow: hidden; background: #ECEDEF; }
+.v1 .map img.base { position: absolute; width: 810px; height: 982px; left: -167px; top: -71px; }
+.v1 .map .topfade { position: absolute; left: 0; right: 0; top: 0; height: 60px; background: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,0)); z-index: 5; }
+.v1 .map svg.zone { position: absolute; left: 0; top: 0; z-index: 2; }
+.v1 .mk { position: absolute; z-index: 3; transform: translate(-50%, -50%); }
+.v1 .mk img { display: block; width: 38px; height: 38px; filter: drop-shadow(0 2px 3px rgba(16,24,40,.25)); }
+.v1 .mk.silent img { opacity: .55; filter: grayscale(1); }
+.v1 .mk .zz { position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #5B6472; color: #fff; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; }
+.v1 .mk .zz .ms { font-size: 12px; }
+.v1 .mk.sel img { width: 48px; height: 48px; }
+.v1 .mk.sel::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid #981F1F; }
+.v1 .mk .name { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -10px); background: #1D2433; color: #fff; font: 600 13px/1 Inter, sans-serif; padding: 7px 10px; border-radius: 10px; white-space: nowrap; }
+.v1 .mk .name::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #1D2433; }
+.v1 .sos { position: absolute; z-index: 4; transform: translate(-50%, -50%); width: 110px; height: 110px; }
+.v1 .sos i { position: absolute; border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.v1 .sos .r1 { width: 110px; height: 110px; background: rgba(180,35,24,.10); border: 1.5px solid rgba(180,35,24,.25); }
+.v1 .sos .r2 { width: 72px; height: 72px; background: rgba(180,35,24,.16); }
+.v1 .sos .c { width: 42px; height: 42px; background: #B42318; border: 3px solid #fff; box-shadow: 0 3px 8px rgba(180,35,24,.45); display: flex; align-items: center; justify-content: center; color: #fff; }
+.v1 .sos .c .ms { font-size: 24px; }
+.v1 .job { position: absolute; z-index: 3; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%; background: #DC6803; border: 3px solid #fff; box-shadow: 0 2px 5px rgba(16,24,40,.3); display: flex; align-items: center; justify-content: center; color: #fff; }
+.v1 .job .ms { font-size: 16px; }
+.v1 .mtop { position: absolute; left: 12px; right: 12px; top: 42px; padding: 12px 12px 12px 18px; border-radius: 24px; background: rgba(255,255,255,.88); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 6px 22px rgba(16,24,40,.13); display: flex; align-items: center; justify-content: space-between; z-index: 10; }
+.v1 .mtop .t { font: 800 26px/32px Inter, sans-serif; letter-spacing: -.025em; }
+.v1 .mtop .s { font: 500 14px/19px Inter, sans-serif; color: #5B6472; margin-top: 1px; }
+.v1 .cswitch { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 10px 0 15px; border-radius: 22px; background: #EFEFF3; font: 700 16px Inter, sans-serif; color: #1D2433; }
+.v1 .cswitch i { width: 10px; height: 10px; border-radius: 50%; background: #981F1F; }
+.v1 .cswitch .ms { font-size: 22px; color: #5B6472; }
+.v1 .chips { position: absolute; left: 12px; right: 12px; top: 134px; display: flex; gap: 8px; z-index: 10; }
+.v1 .chip { display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 12px; border-radius: 20px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.14); font: 600 15px Inter, sans-serif; color: #1D2433; white-space: nowrap; }
+.v1 .chip i { width: 10px; height: 10px; border-radius: 50%; }
+.v1 .chip em { font-style: normal; color: #5B6472; font-weight: 500; }
+.v1 .heat { position: absolute; right: 12px; top: 184px; z-index: 10; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 11px; border-radius: 20px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.14); font: 600 15px Inter, sans-serif; color: #1D2433; }
+.v1 .heat .ms { font-size: 20px; color: #DC6803; }
+.v1 .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 30px 30px 0 0; background: #fff; box-shadow: 0 -4px 24px rgba(16,24,40,.14); padding: 10px 18px 104px; z-index: 20; }
+.v1 .grab { width: 40px; height: 5px; border-radius: 3px; background: #D3D5DB; margin: 0 auto 14px; }
+.v1 .tech { display: flex; align-items: center; gap: 12px; }
+.v1 .tech img { width: 48px; height: 48px; }
+.v1 .tech .nm { font: 700 20px/24px Inter, sans-serif; letter-spacing: -.015em; }
+.v1 .tech .sub { font: 500 15px/20px Inter, sans-serif; color: #5B6472; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.v1 .tech .sub i { width: 8px; height: 8px; border-radius: 50%; background: #12805C; }
+.v1 .tech .x { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; background: #EFEFF3; display: flex; align-items: center; justify-content: center; color: #5B6472; }
+.v1 .tech .x .ms { font-size: 20px; }
+.v1 .btns { display: flex; gap: 10px; margin-top: 14px; }
+.v1 .btn { height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 16px Inter, sans-serif; }
+.v1 .btn .ms { font-size: 21px; }
+.v1 .btn.pri { background: #981F1F; color: #fff; flex: 0 0 116px; }
+.v1 .btn.sec { background: #EFEFF3; color: #1D2433; flex: 1; }
+.v1 .counts { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 16px; padding-top: 14px; border-top: 1px solid #ECECF1; }
+.v1 .counts div { text-align: center; position: relative; }
+.v1 .counts div + div::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 1px; background: #ECECF1; }
+.v1 .counts b { display: block; font: 800 24px/30px Inter, sans-serif; letter-spacing: -.02em; }
+.v1 .counts small { display: block; font: 500 13px/17px Inter, sans-serif; color: #5B6472; margin-top: 1px; white-space: nowrap; }
+
+/* ---------- Money ---------- */
+.v1 .month { display: flex; align-items: center; justify-content: space-between; }
+.v1 .month b { font: 700 18px Inter, sans-serif; letter-spacing: -.01em; }
+.v1 .mbars { display: flex; align-items: flex-end; justify-content: space-between; height: 106px; margin-top: 16px; padding: 0 4px; }
+.v1 .mbars > div { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 42px; }
+.v1 .mbars i { display: block; width: 30px; border-radius: 8px; background: #E5E6EB; }
+.v1 .mbars span { font: 500 13px/16px Inter, sans-serif; color: #5B6472; }
+.v1 .mbars .cur i { background: #981F1F; }
+.v1 .mbars .cur span { color: #981F1F; font-weight: 700; }
+.v1 .note { display: flex; gap: 10px; align-items: flex-start; padding: 0 22px 0 22px; font: 400 14px/20px Inter, sans-serif; color: #344054; }
+.v1 .note .ms { font-size: 20px; color: #DC6803; margin-top: 0; flex: none; }
+.v1 .body > .note { margin-top: 10px; }
+.v1 .qn.warn { color: #DC6803; }
+.v1 .budget { padding: 4px 18px; }
+.v1 .bud { padding: 16px 0 16px; }
+.v1 .bud + .bud { border-top: 1px solid #ECECF1; }
+.v1 .bt { display: flex; justify-content: space-between; align-items: baseline; }
+.v1 .bt > b { font: 600 17px Inter, sans-serif; }
+.v1 .bt span { font: 500 15px Inter, sans-serif; color: #5B6472; }
+.v1 .bt span b { color: #1D2433; font-weight: 700; }
+.v1 .bar { position: relative; height: 8px; border-radius: 4px; background: #ECEDF1; margin-top: 12px; overflow: hidden; }
+.v1 .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #981F1F; border-radius: 4px; }
+.v1 .bar u { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(152,31,31,.45) 0 3px, rgba(152,31,31,.15) 3px 6px); border-radius: 0 4px 4px 0; }
+.v1 .bs { font: 500 14px/18px Inter, sans-serif; color: #5B6472; margin-top: 9px; }
+.v1 .bs b { color: #1D2433; font-weight: 700; }
+
+/* ---------- Country ---------- */
+.v1 .navrow { position: absolute; left: 16px; right: 16px; top: 42px; display: flex; justify-content: space-between; }
+.v1 .ctitle { display: flex; align-items: center; gap: 10px; }
+.v1 .ctitle i { width: 12px; height: 12px; border-radius: 50%; background: #981F1F; margin-top: 3px; }
+.v1 .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.v1 .act { background: #fff; border-radius: 18px; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 13px/16px Inter, sans-serif; letter-spacing: -.01em; color: #1D2433; white-space: nowrap; }
+.v1 .act .ms { font-size: 25px; color: #981F1F; }
+.v1 .cmp { margin-top: 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; }
+.v1 .cmp span { font: 500 14px Inter, sans-serif; color: #5B6472; }
+.v1 .cmp .cb { height: 10px; border-radius: 5px; background: transparent; }
+.v1 .cmp .cb i { display: block; height: 10px; border-radius: 5px; background: #981F1F; }
+.v1 .cmp .cb i.y { background: #D9DBE1; }
+.v1 .cmp b { font: 700 15px Inter, sans-serif; color: #1D2433; text-align: right; font-variant-numeric: tabular-nums; }
+.v1 .cmp b.dim { color: #5B6472; font-weight: 600; }
+.v1 .urg { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: #B42318; color: #fff; font: 700 12px/22px Inter, sans-serif; margin-left: 8px; vertical-align: 6px; letter-spacing: .01em; }
+.v1 .qn.bad { color: #B42318; }
+.v1 .trio { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 16px 16px; border-top: 1px solid #ECECF1; margin-left: 0; }
+.v1 .trio div { text-align: center; }
+.v1 .trio b { display: flex; align-items: center; justify-content: center; gap: 3px; font: 700 19px/24px Inter, sans-serif; }
+.v1 .trio b .ms { font-size: 18px; color: #DC6803; }
+.v1 .trio small { display: block; font: 500 13px/17px Inter, sans-serif; color: #5B6472; margin-top: 2px; }
+
+/* ---------- Alerts ---------- */
+.v1 .body > .sh.sev { font: 700 16px/20px Inter, sans-serif; letter-spacing: 0; margin-top: 24px; margin-bottom: -6px; }
+.v1 .sh.sev.info { color: #1F5FAD; }
+.v1 .alerts .row { min-height: 76px; padding-top: 14px; padding-bottom: 14px; }
+
+/* ---------- More ---------- */
+.v1 .task .tile { font: 800 18px Inter, sans-serif; }
+.v1 .task b em { font-style: normal; color: #DC6803; }
+</style>
+
+<!-- ======================= PIN ======================= -->
+<template data-screen="pin" data-version="v1">
+<div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="pin">
+  <div class="appic">HQ</div>
+  <div class="pttl">Choose a PIN for this phone</div>
+  <div class="ptxt">QTree HQ locks after 5 minutes away. The PIN, or your fingerprint, opens it again.</div>
+  <div class="dots"><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></div>
+  <div class="keys">
+    <div class="key">1</div><div class="key">2</div><div class="key">3</div>
+    <div class="key">4</div><div class="key">5</div><div class="key">6</div>
+    <div class="key">7</div><div class="key">8</div><div class="key">9</div>
+    <div class="key plain fp"><span class="ms">fingerprint</span></div><div class="key">0</div><div class="key plain"><span class="ms">backspace</span></div>
+  </div>
+  <div class="signout">Sign out</div>
+</div>
+<div class="gesture"></div>
+</template>
+
+<!-- ======================= OVERVIEW ======================= -->
+<template data-screen="overview" data-version="v1">
+<div class="scr">
+<div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="hdr">
+  <div class="eyebrow">Good evening, Tarek</div>
+  <div class="ttl">Overview</div>
+  <div class="hbtns"><span class="rbtn"><span class="ms">search</span></span><span class="rbtn"><span class="ms">notifications</span><i class="dot"></i></span></div>
+</div>
+<div class="body">
+  <div class="seg mx"><span>Today</span><span>7 days</span><span class="on">30 days</span><span>90 days</span></div>
+  <div class="grp rev">
+    <div class="revtop"><span class="lbl">Revenue, all countries</span><span class="delta bad"><span class="ms">trending_down</span>-2%</span></div>
+    <div class="big">$61,235</div>
+    <div class="cap">Completed jobs in the last 30 days</div>
+    <svg class="spark" width="336" height="76" viewBox="0 0 336 84" preserveAspectRatio="none">
+      <defs><linearGradient id="v1-ov-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#981F1F" stop-opacity=".13"/><stop offset="1" stop-color="#981F1F" stop-opacity="0"/></linearGradient></defs>
+      <line x1="0" y1="28" x2="336" y2="28" stroke="#EDEEF2" stroke-dasharray="3 4"/>
+      <line x1="0" y1="56" x2="336" y2="56" stroke="#EDEEF2" stroke-dasharray="3 4"/>
+      <line x1="0" y1="83.5" x2="336" y2="83.5" stroke="#E3E4E9"/>
+      <path d="M4.0,72.8 C5.9,72.3 11.4,70.4 15.1,69.9 C18.8,69.3 22.5,69.0 26.2,69.7 C29.9,70.4 33.6,74.5 37.3,74.0 C41.0,73.5 44.7,67.8 48.4,66.5 C52.1,65.2 55.8,65.7 59.5,66.1 C63.2,66.5 66.9,68.9 70.6,68.8 C74.3,68.7 78.0,67.5 81.7,65.6 C85.4,63.7 89.1,59.5 92.8,57.4 C96.5,55.4 100.2,53.6 103.9,53.5 C107.6,53.4 111.3,57.6 115.0,56.8 C118.7,56.0 122.4,50.4 126.1,48.6 C129.8,46.9 133.5,46.5 137.2,46.1 C140.9,45.7 144.6,45.2 148.3,46.1 C152.0,47.1 155.7,52.4 159.4,51.9 C163.1,51.5 166.9,45.0 170.6,43.5 C174.3,41.9 178.0,42.6 181.7,42.5 C185.4,42.3 189.1,42.8 192.8,42.5 C196.5,42.2 200.2,42.7 203.9,40.7 C207.6,38.7 211.3,32.8 215.0,30.6 C218.7,28.5 222.4,27.8 226.1,27.9 C229.8,28.0 233.5,31.4 237.2,31.1 C240.9,30.7 244.6,27.3 248.3,25.9 C252.0,24.6 255.7,23.4 259.4,22.9 C263.1,22.5 266.8,22.2 270.5,23.2 C274.2,24.2 277.9,29.6 281.6,29.0 C285.3,28.4 289.0,21.7 292.7,19.7 C296.4,17.8 300.1,18.1 303.8,17.4 C307.5,16.7 311.2,16.4 314.9,15.5 C318.6,14.6 324.1,12.6 326.0,12.0 L326,84 L4,84 Z" fill="url(#v1-ov-fill)"/>
+      <path d="M4.0,72.8 C5.9,72.3 11.4,70.4 15.1,69.9 C18.8,69.3 22.5,69.0 26.2,69.7 C29.9,70.4 33.6,74.5 37.3,74.0 C41.0,73.5 44.7,67.8 48.4,66.5 C52.1,65.2 55.8,65.7 59.5,66.1 C63.2,66.5 66.9,68.9 70.6,68.8 C74.3,68.7 78.0,67.5 81.7,65.6 C85.4,63.7 89.1,59.5 92.8,57.4 C96.5,55.4 100.2,53.6 103.9,53.5 C107.6,53.4 111.3,57.6 115.0,56.8 C118.7,56.0 122.4,50.4 126.1,48.6 C129.8,46.9 133.5,46.5 137.2,46.1 C140.9,45.7 144.6,45.2 148.3,46.1 C152.0,47.1 155.7,52.4 159.4,51.9 C163.1,51.5 166.9,45.0 170.6,43.5 C174.3,41.9 178.0,42.6 181.7,42.5 C185.4,42.3 189.1,42.8 192.8,42.5 C196.5,42.2 200.2,42.7 203.9,40.7 C207.6,38.7 211.3,32.8 215.0,30.6 C218.7,28.5 222.4,27.8 226.1,27.9 C229.8,28.0 233.5,31.4 237.2,31.1 C240.9,30.7 244.6,27.3 248.3,25.9 C252.0,24.6 255.7,23.4 259.4,22.9 C263.1,22.5 266.8,22.2 270.5,23.2 C274.2,24.2 277.9,29.6 281.6,29.0 C285.3,28.4 289.0,21.7 292.7,19.7 C296.4,17.8 300.1,18.1 303.8,17.4 C307.5,16.7 311.2,16.4 314.9,15.5 C318.6,14.6 324.1,12.6 326.0,12.0" fill="none" stroke="#981F1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="326" cy="12" r="9" fill="#981F1F" fill-opacity=".15"/>
+      <circle cx="326" cy="12" r="4.5" fill="#981F1F" stroke="#fff" stroke-width="2"/>
+    </svg>
+    <div class="axis"><span>30 days ago</span><span>Today</span></div>
+  </div>
+  <div class="grp quad">
+    <i class="vl"></i><i class="hl"></i>
+    <div class="q"><div class="ql"><span class="ms">work</span>Jobs</div><div class="qn">812</div><div class="qs good">+8%</div></div>
+    <div class="q"><div class="ql"><span class="ms">task_alt</span>Completed</div><div class="qn">640</div><div class="qs good">+5%</div></div>
+    <div class="q"><div class="ql"><span class="ms">block</span>Cancelled</div><div class="qn">11%</div><div class="qs">91 jobs</div></div>
+    <div class="q"><div class="ql"><span class="ms">person_add</span>New customers</div><div class="qn">210</div><div class="qs">15,890 in all</div></div>
+  </div>
+  <div class="grp list">
+    <div class="row">
+      <span class="tile" style="background:#B42318"><span class="ms fill">notification_important</span></span>
+      <div class="rt"><b>Needs attention</b><small>1 urgent · 1 to look at, in Qatar</small></div>
+      <span class="pill">2</span><span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+  <div class="sh" style="margin-top:38px">Countries</div>
+  <div class="grp list">
+    <div>
+      <div class="row">
+        <span class="flag"><svg viewBox="0 0 36 36"><rect width="36" height="36" fill="#8A1538"/><path d="M0 0H12L16 2L12 4L16 6L12 8L16 10L12 12L16 14L12 16L16 18L12 20L16 22L12 24L16 26L12 28L16 30L12 32L16 34L12 36H0Z" fill="#fff"/></svg></span>
+        <div class="rt"><b>Qatar</b></div>
+        <span class="st open"><i></i>Open</span><span class="ms chev">chevron_right</span>
+      </div>
+      <div class="cstats">
+        <div><small>Revenue</small><b>QAR 221,000</b><em>$60,714</em></div>
+        <div><small>Jobs</small><b>800</b><em class="good">+8%</em></div>
+        <div><small>To arrive</small><b>24 min</b><em>assign 4 min</em></div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="flag"><svg viewBox="0 0 36 36"><rect width="36" height="12" fill="#00732F"/><rect y="12" width="36" height="12" fill="#fff"/><rect y="24" width="36" height="12" fill="#111"/><rect width="11" height="36" fill="#E21C21"/></svg></span>
+      <div class="rt"><b>UAE</b></div>
+      <span class="st">Not open yet</span><span class="ms chev">chevron_right</span>
+    </div>
+    <div class="row">
+      <span class="flag"><svg viewBox="0 0 36 36"><rect width="36" height="12" fill="#CE1126"/><rect y="12" width="36" height="12" fill="#fff"/><rect y="24" width="36" height="12" fill="#111"/><circle cx="18" cy="18" r="3.4" fill="#C09300"/></svg></span>
+      <div class="rt"><b>Egypt</b></div>
+      <span class="st">Not open yet</span><span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+</div>
+<div class="fade"></div>
+<nav class="tabbar">
+  <div class="tab on"><span class="ms">space_dashboard</span>Overview</div>
+  <div class="tab"><span class="ms">warning</span><i class="badge">2</i>Alerts</div>
+  <div class="tab"><span class="ms">map</span>Map</div>
+  <div class="tab"><span class="ms">payments</span>Money</div>
+  <div class="tab"><span class="ms">grid_view</span>More</div>
+</nav>
+</div>
+<div class="gesture"></div>
+</template>
+
+<!-- ======================= ALERTS ======================= -->
+<template data-screen="alerts" data-version="v1">
+<div class="scr">
+<div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="hdr">
+  <div class="eyebrow">Checked every minute · 12:14</div>
+  <div class="ttl">Alerts</div>
+</div>
+<div class="body alerts">
+  <div class="seg mx"><span class="on">All <em>3</em></span><span>Urgent <em>1</em></span><span>Look <em>1</em></span><span>Info <em>1</em></span></div>
+  <div class="seg mx"><span class="on"><span class="ms">public</span>Every country</span><span><i class="mf"><svg viewBox="0 0 36 36"><rect width="36" height="36" fill="#8A1538"/><path d="M0 0H12L16 2L12 4L16 6L12 8L16 10L12 12L16 14L12 16L16 18L12 20L16 22L12 24L16 26L12 28L16 30L12 32L16 34L12 36H0Z" fill="#fff"/></svg></i>Qatar</span><span><i class="mf"><svg viewBox="0 0 36 36"><rect width="36" height="12" fill="#CE1126"/><rect y="12" width="36" height="12" fill="#fff"/><rect y="24" width="36" height="12" fill="#111"/><circle cx="18" cy="18" r="3.4" fill="#C09300"/></svg></i>Egypt</span></div>
+  <div class="sh sev bad">Urgent</div>
+  <div class="grp list">
+    <div class="row">
+      <span class="tile" style="background:#B42318"><span class="ms fill">priority_high</span></span>
+      <div class="rt"><b>Qatar: An SOS has waited 16 minutes</b><small>Nobody has taken it.</small></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+  <div class="sh sev warn">Look at this</div>
+  <div class="grp list">
+    <div class="row">
+      <span class="tile" style="background:#DC6803"><span class="ms fill">warning</span></span>
+      <div class="rt"><b>Qatar: 12 jobs unpaid</b><small>QAR 4,200 in all.</small></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+  <div class="sh sev info">For information</div>
+  <div class="grp list">
+    <div class="row">
+      <span class="tile" style="background:#1F5FAD"><span class="ms fill">info</span></span>
+      <div class="rt"><b>Egypt: No dollar rate</b><small>Set it on the website.</small></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+  <div class="grp list" style="margin-top:24px">
+    <div class="row">
+      <span class="tile" style="background:#5B6472"><span class="ms fill">wb_twilight</span></span>
+      <div class="rt"><b>Yesterday's summary</b></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+</div>
+<div class="fade"></div>
+<nav class="tabbar">
+  <div class="tab"><span class="ms">space_dashboard</span>Overview</div>
+  <div class="tab on"><span class="ms">warning</span><i class="badge">2</i>Alerts</div>
+  <div class="tab"><span class="ms">map</span>Map</div>
+  <div class="tab"><span class="ms">payments</span>Money</div>
+  <div class="tab"><span class="ms">grid_view</span>More</div>
+</nav>
+</div>
+<div class="gesture"></div>
+</template>
+
+<!-- ======================= MAP ======================= -->
+<template data-screen="map" data-version="v1">
+<div class="map">
+  <img class="base" src="assets/map-doha.jpg" alt="">
+  <div class="topfade"></div>
+  <svg class="zone" width="412" height="892" viewBox="0 0 412 892">
+    <path d="M62,236 L196,214 L318,224 L372,300 L362,452 L300,540 L172,556 L72,520 L36,404 Z" fill="#981F1F" fill-opacity=".045" stroke="#981F1F" stroke-width="2" stroke-linejoin="round"/>
+  </svg>
+  <div class="mk" style="left:118px;top:292px"><img src="assets/marker-van-free.png" alt=""></div>
+  <div class="mk sel" style="left:300px;top:300px"><img src="assets/marker-van-free.png" alt=""><span class="name">Ali K</span></div>
+  <div class="mk" style="left:334px;top:430px"><img src="assets/marker-van-free.png" alt=""></div>
+  <div class="mk" style="left:246px;top:330px"><img src="assets/marker-van-busy.png" alt=""></div>
+  <div class="mk" style="left:178px;top:512px"><img src="assets/marker-van-busy.png" alt=""></div>
+  <div class="mk silent" style="left:350px;top:528px"><img src="assets/marker-van-free.png" alt=""><span class="zz"><span class="ms">schedule</span></span></div>
+  <div class="job" style="left:282px;top:490px"><span class="ms fill">build</span></div>
+  <div class="job" style="left:132px;top:388px"><span class="ms fill">build</span></div>
+  <div class="job" style="left:196px;top:262px"><span class="ms fill">build</span></div>
+  <div class="sos" style="left:206px;top:401px"><i class="r1"></i><i class="r2"></i><i class="c"><span class="ms fill">sos</span></i></div>
+
+  <div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+  <div class="mtop">
+    <div><div class="t">Live map</div><div class="s">Qatar · updated 12:14, every 15 s</div></div>
+    <div class="cswitch"><i></i>QA<span class="ms">expand_more</span></div>
+  </div>
+  <div class="chips">
+    <div class="chip"><i style="background:#12805C"></i>Vans <em>16</em></div>
+    <div class="chip"><i style="background:#B42318"></i>SOS <em>1</em></div>
+    <div class="chip"><i style="background:#DC6803"></i>Jobs <em>8</em></div>
+    <div class="chip"><i style="background:transparent;border:2px solid #981F1F"></i>Zones</div>
+  </div>
+  <div class="heat"><span class="ms fill">local_fire_department</span>Heat map</div>
+
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="tech">
+      <img src="assets/marker-van-free.png" alt="">
+      <div><div class="nm">Ali K</div><div class="sub"><i></i>free · live now</div></div>
+      <span class="x"><span class="ms">close</span></span>
+    </div>
+    <div class="btns">
+      <div class="btn pri"><span class="ms fill">call</span>Call</div>
+      <div class="btn sec"><span class="ms">open_in_new</span>Open in Qatar admin</div>
+    </div>
+    <div class="counts">
+      <div><b class="good">10</b><small>free</small></div>
+      <div><b style="color:#1F5FAD">6</b><small>on a job</small></div>
+      <div><b class="warn">1</b><small>silent 5 min+</small></div>
+      <div><b style="color:#5B6472">1</b><small>no GPS</small></div>
+    </div>
+  </div>
+  <nav class="tabbar">
+    <div class="tab"><span class="ms">space_dashboard</span>Overview</div>
+    <div class="tab"><span class="ms">warning</span><i class="badge">2</i>Alerts</div>
+    <div class="tab on"><span class="ms">map</span>Map</div>
+    <div class="tab"><span class="ms">payments</span>Money</div>
+    <div class="tab"><span class="ms">grid_view</span>More</div>
+  </nav>
+</div>
+<div class="gesture"></div>
+</template>
+
+<!-- ======================= MONEY ======================= -->
+<template data-screen="money" data-version="v1">
+<div class="scr">
+<div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="hdr">
+  <div class="eyebrow">This month so far</div>
+  <div class="ttl">Money</div>
+  <div class="hbtns"><span class="rbtn"><span class="ms">ios_share</span></span></div>
+</div>
+<div class="body">
+  <div class="month mx"><span class="rbtn"><span class="ms">chevron_left</span></span><b>December 2026</b><span class="rbtn off"><span class="ms">chevron_right</span></span></div>
+  <div class="grp rev">
+    <div class="revtop"><span class="lbl">Revenue, all countries</span><span class="delta good"><span class="ms">trending_up</span>+5%</span></div>
+    <div class="big">$60,714</div>
+    <div class="cap">Heading for $61,000 by the end of the month</div>
+    <div class="mbars">
+      <div><i style="height:64px"></i><span>Jul</span></div>
+      <div><i style="height:70px"></i><span>Aug</span></div>
+      <div><i style="height:68px"></i><span>Sep</span></div>
+      <div><i style="height:74px"></i><span>Oct</span></div>
+      <div><i style="height:78px"></i><span>Nov</span></div>
+      <div class="cur"><i style="height:50px"></i><span>Dec</span></div>
+    </div>
+  </div>
+  <div class="note"><span class="ms">currency_exchange</span><span>Left out of the dollar total: EG. Set their dollar rate on the website.</span></div>
+  <div class="grp list figs">
+    <div class="row"><span class="tile" style="background:#12805C"><span class="ms">savings</span></span><div class="rt"><b>Profit</b><small>after $8,000 running costs</small></div><span class="num">$22,714</span></div>
+    <div class="row"><span class="tile" style="background:#1F5FAD"><span class="ms">percent</span></span><div class="rt"><b>Margin</b><small>gross profit $30,714</small></div><span class="num">51%</span></div>
+    <div class="row"><span class="tile" style="background:#1D2433"><span class="ms">payments</span></span><div class="rt"><b>Cash with technicians</b><small>in cash boxes $5,400</small></div><span class="num">$2,100</span></div>
+    <div class="row"><span class="tile" style="background:#DC6803"><span class="ms">schedule</span></span><div class="rt"><b>Unpaid jobs</b><small>finished, not paid yet</small></div><span class="num warn">$900</span></div>
+  </div>
+  <div class="sh">Budget</div>
+  <div class="grp budget">
+    <div class="bud">
+      <div class="bt"><b>Revenue</b><span><b>$60,714</b> of $70,000</span></div>
+      <div class="bar"><i style="width:87%"></i><u style="left:87%;width:2%"></u></div>
+      <div class="bs"><b>87% reached</b> · heading for 89%</div>
+    </div>
+    <div class="bud">
+      <div class="bt"><b>Jobs</b><span><b>640</b> of 800</span></div>
+      <div class="bar"><i style="width:80%"></i><u style="left:80%;width:8%"></u></div>
+      <div class="bs"><b>80% reached</b> · heading for 88%</div>
+    </div>
+  </div>
+  <div class="sh">Countries</div>
+  <div class="grp list">
+    <div class="row">
+      <span class="flag"><svg viewBox="0 0 36 36"><rect width="36" height="36" fill="#8A1538"/><path d="M0 0H12L16 2L12 4L16 6L12 8L16 10L12 12L16 14L12 16L16 18L12 20L16 22L12 24L16 26L12 28L16 30L12 32L16 34L12 36H0Z" fill="#fff"/></svg></span>
+      <div class="rt"><b>Qatar</b><small>100% of the total</small></div>
+      <span class="val">$60,714</span><span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+</div>
+<div class="fade"></div>
+<nav class="tabbar">
+  <div class="tab"><span class="ms">space_dashboard</span>Overview</div>
+  <div class="tab"><span class="ms">warning</span><i class="badge">2</i>Alerts</div>
+  <div class="tab"><span class="ms">map</span>Map</div>
+  <div class="tab on"><span class="ms">payments</span>Money</div>
+  <div class="tab"><span class="ms">grid_view</span>More</div>
+</nav>
+</div>
+<div class="gesture"></div>
+</template>
+
+<!-- ======================= MORE ======================= -->
+<template data-screen="more" data-version="v1">
+<div class="scr">
+<div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="hdr">
+  <div class="eyebrow">Tarek S</div>
+  <div class="ttl">More</div>
+  <div class="hbtns"><span class="rbtn"><span class="ms">search</span></span></div>
+</div>
+<div class="body">
+  <div class="grp list task">
+    <div class="row">
+      <span class="tile" style="background:#DC6803">1</span>
+      <div class="rt"><b>Open tasks <em>· 1 late</em></b><small>Chase Qatar's unpaid jobs</small></div>
+      <span class="ms chev">chevron_right</span>
+    </div>
+  </div>
+  <div class="sh">The business</div>
+  <div class="grp list">
+    <div class="row"><span class="tile" style="background:#1F5FAD"><span class="ms">monitoring</span></span><div class="rt"><b>Operations</b><small>Flow, hours, quality</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#12805C"><span class="ms fill">group</span></span><div class="rt"><b>Customers</b><small>Sign-ups, packages, leads</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#981F1F"><span class="ms">public</span></span><div class="rt"><b>Countries</b><small>Open, today, checklists</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#DC6803"><span class="ms fill">wb_twilight</span></span><div class="rt"><b>Morning summary</b><small>Yesterday everywhere</small></div><span class="ms chev">chevron_right</span></div>
+  </div>
+  <div class="sh">Head office</div>
+  <div class="grp list">
+    <div class="row"><span class="tile" style="background:#1F5FAD"><span class="ms">checklist</span></span><div class="rt"><b>Tasks</b><small>Shared with the website</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#DC6803"><span class="ms fill">campaign</span></span><div class="rt"><b>Announcements</b><small>To country staff</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#12805C"><span class="ms fill">badge</span></span><div class="rt"><b>People</b><small>Access, on and off</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#5B6472"><span class="ms">history</span></span><div class="rt"><b>Activity</b><small>Sensitive actions</small></div><span class="ms chev">chevron_right</span></div>
+  </div>
+  <div class="sh">Systems</div>
+  <div class="grp list">
+    <div class="row"><span class="tile" style="background:#981F1F"><span class="ms">monitor_heart</span></span><div class="rt"><b>Health</b><small>Mail, pushes, payments</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#1D2433"><span class="ms">cast</span></span><div class="rt"><b>Wall remote</b><small>Point the wall screen</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#5B6472"><span class="ms fill">settings</span></span><div class="rt"><b>Settings</b><small>PIN, alerts, sign out</small></div><span class="ms chev">chevron_right</span></div>
+  </div>
+</div>
+<div class="fade"></div>
+<nav class="tabbar">
+  <div class="tab"><span class="ms">space_dashboard</span>Overview</div>
+  <div class="tab"><span class="ms">warning</span><i class="badge">2</i>Alerts</div>
+  <div class="tab"><span class="ms">map</span>Map</div>
+  <div class="tab"><span class="ms">payments</span>Money</div>
+  <div class="tab on"><span class="ms">grid_view</span>More</div>
+</nav>
+</div>
+<div class="gesture"></div>
+</template>
+
+<!-- ======================= COUNTRY ======================= -->
+<template data-screen="country" data-version="v1">
+<div class="scr">
+<div class="status"><span>12:14</span><span class="sicons"><span class="ms fill">signal_cellular_alt</span><span class="ms fill">wifi</span><span class="ms fill">battery_full</span></span></div>
+<div class="navrow"><span class="rbtn"><span class="ms">arrow_back</span></span></div>
+<div class="hdr" style="top:96px">
+  <div class="eyebrow">Today · updated 12:14</div>
+  <div class="ttl ctitle"><i></i>Qatar</div>
+</div>
+<div class="body" style="top:176px">
+  <div class="acts mx">
+    <div class="act"><span class="ms">map</span>Live map</div>
+    <div class="act"><span class="ms fill">local_fire_department</span>Heat map</div>
+    <div class="act"><span class="ms">open_in_new</span>Open Qatar admin</div>
+  </div>
+  <div class="grp rev">
+    <div class="revtop"><span class="lbl">Money taken today</span><span class="delta bad"><span class="ms">trending_down</span>-28%</span></div>
+    <div class="big">QAR 7,020</div>
+    <div class="cmp">
+      <span>Today</span><div class="cb"><i style="width:71.6%"></i></div><b>QAR 7,020</b>
+      <span>Yesterday</span><div class="cb"><i class="y" style="width:100%"></i></div><b class="dim">QAR 9,800</b>
+    </div>
+  </div>
+  <div class="grp quad">
+    <i class="vl"></i><i class="hl"></i>
+    <div class="q"><div class="ql"><span class="ms">work</span>Jobs made today</div><div class="qn">800</div><div class="qs">9 under way now</div></div>
+    <div class="q"><div class="ql"><span class="ms">task_alt</span>Completed today</div><div class="qn">20</div><div class="qs">yesterday 31</div></div>
+    <div class="q"><div class="ql"><span class="ms fill bad">e911_emergency</span><span class="bad">SOS waiting</span></div><div class="qn bad">1<span class="urg">Urgent</span></div><div class="qs">oldest since 12:10</div></div>
+    <div class="q"><div class="ql"><span class="ms">engineering</span>Technicians online</div><div class="qn">16</div><div class="qs">10 free · 6 on a job</div></div>
+  </div>
+  <div class="sh">Today's timings</div>
+  <div class="grp list">
+    <div class="row"><span class="tile" style="background:#1F5FAD"><span class="ms fill">assignment_ind</span></span><div class="rt"><b>Time to assign</b><small>job made to technician assigned</small></div><span class="val">4 min</span></div>
+    <div class="row"><span class="tile" style="background:#12805C"><span class="ms fill">near_me</span></span><div class="rt"><b>Time to arrive</b><small>assigned to arrived</small></div><span class="val">24 min</span></div>
+    <div class="trio"><div><b>760</b><small>assigned</small></div><div><b>700</b><small>arrived</small></div><div><b><span class="ms fill">star</span>4.7</b><small>rating</small></div></div>
+  </div>
+  <div class="sh">Alerts in Qatar</div>
+  <div class="grp list">
+    <div class="row"><span class="tile" style="background:#B42318"><span class="ms fill">priority_high</span></span><div class="rt"><b>An SOS has waited 16 minutes</b><small>Nobody has taken it.</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#DC6803"><span class="ms fill">warning</span></span><div class="rt"><b>12 jobs unpaid</b><small>QAR 4,200 in all.</small></div><span class="ms chev">chevron_right</span></div>
+    <div class="row"><span class="tile" style="background:#1F5FAD"><span class="ms fill">info</span></span><div class="rt"><b>No dollar rate</b><small>Set it on the website.</small></div><span class="ms chev">chevron_right</span></div>
+  </div>
+</div>
+<div class="fade"></div>
+<nav class="tabbar">
+  <div class="tab on"><span class="ms">space_dashboard</span>Overview</div>
+  <div class="tab"><span class="ms">warning</span><i class="badge">2</i>Alerts</div>
+  <div class="tab"><span class="ms">map</span>Map</div>
+  <div class="tab"><span class="ms">payments</span>Money</div>
+  <div class="tab"><span class="ms">grid_view</span>More</div>
+</nav>
+</div>
+<div class="gesture"></div>
+</template>

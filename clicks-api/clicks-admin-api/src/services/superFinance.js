@@ -741,6 +741,8 @@ async function digest() {
     text: lines.join("\n"),
     html: `<div style="font:15px/1.5 Arial,sans-serif;color:#101828">${lines.map((l) => (l ? `<p style="margin:0 0 6px">${esc(l)}</p>` : "<br>")).join("")}</div>`,
     alerts: alerts.counts,
+    // The group's day in numbers, for the morning push on the phone app.
+    total: { jobs: day.total.jobs, completed: day.total.completed, revenue_usd: day.total.revenue_usd },
   };
 }
 

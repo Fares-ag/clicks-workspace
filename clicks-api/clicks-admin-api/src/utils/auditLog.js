@@ -54,6 +54,11 @@ function getClientIp(req) {
   return req.ip || "";
 }
 
+/** The app that made the request, from its X-Client header ("qtree-hq"), lower case. */
+function clientOf(req) {
+  return String(req?.headers?.["x-client"] || "").trim().toLowerCase();
+}
+
 function serializeAuditValue(value) {
   if (value == null) return value;
   if (value instanceof Date) return value.toISOString();
@@ -146,6 +151,8 @@ async function recordAudit({ req, action, entityType, entityId, changes, country
       entity_id: entityId,
       changes: capChanges(changes),
       ip: getClientIp(req),
+      // Done from QTree HQ, the head office phone app (it sends X-Client).
+      ...(clientOf(req) === "qtree-hq" ? { source: "qtree-hq" } : {}),
     });
   } catch (err) {
     console.error("AdminAuditLog record failed:", err.message);

@@ -85,6 +85,15 @@ router.post("/enter-country", ...hq, ctrl.enterCountry);
 router.get("/audit", ...hq, ctrl.audit);
 router.get("/staff", ...hq, ctrl.staff);
 
+// QTree HQ, the head office phone app: the phones that get its pushes.
+const hqDevices = require("../controllers/hqDevicesController");
+router.post("/devices", ...hq, hqDevices.register);
+router.get("/devices", ...hq, hqDevices.mine);
+router.patch("/devices/:id/prefs", ...hq, hqDevices.setPrefs);
+router.delete("/devices/:id", ...hq, hqDevices.removeMine);
+router.get("/people/:id/devices", ...hq, hqDevices.ofPerson);
+router.delete("/people/:id/devices/:deviceId", ...hq, hqDevices.removeOfPerson);
+
 // Zones: only head office draws and publishes.
 router.get("/countries/:code/zones", ...hq, ctrl.listZones);
 router.put("/countries/:code/zones/:zoneId", ...hq, ctrl.saveZoneDraft);

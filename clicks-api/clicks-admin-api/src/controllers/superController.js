@@ -454,6 +454,7 @@ async function audit(req, res) {
           codeById.get(String(row.entity_id)) ||
           null,
         changes: row.changes || null,
+        source: row.source || null,
       })),
     });
   } catch (err) {
