@@ -6,15 +6,15 @@ import { useMoneyRequestAlerts } from "./useMoneyRequestAlerts";
 import "./AdminSidebar.css";
 
 const navItems = [
-  { label: "Dashboard", icon: "/icons/dashboard.svg", to: "/dashboard" },
-  { label: "Jobs", icon: "/icons/job.svg", to: "/jobs" },
-  { label: "Vendors", icon: "/icons/user.svg", to: "/vendors" },
-  { label: "Purchases", icon: "/icons/job.svg", to: "/purchases" },
-  { label: "Money requests", icon: "/icons/wallet.svg", to: "/money-requests", badge: "waiting" },
-  { label: "Settlements", icon: "/icons/li-check-check.svg", to: "/settlements" },
-  { label: "Cash box", icon: "/icons/li-indent-increase.svg", to: "/cash-box" },
-  { label: "Refunds", icon: "/icons/job.svg", to: "/refunds" },
-  { label: "Monthly report", icon: "/icons/li-newspaper.svg", to: "/reports" },
+  { label: "Dashboard", icon: "/icons/nav/layout-dashboard.svg", to: "/dashboard" },
+  { label: "Jobs", icon: "/icons/nav/briefcase.svg", to: "/jobs" },
+  { label: "Vendors", icon: "/icons/nav/store.svg", to: "/vendors" },
+  { label: "Purchases", icon: "/icons/nav/shopping-cart.svg", to: "/purchases" },
+  { label: "Money requests", icon: "/icons/nav/hand-coins.svg", to: "/money-requests", badge: "waiting" },
+  { label: "Settlements", icon: "/icons/nav/clipboard-check.svg", to: "/settlements" },
+  { label: "Cash box", icon: "/icons/nav/vault.svg", to: "/cash-box" },
+  { label: "Refunds", icon: "/icons/nav/banknote-arrow-down.svg", to: "/refunds" },
+  { label: "Monthly report", icon: "/icons/nav/file-chart-column.svg", to: "/reports" },
 ];
 
 function FinanceSidebar({ isOpen = true, onNavigate }) {
