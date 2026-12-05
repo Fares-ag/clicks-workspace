@@ -808,3 +808,111 @@
     flex-basis: 100%;
   }
 }
+
+/* Summary cards above the tabs (owner, 5 Dec 2026). */
+.amr-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.amr-summary-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px 14px 19px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-lg, 12px);
+  background: var(--color-bg-white);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.amr-summary-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: #d0d5dd;
+}
+
+.amr-summary-card--amber::before {
+  background: #f79009;
+}
+
+.amr-summary-card--blue::before {
+  background: #2e90fa;
+}
+
+.amr-summary-card--green::before {
+  background: #12b76a;
+}
+
+.amr-summary-card.active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .amr-summary-card:hover {
+    border-color: var(--color-text-secondary);
+  }
+
+  .amr-summary-card.active:hover {
+    border-color: var(--color-primary);
+  }
+}
+
+.amr-summary-card:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.amr-summary-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.amr-summary-value {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.amr-summary-line {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 1100px) {
+  .amr-summary-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .amr-summary-cards {
+    gap: 8px;
+  }
+
+  .amr-summary-card {
+    padding: 12px 12px 12px 15px;
+  }
+
+  .amr-summary-value {
+    font-size: 18px;
+    line-height: 26px;
+  }
+}

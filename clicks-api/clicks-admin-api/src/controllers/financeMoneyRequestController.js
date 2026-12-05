@@ -318,12 +318,22 @@ async function listMoneyRequests(req, res) {
     const sort = queue ? { createdAt: 1 } : { updatedAt: -1 };
 
     const countFilter = technicianId ? { technician_id: technicianId } : {};
-    const [docs, total, grouped, amountSum] = await Promise.all([
+    // The page's summary cards (owner, 5 Dec 2026): the whole picture, not the
+    // filters. Sent "this month" is by the day sent, on the market's calendar.
+    const monthStart = `${marketToday().slice(0, 7)}-01`;
+    const [docs, total, grouped, amountSum, sentMonth] = await Promise.all([
       MoneyRequest.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       MoneyRequest.countDocuments(filter),
       MoneyRequest.aggregate([
         { $match: countFilter },
-        { $group: { _id: "$status", n: { $sum: 1 } } },
+        {
+          $group: {
+            _id: "$status",
+            n: { $sum: 1 },
+            amount: { $sum: AMOUNT_OF_ROW },
+            oldest: { $min: "$createdAt" },
+          },
+        },
       ]),
       // Every list adds up its money across every page of the filter: what
       // was sent, what is approved to send, else what was asked.
@@ -331,9 +341,31 @@ async function listMoneyRequests(req, res) {
         { $match: filter },
         { $group: { _id: null, sum: { $sum: AMOUNT_OF_ROW } } },
       ]),
+      MoneyRequest.aggregate([
+        { $match: { ...countFilter, status: "sent", sent_date: { $gte: monthStart } } },
+        { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: { $ifNull: ["$amount_sent", 0] } } } },
+      ]),
     ]);
     const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
-    for (const row of grouped) if (row._id in counts) counts[row._id] = row.n;
+    const byStatus = {};
+    for (const row of grouped) {
+      if (!(row._id in counts)) continue;
+      counts[row._id] = row.n;
+      byStatus[row._id] = row;
+    }
+    const sumOf = (status) => roundMoney(byStatus[status]?.amount || 0);
+    const summary = {
+      waiting: { count: counts.waiting, amount: sumOf("waiting"), oldest_at: byStatus.waiting?.oldest || null },
+      approved: { count: counts.approved, amount: sumOf("approved") },
+      sent: {
+        count: counts.sent,
+        amount: sumOf("sent"),
+        month: monthStart.slice(0, 7),
+        month_count: sentMonth?.[0]?.n || 0,
+        month_amount: roundMoney(sentMonth?.[0]?.amount || 0),
+      },
+      refused: { count: counts.refused + counts.cancelled, cancelled: counts.cancelled },
+    };
 
     const amountTotal = roundMoney(amountSum?.[0]?.sum || 0);
     const body = {
@@ -342,6 +374,7 @@ async function listMoneyRequests(req, res) {
       limit,
       total,
       counts,
+      summary,
       amount_total: amountTotal,
     };
     if (onlySent) body.sent_total = amountTotal;

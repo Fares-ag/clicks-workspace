@@ -395,6 +395,75 @@ function SentFilters({ searchText, onSearchText, purpose, method, from, to, toda
   );
 }
 
+/** "2026-12" → "December". */
+function monthName(month) {
+  const at = new Date(`${month || ""}-01T00:00:00Z`);
+  if (Number.isNaN(at.getTime())) return "this month";
+  return at.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+}
+
+/**
+ * The cards above the tabs (owner, 5 Dec 2026: "there should also be summary
+ * cards"): every request, whatever the filters. A card opens its tab.
+ */
+function SummaryCards({ summary, tab, onOpen, now }) {
+  if (!summary) return null;
+  const { waiting, approved, sent, refused } = summary;
+  const waitedFor = waiting.oldest_at ? timeAgo(waiting.oldest_at, now).replace(" ago", "") : "";
+  const plural = (n) => `${n} request${n === 1 ? "" : "s"}`;
+  const cards = [
+    {
+      key: "waiting",
+      label: "Waiting for approval",
+      value: money(waiting.amount),
+      lines: [plural(waiting.count), waiting.count && waitedFor ? `Oldest waiting ${waitedFor}` : ""],
+      tone: waiting.count ? "amber" : "",
+    },
+    {
+      key: "approved",
+      label: "Approved, to send",
+      value: money(approved.amount),
+      lines: [plural(approved.count)],
+      tone: approved.count ? "blue" : "",
+    },
+    {
+      key: "sent",
+      label: `Sent in ${monthName(sent.month)}`,
+      value: money(sent.month_amount),
+      lines: [plural(sent.month_count), `${money(sent.amount)} sent in all`],
+      tone: "green",
+    },
+    {
+      key: "refused",
+      label: "Refused or cancelled",
+      value: String(refused.count),
+      lines: [refused.cancelled ? `${refused.cancelled} cancelled by the technician` : "None cancelled"],
+      tone: "",
+    },
+  ];
+  return (
+    <div className="amr-summary-cards" aria-label="Summary">
+      {cards.map((card) => (
+        <button
+          key={card.key}
+          type="button"
+          className={`amr-summary-card${card.tone ? ` amr-summary-card--${card.tone}` : ""}${tab === card.key ? " active" : ""}`}
+          aria-pressed={tab === card.key}
+          onClick={() => onOpen(card.key)}
+        >
+          <span className="amr-summary-label">{card.label}</span>
+          <strong className="amr-summary-value">{card.value}</strong>
+          {card.lines.filter(Boolean).map((line) => (
+            <span key={line} className="amr-summary-line">
+              {line}
+            </span>
+          ))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function errorText(error) {
   if (error?.status === 401 || error?.status === 403) return "Full admin access is required.";
   return error?.data?.message || "Could not load the requests. Try again.";
@@ -506,6 +575,15 @@ function MoneyRequests() {
           Finance sees the same list in the finance portal. Whoever acts first, the other sees it.
         </span>
       </div>
+
+      <SummaryCards
+        summary={data?.summary}
+        tab={tab}
+        now={now}
+        onOpen={(key) => {
+          if (key !== tab) switchTab(key);
+        }}
+      />
 
       <div className="amr-tabs" role="tablist" aria-label="Request status">
         {TABS.map((item) => {

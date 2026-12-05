@@ -175,6 +175,27 @@ describe("money requests: filters on every tab and the transfer method", () => {
     expect((await list("status=refused,cancelled")).body.amount_total).toBe(30);
   });
 
+  test("summary cards: the whole picture whatever the filters; sent this month by the day sent", async () => {
+    const { byNumber } = await requests();
+    const { marketToday } = require("../../clicks-shared/services/moneyRequests");
+    // 3005 and 3006 sent today (this month); 3007 sent long ago.
+    await MoneyRequest.updateMany({ _id: { $in: [byNumber[3005]._id, byNumber[3006]._id] } }, { $set: { sent_date: marketToday() } });
+    await MoneyRequest.updateOne({ _id: byNumber[3007]._id }, { $set: { sent_date: "2025-01-15" } });
+    await MoneyRequest.create({ number: 3009, technician_id: byNumber[3001].technician_id, purpose: "job_part", amount_requested: 20, status: "cancelled" });
+
+    const expected = {
+      waiting: { count: 3, amount: 750, oldest_at: "2026-11-30T10:00:00.000Z" },
+      approved: { count: 1, amount: 80 },
+      sent: { count: 3, amount: 720, month: marketToday().slice(0, 7), month_count: 2, month_amount: 120 },
+      refused: { count: 2, cancelled: 1 },
+    };
+    expect((await list("status=waiting")).body.summary).toEqual(expected);
+    // Filters narrow the list and its total, never the cards.
+    const filtered = await list("status=sent&search=ravi&transfer_method=cash");
+    expect(filtered.body.total).toBe(1);
+    expect(filtered.body.summary).toEqual(expected);
+  });
+
   test("Sent: the transfer method is shown and filtered on; old rows are Fawran", async () => {
     await requests();
     const sent = await list("status=sent");

@@ -345,6 +345,80 @@ function ListFilters({ tab, searchText, onSearchText, purpose, from, to, method,
   );
 }
 
+/** "2026-12" → "December". */
+function monthName(month) {
+  const at = new Date(`${month || ""}-01T00:00:00Z`);
+  if (Number.isNaN(at.getTime())) return "this month";
+  return at.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+}
+
+/**
+ * The cards above the tabs (owner, 5 Dec 2026: "there should also be summary
+ * cards"): every request, whatever the filters. A card opens its tab.
+ */
+function SummaryCards({ summary, tab, onOpen, now }) {
+  if (!summary) return null;
+  const { waiting, approved, sent, refused } = summary;
+  const waitedFor = waiting.oldest_at ? timeAgo(waiting.oldest_at, now).replace(" ago", "") : "";
+  const cards = [
+    {
+      key: "waiting",
+      label: "Waiting for approval",
+      value: money(waiting.amount),
+      lines: [
+        `${waiting.count} request${waiting.count === 1 ? "" : "s"}`,
+        waiting.count && waitedFor ? `Oldest waiting ${waitedFor}` : "",
+      ],
+      tone: waiting.count ? "amber" : "",
+    },
+    {
+      key: "approved",
+      label: "Approved, to send",
+      value: money(approved.amount),
+      lines: [`${approved.count} request${approved.count === 1 ? "" : "s"}`],
+      tone: approved.count ? "blue" : "",
+    },
+    {
+      key: "sent",
+      label: `Sent in ${monthName(sent.month)}`,
+      value: money(sent.month_amount),
+      lines: [
+        `${sent.month_count} request${sent.month_count === 1 ? "" : "s"}`,
+        `${money(sent.amount)} sent in all`,
+      ],
+      tone: "green",
+    },
+    {
+      key: "refused",
+      label: "Refused or cancelled",
+      value: String(refused.count),
+      lines: [refused.cancelled ? `${refused.cancelled} cancelled by the technician` : "None cancelled"],
+      tone: "",
+    },
+  ];
+  return (
+    <div className="mr-summary-cards" aria-label="Summary">
+      {cards.map((card) => (
+        <button
+          key={card.key}
+          type="button"
+          className={`mr-summary-card${card.tone ? ` mr-summary-card--${card.tone}` : ""}${tab === card.key ? " active" : ""}`}
+          aria-pressed={tab === card.key}
+          onClick={() => onOpen(card.key)}
+        >
+          <span className="mr-summary-label">{card.label}</span>
+          <strong className="mr-summary-value">{card.value}</strong>
+          {card.lines.filter(Boolean).map((line) => (
+            <span key={line} className="mr-summary-line">
+              {line}
+            </span>
+          ))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function MoneyRequests() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("status");
@@ -500,6 +574,15 @@ function MoneyRequests() {
           {soundOn ? "Sound on" : "Sound off"}
         </button>
       </div>
+
+      <SummaryCards
+        summary={main.data?.summary}
+        tab={tab}
+        now={now}
+        onOpen={(key) => {
+          if (key !== tab) switchTab(key);
+        }}
+      />
 
       <div className="mr-tabs" role="tablist" aria-label="Request status">
         {TABS.map((item) => {
