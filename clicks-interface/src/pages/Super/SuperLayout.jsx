@@ -25,38 +25,38 @@ import "./Super.css";
  * with a line saying why; the server refuses them anyway.
  */
 const SECTIONS = [
-  { id: "overview", items: [{ label: "Overview", icon: "/icons/dashboard.svg", to: "/", end: true }] },
+  { id: "overview", items: [{ label: "Overview", icon: "/icons/nav/layout-dashboard.svg", to: "/", end: true }] },
   {
     id: "compare",
     label: "Compare",
     items: [
-      { label: "Map", icon: "/icons/map.svg", to: "/map" },
-      { label: "Operations", icon: "/icons/performance.svg", to: "/operations" },
-      { label: "Customers", icon: "/icons/users.svg", to: "/customers" },
-      { label: "Financials", icon: "/icons/earnings-chart.svg", to: "/financials" },
+      { label: "Map", icon: "/icons/nav/map.svg", to: "/map" },
+      { label: "Operations", icon: "/icons/nav/gauge.svg", to: "/operations" },
+      { label: "Customers", icon: "/icons/nav/users.svg", to: "/customers" },
+      { label: "Financials", icon: "/icons/nav/circle-dollar-sign.svg", to: "/financials" },
     ],
   },
   {
     id: "today",
     label: "Today",
     items: [
-      { label: "Alerts", icon: "/icons/warning.svg", to: "/alerts", badge: true },
-      { label: "Today", icon: "/icons/calendar.svg", to: "/today" },
-      { label: "Tasks", icon: "/icons/li-check-check.svg", to: "/tasks" },
-      { label: "Announcements", icon: "/icons/li-newspaper.svg", to: "/announcements" },
-      { label: "Wall screen", icon: "/icons/eye.svg", to: "/wall" },
+      { label: "Alerts", icon: "/icons/nav/triangle-alert.svg", to: "/alerts", badge: true },
+      { label: "Today", icon: "/icons/nav/calendar-days.svg", to: "/today" },
+      { label: "Tasks", icon: "/icons/nav/list-checks.svg", to: "/tasks" },
+      { label: "Announcements", icon: "/icons/nav/megaphone.svg", to: "/announcements" },
+      { label: "Wall screen", icon: "/icons/nav/monitor.svg", to: "/wall" },
     ],
   },
   {
     id: "setup",
     label: "Setup",
     items: [
-      { label: "Countries", icon: "/icons/configurator.svg", to: "/countries" },
-      { label: "Zones", icon: "/icons/map.svg", to: "/zones" },
-      { label: "People", icon: "/icons/admin.svg", to: "/people" },
-      { label: "Activity", icon: "/icons/li-newspaper.svg", to: "/activity" },
-      { label: "System health", icon: "/icons/performance.svg", to: "/health" },
-      { label: "How it is counted", icon: "/icons/info.svg", to: "/help" },
+      { label: "Countries", icon: "/icons/nav/globe.svg", to: "/countries" },
+      { label: "Zones", icon: "/icons/nav/land-plot.svg", to: "/zones" },
+      { label: "People", icon: "/icons/nav/user-cog.svg", to: "/people" },
+      { label: "Activity", icon: "/icons/nav/history.svg", to: "/activity" },
+      { label: "System health", icon: "/icons/nav/heart-pulse.svg", to: "/health" },
+      { label: "How it is counted", icon: "/icons/nav/calculator.svg", to: "/help" },
     ],
   },
 ];
