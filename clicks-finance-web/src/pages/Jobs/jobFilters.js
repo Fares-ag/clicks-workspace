@@ -95,7 +95,7 @@ export const STATUS_TABS = [
   { key: "attention", label: "Needs attention" },
 ];
 
-const FILTER_KEYS = ["q", "from", "to", "method", "vendor", "tech"];
+const FILTER_KEYS = ["q", "from", "to", "method", "vendor", "tech", "source", "sub"];
 
 /** Filters as the jobs API wants them, from the list page's address bar. */
 export function apiFiltersFromParams(searchParams) {
@@ -112,6 +112,8 @@ export function apiFiltersFromParams(searchParams) {
     ["method", "payment_method"],
     ["vendor", "vendor_id"],
     ["tech", "technician_id"],
+    ["source", "source_id"],
+    ["sub", "sub_source"],
   ];
   for (const [param, apiKey] of pairs) {
     const value = searchParams.get(param);

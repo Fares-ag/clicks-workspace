@@ -7,6 +7,7 @@ const {
   FinanceAuditLog,
   Vendor,
   VendorPurchase,
+  Source,
 } = require("../../../clicks-shared/models");
 const TechnicianSettlement = require("../../../clicks-shared/models/TechnicianSettlement");
 const { computeFinancePreview } = require("../../../clicks-shared/utils/financeJobPreview");
@@ -582,6 +583,17 @@ function buildJobsFilter(rawQuery) {
     query.assignedTechnician = technicianId;
   }
 
+  // Where the job came from (owner, 5 Dec 2026): the main source, and the
+  // sub source as it was written on the job.
+  const sourceId = objectId(src.source_id);
+  if (sourceId) {
+    query.source = sourceId;
+  }
+  const subSource = str(src.sub_source, { maxLength: 120 }).trim();
+  if (subSource) {
+    query.subSource = subSource;
+  }
+
   // Two independent $or groups (search, date window) cannot both live on the
   // filter root — the second would overwrite the first — so they are ANDed.
   const andClauses = [];
@@ -645,7 +657,7 @@ const JOB_MONEY_FIELDS =
 const JOB_LIST_FIELDS =
   "job_reference clientName clientMobileNumber businessName assignedTechnician " +
   "legacyTechnicianName job_status finance_reaudit_count finance_audited_by finance_audited_at " +
-  "finance_last_reaudited_by finance_last_reaudited_at";
+  "finance_last_reaudited_by finance_last_reaudited_at source subSource";
 // Summaries, the "needs attention" filter and previous/next look at the whole
 // filtered set, so they share the export's ceiling.
 const SCAN_MAX_ROWS = CSV_MAX_ROWS;
@@ -907,6 +919,7 @@ async function listJobs(req, res) {
     const jobs = await Job.find(built.query)
       .select(`${JOB_MONEY_FIELDS} ${JOB_LIST_FIELDS}`)
       .populate("assignedTechnician", "firstName lastName")
+      .populate("source", "mainSourceName")
       .populate("finance_audited_by", "name email")
       .populate("finance_last_reaudited_by", "name email")
       .sort({ completed_at: -1, createdAt: -1 })
@@ -1065,13 +1078,15 @@ const CSV_COLUMNS = [
   "Refunded",
   "Waived",
   "Gross Profit After Refunds",
+  "Source",
+  "Sub Source",
 ];
 
 const CSV_JOB_FIELDS =
   "job_reference clientName clientMobileNumber legacyTechnicianName payment_method finance_status " +
   "finance_revenue finance_cost_total finance_net_profit finance_reaudit_count " +
   "finance_extra_costs completed_at createdAt price dateTime assignedTechnician " +
-  "distance_km membership refunded_amount paid_amount";
+  "distance_km membership refunded_amount paid_amount source subSource";
 
 /** RFC 4180 quoting: wrap on comma/quote/newline, double any inner quote. */
 function csvQuote(value) {
@@ -1151,6 +1166,7 @@ async function exportJobsCsv(req, res) {
     const jobs = await Job.find(built.query)
       .select(CSV_JOB_FIELDS)
       .populate("assignedTechnician", "firstName lastName")
+      .populate("source", "mainSourceName")
       .sort({ completed_at: -1, createdAt: -1 })
       .limit(CSV_MAX_ROWS)
       .lean();
@@ -1225,6 +1241,8 @@ async function exportJobsCsv(req, res) {
           csvNumberCell(csvMoney(adjustments.refunded)),
           csvNumberCell(csvMoney(adjustments.waived)),
           csvNumberCell(csvMoney(netProfit - adjustments.total)),
+          csvCell(job.source?.mainSourceName || ""),
+          csvCell(job.subSource || ""),
         ].join(",")
       );
     }
@@ -1251,6 +1269,32 @@ async function listTechnicians(req, res) {
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to fetch technicians", error: err.message });
+  }
+}
+
+/**
+ * Sources and their sub sources, for the jobs list's filters. Inactive ones
+ * are listed too: old jobs still carry them.
+ */
+async function listSources(req, res) {
+  try {
+    const sources = await Source.find({})
+      .select("mainSourceName subSources isActive")
+      .sort({ mainSourceName: 1 })
+      .lean();
+    res.json({
+      sources: sources.map((source) => ({
+        _id: source._id,
+        name: source.mainSourceName,
+        isActive: source.isActive !== false,
+        subSources: [
+          ...new Set((source.subSources || []).map((sub) => String(sub.name || "").trim()).filter(Boolean)),
+        ],
+      })),
+    });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to fetch sources", error: err.message });
   }
 }
 
@@ -1979,6 +2023,7 @@ module.exports = {
   jobsSummary,
   jobNeighbours,
   listTechnicians,
+  listSources,
   exportJobsCsv,
   getJob,
   updateFinance,

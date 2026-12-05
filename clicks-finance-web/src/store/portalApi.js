@@ -62,6 +62,11 @@ export const portalApi = financeApi.injectEndpoints({
       query: () => "/finance/technicians",
       providesTags: ["Technicians"],
     }),
+    // Sources and their sub sources, for the jobs list's filters.
+    listSources: builder.query({
+      query: () => "/finance/sources",
+      keepUnusedDataFor: 600,
+    }),
     getJob: builder.query({
       query: (id) => `/finance/jobs/${id}`,
       providesTags: (_r, _e, id) => [{ type: "Job", id }],
@@ -348,6 +353,7 @@ export const {
   useJobsSummaryQuery,
   useJobNeighboursQuery,
   useListTechniciansQuery,
+  useListSourcesQuery,
   useGetJobQuery,
   useGetJobHistoryQuery,
   useUpdateFinanceMutation,

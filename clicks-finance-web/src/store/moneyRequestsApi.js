@@ -11,8 +11,20 @@ const countsTag = { type: "MoneyRequests", id: "COUNTS" };
 export const moneyRequestsApi = withTags.injectEndpoints({
   endpoints: (builder) => ({
     listMoneyRequests: builder.query({
-      // search, purpose, from, to: the Sent tab's filters (from/to = day sent).
-      query: ({ status, page = 1, limit = 20, technicianId, search, purpose, from, to } = {}) => ({
+      // Filters on every tab (5 Dec 2026). from/to are the day sent on the
+      // Sent tab and the day asked on the others; method is the Sent tab's.
+      query: ({
+        status,
+        page = 1,
+        limit = 20,
+        technicianId,
+        search,
+        purpose,
+        from,
+        to,
+        dateField = "sent",
+        method,
+      } = {}) => ({
         url: "/finance/money-requests",
         params: {
           page,
@@ -21,8 +33,9 @@ export const moneyRequestsApi = withTags.injectEndpoints({
           ...(technicianId ? { technician_id: technicianId } : {}),
           ...(search ? { search } : {}),
           ...(purpose ? { purpose } : {}),
-          ...(from ? { sent_from: from } : {}),
-          ...(to ? { sent_to: to } : {}),
+          ...(from ? { [`${dateField}_from`]: from } : {}),
+          ...(to ? { [`${dateField}_to`]: to } : {}),
+          ...(method ? { transfer_method: method } : {}),
         },
       }),
       providesTags: [listTag],
@@ -54,11 +67,11 @@ export const moneyRequestsApi = withTags.injectEndpoints({
     }),
     // Sent adds settlement lines and may add a job cost: those pages refresh too.
     markMoneyRequestSent: builder.mutation({
-      query: ({ id, amount, reference, date }) => ({
+      query: ({ id, amount, method, reference, date }) => ({
         url: `/finance/money-requests/${id}/sent`,
         method: "POST",
-        // The Fawran reference is optional (owner, 1 Dec): sent only when typed.
-        body: { amount, date, ...(reference ? { reference } : {}) },
+        // The reference is optional (owner, 1 Dec): sent only when typed.
+        body: { amount, date, method, ...(reference ? { reference } : {}) },
       }),
       invalidatesTags: [listTag, countsTag, "Settlements", "Jobs", "Job", "Dashboard"],
     }),

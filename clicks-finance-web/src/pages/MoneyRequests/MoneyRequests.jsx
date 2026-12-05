@@ -10,6 +10,7 @@ import { ApproveDialog, PhotoDialog, RefuseDialog, SentDialog } from "./MoneyReq
 import {
   PURPOSE_LABELS,
   STALE_MESSAGE,
+  TRANSFER_METHODS,
   askedAt,
   formatDay,
   jobJoiner,
@@ -18,22 +19,32 @@ import {
   requestLabel,
   timeAgo,
   todayKey,
+  transferMethodLabel,
 } from "./moneyRequestUi";
 import "../Settlements/Settlements.css";
 import "../Money/Money.css";
 import "./MoneyRequests.css";
 
+// `sum` names the money each tab adds up: what was asked, what is approved
+// to send, what was sent.
 const TABS = [
-  { key: "waiting", label: "Waiting", counted: true },
-  { key: "approved", label: "Approved, to send", counted: true },
-  { key: "sent", label: "Sent" },
-  { key: "refused", label: "Refused" },
+  { key: "waiting", label: "Waiting", counted: true, noun: "waiting", sum: "asked" },
+  { key: "approved", label: "Approved, to send", counted: true, noun: "approved", sum: "to send" },
+  { key: "sent", label: "Sent", noun: "sent", sum: "sent" },
+  { key: "refused", label: "Refused", noun: "refused or cancelled", sum: "asked" },
 ];
 const TAB_KEYS = TABS.map((tab) => tab.key);
 const PAGE_SIZE = 20;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** The Sent tab's filters, kept in the address so a filtered list can be shared. */
-const FILTER_KEYS = ["q", "purpose", "from", "to"];
+/**
+ * Filters on every tab (owner, 5 Dec 2026), kept in the address so a filtered
+ * list can be shared. from/to are the day sent on the Sent tab and the day
+ * asked on the others; method is the Sent tab's.
+ */
+const FILTER_KEYS = ["q", "purpose", "from", "to", "method"];
+/** Kept when changing tab: they mean the same on every tab. */
+const SHARED_FILTER_KEYS = ["q", "purpose"];
+const METHOD_KEYS = TRANSFER_METHODS.map((method) => method.value);
 
 const EMPTY = {
   waiting: "No requests waiting. New ones appear here with a sound.",
@@ -143,7 +154,6 @@ function OutcomeCell({ request, onAction }) {
     return (
       <td className="mr-outcome" data-label="Sent">
         <div className="mr-strong">{request.sent_date ? formatDay(request.sent_date) : "Sent"}</div>
-        {request.fawran_reference ? <div className="mr-sub">Fawran {request.fawran_reference}</div> : null}
         {request.sent_by_name ? <div className="mr-sub">Sent by {request.sent_by_name}</div> : null}
         <div className="mr-sub">
           {request.settlement?.id ? (
@@ -181,15 +191,32 @@ function OutcomeCell({ request, onAction }) {
   );
 }
 
-function RequestRow({ request, onAction, onPhoto, now }) {
+/** How the money went (owner, 5 Dec 2026), and the transfer's reference. */
+function MethodCell({ request }) {
+  return (
+    <td className="mr-method" data-label="Method">
+      <span className={`mr-method-pill mr-method-pill--${request.transfer_method || "fawran"}`}>
+        {transferMethodLabel(request)}
+      </span>
+      {request.fawran_reference ? (
+        <div className="mr-sub mr-nowrap">Ref {request.fawran_reference}</div>
+      ) : null}
+    </td>
+  );
+}
+
+function RequestRow({ request, onAction, onPhoto, now, showMethod }) {
+  const asked = askedAt(request.created_at);
   return (
     <tr>
-      <td data-label="Asked">
-        <div className="mr-strong mr-nowrap">{askedAt(request.created_at)}</div>
-        <div className="mr-sub">
-          {request.number ? <span className="mr-nowrap">{requestLabel(request)} · </span> : null}
+      <td data-label="Asked on">
+        <div className="mr-strong mr-nowrap">{asked.date}</div>
+        <div className="mr-sub mr-nowrap">
+          {asked.time}
+          {asked.time ? " · " : ""}
           {timeAgo(request.created_at, now)}
         </div>
+        {request.number ? <div className="mr-sub mr-nowrap">{requestLabel(request)}</div> : null}
       </td>
       <td data-label="Technician">
         <div className="mr-strong">{request.technician?.name || "—"}</div>
@@ -215,19 +242,23 @@ function RequestRow({ request, onAction, onPhoto, now }) {
         )}
       </td>
       <AmountCell request={request} />
+      {showMethod ? <MethodCell request={request} /> : null}
       <OutcomeCell request={request} onAction={onAction} />
     </tr>
   );
 }
 
 /**
- * The Sent tab's filters (owner, 3 Dec 2026: the admin website's Sent filters,
- * on the finance portal too).
+ * The list's filters, on every tab (owner, 3 Dec 2026 on the Sent tab; 5 Dec
+ * on all of them). The days are the day sent on the Sent tab and the day
+ * asked on the others; the transfer method only means something once sent.
  */
-function SentFilters({ searchText, onSearchText, purpose, from, to, onChange, onClear, active }) {
+function ListFilters({ tab, searchText, onSearchText, purpose, from, to, method, onChange, onClear, active }) {
   const today = todayKey();
+  const onSent = tab === "sent";
+  const dayWord = onSent ? "Sent" : "Asked";
   return (
-    <div className="mr-filters" role="search" aria-label="Filter sent requests">
+    <div className="mr-filters" role="search" aria-label={`Filter ${TABS.find((t) => t.key === tab)?.noun || ""} requests`}>
       <div className="mr-filter mr-filter--search">
         <label className="mr-filter-label" htmlFor="mr-filter-search">
           Search
@@ -236,7 +267,7 @@ function SentFilters({ searchText, onSearchText, purpose, from, to, onChange, on
           id="mr-filter-search"
           type="search"
           className="mr-filter-input"
-          placeholder="Technician name or phone, job, Fawran reference, MR number"
+          placeholder={onSent ? "Technician, job, reference or MR number" : "Technician, job or MR number"}
           value={searchText}
           maxLength={64}
           onChange={(event) => onSearchText(event.target.value)}
@@ -260,9 +291,29 @@ function SentFilters({ searchText, onSearchText, purpose, from, to, onChange, on
           ))}
         </select>
       </div>
+      {onSent ? (
+        <div className="mr-filter">
+          <label className="mr-filter-label" htmlFor="mr-filter-method">
+            Method
+          </label>
+          <select
+            id="mr-filter-method"
+            className="mr-filter-input"
+            value={method}
+            onChange={(event) => onChange({ method: event.target.value })}
+          >
+            <option value="">Every method</option>
+            {TRANSFER_METHODS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       <div className="mr-filter">
         <label className="mr-filter-label" htmlFor="mr-filter-from">
-          Sent from
+          {dayWord} from
         </label>
         <input
           id="mr-filter-from"
@@ -275,7 +326,7 @@ function SentFilters({ searchText, onSearchText, purpose, from, to, onChange, on
       </div>
       <div className="mr-filter">
         <label className="mr-filter-label" htmlFor="mr-filter-to">
-          Sent to
+          {dayWord} to
         </label>
         <input
           id="mr-filter-to"
@@ -298,15 +349,17 @@ function MoneyRequests() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("status");
   const tab = TAB_KEYS.includes(asked) ? asked : "waiting";
+  const tabInfo = TABS.find((item) => item.key === tab);
   const onSent = tab === "sent";
-  // Sent tab filters: search is typed (sent after a pause), the rest go at once.
+  // Filters: search is typed (sent after a pause), the rest go at once.
   const q = params.get("q") || "";
   const purpose = PURPOSE_LABELS[params.get("purpose")] ? params.get("purpose") : "";
   const from = DAY_RE.test(params.get("from") || "") ? params.get("from") : "";
   const to = DAY_RE.test(params.get("to") || "") ? params.get("to") : "";
+  const method = onSent && METHOD_KEYS.includes(params.get("method")) ? params.get("method") : "";
   const [searchText, setSearchText] = useState(q);
   const [typedSearch, setTypedSearch] = useState(q.trim());
-  const filtering = onSent && Boolean(q || purpose || from || to);
+  const filtering = Boolean(q || purpose || from || to || method);
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null);
   const [photo, setPhoto] = useState(null);
@@ -319,7 +372,12 @@ function MoneyRequests() {
     status: tab === "refused" ? "refused,cancelled" : tab,
     page,
     limit: PAGE_SIZE,
-    ...(onSent ? { search: q, purpose, from, to } : {}),
+    search: q,
+    purpose,
+    from,
+    to,
+    dateField: onSent ? "sent" : "asked",
+    method,
   });
 
   // The menu polls the counts; a change there means the list is out of date.
@@ -347,11 +405,18 @@ function MoneyRequests() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const tabCounts = counts || liveCounts || {};
 
+  // The search and "For" stay when the tab changes; the days do not (they are
+  // the day sent on one tab and the day asked on the others), nor the method.
   const switchTab = (key) => {
     setPage(1);
     setNotice(null);
-    setSearchText("");
-    setParams(key === "waiting" ? {} : { status: key }, { replace: true });
+    const next = new URLSearchParams();
+    if (key !== "waiting") next.set("status", key);
+    for (const name of SHARED_FILTER_KEYS) {
+      const value = params.get(name);
+      if (value) next.set(name, value);
+    }
+    setParams(next, { replace: true });
   };
 
   const changeFilters = (changes) => {
@@ -380,7 +445,7 @@ function MoneyRequests() {
 
   // Then it goes into the address (and so to the server).
   useEffect(() => {
-    if (!onSent || typedSearch === q) return;
+    if (typedSearch === q) return;
     changeFilters({ q: typedSearch });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typedSearch]);
@@ -413,6 +478,7 @@ function MoneyRequests() {
   };
 
   const lastHeader = tab === "sent" ? "Sent" : tab === "refused" ? "Outcome" : "";
+  const columnCount = onSent ? 8 : 7;
 
   return (
     <div className="money-page mr-page">
@@ -420,7 +486,7 @@ function MoneyRequests() {
         <div>
           <h1 className="money-title">Money requests</h1>
           <p className="money-subtitle">
-            Technicians ask from their app. Approve, then mark as sent after the Fawran transfer.
+            Technicians ask from their app. Approve, then mark as sent once the money is transferred.
           </p>
         </div>
         <button
@@ -468,33 +534,31 @@ function MoneyRequests() {
         <p className="money-error">{error?.data?.message || "Could not load the requests. Try again."}</p>
       ) : null}
 
-      {onSent ? (
-        <>
-          <SentFilters
-            searchText={searchText}
-            onSearchText={setSearchText}
-            purpose={purpose}
-            from={from}
-            to={to}
-            onChange={changeFilters}
-            onClear={clearFilters}
-            active={filtering || Boolean(searchText.trim())}
-          />
-          {main.data && !error ? (
-            <p className="mr-sent-summary" aria-live="polite">
-              <strong>
-                {total} request{total === 1 ? "" : "s"}
-              </strong>
-              {filtering ? (total === 1 ? " matches" : " match") : " sent in all"}
-              {typeof main.data.sent_total === "number" ? (
-                <>
-                  {" · "}
-                  <strong className="mr-num">{money(main.data.sent_total)}</strong> sent
-                </>
-              ) : null}
-            </p>
+      <ListFilters
+        tab={tab}
+        searchText={searchText}
+        onSearchText={setSearchText}
+        purpose={purpose}
+        from={from}
+        to={to}
+        method={method}
+        onChange={changeFilters}
+        onClear={clearFilters}
+        active={filtering || Boolean(searchText.trim())}
+      />
+      {main.data && !error ? (
+        <p className="mr-sent-summary" aria-live="polite">
+          <strong>
+            {total} request{total === 1 ? "" : "s"}
+          </strong>
+          {filtering ? (total === 1 ? " matches" : " match") : ` ${tabInfo.noun}`}
+          {typeof main.data.amount_total === "number" ? (
+            <>
+              {" · "}
+              <strong className="mr-num">{money(main.data.amount_total)}</strong> {tabInfo.sum}
+            </>
           ) : null}
-        </>
+        </p>
       ) : null}
 
       <div className={`money-card mr-card${isFetching && !isLoading ? " mr-fetching" : ""}`}>
@@ -502,28 +566,29 @@ function MoneyRequests() {
           <table className="money-table mr-table">
             <thead>
               <tr>
-                <th>Asked</th>
+                <th>Asked on</th>
                 <th>Technician</th>
                 <th>For</th>
                 <th>Note</th>
                 <th>Photo</th>
                 <th className="num">Amount</th>
+                {onSent ? <th>Method</th> : null}
                 <th>{lastHeader || <span className="mr-visually-hidden">Actions</span>}</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="money-empty">
+                  <td colSpan={columnCount} className="money-empty">
                     Loading…
                   </td>
                 </tr>
               ) : requests.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="money-empty">
+                  <td colSpan={columnCount} className="money-empty">
                     {filtering ? (
                       <>
-                        No sent requests match these filters.{" "}
+                        No {tabInfo.noun} requests match these filters.{" "}
                         <button type="button" className="mr-link-btn" onClick={clearFilters}>
                           Clear the filters
                         </button>
@@ -539,6 +604,7 @@ function MoneyRequests() {
                     key={request.id}
                     request={request}
                     now={now}
+                    showMethod={onSent}
                     onAction={(kind, row) => {
                       setNotice(null);
                       setDialog({ kind, request: row });

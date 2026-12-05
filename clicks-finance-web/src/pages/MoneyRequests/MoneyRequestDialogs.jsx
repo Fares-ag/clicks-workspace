@@ -8,7 +8,9 @@ import {
 } from "../../store/moneyRequestsApi";
 import { qatarToday } from "../Jobs/jobFilters";
 import {
+  DEFAULT_TRANSFER_METHOD,
   JOB_COST_PURPOSES,
+  TRANSFER_METHODS,
   actionError,
   money,
   purposeWithJob,
@@ -85,7 +87,7 @@ export function ApproveDialog({ request, onClose }) {
     try {
       await approve({ id: request.id, amount: value, note: note.trim() }).unwrap();
       onClose({
-        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)}. ${firstName(request)} was told. Mark it as sent after the Fawran transfer.`,
+        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)}. ${firstName(request)} was told. Mark it as sent once the money is transferred.`,
       });
     } catch (err) {
       const failure = actionError(err);
@@ -241,10 +243,12 @@ export function SentDialog({ request, onClose }) {
   const approved = Number(request.amount_approved ?? request.amount_requested) || 0;
   const [amount, setAmount] = useState(String(approved || ""));
   const [date, setDate] = useState(qatarToday());
+  const [method, setMethod] = useState(DEFAULT_TRANSFER_METHOD);
   const [error, setError] = useState("");
   const value = amountFrom(amount);
   const shown = value ?? approved;
   const addsJobCost = Boolean(request.job?.reference) && JOB_COST_PURPOSES.includes(request.purpose);
+  const methodLabel = TRANSFER_METHODS.find((item) => item.value === method)?.label || "";
 
   const submit = async () => {
     setError("");
@@ -253,7 +257,7 @@ export function SentDialog({ request, onClose }) {
       return;
     }
     try {
-      const result = await markSent({ id: request.id, amount: value, date }).unwrap();
+      const result = await markSent({ id: request.id, amount: value, method, date }).unwrap();
       const settlement = result?.settlement;
       onClose({
         message: settlement
@@ -302,6 +306,26 @@ export function SentDialog({ request, onClose }) {
           />
         </div>
       </div>
+      <fieldset className="mr-method-choice">
+        <legend>Transfer method</legend>
+        <div className="mr-method-options">
+          {TRANSFER_METHODS.map((item) => (
+            <label
+              key={item.value}
+              className={`mr-method-option${method === item.value ? " selected" : ""}`}
+            >
+              <input
+                type="radio"
+                name="mr-sent-method"
+                value={item.value}
+                checked={method === item.value}
+                onChange={() => setMethod(item.value)}
+              />
+              {item.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="mr-lines">
         <p className="mr-lines-title">Added to {firstName(request)}'s open settlement</p>
         <div className="mr-line">
@@ -314,6 +338,9 @@ export function SentDialog({ request, onClose }) {
         </div>
         <p className="mr-lines-note">
           They cancel out: the cash to collect from {firstName(request)} does not change.
+          {method !== DEFAULT_TRANSFER_METHOD
+            ? ` The lines keep these names; their note says “${methodLabel}”.`
+            : ""}
           {addsJobCost ? (
             <>
               {" "}

@@ -8,6 +8,25 @@ export const PURPOSE_LABELS = {
   battery_stock: "Battery stock",
 };
 
+/**
+ * How finance sent the money (owner, 5 Dec 2026: "add the transfer method").
+ * Fawran first: it is the usual way, and what every older request used.
+ */
+export const TRANSFER_METHODS = [
+  { value: "fawran", label: "Fawran" },
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "cash", label: "Cash" },
+];
+export const DEFAULT_TRANSFER_METHOD = "fawran";
+const TRANSFER_METHOD_LABELS = Object.fromEntries(TRANSFER_METHODS.map((m) => [m.value, m.label]));
+
+/** "Fawran", "Bank transfer", "Cash"; "" for a request not sent yet. */
+export function transferMethodLabel(request) {
+  if (request?.transfer_method_label) return request.transfer_method_label;
+  if (request?.transfer_method) return TRANSFER_METHOD_LABELS[request.transfer_method] || "";
+  return request?.status === "sent" ? TRANSFER_METHOD_LABELS[DEFAULT_TRANSFER_METHOD] : "";
+}
+
 /** Purposes whose money, with a job given, also becomes a cost on that job. */
 export const JOB_COST_PURPOSES = ["job_part"];
 
@@ -63,15 +82,18 @@ export function todayKey() {
   return dayKey(new Date());
 }
 
-/** "10:40 AM" today, "1 Dec, 10:40 AM" before. In the market's clock. */
+/**
+ * When a request was asked, on the market's clock: always the date (owner,
+ * 5 Dec 2026: "show the date of request"), then the time.
+ * { date: "5 Dec 2026", time: "10:40 AM" }; dashes when unknown.
+ */
 export function askedAt(iso) {
-  if (!iso) return "—";
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return "—";
-  const time = at.toLocaleTimeString(undefined, { timeZone: tz(), hour: "numeric", minute: "2-digit" });
-  if (dayKey(at) === dayKey(new Date())) return time;
-  const day = at.toLocaleDateString(undefined, { timeZone: tz(), day: "numeric", month: "short" });
-  return `${day}, ${time}`;
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return { date: "—", time: "" };
+  return {
+    date: at.toLocaleDateString(undefined, { timeZone: tz(), day: "numeric", month: "short", year: "numeric" }),
+    time: at.toLocaleTimeString(undefined, { timeZone: tz(), hour: "numeric", minute: "2-digit" }),
+  };
 }
 
 /** "just now", "12 min ago", "3 h ago", "2 days ago". */

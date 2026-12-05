@@ -30,6 +30,7 @@ router.patch("/purchases/:id", authenticateFinance, financePurchaseController.up
 router.delete("/purchases/:id", authenticateFinance, financePurchaseController.voidPurchase);
 
 router.get("/technicians", authenticateFinance, financePortalController.listTechnicians);
+router.get("/sources", authenticateFinance, financePortalController.listSources);
 
 // Cash box: cash collected from technicians, deposits to the bank, cash in hand.
 router.get("/cashbox", authenticateFinance, financeCashboxController.getCashbox);

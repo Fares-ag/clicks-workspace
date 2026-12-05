@@ -11,6 +11,9 @@ const mongoose = require("mongoose");
  */
 const MONEY_REQUEST_PURPOSES = ["job_part", "battery_stock"];
 const MONEY_REQUEST_STATUSES = ["waiting", "approved", "sent", "refused", "cancelled"];
+// How finance sent the money (owner, 5 Dec 2026: "add the transfer method").
+// Requests sent before then have none and were all Fawran.
+const MONEY_REQUEST_TRANSFER_METHODS = ["fawran", "bank_transfer", "cash"];
 
 const MoneyRequestHistorySchema = new mongoose.Schema(
   {
@@ -59,7 +62,9 @@ const MoneyRequestSchema = new mongoose.Schema(
 
     finance_note: { type: String, default: "", maxlength: 500 },
     refused_reason: { type: String, default: "", maxlength: 300 },
+    // The transfer's reference, whatever the method (named when only Fawran existed).
     fawran_reference: { type: String, default: "", trim: true, maxlength: 60 },
+    transfer_method: { type: String, enum: ["", ...MONEY_REQUEST_TRANSFER_METHODS], default: "" },
     // Qatar calendar day the transfer was sent, YYYY-MM-DD.
     sent_date: { type: String, default: "" },
 
@@ -108,3 +113,4 @@ MoneyRequestSchema.plugin(require("./plugins/countryScope"), { stamp: true });
 module.exports = mongoose.model("MoneyRequest", MoneyRequestSchema);
 module.exports.MONEY_REQUEST_PURPOSES = MONEY_REQUEST_PURPOSES;
 module.exports.MONEY_REQUEST_STATUSES = MONEY_REQUEST_STATUSES;
+module.exports.MONEY_REQUEST_TRANSFER_METHODS = MONEY_REQUEST_TRANSFER_METHODS;

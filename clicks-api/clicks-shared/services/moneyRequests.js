@@ -22,6 +22,31 @@ const PURPOSE_LABELS = {
 const JOB_PURPOSES = ["job_part"];
 
 /**
+ * How finance sent the money (owner, 5 Dec 2026). The settlement lines are
+ * the same whichever way it went: money from the company and what it was
+ * spent on cancel out, so the cash to collect does not change.
+ */
+const TRANSFER_METHOD_LABELS = {
+  fawran: "Fawran",
+  bank_transfer: "Bank transfer",
+  cash: "Cash",
+};
+const DEFAULT_TRANSFER_METHOD = "fawran";
+
+/** A sent request's method. One sent before methods existed was Fawran. */
+function transferMethodOf(doc) {
+  if (doc?.transfer_method) return doc.transfer_method;
+  return doc?.status === "sent" ? DEFAULT_TRANSFER_METHOD : "";
+}
+
+/** "Fawran FWR123", "Bank transfer", or "" (no method, no reference). */
+function transferText(doc) {
+  const method = transferMethodOf(doc);
+  const label = TRANSFER_METHOD_LABELS[method] || "";
+  return [label, doc?.fawran_reference || ""].filter(Boolean).join(" ");
+}
+
+/**
  * The settlement line that books what the sent money was spent on. It is a
  * credit of the same amount as the "Fawran sent by company" line, so the two
  * cancel out and the cash to collect does not change.
@@ -92,6 +117,8 @@ function serializeForTechnician(doc) {
     finance_note: doc.finance_note || "",
     refused_reason: doc.refused_reason || "",
     fawran_reference: doc.fawran_reference || "",
+    transfer_method: transferMethodOf(doc),
+    transfer_method_label: TRANSFER_METHOD_LABELS[transferMethodOf(doc)] || "",
     sent_date: doc.sent_date || "",
     created_at: doc.createdAt || null,
     approved_at: doc.approved_at || null,
@@ -107,7 +134,8 @@ function settlementEntriesFor(request) {
   const label = requestLabel(request.number);
   const what = PURPOSE_LABELS[request.purpose] || "Purchase";
   const forJob = request.job_reference ? ` for job ${request.job_reference}` : "";
-  const reference = request.fawran_reference ? ` · Fawran ${request.fawran_reference}` : "";
+  const transfer = transferText(request);
+  const reference = transfer ? ` · ${transfer}` : "";
   const shop = request.shop ? ` · ${request.shop}` : "";
   return [
     {
@@ -233,7 +261,7 @@ async function addJobCost(request) {
     }`.slice(0, 200),
     amount: roundMoney(request.amount_sent),
     vendor_id: null,
-    receipt_ref: request.fawran_reference ? `Fawran ${request.fawran_reference}` : "",
+    receipt_ref: request.fawran_reference ? transferText(request) : "",
     discount: 0,
   };
   const result = await Job.updateOne(
@@ -256,6 +284,9 @@ function isObjectId(value) {
 module.exports = {
   PURPOSE_LABELS,
   JOB_PURPOSES,
+  TRANSFER_METHOD_LABELS,
+  DEFAULT_TRANSFER_METHOD,
+  transferMethodOf,
   SPENT_ENTRY_TYPE,
   MAX_WAITING_PER_TECHNICIAN,
   MAX_AMOUNT,

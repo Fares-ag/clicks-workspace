@@ -757,11 +757,14 @@ describe("Profit is what stayed with the company", () => {
     const csv = await get("/api/finance/jobs/export.csv");
     expect(csv.status).toBe(200);
     const [header, ...rows] = csv.text.trim().split("\r\n");
-    expect(header.endsWith("Vendors,Refunded,Waived,Gross Profit After Refunds")).toBe(true);
+    // Source and Sub Source (5 Dec 2026) come after, so these keep their place.
+    expect(
+      header.endsWith("Vendors,Refunded,Waived,Gross Profit After Refunds,Source,Sub Source")
+    ).toBe(true);
     // The columns people already read still show the price before the refund.
     const refundedRow = rows.find((row) => row.includes(",400.00,120.00,280.00,"));
     expect(refundedRow).toBeDefined();
-    expect(refundedRow.endsWith("Parts Co,100.00,0.00,180.00")).toBe(true);
+    expect(refundedRow).toMatch(/,Parts Co,100\.00,0\.00,180\.00,Test Source-\d+,$/);
   });
 
   test("the vendor filter finds jobs by a purchase as well as by an other-cost row", async () => {

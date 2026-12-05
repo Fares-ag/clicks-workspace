@@ -5,6 +5,7 @@ import DataTable from "../../components/DataTable/DataTable.jsx";
 import {
   useJobsSummaryQuery,
   useListJobsQuery,
+  useListSourcesQuery,
   useListTechniciansQuery,
   useListVendorsQuery,
 } from "../../store/portalApi";
@@ -131,6 +132,8 @@ function Jobs() {
   const paymentMethod = searchParams.get("method") || "";
   const vendorId = searchParams.get("vendor") || "";
   const technicianId = searchParams.get("tech") || "";
+  const sourceId = searchParams.get("source") || "";
+  const subSource = searchParams.get("sub") || "";
   const searchTerm = searchParams.get("q") || "";
 
   const filters = useMemo(() => apiFiltersFromParams(searchParams), [searchParams]);
@@ -143,11 +146,22 @@ function Jobs() {
   const { data: summary } = useJobsSummaryQuery(filters);
   const { data: vendorData } = useListVendorsQuery({});
   const { data: technicianData } = useListTechniciansQuery();
+  const { data: sourceData } = useListSourcesQuery();
 
   const jobs = data?.jobs || [];
   const total = data?.total || 0;
   const vendors = vendorData?.vendors || [];
   const technicians = technicianData?.technicians || [];
+  const sources = sourceData?.sources || [];
+  // Sub sources follow the source chosen; with none chosen, every sub source
+  // name once (the same name can sit under two sources).
+  const subSourceOptions = useMemo(() => {
+    const pool = sourceId ? sources.filter((source) => source._id === sourceId) : sources;
+    const names = [...new Set(pool.flatMap((source) => source.subSources || []))];
+    // One kept in the address but no longer listed still shows as chosen.
+    if (subSource && !names.includes(subSource)) names.push(subSource);
+    return names.sort((a, b) => a.localeCompare(b));
+  }, [sources, sourceId, subSource]);
   const presets = useMemo(() => datePresets(), []);
   const activePreset = presets.find((p) => p.from === fromDate && p.to === toDate)?.key || "";
 
@@ -171,7 +185,7 @@ function Jobs() {
   const setStatusFilter = (key) => updateParams({ status: key === "all" ? "" : key });
   const setPage = (page) => updateParams({ page: page > 1 ? page : "" }, { keepPage: true });
   const clearBarFilters = () =>
-    updateParams({ from: "", to: "", method: "", vendor: "", tech: "" });
+    updateParams({ from: "", to: "", method: "", vendor: "", tech: "", source: "", sub: "" });
 
   // Wait for a pause in typing before searching: every search reloads the
   // list and its totals.
@@ -239,7 +253,7 @@ function Jobs() {
     {
       title: "Job",
       key: "job_reference",
-      width: "16%",
+      width: "12%",
       render: (row) => (
         <div className="job-id-cell">
           {/* The whole row is clickable; this button keeps it reachable by keyboard. */}
@@ -268,7 +282,7 @@ function Jobs() {
     {
       title: "Client",
       key: "client",
-      width: "15%",
+      width: "13%",
       render: (row) => (
         <div className="job-client-cell">
           <div className="job-client-name">{row.clientName || "—"}</div>
@@ -280,9 +294,26 @@ function Jobs() {
       ),
     },
     {
+      // Where the job came from (owner, 5 Dec 2026).
+      title: "Source",
+      key: "source",
+      width: "10%",
+      render: (row) => {
+        const name = row.source?.mainSourceName || "";
+        const sub = String(row.subSource || "").trim();
+        if (!name && !sub) return <span className="job-no-tech">—</span>;
+        return (
+          <div className="job-source-cell">
+            <div className="job-source-name">{name || "—"}</div>
+            {sub ? <div className="job-source-sub">{sub}</div> : null}
+          </div>
+        );
+      },
+    },
+    {
       title: "Technician",
       key: "technician",
-      width: "11%",
+      width: "10%",
       render: (row) => {
         const name = technicianDisplayName(row);
         if (!name) return <span className="job-no-tech">—</span>;
@@ -292,7 +323,7 @@ function Jobs() {
     {
       title: "Payment",
       key: "payment_method",
-      width: "12%",
+      width: "11%",
       render: (row) => {
         const method = String(row.payment_method || "").toLowerCase();
         const status = PAYMENT_STATUS_LABELS[row.payment_status] || "";
@@ -316,7 +347,7 @@ function Jobs() {
     {
       title: "Completed",
       key: "completed_at",
-      width: "11%",
+      width: "10%",
       render: (row) => {
         // createdAt, not updatedAt: the server filters and exports legacy rows
         // (no completed_at) on createdAt.
@@ -362,7 +393,7 @@ function Jobs() {
     {
       title: "Gross profit",
       key: "net",
-      width: "9%",
+      width: "8%",
       align: "right",
       render: (row) =>
         moneyCell(row.finance_money?.net, Number(row.finance_money?.net) < 0 ? "negative" : "strong"),
@@ -540,6 +571,51 @@ function Jobs() {
                 </option>
               );
             })}
+          </select>
+        </div>
+
+        <div className="jobs-filter-field">
+          <label className="jobs-filter-label" htmlFor="jobs-filter-source">
+            Source
+          </label>
+          <select
+            id="jobs-filter-source"
+            className="jobs-filter-input"
+            value={sourceId}
+            onChange={(e) => {
+              const next = e.target.value;
+              const chosen = sources.find((source) => source._id === next);
+              // A sub source that is not under the new source would match nothing.
+              const keepSub = !next || !subSource || (chosen?.subSources || []).includes(subSource);
+              updateParams({ source: next, sub: keepSub ? subSource : "" });
+            }}
+          >
+            <option value="">All sources</option>
+            {sources.map((source) => (
+              <option key={source._id} value={source._id}>
+                {source.isActive === false ? `${source.name} (inactive)` : source.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="jobs-filter-field">
+          <label className="jobs-filter-label" htmlFor="jobs-filter-sub-source">
+            Sub source
+          </label>
+          <select
+            id="jobs-filter-sub-source"
+            className="jobs-filter-input"
+            value={subSource}
+            disabled={!subSourceOptions.length}
+            onChange={(e) => updateParams({ sub: e.target.value })}
+          >
+            <option value="">All sub sources</option>
+            {subSourceOptions.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
         </div>
 

@@ -22,6 +22,8 @@ const {
 } = require("../../../clicks-shared/models");
 const {
   PURPOSE_LABELS,
+  TRANSFER_METHOD_LABELS,
+  DEFAULT_TRANSFER_METHOD,
   MAX_AMOUNT,
   requestLabel,
   marketToday,
@@ -31,7 +33,12 @@ const {
   addJobCost,
 } = require("../../../clicks-shared/services/moneyRequests");
 const { roundMoney } = require("../../../clicks-shared/utils/technicianSettlement");
-const { currentCountryCode, currentCurrency } = require("../../../clicks-shared/utils/countryContext");
+const {
+  currentCountryCode,
+  currentCurrency,
+  currentTimezone,
+} = require("../../../clicks-shared/utils/countryContext");
+const { startOfBusinessDay, endOfBusinessDay } = require("../../../clicks-shared/utils/businessClock");
 const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
@@ -145,6 +152,13 @@ async function serializeForFinance(docs) {
   });
 }
 
+/** "Finance sent QAR 300 to you by Fawran", "... in cash". */
+const SENT_HOW = {
+  fawran: "by Fawran",
+  bank_transfer: "by bank transfer",
+  cash: "in cash",
+};
+
 /**
  * Tells the technician: an inbox row here, then the socket event and the
  * push through the technician API (outbox: never fails finance's action).
@@ -158,7 +172,7 @@ async function tellTechnician(request, req) {
     body = `Finance approved ${formatAmount(request.amount_approved)} for your request ${label}.`;
   } else if (request.status === "sent") {
     title = "Money sent";
-    body = `Finance sent ${formatAmount(request.amount_sent)} to you by Fawran (${label}).`;
+    body = `Finance sent ${formatAmount(request.amount_sent)} to you ${SENT_HOW[request.transfer_method] || SENT_HOW.fawran} (${label}).`;
   } else if (request.status === "refused") {
     title = "Money request refused";
     body = `${label} was refused: ${request.refused_reason}`;
@@ -188,13 +202,33 @@ async function tellTechnician(request, req) {
   });
 }
 
+/** A YYYY-MM-DD that is a real calendar day, else "". */
+function day(raw) {
+  const value = str(raw).trim();
+  if (!ISO_DATE_RE.test(value)) return "";
+  const [y, m, d] = value.split("-").map(Number);
+  const at = new Date(Date.UTC(y, m - 1, d));
+  return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? value : "";
+}
+
+/** Noon UTC of a calendar day: the same calendar day in every zone the business works in. */
+function noonOf(value) {
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12));
+}
+
 /**
- * The list's filters (owner, 3 Dec 2026: filters on the Sent tab):
- *   purpose      job_part | battery_stock
- *   sent_from    YYYY-MM-DD, first day sent (market day, inclusive)
- *   sent_to      YYYY-MM-DD, last day sent (inclusive)
- *   search       MR-123 or 123, a job reference, a Fawran reference, or a
- *                technician's name or phone
+ * The list's filters. Owner, 3 Dec 2026: filters on the Sent tab; 5 Dec: on
+ * every tab, and the transfer method.
+ *   purpose          job_part | battery_stock
+ *   asked_from       YYYY-MM-DD, first day asked (market day, inclusive)
+ *   asked_to         YYYY-MM-DD, last day asked (inclusive)
+ *   sent_from        YYYY-MM-DD, first day sent (market day, inclusive)
+ *   sent_to          YYYY-MM-DD, last day sent (inclusive)
+ *   transfer_method  fawran | bank_transfer | cash (Fawran also finds requests
+ *                    sent before methods existed)
+ *   search           MR-123 or 123, a job reference, a transfer reference, or
+ *                    a technician's name or phone
  * Returns the conditions to add to the list's filter (none when no filter is set).
  */
 async function listFilterConditions(query) {
@@ -202,12 +236,32 @@ async function listFilterConditions(query) {
   const purpose = str(query.purpose).trim();
   if (PURPOSE_LABELS[purpose]) conditions.push({ purpose });
 
-  const from = str(query.sent_from).trim();
-  const to = str(query.sent_to).trim();
+  const from = day(query.sent_from);
+  const to = day(query.sent_to);
   const range = {};
-  if (ISO_DATE_RE.test(from)) range.$gte = from;
-  if (ISO_DATE_RE.test(to)) range.$lte = to;
+  if (from) range.$gte = from;
+  if (to) range.$lte = to;
   if (Object.keys(range).length) conditions.push({ sent_date: range });
+
+  // The day asked is read on the market's clock, like the day sent.
+  const askedFrom = day(query.asked_from);
+  const askedTo = day(query.asked_to);
+  if (askedFrom || askedTo) {
+    const timezone = currentTimezone("Asia/Qatar");
+    const created = {};
+    if (askedFrom) created.$gte = startOfBusinessDay(timezone, noonOf(askedFrom));
+    if (askedTo) created.$lte = endOfBusinessDay(timezone, noonOf(askedTo));
+    conditions.push({ createdAt: created });
+  }
+
+  const method = str(query.transfer_method).trim();
+  if (TRANSFER_METHOD_LABELS[method]) {
+    conditions.push(
+      method === DEFAULT_TRANSFER_METHOD
+        ? { transfer_method: { $in: [method, "", null] } }
+        : { transfer_method: method }
+    );
+  }
 
   const search = str(query.search, { maxLength: 64 }).trim();
   if (search) {
@@ -229,6 +283,17 @@ async function notFoundOrConflict(res, id, code, message) {
   if (!exists) return res.status(404).json({ code: "NOT_FOUND", message: "Request not found" });
   return res.status(409).json({ code, message });
 }
+
+/** A row's money, as its tab shows it: sent, else approved, else asked. */
+const AMOUNT_OF_ROW = {
+  $switch: {
+    branches: [
+      { case: { $eq: ["$status", "sent"] }, then: { $ifNull: ["$amount_sent", 0] } },
+      { case: { $eq: ["$status", "approved"] }, then: { $ifNull: ["$amount_approved", 0] } },
+    ],
+    default: { $ifNull: ["$amount_requested", 0] },
+  },
+};
 
 // GET /api/finance/money-requests
 async function listMoneyRequests(req, res) {
@@ -253,26 +318,33 @@ async function listMoneyRequests(req, res) {
     const sort = queue ? { createdAt: 1 } : { updatedAt: -1 };
 
     const countFilter = technicianId ? { technician_id: technicianId } : {};
-    const [docs, total, grouped, sentSum] = await Promise.all([
+    const [docs, total, grouped, amountSum] = await Promise.all([
       MoneyRequest.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).lean(),
       MoneyRequest.countDocuments(filter),
       MoneyRequest.aggregate([
         { $match: countFilter },
         { $group: { _id: "$status", n: { $sum: 1 } } },
       ]),
-      // The Sent list adds up what was sent, across every page of the filter.
-      onlySent
-        ? MoneyRequest.aggregate([
-            { $match: filter },
-            { $group: { _id: null, sum: { $sum: { $ifNull: ["$amount_sent", 0] } } } },
-          ])
-        : null,
+      // Every list adds up its money across every page of the filter: what
+      // was sent, what is approved to send, else what was asked.
+      MoneyRequest.aggregate([
+        { $match: filter },
+        { $group: { _id: null, sum: { $sum: AMOUNT_OF_ROW } } },
+      ]),
     ]);
     const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
     for (const row of grouped) if (row._id in counts) counts[row._id] = row.n;
 
-    const body = { requests: await serializeForFinance(docs), page, limit, total, counts };
-    if (onlySent) body.sent_total = roundMoney(sentSum?.[0]?.sum || 0);
+    const amountTotal = roundMoney(amountSum?.[0]?.sum || 0);
+    const body = {
+      requests: await serializeForFinance(docs),
+      page,
+      limit,
+      total,
+      counts,
+      amount_total: amountTotal,
+    };
+    if (onlySent) body.sent_total = amountTotal;
     res.json(body);
   } catch (err) {
     captureHandledError(err, req);
@@ -396,7 +468,7 @@ async function refuseMoneyRequest(req, res) {
   }
 }
 
-// POST /api/finance/money-requests/:id/sent { amount, reference, date }
+// POST /api/finance/money-requests/:id/sent { amount, method, reference, date }
 async function markMoneyRequestSent(req, res) {
   try {
     const id = objectId(req.params.id);
@@ -404,6 +476,12 @@ async function markMoneyRequestSent(req, res) {
     const amount = parseAmount(req.body?.amount);
     if (amount === null) {
       return res.status(400).json({ code: "INVALID_AMOUNT", message: "Enter the amount sent" });
+    }
+    // How it was sent (owner, 5 Dec 2026). Fawran when not given: the admin
+    // website and older portal pages do not ask.
+    const method = str(req.body?.method).trim() || DEFAULT_TRANSFER_METHOD;
+    if (!TRANSFER_METHOD_LABELS[method]) {
+      return res.status(400).json({ code: "INVALID_METHOD", message: "Choose how the money was sent" });
     }
     // Optional (owner, 1 Dec): finance does not have to type the transfer's reference.
     const reference = str(req.body?.reference, { maxLength: 60 }).trim();
@@ -423,13 +501,20 @@ async function markMoneyRequestSent(req, res) {
         $set: {
           status: "sent",
           amount_sent: amount,
+          transfer_method: method,
           fawran_reference: reference,
           sent_date: date,
           ...actor.by("sent_by"),
           sent_at: now,
         },
         $push: {
-          history: { action: "sent", at: now, ...actor.history, amount, note: reference },
+          history: {
+            action: "sent",
+            at: now,
+            ...actor.history,
+            amount,
+            note: [TRANSFER_METHOD_LABELS[method], reference].filter(Boolean).join(" "),
+          },
         },
       },
       { new: true, lean: true }
@@ -460,6 +545,7 @@ async function markMoneyRequestSent(req, res) {
     );
     auditAdminAction(req, actor, final, "sent", {
       amount_sent: amount,
+      transfer_method: method,
       sent_date: date,
       settlement: settlement?.number ?? null,
       job_cost_added: jobCost.added,
