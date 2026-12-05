@@ -18,6 +18,22 @@ const JOB_COST_PURPOSES = ["job_part"];
 const REASON_MIN = 3;
 const REASON_MAX = 300;
 
+/** How the money went (owner, 5 Dec 2026). Sent requests saved before then read as Fawran. */
+export const TRANSFER_METHODS = [
+  { value: "fawran", label: "Fawran" },
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "cash", label: "Cash" },
+];
+export const DEFAULT_TRANSFER_METHOD = "fawran";
+const TRANSFER_METHOD_LABELS = Object.fromEntries(TRANSFER_METHODS.map((item) => [item.value, item.label]));
+
+/** "Fawran", "Bank transfer", "Cash"; "" for a request not sent yet. */
+export function transferMethodLabel(request) {
+  if (request?.transfer_method_label) return request.transfer_method_label;
+  if (request?.transfer_method) return TRANSFER_METHOD_LABELS[request.transfer_method] || "";
+  return request?.status === "sent" ? TRANSFER_METHOD_LABELS[DEFAULT_TRANSFER_METHOD] : "";
+}
+
 export const STALE_MESSAGE =
   "Someone else already acted on this request (here or in the finance portal). The list is up to date now.";
 
@@ -141,7 +157,7 @@ export function ApproveDialog({ request, onClose }) {
     try {
       await approve({ id: request.id, amount: value, note: note.trim() }).unwrap();
       onClose({
-        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)}. ${firstName(request)} was told. Mark it as sent after the Fawran transfer.`,
+        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)}. ${firstName(request)} was told. Mark it as sent once the money is transferred.`,
       });
     } catch (err) {
       const failure = actionError(err);
@@ -269,11 +285,13 @@ export function SentDialog({ request, onClose }) {
   const today = marketToday();
   const [amount, setAmount] = useState(String(approved || ""));
   const [date, setDate] = useState(today);
+  const [method, setMethod] = useState(DEFAULT_TRANSFER_METHOD);
   const [error, setError] = useState("");
   const value = amountFrom(amount);
   const shown = value ?? approved;
   const addsJobCost = Boolean(request.job?.reference) && JOB_COST_PURPOSES.includes(request.purpose);
   const spendLine = request.purpose === "battery_stock" ? "Battery restock — Fawran" : "Work expense — Fawran";
+  const methodLabel = TRANSFER_METHOD_LABELS[method] || "";
 
   const submit = async () => {
     setError("");
@@ -282,7 +300,7 @@ export function SentDialog({ request, onClose }) {
       return;
     }
     try {
-      const result = await markSent({ id: request.id, amount: value, date }).unwrap();
+      const result = await markSent({ id: request.id, amount: value, date, method }).unwrap();
       const settlement = result?.settlement;
       onClose({
         message: settlement
@@ -304,7 +322,7 @@ export function SentDialog({ request, onClose }) {
         request={request}
         extra={`approved ${money(approved, request.currency)}`}
       />
-      <p className="amr-hint amr-hint--top">Do this after the Fawran transfer has gone to {firstName(request)}.</p>
+      <p className="amr-hint amr-hint--top">Do this after the money has gone to {firstName(request)}.</p>
       <div className="amr-field-row">
         <div className="amr-field">
           <label htmlFor="amr-sent-amount">Amount sent ({request.currency || currentMarket().currency})</label>
@@ -332,6 +350,23 @@ export function SentDialog({ request, onClose }) {
           />
         </div>
       </div>
+      <fieldset className="amr-method-choice">
+        <legend>Transfer method</legend>
+        <div className="amr-method-options">
+          {TRANSFER_METHODS.map((item) => (
+            <label key={item.value} className={`amr-method-option${method === item.value ? " selected" : ""}`}>
+              <input
+                type="radio"
+                name="amr-sent-method"
+                value={item.value}
+                checked={method === item.value}
+                onChange={() => setMethod(item.value)}
+              />
+              {item.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="amr-lines">
         <p className="amr-lines-title">Added to {firstName(request)}'s open settlement</p>
         <div className="amr-line">
@@ -344,6 +379,7 @@ export function SentDialog({ request, onClose }) {
         </div>
         <p className="amr-lines-note">
           They cancel out: the cash to collect from {firstName(request)} does not change.
+          {method !== DEFAULT_TRANSFER_METHOD ? ` The lines keep these names; their note says “${methodLabel}”.` : ""}
           {addsJobCost ? (
             <>
               {" "}

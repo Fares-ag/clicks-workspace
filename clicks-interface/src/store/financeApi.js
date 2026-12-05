@@ -74,7 +74,8 @@ export const financeApi = apiSlice.injectEndpoints({
     // also approve, refuse and mark them sent (owner, 3 Dec 2026).
     getAdminMoneyRequests: builder.query({
       // search, purpose, from, to: the Sent tab's filters (from/to = day sent).
-      query: ({ status = "waiting", page = 1, limit = 20, search, purpose, from, to } = {}) => {
+      // method: how the money went (fawran also finds sent requests saved before 5 Dec 2026).
+      query: ({ status = "waiting", page = 1, limit = 20, search, purpose, from, to, method } = {}) => {
         const params = new URLSearchParams();
         params.set("status", status);
         params.set("page", String(page));
@@ -83,6 +84,7 @@ export const financeApi = apiSlice.injectEndpoints({
         if (purpose) params.set("purpose", purpose);
         if (from) params.set("sent_from", from);
         if (to) params.set("sent_to", to);
+        if (method) params.set("transfer_method", method);
         return { url: `/finance-overview/money-requests?${params.toString()}`, method: "GET" };
       },
       providesTags: ["FinanceOverview"],
@@ -108,10 +110,10 @@ export const financeApi = apiSlice.injectEndpoints({
       invalidatesTags: ["FinanceOverview", "NavBadges"],
     }),
     markAdminMoneyRequestSent: builder.mutation({
-      query: ({ id, amount, date }) => ({
+      query: ({ id, amount, date, method }) => ({
         url: `/finance-overview/money-requests/${id}/sent`,
         method: "POST",
-        body: { amount, date },
+        body: { amount, date, ...(method ? { method } : {}) },
       }),
       invalidatesTags: ["FinanceOverview", "NavBadges"],
     }),

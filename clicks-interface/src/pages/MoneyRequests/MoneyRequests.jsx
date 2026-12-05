@@ -12,8 +12,10 @@ import {
   RefuseDialog,
   STALE_MESSAGE,
   SentDialog,
+  TRANSFER_METHODS,
   money,
   requestLabel,
+  transferMethodLabel,
 } from "./MoneyRequestDialogs.jsx";
 import "./MoneyRequests.css";
 
@@ -43,7 +45,8 @@ const EMPTY = {
 const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery stock" };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** The Sent tab's filters, kept in the address so a filtered list can be shared. */
-const FILTER_KEYS = ["q", "purpose", "from", "to"];
+const FILTER_KEYS = ["q", "purpose", "method", "from", "to"];
+const METHOD_KEYS = TRANSFER_METHODS.map((item) => item.value);
 
 function purposeLabel(request) {
   return request?.purpose_label || PURPOSE_LABELS[request?.purpose] || "Purchase";
@@ -277,7 +280,19 @@ function ActionCell({ request, onAction }) {
   );
 }
 
-function RequestRow({ request, onPhoto, onAction, withActions, now }) {
+/** How the money went (owner, 5 Dec 2026), and the transfer's reference. */
+function MethodCell({ request }) {
+  return (
+    <td data-label="Method">
+      <span className={`amr-method-pill amr-method-pill--${request.transfer_method || "fawran"}`}>
+        {transferMethodLabel(request)}
+      </span>
+      {request.fawran_reference ? <div className="amr-sub amr-nowrap">Ref {request.fawran_reference}</div> : null}
+    </td>
+  );
+}
+
+function RequestRow({ request, onPhoto, onAction, withActions, showMethod, now }) {
   return (
     <tr>
       <td data-label="Request">
@@ -308,6 +323,7 @@ function RequestRow({ request, onPhoto, onAction, withActions, now }) {
         )}
       </td>
       <AmountCell request={request} />
+      {showMethod ? <MethodCell request={request} /> : null}
       <StatusCell request={request} now={now} />
       {withActions ? <ActionCell request={request} onAction={onAction} /> : null}
     </tr>
@@ -315,7 +331,7 @@ function RequestRow({ request, onPhoto, onAction, withActions, now }) {
 }
 
 /** The Sent tab's filters (owner, 3 Dec 2026: "in money request in sent add filters"). */
-function SentFilters({ searchText, onSearchText, purpose, from, to, today, onChange, onClear, active }) {
+function SentFilters({ searchText, onSearchText, purpose, method, from, to, today, onChange, onClear, active }) {
   return (
     <div className="amr-filters" role="search" aria-label="Filter sent requests">
       <div className="amr-filter amr-filter--search">
@@ -336,6 +352,17 @@ function SentFilters({ searchText, onSearchText, purpose, from, to, today, onCha
           {Object.entries(PURPOSE_LABELS).map(([key, label]) => (
             <option key={key} value={key}>
               {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="amr-filter">
+        <label htmlFor="amr-filter-method">Method</label>
+        <select id="amr-filter-method" value={method} onChange={(event) => onChange({ method: event.target.value })}>
+          <option value="">Any method</option>
+          {TRANSFER_METHODS.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
             </option>
           ))}
         </select>
@@ -381,11 +408,12 @@ function MoneyRequests() {
   // Sent tab filters: search is typed (sent after a pause), the rest go at once.
   const q = params.get("q") || "";
   const purpose = PURPOSE_LABELS[params.get("purpose")] ? params.get("purpose") : "";
+  const method = METHOD_KEYS.includes(params.get("method")) ? params.get("method") : "";
   const from = DAY_RE.test(params.get("from") || "") ? params.get("from") : "";
   const to = DAY_RE.test(params.get("to") || "") ? params.get("to") : "";
   const [searchText, setSearchText] = useState(q);
   const typedSearch = useDebouncedValue(searchText.trim(), 400);
-  const filtering = onSent && Boolean(q || purpose || from || to);
+  const filtering = onSent && Boolean(q || purpose || method || from || to);
   const [page, setPage] = useState(1);
   const [photo, setPhoto] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -399,7 +427,7 @@ function MoneyRequests() {
       status: tab === "refused" ? "refused,cancelled" : tab,
       page,
       limit: PAGE_SIZE,
-      ...(onSent ? { search: q, purpose, from, to } : {}),
+      ...(onSent ? { search: q, purpose, method, from, to } : {}),
     },
     { pollingInterval: pageVisible ? 60000 : 0, refetchOnMountOrArgChange: true }
   );
@@ -416,7 +444,7 @@ function MoneyRequests() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // Open requests can be acted on: those two tabs get the Action column.
   const withActions = tab === "waiting" || tab === "approved";
-  const columns = withActions ? 8 : 7;
+  const columns = withActions || onSent ? 8 : 7;
 
   const switchTab = (key) => {
     setPage(1);
@@ -471,7 +499,7 @@ function MoneyRequests() {
         <div>
           <h1 className="amr-title">Money requests</h1>
           <p className="amr-subtitle">
-            What technicians asked for in their app: parts and battery stock, sent by Fawran.
+            What technicians asked for in their app: parts and battery stock, sent by Fawran, bank transfer or cash.
           </p>
         </div>
         <span className="amr-readonly-note">
@@ -516,6 +544,7 @@ function MoneyRequests() {
             searchText={searchText}
             onSearchText={setSearchText}
             purpose={purpose}
+            method={method}
             from={from}
             to={to}
             today={dayKey(new Date())}
@@ -551,6 +580,7 @@ function MoneyRequests() {
                 <th>Note</th>
                 <th>Photo</th>
                 <th className="amr-num">Amount</th>
+                {onSent ? <th>Method</th> : null}
                 <th>Status</th>
                 {withActions ? <th className="amr-action-head">Action</th> : null}
               </tr>
@@ -587,6 +617,7 @@ function MoneyRequests() {
                     now={now}
                     onPhoto={setPhoto}
                     withActions={withActions}
+                    showMethod={onSent}
                     onAction={(kind, row) => {
                       setNotice(null);
                       setDialog({ kind, request: row });
