@@ -17,22 +17,22 @@ const NAV_OPEN_KEY = "sanad-admin-nav-open";
 const navSections = [
   {
     id: "home",
-    items: [{ label: "Dashboard", icon: "/icons/dashboard.svg", to: "/dashboard" }],
+    items: [{ label: "Dashboard", icon: "/icons/nav/layout-dashboard.svg", to: "/dashboard" }],
   },
   {
     id: "dispatch",
     label: "Dispatch",
     items: [
-      { label: "SOS Inbox", icon: "/icons/call.svg", to: "/sos", badge: "sos" },
+      { label: "SOS Inbox", icon: "/icons/nav/siren.svg", to: "/sos", badge: "sos" },
       {
         label: "Service Requests",
-        icon: "/icons/job.svg",
+        icon: "/icons/nav/clipboard-list.svg",
         to: "/service-requests",
         badge: "service",
       },
-      { label: "Job Management", icon: "/icons/job.svg", to: "/jobs" },
-      { label: "Leads", icon: "/icons/job.svg", to: "/leads", badge: "leads" },
-      { label: "Live Map", icon: "/icons/map.svg", to: "/live-map" },
+      { label: "Job Management", icon: "/icons/nav/briefcase.svg", to: "/jobs" },
+      { label: "Leads", icon: "/icons/nav/target.svg", to: "/leads", badge: "leads" },
+      { label: "Live Map", icon: "/icons/nav/map-pinned.svg", to: "/live-map" },
     ],
   },
   {
@@ -40,11 +40,11 @@ const navSections = [
     label: "Customers",
     items: [
       // Look up a caller by phone, name or client ID (ops roles and admins).
-      { label: "Clients", icon: "/icons/user.svg", to: "/clients" },
-      { label: "Customer Onboarding", icon: "/icons/users.svg", to: "/onboarding" },
+      { label: "Clients", icon: "/icons/nav/user-round.svg", to: "/clients" },
+      { label: "Customer Onboarding", icon: "/icons/nav/user-plus.svg", to: "/onboarding" },
       {
         label: "Support Tickets",
-        icon: "/icons/li-heart-handshake.svg",
+        icon: "/icons/nav/life-buoy.svg",
         to: "/support-tickets",
       },
     ],
@@ -55,13 +55,13 @@ const navSections = [
     items: [
       {
         label: "Technician Management",
-        icon: "/icons/technician.svg",
+        icon: "/icons/nav/hard-hat.svg",
         to: "/technicians",
       },
-      { label: "Vehicle Management", icon: "/icons/vehicle.svg", to: "/vehicles" },
+      { label: "Vehicle Management", icon: "/icons/nav/truck.svg", to: "/vehicles" },
       {
         label: "Technician Logs",
-        icon: "/icons/performance.svg",
+        icon: "/icons/nav/scroll-text.svg",
         to: "/technician-logs",
       },
     ],
@@ -72,12 +72,12 @@ const navSections = [
     items: [
       {
         label: "Business Management",
-        icon: "/icons/li-heart-handshake.svg",
+        icon: "/icons/nav/building-2.svg",
         to: "/businesses",
       },
       {
         label: "Partner Management",
-        icon: "/icons/performance.svg",
+        icon: "/icons/nav/handshake.svg",
         to: "/partners",
       },
     ],
@@ -86,28 +86,28 @@ const navSections = [
     id: "finance",
     label: "Finance",
     items: [
-      { label: "Finance", icon: "/icons/earnings-chart.svg", to: "/finance" },
+      { label: "Finance", icon: "/icons/nav/landmark.svg", to: "/finance" },
       {
         label: "Money Requests",
-        icon: "/icons/earnings-chart.svg",
+        icon: "/icons/nav/hand-coins.svg",
         to: "/money-requests",
         badge: "money",
       },
-      { label: "Refunds", icon: "/icons/earnings-chart.svg", to: "/refunds" },
+      { label: "Refunds", icon: "/icons/nav/banknote-arrow-down.svg", to: "/refunds" },
       {
         label: "Payment Ledger",
-        icon: "/icons/earnings-chart.svg",
+        icon: "/icons/nav/book-open-text.svg",
         to: "/payment-ledger",
       },
-      { label: "Finance Users", icon: "/icons/admin.svg", to: "/finance-users" },
+      { label: "Finance Users", icon: "/icons/nav/user-cog.svg", to: "/finance-users" },
       {
         label: "Membership Packages",
-        icon: "/icons/li-heart-handshake.svg",
+        icon: "/icons/nav/package.svg",
         to: "/membership-plans",
       },
       {
         label: "Customer Memberships",
-        icon: "/icons/users.svg",
+        icon: "/icons/nav/id-card.svg",
         to: "/customer-memberships",
       },
     ],
@@ -116,23 +116,23 @@ const navSections = [
     id: "reports",
     label: "Reports",
     items: [
-      { label: "Heat Map", icon: "/icons/earnings-chart.svg", to: "/heat-map" },
-      { label: "Data Analysis", icon: "/icons/performance.svg", to: "/data-analysis" },
-      { label: "Performance", icon: "/icons/performance.svg", to: "/performance" },
+      { label: "Heat Map", icon: "/icons/nav/flame.svg", to: "/heat-map" },
+      { label: "Data Analysis", icon: "/icons/nav/chart-column.svg", to: "/data-analysis" },
+      { label: "Performance", icon: "/icons/nav/gauge.svg", to: "/performance" },
     ],
   },
   {
     id: "setup",
     label: "Setup",
     items: [
-      { label: "Admin Management", icon: "/icons/admin.svg", to: "/admin-management" },
-      { label: "App Settings", icon: "/icons/configurator.svg", to: "/app-settings" },
+      { label: "Admin Management", icon: "/icons/nav/shield-user.svg", to: "/admin-management" },
+      { label: "App Settings", icon: "/icons/nav/settings.svg", to: "/app-settings" },
       {
         label: "Source Configurator",
-        icon: "/icons/configurator.svg",
+        icon: "/icons/nav/sliders-horizontal.svg",
         to: "/sources",
       },
-      { label: "Failed Events", icon: "/icons/configurator.svg", to: "/failed-events" },
+      { label: "Failed Events", icon: "/icons/nav/triangle-alert.svg", to: "/failed-events" },
     ],
   },
 ];
