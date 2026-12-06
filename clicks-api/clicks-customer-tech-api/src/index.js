@@ -14,12 +14,17 @@ try {
 const { app } = createTechApp({ stubNotify: false, checkRedis: true });
 const server = http.createServer(app);
 
+const { buildSocketServerOptions } = require("./utils/socketServerOptions");
+
 const corsOrigins = getCorsOrigins();
-const io = new Server(server, {
-  cors: {
-    origin: corsOrigins.length ? corsOrigins : "*",
-  },
-});
+// Defaults equal the previous Socket.IO defaults (see socketServerOptions.js).
+const io = new Server(
+  server,
+  buildSocketServerOptions({
+    corsOrigins,
+    getClientsCount: () => io.engine.clientsCount,
+  })
+);
 
 const { initializeSOSSocket } = require("./services/sosSocketService");
 const { attachSocketAdapter } = require("./utils/socketAdapter");

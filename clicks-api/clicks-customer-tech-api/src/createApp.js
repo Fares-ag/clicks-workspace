@@ -238,11 +238,11 @@ async function createTechAppWithSocket(opts = {}) {
   const { getCorsOrigins } = require("./utils/requireEnv");
   const server = http.createServer(app);
   const corsOrigins = getCorsOrigins();
-  const io = new Server(server, {
-    cors: {
-      origin: corsOrigins.length ? corsOrigins : "*",
-    },
-  });
+  const { buildSocketServerOptions } = require("./utils/socketServerOptions");
+  const io = new Server(
+    server,
+    buildSocketServerOptions({ corsOrigins, getClientsCount: () => io.engine.clientsCount })
+  );
 
   const { attachSocketAdapter } = require("./utils/socketAdapter");
   await attachSocketAdapter(io);
