@@ -12,6 +12,11 @@ const MAX_FIX_FUTURE_SKEW_MS = 60000;
 /** @type {Map<string, { lat: number, lng: number, lastWriteAt: number, lastHeartbeatAt: number }>} */
 const stateByTechId = new Map();
 
+/** Entries held by the per-process write throttle (one per technician). */
+function technicianLocationWriteStateSize() {
+  return stateByTechId.size;
+}
+
 function resetTechnicianLocationWriteStateForTests() {
   stateByTechId.clear();
 }
@@ -263,6 +268,7 @@ module.exports = {
   resolveFixTime,
   resetTechnicianLocationWriteStateForTests,
   setLocationWriteStateForTests,
+  technicianLocationWriteStateSize,
   MIN_MOVE_METERS,
   MAX_ACCURACY_M,
   THROTTLE_MS,

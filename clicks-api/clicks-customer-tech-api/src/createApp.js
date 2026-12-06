@@ -41,6 +41,19 @@ async function registerTechHealthRoutes(app, { checkRedis = false } = {}) {
 
     res.json({ status: "ok", db: "up" });
   });
+
+  // Socket-layer counters for ops (socket counts, presence, map sizes,
+  // event-loop delay). Internal secret only; /api/health above stays the
+  // unauthenticated Railway healthcheck and is unchanged.
+  const { authenticateInternal } = require("./middleware/internalAuth");
+  app.get("/api/health/sockets", authenticateInternal, (req, res) => {
+    const socketStats = req.app.get("socketStats");
+    if (typeof socketStats !== "function") {
+      return res.status(503).json({ status: "unavailable", reason: "sockets not attached" });
+    }
+    res.set("Cache-Control", "no-store");
+    res.json({ status: "ok", ...socketStats() });
+  });
 }
 
 function attachStubNotifyHandlers(app) {
@@ -211,6 +224,7 @@ function wireSosNotifyHandlers(app, sosHandlers) {
   );
   app.set("notifyJobRedispatch", sosHandlers.notifyJobRedispatch);
   app.set("sosEscalationNotifier", sosHandlers.sosEscalationNotifier);
+  app.set("socketStats", sosHandlers.socketStats);
 }
 
 /**
