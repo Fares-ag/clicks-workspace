@@ -140,6 +140,32 @@ describe("a Redis error can no longer force a connected technician Offline", () 
     expect(after.lastHeartbeatAt.getTime()).toBeGreaterThan(Date.now() - 5000);
   });
 
+  test("main's refresh pass, legacy: a blip skips the refresh (unchanged from main)", async () => {
+    const tech = await seedTechnician();
+    await connectTechnician(legacy, tech);
+    await ageHeartbeat(tech._id);
+    breakFetchSockets(legacy);
+
+    await legacy.sosHandlers.__presence.runPresenceRefreshOnce();
+
+    const after = await Technician.findById(tech._id);
+    expect(after.currentStatus).toBe("Online");
+    expect(after.lastHeartbeatAt.getTime()).toBeLessThan(Date.now() - 60000);
+  });
+
+  test("main's refresh pass, single: the same blip still refreshes from this process's rooms", async () => {
+    const tech = await seedTechnician();
+    await connectTechnician(single, tech);
+    await ageHeartbeat(tech._id);
+    breakFetchSockets(single);
+
+    await single.sosHandlers.__presence.runPresenceRefreshOnce();
+
+    const after = await Technician.findById(tech._id);
+    expect(after.currentStatus).toBe("Online");
+    expect(after.lastHeartbeatAt.getTime()).toBeGreaterThan(Date.now() - 5000);
+  });
+
   test("single: newJobAssigned is still delivered while fetchSockets fails", async () => {
     const customer = await seedCustomer();
     const tech = await seedTechnician({ currentStatus: "On Job" });

@@ -168,6 +168,24 @@ describe("a technician connected to one replica is never Offlined by the other",
     expect(offline).toHaveLength(0);
   });
 
+  test("B's connected-technician refresh pass (from main) finds A's socket; it never Offlines", async () => {
+    const here = await newTechnician();
+    await connectTechnician(A, here);
+    const gone = await newTechnician();
+    await ageHeartbeat(here._id);
+    await ageHeartbeat(gone._id);
+
+    await B.sosHandlers.__presence.runPresenceRefreshOnce();
+
+    const after = await Technician.findById(here._id);
+    expect(after.currentStatus).toBe("Online");
+    expect(after.lastHeartbeatAt.getTime()).toBeGreaterThan(Date.now() - 5000);
+    // Nobody holds a socket for this one: the pass leaves them for the sweeps.
+    const left = await Technician.findById(gone._id);
+    expect(left.currentStatus).toBe("Online");
+    expect(left.lastHeartbeatAt.getTime()).toBeLessThan(Date.now() - 60000);
+  });
+
   test("a reconnect on B cancels A's disconnect timer and deletes the grace marker", async () => {
     const tech = await newTechnician();
     const onA = await connectTechnician(A, tech);
