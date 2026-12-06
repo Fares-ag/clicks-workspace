@@ -7,8 +7,8 @@
  * offlineTechnicians, the admin location batch). Only TECH_PRESENCE_MODE=shared
  * makes replicas agree on it (Redis grace markers + serverSideEmit, see
  * services/sharedPresence.js); legacy and single assume ONE replica, and the
- * production boot guard refuses REDIS_URL without SINGLE_INSTANCE=true unless
- * the mode is shared. Polling clients still need sticky sessions across
+ * production boot guard refuses SINGLE_INSTANCE=false (several replicas)
+ * unless the mode is shared. Polling clients still need sticky sessions across
  * replicas (see docs/MULTI_INSTANCE_RUNBOOK.md).
  *
  * Pub/sub clients come from clicks-shared/utils/redisClient.js so cache GET/SET

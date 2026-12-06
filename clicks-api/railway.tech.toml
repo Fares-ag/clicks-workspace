@@ -14,7 +14,9 @@ restartPolicyType = "ON_FAILURE"
 # in-memory, so a second replica — or an overlapping zero-downtime deploy —
 # splits dispatchers and customers across processes. Pin one replica and no
 # overlap; the service must also set SINGLE_INSTANCE=true (boot refuses
-# production without REDIS_URL or SINGLE_INSTANCE). Remove both lines once
-# the Redis adapter is on.
+# production without REDIS_URL or SINGLE_INSTANCE). The Redis adapter alone is
+# NOT enough to lift this: it shares emits, not technician presence. Change
+# these two lines only by following docs/MULTI_INSTANCE_RUNBOOK.md (checklist
+# in section 6 green, owner says "cut over").
 numReplicas = 1
 overlapSeconds = 0
