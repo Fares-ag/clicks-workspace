@@ -1,8 +1,9 @@
 import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../store/authSlice";
 import { useMoneyRequestAlerts } from "./useMoneyRequestAlerts";
+import { useGetRepzoStatusQuery } from "../store/repzoApi";
 import "./AdminSidebar.css";
 
 const navItems = [
@@ -16,12 +17,22 @@ const navItems = [
   { label: "Refunds", icon: "/icons/nav/banknote-arrow-down.svg", to: "/refunds" },
   { label: "Monthly report", icon: "/icons/nav/file-chart-column.svg", to: "/reports" },
 ];
+// Shown only where the market's books are kept in Repzo.
+const repzoItem = { label: "Repzo", icon: "/icons/li-check-check.svg", to: "/repzo", badge: "repzo" };
 
 function FinanceSidebar({ isOpen = true, onNavigate }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   // Polls while signed in, so the count and the chime work on every page.
   const requestCounts = useMoneyRequestAlerts();
+  const token = useSelector((state) => state.auth.token);
+  const { data: repzo } = useGetRepzoStatusQuery(undefined, { skip: !token, pollingInterval: 120000 });
+  const items = repzo?.available ? [...navItems, repzoItem] : navItems;
+  // What needs finance: items that failed, and jobs changed after they were sent.
+  const badges = {
+    ...requestCounts,
+    repzo: (repzo?.counts?.failed || 0) + (repzo?.counts?.changed || 0),
+  };
 
   const handleLogout = () => {
     dispatch(logout());
@@ -36,7 +47,7 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
         </NavLink>
       </div>
       <nav className="sidebar-nav">
-        {navItems.map((item) => (
+        {items.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -51,12 +62,12 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
               className="sidebar-icon"
             />
             <span className="sidebar-label">{item.label}</span>
-            {item.badge && requestCounts[item.badge] > 0 ? (
+            {item.badge && badges[item.badge] > 0 ? (
               <span
                 className="sidebar-badge"
-                aria-label={`${requestCounts[item.badge]} waiting`}
+                aria-label={`${badges[item.badge]} ${item.badge === "repzo" ? "to look at" : "waiting"}`}
               >
-                {requestCounts[item.badge] > 99 ? "99+" : requestCounts[item.badge]}
+                {badges[item.badge] > 99 ? "99+" : badges[item.badge]}
               </span>
             ) : null}
           </NavLink>

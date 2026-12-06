@@ -17,6 +17,7 @@ const MONGO_URI = process.env.MONGODB_URI;
 
 let outboxWorkerHandle;
 let statsRefresherHandle;
+let repzoSyncHandle;
 let server;
 
 // Express 4 does not forward async handler rejections to the error middleware,
@@ -46,6 +47,7 @@ async function shutdown(signal) {
     await stopOutboxWorker(outboxWorkerHandle);
     const { stopStatsRefresher } = require("./services/statsRefresher");
     stopStatsRefresher(statsRefresherHandle);
+    require("../../clicks-shared/services/repzoSync").stopRepzoSync(repzoSyncHandle);
 
     if (server) {
       await new Promise((resolve, reject) => {
@@ -100,6 +102,8 @@ mongoose
     // QTree HQ (head office phone app): urgent alerts, warnings and the
     // morning summary by push; does nothing until a phone is registered.
     require("./services/hqAlertWatcher").startHqAlertWatcher();
+    // Sales to Repzo's books; does nothing unless REPZO_SYNC=on with its key and start day.
+    repzoSyncHandle = require("../../clicks-shared/services/repzoSync").startRepzoSync();
     const { warmAdminLookups } = require("../../clicks-shared/utils/adminLookups");
     warmAdminLookups().catch((err) => {
       console.error("admin lookup warm failed:", err.message);

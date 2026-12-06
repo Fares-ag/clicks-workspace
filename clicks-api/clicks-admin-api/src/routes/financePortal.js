@@ -145,4 +145,19 @@ router.post("/refunds/:id/approve", authenticateFinance, paymentAdmin.approveRef
 router.post("/refunds/:id/reject", authenticateFinance, paymentAdmin.rejectRefundHandler);
 router.get("/refunds/:id/credit-note", authenticateFinance, paymentAdmin.creditNotePdfHandler);
 
+// Repzo, the accounting system: what was sent to its books, and what failed.
+const financeRepzoController = require("../controllers/financeRepzoController");
+router.get("/repzo/status", authenticateFinance, financeRepzoController.status);
+router.get("/repzo/items", authenticateFinance, financeRepzoController.listItems);
+router.get("/repzo/jobs/:jobId", authenticateFinance, financeRepzoController.jobItems);
+router.post("/repzo/check", authenticateFinance, financeRepzoController.checkSetup);
+router.post("/repzo/run", authenticateFinance, financeRepzoController.runNow);
+router.post("/repzo/items/:id/retry", authenticateFinance, financeRepzoController.retryItem);
+router.post("/repzo/items/:id/handled", authenticateFinance, financeRepzoController.markHandled);
+router.post(
+  "/repzo/items/:id/clear-changed",
+  authenticateFinance,
+  financeRepzoController.clearChanged
+);
+
 module.exports = router;

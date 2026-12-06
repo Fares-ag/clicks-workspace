@@ -14,6 +14,7 @@ import {
 } from "../../store/portalApi";
 import JobPayments from "../Refunds/JobPayments.jsx";
 import JobInspectionFee from "./JobInspectionFee.jsx";
+import JobRepzo from "./JobRepzo.jsx";
 import JobDetailIssues from "./JobDetailIssues.jsx";
 import "./JobDetailIssues.css";
 import {
@@ -720,6 +721,7 @@ function JobDetail() {
         />
 
         <JobInspectionFee job={job} fee={data?.inspection_fee} />
+        <JobRepzo jobId={id} />
 
         {!isCancelled ? (
           <JobDetailIssues

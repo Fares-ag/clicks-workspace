@@ -59,6 +59,7 @@ module.exports = {
   TechnicianSettlement: require("./TechnicianSettlement"),
   FinanceCashMovement: require("./FinanceCashMovement"),
   MoneyRequest: require("./MoneyRequest"),
+  RepzoSyncItem: require("./RepzoSyncItem"),
   Subscription: require("./Subscription"),
   SubscriptionPlan: require("./SubscriptionPlan"),
   CustomerSubscription: require("./CustomerSubscription"),

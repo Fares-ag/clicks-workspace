@@ -17,6 +17,7 @@ const pages = {
   settlement: () => import("./pages/Settlements/SettlementDetail"),
   refunds: () => import("./pages/Refunds/Refunds"),
   moneyRequests: () => import("./pages/MoneyRequests/MoneyRequests"),
+  repzo: () => import("./pages/Repzo/Repzo"),
   cashBox: () => import("./pages/Money/CashBox"),
   reports: () => import("./pages/Money/Reports"),
 };
@@ -30,6 +31,7 @@ const Settlements = lazy(pages.settlements);
 const SettlementDetail = lazy(pages.settlement);
 const Refunds = lazy(pages.refunds);
 const MoneyRequests = lazy(pages.moneyRequests);
+const Repzo = lazy(pages.repzo);
 const CashBox = lazy(pages.cashBox);
 const Reports = lazy(pages.reports);
 
@@ -77,6 +79,7 @@ function App() {
         <Route path="/refunds" element={<Refunds />} />
         <Route path="/cash-box" element={<CashBox />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/repzo" element={<Repzo />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
