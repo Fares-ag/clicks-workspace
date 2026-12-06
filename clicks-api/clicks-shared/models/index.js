@@ -20,6 +20,8 @@ module.exports = {
   Announcement: require("./Announcement"),
   HeadOfficeTask: require("./HeadOfficeTask"),
   ChartNote: require("./ChartNote"),
+  HqDevice: require("./HqDevice"),
+  HqPushState: require("./HqPushState"),
   CoverageMiss: require("./CoverageMiss"),
   Customer: require("./Customer"),
   CustomerOnboarding: require("./CustomerOnboarding"),

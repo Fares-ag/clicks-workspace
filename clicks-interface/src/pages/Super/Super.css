@@ -1804,7 +1804,8 @@
   content: "";
   position: absolute;
   inset: -30%;
-  mix-blend-mode: screen;
+  /* Plain see-through colour (no blend mode) and its own layer, so turning it costs a slow screen nothing. */
+  will-change: transform;
   background:
     radial-gradient(38% 34% at 62% 44%, rgba(152, 31, 31, 0.3) 0%, rgba(152, 31, 31, 0) 70%),
     radial-gradient(30% 30% at 30% 62%, rgba(110, 48, 170, 0.26) 0%, rgba(110, 48, 170, 0) 70%),
@@ -1840,12 +1841,20 @@
   min-width: 0;
 }
 
-/* The logo, lit white. */
+/* The wall's name: "Sanad RSA" with "Universe" under it (one picture, made like
+   the technician logo), lit white. */
 .wall-brand img {
   display: block;
-  height: 34px;
+  height: 64px;
   width: auto;
+  flex-shrink: 0;
   filter: brightness(0) invert(1) drop-shadow(0 0 14px rgba(255, 111, 92, 0.55));
+}
+
+/* A thin line between the name and today's date. */
+.wall-today {
+  padding-left: 20px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .wall-brand h1 {
@@ -2383,8 +2392,8 @@ button.wall-leave {
   padding: 18px 20px 16px;
   border: 1px solid rgba(236, 230, 255, 0.12);
   border-radius: 14px;
-  background: rgba(9, 5, 19, 0.62);
-  backdrop-filter: blur(6px);
+  /* A plain dark panel: a blur behind it would be worked out again every frame over the moving stars. */
+  background: rgba(9, 5, 19, 0.74);
   pointer-events: none;
   animation: wall-arrive 1.2s ease both;
 }
@@ -2886,6 +2895,16 @@ button.wall-leave {
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 18px;
+  }
+
+  .wall-brand {
+    flex-wrap: wrap;
+    row-gap: 14px;
+  }
+
+  .wall-today {
+    padding-left: 0;
+    border-left: 0;
   }
 
   .wall-stats {

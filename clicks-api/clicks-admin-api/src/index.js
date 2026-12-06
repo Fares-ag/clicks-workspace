@@ -97,6 +97,9 @@ mongoose
     statsRefresherHandle = startStatsRefresher();
     // Head office's daily summary by email; does nothing until it is switched on.
     require("./services/digestScheduler").startDigestScheduler();
+    // QTree HQ (head office phone app): urgent alerts, warnings and the
+    // morning summary by push; does nothing until a phone is registered.
+    require("./services/hqAlertWatcher").startHqAlertWatcher();
     const { warmAdminLookups } = require("../../clicks-shared/utils/adminLookups");
     warmAdminLookups().catch((err) => {
       console.error("admin lookup warm failed:", err.message);

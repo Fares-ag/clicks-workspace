@@ -3,17 +3,20 @@
  * made by the page itself as it plays. There is no recording and no file, so it
  * never loops on a seam and belongs to nobody else.
  *
- * It is written for a church organ in a very large hall, the sound people know
- * from films about space, but the music is our own (D minor, eight chords of
- * our choosing, our own rolling figure and our own slow tune; no film's melody,
- * chords or ticking clock):
- *  - a pedal note deep under everything;
- *  - the chord held on soft flute pipes;
+ * It is in the manner people know from films about space (a church organ in a
+ * very large hall, a clock ticking, a piano figure going round and round, the
+ * organ building up and then stopping dead), but every note is our own: D minor,
+ * eight chords of our choosing, our own figures and our own slow tune; no
+ * film's melody, chords or recording.
+ *  - a clock ticking on every beat, all the way through;
+ *  - a piano-like figure swinging over the chord, alone in the quiet parts;
+ *  - a pedal note deep under everything, and the chord held on soft flute pipes;
  *  - a rolling figure on brighter pipes, up and down the chord in quavers;
- *  - and, at the top of each wave, fuller pipes and a slow tune high above.
- * The music rises and falls in waves of about three minutes (ARC): quiet pipes,
- * then the rolling figure comes in, then the full organ with the tune, then
- * back down. Single high bells come out now and then, like stars.
+ *  - and, at the top of each wave, the full organ and a slow tune high above.
+ * The music rises in waves of about three minutes (ARC): the clock and the piano,
+ * then the organ coming in under them and growing to the full organ with the
+ * tune, then the organ cut off at once, the hall ringing, and the piano alone
+ * again. Single high bells come out now and then, like stars.
  *
  * A browser only lets a page make sound after the person has clicked or typed
  * somewhere on it. Until then the music waits, and `onChange` says so.
@@ -39,13 +42,24 @@ const ROLL = [0, 1, 2, 3, 4, 3, 2, 1];
 // One wave of the music, in chords: three times round the eight.
 const ARC = CHORDS.length * 3;
 
-/** How full the organ is at a chord of the wave, 0 to 1: up slowly, held, then down. */
+// The piano's swinging figure over the five notes of each chord: low, high, middle, high, like a pendulum,
+// widening in the second bar. Sixteen quavers to a chord.
+const SWING = [0, 3, 1, 3, 0, 3, 1, 3, 0, 4, 2, 4, 0, 4, 2, 3];
+
+/**
+ * How full the organ is at a chord of the wave, 0 to 1: up slowly, held at the
+ * top, then cut off at once (the organ stops dead and the hall rings), and back
+ * to the piano and the clock alone before the next rise.
+ */
 function fullness(step) {
   const k = step % ARC;
   if (k < 16) return (k / 16) ** 1.3;
   if (k < 21) return 1;
-  return 1 - ((k - 20) / 4) * 0.85;
+  return 0;
 }
+
+/** True on the chord where the organ has just been cut off. */
+const cutAt = (step) => step % ARC === 21;
 
 function seeded(seed) {
   let s = seed >>> 0;
@@ -239,26 +253,111 @@ export function scoreOn(ctx, { volume = 0.95 } = {}) {
     }
   };
 
+  // A piano-like string, struck and left to ring.
+  const string = stopOf(ctx, [1, 0.42, 0.2, 0.12, 0.06, 0.035, 0.02]);
+  const strike = (midi, at, level, side = 0) => {
+    const end = at + 3.2;
+    const envelope = ctx.createGain();
+    envelope.gain.setValueAtTime(0, at);
+    envelope.gain.linearRampToValueAtTime(level, at + 0.006);
+    envelope.gain.exponentialRampToValueAtTime(level * 0.35, at + 0.5);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, end);
+    // The bright part of a struck string fades faster than its body.
+    const shine = ctx.createBiquadFilter();
+    shine.type = "lowpass";
+    shine.frequency.setValueAtTime(5200, at);
+    shine.frequency.exponentialRampToValueAtTime(1400, at + 1.2);
+    const place = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    shine.connect(envelope);
+    if (place) {
+      place.pan.value = side;
+      envelope.connect(place);
+      place.connect(bus);
+    } else envelope.connect(bus);
+    for (const detune of [-3, 3]) {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(string);
+      osc.frequency.value = hz(midi);
+      osc.detune.value = detune;
+      osc.connect(shine);
+      osc.start(at);
+      osc.stop(end + 0.05);
+    }
+  };
+
+  // A clock ticking in the hall: a short dry click, high and soft.
+  const clickBuffer = (() => {
+    const length = Math.floor(ctx.sampleRate * 0.06);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i += 1) data[i] = (random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.006));
+    return buffer;
+  })();
+  const clickTone = ctx.createBiquadFilter();
+  clickTone.type = "bandpass";
+  clickTone.frequency.value = 2900;
+  clickTone.Q.value = 1.6;
+  const clickDry = ctx.createGain();
+  clickDry.gain.value = 1;
+  clickTone.connect(clickDry);
+  clickDry.connect(mix);
+  const clickWet = ctx.createGain();
+  clickWet.gain.value = 0.25;
+  clickTone.connect(clickWet);
+  clickWet.connect(room);
+  const tick = (at, level) => {
+    const source = ctx.createBufferSource();
+    source.buffer = clickBuffer;
+    const envelope = ctx.createGain();
+    envelope.gain.value = level;
+    source.connect(envelope);
+    envelope.connect(clickTone);
+    source.start(at);
+  };
+
   let chordAt = ctx.currentTime + 0.2;
-  // Begin part way up a wave, so the rolling figure is heard within the first minute.
-  let step = 8;
+  // Begin early in a wave: the clock and the piano first, the organ coming in under them.
+  let step = 2;
   let first = true;
   let starAt = ctx.currentTime + 9;
   const schedule = (until) => {
     while (chordAt < until) {
       const c = CHORDS[step % CHORDS.length];
       const e = fullness(step);
+      const k = step % ARC;
       const hold = CHORD_SECONDS;
+      // The clock never stops, even when the organ does.
+      for (let b = 0; b < 8; b += 1) tick(chordAt + b * BEAT, (b % 4 === 0 ? 0.5 : 0.36) * (0.7 + 0.5 * e));
+      // The piano's swinging figure: alone in the quiet, under the organ as it rises, resting on the cut.
+      if (!cutAt(step)) {
+        const level = 0.14 * (1 - 0.6 * e);
+        SWING.forEach((n, q) => {
+          const lean = q % 4 === 0 ? 1.2 : 0.9;
+          strike(c.roll[n], chordAt + q * EIGHTH, level * lean, n >= 3 ? 0.25 : -0.2);
+        });
+        // A low note under it on the first beat of each bar.
+        strike(c.bass + 24, chordAt, level * 1.1, -0.3);
+        strike(c.bass + 24, chordAt + BEAT * 4, level * 0.9, -0.3);
+      }
+      // After the cut, the hall rings and the piano plays alone until the next rise.
+      if (k >= 21) {
+        step += 1;
+        first = false;
+        chordAt += CHORD_SECONDS;
+        continue;
+      }
+      // On the last full chord before the cut every pipe stops at once.
+      const rel = (seconds) => (k === 20 ? 0.08 : seconds);
       // The pedal, deep under everything.
-      pipe(pedal, c.bass, chordAt, hold, 0.11 + 0.06 * e, low, { attack: first ? 1 : 0.5, release: 1.4 });
-      pipe(pedal, c.bass + 12, chordAt, hold, 0.035 + 0.04 * e, low, { attack: first ? 1 : 0.5, release: 1.4 });
+      pipe(pedal, c.bass, chordAt, hold, 0.11 + 0.06 * e, low, { attack: first ? 1 : 0.5, release: rel(1.4) });
+      pipe(pedal, c.bass + 12, chordAt, hold, 0.035 + 0.04 * e, low, { attack: first ? 1 : 0.5, release: rel(1.4) });
       // The chord held on soft flutes, two pipes a hair apart so it breathes.
       for (const midi of c.pad) {
-        for (const detune of [-4, 4]) pipe(flute, midi, chordAt, hold, 0.055 + 0.02 * e, tone, { attack: first ? 1.2 : 0.4, release: 1.6, detune });
+        for (const detune of [-4, 4]) pipe(flute, midi, chordAt, hold, 0.055 + 0.02 * e, tone, { attack: first ? 1.2 : 0.4, release: rel(1.6), detune });
       }
       // Fuller pipes come in as the wave rises.
       if (e > 0.35) {
-        for (const midi of c.pad) pipe(full, midi, chordAt, hold, 0.075 * (e - 0.35), tone, { attack: 0.6, release: 1.6 });
+        for (const midi of c.pad) pipe(full, midi, chordAt, hold, 0.075 * (e - 0.35), tone, { attack: 0.6, release: rel(1.6) });
       }
       // The rolling figure: from a third of the way up the wave, quaver by quaver.
       if (e > 0.12) {
@@ -268,14 +367,16 @@ export function scoreOn(ctx, { volume = 0.95 } = {}) {
           // The first of each bar leans a little, so the figure is felt in fours.
           const lean = q % 8 === 0 ? 1.25 : q % 2 === 0 ? 1.05 : 0.92;
           pipe(principal, midi, chordAt + q * EIGHTH, EIGHTH * 0.92, level * lean, tone, { attack: 0.02, release: 0.22 });
+          // At the very top the full organ doubles the figure an octave down.
+          if (e >= 1) pipe(full, midi - 12, chordAt + q * EIGHTH, EIGHTH * 0.92, 0.05 * lean, tone, { attack: 0.02, release: k === 20 ? 0.08 : 0.22 });
         }
       }
       // The slow tune, high above, only near the top of the wave.
       if (e > 0.72) {
         const level = 0.11 * Math.min(1, (e - 0.72) / 0.2);
         c.tune.forEach((midi, i) => {
-          pipe(principal, midi, chordAt + i * BEAT * 4, BEAT * 4 - 0.1, level, tone, { attack: 0.7, release: 1.2, wobble: 7 });
-          pipe(flute, midi - 12, chordAt + i * BEAT * 4, BEAT * 4 - 0.1, level * 0.5, tone, { attack: 0.7, release: 1.2 });
+          pipe(principal, midi, chordAt + i * BEAT * 4, BEAT * 4 - 0.1, level, tone, { attack: 0.7, release: rel(1.2), wobble: 7 });
+          pipe(flute, midi - 12, chordAt + i * BEAT * 4, BEAT * 4 - 0.1, level * 0.5, tone, { attack: 0.7, release: rel(1.2) });
         });
       }
       step += 1;
