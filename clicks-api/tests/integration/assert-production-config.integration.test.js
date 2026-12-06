@@ -49,10 +49,41 @@ test.each([
   expect(() => assertProductionConfig({ env, logger: silent })).toThrow(pattern);
 });
 
-test("REDIS_URL satisfies the single-instance rule", () => {
+test("REDIS_URL + SINGLE_INSTANCE=true boots in any presence mode", () => {
+  for (const mode of [undefined, "legacy", "single", "shared"]) {
+    const env = { ...SAFE_TECH_ENV, REDIS_URL: "redis://x:6379", TECH_PRESENCE_MODE: mode };
+    if (mode === undefined) delete env.TECH_PRESENCE_MODE;
+    expect(checkProductionConfig(env).errors).toEqual([]);
+  }
+});
+
+test("REDIS_URL with SINGLE_INSTANCE unset (production today) still boots, with a warning", () => {
   const env = { ...SAFE_TECH_ENV, REDIS_URL: "redis://x:6379" };
   delete env.SINGLE_INSTANCE;
-  expect(checkProductionConfig(env).errors).toEqual([]);
+  for (const mode of [undefined, "legacy", "single"]) {
+    const r = checkProductionConfig(
+      mode === undefined ? env : { ...env, TECH_PRESENCE_MODE: mode }
+    );
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.join("\n")).toMatch(/TECH_PRESENCE_MODE=shared/);
+  }
+  const shared = checkProductionConfig({ ...env, TECH_PRESENCE_MODE: "shared" });
+  expect(shared.errors).toEqual([]);
+  expect(shared.warnings.join("\n")).not.toMatch(/TECH_PRESENCE_MODE=shared/);
+});
+
+test("SINGLE_INSTANCE=false (several replicas declared) requires shared presence", () => {
+  const env = { ...SAFE_TECH_ENV, REDIS_URL: "redis://x:6379", SINGLE_INSTANCE: "false" };
+  expect(checkProductionConfig(env).errors.join("\n")).toMatch(/TECH_PRESENCE_MODE=shared/);
+  expect(
+    checkProductionConfig({ ...env, TECH_PRESENCE_MODE: "single" }).errors.join("\n")
+  ).toMatch(/TECH_PRESENCE_MODE=shared/);
+  expect(checkProductionConfig({ ...env, TECH_PRESENCE_MODE: "shared" }).errors).toEqual([]);
+});
+
+test("TECH_PRESENCE_MODE=shared without REDIS_URL refuses to start", () => {
+  const env = { ...SAFE_TECH_ENV, TECH_PRESENCE_MODE: "shared" };
+  expect(checkProductionConfig(env).errors.join("\n")).toMatch(/shared needs REDIS_URL/);
 });
 
 test("missing SENTRY_DSN only warns", () => {
