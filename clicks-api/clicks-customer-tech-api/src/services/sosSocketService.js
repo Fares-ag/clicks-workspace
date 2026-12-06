@@ -19,7 +19,9 @@ const { runtimeStats, ensureEventLoopMonitor } = require("../utils/runtimeStats"
 const { attachSocketEventGuard, socketEventGuardStats } = require("../utils/socketEventGuard");
 const { socketServerGuardStats } = require("../utils/socketServerOptions");
 const { technicianActivityThrottleSize } = require("../../../clicks-shared/services/technicianActivityLog");
-const { acquireLease } = require("../../../clicks-shared/services/opsLease");
+const { acquireLease, PROCESS_HOLDER } = require("../../../clicks-shared/services/opsLease");
+const { createPresenceGrace, clusterEmit } = require("./sharedPresence");
+const crypto = require("crypto");
 const {
   assertJobAccess,
   assertSosAccess,
@@ -469,6 +471,35 @@ function initializeSOSSocket(io) {
   // How long without a location heartbeat before we consider the tech truly gone (force-quit).
   const LOCATION_STALE_MS = durationEnv("TECH_LOCATION_STALE_MS", 60000);
 
+  // TECH_PRESENCE_MODE=shared (several replicas). One id per socket layer:
+  // the lease holder for the presence sweeps and the owner stamp on grace
+  // markers. The marker outlives the local grace + follow-up timers, so a
+  // replica that dies mid-grace still blocks the others' sweeps until then.
+  const PRESENCE_SHARED = PRESENCE_MODE === "shared";
+  const INSTANCE_ID = `${PROCESS_HOLDER}:${crypto.randomBytes(3).toString("hex")}`;
+  const presenceGrace = createPresenceGrace({
+    enabled: PRESENCE_SHARED,
+    instanceId: INSTANCE_ID,
+    ttlMs: durationEnv(
+      "TECH_GRACE_MARKER_TTL_MS",
+      DISCONNECT_OFFLINE_MS + LOCATION_STALE_MS + 15000
+    ),
+  });
+  let presenceStopped = false;
+
+  /**
+   * shared: an On Job stale badge is deduped per (technician, last heartbeat).
+   * A fresh fix seen by another replica changes the heartbeat, so a later
+   * staleness is a new key and is announced again without any cross-replica
+   * "clear" message. Other modes keep the plain technician id.
+   */
+  function staleKey(technicianId, t) {
+    const id = String(technicianId);
+    if (!PRESENCE_SHARED) return id;
+    const at = t?.lastHeartbeatAt || t?.lastLocationAt;
+    return `${id}:${at ? new Date(at).getTime() : 0}`;
+  }
+
   function clearSosTimers(sosId) {
     const key = String(sosId);
     if (pendingExpireTimers.has(key)) {
@@ -643,8 +674,11 @@ function initializeSOSSocket(io) {
           continue;
         }
         if (presence === "unknown") continue;
-        if (!staleLocationEmittedFor.has(id)) {
-          emitAdminTechnicianLocationStale(id, t.lastLocationAt);
+        // shared: another replica's disconnect timer still owns this one.
+        if (PRESENCE_SHARED && (await presenceGrace.state(id)) !== "clear") continue;
+        const key = staleKey(id, t);
+        if (!staleLocationEmittedFor.has(key)) {
+          emitAdminTechnicianLocationStale(id, t.lastLocationAt, key);
         }
       }
     } catch (err) {
@@ -660,14 +694,21 @@ function initializeSOSSocket(io) {
    * replicas too; on a single replica it is always ours.
    */
   function guardedSweep(name, intervalMs, sweep) {
-    if (PRESENCE_LEGACY) return sweep;
+    if (PRESENCE_LEGACY) {
+      const run = () => sweep();
+      run.release = async () => {};
+      return run;
+    }
     let running = false;
-    return async function runGuardedSweep() {
-      if (running) return;
+    let held = null;
+    const run = async function runGuardedSweep() {
+      if (running || presenceStopped) return;
       running = true;
       try {
-        const lease = await acquireLease(name, Math.max(5000, intervalMs - 5000));
-        if (!lease) return;
+        held = await acquireLease(name, Math.max(5000, intervalMs - 5000), {
+          holder: INSTANCE_ID,
+        });
+        if (!held) return;
         await sweep();
       } catch (err) {
         console.error(`[presence] ${name} failed:`, err);
@@ -676,6 +717,14 @@ function initializeSOSSocket(io) {
         running = false;
       }
     };
+    // Shutdown hands the sweep to the next replica at once instead of after
+    // the lease expires.
+    run.release = async () => {
+      const lease = held;
+      held = null;
+      if (lease) await lease.release();
+    };
+    return run;
   }
 
   const runOnJobStaleSweep = guardedSweep(
@@ -683,7 +732,8 @@ function initializeSOSSocket(io) {
     ON_JOB_STALE_SWEEP_MS,
     sweepStaleOnJobTechnicians
   );
-  setInterval(runOnJobStaleSweep, ON_JOB_STALE_SWEEP_MS).unref?.();
+  const onJobSweepTimer = setInterval(runOnJobStaleSweep, ON_JOB_STALE_SWEEP_MS);
+  onJobSweepTimer.unref?.();
 
   // Durable offline reconciliation. The disconnect grace timers live only in this
   // process, so a restart/redeploy loses them and strands the technician at
@@ -710,7 +760,11 @@ function initializeSOSSocket(io) {
       // technician is alive — the caller must not announce an Offline.
       const id = technicianOrId?._id || technicianOrId;
       const flipped = await autoOfflineIfStillOnline(id, { staleMs: LOCATION_STALE_MS });
-      if (flipped) presenceCounters.autoOffline += 1;
+      if (flipped) {
+        presenceCounters.autoOffline += 1;
+        // The decision is made: no replica needs to wait on this grace now.
+        presenceGrace.clear(id);
+      }
       return flipped;
     }
     const tech = await setTechnicianStatus(technicianOrId, "Offline");
@@ -782,6 +836,9 @@ function initializeSOSSocket(io) {
           continue;
         }
         if (presence === "unknown") continue;
+        // shared: a disconnect timer on another replica owns this decision
+        // (or Redis cannot tell us it doesn't).
+        if (PRESENCE_SHARED && (await presenceGrace.state(technicianId)) !== "clear") continue;
         if (!(await markTechnicianAutoOffline(tech))) continue;
         await emitAdminTechnicianPresence(technicianId, "Offline");
         devLog(`Technician ${technicianId} marked Offline by reconciliation sweep`);
@@ -797,7 +854,8 @@ function initializeSOSSocket(io) {
     OFFLINE_SWEEP_MS,
     sweepGhostOnlineTechnicians
   );
-  setInterval(runGhostSweep, OFFLINE_SWEEP_MS).unref?.();
+  const ghostSweepTimer = setInterval(runGhostSweep, OFFLINE_SWEEP_MS);
+  ghostSweepTimer.unref?.();
 
   // Keep presence fresh for every technician whose app still holds a socket.
   //
@@ -841,11 +899,17 @@ function initializeSOSSocket(io) {
     PRESENCE_REFRESH_SWEEP_MS,
     refreshPresenceForConnectedTechnicians
   );
-  setInterval(runPresenceRefreshSweep, PRESENCE_REFRESH_SWEEP_MS).unref?.();
+  const presenceRefreshSweepTimer = setInterval(
+    runPresenceRefreshSweep,
+    PRESENCE_REFRESH_SWEEP_MS
+  );
+  presenceRefreshSweepTimer.unref?.();
 
-  function emitAdminTechnicianLocationStale(technician_id, lastLocationAt) {
+  function emitAdminTechnicianLocationStale(technician_id, lastLocationAt, key) {
     const id = technician_id.toString();
-    staleLocationEmittedFor.add(id);
+    // shared keys never get the plain-id delete; keep the set bounded.
+    if (PRESENCE_SHARED && staleLocationEmittedFor.size > 1000) staleLocationEmittedFor.clear();
+    staleLocationEmittedFor.add(key || id);
     emitToLiveMap("technicianLocationStale", {
       technician_id: id,
       lastLocationAt: lastLocationAt
@@ -892,6 +956,30 @@ function initializeSOSSocket(io) {
    * which the Live Map rendered as a resurrected marker.
    */
   const offlineTechnicians = new Set();
+
+  /**
+   * shared: every replica batches the fixes it receives, so every replica's
+   * offlineTechnicians must hear about each Offline/Online decision, newest
+   * decision first-class (an older one arriving late is ignored).
+   */
+  const mapStateAt = new Map(); // technician_id -> ms of the decision applied
+  function applyMapState(id, state, at) {
+    if ((mapStateAt.get(id) || 0) > at) return false;
+    mapStateAt.set(id, at);
+    if (state === "offline") {
+      adminLocationBatch.delete(id);
+      offlineTechnicians.add(id);
+    } else if (state === "online") {
+      offlineTechnicians.delete(id);
+    }
+    return true;
+  }
+  function shareMapState(id, state) {
+    if (!PRESENCE_SHARED) return;
+    const at = Date.now();
+    mapStateAt.set(id, at);
+    clusterEmit(adminNamespace, "presence:mapState", { technician_id: id, state, at });
+  }
 
   function flushAdminLocationBatch() {
     if (adminLocationBatch.size === 0) return;
@@ -944,7 +1032,11 @@ function initializeSOSSocket(io) {
         locationWriteState: technicianLocationWriteStateSize(),
         locationLogThrottle: technicianActivityThrottleSize(),
       },
-      presence: { ...techPresence.stats(), ...presenceCounters },
+      presence: {
+        ...techPresence.stats(),
+        ...presenceCounters,
+        ...(PRESENCE_SHARED ? { grace: presenceGrace.stats() } : {}),
+      },
       guards: { events: socketEventGuardStats(), handshakes: socketServerGuardStats() },
       runtime: runtimeStats({ reset: resetRuntime }),
     };
@@ -998,6 +1090,11 @@ function initializeSOSSocket(io) {
     const id = technician_id.toString();
     if (offlineTechnicians.has(id)) return;
     staleLocationEmittedFor.delete(id);
+    if (PRESENCE_SHARED && staleLocationEmittedFor.size > 0) {
+      for (const key of staleLocationEmittedFor) {
+        if (key.startsWith(`${id}:`)) staleLocationEmittedFor.delete(key);
+      }
+    }
     const heardIso = lastHeartbeatAt
       ? new Date(lastHeartbeatAt).toISOString()
       : new Date().toISOString();
@@ -1041,7 +1138,11 @@ function initializeSOSSocket(io) {
         );
         if (!t || t.currentStatus !== "On Job") return;
         if (isPresenceStale(t, LOCATION_STALE_MS)) {
-          emitAdminTechnicianLocationStale(technicianId, t.lastLocationAt);
+          emitAdminTechnicianLocationStale(
+            technicianId,
+            t.lastLocationAt,
+            staleKey(technicianId, t)
+          );
         }
       } catch (err) {
         console.error("On Job stale check failed:", err);
@@ -1071,6 +1172,7 @@ function initializeSOSSocket(io) {
         // otherwise the next flush re-adds them to the map.
         adminLocationBatch.delete(id);
         offlineTechnicians.add(id);
+        shareMapState(id, "offline");
         emitToLiveMap("technicianOffline", { technician_id: id });
         return;
       }
@@ -1095,12 +1197,14 @@ function initializeSOSSocket(io) {
         const offId = technician._id.toString();
         adminLocationBatch.delete(offId);
         offlineTechnicians.add(offId);
+        shareMapState(offId, "offline");
         emitToLiveMap("technicianOffline", { technician_id: offId });
         return;
       }
 
       // Back on the map — allow their location fanout again.
       offlineTechnicians.delete(technician._id.toString());
+      shareMapState(technician._id.toString(), "online");
 
       emitToLiveMap(
         "technicianOnline",
@@ -1110,6 +1214,25 @@ function initializeSOSSocket(io) {
       console.error("Error emitting admin technician presence:", err);
       captureException(err);
     }
+  }
+
+  // shared: messages from the other replicas (serverSideEmit never echoes to
+  // the sender, so each handler only ever sees another replica's decision).
+  if (PRESENCE_SHARED) {
+    // The technician registered on another replica: our disconnect timer for
+    // them is moot. Missing this message is safe — the timer still probes
+    // the cluster before it acts.
+    technicianNamespace.on("presence:cancelGrace", (msg) => {
+      const id = msg?.technician_id ? String(msg.technician_id) : null;
+      if (!id || !technicianOfflineTimers.has(id)) return;
+      clearTimeout(technicianOfflineTimers.get(id));
+      technicianOfflineTimers.delete(id);
+    });
+    adminNamespace.on("presence:mapState", (msg) => {
+      const id = msg?.technician_id ? String(msg.technician_id) : null;
+      if (!id) return;
+      applyMapState(id, msg.state, Number(msg.at) || 0);
+    });
   }
 
   // Admin namespace handlers
@@ -1915,6 +2038,26 @@ function initializeSOSSocket(io) {
       socket.data.techRegisteredAt = now;
       if (wantsLifecycle) socket.data.techLifecycleMarked = true;
       devLog(`Technician ${technicianId} registered with socket ${socket.id}`);
+      if (PRESENCE_SHARED) {
+        // Another replica may be holding this technician's disconnect grace.
+        // Cancel it, then make the heartbeat fresh BEFORE the restore below:
+        // that replica's auto-Offline is one atomic write that needs a stale
+        // heartbeat, so it now misses — and if it already landed, the
+        // restore sees autoOfflineAt and puts them back Online.
+        clusterEmit(technicianNamespace, "presence:cancelGrace", {
+          technician_id: technicianId,
+        });
+        try {
+          await Technician.updateOne(
+            { _id: technicianId, currentStatus: { $in: ["Online", "On Job"] } },
+            { lastHeartbeatAt: new Date() }
+          );
+        } catch (err) {
+          console.error("Failed to stamp heartbeat on technician register:", err);
+          captureException(err);
+        }
+        presenceGrace.clear(technicianId);
+      }
       // The app opens this socket when it comes to the foreground, so register
       // is the closest signal there is to "opened the app".
       recordTechnicianActivity({
@@ -2472,6 +2615,7 @@ function initializeSOSSocket(io) {
               const retry = setTimeout(graceElapsed, PRESENCE_UNKNOWN_RETRY_MS);
               retry.unref?.();
               technicianOfflineTimers.set(technicianId, retry);
+              presenceGrace.arm(technicianId);
             }
             return;
           }
@@ -2506,6 +2650,7 @@ function initializeSOSSocket(io) {
                     const retry = setTimeout(followUpElapsed, PRESENCE_UNKNOWN_RETRY_MS);
                     retry.unref?.();
                     technicianOfflineTimers.set(technicianId, retry);
+                    presenceGrace.arm(technicianId);
                   }
                   return;
                 }
@@ -2535,6 +2680,7 @@ function initializeSOSSocket(io) {
               const followUp = setTimeout(followUpElapsed, LOCATION_STALE_MS);
               followUp.unref?.();
               technicianOfflineTimers.set(technicianId, followUp);
+              presenceGrace.arm(technicianId);
               return;
             }
             // No fresh heartbeat — app is gone (force-quit / crash). Mark Offline now.
@@ -2549,6 +2695,8 @@ function initializeSOSSocket(io) {
         const timer = setTimeout(graceElapsed, DISCONNECT_OFFLINE_MS);
         timer.unref?.();
         technicianOfflineTimers.set(technicianId, timer);
+        // shared: tell the other replicas' sweeps this decision is ours.
+        presenceGrace.arm(technicianId);
       }
     });
   });
@@ -3265,8 +3413,28 @@ function initializeSOSSocket(io) {
     notifyAdminServiceRequestCancelled,
     stopAdminLocationBatchTimer: () => clearInterval(adminLocationBatchTimer),
     socketStats,
+    /**
+     * Shutdown, before the sockets are disconnected: no sweep may run on a
+     * replica that is dropping all its sockets, and releasing the leases lets
+     * the next replica sweep at once. The disconnects that follow arm grace
+     * markers (shared), which cover technicians while they reconnect elsewhere.
+     */
+    stopPresence: async () => {
+      presenceStopped = true;
+      clearInterval(onJobSweepTimer);
+      clearInterval(ghostSweepTimer);
+      clearInterval(presenceRefreshSweepTimer);
+      techPresence.stop();
+      await Promise.all([
+        runOnJobStaleSweep.release(),
+        runGhostSweep.release(),
+        runPresenceRefreshSweep.release(),
+      ]);
+    },
     __presence: {
       mode: PRESENCE_MODE,
+      instanceId: INSTANCE_ID,
+      grace: presenceGrace,
       stats: () => techPresence.stats(),
       stop: () => techPresence.stop(),
       checkServerCount: () => techPresence.checkServerCount(),

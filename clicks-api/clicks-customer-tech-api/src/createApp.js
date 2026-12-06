@@ -232,7 +232,10 @@ function wireSosNotifyHandlers(app, sosHandlers) {
  * @returns {Promise<{ app, server, io }>}
  */
 async function createTechAppWithSocket(opts = {}) {
-  const { app } = createTechApp({ stubNotify: false, checkRedis: false, ...opts });
+  // socketAdapter (tests only): a Socket.IO adapter constructor to use instead
+  // of attachSocketAdapter, e.g. an in-process cluster bus for two servers.
+  const { socketAdapter, ...appOpts } = opts;
+  const { app } = createTechApp({ stubNotify: false, checkRedis: false, ...appOpts });
   const http = require("http");
   const { Server } = require("socket.io");
   const { getCorsOrigins } = require("./utils/requireEnv");
@@ -244,8 +247,12 @@ async function createTechAppWithSocket(opts = {}) {
     buildSocketServerOptions({ corsOrigins, getClientsCount: () => io.engine.clientsCount })
   );
 
-  const { attachSocketAdapter } = require("./utils/socketAdapter");
-  await attachSocketAdapter(io);
+  if (socketAdapter) {
+    io.adapter(socketAdapter);
+  } else {
+    const { attachSocketAdapter } = require("./utils/socketAdapter");
+    await attachSocketAdapter(io);
+  }
 
   const { initializeSOSSocket } = require("./services/sosSocketService");
   const sosHandlers = initializeSOSSocket(io);
