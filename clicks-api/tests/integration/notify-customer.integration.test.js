@@ -209,7 +209,13 @@ describe("exactly one notification per transition", () => {
     const techSocket = await technicianSocket(technician);
 
     const arrived = waitForEvent(socket, "technicianArrived");
-    techSocket.emit("markArrived", { job_id: String(job._id) });
+    // Arrival counts only near the pin: the phone sends where it is.
+    const pin = job.locationCoordinates.coordinates;
+    techSocket.emit("markArrived", {
+      job_id: String(job._id),
+      latitude: pin[1],
+      longitude: pin[0],
+    });
     const payload = await arrived;
     expect(payload.notification_id).toBeTruthy();
     expect(

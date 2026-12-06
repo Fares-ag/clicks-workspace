@@ -66,7 +66,8 @@ Never put real secrets in `.env.example` or git.
 | `INTERNAL_API_SECRET` | must match admin | must match admin |
 | `CORS_ORIGINS` | admin + flutter web origins | production origins only |
 | `GOOGLE_MAPS_API_KEY` | server key (Directions + Geocoding) | **required** for `/api/maps/*` proxy used by technician app |
-| `JOB_START_MAX_METERS` | `200` (optional) | start-job proximity gate (default 200) |
+| `JOB_START_MAX_METERS` | `500` (optional) | start-job proximity gate (default 500) |
+| `JOB_ARRIVE_MAX_METERS` | `500` (optional) | arrival proximity gate (default 500): Arrived is set only this near the pin |
 | `LAUNCH_PUBLIC_SOS` / `LAUNCH_PUBLIC_SIGNUP` | true for dogfood | true for soft launch; false = kill switch |
 | `LAUNCH_REGION` | QA | QA |
 | `SMS_PROVIDER` | `smsala` or console | `smsala` + `SMSALA_API_TOKEN` |
@@ -134,7 +135,7 @@ See [INFRASTRUCTURE.md](./INFRASTRUCTURE.md), [STAGING_DEPLOY.md](./STAGING_DEPL
 - [ ] Prod Atlas cluster + backups + network lock down
 - [ ] Distinct prod `JWT_*` and `INTERNAL_API_SECRET`; admin/tech secrets match
 - [ ] **Deploy clicks-tech-api** with maps proxy + multi-job + activity-detail (`ops/deploy-tech-api-production.ps1`)
-- [ ] Set **`GOOGLE_MAPS_API_KEY`** + **`JOB_START_MAX_METERS=200`** on Railway clicks-tech-api
+- [ ] Set **`GOOGLE_MAPS_API_KEY`** + **`JOB_START_MAX_METERS=500`** on Railway clicks-tech-api
 - [ ] Run **`node scripts/smoke-tech-production.js`** (with `TECH_TOKEN` for full pass)
 - [ ] Build technician APK: `flutter build apk --release --dart-define=ENV=production` (see `clicks-technician/PRODUCTION.md`)
 - [ ] CORS allowlists locked to real domains

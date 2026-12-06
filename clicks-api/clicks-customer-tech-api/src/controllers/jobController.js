@@ -15,6 +15,10 @@ const {
 } = require("../../../clicks-shared/utils/resolveJobLocation");
 const { formatGeoPointAsLocationString } = require("../../../clicks-shared/utils/parseJobLocation");
 const { distanceBetween } = require("../../../clicks-shared/utils/geoDistance");
+const {
+  jobStartMaxMeters,
+  jobArriveMaxMeters,
+} = require("../../../clicks-shared/utils/jobProximity");
 const { computeJobPricing } = require("../../../clicks-shared/utils/jobPricing");
 const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { num } = require("../../../clicks-shared/utils/coerce");
@@ -844,6 +848,46 @@ const markArrived = async (req, res) => {
         : null;
     const arrivedByGps = req.body?.automatic === true;
 
+    // Arrival is the phone's doing, not the technician's word (owner, 6 Dec
+    // 2026): it counts only near the customer's pin. A job the technician
+    // added themselves, or one with no pin, has nothing to measure against.
+    const isOwnJob = sameId(job.created_by_technician, job.assignedTechnician);
+    if (!isOwnJob && arrivalPin) {
+      const maxMeters = jobArriveMaxMeters();
+      if (arrivalMeters == null) {
+        return res.status(400).json({
+          error: "Your location is needed to mark the arrival. Turn on location and try again.",
+          code: "LOCATION_REQUIRED",
+        });
+      }
+      if (arrivalMeters > maxMeters) {
+        recordTechnicianActivity({
+          req,
+          technicianId: req.user.id,
+          event: "job.arrive_blocked",
+          outcome: "blocked",
+          message: `Arrival blocked — ${arrivalMeters}m from the job (limit ${maxMeters}m)`,
+          statusCode: 400,
+          jobId: job._id,
+          jobReference: job.job_reference,
+          latitude: arrivalPoint.lat,
+          longitude: arrivalPoint.lng,
+          metadata: {
+            distanceMeters: arrivalMeters,
+            maxMeters,
+            automatic: arrivedByGps,
+            reason: "too_far",
+          },
+        });
+        return res.status(400).json({
+          error: `You are marked as arrived within ${maxMeters}m of the job location`,
+          code: "TOO_FAR_TO_ARRIVE",
+          distanceMeters: arrivalMeters,
+          maxMeters,
+        });
+      }
+    }
+
     job.job_status = "arrived";
     job.arrived_at = new Date();
     if (!(await saveStepIfUnchanged(job, "en_route"))) {
@@ -909,7 +953,7 @@ const startJob = async (req, res) => {
     let distanceMeters = null;
 
     if (!isOwnJob) {
-      const maxMeters = Number(process.env.JOB_START_MAX_METERS || 200);
+      const maxMeters = jobStartMaxMeters();
       const jobPoint = resolveJobLatLng(job);
       if (!jobPoint) {
         return res.status(400).json({

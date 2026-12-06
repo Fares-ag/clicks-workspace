@@ -5,7 +5,8 @@
 #
 # Before first deploy with maps/multi-job features, set on Railway:
 #   GOOGLE_MAPS_API_KEY  — server key (Geocoding for job location resolver)
-#   JOB_START_MAX_METERS — default 200 (tech-api only)
+#   JOB_START_MAX_METERS — default 500 (tech-api only)
+#   JOB_ARRIVE_MAX_METERS — default 500 (tech-api only)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent

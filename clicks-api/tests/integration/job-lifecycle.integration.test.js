@@ -37,8 +37,8 @@ describe("Job lifecycle + proximity gate", () => {
       .send(farTechCoords());
 
     expect(res.status).toBe(400);
-    expect(res.body.distanceMeters).toBeGreaterThan(200);
-    expect(res.body.error).toMatch(/within 200m/i);
+    expect(res.body.distanceMeters).toBeGreaterThan(500);
+    expect(res.body.error).toMatch(/within 500m/i);
   });
 
   test("starting within range succeeds", async () => {
@@ -53,7 +53,7 @@ describe("Job lifecycle + proximity gate", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.job_status).toBe("in_progress");
-    expect(res.body.distanceMeters).toBeLessThanOrEqual(200);
+    expect(res.body.distanceMeters).toBeLessThanOrEqual(500);
   });
 
   test("completion requires payment_status paid and a signature", async () => {

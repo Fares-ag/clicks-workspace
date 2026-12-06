@@ -73,7 +73,7 @@ jobs:
           LAUNCH_PUBLIC_SOS: "true"
           LAUNCH_PUBLIC_SIGNUP: "true"
           SANITIZE_REJECT: "true"
-          JOB_START_MAX_METERS: "200"
+          JOB_START_MAX_METERS: "500"
           SMS_PROVIDER: console
         working-directory: clicks-api
         run: npm run test:ci

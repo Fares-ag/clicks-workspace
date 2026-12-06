@@ -9,7 +9,8 @@ Required on **clicks-tech-api** (Railway):
 | Variable | Purpose |
 |----------|---------|
 | `GOOGLE_MAPS_API_KEY` | Server key with **Directions API** + **Geocoding API** (not browser-referrer restricted) |
-| `JOB_START_MAX_METERS` | Start-job proximity (default `200`) |
+| `JOB_START_MAX_METERS` | Start-job proximity (default `500`) |
+| `JOB_ARRIVE_MAX_METERS` | Arrival proximity (default `500`): Arrived is set only this near the pin |
 
 Deploy latest customer-tech-api before shipping the app:
 

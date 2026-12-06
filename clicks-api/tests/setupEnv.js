@@ -13,7 +13,8 @@ process.env.LAUNCH_PUBLIC_SIGNUP = "true";
 process.env.LAUNCH_PUBLIC_SOS = "true";
 process.env.LAUNCH_CUSTOMER_MEMBERSHIP = "true";
 process.env.SANITIZE_REJECT = "true";
-process.env.JOB_START_MAX_METERS = "200";
+process.env.JOB_START_MAX_METERS = "500";
+process.env.JOB_ARRIVE_MAX_METERS = "500";
 process.env.SMS_PROVIDER = "console";
 process.env.CORS_ORIGINS = "http://localhost:3000";
 // Soft-launch default: tests must not inherit a developer REDIS_URL.

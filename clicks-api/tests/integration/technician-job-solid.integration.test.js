@@ -138,7 +138,7 @@ describe("a step is not written over a job the office has just changed", () => {
     const res = await request(techApp)
       .post(`/api/jobs/${job._id}/arrive`)
       .set(bearer(technicianToken(tech._id)))
-      .send({});
+      .send(nearTechCoords());
 
     expect(res.status).toBe(409);
     const stored = await Job.findById(job._id).lean();

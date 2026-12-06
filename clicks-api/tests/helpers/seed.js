@@ -207,12 +207,12 @@ async function seedOtpRecord({
   });
 }
 
-/** Coordinates ~2 km north of JOB_LAT — beyond default 200 m gate. */
+/** Coordinates ~2 km north of JOB_LAT — beyond the 500 m gates. */
 function farTechCoords() {
   return { latitude: JOB_LAT + 0.018, longitude: JOB_LNG };
 }
 
-/** Coordinates at the job site — within 200 m. */
+/** Coordinates at the job site — within the 500 m gates. */
 function nearTechCoords() {
   return { latitude: JOB_LAT, longitude: JOB_LNG };
 }

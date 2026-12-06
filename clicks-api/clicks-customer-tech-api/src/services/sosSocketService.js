@@ -20,6 +20,10 @@ const {
 const { parseJobLocation } = require("../../../clicks-shared/utils/parseJobLocation");
 const { distanceBetween } = require("../../../clicks-shared/utils/geoDistance");
 const {
+  jobStartMaxMeters,
+  jobArriveMaxMeters,
+} = require("../../../clicks-shared/utils/jobProximity");
+const {
   applyTechnicianLocationWrite,
   parseCoordinatePair,
 } = require("../../../clicks-shared/utils/technicianLocationWrite");
@@ -1936,7 +1940,7 @@ function initializeSOSSocket(io) {
     // ⚡ Technician marks as arrived (en_route → arrived)
     socket.on("markArrived", async (data) => {
       try {
-        const { job_id } = data;
+        const { job_id, latitude, longitude, lat, lng } = data || {};
         devLog(`Technician marking arrived for job ${job_id}`);
 
         const job = await Job.findById(job_id);
@@ -1954,6 +1958,54 @@ function initializeSOSSocket(io) {
         if (job.job_status !== "en_route") {
           socket.emit("error", { message: `Cannot mark arrived from status: ${job.job_status}` });
           return;
+        }
+
+        // The same rule as REST POST /api/jobs/:id/arrive: arrival counts
+        // only near the customer's pin (own jobs and jobs with no pin aside).
+        if (!sameId(job.created_by_technician, job.assignedTechnician)) {
+          let jobPoint = null;
+          const coords = job.locationCoordinates?.coordinates;
+          if (
+            Array.isArray(coords) &&
+            coords.length >= 2 &&
+            !(Number(coords[0]) === 0 && Number(coords[1]) === 0)
+          ) {
+            jobPoint = { lat: Number(coords[1]), lng: Number(coords[0]) };
+          } else {
+            jobPoint = parseJobLocation(job.location);
+          }
+          if (jobPoint) {
+            const sentLat = latitude ?? lat;
+            const sentLng = longitude ?? lng;
+            let techLat = sentLat == null || sentLat === "" ? NaN : Number(sentLat);
+            let techLng = sentLng == null || sentLng === "" ? NaN : Number(sentLng);
+            if (!Number.isFinite(techLat) || !Number.isFinite(techLng)) {
+              const tech = await Technician.findById(socket.user.id).select("currentLocation");
+              const tc = tech?.currentLocation?.coordinates;
+              if (Array.isArray(tc) && tc.length >= 2 && !(Number(tc[0]) === 0 && Number(tc[1]) === 0)) {
+                techLng = Number(tc[0]);
+                techLat = Number(tc[1]);
+              }
+            }
+            if (!Number.isFinite(techLat) || !Number.isFinite(techLng)) {
+              socket.emit("error", {
+                message: "Your location is needed to mark the arrival. Turn on location and try again.",
+              });
+              return;
+            }
+            const maxMeters = jobArriveMaxMeters();
+            const distanceMeters = Math.round(
+              distanceBetween({ lat: techLat, lng: techLng }, jobPoint)
+            );
+            if (distanceMeters > maxMeters) {
+              socket.emit("error", {
+                message: `You are marked as arrived within ${maxMeters}m of the job location`,
+                distanceMeters,
+                maxMeters,
+              });
+              return;
+            }
+          }
         }
 
         const arrivedAt = new Date();
@@ -2031,7 +2083,7 @@ function initializeSOSSocket(io) {
         const isOwnJob = sameId(job.created_by_technician, job.assignedTechnician);
 
         if (!isOwnJob) {
-          const maxMeters = Number(process.env.JOB_START_MAX_METERS || 200);
+          const maxMeters = jobStartMaxMeters();
           let jobPoint = null;
           const coords = job.locationCoordinates?.coordinates;
           if (Array.isArray(coords) && coords.length >= 2) {

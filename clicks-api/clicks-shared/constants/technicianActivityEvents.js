@@ -118,6 +118,11 @@ const TECHNICIAN_ACTIVITY_EVENTS = {
   "job.rejected": { category: "job", label: "Rejected job", severity: "warn" },
   "job.en_route": { category: "job", label: "Started en route", severity: "info" },
   "job.arrived": { category: "job", label: "Arrived", severity: "info" },
+  "job.arrive_blocked": {
+    category: "job",
+    label: "Arrival blocked (too far)",
+    severity: "warn",
+  },
   "job.started": { category: "job", label: "Started job", severity: "info" },
   "job.start_blocked": {
     category: "job",
