@@ -220,37 +220,44 @@ void main() {
   group('arrival is marked by GPS', () {
     final t0 = DateTime(2026, 11, 27, 10);
 
-    test('stopped at the customer\'s place: marked, with where the phone is',
+    test('within 500 m of the customer: marked, with where the phone is',
         () async {
       final cubit = _cubit(_job('en_route'));
-      // Driving in: 60 m away, still moving.
-      cubit.debugPosition(_fix(north: 60, speed: 8), now: t0);
+      // Driving in: 800 m away, then 520 m.
+      cubit.debugPosition(_fix(north: 800, speed: 14), now: t0);
+      cubit.debugPosition(_fix(north: 520, speed: 14),
+          now: t0.add(const Duration(seconds: 4)));
       await _settle();
       expect(api.to('/arrive'), isEmpty);
 
-      // Parked 20 m from the pin.
-      cubit.debugPosition(_fix(north: 20, speed: 0.4),
-          now: t0.add(const Duration(seconds: 4)));
+      // Inside the circle: the first reading is noted, the next settles it.
+      // Still driving; nobody has to stop.
+      cubit.debugPosition(_fix(north: 460, speed: 14),
+          now: t0.add(const Duration(seconds: 8)));
+      await _settle();
+      expect(api.to('/arrive'), isEmpty);
+      cubit.debugPosition(_fix(north: 400, speed: 14),
+          now: t0.add(const Duration(seconds: 12)));
       await _settle();
 
       final sent = api.to('/api/jobs/job-1/arrive');
       expect(sent, hasLength(1));
       final body = _body(sent.single) as Map;
       expect(body['automatic'], true);
-      expect((body['latitude'] as num).toDouble(), closeTo(_pin.lat, 0.001));
+      expect((body['latitude'] as num).toDouble(), closeTo(_pin.lat, 0.005));
       expect((body['longitude'] as num).toDouble(), closeTo(_pin.lng, 0.001));
       expect(cubit.jobStatus, 'arrived');
       expect(cubit.autoArrivedJobId, 'job-1');
       await cubit.close();
     });
 
-    test('driving past within 100 m does not mark it', () async {
+    test('more than 500 m away is not there, however long they stay',
+        () async {
       final cubit = _cubit(_job('en_route'));
-      cubit.debugPosition(_fix(north: 80, speed: 14), now: t0);
-      cubit.debugPosition(_fix(north: 40, speed: 14),
-          now: t0.add(const Duration(seconds: 3)));
-      cubit.debugPosition(_fix(north: 400, speed: 14),
-          now: t0.add(const Duration(seconds: 8)));
+      for (var i = 0; i < 6; i++) {
+        cubit.debugPosition(_fix(north: 560, speed: 0),
+            now: t0.add(Duration(seconds: i * 10)));
+      }
       await _settle();
 
       expect(api.to('/arrive'), isEmpty);
@@ -258,31 +265,40 @@ void main() {
       await cubit.close();
     });
 
-    test('crawling in traffic near the pin for 15 seconds counts as there',
+    test('one reading that jumps inside and out again does not mark it',
         () async {
       final cubit = _cubit(_job('en_route'));
-      cubit.debugPosition(_fix(north: 90, speed: 5), now: t0);
-      cubit.debugPosition(_fix(north: 70, speed: 5),
-          now: t0.add(const Duration(seconds: 8)));
+      cubit.debugPosition(_fix(north: 900, speed: 14), now: t0);
+      cubit.debugPosition(_fix(north: 300, speed: 14),
+          now: t0.add(const Duration(seconds: 3)));
+      cubit.debugPosition(_fix(north: 880, speed: 14),
+          now: t0.add(const Duration(seconds: 6)));
       await _settle();
-      expect(api.to('/arrive'), isEmpty);
 
-      cubit.debugPosition(_fix(north: 50, speed: 5),
-          now: t0.add(const Duration(seconds: 16)));
-      await _settle();
-      expect(api.to('/arrive'), hasLength(1));
+      expect(api.to('/arrive'), isEmpty);
+      expect(cubit.jobStatus, 'en_route');
       await cubit.close();
     });
 
-    test('a reading too unsure of itself is not trusted', () async {
-      final cubit = _cubit(_job('en_route'));
-      cubit.debugPosition(_fix(north: 10, accuracy: 150), now: t0);
-      cubit.debugPosition(_fix(north: 10, accuracy: 150),
+    test('a rough reading counts only when its worst case is inside 500 m',
+        () async {
+      // 450 m away, give or take 150 m: could be 600 m. Not trusted.
+      final unsure = _cubit(_job('en_route'));
+      unsure.debugPosition(_fix(north: 450, accuracy: 150), now: t0);
+      unsure.debugPosition(_fix(north: 450, accuracy: 150),
           now: t0.add(const Duration(seconds: 30)));
       await _settle();
-
       expect(api.to('/arrive'), isEmpty);
-      await cubit.close();
+      await unsure.close();
+
+      // 100 m away, give or take 150 m: inside either way.
+      final sure = _cubit(_job('en_route'));
+      sure.debugPosition(_fix(north: 100, accuracy: 150), now: t0);
+      sure.debugPosition(_fix(north: 100, accuracy: 150),
+          now: t0.add(const Duration(seconds: 5)));
+      await _settle();
+      expect(api.to('/arrive'), hasLength(1));
+      await sure.close();
     });
 
     test('only while en route', () async {
@@ -316,7 +332,11 @@ void main() {
       final cubit = _cubit(_job('en_route'));
       await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
       await tester.pump();
-      expect(find.text("I've Arrived"), findsOneWidget);
+      // No button for it: the screen says the phone will do it, and how far.
+      expect(find.text("I've Arrived"), findsNothing);
+      expect(find.text('You will be marked as arrived automatically'),
+          findsOneWidget);
+      expect(find.text('Check my location'), findsOneWidget);
 
       cubit.debugPosition(_fix(north: 30, speed: 6), now: t0);
       cubit.debugPosition(_fix(north: 15),
@@ -336,19 +356,37 @@ void main() {
       await tester.pump(const Duration(seconds: 30));
     });
 
-    test('a reading with no speed has to stay the full time', () async {
+    test('Check my location: arrives inside 500 m, says how far outside it',
+        () async {
       final cubit = _cubit(_job('en_route'));
-      cubit.debugPosition(_fix(north: 20, speedAccuracy: 0), now: t0);
-      cubit.debugPosition(_fix(north: 20, speedAccuracy: 0),
-          now: t0.add(const Duration(seconds: 6)));
-      await _settle();
+      final far = await cubit.checkArrivalNow(reading: _fix(north: 1240));
+      expect(far, contains('1.2 km'));
+      expect(far, contains('500 m'));
       expect(api.to('/arrive'), isEmpty);
+      expect(cubit.jobStatus, 'en_route');
 
-      cubit.debugPosition(_fix(north: 20, speedAccuracy: 0),
-          now: t0.add(const Duration(seconds: 16)));
-      await _settle();
-      expect(api.to('/arrive'), hasLength(1));
+      expect(await cubit.checkArrivalNow(reading: _fix(north: 350)), isNull);
+      final body = _body(api.to('/arrive').single) as Map;
+      expect(body['automatic'], true);
+      expect(cubit.jobStatus, 'arrived');
       await cubit.close();
+    });
+
+    test('a job with no pin, or one the technician added, keeps the button',
+        () async {
+      final noPin = _cubit(_job('en_route')
+        ..remove('locationCoordinates')
+        ..['location'] = 'Villa 25, 51 Street, Al Waab');
+      expect(noPin.arrivalIsAutomatic, isFalse);
+      await noPin.close();
+
+      final own = _cubit(_job('en_route'))..debugRememberOwnJob('job-1');
+      expect(own.arrivalIsAutomatic, isFalse);
+      await own.close();
+
+      final office = _cubit(_job('en_route'));
+      expect(office.arrivalIsAutomatic, isTrue);
+      await office.close();
     });
 
     test('the same reading handed in again is still one reading', () async {
@@ -380,8 +418,8 @@ void main() {
       await cubit.close();
     });
 
-    test('a failed attempt waits before the next, stops after four, and '
-        'shows no error', () async {
+    test('a failed attempt waits before the next, keeps trying, and shows '
+        'no error', () async {
       api.answer = (request) {
         if (request.path.endsWith('/arrive')) {
           return json(503, {'error': 'Service unavailable'});
@@ -410,14 +448,20 @@ void main() {
         expect(cubit.jobStatus, 'en_route');
       }
 
-      expect(api.to('/arrive'), hasLength(HomeCubit.autoArriveMaxAttempts));
+      // 30 s, 60 s, 90 s, then every two minutes: not on every reading,
+      // and it never gives up (there is no button to fall back on).
+      expect(api.to('/arrive').length, inInclusiveRange(5, 8));
       expect(errors, isEmpty);
       expect(cubit.autoArrivedJobId, isNull);
 
-      // The button still works once the signal is back.
+      // The signal is back: the next readings mark it.
       api.answer = (_) => json(200, {'job_status': 'arrived'});
-      expect(await cubit.markArrived(), isTrue);
+      for (var s = 604; s <= 900 && cubit.jobStatus != 'arrived'; s += 4) {
+        cubit.debugPosition(_fix(north: 10), now: t0.add(Duration(seconds: s)));
+        await _settle();
+      }
       expect(cubit.jobStatus, 'arrived');
+      expect(cubit.autoArrivedJobId, 'job-1');
       await sub.cancel();
       await cubit.close();
     });
@@ -440,7 +484,7 @@ void main() {
       await cubit.close();
     });
 
-    test('I\'ve Arrived by hand still works and says it was by hand', () async {
+    test('by hand (own job or no pin) it says it was by hand', () async {
       final cubit = _cubit(_job('en_route'));
       expect(await cubit.markArrived(), isTrue);
 

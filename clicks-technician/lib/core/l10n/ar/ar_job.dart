@@ -112,6 +112,19 @@ const Map<String, String> arJob = {
   'Accept Job': 'قبول المهمة',
   'Start En Route': 'بدء التوجّه',
   "I've Arrived": 'وصلت',
+  'You will be marked as arrived automatically':
+      'يُسجَّل وصولك تلقائيًا',
+  '{away} from the customer. Arrival is marked within {max} m.':
+      'تبعد {away} عن العميل. يُسجَّل الوصول ضمن {max} م.',
+  'Arrival is marked within {max} m of the customer.':
+      'يُسجَّل الوصول ضمن {max} م من موقع العميل.',
+  'You are {away} from the customer. Arrival is marked within {max} m.':
+      'تبعد {away} عن العميل. يُسجَّل الوصول ضمن {max} م.',
+  'Could not mark the arrival. Check your connection and try again.':
+      'تعذّر تسجيل الوصول. تحقق من الاتصال وحاول مرة أخرى.',
+  'Check my location': 'تحقّق من موقعي',
+  '{n} m': '{n} م',
+  '{n} km': '{n} كم',
   'Start Job': 'بدء العمل',
   'Collect Payment': 'تحصيل المبلغ',
   'Complete Job': 'إنهاء المهمة',

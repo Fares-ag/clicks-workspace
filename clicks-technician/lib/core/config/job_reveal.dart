@@ -4,7 +4,8 @@
 ///
 ///  - the **place** stays hidden until the technician taps Start En Route.
 ///    Before that the app shows only how long the drive is (the ETA);
-///  - the **price** stays hidden until the technician has arrived.
+///  - the **price** stays hidden until the technician accepts the job
+///    (6 Dec 2026; before that, until they had arrived).
 ///
 /// And (2 Dec 2026): the **job type** (what the work is: the issue, the
 /// service) stays hidden until the technician accepts the job.
@@ -23,7 +24,6 @@ class JobReveal {
   JobReveal._();
 
   static const _afterEnRoute = {'en_route', 'arrived', 'in_progress', 'completed'};
-  static const _afterArrival = {'arrived', 'in_progress', 'completed'};
 
   static String statusOf(Map<String, dynamic>? job) =>
       (job?['job_status'] ?? job?['status'] ?? '').toString();
@@ -41,13 +41,10 @@ class JobReveal {
     return _stamped(job, 'en_route_at') || _stamped(job, 'arrived_at');
   }
 
-  /// Whether the job's price may show.
-  static bool priceVisible(Map<String, dynamic>? job, {bool ownJob = false}) {
-    if (job == null) return false;
-    if (ownJob) return true;
-    if (_afterArrival.contains(statusOf(job))) return true;
-    return _stamped(job, 'arrived_at');
-  }
+  /// Whether the job's price may show: once the technician has accepted
+  /// the job, the same moment the job type shows.
+  static bool priceVisible(Map<String, dynamic>? job, {bool ownJob = false}) =>
+      typeVisible(job, ownJob: ownJob);
 
   /// Whether the job type (the issue, the service) may show: once the
   /// technician has accepted the job. Read from the status first, so a job
@@ -83,6 +80,7 @@ class JobReveal {
       t('The map shows when you start en route.');
 
   /// Said in place of the price, in the app's language.
-  static String get priceHiddenText => t('The price shows when you arrive.');
+  static String get priceHiddenText => 
+      t('The price shows when you accept the job.');
 
 }

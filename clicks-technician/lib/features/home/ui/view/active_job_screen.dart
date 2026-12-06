@@ -59,11 +59,12 @@ class _SheetSizes {
 _SheetSizes _sheetSizesFor(String status) {
   switch (status) {
     case 'en_route':
-      // Map-first while navigating, but tall enough to show "I've Arrived":
-      // at 0.20 the button was below the fold.
-      return const _SheetSizes(initial: 0.36, min: 0.18, max: 0.78);
+      // Map-first while navigating, but tall enough to show the price and
+      // how far the customer is: at 0.20 they were below the fold.
+      return const _SheetSizes(initial: 0.43, min: 0.18, max: 0.78);
     case 'accepted':
-      return const _SheetSizes(initial: 0.34, min: 0.22, max: 0.78);
+      // The price line and Start En Route both in view.
+      return const _SheetSizes(initial: 0.38, min: 0.22, max: 0.78);
     case 'arrived':
     case 'in_progress':
       // Price box and the action button both in view without dragging.
@@ -87,6 +88,13 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final status = cubit.jobStatus;
     final paid = cubit.activeJob?['payment_status']?.toString() == 'paid';
     return (status == 'arrived' || status == 'in_progress') && !paid;
+  }
+
+  /// From the arrival on (and for a job held or closed after it): the
+  /// price box. Before that the price is one read-only line.
+  bool get _atCustomer {
+    final status = cubit.jobStatus;
+    return status != 'accepted' && status != 'en_route';
   }
 
   Future<String?> _savePrice(double price) async {
@@ -228,7 +236,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final bottomPad = (media.size.height * sizes.initial)
         .clamp(140.0, media.size.height * 0.6);
     final compactEnRoute = status == 'en_route';
-    // The place shows from Start En Route on, the price from arrival on.
+    // The place shows from Start En Route on, the price once accepted.
     final showLocation = cubit.locationVisibleFor();
     final showPrice = cubit.priceVisibleFor();
 
@@ -365,7 +373,14 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                       ),
                     ],
                     SizedBox(height: 14.h),
-                    if (showPrice)
+                    if (showPrice && !_atCustomer)
+                      // On the way: the price in one line, read only. The
+                      // box to change it comes with the arrival.
+                      _PriceLine(
+                        key: const ValueKey('price-line'),
+                        price: cubit.jobPrice,
+                      )
+                    else if (showPrice)
                       JobPriceField(
                         // One box per job: a draft never carries to another job.
                         key: ValueKey('price-${cubit.jobId}'),
@@ -1252,6 +1267,119 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
+/// The job's price while on the way: one line, not a box to type in.
+class _PriceLine extends StatelessWidget {
+  const _PriceLine({super.key, required this.price});
+  final double? price;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F7F9),
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.payments_outlined, size: 18.sp, color: SanadColors.muted),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: Text(
+              t('Price'),
+              style: _sheetText(13, FontWeight.w500, SanadColors.muted),
+            ),
+          ),
+          Text(
+            price == null ? '—' : money(PriceInput.format(price)),
+            style: _sheetText(16, FontWeight.w700, SanadColors.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// En route to an office job: no "I've Arrived". Says how far the customer
+/// is and that the arrival is marked by the phone, with one button that
+/// reads the position again for a phone whose GPS has gone quiet.
+class _ArrivalByGps extends StatelessWidget {
+  const _ArrivalByGps({required this.cubit});
+  final HomeCubit cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final dist = cubit.distanceToJobMeters;
+    final max = HomeCubit.autoArriveMeters.toInt();
+    final busy = cubit.isLocating || cubit.isLoadingAction;
+    return Container(
+      key: const ValueKey('arrival-by-gps'),
+      padding: EdgeInsets.all(14.r),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F7F9),
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.my_location_rounded,
+                  size: 20.sp, color: SanadColors.red),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t('You will be marked as arrived automatically'),
+                      style: _sheetText(14, FontWeight.w700, SanadColors.ink),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      dist == null
+                          ? t(
+                              'Arrival is marked within {max} m of the customer.',
+                              {'max': max},
+                            )
+                          : t(
+                              '{away} from the customer. Arrival is marked within {max} m.',
+                              {
+                                'away': HomeCubit.distanceLabel(dist),
+                                'max': max,
+                              },
+                            ),
+                      style:
+                          _sheetText(12, FontWeight.w400, SanadColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          AppButton(
+            isLoading: busy,
+            onPressed: busy
+                ? null
+                : () async {
+                    final problem = await cubit.checkArrivalNow();
+                    if (problem != null) AppSnackBars.errorSnackBar(problem);
+                  },
+            label: t('Check my location'),
+            margin: 0,
+            width: double.infinity,
+            bgColor: Colors.white,
+            textColor: SanadColors.ink,
+            height: 44.h,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Actions extends StatelessWidget {
   const _Actions({required this.cubit, required this.priceDraft});
   final HomeCubit cubit;
@@ -1290,6 +1418,10 @@ class _Actions extends StatelessWidget {
           height: SanadSizes.buttonHeight.h,
         );
       case 'en_route':
+        // Arrival is the phone's doing (owner, 6 Dec 2026): within 500 m of
+        // the customer the job becomes Arrived by itself. Only a job with
+        // nothing to measure against keeps the button.
+        if (cubit.arrivalIsAutomatic) return _ArrivalByGps(cubit: cubit);
         return AppButton(
           isLoading: cubit.isLoadingAction,
           onPressed: cubit.isLoadingAction ? null : cubit.markArrived,

@@ -138,7 +138,7 @@ class HomeCubit extends Cubit<HomeState> {
   List<Map<String, dynamic>> activeJobs = [];
 
   /// Client-side start proximity hint (meters). Server enforces the real limit.
-  static const double startMaxMeters = 200;
+  static const double startMaxMeters = 500;
 
   /// Recent completed jobs (read-only history).
   List<Map<String, dynamic>> jobHistory = [];
@@ -748,7 +748,7 @@ class HomeCubit extends Cubit<HomeState> {
     return JobReveal.locationVisible(j, ownJob: isOwnCreated(j));
   }
 
-  /// Whether the price may show for [job]: from arrival on.
+  /// Whether the price may show for [job]: once accepted.
   bool priceVisibleFor([Map<String, dynamic>? job]) {
     final j = job ?? activeJob;
     return JobReveal.priceVisible(j, ownJob: isOwnCreated(j));
@@ -825,7 +825,7 @@ class HomeCubit extends Cubit<HomeState> {
     // No reading, or only an old one (readings worse than 50 m are thrown
     // away, so in a covered car park the last kept one can be from the road
     // outside): let the technician tap. Start Job takes a fresh reading and
-    // the server still refuses beyond 200 m. Disabled, the button could not
+    // the server still refuses beyond 500 m. Disabled, the button could not
     // be reached at all and only Request hold was left.
     if (dest == null || lat == null || lng == null) return true;
     final fixAt = _lastFixAt;
@@ -1448,8 +1448,9 @@ class HomeCubit extends Cubit<HomeState> {
 
   // ---- Arrival by GPS ------------------------------------------------------
 
-  /// Within this many metres of the customer's pin counts as there.
-  static const double autoArriveMeters = 100;
+  /// Within this many metres of the customer's pin counts as there
+  /// (owner, 6 Dec 2026: 500 m; the server holds the same limit).
+  static const double autoArriveMeters = 500;
 
   /// A fix must be at least this sure of itself to mark an arrival. The
   /// same limit position tracking uses, so no fix passes one and not the
@@ -1461,15 +1462,10 @@ class HomeCubit extends Cubit<HomeState> {
   static const Duration autoArriveMaxFixAge = Duration(minutes: 2);
 
   /// After a failed attempt the app waits this long times the number of
-  /// failures, and after this many it leaves the arrival to the button.
+  /// failures (two minutes at most) and tries again: there is no button to
+  /// fall back on, so it never gives up.
   static const Duration autoArriveRetryGap = Duration(seconds: 30);
-  static const int autoArriveMaxAttempts = 4;
-
-  /// Standing or walking pace: the technician has stopped, not driven past.
-  static const double autoArriveMaxSpeed = 2.5;
-
-  /// Or they have simply stayed near for this long.
-  static const Duration autoArriveStay = Duration(seconds: 15);
+  static const Duration autoArriveMaxRetryGap = Duration(minutes: 2);
 
   /// The job the app marked as arrived by GPS; the job screen says so once
   /// and clears it.
@@ -1482,10 +1478,16 @@ class HomeCubit extends Cubit<HomeState> {
   int _autoArriveFailures = 0;
   DateTime? _autoArriveNotBefore;
 
-  /// While en route, marks the arrival once the phone is at the customer's
-  /// place and has stopped there (owner, 27 Nov 2026). "I've Arrived" stays
-  /// for when the pin is off or GPS is poor. A job the technician added
-  /// themselves has no pin worth trusting and is left to the button.
+  /// True when the arrival of [job] (the active job when left out) is the
+  /// phone's doing and the technician has no button for it: an office job
+  /// with a pin. A job the technician added themselves, or one with no pin,
+  /// has nothing to measure against and keeps "I've Arrived".
+  bool get arrivalIsAutomatic => !isOwnCreatedJob && jobLatLng() != null;
+
+  /// While en route, marks the arrival as soon as the phone is within
+  /// [autoArriveMeters] of the customer's pin (owner, 6 Dec 2026). The
+  /// technician cannot mark it themselves; the server refuses an arrival
+  /// from further away.
   void _checkArrival(Position position, {DateTime? now}) {
     final id = jobId;
     if (id == null || jobStatus != 'en_route' || isOwnCreatedJob) {
@@ -1496,7 +1498,18 @@ class HomeCubit extends Cubit<HomeState> {
     if (_autoArriving || isLoadingAction) return;
     final dest = jobLatLng();
     if (dest == null) return;
-    if (position.accuracy > autoArriveMaxAccuracyMeters) return;
+    final meters = Geolocator.distanceBetween(
+      position.latitude,
+      position.longitude,
+      dest.lat,
+      dest.lng,
+    );
+    // A rough fix still counts when even its worst case is inside the
+    // circle.
+    if (position.accuracy > autoArriveMaxAccuracyMeters &&
+        meters + position.accuracy > autoArriveMeters) {
+      return;
+    }
     // The clock is the time the fix was MEASURED, not the time it reached
     // this code: the heartbeat hands the phone's remembered fix back in
     // every few seconds, and the same reading twice is still one reading.
@@ -1512,16 +1525,9 @@ class HomeCubit extends Cubit<HomeState> {
       _autoArriveFailures = 0;
       _autoArriveNotBefore = null;
     }
-    if (_autoArriveFailures >= autoArriveMaxAttempts) return;
     final notBefore = _autoArriveNotBefore;
     if (notBefore != null && at.isBefore(notBefore)) return;
 
-    final meters = Geolocator.distanceBetween(
-      position.latitude,
-      position.longitude,
-      dest.lat,
-      dest.lng,
-    );
     if (meters > autoArriveMeters) {
       _nearJobId = null;
       _nearSince = null;
@@ -1529,19 +1535,13 @@ class HomeCubit extends Cubit<HomeState> {
     }
     final since = _nearSince;
     if (_nearJobId != id || since == null) {
-      // The first fix inside the circle is not enough on its own: a road
-      // can pass within 100 m of the pin.
+      // The first fix inside the circle is not enough on its own: one
+      // reading can jump. The next one settles it.
       _nearJobId = id;
       _nearSince = at;
       return;
     }
     if (!at.isAfter(since)) return; // the same reading again
-    // A fix with no speed reading says 0; that is "not known", not
-    // "standing still", and such a fix has to stay the full time.
-    final speedKnown = position.speed > 0 || position.speedAccuracy > 0;
-    final stopped = speedKnown && position.speed <= autoArriveMaxSpeed;
-    final stayed = at.difference(since) >= autoArriveStay;
-    if (!stopped && !stayed) return;
 
     _autoArriving = true;
     markArrived(automatic: true).then((ok) {
@@ -1553,7 +1553,9 @@ class HomeCubit extends Cubit<HomeState> {
       }
       _autoArriveFailedJobId = id;
       _autoArriveFailures++;
-      _autoArriveNotBefore = at.add(autoArriveRetryGap * _autoArriveFailures);
+      final gap = autoArriveRetryGap * _autoArriveFailures;
+      _autoArriveNotBefore =
+          at.add(gap > autoArriveMaxRetryGap ? autoArriveMaxRetryGap : gap);
       // The server may have recorded the arrival although its answer was
       // lost; the refresh shows the true stage either way.
       if (!isClosed) fetchSession();
@@ -1562,6 +1564,70 @@ class HomeCubit extends Cubit<HomeState> {
       _nearJobId = null;
       _nearSince = null;
     });
+  }
+
+  /// "Check my location" on the job screen while en route: takes a fresh
+  /// reading and marks the arrival if it is within [autoArriveMeters] of
+  /// the pin. For a phone whose position has gone quiet or rough; it never
+  /// marks an arrival from further away. Returns null when the job is now
+  /// arrived, otherwise what to tell the technician.
+  Future<String?> checkArrivalNow({Position? reading}) async {
+    final id = jobId;
+    if (id == null || jobStatus != 'en_route') return null;
+    if (isLocating || isLoadingAction || _autoArriving) return null;
+    final dest = jobLatLng();
+    if (dest == null) return t('Customer location missing on this job');
+    Position? pos = reading;
+    if (pos == null) {
+      isLocating = true;
+      _emitLoaded();
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
+      } catch (_) {}
+      isLocating = false;
+      if (isClosed) return null;
+      _emitLoaded();
+    }
+    if (pos == null) return t('Could not get your GPS position');
+    if (jobId != id || jobStatus != 'en_route') return null;
+    lastLatitude = pos.latitude;
+    lastLongitude = pos.longitude;
+    _lastFixAt = pos.timestamp;
+    final meters = Geolocator.distanceBetween(
+      pos.latitude,
+      pos.longitude,
+      dest.lat,
+      dest.lng,
+    );
+    if (meters > autoArriveMeters) {
+      _emitLoaded();
+      return t(
+        'You are {away} from the customer. Arrival is marked within {max} m.',
+        {'away': distanceLabel(meters), 'max': autoArriveMeters.toInt()},
+      );
+    }
+    _autoArriving = true;
+    try {
+      final ok = await markArrived(automatic: true);
+      if (ok) return null;
+      return lastActionError ??
+          t('Could not mark the arrival. Check your connection and try again.');
+    } finally {
+      _autoArriving = false;
+    }
+  }
+
+  /// "350 m" under a kilometre, "2.4 km" from there on, in the app's digits.
+  static String distanceLabel(double meters) {
+    if (meters < 1000) {
+      return t('{n} m', {'n': localDigits('${(meters / 10).round() * 10}')});
+    }
+    return t('{n} km', {'n': localDigits((meters / 1000).toStringAsFixed(1))});
   }
 
   @visibleForTesting
