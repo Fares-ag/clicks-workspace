@@ -44,6 +44,19 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       MONGOMS_VERSION: "7.0.14"
+    # Real Redis for the *.redis.integration.test.js suites (two tech-api
+    # replicas on the production socket adapter). Only REDIS_TEST_URL is set:
+    # every other suite keeps running without Redis, as before.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,5 +88,6 @@ jobs:
           SANITIZE_REJECT: "true"
           JOB_START_MAX_METERS: "500"
           SMS_PROVIDER: console
+          REDIS_TEST_URL: redis://localhost:6379
         working-directory: clicks-api
         run: npm run test:ci
