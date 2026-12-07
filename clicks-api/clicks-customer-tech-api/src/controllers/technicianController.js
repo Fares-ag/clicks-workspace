@@ -642,6 +642,10 @@ const updateLocation = async (req, res) => {
             longitude: result.lng,
             timestamp: result.lastLocationAt,
           });
+          require("../services/liveActivityPush").onTechnicianLocation({
+            customerId: job.customer_id.toString(),
+            jobId: String(jobId),
+          });
         }
       }
     }

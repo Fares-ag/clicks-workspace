@@ -120,6 +120,7 @@ function createTechApp(opts = {}) {
   app.use("/api/technicians", technicianRoutes);
   app.use("/api/vehicles", vehicleRoutes);
   app.use("/api/sos", sosRoutes);
+  app.use("/api/live-activities", require("./routes/liveActivityRoutes"));
   app.use("/api/service-requests", require("./routes/serviceRequestRoutes"));
   app.use("/api/free-inspection", require("./routes/freeInspectionRoutes"));
   app.use("/api/jobs", jobRoutes);

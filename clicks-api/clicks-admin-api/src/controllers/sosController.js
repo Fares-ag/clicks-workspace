@@ -80,7 +80,9 @@ function mapSos(doc) {
   const jobId = job?._id?.toString() || o.job_id?.toString() || null;
   const jobStatus = job?.job_status || null;
 
-  const [longitude, latitude] = o.location?.coordinates || [0, 0];
+  const coords = Array.isArray(o.location?.coordinates) ? o.location.coordinates : null;
+  const locationUnknown = !!o.location_unknown || !coords || coords.length < 2;
+  const [longitude, latitude] = locationUnknown ? [null, null] : coords;
 
   return {
     sos_id: o._id.toString(),
@@ -111,8 +113,13 @@ function mapSos(doc) {
     location: {
       latitude,
       longitude,
-      coordinates: `${latitude}, ${longitude}`,
+      coordinates: locationUnknown ? "" : `${latitude}, ${longitude}`,
     },
+    // No fix from the car: call the customer before anything else.
+    location_unknown: locationUnknown,
+    priority: locationUnknown ? "urgent" : "normal",
+    source: o.source || null,
+    reported_issue: o.reported_issue || null,
     expires_at: o.broadcast_expires_at,
     broadcast_started_at: o.broadcast_started_at,
     in_call_at: o.in_call_at,

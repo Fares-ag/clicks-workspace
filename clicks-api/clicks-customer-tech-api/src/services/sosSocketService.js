@@ -414,6 +414,8 @@ function initializeSOSSocket(io) {
       emitToUser(customerNamespace, String(customerId), event, payload),
     push: (customerId, push) =>
       require("./fcmService").sendCustomerPush(String(customerId), push),
+    onEvent: (customerId, event, payload) =>
+      require("./liveActivityPush").onCustomerEvent(String(customerId), event, payload),
   });
 
   const pendingExpireTimers = new Map(); // sosId -> timeout
@@ -514,6 +516,11 @@ function initializeSOSSocket(io) {
       payload: cancelledPayload,
       announce: () => {
         emitToUser(customerNamespace, customerId, "sosCancelled", cancelledPayload);
+        require("./liveActivityPush").onCustomerEvent(
+          String(customerId),
+          "sosCancelled",
+          cancelledPayload
+        );
         emitToAdmins("sosCancelled", {
           sos_id: sos._id.toString(),
           customer_id: String(sos.customer_id),
@@ -1280,6 +1287,10 @@ function initializeSOSSocket(io) {
           typeof serviceTypeRaw === "string" && serviceTypeRaw.trim()
             ? serviceTypeRaw.trim()
             : null;
+        const sosCarRules = require("../../../clicks-shared/utils/sosCarRules");
+        const source = sosCarRules.normalizeSosSource(body.source);
+        const reportedIssue = sosCarRules.normalizeSosIssue(body.issue);
+        const locationUnknown = sosCarRules.isLocationUnknownSos(body);
 
         devLog("Received createSOS:", {
           customer_id,
@@ -1322,12 +1333,7 @@ function initializeSOSSocket(io) {
           }
         }
 
-        if (
-          latitude == null ||
-          longitude == null ||
-          Number.isNaN(Number(latitude)) ||
-          Number.isNaN(Number(longitude))
-        ) {
+        if (!locationUnknown && !sosCarRules.hasCoordinates(latitude, longitude)) {
           emitSosError({
             message: "Location is required to create an SOS",
             code: "SOS_LOCATION_REQUIRED",
@@ -1335,15 +1341,24 @@ function initializeSOSSocket(io) {
           return;
         }
 
-        // The market of an SOS is where its pin is.
+        // The market of an SOS is where its pin is; with no pin, the market
+        // the customer last used.
         let sosCountry;
         try {
-          const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
-          sosCountry = (await countryFromPoint(latitude, longitude, "sos")).country;
-          require("../utils/customerMarket").rememberCustomerMarket(
-            socket.user.id,
-            sosCountry.code
-          );
+          if (locationUnknown) {
+            const owner = await Customer.findById(customer_id).select("lastMarketCode").lean();
+            sosCountry =
+              (await countryRegistry.getCountry(
+                sosCarRules.marketCodeWithoutPin(owner, countryRegistry.DEFAULT_COUNTRY_CODE)
+              )) || (await countryRegistry.getCountry(countryRegistry.DEFAULT_COUNTRY_CODE));
+          } else {
+            const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
+            sosCountry = (await countryFromPoint(latitude, longitude, "sos")).country;
+            require("../utils/customerMarket").rememberCustomerMarket(
+              socket.user.id,
+              sosCountry.code
+            );
+          }
           // SOS can be on in one market and off in another.
           const marketSos = countryRegistry.marketFlags(
             sosCountry,
@@ -1494,10 +1509,16 @@ function initializeSOSSocket(io) {
           countryCode: sosCountry.code,
           customer_id,
           ...(vehicle ? { customer_vehicle_id: vehicle._id } : {}),
-          location: {
-            type: "Point",
-            coordinates: [Number(longitude), Number(latitude)],
-          },
+          ...(locationUnknown
+            ? { location_unknown: true }
+            : {
+                location: {
+                  type: "Point",
+                  coordinates: [Number(longitude), Number(latitude)],
+                },
+              }),
+          source,
+          reported_issue: reportedIssue,
           status: "pending",
           ...(service_type ? { service_type } : {}),
           broadcast_started_at: new Date(),
@@ -1576,14 +1597,27 @@ function initializeSOSSocket(io) {
                 color: "—",
                 plate: "—",
               },
-          location: {
-            latitude: Number(latitude),
-            longitude: Number(longitude),
-            coordinates: `${latitude}, ${longitude}`,
-            accuracy_m: accuracyM,
-            fix_time: fixTime,
-            source: locationSource,
-          },
+          location: locationUnknown
+            ? {
+                latitude: null,
+                longitude: null,
+                coordinates: "",
+                accuracy_m: null,
+                fix_time: null,
+                source: null,
+              }
+            : {
+                latitude: Number(latitude),
+                longitude: Number(longitude),
+                coordinates: `${latitude}, ${longitude}`,
+                accuracy_m: accuracyM,
+                fix_time: fixTime,
+                source: locationSource,
+              },
+          location_unknown: locationUnknown,
+          priority: locationUnknown ? "urgent" : "normal",
+          source,
+          reported_issue: reportedIssue,
           service_type,
           expires_at: expiresAt,
           status: "pending",
@@ -1614,9 +1648,34 @@ function initializeSOSSocket(io) {
         sendAdminDispatchPush("admin_sos", {
           sos_id: String(sos._id),
           customer_id: String(customer_id),
+          ...(locationUnknown ? { location_unknown: "1", priority: "urgent" } : {}),
         }).catch((err) => {
           console.error("[fcm] admin SOS push failed:", err.message);
         });
+
+        if (locationUnknown) {
+          emitToAdmins("sosLocationUnknown", {
+            sos_id: String(sos._id),
+            customer_id: String(customer_id),
+            customer: sosData.customer,
+            vehicle: sosData.vehicle,
+            source,
+            priority: "urgent",
+            action: "call_customer",
+          });
+          recordAdminNotificationFireAndForget({
+            type: "sos.location_unknown",
+            title: "URGENT: call the customer, SOS has no location",
+            body: `${sosData.customer?.name || "A customer"} (${
+              sosData.customer?.phone || "no phone"
+            }) sent an SOS from the car with no GPS fix. Call now to find where they are.`,
+            data: {
+              sos_id: String(sos._id),
+              customer_id: String(customer_id),
+              priority: "urgent",
+            },
+          });
+        }
 
       } catch (err) {
         console.error("Error creating SOS:", err);
@@ -1786,6 +1845,10 @@ function initializeSOSSocket(io) {
               latitude: result.lat,
               longitude: result.lng,
               timestamp: result.lastLocationAt || new Date(),
+            });
+            require("./liveActivityPush").onTechnicianLocation({
+              customerId: job.customer_id.toString(),
+              jobId: String(job_id),
             });
           }
         }
