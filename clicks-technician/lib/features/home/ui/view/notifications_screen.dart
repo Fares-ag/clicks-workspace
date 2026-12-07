@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:clicks_technician/features/money_requests/logic/money_request_events.dart';
 import 'package:clicks_technician/features/money_requests/ui/money_request_detail_screen.dart';
+import 'package:clicks_technician/features/package_sales/logic/package_sale_events.dart';
+import 'package:clicks_technician/features/package_sales/ui/sale_screen.dart';
 
 /// Thin technician notification inbox (GET /api/notifications/technician).
 class NotificationsScreen extends StatefulWidget {
@@ -202,6 +204,16 @@ class _NotificationRow extends StatelessWidget {
         ],
       ),
     );
+    // A row about a package sale opens that sale.
+    final saleId = item['type']?.toString() == 'package_sale'
+        ? PackageSaleEvents.saleIdOf(item['data'])
+        : '';
+    if (saleId.isNotEmpty) {
+      return InkWell(
+        onTap: () => Navigator.of(context).push(SaleScreen.routeById(saleId)),
+        child: row,
+      );
+    }
     if (moneyId.isEmpty) return row;
     return InkWell(
       onTap: () => Navigator.of(context)

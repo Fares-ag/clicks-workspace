@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clicks_technician/core/api/dio_helper.dart';
 import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
@@ -8,6 +10,11 @@ import 'package:clicks_technician/core/routing/routes.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/package_sales/data/package_sale.dart';
+import 'package:clicks_technician/features/package_sales/data/package_sales_api.dart';
+import 'package:clicks_technician/features/package_sales/logic/package_sale_events.dart';
+import 'package:clicks_technician/features/package_sales/ui/find_customer_screen.dart';
+import 'package:clicks_technician/features/package_sales/ui/my_sales_screen.dart';
 import 'package:clicks_technician/features/settings/ui/view/contact_us_screen.dart';
 import 'package:clicks_technician/features/settings/ui/view/language_screen.dart';
 import 'package:clicks_technician/features/settings/ui/view/profile_edit_screen.dart';
@@ -36,10 +43,32 @@ class _SettingsTabState extends State<SettingsTab> {
   Map<String, dynamic>? _vehicle;
   String? _vehicleError;
 
+  /// Package selling: shown only when the server says this technician may sell.
+  SalesCount _sales = const SalesCount();
+  StreamSubscription<String>? _saleEvents;
+
   @override
   void initState() {
     super.initState();
+    _saleEvents = PackageSaleEvents.updates.listen((_) => _loadSales());
     if (widget.visible) _load();
+  }
+
+  @override
+  void dispose() {
+    _saleEvents?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadSales() async {
+    final res = await PackageSalesApi.summary();
+    if (!mounted || !res.ok) return;
+    setState(() => _sales = res.value!);
+  }
+
+  Future<void> _openSales(Route<void> route) async {
+    await Navigator.of(context).push(route);
+    if (mounted) _loadSales();
   }
 
   @override
@@ -50,6 +79,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   Future<void> _load() async {
     _started = true;
+    unawaited(_loadSales());
     setState(() {
       _loading = true;
       _error = null;
@@ -282,6 +312,29 @@ class _SettingsTabState extends State<SettingsTab> {
                       ],
                     ),
                   ),
+                  if (_sales.enabled)
+                    _Section(
+                      label: t('Packages'),
+                      rows: [
+                        _SettingsRow(
+                          icon: Icons.workspace_premium_outlined,
+                          label: t('Sell a package'),
+                          badge: t('NEW'),
+                          onTap: () => _openSales(FindCustomerScreen.route()),
+                        ),
+                        _SettingsRow(
+                          icon: Icons.receipt_long_outlined,
+                          label: t('My package sales'),
+                          subtitle: _sales.waitingFinance > 0
+                              ? t('{n} this month · {m} waiting for finance', {
+                                  'n': _sales.monthCount,
+                                  'm': _sales.waitingFinance,
+                                })
+                              : t('{n} this month', {'n': _sales.monthCount}),
+                          onTap: () => _openSales(MySalesScreen.route()),
+                        ),
+                      ],
+                    ),
                   _Section(
                     label: t('Vehicle Information'),
                     rows: [
@@ -443,12 +496,16 @@ class _SettingsRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.destructive = false,
+    this.subtitle,
+    this.badge,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool destructive;
+  final String? subtitle;
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -470,15 +527,38 @@ class _SettingsRow extends StatelessWidget {
             ),
             SizedBox(width: 12.w),
             Expanded(
-              child: Text(
-                label,
-                style: _text(
-                  14,
-                  fg,
-                  weight: destructive ? FontWeight.w700 : FontWeight.w400,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: _text(
+                      14,
+                      fg,
+                      weight: destructive ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      localDigits(subtitle!),
+                      style: _text(12, SanadColors.muted),
+                    ),
+                ],
               ),
             ),
+            if (badge != null)
+              Container(
+                margin: EdgeInsetsDirectional.only(end: 6.w),
+                padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.h),
+                decoration: BoxDecoration(
+                  color: SanadColors.red,
+                  borderRadius: BorderRadius.circular(SanadRadius.round),
+                ),
+                child: Text(
+                  badge!,
+                  style: _text(10, Colors.white, weight: FontWeight.w700),
+                ),
+              ),
             Icon(
               Icons.chevron_right,
               size: 20.r,

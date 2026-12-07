@@ -21,9 +21,11 @@ import '../../../../core/helper/cache_helper.dart';
 import '../../../../core/helper/payment_reply.dart';
 import '../../../../core/l10n/tr.dart';
 import '../../../../core/notifications/job_notification_service.dart';
+import '../../../../core/monitoring/request_failures.dart';
 import '../../../../core/monitoring/sentry_config.dart';
 import '../../../../core/sos_services/technician_socket_service.dart';
 import '../../../money_requests/logic/money_request_events.dart';
+import '../../../package_sales/logic/package_sale_events.dart';
 
 part 'home_state.dart';
 
@@ -466,6 +468,8 @@ class HomeCubit extends Cubit<HomeState> {
     // Finance answered a money request: the money screens read again and
     // the technician is told with a short notice.
     _socketService.onMoneyRequestUpdated = MoneyRequestEvents.receive;
+    // A package the technician sold was paid or answered by finance.
+    _socketService.onPackageSaleUpdated = PackageSaleEvents.receive;
     _socketService.onJobReassigned =
         (data) => _onJobTakenAway(data, reassigned: true);
 
@@ -2716,16 +2720,25 @@ class HomeCubit extends Cubit<HomeState> {
           },
         );
       } catch (e, st) {
+        // No signal, or Android cutting the sleeping app off the network:
+        // expected on the road, and the next heartbeat tries again. Only a
+        // server refusal (401, 429, 500...) or an app fault is reported,
+        // with its reason, and the same reason at most every 15 minutes.
+        if (isNetworkFailure(e)) return;
+        final reason = requestFailureReason(e);
+        if (!_heartbeatReports.shouldReport(reason)) return;
         SentryConfig.captureException(
-          StateError('Location REST heartbeat send failed'),
+          StateError('Location REST heartbeat refused ($reason)'),
           stackTrace: st,
-          tags: const {'component': 'location_rest_heartbeat'},
+          tags: {'component': 'location_rest_heartbeat', 'reason': reason},
         );
-        // best-effort — ignore network failures silently
       }
     }
     doSend();
   }
+
+  /// Keeps one failing heartbeat reason from flooding the error reports.
+  final ReportThrottle _heartbeatReports = ReportThrottle();
 
   // ─── Permission helpers ──────────────────────────────────────────────────────
 

@@ -19,6 +19,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clicks_technician/features/money_requests/logic/money_request_events.dart';
 import 'package:clicks_technician/features/money_requests/ui/money_request_detail_screen.dart';
+import 'package:clicks_technician/features/package_sales/logic/package_sale_events.dart';
+import 'package:clicks_technician/features/package_sales/ui/sale_screen.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 /// Figma bottom nav + global Incoming Job overlay on any tab.
@@ -45,6 +47,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     MoneyRequestEvents.openScreen = _openMoneyRequest;
     WidgetsBinding.instance
         .addPostFrameCallback((_) => MoneyRequestEvents.openPending());
+    PackageSaleEvents.openScreen = _openPackageSale;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => PackageSaleEvents.openPending());
+  }
+
+  void _openPackageSale(NavigatorState nav, String id) {
+    // That sale already on screen: it reads the news by itself.
+    if (PackageSaleEvents.onScreen == id) return;
+    // ignore: discarded_futures
+    nav.push(SaleScreen.routeById(id));
   }
 
   void _openMoneyRequest(NavigatorState nav, String id) {
@@ -128,6 +140,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     // already have put its own in place: that one stays.)
     if (MoneyRequestEvents.openScreen == _openMoneyRequest) {
       MoneyRequestEvents.openScreen = null;
+    }
+    if (PackageSaleEvents.openScreen == _openPackageSale) {
+      PackageSaleEvents.openScreen = null;
     }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

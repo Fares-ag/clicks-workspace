@@ -56,6 +56,27 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     return (_selectedModel ?? '').trim();
   }
 
+  /// The chosen make's id in the catalogue, or '' (nothing chosen).
+  String get makeId {
+    final name = make;
+    if (name.isEmpty) return '';
+    for (final m in _makes) {
+      if (m['makeName']?.toString() == name) return m['_id']?.toString() ?? '';
+    }
+    return '';
+  }
+
+  /// The chosen model's id, or '' (nothing chosen, or "Other" typed in).
+  String get modelId {
+    if (_modelIsOther) return '';
+    final name = (_selectedModel ?? '').trim();
+    if (name.isEmpty) return '';
+    for (final m in _models) {
+      if (m['modelName']?.toString() == name) return m['_id']?.toString() ?? '';
+    }
+    return '';
+  }
+
   /// The box was typed in after a choice was made. The choice no longer
   /// stands unless the text still names it: "Camry" chosen and then
   /// retyped as "Corolla" used to be saved as Camry.

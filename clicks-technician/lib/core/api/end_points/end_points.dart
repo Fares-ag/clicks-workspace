@@ -79,6 +79,21 @@ class EndPoints {
   static String cancelMoneyRequest(String id) =>
       "/api/technicians/money-requests/$id/cancel";
 
+  //! Package sales (Settings > Sell a package)
+  static const String packageSales = "/api/technicians/package-sales";
+  static const String packageSalesSummary =
+      "/api/technicians/package-sales/summary";
+  static const String packageSaleCustomer =
+      "/api/technicians/package-sales/customer";
+  static const String packageSaleCustomers =
+      "/api/technicians/package-sales/customers";
+  static String packageSaleCustomerCars(String customerId) =>
+      "/api/technicians/package-sales/customers/$customerId/vehicles";
+  static const String packageSalePlans = "/api/technicians/package-sales/plans";
+  static String packageSale(String id) => "/api/technicians/package-sales/$id";
+  static String packageSaleCancel(String id) =>
+      "/api/technicians/package-sales/$id/cancel";
+
   //! Notifications (thin technician stubs)
   static const String technicianNotifications = "/api/notifications/technician";
   static const String technicianNotificationsUnread =

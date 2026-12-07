@@ -356,6 +356,9 @@ class _EarningsBell extends StatelessWidget {
 /// The red card: label, the big figure and the Sanad mark.
 class _TotalEarningsCard extends StatelessWidget {
   const _TotalEarningsCard({required this.amount});
+
+  /// Gross profit on the jobs finance has audited (the server works it out).
+  /// The owner asked on 7 Dec 2026 for no explaining line under it.
   final String amount;
 
   @override

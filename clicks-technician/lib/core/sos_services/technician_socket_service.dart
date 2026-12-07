@@ -4,6 +4,7 @@ import 'package:socket_io_client/socket_io_client.dart' as sio;
 import '../config/app_config.dart';
 import '../config/product_rules.dart';
 import '../helper/cache_helper.dart';
+import '../monitoring/request_failures.dart';
 import '../monitoring/sentry_config.dart';
 
 void _log(String msg) {
@@ -31,6 +32,7 @@ class TechnicianSocketService {
   /// Reconnection keeps trying at 2 s apart, so report a connect failure at
   /// most once per outage instead of once per attempt. Cleared on reconnect.
   bool _connectErrorReported = false;
+  final ReportThrottle _refusalReports = ReportThrottle();
 
   void Function(dynamic)? onNewJobAssigned;
   void Function(dynamic)? onEnRouteConfirmed;
@@ -47,6 +49,10 @@ class TechnicianSocketService {
   /// Finance approved, sent or refused one of this technician's money
   /// requests: `{ request_id, status }`.
   void Function(dynamic)? onMoneyRequestUpdated;
+
+  /// A package this technician sold was paid, ran out, or finance answered
+  /// its Fawran transfer: `{ sale_id, event, status }`.
+  void Function(dynamic)? onPackageSaleUpdated;
   void Function(dynamic)? onError;
   void Function()? onConnected;
   void Function()? onDisconnected;
@@ -117,12 +123,18 @@ class TechnicianSocketService {
 
     _socket!.onConnectError((err) {
       _log('❌ Technician socket connect error: $err');
+      // Only the server saying no (Unauthorized, TOKEN_REVOKED...) is worth
+      // a report. A connection that never reached the server (no signal, a
+      // sleeping app cut off the network) retries by itself.
+      final refusal = socketRefusalReason(err);
+      if (refusal != null && _refusalReports.shouldReport(refusal)) {
+        SentryConfig.captureException(
+          StateError('Technician socket refused ($refusal)'),
+          tags: {'component': 'technician_socket', 'reason': refusal},
+        );
+      }
       if (_connectErrorReported) return;
       _connectErrorReported = true;
-      SentryConfig.captureException(
-        StateError('Technician socket connect error'),
-        tags: const {'component': 'technician_socket'},
-      );
       onError?.call({'message': 'Socket connection failed'});
     });
   }
@@ -205,6 +217,11 @@ class TechnicianSocketService {
     _socket!.on('moneyRequestUpdated', (data) {
       logJobEvent('💵 Money Request Updated', data);
       onMoneyRequestUpdated?.call(data);
+    });
+
+    _socket!.on('packageSaleUpdated', (data) {
+      logJobEvent('📦 Package Sale Updated', data);
+      onPackageSaleUpdated?.call(data);
     });
 
     _socket!.on('error', (data) {
@@ -309,6 +326,7 @@ class TechnicianSocketService {
     onJobReassigned = null;
     onJobUpdated = null;
     onMoneyRequestUpdated = null;
+    onPackageSaleUpdated = null;
     onError = null;
     onConnected = null;
     onDisconnected = null;
