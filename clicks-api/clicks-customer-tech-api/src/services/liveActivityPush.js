@@ -19,6 +19,11 @@
  *    dispatcher's job. Once per job per phone.
  *  - alerts once when the technician is about 2 minutes away and once when
  *    they arrive: the lock screen lights up and CarPlay shows it.
+ *  - catches a newly registered activity up with its job. iOS hands over
+ *    the token of a server-started activity only once the customer taps
+ *    Allow on it, which can be minutes later; until then it would show its
+ *    first screen. For the customer who never taps, the start carries a
+ *    stale date, after which the app shows that the status is not updating.
  */
 const http2 = require("http2");
 const crypto = require("crypto");
@@ -87,6 +92,10 @@ const NEAR_MINUTES = 2;
 const NEAR_WATCH_SECONDS = 4 * 60;
 /** Push-to-start tokens tried per customer (their newest phones). */
 const MAX_START_TOKENS = 5;
+/** A server-started activity nobody allowed goes stale this long after its ETA... */
+const STALE_AFTER_ETA_SECONDS = 10 * 60;
+/** ...or this long after it started, when there is no ETA. */
+const STALE_WITHOUT_ETA_SECONDS = 30 * 60;
 
 function isEnabled(env = process.env) {
   return String(env.LIVE_ACTIVITY_PUSH_ENABLED || "").trim().toLowerCase() === "true";
@@ -228,7 +237,9 @@ async function loadJob(jobId) {
   if (!jobId) return null;
   try {
     return await Job.findById(jobId)
-      .select("locationCoordinates job_status assignedTechnician sos_request_id licensePlate")
+      .select(
+        "locationCoordinates job_status assignedTechnician sos_request_id licensePlate customer_id inspection_fee.status"
+      )
       .populate({
         path: "assignedTechnician",
         select: "firstName currentLocation lastLocationAt assignedVehicle",
@@ -266,6 +277,17 @@ function stateOf(stage, job, { firstName = null, etaEpoch = null } = {}) {
   const vehicle = stage === STAGES.onTheWay || stage === STAGES.arrived ? vehicleLine(job?.assignedTechnician) : null;
   if (vehicle) state.vehicle = vehicle;
   return state;
+}
+
+/** The stage a job is at, as the app reads it from GET /api/jobs/customer/session. */
+function stageOfJob(job) {
+  if (job.job_status === "completed") return STAGES.done;
+  if (job.job_status === "cancelled") return STAGES.cancelled;
+  const fee = job.inspection_fee?.status;
+  if (fee === "due" || fee === "expired") return STAGES.actionNeeded;
+  if (job.job_status === "pending") return job.assignedTechnician ? STAGES.onTheWay : STAGES.finding;
+  if (["assigned", "accepted", "en_route"].includes(job.job_status)) return STAGES.onTheWay;
+  return STAGES.arrived;
 }
 
 function etaFromJob(job, nowMs) {
@@ -364,13 +386,19 @@ function apsPayload(state, { end = false, alert = null, nowMs = Date.now(), env 
 /**
  * Starts the activity from the server. Apple requires the alert and the
  * attributes; input-push-token asks iOS 18 for an update token, which the
- * app (woken in the background) registers like one of its own.
+ * app registers like one of its own once the customer allows the activity.
+ * The stale date is for the customer who never does: an update clears it,
+ * so only an activity the server cannot reach ever goes stale.
  */
 function startPayload(state, attributes, alert, { nowMs = Date.now() } = {}) {
+  const now = Math.floor(nowMs / 1000);
+  const stale =
+    state.etaEpoch != null ? Math.floor(state.etaEpoch) + STALE_AFTER_ETA_SECONDS : now + STALE_WITHOUT_ETA_SECONDS;
   return {
     aps: {
-      timestamp: Math.floor(nowMs / 1000),
+      timestamp: now,
       event: "start",
+      "stale-date": stale,
       "content-state": state,
       "attributes-type": ATTRIBUTES_TYPE,
       attributes,
@@ -617,6 +645,59 @@ async function onCustomerEvent(customerId, event, payload = {}, { env = process.
 }
 
 /**
+ * A phone registered an activity's token (routes/liveActivityRoutes), new
+ * or changed. Sends what its job is at now, so an activity that could not
+ * be reached until this moment shows the present: the technician's stage,
+ * the ETA, an alert it missed, or its end. Nothing for an SOS with no job
+ * yet: the activity already says "finding".
+ */
+async function onTokenRegistered(customerId, activityId, { env = process.env } = {}) {
+  try {
+    if (!isEnabled(env) || !customerId || !activityId) return [];
+    const token = await LiveActivityToken.findOne({
+      customer_id: customerId,
+      activity_id: activityId,
+      ended_at: null,
+    }).lean();
+    if (!token) return [];
+    let jobId = idOf(token.job_id);
+    if (!jobId && idOf(token.sos_id)) {
+      const linked = await Job.findOne({ sos_request_id: token.sos_id }).select("_id").sort({ createdAt: -1 }).lean();
+      jobId = idOf(linked?._id);
+    }
+    const job = await loadJob(jobId);
+    // The ids come from the phone: only the customer's own job is told.
+    if (!job || String(job.customer_id) !== String(customerId)) return [];
+    const stage = stageOfJob(job);
+    if (stage === STAGES.finding) return [];
+    const nowMs = Date.now();
+    const enRoute = job.job_status === "en_route";
+    const minutes = enRoute ? etaFromJob(job, nowMs) : null;
+    const state = stateOf(stage, job, {
+      firstName: firstNameOf(job.assignedTechnician),
+      etaEpoch: etaEpochFor(minutes, nowMs),
+    });
+    let alertKind = null;
+    if (job.job_status === "arrived") alertKind = "arrived";
+    else if (enRoute && minutes != null && minutes <= NEAR_MINUTES) alertKind = "near";
+    if (enRoute && !etaSent.has(String(job._id))) {
+      etaSent.set(String(job._id), { at: nowMs, epoch: state.etaEpoch, near: alertKind === "near" });
+    }
+    return await sendUpdate([token], state, {
+      alertKind,
+      customerId,
+      priority: 10,
+      end: ENDING_STAGES.has(stage),
+      nowMs,
+      env,
+    });
+  } catch (err) {
+    console.error("[liveActivity] catch-up push failed:", err.message);
+    return [];
+  }
+}
+
+/**
  * A technician on a job moved. Sends a new ETA when it changed by a minute
  * or more, at most once a minute per job, only while they are en route.
  * Once the ETA is about 2 minutes it alerts, once per activity; in the last
@@ -682,6 +763,7 @@ module.exports = {
   etaMinutes,
   onCustomerEvent,
   onTechnicianLocation,
+  onTokenRegistered,
   setSender,
   _resetForTests,
 };

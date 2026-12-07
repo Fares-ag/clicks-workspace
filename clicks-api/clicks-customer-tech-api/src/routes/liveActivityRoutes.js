@@ -101,7 +101,7 @@ router.post("/", authenticate(["customer"]), async (req, res) => {
     const environment = body.apns_environment === "development" ? "development" : "production";
     const plate = typeof body.plate === "string" ? body.plate.trim().slice(0, 32) : "";
 
-    await LiveActivityToken.updateOne(
+    const before = await LiveActivityToken.findOneAndUpdate(
       { customer_id: req.user.id, activity_id: activityId },
       {
         $set: {
@@ -113,9 +113,13 @@ router.post("/", authenticate(["customer"]), async (req, res) => {
           ended_at: null,
         },
       },
-      { upsert: true }
-    );
+      { upsert: true, new: false }
+    ).lean();
     res.json({ ok: true });
+    // A token the server could not reach until now: show it where its job is.
+    if (!before || before.ended_at || before.push_token !== pushToken.toLowerCase()) {
+      require("../services/liveActivityPush").onTokenRegistered(String(req.user.id), activityId);
+    }
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ ok: false, code: "LIVE_ACTIVITY_SAVE_FAILED", message: "Could not save" });
