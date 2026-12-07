@@ -77,4 +77,5 @@ module.exports = {
   Counter: require("./Counter"),
   OpsLease: require("./OpsLease"),
   LiveActivityToken: require("./LiveActivityToken"),
+  LiveActivityStartToken: require("./LiveActivityStartToken"),
 };

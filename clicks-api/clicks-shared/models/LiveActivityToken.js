@@ -28,6 +28,8 @@ const LiveActivityTokenSchema = new mongoose.Schema(
     ended_at: { type: Date, default: null },
     last_push_at: { type: Date, default: null },
     last_push_status: { type: Number, default: null },
+    // Alerts already shown on this activity ("near", "arrived"): each once.
+    alerts_sent: { type: [String], default: [] },
   },
   { timestamps: true }
 );

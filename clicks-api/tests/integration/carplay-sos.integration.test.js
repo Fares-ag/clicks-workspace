@@ -6,11 +6,23 @@
  *  - the `source` field is stored;
  *  - the app registers Live Activity push tokens;
  *  - every status change sends an ActivityKit push, ending ones end it;
+ *  - a job the phone has no activity for starts one (push-to-start), once;
+ *  - "about 2 minutes away" and "arrived" alert once each;
  *  - nothing is pushed unless LIVE_ACTIVITY_PUSH_ENABLED=true.
  */
 const crypto = require("crypto");
 const request = require("supertest");
-const { SOSRequest, LiveActivityToken, Notification, Technician, Job } = require("../../clicks-shared/models");
+const {
+  SOSRequest,
+  LiveActivityToken,
+  LiveActivityStartToken,
+  Notification,
+  Technician,
+  Job,
+  Vehicle,
+  VehicleMake,
+  VehicleModel,
+} = require("../../clicks-shared/models");
 const { connectTestDb, disconnectTestDb, clearCollections } = require("../helpers/db");
 const { connectSocket, waitForEvent, listenServer, closeServer, disconnectAll } = require("../helpers/socket");
 const {
@@ -39,6 +51,7 @@ beforeAll(async () => {
   await connectTestDb();
   await SOSRequest.init();
   await LiveActivityToken.init();
+  await LiveActivityStartToken.init();
   const { createTechAppWithSocket } = require("../../clicks-customer-tech-api/src/createApp");
   ({ app, server } = await createTechAppWithSocket());
   ({ baseUrl } = await listenServer(server));
@@ -108,6 +121,35 @@ async function waitFor(check, ms = 3000) {
     await new Promise((r) => setTimeout(r, 25));
   }
   return false;
+}
+
+const START_HEX = "c3d4e5f6".repeat(8);
+
+async function registerStartToken(customer, pushToken = START_HEX) {
+  return request(app)
+    .post("/api/live-activities/start-token")
+    .set(bearer(customerToken(customer._id)))
+    .send({ push_token: pushToken });
+}
+
+/** A technician driving a Toyota Hilux, plate 12345, `north` degrees north of the job. */
+async function seedTechnicianWithTruck(north) {
+  const make = await VehicleMake.create({ makeName: "Toyota", isActive: true });
+  const model = await VehicleModel.create({ makeId: make._id, modelName: "Hilux", isActive: true });
+  const truck = await Vehicle.create({
+    make: make._id,
+    model: model._id,
+    year: 2023,
+    plateNumber: "12345",
+    vinNumber: `VIN${Date.now()}`,
+    color: "White",
+  });
+  return seedTechnician({
+    firstName: "Ahmed",
+    assignedVehicle: truck._id,
+    currentLocation: { type: "Point", coordinates: [JOB_LNG, JOB_LAT + north] },
+    lastLocationAt: new Date(),
+  });
 }
 
 async function registerToken(customer, extra = {}) {
@@ -448,5 +490,208 @@ describe("Live Activity pushes", () => {
       job_id: String(job._id),
     });
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("Push-to-start token registration", () => {
+  test("saves a phone's token; the last customer to sign in on the phone owns it", async () => {
+    const first = await seedCustomer();
+    const second = await seedCustomer({ phone_number: "+97450000002", email: "second@test.local" });
+    expect((await registerStartToken(first)).status).toBe(200);
+    await LiveActivityStartToken.updateOne({}, { $set: { started_job_ids: ["507f1f77bcf86cd7994390ab"] } });
+    expect((await registerStartToken(first)).status).toBe(200);
+    let rows = await LiveActivityStartToken.find().lean();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].started_job_ids).toHaveLength(1); // same owner keeps its list
+
+    expect((await registerStartToken(second)).status).toBe(200);
+    rows = await LiveActivityStartToken.find().lean();
+    expect(rows).toHaveLength(1);
+    expect(String(rows[0].customer_id)).toBe(String(second._id));
+    expect(rows[0].started_job_ids).toHaveLength(0);
+
+    // The first customer signing out cannot remove the second's token.
+    await request(app)
+      .delete(`/api/live-activities/start-token/${START_HEX}`)
+      .set(bearer(customerToken(first._id)));
+    expect(await LiveActivityStartToken.countDocuments()).toBe(1);
+    const res = await request(app)
+      .delete(`/api/live-activities/start-token/${START_HEX}`)
+      .set(bearer(customerToken(second._id)));
+    expect(res.status).toBe(200);
+    expect(await LiveActivityStartToken.countDocuments()).toBe(0);
+  });
+
+  test("refuses a bad token and an anonymous caller", async () => {
+    const customer = await seedCustomer();
+    expect((await registerStartToken(customer, "not-hex")).status).toBe(400);
+    const anon = await request(app).post("/api/live-activities/start-token").send({ push_token: START_HEX });
+    expect(anon.status).toBe(401);
+  });
+});
+
+describe("Live Activity started by the server", () => {
+  test("a technician setting off on a job the phone has no activity for starts one, once", async () => {
+    enablePushes();
+    const tech = await seedTechnicianWithTruck(0.09);
+    const customer = await seedCustomer();
+    await registerStartToken(customer);
+    const job = await seedCustomerJob({ customer, technician: tech, jobStatus: "en_route" });
+    await Job.updateOne({ _id: job._id }, { $set: { licensePlate: "98765" } });
+
+    await notifier.notifyCustomer(customer._id, "technicianEnRoute", { job_id: job._id, en_route_at: new Date() });
+    expect(await waitFor(() => sent.length === 1)).toBe(true);
+    const { aps } = sent[0].json;
+    expect(sent[0].path).toBe(`/3/device/${START_HEX}`);
+    expect(sent[0].headers["apns-push-type"]).toBe("liveactivity");
+    expect(sent[0].headers["apns-priority"]).toBe("10");
+    expect(aps.event).toBe("start");
+    expect(aps["attributes-type"]).toBe("SanadActivityAttributes");
+    expect(aps.attributes).toEqual({ sosId: String(job._id), jobId: String(job._id), plate: "98765" });
+    expect(aps["input-push-token"]).toBe(1);
+    expect(aps["content-state"]).toMatchObject({
+      stage: "onTheWay",
+      firstName: "Ahmed",
+      vehicle: "Toyota Hilux · 12345",
+    });
+    expect(aps["content-state"].etaEpoch).toBeGreaterThan(Date.now() / 1000);
+    expect(aps.alert.title).toBe("Ahmed is on the way");
+    expect(aps.alert.body).toMatch(/^About \d+ min away · Toyota Hilux · 12345$/);
+
+    // The same event again (or arrival before the phone registered) starts nothing new.
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianEnRoute", { job_id: String(job._id) });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianArrived", { job_id: String(job._id) });
+    expect(sent).toHaveLength(1);
+
+    // Once the phone registers the started activity, events update it.
+    await registerToken(customer, { activity_id: "ACT-PUSHED", job_id: String(job._id) });
+    await liveActivity.onCustomerEvent(String(customer._id), "jobStarted", { job_id: String(job._id) });
+    expect(sent).toHaveLength(2);
+    expect(sent[1].path).toBe(`/3/device/${TOKEN_HEX}`);
+    expect(sent[1].json.aps.event).toBe("update");
+  });
+
+  test("an SOS job started by the server carries the SOS id, so the app matches it", async () => {
+    enablePushes();
+    const customer = await seedCustomer();
+    await registerStartToken(customer);
+    const job = await seedCustomerJob({ customer, jobStatus: "arrived" });
+    const sosId = "507f1f77bcf86cd7994390ac";
+    await Job.updateOne({ _id: job._id }, { $set: { sos_request_id: sosId } });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianArrived", { job_id: String(job._id) });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].json.aps.attributes).toMatchObject({ sosId, jobId: String(job._id) });
+    expect(sent[0].json.aps["content-state"].stage).toBe("arrived");
+    expect(sent[0].json.aps.alert.title).toBe("Test has arrived"); // the seeded technician
+  });
+
+  test("assignment alone starts nothing: a booked visit can be hours away", async () => {
+    enablePushes();
+    const customer = await seedCustomer();
+    await registerStartToken(customer);
+    const job = await seedCustomerJob({ customer, jobStatus: "assigned" });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianAssigned", { job_id: String(job._id) });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianAccepted", { job_id: String(job._id) });
+    expect(sent).toHaveLength(0);
+  });
+
+  test("a phone with its own activity for the request is not started again", async () => {
+    enablePushes();
+    const customer = await seedCustomer();
+    await registerStartToken(customer);
+    const job = await seedCustomerJob({ customer, jobStatus: "en_route" });
+    await registerToken(customer, { job_id: String(job._id) });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianEnRoute", { job_id: String(job._id) });
+    expect(sent.map((s) => s.json.aps.event)).toEqual(["update"]);
+  });
+
+  test("a failed start is tried again on the next event; a dead token is removed", async () => {
+    enablePushes();
+    const customer = await seedCustomer();
+    await registerStartToken(customer);
+    const job = await seedCustomerJob({ customer, jobStatus: "en_route" });
+    let answer = { status: 0, body: "timeout" };
+    liveActivity.setSender(async (req) => {
+      sent.push({ ...req, json: JSON.parse(req.body) });
+      return answer;
+    });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianEnRoute", { job_id: String(job._id) });
+    expect(sent).toHaveLength(1);
+    answer = { status: 410, body: '{"reason":"Unregistered"}' };
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianArrived", { job_id: String(job._id) });
+    expect(sent).toHaveLength(2);
+    expect(await LiveActivityStartToken.countDocuments()).toBe(0);
+  });
+
+  test("nothing is started while pushes are off", async () => {
+    const customer = await seedCustomer();
+    await registerStartToken(customer);
+    const job = await seedCustomerJob({ customer, jobStatus: "en_route" });
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianEnRoute", { job_id: String(job._id) });
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe("Live Activity alerts", () => {
+  test("arrival alerts once, naming the truck to look for", async () => {
+    enablePushes();
+    const tech = await seedTechnicianWithTruck(0);
+    const customer = await seedCustomer();
+    const job = await seedCustomerJob({ customer, technician: tech, jobStatus: "arrived" });
+    await registerToken(customer, { job_id: String(job._id) });
+
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianArrived", { job_id: String(job._id) });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].headers["apns-priority"]).toBe("10");
+    expect(sent[0].json.aps.alert).toEqual({
+      title: "Ahmed has arrived",
+      body: "Look for Toyota Hilux · 12345",
+      sound: "default",
+    });
+    expect(sent[0].json.aps["content-state"].vehicle).toBe("Toyota Hilux · 12345");
+
+    await liveActivity.onCustomerEvent(String(customer._id), "technicianArrived", { job_id: String(job._id) });
+    expect(sent).toHaveLength(2);
+    expect(sent[1].json.aps.alert).toBeUndefined();
+  });
+
+  test("about 2 minutes away alerts once, in the app's language", async () => {
+    enablePushes();
+    // ~1.1 km at 40 km/h: 2 minutes.
+    const tech = await seedTechnicianWithTruck(0.01);
+    const customer = await seedCustomer({ app_language: "ar" });
+    const job = await seedCustomerJob({ customer, technician: tech, jobStatus: "en_route" });
+    await registerToken(customer, { job_id: String(job._id) });
+    const ids = { customerId: String(customer._id), jobId: String(job._id) };
+
+    const first = await liveActivity.onTechnicianLocation(ids);
+    expect(first).toHaveLength(1);
+    expect(sent[0].headers["apns-priority"]).toBe("10");
+    expect(sent[0].json.aps.alert.title).toBe("Ahmed على بعد دقيقتين تقريبًا");
+    expect(sent[0].json.aps.alert.body).toBe("ابحث عن Toyota Hilux · ١٢٣٤٥");
+
+    // Still near: no second alert, and inside a minute no plain update either.
+    expect(await liveActivity.onTechnicianLocation(ids)).toEqual([]);
+    // Even after a restart forgot the minute window, the activity is not alerted twice.
+    liveActivity._resetForTests();
+    liveActivity.setSender(async (req) => {
+      sent.push({ ...req, json: JSON.parse(req.body) });
+      return { status: 200, body: "" };
+    });
+    enablePushes();
+    await liveActivity.onTechnicianLocation(ids);
+    expect(sent.filter((s) => s.json.aps.alert)).toHaveLength(1);
+  });
+
+  test("far away: a quiet ETA update with no alert", async () => {
+    enablePushes();
+    const tech = await seedTechnicianWithTruck(0.05);
+    const customer = await seedCustomer();
+    const job = await seedCustomerJob({ customer, technician: tech, jobStatus: "en_route" });
+    await registerToken(customer, { job_id: String(job._id) });
+    await liveActivity.onTechnicianLocation({ customerId: String(customer._id), jobId: String(job._id) });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].headers["apns-priority"]).toBe("5");
+    expect(sent[0].json.aps.alert).toBeUndefined();
   });
 });

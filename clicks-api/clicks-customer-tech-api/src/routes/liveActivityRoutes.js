@@ -1,13 +1,15 @@
 /**
  * The customer's iPhone registers the push token of each SOS Live Activity,
- * so the server can update it (services/liveActivityPush). Registering works
- * whether or not LIVE_ACTIVITY_PUSH_ENABLED is on; only sending is gated.
+ * so the server can update it, and its push-to-start token, so the server
+ * can start one for a job the app did not open (services/liveActivityPush).
+ * Registering works whether or not LIVE_ACTIVITY_PUSH_ENABLED is on; only
+ * sending is gated.
  */
 const express = require("express");
 const mongoose = require("mongoose");
 const router = express.Router();
 const { authenticate } = require("../middleware/auth");
-const { LiveActivityToken } = require("../../../clicks-shared/models");
+const { LiveActivityToken, LiveActivityStartToken } = require("../../../clicks-shared/models");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 const TOKEN_RE = /^[0-9a-fA-F]{16,400}$/;
@@ -17,6 +19,61 @@ function optionalObjectId(value) {
   if (value == null || value === "") return null;
   return mongoose.isValidObjectId(value) ? String(value) : undefined;
 }
+
+// POST /api/live-activities/start-token { push_token, apns_environment? }
+// The phone's push-to-start token (iOS 18+). Whoever signs in on the phone
+// last owns it, so a shared or handed-down phone never shows the previous
+// customer's jobs.
+router.post("/start-token", authenticate(["customer"]), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const pushToken = typeof body.push_token === "string" ? body.push_token.trim().toLowerCase() : "";
+    if (!TOKEN_RE.test(pushToken)) {
+      return res.status(400).json({
+        ok: false,
+        code: "LIVE_ACTIVITY_INVALID",
+        message: "a hex push_token is required",
+      });
+    }
+    const environment = body.apns_environment === "development" ? "development" : "production";
+    const existing = await LiveActivityStartToken.findOne({ push_token: pushToken })
+      .select("customer_id")
+      .lean();
+    const sameCustomer = existing && String(existing.customer_id) === String(req.user.id);
+    await LiveActivityStartToken.updateOne(
+      { push_token: pushToken },
+      {
+        $set: {
+          customer_id: req.user.id,
+          apns_environment: environment,
+          // A new owner starts with a clean list.
+          ...(sameCustomer ? {} : { started_job_ids: [] }),
+        },
+      },
+      { upsert: true }
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    if (err?.code === 11000) return res.json({ ok: true }); // two registrations raced
+    captureHandledError(err, req);
+    res.status(500).json({ ok: false, code: "LIVE_ACTIVITY_SAVE_FAILED", message: "Could not save" });
+  }
+});
+
+// DELETE /api/live-activities/start-token/:token (signing out on the phone)
+router.delete("/start-token/:token", authenticate(["customer"]), async (req, res) => {
+  try {
+    const pushToken = String(req.params.token || "").trim().toLowerCase();
+    if (!TOKEN_RE.test(pushToken)) {
+      return res.status(400).json({ ok: false, code: "LIVE_ACTIVITY_INVALID" });
+    }
+    await LiveActivityStartToken.deleteOne({ push_token: pushToken, customer_id: req.user.id });
+    res.json({ ok: true });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ ok: false, code: "LIVE_ACTIVITY_SAVE_FAILED" });
+  }
+});
 
 // POST /api/live-activities
 // { activity_id, push_token, apns_environment?, sos_id?, job_id?, plate? }
