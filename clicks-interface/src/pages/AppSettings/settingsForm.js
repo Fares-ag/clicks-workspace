@@ -202,17 +202,97 @@ export const BOOKING_NUMBERS = [
   { key: "reminder_minutes", max: 1440 },
 ];
 
+/** The app's filter groups, in the app's order. */
+export const SERVICE_GROUP_LABELS = {
+  maintenance: "Maintenance",
+  wash: "Car wash",
+  other: "Other",
+};
+
+/** The app's own photo for each built-in service (copies in public/services). */
+const APP_PHOTOS = {
+  "Battery Change": "service_battery.jpg",
+  "Oil Change": "service_oil.jpg",
+  "Tyre Change": "service_tyre.jpg",
+  "Punctured Tyre Repair": "service_puncture.jpg",
+  "Full Service": "service_full_service.jpg",
+  "Car Wash - Interior": "service_wash_interior.jpg",
+  "Car Wash - Exterior": "service_wash_exterior.jpg",
+  "Car Wash - Full": "service_wash_full.jpg",
+  "Car Wash - Full Polish": "service_wash_polish.jpg",
+  "Car Tinting": "service_tinting.jpg",
+  "Breakdown Vehicle": "service_breakdown.jpg",
+};
+
+/** Where to show a service's photo: the admin's, else the app's own, else none. */
+export function servicePhotoSrc(row, apiBase = import.meta.env.VITE_API_BASE_URL) {
+  if (row?.photo) return `${apiBase}/ops-settings/service-photos/${row.photo}`;
+  const own = APP_PHOTOS[row?.type];
+  return own ? `/services/${own}` : null;
+}
+
+/** A new service's English name becomes its fixed code: kept plain. */
+export const NEW_SERVICE_NAME = /^[A-Za-z0-9][A-Za-z0-9 &()'/-]{1,38}[A-Za-z0-9)]$/;
+
+const tidy = (text) => String(text ?? "").replace(/\s+/g, " ").trim();
+
+function serviceToForm(s) {
+  return {
+    type: s.type,
+    enabled: s.enabled !== false,
+    allow_now: s.allow_now !== false,
+    group: s.group || "other",
+    job_type: s.job_type || "",
+    name_en: s.name_en || s.type,
+    name_ar: s.name_ar || "",
+    desc_en: s.desc_en || "",
+    desc_ar: s.desc_ar || "",
+    photo: s.photo || null,
+    custom: s.custom === true,
+  };
+}
+
 /** Booking rules from the API -> editable form (numbers as strings). */
 export function bookingToForm(value) {
-  const form = {
-    services: (value?.services || []).map((s) => ({
-      type: s.type,
-      enabled: s.enabled !== false,
-      allow_now: s.allow_now !== false,
-    })),
-  };
+  const form = { services: (value?.services || []).map(serviceToForm) };
   for (const { key } of BOOKING_NUMBERS) form[key] = String(value?.[key] ?? 0);
   return form;
+}
+
+/** An empty service for the "Add a service" form. */
+export function newServiceRow() {
+  return serviceToForm({ type: "", custom: true, group: "other" });
+}
+
+/** The list with the service at `index` moved one place up (-1) or down (+1). */
+export function moveService(services, index, delta) {
+  const to = index + delta;
+  if (to < 0 || to >= services.length) return services;
+  const next = services.slice();
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
+/** Problems with one service as the editor holds it; [] when it can be saved. */
+export function validateService(row, others = []) {
+  const errors = [];
+  const nameEn = tidy(row.name_en);
+  if (row.custom && !row.type) {
+    if (!NEW_SERVICE_NAME.test(nameEn)) {
+      errors.push("English name: 3 to 40 letters, digits, spaces or - & ( ) ' /");
+    }
+    if (others.some((o) => o.type.toLowerCase() === nameEn.toLowerCase() || tidy(o.name_en).toLowerCase() === nameEn.toLowerCase())) {
+      errors.push("There is already a service with this name");
+    }
+  }
+  if (!nameEn) errors.push("English name is needed");
+  if (!tidy(row.name_ar)) errors.push("Arabic name is needed");
+  if (nameEn.length > 40 || tidy(row.name_ar).length > 40) errors.push("Names: 40 characters at most");
+  if (tidy(row.desc_en).length > 80 || tidy(row.desc_ar).length > 80) {
+    errors.push("Short lines: 80 characters at most");
+  }
+  if (!row.job_type) errors.push("Choose the job type a booking becomes");
+  return errors;
 }
 
 export function validateBooking(form) {
@@ -235,15 +315,59 @@ export function validateBooking(form) {
   return errors;
 }
 
-/** Form -> request value for `service_booking`. */
+/** Form -> request value for `service_booking`, in the order shown. */
 export function bookingPayload(form) {
   const out = {
     services: form.services.map((s) => ({
       type: s.type,
       enabled: s.enabled,
       allow_now: s.allow_now,
+      group: s.group,
+      job_type: s.job_type,
+      name_en: tidy(s.name_en),
+      name_ar: tidy(s.name_ar),
+      desc_en: tidy(s.desc_en),
+      desc_ar: tidy(s.desc_ar),
+      photo: s.photo || null,
     })),
   };
   for (const { key } of BOOKING_NUMBERS) out[key] = Number(String(form[key]).trim());
   return out;
+}
+
+/**
+ * A chosen picture, cropped to the app's 3:2 card shape and shrunk to
+ * 900 x 600 JPEG, as a data URL small enough to store (under 450 KB).
+ */
+export async function shrinkServicePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("That file is not a picture this browser can read"));
+      el.src = url;
+    });
+    const W = 900;
+    const H = 600;
+    const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const sw = W / scale;
+    const sh = H / scale;
+    const sx = (img.naturalWidth - sw) / 2;
+    const sy = (img.naturalHeight - sh) / 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    for (const quality of [0.82, 0.7, 0.55]) {
+      const data = canvas.toDataURL("image/jpeg", quality);
+      if (data.length * 0.75 < 450 * 1024) return data;
+    }
+    throw new Error("That picture is too detailed to store; try another one");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

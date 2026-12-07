@@ -93,6 +93,12 @@ function createTechApp(opts = {}) {
 
   const app = express();
 
+  // A package a technician sold was paid by link (webhook or poll): tell the
+  // technician from here (socket event and push).
+  require("../../clicks-shared/services/packageSales").setSaleNotifier((payload) =>
+    require("./controllers/packageSaleController").deliverToTechnician(app, payload)
+  );
+
   app.use(
     cors({
       origin: corsOrigins.length ? corsOrigins : true,
@@ -133,6 +139,7 @@ function createTechApp(opts = {}) {
   app.use("/api/technicians", technicianRoutes);
   app.use("/api/vehicles", vehicleRoutes);
   app.use("/api/sos", sosRoutes);
+  app.use("/api/live-activities", require("./routes/liveActivityRoutes"));
   app.use("/api/watch", require("./routes/watchRoutes"));
   app.use("/api/service-requests", require("./routes/serviceRequestRoutes"));
   app.use("/api/free-inspection", require("./routes/freeInspectionRoutes"));

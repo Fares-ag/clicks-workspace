@@ -22,6 +22,11 @@ const {
 } = require("../../../clicks-shared/services/membershipEntitlement");
 const { requestRefund } = require("../../../clicks-shared/services/refunds");
 const { cancelProviderRecurring } = require("../../../clicks-shared/services/membershipPayment");
+const {
+  saleLabel,
+  saleStatus,
+  METHOD_LABELS,
+} = require("../../../clicks-shared/services/packageSales");
 const { recordAudit, serializeAuditValue } = require("../utils/auditLog");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
@@ -56,6 +61,22 @@ function serialize(sub) {
     startDate: o.startDate,
     endDate: o.endDate,
     source: o.source,
+    // Sold by a technician: who, how it was paid, and the job if any.
+    sale:
+      o.source === "technician" && o.sale
+        ? {
+            number: saleLabel(o.sale.number),
+            status: saleStatus(o),
+            sold_by_id: o.sale.sold_by ? String(o.sale.sold_by) : "",
+            sold_by_name: o.sale.sold_by_name || "",
+            method: o.sale.method || "",
+            method_label: METHOD_LABELS[o.sale.method] || "",
+            reference: o.sale.reference || "",
+            job_id: o.sale.job_id ? String(o.sale.job_id) : "",
+            job_reference: o.sale.job_reference || "",
+            finance_status: o.sale.finance_status || "",
+          }
+        : null,
     comp: Boolean(o.comp),
     coversEmergency: o.coversEmergency ?? null,
     cancel_at_period_end: Boolean(o.cancel_at_period_end),
@@ -113,10 +134,16 @@ async function respondWith(res, sub, extra = {}) {
 
 async function listSubscriptions(req, res) {
   try {
-    const { page = 1, limit = 50, search = "", status, interval, customer_id } = req.query;
+    const { page = 1, limit = 50, search = "", status, interval, customer_id, source, sold_by } = req.query;
     const limitNum = capAdminLimit(limit, 50, 100);
     const match = {};
     if (status) match.status = status;
+    // Sold through: app, technician or admin (free).
+    if (["app", "admin", "technician"].includes(source)) match.source = source;
+    if (sold_by && mongoose.isValidObjectId(sold_by)) {
+      match.source = "technician";
+      match["sale.sold_by"] = sold_by;
+    }
     if (interval === "month" || interval === "year") match.interval = interval;
     if (customer_id) {
       if (!mongoose.isValidObjectId(customer_id)) {

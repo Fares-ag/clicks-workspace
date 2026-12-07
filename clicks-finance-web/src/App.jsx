@@ -17,6 +17,7 @@ const pages = {
   settlement: () => import("./pages/Settlements/SettlementDetail"),
   refunds: () => import("./pages/Refunds/Refunds"),
   moneyRequests: () => import("./pages/MoneyRequests/MoneyRequests"),
+  packageSales: () => import("./pages/PackageSales/PackageSales"),
   repzo: () => import("./pages/Repzo/Repzo"),
   cashBox: () => import("./pages/Money/CashBox"),
   reports: () => import("./pages/Money/Reports"),
@@ -31,6 +32,7 @@ const Settlements = lazy(pages.settlements);
 const SettlementDetail = lazy(pages.settlement);
 const Refunds = lazy(pages.refunds);
 const MoneyRequests = lazy(pages.moneyRequests);
+const PackageSales = lazy(pages.packageSales);
 const Repzo = lazy(pages.repzo);
 const CashBox = lazy(pages.cashBox);
 const Reports = lazy(pages.reports);
@@ -74,6 +76,7 @@ function App() {
         <Route path="/vendors" element={<Vendors />} />
         <Route path="/purchases" element={<Purchases />} />
         <Route path="/money-requests" element={<MoneyRequests />} />
+        <Route path="/package-sales" element={<PackageSales />} />
         <Route path="/settlements" element={<Settlements />} />
         <Route path="/settlements/:id" element={<SettlementDetail />} />
         <Route path="/refunds" element={<Refunds />} />

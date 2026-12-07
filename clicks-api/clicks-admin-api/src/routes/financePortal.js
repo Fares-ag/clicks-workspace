@@ -71,6 +71,21 @@ router.get(
   require("../controllers/receiptController").downloadFeeReceiptByJob
 );
 
+// Packages sold by technicians; Fawran sales wait for finance here.
+const financePackageSaleController = require("../controllers/financePackageSaleController");
+router.get("/package-sales", authenticateFinance, financePackageSaleController.listPackageSales);
+router.get("/package-sales/counts", authenticateFinance, financePackageSaleController.packageSaleCounts);
+router.post(
+  "/package-sales/:id/confirm-fawran",
+  authenticateFinance,
+  financePackageSaleController.confirmFawranSale
+);
+router.post(
+  "/package-sales/:id/reject-fawran",
+  authenticateFinance,
+  financePackageSaleController.rejectFawranSale
+);
+
 // Technician cash settlements. "/settlements/next" is declared before
 // "/settlements/:id" so the param route cannot swallow it.
 router.get("/settlements", authenticateFinance, financeSettlementController.listSettlements);

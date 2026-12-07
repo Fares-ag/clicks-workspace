@@ -789,8 +789,52 @@ async function sendMoneyRequestPush(technician, { request_id, status, title, bod
   }
 }
 
+/**
+ * A package the technician sold was paid, or finance confirmed or refused
+ * its Fawran transfer. The app reloads the sale when it gets the event.
+ */
+async function sendPackageSalePush(technician, { sale_id, status, title, body } = {}) {
+  const msg = initFirebase();
+  if (!msg) return false;
+  const token =
+    typeof technician === "string"
+      ? technician
+      : technician?.fcm_token || technician?.fcmToken;
+  if (!token || !sale_id || !title) return false;
+  try {
+    await msg.send({
+      token,
+      notification: { title, body: body || "" },
+      data: buildPushData({
+        type: "package_sale_updated",
+        sale_id: String(sale_id),
+        status: String(status || ""),
+        title,
+        body: body || "",
+      }),
+      android: {
+        priority: "high",
+        notification: {
+          channelId: TECH_JOB_UPDATES_CHANNEL,
+          priority: "default",
+          tag: `package_sale_${sale_id}`,
+        },
+      },
+      apns: {
+        headers: { "apns-priority": "10" },
+        payload: { aps: { alert: { title, body: body || "" }, sound: "default" } },
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error("[fcm] package_sale_updated send failed:", err.message);
+    return false;
+  }
+}
+
 module.exports = {
   sendJobAssignedPush,
+  sendPackageSalePush,
   sendJobReassignedPush,
   sendJobCancelledPush,
   sendJobUpdatedPush,

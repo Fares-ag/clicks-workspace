@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { logout } from "../store/authSlice";
 import { useMoneyRequestAlerts } from "./useMoneyRequestAlerts";
 import { useGetRepzoStatusQuery } from "../store/repzoApi";
+import { useGetPackageSaleCountsQuery } from "../store/packageSalesApi";
 import "./AdminSidebar.css";
 
 const navItems = [
@@ -12,6 +13,8 @@ const navItems = [
   { label: "Vendors", icon: "/icons/nav/store.svg", to: "/vendors" },
   { label: "Purchases", icon: "/icons/nav/shopping-cart.svg", to: "/purchases" },
   { label: "Money requests", icon: "/icons/nav/hand-coins.svg", to: "/money-requests", badge: "waiting" },
+  // Packages technicians sold; the count is Fawran transfers to confirm.
+  { label: "Package sales", icon: "/icons/nav/package.svg", to: "/package-sales", badge: "fawran" },
   { label: "Settlements", icon: "/icons/nav/clipboard-check.svg", to: "/settlements" },
   { label: "Cash box", icon: "/icons/nav/vault.svg", to: "/cash-box" },
   { label: "Refunds", icon: "/icons/nav/banknote-arrow-down.svg", to: "/refunds" },
@@ -27,11 +30,13 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
   const requestCounts = useMoneyRequestAlerts();
   const token = useSelector((state) => state.auth.token);
   const { data: repzo } = useGetRepzoStatusQuery(undefined, { skip: !token, pollingInterval: 120000 });
+  const { data: saleCounts } = useGetPackageSaleCountsQuery(undefined, { skip: !token, pollingInterval: 60000 });
   const items = repzo?.available ? [...navItems, repzoItem] : navItems;
   // What needs finance: items that failed, and jobs changed after they were sent.
   const badges = {
     ...requestCounts,
     repzo: (repzo?.counts?.failed || 0) + (repzo?.counts?.changed || 0),
+    fawran: Number(saleCounts?.fawran_waiting) || 0,
   };
 
   const handleLogout = () => {

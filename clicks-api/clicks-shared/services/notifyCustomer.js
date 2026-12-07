@@ -30,7 +30,9 @@ let transport = null;
 
 /**
  * @param {{ emit: (customerId: string, event: string, payload: object) => void,
- *           push?: (customerId: string, push: object) => Promise<unknown> } | null} t
+ *           push?: (customerId: string, push: object) => Promise<unknown>,
+ *           onEvent?: (customerId: string, event: string, payload: object) => unknown } | null} t
+ *   onEvent: told of every delivered event (the SOS Live Activity follows it).
  */
 function setCustomerNotifyTransport(t) {
   transport = t && typeof t.emit === "function" ? t : null;
@@ -190,6 +192,11 @@ async function deliverLocally(customerId, event, payload, { push = true, pushMes
   } catch (err) {
     console.error(`[notifyCustomer] emit ${event} failed:`, err.message);
     captureException(err, { component: "notifyCustomer", event });
+  }
+  if (typeof transport.onEvent === "function") {
+    Promise.resolve()
+      .then(() => transport.onEvent(customerId, event, payload))
+      .catch((err) => console.error(`[notifyCustomer] onEvent ${event} failed:`, err.message));
   }
   if (push && pushMessage && typeof transport.push === "function") {
     try {

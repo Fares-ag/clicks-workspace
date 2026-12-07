@@ -12,6 +12,10 @@ const {
   requestLabel,
 } = require("../../../clicks-shared/services/moneyRequests");
 const {
+  attachWaitingCashSales,
+  releaseSalesFromSettlement,
+} = require("../../../clicks-shared/services/packageSales");
+const {
   SETTLEMENT_PAYMENT_METHODS,
   SETTLEMENT_ENTRY_TYPES,
   computeSettlementTotals,
@@ -169,7 +173,16 @@ function parseEntries(rows) {
     // The two lines a sent money request put here keep their link when the
     // accountant saves the settlement.
     const moneyRequestId = objectId(src.money_request_id);
-    entries.push({ type, amount, date, note, money_request_id: moneyRequestId || null });
+    // The same for the line a technician's cash package sale put here.
+    const packageSaleId = objectId(src.package_sale_id);
+    entries.push({
+      type,
+      amount,
+      date,
+      note,
+      money_request_id: moneyRequestId || null,
+      package_sale_id: packageSaleId || null,
+    });
   }
   return { entries };
 }
@@ -409,6 +422,7 @@ async function serializeSettlement(doc) {
       date: entry.date || "",
       note: entry.note || "",
       money_request_id: entry.money_request_id ? String(entry.money_request_id) : null,
+      package_sale_id: entry.package_sale_id ? String(entry.package_sale_id) : null,
       money_request_label: entry.money_request_id
         ? requestLabelById.get(String(entry.money_request_id)) || ""
         : "",
@@ -787,6 +801,13 @@ async function createSettlement(req, res) {
     } catch (attachErr) {
       captureHandledError(attachErr, req);
     }
+    // Cash a customer paid the technician for a package goes in too, as a
+    // "Package sale" line of its own.
+    try {
+      settlement = await attachWaitingCashSales(settlement);
+    } catch (attachErr) {
+      captureHandledError(attachErr, req);
+    }
 
     res.status(201).json({ settlement: await serializeSettlement(settlement) });
   } catch (err) {
@@ -1007,8 +1028,10 @@ async function deleteSettlement(req, res) {
         .status(409)
         .json({ message: "A closed settlement cannot be deleted. Reopen it first." });
     }
-    // Its money requests go into the technician's next settlement instead.
+    // Its money requests and package cash go into the technician's next
+    // settlement instead.
     await releaseFromSettlement(id);
+    await releaseSalesFromSettlement(id);
     res.json({ message: "Settlement deleted" });
   } catch (err) {
     captureHandledError(err, req);

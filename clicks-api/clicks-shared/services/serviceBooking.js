@@ -5,7 +5,6 @@
  */
 const ServiceRequest = require("../models/ServiceRequest");
 const { getServiceBooking } = require("./opsSettings");
-const { findBookableService } = require("../constants/bookableServices");
 const { QATAR_OFFSET_MS } = require("../utils/qatarBusinessHours");
 
 /** A booking that still holds its time slot. */
@@ -31,9 +30,10 @@ function cleanText(raw, max) {
  * SERVICE_SCHEDULE_ONLY (asked for "now" where only a chosen time is offered).
  */
 async function resolveBookableService(rawType, timing) {
-  const known = findBookableService(rawType);
+  const key = typeof rawType === "string" ? rawType.replace(/\s+/g, " ").trim().toLowerCase() : "";
   const booking = await getServiceBooking();
-  const rule = known ? booking.services.find((s) => s.type === known.type) : null;
+  // The admin's list (App Settings): the built-in services and any added there.
+  const rule = key ? booking.services.find((s) => s.type.toLowerCase() === key) : null;
   if (!rule || !rule.enabled) {
     throw bookingRuleError(
       "This service is not available right now",
@@ -46,7 +46,7 @@ async function resolveBookableService(rawType, timing) {
       "SERVICE_SCHEDULE_ONLY"
     );
   }
-  return known.type;
+  return rule.type;
 }
 
 /** How many open bookings already sit on exactly this time. */

@@ -6,6 +6,10 @@ import {
   areasToForm,
   bookingPayload,
   bookingToForm,
+  moveService,
+  newServiceRow,
+  servicePhotoSrc,
+  validateService,
   filterCountries,
   newAreaRow,
   parsePhoneLines,
@@ -150,10 +154,23 @@ describe("support and on-call numbers", () => {
 });
 
 describe("service bookings", () => {
+  const row = (type, extra = {}) => ({
+    type,
+    enabled: true,
+    allow_now: true,
+    group: "maintenance",
+    job_type: "Battery Replacement",
+    name_en: type,
+    name_ar: "اسم",
+    desc_en: "",
+    desc_ar: "",
+    photo: null,
+    ...extra,
+  });
   const fromApi = {
     services: [
-      { type: "Battery Change", enabled: true, allow_now: true },
-      { type: "Car Tinting", enabled: true, allow_now: false },
+      row("Battery Change"),
+      row("Car Tinting", { allow_now: false, group: "other", job_type: "Car Tinting" }),
     ],
     slot_capacity: 0,
     unanswered_minutes: 10,
@@ -166,6 +183,33 @@ describe("service bookings", () => {
     assert.equal(form.reminder_minutes, "60");
     assert.deepEqual(validateBooking(form), []);
     assert.deepEqual(bookingPayload(form), fromApi);
+  });
+
+  it("moves a service up and down, and not past either end", () => {
+    const list = ["a", "b", "c"];
+    assert.deepEqual(moveService(list, 1, -1), ["b", "a", "c"]);
+    assert.deepEqual(moveService(list, 1, 1), ["a", "c", "b"]);
+    assert.equal(moveService(list, 0, -1), list);
+    assert.equal(moveService(list, 2, 1), list);
+  });
+
+  it("checks a new service before it is added", () => {
+    const others = bookingToForm(fromApi).services;
+    const draft = { ...newServiceRow(), name_en: "Engine Detailing", name_ar: "تنظيف المحرك", job_type: "Car Wash" };
+    assert.deepEqual(validateService(draft, others), []);
+    assert.equal(validateService({ ...draft, name_ar: " " }, others).length, 1);
+    assert.equal(validateService({ ...draft, job_type: "" }, others).length, 1);
+    assert.ok(validateService({ ...draft, name_en: "X!" }, others).length >= 1);
+    assert.ok(validateService({ ...draft, name_en: "battery change" }, others).some((e) => e.includes("already")));
+  });
+
+  it("shows the admin's photo, else the app's own, else none", () => {
+    assert.equal(
+      servicePhotoSrc({ type: "Oil Change", photo: "0123456789abcdef01234567" }, "https://api.test/api"),
+      "https://api.test/api/ops-settings/service-photos/0123456789abcdef01234567"
+    );
+    assert.equal(servicePhotoSrc({ type: "Oil Change", photo: null }, "x"), "/services/service_oil.jpg");
+    assert.equal(servicePhotoSrc({ type: "Engine Detailing", photo: null }, "x"), null);
   });
 
   it("sends numbers, not the text typed in the fields", () => {

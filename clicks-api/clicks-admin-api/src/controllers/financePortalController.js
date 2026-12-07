@@ -735,25 +735,9 @@ function priceChangeLogFields(before, after) {
   };
 }
 
-/**
- * Money that was priced but did not stay with the company: refunds, and the
- * uncollected part of a job that was waived. Taken off revenue and profit
- * wherever the portal shows them. The audited snapshot itself stays as it
- * was signed off, so a refund made after the audit still counts.
- */
-function revenueAdjustments(job, grossRevenue) {
-  const gross = Math.max(Number(grossRevenue) || 0, 0);
-  const refunded = Math.min(Math.max(Number(job?.refunded_amount) || 0, 0), gross);
-  const waived =
-    job?.payment_method === "waived"
-      ? Math.max(gross - refunded - (Number(job?.paid_amount) || 0), 0)
-      : 0;
-  return {
-    refunded: roundMoney(refunded),
-    waived: roundMoney(waived),
-    total: roundMoney(refunded + waived),
-  };
-}
+// Refunds and waived amounts: one rule, shared with the technician app
+// (Earnings shows the same audited gross profit).
+const { revenueAdjustments } = require("../../../clicks-shared/utils/revenueAdjustments");
 
 /**
  * Revenue, cost and net profit per job: the audited snapshot when there is

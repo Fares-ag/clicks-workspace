@@ -8,6 +8,7 @@ const {
 const { isEmergencyServiceType } = require("../../../clicks-shared/services/membershipEntitlement");
 const { recordAudit } = require("../utils/auditLog");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const { getServiceBooking } = require("../../../clicks-shared/services/opsSettings");
 
 const CODE_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
 const MAX_PRICE_QAR = 100000;
@@ -196,12 +197,25 @@ async function getPlan(req, res) {
   }
 }
 
-/** GET /meta: the service names a plan can reference, for the admin editor. */
-function getPlanMeta(_req, res) {
+/**
+ * GET /meta: the service names a plan can reference, for the admin editor:
+ * the built-in ones, then any an admin added in App Settings.
+ */
+async function getPlanMeta(_req, res) {
+  let added = [];
+  try {
+    const booking = await getServiceBooking();
+    added = booking.services
+      .filter((s) => s.custom && !SERVICE_TAB_TYPES.includes(s.type))
+      .map((s) => s.type);
+  } catch (err) {
+    captureHandledError(err, _req);
+  }
+  const serviceTypes = [...SERVICE_TAB_TYPES, ...added];
   res.json({
-    serviceTypes: SERVICE_TAB_TYPES,
+    serviceTypes,
     defaultDiscountServiceTypes: DISCOUNT_ELIGIBLE_TYPES,
-    emergencyServiceTypes: SERVICE_TAB_TYPES.filter((t) => isEmergencyServiceType(t)),
+    emergencyServiceTypes: serviceTypes.filter((t) => isEmergencyServiceType(t)),
     categories: PACKAGE_CATEGORIES,
     periods: PACKAGE_PERIODS,
     limits: {

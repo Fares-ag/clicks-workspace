@@ -17,6 +17,44 @@ export const MEMBERSHIP_FILTERS = [
   { value: "", label: "All" },
 ];
 
+/** How a membership came about (7 Dec 2026: technicians sell packages too). */
+export const SOURCE_FILTERS = [
+  { value: "", label: "Every way" },
+  { value: "app", label: "Customer app" },
+  { value: "technician", label: "Sold by technician" },
+  { value: "admin", label: "Given by admin" },
+];
+
+const FAWRAN_STATUS = {
+  waiting: "Waiting for finance",
+  confirmed: "Received",
+  rejected: "Not received",
+};
+
+/** "Customer app", "Given by admin", or the technician who sold it. */
+export function soldThrough(row) {
+  if (row?.source === "technician") return row.sale?.sold_by_name || "Technician";
+  if (row?.source === "admin") return "Given by admin";
+  return "Customer app";
+}
+
+/** For a technician's sale: how it was paid ("Cash", "Fawran · waiting for finance"). */
+export function saleMethodLine(sale) {
+  if (!sale) return "";
+  const method = sale.method_label || sale.method || "";
+  if (sale.method === "fawran" && FAWRAN_STATUS[sale.finance_status]) {
+    return `${method} · ${FAWRAN_STATUS[sale.finance_status].toLowerCase()}`;
+  }
+  return method;
+}
+
+/** The Qatar (market) month a membership was made in, "2026-12". */
+export function monthOf(raw, timeZone = "Asia/Qatar") {
+  const d = raw ? new Date(raw) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-CA", { timeZone, year: "numeric", month: "2-digit" }).slice(0, 7);
+}
+
 export function MembershipStatusBadge({ status }) {
   const s = MEMBERSHIP_STATUS[status] || { label: status || "—", tone: "muted" };
   return <span className={`pay-badge pay-badge--${s.tone}`}>{s.label}</span>;

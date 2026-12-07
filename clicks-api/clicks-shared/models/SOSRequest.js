@@ -33,9 +33,21 @@ const SOSRequestSchema = new mongoose.Schema(
       },
       coordinates: {
         type: [Number], // [longitude, latitude]
-        required: true,
+        default: undefined,
+        required: function () {
+          return !this.location_unknown;
+        },
       },
     },
+    // Sent from the car with no fresh fix (utils/sosCarRules): no location
+    // is stored, and dispatch is told to call the customer first.
+    location_unknown: { type: Boolean, default: false },
+    // Where the press came from: app, carplay_widget, siri, control,
+    // apple_watch, wear_os. Null for older clients.
+    source: { type: String, default: null },
+    // Siri's "What's wrong?" (flat_tyre, battery, out_of_fuel, accident,
+    // not_sure). Shown to dispatch only; never priced.
+    reported_issue: { type: String, default: null },
     status: {
       type: String,
       enum: [
@@ -148,6 +160,15 @@ SOSRequestSchema.index({ location: "2dsphere" });
 SOSRequestSchema.index({ status: 1, broadcast_expires_at: 1 });
 SOSRequestSchema.index({ status: 1, in_call_at: 1 });
 SOSRequestSchema.index({ status: 1, createdAt: -1 }); // admin list sort — provenance: getSOSRequests
+
+// A half-built GeoJSON point ({ type: "Point" } with no coordinates) makes
+// the 2dsphere index refuse the insert; an absent one is skipped.
+SOSRequestSchema.pre("validate", function (next) {
+  if (this.location_unknown && !this.location?.coordinates?.length) {
+    this.location = undefined;
+  }
+  next();
+});
 
 SOSRequestSchema.pre("save", function (next) {
   if (this.isNew && !this.broadcast_expires_at) {

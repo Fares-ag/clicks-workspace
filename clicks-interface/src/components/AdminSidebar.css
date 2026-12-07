@@ -23,19 +23,27 @@
 .sidebar-logo {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   height: 104px;
-  padding: 12px 20px;
+  padding: 12px 20px 12px 22px;
   background: var(--color-bg-white);
   border-bottom: var(--border-width) solid var(--color-border);
   flex-shrink: 0;
 }
 
+.sidebar-logo a {
+  display: flex;
+  max-width: 100%;
+}
+
+/* The picture has a thin clear margin of its own, so 22px of padding puts
+   the letters in line with the menu below. */
 .logo-img {
-  height: 24px;
+  height: 46px;
   width: auto;
-  max-width: 240px;
+  max-width: 100%;
   object-fit: contain;
+  object-position: left center;
   cursor: pointer;
 }
 

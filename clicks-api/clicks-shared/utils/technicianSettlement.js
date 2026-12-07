@@ -34,6 +34,9 @@ const SETTLEMENT_ENTRY_TYPES = [
   // automatically.
   "previous_shortfall",
   "previous_overpaid",
+  // Cash a customer paid the technician for a package (not a job). The
+  // technician hands it in with the job cash. Added by the sale itself.
+  "package_sale_cash",
 ];
 
 function roundMoney(value) {
@@ -98,7 +101,8 @@ function computeSettlementTotals(jobs = [], entries = []) {
     sums.garage_cash_jobs +
     sums.garage_non_cash_jobs +
     fawranFromCompanyNet +
-    byType.previous_shortfall;
+    byType.previous_shortfall +
+    byType.package_sale_cash;
 
   const fawranReceived = sums.customer_fawran + byType.fawran_handover;
   const creditsTotal =
@@ -136,6 +140,7 @@ function computeSettlementTotals(jobs = [], entries = []) {
     work_expense_fawran: roundMoney(byType.work_expense_fawran),
     previous_shortfall: roundMoney(byType.previous_shortfall),
     previous_overpaid: roundMoney(byType.previous_overpaid),
+    package_sale_cash: roundMoney(byType.package_sale_cash),
     tips_kept: roundMoney(sums.tips),
     credits_total: roundMoney(creditsTotal),
     cash_to_collect: roundMoney(cashToCollect),

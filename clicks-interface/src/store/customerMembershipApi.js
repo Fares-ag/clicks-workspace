@@ -5,7 +5,8 @@ const membershipTags = ["CustomerMembership"];
 export const customerMembershipApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getCustomerMemberships: builder.query({
-      query: ({ page = 1, limit = 20, search = "", status, customer_id } = {}) => ({
+      // source: how it was sold (app, technician, admin); sold_by: a technician.
+      query: ({ page = 1, limit = 20, search = "", status, customer_id, source, sold_by } = {}) => ({
         url: "/customer-subscriptions",
         params: {
           page,
@@ -13,6 +14,8 @@ export const customerMembershipApi = apiSlice.injectEndpoints({
           ...(search ? { search } : {}),
           ...(status ? { status } : {}),
           ...(customer_id ? { customer_id } : {}),
+          ...(source ? { source } : {}),
+          ...(sold_by ? { sold_by } : {}),
         },
       }),
       providesTags: membershipTags,

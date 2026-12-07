@@ -80,4 +80,6 @@ module.exports = {
   Refund: require("./Refund"),
   Counter: require("./Counter"),
   OpsLease: require("./OpsLease"),
+  LiveActivityToken: require("./LiveActivityToken"),
+  LiveActivityStartToken: require("./LiveActivityStartToken"),
 };

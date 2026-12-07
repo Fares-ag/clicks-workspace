@@ -12,12 +12,20 @@ import {
   apiError,
   customerLabel,
   formatDate,
+  monthOf,
   plateLabel,
+  saleMethodLine,
+  soldThrough,
   usageBuckets,
   usedFor,
 } from "./membershipUi.jsx";
 import { formatDateTime } from "../Payments/paymentUi.jsx";
-import { curCode } from "../../utils/market";
+import { curCode, currentMarket } from "../../utils/market";
+
+/** "PKG-00012 · job SAN-4821". */
+function saleLine(sale) {
+  return [sale.number, sale.job_reference ? `job ${sale.job_reference}` : ""].filter(Boolean).join(" · ") || "—";
+}
 
 function MembershipDetailModal({ membershipId, onClose }) {
   const { data, isLoading, refetch } = useGetCustomerMembershipQuery(membershipId, {
@@ -106,8 +114,18 @@ function MembershipDetailModal({ membershipId, onClose }) {
         ["Ends", formatDate(sub.endDate)],
         sub.cancel_at_period_end ? ["Cancel", "Ends at period end"] : null,
         sub.coversEmergency === true ? ["Emergency", "Covered"] : null,
+        ["Sold through", sub.sale ? `${soldThrough(sub)} (technician)` : soldThrough(sub)],
+        sub.sale ? ["Sale", saleLine(sub.sale)] : null,
+        sub.sale
+          ? ["Paid by", [saleMethodLine(sub.sale), sub.sale.reference].filter(Boolean).join(" · ") || "—"]
+          : null,
       ].filter(Boolean)
     : [];
+  // A technician's sale opens in Package sales, on the month it was sold.
+  const soldMonth = monthOf(sub?.createdAt, currentMarket()?.timezone);
+  const saleLink = sub?.sale?.number
+    ? `/package-sales?${new URLSearchParams({ q: sub.sale.number, ...(soldMonth ? { month: soldMonth } : {}) })}`
+    : "";
 
   return (
     <div className="confirmation-modal-backdrop" role="presentation">
@@ -127,6 +145,11 @@ function MembershipDetailModal({ membershipId, onClose }) {
               {sub.customer?.id && (
                 <Link className="pay-link" to={`/clients/${sub.customer.id}`}>
                   Open client
+                </Link>
+              )}
+              {saleLink && (
+                <Link className="pay-link mm-sale-link" to={saleLink}>
+                  Open in Package sales
                 </Link>
               )}
               <dl className="pay-dl">

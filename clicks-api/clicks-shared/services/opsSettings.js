@@ -18,7 +18,13 @@
  */
 const OpsSetting = require("../models/OpsSetting");
 const { isKnownDialCode, SERVICE_AREA_PRESETS } = require("../utils/countries");
-const { BOOKABLE_SERVICES, findBookableService } = require("../constants/bookableServices");
+const {
+  BOOKABLE_SERVICES,
+  SERVICE_GROUPS,
+  findBookableService,
+  rememberServiceJobTypes,
+} = require("../constants/bookableServices");
+const { JOB_TYPES } = require("../constants/jobTypes");
 
 const OPS_SETTING_KEYS = [
   "oncall_phones",
@@ -184,23 +190,90 @@ const BOOKING_NUMBER_RULES = {
   reminder_minutes: { fallback: 60, max: 1440 }, // 0 = no reminder
 };
 
-function defaultServiceBooking() {
-  const out = {
-    services: BOOKABLE_SERVICES.map((s) => ({
-      type: s.type,
-      enabled: true,
-      allow_now: s.allow_now,
-    })),
+/** One service as the setting stores it: the catalogue entry, switched on. */
+function defaultServiceRow(s) {
+  return {
+    type: s.type,
+    enabled: true,
+    allow_now: s.allow_now,
+    group: s.group,
+    job_type: s.job_type,
+    name_en: s.name_en,
+    name_ar: s.name_ar,
+    desc_en: s.desc_en,
+    desc_ar: s.desc_ar,
+    photo: null,
+    custom: false,
   };
+}
+
+function defaultServiceBooking() {
+  const out = { services: BOOKABLE_SERVICES.map(defaultServiceRow) };
   for (const [key, rule] of Object.entries(BOOKING_NUMBER_RULES)) out[key] = rule.fallback;
   return out;
 }
 
+/** Limits for what an admin writes about a service. */
+const SERVICE_TEXT_RULES = {
+  name_en: 40,
+  name_ar: 40,
+  desc_en: 80,
+  desc_ar: 80,
+};
+const MAX_SERVICES = 40;
+// A new service's name becomes its fixed code: the app sends it, and
+// packages, bookings and jobs keep it, so it is kept plain.
+const NEW_SERVICE_TYPE = /^[A-Za-z0-9][A-Za-z0-9 &()'/-]{1,38}[A-Za-z0-9)]$/;
+const PHOTO_ID = /^[a-f0-9]{24}$/;
+
+function oneLine(raw, max) {
+  if (typeof raw !== "string") return null;
+  const text = raw.replace(/\s+/g, " ").trim();
+  return text.length > max ? false : text;
+}
+
+/**
+ * Applies what the admin sent for one service onto `target`.
+ * @returns {string|null} the problem, or null
+ */
+function applyServiceRow(target, row) {
+  const label = target.name_en || target.type;
+  if (row.enabled != null) target.enabled = row.enabled === true;
+  if (row.allow_now != null) target.allow_now = row.allow_now === true;
+  if (row.group != null) {
+    if (!SERVICE_GROUPS.includes(row.group)) return `${label}: not a group: ${row.group}`;
+    target.group = row.group;
+  }
+  if (row.job_type != null) {
+    if (!JOB_TYPES.includes(row.job_type)) return `${label}: not a job type: ${row.job_type}`;
+    target.job_type = row.job_type;
+  }
+  for (const [key, max] of Object.entries(SERVICE_TEXT_RULES)) {
+    if (row[key] == null) continue;
+    const text = oneLine(row[key], max);
+    if (text === false) return `${label}: ${key} is longer than ${max} characters`;
+    // A name left empty goes back to the catalogue's wording (built-in
+    // services) or is refused below (added ones); a short line may be empty.
+    if (text) target[key] = text;
+    else if (key.startsWith("desc_")) target[key] = "";
+  }
+  if (row.photo !== undefined) {
+    if (row.photo === null || row.photo === "") target.photo = null;
+    else if (typeof row.photo === "string" && PHOTO_ID.test(row.photo)) target.photo = row.photo;
+    else return `${label}: not a photo id`;
+  }
+  return null;
+}
+
 /**
  * @returns {{ok: true, value: object|null} | {ok: false, error: string}}
- *   value null = clear the admin setting (back to the defaults). Services the
- *   admin did not mention keep their defaults, so the stored value always
- *   lists every bookable service.
+ *   value null = clear the admin setting (back to the defaults).
+ *
+ * The list order is the order the app shows. The built-in services can be
+ * renamed, moved, given a photo and switched off, never removed (packages,
+ * bookings and jobs name them); one the admin did not mention keeps its
+ * defaults and goes to the end. Any other service is one the admin added:
+ * it needs a plain English name (its fixed code) and an Arabic name.
  */
 function validateServiceBooking(raw) {
   if (raw == null) return { ok: true, value: null };
@@ -213,15 +286,64 @@ function validateServiceBooking(raw) {
     if (!Array.isArray(raw.services)) {
       return { ok: false, error: "service_booking.services must be a list" };
     }
+    const builtIn = new Map(value.services.map((s) => [s.type, s]));
+    const ordered = [];
+    const seen = new Set();
     for (const row of raw.services) {
-      const known = findBookableService(row?.type);
-      if (!known) {
-        return { ok: false, error: `Not a bookable service: ${row?.type}` };
+      if (!row || typeof row !== "object") {
+        return { ok: false, error: "Each service must be an object" };
       }
-      const target = value.services.find((s) => s.type === known.type);
-      if (row.enabled != null) target.enabled = row.enabled === true;
-      if (row.allow_now != null) target.allow_now = row.allow_now === true;
+      const rawType = typeof row.type === "string" ? row.type.replace(/\s+/g, " ").trim() : "";
+      if (!rawType) return { ok: false, error: "Each service needs a name" };
+      const key = rawType.toLowerCase();
+      if (seen.has(key)) return { ok: false, error: `${rawType} is listed twice` };
+      seen.add(key);
+
+      const known = findBookableService(rawType);
+      let target;
+      if (known) {
+        target = builtIn.get(known.type);
+      } else {
+        if (BOOKABLE_SERVICES.some((b) => b.name_en.toLowerCase() === key)) {
+          return { ok: false, error: `"${rawType}" is already the name of a service` };
+        }
+        if (!NEW_SERVICE_TYPE.test(rawType)) {
+          return {
+            ok: false,
+            error: `"${rawType}": a new service's English name must be 3 to 40 letters, digits, spaces or - & ( ) ' /`,
+          };
+        }
+        target = {
+          type: rawType,
+          enabled: true,
+          allow_now: true,
+          group: "other",
+          job_type: "",
+          name_en: rawType,
+          name_ar: "",
+          desc_en: "",
+          desc_ar: "",
+          photo: null,
+          custom: true,
+        };
+      }
+      const problem = applyServiceRow(target, row);
+      if (problem) return { ok: false, error: problem };
+      if (target.custom) {
+        if (!target.name_ar) return { ok: false, error: `${target.name_en}: needs an Arabic name` };
+        if (!target.job_type) {
+          return { ok: false, error: `${target.name_en}: choose the job type a booking becomes` };
+        }
+      }
+      ordered.push(target);
     }
+    for (const s of value.services) {
+      if (!seen.has(s.type.toLowerCase())) ordered.push(s);
+    }
+    if (ordered.length > MAX_SERVICES) {
+      return { ok: false, error: `At most ${MAX_SERVICES} services` };
+    }
+    value.services = ordered;
     if (!value.services.some((s) => s.enabled)) {
       return { ok: false, error: "At least one service must stay on" };
     }
@@ -310,6 +432,9 @@ async function getEffectiveOpsSettings() {
     storedBooking?.ok && storedBooking.value
       ? { value: storedBooking.value, source: "admin" }
       : { value: defaultServiceBooking(), source: "default" };
+  // Lets the job-type lookups (leads, conversions) know the admin's own
+  // services in this process too.
+  rememberServiceJobTypes(booking.value.services);
 
   return {
     service_booking: {

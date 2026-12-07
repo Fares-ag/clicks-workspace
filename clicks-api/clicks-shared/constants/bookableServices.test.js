@@ -15,6 +15,7 @@ describe("bookable services become job types", () => {
   it("maps to the closest existing type, or the new one", () => {
     assert.equal(jobTypeForService("Battery Change"), "Battery Replacement");
     assert.equal(jobTypeForService("Tyre Change"), "Tire Change");
+    assert.equal(jobTypeForService("Punctured Tyre Repair"), "Flat Tire");
     assert.equal(jobTypeForService("Car Wash - Full Polish"), "Car Wash");
     assert.equal(jobTypeForService("Breakdown Vehicle"), "No Start");
     assert.equal(jobTypeForService("Oil Change"), "Oil Change");

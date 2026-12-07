@@ -17,6 +17,13 @@ const {
   defaultServiceBooking,
 } = require("../../../clicks-shared/services/opsSettings");
 const { DIAL_CODES, SERVICE_AREA_PRESETS } = require("../../../clicks-shared/utils/countries");
+const { JOB_TYPES } = require("../../../clicks-shared/constants/jobTypes");
+const { SERVICE_GROUPS } = require("../../../clicks-shared/constants/bookableServices");
+const {
+  MAX_PHOTO_BYTES,
+  saveServicePhoto,
+  removeUnusedServicePhotos,
+} = require("../../../clicks-shared/services/servicePhotos");
 const { recordAudit } = require("../utils/auditLog");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
@@ -32,7 +39,37 @@ function envDefaults() {
 
 /** GET /api/ops-settings/meta: what the settings screen can choose from. */
 function getOpsSettingsMeta(_req, res) {
-  res.json({ dial_codes: DIAL_CODES, service_area_presets: SERVICE_AREA_PRESETS });
+  res.json({
+    dial_codes: DIAL_CODES,
+    service_area_presets: SERVICE_AREA_PRESETS,
+    // For the service editor: what a booking can become, and the app's groups.
+    job_types: JOB_TYPES,
+    service_groups: SERVICE_GROUPS,
+    max_photo_bytes: MAX_PHOTO_BYTES,
+  });
+}
+
+/**
+ * POST /api/ops-settings/service-photos  body: { data: "data:image/jpeg;base64,..." }
+ * Stores a photo for a service; it is used once the service list is saved
+ * with its id.
+ */
+async function uploadServicePhoto(req, res) {
+  try {
+    const adminId = req.user?.id || req.user?._id || null;
+    const saved = await saveServicePhoto(req.body?.data, adminId);
+    res.status(201).json({ ...saved, url: `/api/ops-settings/service-photos/${saved.id}` });
+  } catch (err) {
+    // The photo's own problems (servicePhotos.js): the admin can fix them.
+    if (err.code === "PHOTO_TOO_LARGE") {
+      return res.status(413).json({ message: err.message, code: err.code });
+    }
+    if (typeof err.code === "string" && err.code.startsWith("PHOTO_")) {
+      return res.status(400).json({ message: err.message, code: err.code });
+    }
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to save the photo", error: err.message });
+  }
 }
 
 async function getOpsSettings(_req, res) {
@@ -150,6 +187,12 @@ async function updateOpsSettings(req, res) {
     clearOpsSettingsCache();
 
     const effective = await getEffectiveOpsSettings();
+    if (writes.some((w) => w.key === "service_booking")) {
+      // Photos replaced or never used: not worth failing the save over.
+      removeUnusedServicePhotos(effective.service_booking.value.services).catch((err) =>
+        captureHandledError(err, req)
+      );
+    }
     res.json({ message: "Ops settings updated", settings: effective, env_defaults: envDefaults() });
   } catch (err) {
     captureHandledError(err, req);
@@ -157,4 +200,4 @@ async function updateOpsSettings(req, res) {
   }
 }
 
-module.exports = { getOpsSettings, getOpsSettingsMeta, updateOpsSettings };
+module.exports = { getOpsSettings, getOpsSettingsMeta, updateOpsSettings, uploadServicePhoto };

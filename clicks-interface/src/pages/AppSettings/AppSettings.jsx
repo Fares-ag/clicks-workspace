@@ -12,6 +12,10 @@ import {
   bookingPayload,
   bookingToForm,
   filterCountries,
+  moveService,
+  newServiceRow,
+  SERVICE_GROUP_LABELS,
+  servicePhotoSrc,
   MAX_ONCALL_NUMBERS,
   newAreaRow,
   phoneModeOf,
@@ -23,6 +27,8 @@ import {
   validatePhonePolicy,
   validateSupportNumbers,
 } from "./settingsForm.js";
+import ServiceEditor from "./ServiceEditor.jsx";
+import "../../components/ConfirmationModal.css";
 import "../Payments/Payments.css";
 import "./AppSettings.css";
 
@@ -409,21 +415,35 @@ function ServiceAreasCard({ setting, presets }) {
   );
 }
 
-/** Which services customers can book, when, and how bookings are chased. */
-function ServiceBookingCard({ setting }) {
+/**
+ * The app's Services tab: which services there are, in what order, with what
+ * names, photos and job types, which can be asked for now, and how bookings
+ * are chased.
+ */
+function ServiceBookingCard({ setting, meta }) {
   const [form, setForm] = useState(() => bookingToForm(setting?.value));
-  const { save, saving, message } = useSave();
+  const [dirty, setDirty] = useState(false);
+  // { index: number | null (a new service), row }
+  const [editing, setEditing] = useState(null);
+  const { save, saving, message, setMessage } = useSave();
+  const [update] = useUpdateOpsSettingsMutation();
 
   useEffect(() => {
     setForm(bookingToForm(setting?.value));
+    setDirty(false);
   }, [setting]);
 
   const errors = validateBooking(form);
-  const patchService = (type, change) =>
-    setForm((f) => ({
-      ...f,
-      services: f.services.map((s) => (s.type === type ? { ...s, ...change } : s)),
-    }));
+  const edit = (next) => {
+    setForm(next);
+    setDirty(true);
+    setMessage(null);
+  };
+  const patchService = (index, change) =>
+    edit({
+      ...form,
+      services: form.services.map((s, i) => (i === index ? { ...s, ...change } : s)),
+    });
   const number = (key, label, hint) => (
     <div className="pay-field">
       <span className="pay-field-label">{label}</span>
@@ -432,53 +452,143 @@ function ServiceBookingCard({ setting }) {
         min="0"
         inputMode="numeric"
         value={form[key]}
-        onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+        onChange={(e) => edit({ ...form, [key]: e.target.value })}
       />
       <span className="pay-sub">{hint}</span>
     </div>
   );
 
+  /** Saves `next` at once (the editor's Save); the error text, or null. */
+  async function saveNow(next, okText) {
+    try {
+      await update({ service_booking: bookingPayload(next) }).unwrap();
+      setForm(next);
+      setDirty(false);
+      setMessage({ tone: "success", text: okText });
+      return null;
+    } catch (err) {
+      return err?.data?.message || "Could not save";
+    }
+  }
+
+  async function saveEdited(row) {
+    const tidyName = row.name_en.replace(/\s+/g, " ").trim();
+    const services =
+      editing.index == null
+        ? [...form.services, { ...row, type: tidyName, name_en: tidyName }]
+        : form.services.map((s, i) => (i === editing.index ? row : s));
+    const failed = await saveNow({ ...form, services }, `${tidyName} saved`);
+    if (!failed) setEditing(null);
+    return failed;
+  }
+
+  async function removeEdited() {
+    const gone = form.services[editing.index];
+    const failed = await saveNow(
+      { ...form, services: form.services.filter((_, i) => i !== editing.index) },
+      `${gone.name_en} removed`
+    );
+    if (!failed) setEditing(null);
+    return failed;
+  }
+
   return (
-    <section className="as-card">
+    <section className="as-card as-card--wide">
       <div className="as-card-head">
         <div>
-          <h2 className="as-card-title">Service bookings</h2>
+          <h2 className="as-card-title">Services in the app</h2>
           <p className="pay-page-intro">
-            Which services customers can book in the app, whether each can be asked for right now,
-            and how bookings are followed up.
+            What customers see on the app&apos;s Services tab, in this order: names in both languages,
+            photos, which can be asked for right now, and the job type each booking becomes.
           </p>
         </div>
         {setting && <SourceBadge source={setting.source} />}
       </div>
 
-      <div className="as-services" role="table" aria-label="Services customers can book">
-        <div className="as-service as-service--head" role="row">
+      <div className="as-services as-services--rich" role="table" aria-label="Services in the app">
+        <div className="as-service as-service--rich as-service--head" role="row">
           <span role="columnheader">Service</span>
+          <span role="columnheader" />
           <span role="columnheader">Offered in the app</span>
           <span role="columnheader">Can be asked for now</span>
+          <span role="columnheader">
+            <span className="as-sr-only">Order and edit</span>
+          </span>
         </div>
-        {form.services.map((s) => (
-          <div className="as-service" role="row" key={s.type}>
-            <span role="cell" className={s.enabled ? "" : "as-service-off"}>{s.type}</span>
-            <label className="as-switch" role="cell">
-              <input
-                type="checkbox"
-                checked={s.enabled}
-                onChange={(e) => patchService(s.type, { enabled: e.target.checked })}
-              />
-              <span>{s.enabled ? "On" : "Off"}</span>
-            </label>
-            <label className="as-switch" role="cell">
-              <input
-                type="checkbox"
-                checked={s.allow_now}
-                disabled={!s.enabled}
-                onChange={(e) => patchService(s.type, { allow_now: e.target.checked })}
-              />
-              <span>{s.allow_now ? "Now or a booked time" : "Booked time only"}</span>
-            </label>
-          </div>
-        ))}
+        {form.services.map((s, i) => {
+          const src = servicePhotoSrc(s);
+          return (
+            <div className="as-service as-service--rich" role="row" key={s.type}>
+              <span role="cell" className="as-service-thumb">
+                {src ? <img src={src} alt="" loading="lazy" /> : <span className="as-thumb-empty">No photo</span>}
+              </span>
+              <span role="cell" className="as-service-name">
+                <strong className={s.enabled ? "" : "as-service-off"}>{s.name_en}</strong>
+                <span dir="rtl" lang="ar">{s.name_ar}</span>
+                <span className="as-service-meta">
+                  {SERVICE_GROUP_LABELS[s.group] || s.group} · becomes {s.job_type || "?"}
+                  {s.custom ? " · added here" : ""}
+                </span>
+              </span>
+              <label className="as-switch" role="cell">
+                <input
+                  type="checkbox"
+                  checked={s.enabled}
+                  onChange={(e) => patchService(i, { enabled: e.target.checked })}
+                />
+                <span>{s.enabled ? "On" : "Off"}</span>
+              </label>
+              <label className="as-switch" role="cell">
+                <input
+                  type="checkbox"
+                  checked={s.allow_now}
+                  disabled={!s.enabled}
+                  onChange={(e) => patchService(i, { allow_now: e.target.checked })}
+                />
+                <span>{s.allow_now ? "Now or a booked time" : "Booked time only"}</span>
+              </label>
+              <span role="cell" className="as-service-tools">
+                <button
+                  type="button"
+                  className="as-icon-button"
+                  aria-label={`Move ${s.name_en} up`}
+                  disabled={i === 0}
+                  onClick={() => edit({ ...form, services: moveService(form.services, i, -1) })}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="as-icon-button"
+                  aria-label={`Move ${s.name_en} down`}
+                  disabled={i === form.services.length - 1}
+                  onClick={() => edit({ ...form, services: moveService(form.services, i, 1) })}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="as-plain-button"
+                  onClick={() => setEditing({ index: i, row: s })}
+                >
+                  Edit
+                </button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="as-add">
+        <button
+          type="button"
+          className="as-plain-button"
+          onClick={() => setEditing({ index: null, row: { ...newServiceRow(), job_type: "" } })}
+        >
+          + Add a service
+        </button>
+        <span className="pay-sub">
+          The built-in services can be renamed and switched off; services added here can also be removed.
+        </span>
       </div>
 
       <div className="as-bounds">
@@ -501,7 +611,8 @@ function ServiceBookingCard({ setting }) {
 
       <p className="pay-hint">
         A service switched off disappears from the app and cannot be booked. Bookings already made
-        are not affected.
+        are not affected. The app picks up changes the next time it is opened; app versions before
+        1.3.3 show their own names, photos and order, and hide services switched off.
       </p>
       {errors.map((e) => (
         <p key={e} className="pay-error">{e}</p>
@@ -510,12 +621,28 @@ function ServiceBookingCard({ setting }) {
       <div className="as-actions">
         <PrimaryButton
           width="200px"
-          disabled={saving || errors.length > 0}
-          onClick={() => save({ service_booking: bookingPayload(form) }, "Service bookings saved")}
+          disabled={saving || errors.length > 0 || !dirty}
+          onClick={async () => {
+            if (await save({ service_booking: bookingPayload(form) }, "Services saved")) setDirty(false);
+          }}
         >
-          {saving ? "Saving…" : "Save service bookings"}
+          {saving ? "Saving…" : "Save services"}
         </PrimaryButton>
+        {dirty && <span className="pay-sub as-unsaved">Unsaved changes</span>}
       </div>
+
+      {editing && (
+        <ServiceEditor
+          initial={editing.row}
+          isNew={editing.index == null}
+          jobTypes={meta?.job_types}
+          groups={meta?.service_groups}
+          others={form.services.filter((_, i) => i !== editing.index)}
+          onCancel={() => setEditing(null)}
+          onSave={saveEdited}
+          onRemove={editing.index != null && editing.row.custom ? removeEdited : undefined}
+        />
+      )}
     </section>
   );
 }
@@ -543,7 +670,7 @@ function AppSettings() {
           <SupportNumbersCard support={settings.support_phone} oncall={settings.oncall_phones} />
           <PhoneCountriesCard setting={settings.phone_countries} countries={meta?.dial_codes || []} />
           <ServiceAreasCard setting={settings.service_areas} presets={meta?.service_area_presets || []} />
-          <ServiceBookingCard setting={settings.service_booking} />
+          <ServiceBookingCard setting={settings.service_booking} meta={meta} />
         </>
       )}
     </div>

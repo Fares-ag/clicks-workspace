@@ -123,7 +123,11 @@ describe("which services can be booked", () => {
 
     const config = await request(techApp).get("/api/config/public");
     const services = config.body.service_booking.services;
-    expect(services).toHaveLength(10);
+    expect(services).toHaveLength(11);
+    expect(services.find((s) => s.type === "Punctured Tyre Repair")).toMatchObject({
+      enabled: true,
+      allow_now: true,
+    });
     expect(services.find((s) => s.type === "Oil Change").enabled).toBe(false);
     expect(services.find((s) => s.type === "Battery Change").enabled).toBe(true);
   });

@@ -15,6 +15,11 @@ export const opsSettingsApi = apiSlice.injectEndpoints({
       query: (body) => ({ url: "/ops-settings", method: "PUT", body }),
       invalidatesTags: ["OpsSettings"],
     }),
+    // A photo for a service on the app's Services tab; used once the list is
+    // saved with its id.
+    uploadServicePhoto: builder.mutation({
+      query: (data) => ({ url: "/ops-settings/service-photos", method: "POST", body: { data } }),
+    }),
   }),
 });
 
@@ -22,4 +27,5 @@ export const {
   useGetOpsSettingsQuery,
   useGetOpsSettingsMetaQuery,
   useUpdateOpsSettingsMutation,
+  useUploadServicePhotoMutation,
 } = opsSettingsApi;

@@ -43,6 +43,8 @@ const CustomerSchema = new mongoose.Schema(
     account_origin: { type: String, enum: ["app", "staff"], default: "app" },
     claimed_at: { type: Date, default: null },
     created_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    // A technician made this account while selling the customer a package.
+    created_by_technician: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
     // Self-service deletion. Without these in the schema strict mode dropped
     // them, so the restore / anonymise paths could never run.
     deleted_at: { type: Date, default: null, index: true },

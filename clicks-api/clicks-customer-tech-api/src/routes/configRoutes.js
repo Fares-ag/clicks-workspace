@@ -22,6 +22,10 @@ const {
 } = require("../../../clicks-shared/services/opsSettings");
 const { bookingPhotosEnabled } = require("../../../clicks-shared/services/serviceBooking");
 const {
+  publicServicePhotoPath,
+  sendServicePhoto,
+} = require("../../../clicks-shared/services/servicePhotos");
+const {
   DEFAULT_COUNTRY_CODE,
   getCountry,
   listActiveCountries,
@@ -85,6 +89,22 @@ async function resolveMarket({ lat, lng, country } = {}, active) {
   );
 }
 
+/** One service as the app needs it: no job type, the photo as an address. */
+function publicServiceRow(s) {
+  return {
+    type: s.type,
+    enabled: s.enabled,
+    allow_now: s.allow_now,
+    group: s.group,
+    name_en: s.name_en,
+    name_ar: s.name_ar,
+    desc_en: s.desc_en,
+    desc_ar: s.desc_ar,
+    photo_url: publicServicePhotoPath(s.photo),
+    custom: s.custom === true,
+  };
+}
+
 /**
  * @param {{ lat?: any, lng?: any, country?: string }} [where]
  *   the app's pin and the market it remembered (see resolveMarket).
@@ -137,7 +157,11 @@ async function buildPublicConfig(where = {}) {
     // Which services the app offers, which of them can be asked for "now",
     // and whether time slots have a limit (the app then asks which are full).
     service_booking: {
-      services: booking.services,
+      // In the order the app shows them. Each carries its names and short
+      // lines in both languages, its filter group and, when the admin chose
+      // one, a photo; app builds before 1.3.3 read only type, enabled and
+      // allow_now, and keep their own list.
+      services: booking.services.map(publicServiceRow),
       slot_capacity: booking.slot_capacity,
       // The app offers "Add a photo" only when this is true.
       photos: bookingPhotosEnabled(),
@@ -148,6 +172,9 @@ async function buildPublicConfig(where = {}) {
     server_time: new Date().toISOString(),
   };
 }
+
+// The photos an admin chose for services; open to anyone, kept for good.
+router.get("/service-photos/:id", sendServicePhoto);
 
 router.get("/public", async (_req, res) => {
   res.set("Cache-Control", "public, max-age=60");
