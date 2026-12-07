@@ -222,6 +222,7 @@ const _discountEligible = [
   'Car Wash - Exterior',
   'Car Wash - Full',
   'Tyre Change',
+  'Punctured Tyre Repair',
   'Car Wash - Full Polish',
   'Car Tinting',
 ];
