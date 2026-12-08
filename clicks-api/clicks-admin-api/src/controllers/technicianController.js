@@ -172,50 +172,102 @@ async function getLiveMapTechnicians(req, res) {
   }
 }
 
+const ASSIGNMENT_ROSTER_FIELDS =
+  "firstName lastName currentStatus applicationStatus isActive expertise assignedVehicle";
+/** Coalesces a burst of form loads into one read. Short enough to be invisible. */
+const ASSIGNMENT_ROSTER_MEMO_MS = 2000;
+let assignmentRosterMemo = { at: 0, technicians: null, pending: null };
+
+/** Drop the burst memo after an admin edit, so the edit shows on the next read. */
+function clearAssignmentRosterMemo() {
+  assignmentRosterMemo = { at: 0, technicians: null, pending: null };
+}
+
+/**
+ * Who can be given a job right now, straight from MongoDB.
+ *
+ * This list fills the "Assigned Technician" field, which only offers Online
+ * and On Job technicians. It used to come from the in-process roster (kept ten
+ * minutes) behind a 30 s payload cache. Status is written by the tech API, a
+ * different process, every time an app reconnects or drops, so a technician
+ * who was Online again was missing from the field for up to ten minutes, and
+ * one who had gone Offline was still offered. Measured on production: about
+ * nine minutes each way. Same fault, same cure, as the Live Map above.
+ *
+ * Only the vehicle labels (plate, make, model) are still cached: they do not
+ * move, and reading them costs three more round trips.
+ */
+async function loadAssignmentRoster() {
+  const active = (
+    await Technician.find({ isActive: { $ne: false } })
+      .select(ASSIGNMENT_ROSTER_FIELDS)
+      .lean()
+  ).sort((a, b) => {
+    const nameA = `${a.firstName || ""} ${a.lastName || ""}`.trim();
+    const nameB = `${b.firstName || ""} ${b.lastName || ""}`.trim();
+    return nameA.localeCompare(nameB);
+  });
+  const vehicleIds = [
+    ...new Set(
+      active
+        .map((t) => t.assignedVehicle)
+        .filter(Boolean)
+        .map((id) => String(id))
+    ),
+  ].sort();
+  const vehicles = vehicleIds.length
+    ? await getCachedPayload(
+        `clicks:admin:payload:assignment-vehicles:${vehicleIds.join(",")}`,
+        30000,
+        () =>
+          Vehicle.find({ _id: { $in: vehicleIds } })
+            .select("plateNumber make model year")
+            .populate("make", "makeName name")
+            .populate("model", "modelName name")
+            .lean()
+      )
+    : [];
+  const vehicleById = new Map(vehicles.map((v) => [String(v._id), v]));
+  return active.map((t) => ({
+    _id: t._id,
+    firstName: t.firstName,
+    lastName: t.lastName,
+    currentStatus: t.currentStatus,
+    applicationStatus: t.applicationStatus,
+    expertise: t.expertise || [],
+    assignedVehicle: t.assignedVehicle
+      ? vehicleById.get(String(t.assignedVehicle)) || null
+      : null,
+  }));
+}
+
+async function getFreshAssignmentRoster() {
+  if (
+    assignmentRosterMemo.technicians &&
+    Date.now() - assignmentRosterMemo.at < ASSIGNMENT_ROSTER_MEMO_MS
+  ) {
+    return assignmentRosterMemo.technicians;
+  }
+  if (assignmentRosterMemo.pending) return assignmentRosterMemo.pending;
+  const pending = loadAssignmentRoster()
+    .then((technicians) => {
+      if (assignmentRosterMemo.pending === pending) {
+        assignmentRosterMemo = { at: Date.now(), technicians, pending: null };
+      }
+      return technicians;
+    })
+    .catch((err) => {
+      if (assignmentRosterMemo.pending === pending) clearAssignmentRosterMemo();
+      throw err;
+    });
+  assignmentRosterMemo.pending = pending;
+  return pending;
+}
+
 // GET /api/technicians/assignment-roster — slim list for job/vehicle assignment UIs
 async function getAssignmentRoster(req, res) {
   try {
-    const technicians = await getCachedPayload(
-      "clicks:admin:payload:assignment-roster",
-      30000,
-      async () => {
-        const roster = await getSlimTechnicianRoster();
-        const active = roster
-          .filter((t) => t.isActive !== false)
-          .sort((a, b) => {
-            const nameA = `${a.firstName || ""} ${a.lastName || ""}`.trim();
-            const nameB = `${b.firstName || ""} ${b.lastName || ""}`.trim();
-            return nameA.localeCompare(nameB);
-          });
-        const vehicleIds = [
-          ...new Set(
-            active
-              .map((t) => t.assignedVehicle)
-              .filter(Boolean)
-              .map((id) => String(id))
-          ),
-        ];
-        const vehicles = vehicleIds.length
-          ? await Vehicle.find({ _id: { $in: vehicleIds } })
-              .select("plateNumber make model year")
-              .populate("make", "makeName name")
-              .populate("model", "modelName name")
-              .lean()
-          : [];
-        const vehicleById = new Map(vehicles.map((v) => [String(v._id), v]));
-        return active.map((t) => ({
-          _id: t._id,
-          firstName: t.firstName,
-          lastName: t.lastName,
-          currentStatus: t.currentStatus,
-          applicationStatus: t.applicationStatus,
-          expertise: t.expertise || [],
-          assignedVehicle: t.assignedVehicle
-            ? vehicleById.get(String(t.assignedVehicle)) || null
-            : null,
-        }));
-      }
-    );
+    const technicians = await getFreshAssignmentRoster();
 
     res.json({ technicians });
   } catch (err) {
@@ -266,20 +318,42 @@ async function getTechnicians(req, res) {
             .map((id) => String(id))
         ),
       ];
-      const vehicles = vehicleIds.length
-        ? await Vehicle.find({ _id: { $in: vehicleIds } })
-            .select("plateNumber make model")
-            .populate("make", "makeName")
-            .populate("model", "modelName")
-            .lean()
-        : [];
+      // Status moves every time a technician's app reconnects or drops, and
+      // the tech API writes it without telling this process. The roster copy
+      // can be ten minutes old, so read these three fields now. Runs beside
+      // the vehicle read, so the list is no slower.
+      const [vehicles, livePresence] = await Promise.all([
+        vehicleIds.length
+          ? Vehicle.find({ _id: { $in: vehicleIds } })
+              .select("plateNumber make model")
+              .populate("make", "makeName")
+              .populate("model", "modelName")
+              .lean()
+          : [],
+        slice.length
+          ? Technician.find({ _id: { $in: slice.map((t) => t._id) } })
+              .select("currentStatus applicationStatus isActive")
+              .lean()
+          : [],
+      ]);
       const vehicleById = new Map(vehicles.map((v) => [String(v._id), v]));
-      const technicians = slice.map((t) => ({
-        ...t,
-        assignedVehicle: t.assignedVehicle
-          ? vehicleById.get(String(t.assignedVehicle)) || t.assignedVehicle
-          : null,
-      }));
+      const presenceById = new Map(livePresence.map((p) => [String(p._id), p]));
+      const technicians = slice.map((t) => {
+        const live = presenceById.get(String(t._id));
+        return {
+          ...t,
+          ...(live
+            ? {
+                currentStatus: live.currentStatus,
+                applicationStatus: live.applicationStatus,
+                isActive: live.isActive,
+              }
+            : {}),
+          assignedVehicle: t.assignedVehicle
+            ? vehicleById.get(String(t.assignedVehicle)) || t.assignedVehicle
+            : null,
+        };
+      });
       return res.json({
         technicians: addSASToTechnicians(technicians),
         total: roster.length,
@@ -372,6 +446,7 @@ async function createTechnician(req, res) {
       isActive: true
     });
     invalidateTechnicianRoster();
+    clearAssignmentRosterMemo();
     res.status(201).json({ technician });
   } catch (err) {
     captureHandledError(err, req);
@@ -473,6 +548,7 @@ async function updateTechnician(req, res) {
     // edit did not show in the table for up to ten minutes.
     invalidateTechnicianRoster();
     clearLiveMapMemo();
+    clearAssignmentRosterMemo();
     res.json({ technician });
   } catch (err) {
     captureHandledError(err, req);
@@ -487,6 +563,7 @@ async function deleteTechnician(req, res) {
     if (!technician) return res.status(404).json({ message: "Technician not found" });
     invalidateTechnicianRoster();
     clearLiveMapMemo();
+    clearAssignmentRosterMemo();
     res.json({ message: "Technician deleted" });
   } catch (err) {
     captureHandledError(err, req);
@@ -586,6 +663,7 @@ async function toggleActiveStatus(req, res) {
     await technician.save();
     invalidateTechnicianRoster();
     clearLiveMapMemo();
+    clearAssignmentRosterMemo();
     await refreshTechnicianRoster();
 
     // This switch decides whether someone can work. It used to leave no trace.
@@ -826,6 +904,7 @@ async function assignVehicle(req, res) {
         { assignedVehicle: null },
         { new: true, runValidators: false }
       );
+      clearAssignmentRosterMemo();
       const updatedTech = await Technician.findById(id).populate('assignedVehicle');
       return res.json({ technician: updatedTech });
     }
@@ -875,6 +954,7 @@ async function assignVehicle(req, res) {
     
     // Update the vehicle to assign this technician
     await Vehicle.findByIdAndUpdate(vehicleId, { assignedTechnician: id });
+    clearAssignmentRosterMemo();
     
     const updatedTech = await Technician.findById(id).populate('assignedVehicle');
     res.json({ technician: updatedTech });
