@@ -277,11 +277,13 @@
     padding: 20px !important;
   }
 
-  .sos-actions {
+  .sos-actions,
+  .sos-footer {
     flex-direction: column;
   }
 
-  .sos-actions button {
+  .sos-actions button,
+  .sos-footer button {
     width: 100%;
   }
 

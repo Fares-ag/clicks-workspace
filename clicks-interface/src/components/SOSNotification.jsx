@@ -63,7 +63,9 @@ function SOSNotification({
     <div className="sos-notification-overlay">
       <div className="sos-notification-modal">
         <div className="sos-header">
-          <h2 className="sos-header-title">Emergency SOS Request</h2>
+          <div className="biz-job-header-titles">
+            <h2 className="sos-header-title">Emergency SOS Request</h2>
+          </div>
           <button className="sos-close-btn" onClick={onDismiss}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M11 1L1 11M1 1L11 11" stroke="#98A2B3" strokeWidth="1.67" strokeLinecap="round" strokeLinejoin="round"/>
@@ -189,53 +191,69 @@ function SOSNotification({
             </div>
           )}
 
-          <div className="sos-actions">
-            {mode === 'actions' && (
-              <>
-                <button className="sos-btn-create-job" onClick={() => onCreateJob(sosData)}>
-                  Create job
+        </div>
+
+        <div className="sos-footer">
+          {mode === 'actions' && (
+            <>
+              <button
+                type="button"
+                className="sos-dismiss-btn"
+                onClick={onDismiss}
+              >
+                Dismiss
+              </button>
+              {onCloseNotAJob && (
+                <button
+                  type="button"
+                  className="sos-btn-create-job sos-btn-muted"
+                  onClick={() => setMode('close')}
+                >
+                  Not a job
                 </button>
-                {onSchedule && (
-                  <button
-                    type="button"
-                    className="sos-btn-create-job sos-btn-secondary"
-                    onClick={() => setMode('schedule')}
-                  >
-                    Schedule
-                  </button>
-                )}
-                {onCloseNotAJob && (
-                  <button
-                    type="button"
-                    className="sos-btn-create-job sos-btn-muted"
-                    onClick={() => setMode('close')}
-                  >
-                    Not a job
-                  </button>
-                )}
-              </>
-            )}
-            {mode === 'schedule' && (
-              <>
-                <button className="sos-btn-create-job" disabled={busy || !scheduledFor} onClick={submitSchedule}>
-                  Confirm booking
+              )}
+              {onSchedule && (
+                <button
+                  type="button"
+                  className="sos-btn-create-job sos-btn-secondary"
+                  onClick={() => setMode('schedule')}
+                >
+                  Schedule
                 </button>
-                <button className="sos-close-btn" style={{ marginTop: 8 }} onClick={() => setMode('actions')}>
-                  Back
-                </button>
-              </>
-            )}
-            {mode === 'close' && (
-              <>
-                <button className="sos-btn-create-job" disabled={busy || !closeReason.trim()} onClick={submitClose}>
-                  Close request
-                </button>
-                <button className="sos-close-btn" style={{ marginTop: 8 }} onClick={() => setMode('actions')}>
-                  Back
-                </button>
-              </>
-            )}
-          </div>
+              )}
+              <button className="sos-btn-create-job" onClick={() => onCreateJob(sosData)}>
+                Create job
+              </button>
+            </>
+          )}
+          {mode === 'schedule' && (
+            <>
+              <button
+                type="button"
+                className="sos-dismiss-btn"
+                onClick={() => setMode('actions')}
+              >
+                Back
+              </button>
+              <button className="sos-btn-create-job" disabled={busy || !scheduledFor} onClick={submitSchedule}>
+                Confirm booking
+              </button>
+            </>
+          )}
+          {mode === 'close' && (
+            <>
+              <button
+                type="button"
+                className="sos-dismiss-btn"
+                onClick={() => setMode('actions')}
+              >
+                Back
+              </button>
+              <button className="sos-btn-create-job" disabled={busy || !closeReason.trim()} onClick={submitClose}>
+                Close request
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
