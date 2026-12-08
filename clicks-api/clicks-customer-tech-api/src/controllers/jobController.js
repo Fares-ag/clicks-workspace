@@ -725,6 +725,39 @@ const markCompleted = async (req, res) => {
         error: "Job ID must be 64 characters or fewer",
       });
     }
+    // The Job ID comes from the technician's paper book, so one number is one
+    // job. A repeat is a typing slip or a made-up number, and it makes finance
+    // search and money requests land on the wrong job.
+    if (jobReference) {
+      const repeat = await Job.findOne({
+        _id: { $ne: job._id },
+        assignedTechnician: job.assignedTechnician,
+        job_status: { $ne: "cancelled" },
+        job_reference: {
+          $regex: `^${jobReference.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+          $options: "i",
+        },
+      })
+        .select("_id")
+        .lean();
+      if (repeat) {
+        recordTechnicianActivity({
+          req,
+          technicianId: req.user.id,
+          event: "job.complete_blocked",
+          outcome: "blocked",
+          message: "Complete blocked — Job ID already used on another job",
+          statusCode: 400,
+          jobId: job._id,
+          jobReference,
+          metadata: { reason: "job_reference_repeated", other_job_id: String(repeat._id) },
+        });
+        return res.status(400).json({
+          error: "This Job ID is already used on another of your jobs. Check your book and enter the right number.",
+          code: "job_reference_repeated",
+        });
+      }
+    }
     const completionSet = { job_reference: jobReference };
     const notes = req.body?.completion_notes ?? req.body?.notes;
     if (typeof notes === "string" && notes.trim()) {
