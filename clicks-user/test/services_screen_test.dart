@@ -2,6 +2,7 @@
 // narrow the list, and each photo it shows is really in the app.
 import 'dart:io';
 
+import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/features/membership/membership_cubit.dart';
 import 'package:clicks_user/features/services/services_screen.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ const _allServices = [
   'Battery Change',
   'Oil Change',
   'Tyre Change',
+  'Punctured Tyre Repair',
   'Full Service',
   'Car Wash - Interior',
   'Car Wash - Exterior',
@@ -51,8 +53,43 @@ Future<void> _open(WidgetTester tester) async {
   await tester.pump();
 }
 
+Map<String, Object?> _row(
+  String type, {
+  bool enabled = true,
+  String group = 'maintenance',
+  String? nameEn,
+  String nameAr = 'اسم',
+  String descEn = '',
+  bool custom = false,
+}) =>
+    {
+      'type': type,
+      'enabled': enabled,
+      'allow_now': true,
+      'group': group,
+      'name_en': nameEn ?? type,
+      'name_ar': nameAr,
+      'desc_en': descEn,
+      'desc_ar': '',
+      'photo_url': null,
+      'custom': custom,
+    };
+
+/// The keys of the cards on screen, top to bottom.
+List<String> _shownOrder(WidgetTester tester) {
+  final keys = tester
+      .widgetList(find.byWidgetPredicate((w) =>
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('service-')))
+      .map((w) => (w.key as ValueKey<String>).value.substring(8))
+      .toList();
+  return keys;
+}
+
 void main() {
-  testWidgets('offers all ten services', (tester) async {
+  tearDown(PublicConfig.resetServiceBookingForTests);
+
+  testWidgets('offers all eleven services', (tester) async {
     await _open(tester);
     for (final type in _allServices) {
       expect(_card(type), findsOneWidget, reason: type);
@@ -83,6 +120,44 @@ void main() {
     }
   });
 
+  testWidgets(
+      "with the admin's list: its order, its names, its groups, and an added "
+      'service; switched-off ones are left out', (tester) async {
+    PublicConfig.applyServiceBooking({
+      'services': [
+        _row('Engine Detailing',
+            group: 'wash', descEn: 'A clean engine bay', custom: true),
+        _row('Oil Change', nameEn: 'Oil Service'),
+        _row('Battery Change', enabled: false),
+        _row('Car Tinting', group: 'other'),
+      ],
+    });
+    await _open(tester);
+
+    expect(
+        _shownOrder(tester), ['Engine Detailing', 'Oil Change', 'Car Tinting']);
+    expect(find.text('Engine Detailing'), findsOneWidget);
+    expect(find.text('A clean engine bay'), findsOneWidget);
+    expect(find.text('Oil Service'), findsOneWidget);
+    expect(_card('Battery Change'), findsNothing);
+
+    await _choose(tester, 'services.group_wash');
+    expect(_shownOrder(tester), ['Engine Detailing']);
+    // No maintenance chip would be wrong: Oil Change is maintenance.
+    expect(find.text('services.group_maintenance'), findsOneWidget);
+  });
+
+  testWidgets("an added service without a photo still draws a card",
+      (tester) async {
+    PublicConfig.applyServiceBooking({
+      'services': [_row('Engine Detailing', custom: true)],
+    });
+    await _open(tester);
+    expect(_card('Engine Detailing'), findsOneWidget);
+    expect(find.byIcon(Icons.home_repair_service_outlined), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test('every service photo the screen names is in the app', () {
     final source =
         File('lib/features/services/services_screen.dart').readAsStringSync();
@@ -90,7 +165,7 @@ void main() {
         .allMatches(source)
         .map((m) => m.group(1)!)
         .toList();
-    expect(photos, hasLength(10));
+    expect(photos, hasLength(11));
     for (final photo in photos) {
       expect(File(photo).existsSync(), isTrue, reason: photo);
     }

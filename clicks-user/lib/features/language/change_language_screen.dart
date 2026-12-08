@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/services/watch_bridge.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import '../../core/helper/app_snack_bars.dart';
 import '../../core/helper/extensions.dart';
 import '../../core/routing/routes.dart';
 import '../../core/services/fcm_notification_service.dart';
-import '../../core/services/watch_bridge.dart';
 import '../../core/theme/text_styles.dart';
 
 class LanguageSelectionScreen extends StatefulWidget {

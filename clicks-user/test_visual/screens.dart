@@ -664,6 +664,55 @@ final List<ShotScreen> screens = [
   ),
   ShotScreen('activity', (_) => const MainScreen(), after: _tab(1)),
   ShotScreen('services', (_) => const MainScreen(), after: _tab(2)),
+  // The admin's list (App Settings): an added service first, without a
+  // photo, one built-in renamed, one switched off.
+  ShotScreen(
+    'services_admin',
+    (_) {
+      // Before the tabs are built: the Services tab reads the list once.
+      Map<String, Object?> row(String type, String en, String ar,
+              {String group = 'maintenance',
+              String descEn = '',
+              String descAr = '',
+              bool enabled = true,
+              bool custom = false}) =>
+          {
+            'type': type,
+            'enabled': enabled,
+            'allow_now': true,
+            'group': group,
+            'name_en': en,
+            'name_ar': ar,
+            'desc_en': descEn,
+            'desc_ar': descAr,
+            'photo_url': null,
+            'custom': custom,
+          };
+      PublicConfig.applyServiceBooking({
+        'services': [
+          row('Windscreen Repair', 'Windscreen Repair', 'إصلاح الزجاج الأمامي',
+              group: 'other',
+              descEn: 'Chips and cracks fixed where you are',
+              descAr: 'إصلاح الشقوق في مكانك',
+              custom: true),
+          row('Oil Change', 'Oil Service', 'خدمة الزيت',
+              descEn: 'Oil and filter, at your door',
+              descAr: 'زيت وفلتر عند باب منزلك'),
+          row('Battery Change', 'Battery Change', 'تغيير البطارية',
+              enabled: false),
+          row('Punctured Tyre Repair', 'Puncture Repair', 'بنشر',
+              descEn: 'Fix a punctured tire on the spot',
+              descAr: 'إصلاح الإطار المثقوب في مكانك'),
+          row('Car Wash - Full', 'Car Wash - Full', 'غسيل السيارة - كامل',
+              group: 'wash',
+              descEn: 'Inside and out',
+              descAr: 'من الداخل والخارج'),
+        ],
+      });
+      return const MainScreen();
+    },
+    after: _tab(2),
+  ),
   // A member: covered services say so on their tile.
   ShotScreen(
     'services_member',

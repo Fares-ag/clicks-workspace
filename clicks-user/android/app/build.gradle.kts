@@ -108,6 +108,8 @@ play {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // The link to the watch (WatchBridge.kt, WatchRelayService.kt).
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
 }
 
 // shared_preferences_android pulls androidx.datastore 1.1.7, whose

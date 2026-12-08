@@ -6,6 +6,7 @@ import '../helper/cache_helper.dart';
 import '../helper/phone_number.dart';
 import 'app_config.dart';
 import 'market.dart';
+import 'service_catalog.dart';
 
 /// Runtime config served by the API at `GET /api/config/public` (WS-I 2).
 ///
@@ -81,6 +82,20 @@ class PublicConfig {
   /// server says so: it needs file storage that production does not have yet.
   static bool bookingPhotos = false;
 
+  /// The Services tab as the admin set it up, in the order to show; empty
+  /// until a server that sends names answers (the app's own list is used).
+  static List<ServiceCatalogEntry> serviceCatalog = const [];
+
+  /// The admin's entry for a service, ignoring case; null if none.
+  static ServiceCatalogEntry? serviceEntry(String? serviceType) {
+    final key = (serviceType ?? '').trim().toLowerCase();
+    if (key.isEmpty) return null;
+    for (final entry in serviceCatalog) {
+      if (entry.type.toLowerCase() == key) return entry;
+    }
+    return null;
+  }
+
   /// False when an admin switched the service off.
   static bool serviceEnabled(String serviceType) =>
       _serviceRules[serviceType]?.enabled ?? true;
@@ -94,6 +109,7 @@ class PublicConfig {
   static void applyServiceBooking(Object? raw) {
     if (raw is! Map) return;
     final rules = <String, ({bool enabled, bool allowNow})>{};
+    final catalog = <ServiceCatalogEntry>[];
     final services = raw['services'];
     if (services is List) {
       for (final row in services) {
@@ -104,9 +120,13 @@ class PublicConfig {
           enabled: row['enabled'] != false,
           allowNow: row['allow_now'] != false,
         );
+        final entry =
+            ServiceCatalogEntry.fromJson(row, apiBase: AppConfig.apiBaseUrl);
+        if (entry != null) catalog.add(entry);
       }
     }
     if (rules.isNotEmpty) _serviceRules = rules;
+    if (catalog.isNotEmpty) serviceCatalog = List.unmodifiable(catalog);
     final capacity = raw['slot_capacity'];
     slotCapacity = capacity is num ? capacity.toInt() : 0;
     bookingPhotos = raw['photos'] == true;
@@ -115,6 +135,7 @@ class PublicConfig {
   /// Back to "nothing heard from the server" (tests).
   static void resetServiceBookingForTests() {
     _serviceRules = const {};
+    serviceCatalog = const [];
     slotCapacity = 0;
     bookingPhotos = false;
   }

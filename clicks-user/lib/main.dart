@@ -97,8 +97,9 @@ Future<void> _bootstrap() async {
       child: const AppRoot(),
     ),
   );
-  // After the first frame: the app's language is known only once AppRoot
-  // has built (it sets Intl.defaultLocale).
+  // The customer's watch and car are given the same sign-in, and told when
+  // it ends. After the first frame: the app's language is known only once
+  // AppRoot has built (it sets Intl.defaultLocale).
   WidgetsBinding.instance.addPostFrameCallback((_) => WatchBridge.instance.start());
 }
 

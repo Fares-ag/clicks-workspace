@@ -103,6 +103,7 @@ const Map<String, String> _servicePhotos = {
   'Battery Change': 'assets/images/service_battery.jpg',
   'Oil Change': 'assets/images/service_oil.jpg',
   'Tyre Change': 'assets/images/service_tyre.jpg',
+  'Punctured Tyre Repair': 'assets/images/service_puncture.jpg',
   'Full Service': 'assets/images/service_full_service.jpg',
   'Car Wash - Interior': 'assets/images/service_wash_interior.jpg',
   'Car Wash - Exterior': 'assets/images/service_wash_exterior.jpg',

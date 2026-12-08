@@ -1,5 +1,6 @@
 import 'package:clicks_user/core/components/clicks_app_header.dart';
 import 'package:clicks_user/core/config/public_config.dart';
+import 'package:clicks_user/core/config/service_catalog.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -61,6 +62,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
       photo: 'assets/images/service_tyre.jpg',
     ),
     _ServiceOption(
+      serviceType: 'Punctured Tyre Repair',
+      titleKey: 'services.punctured_tyre_repair',
+      descriptionKey: 'services.desc_punctured_tyre_repair',
+      group: _ServiceGroup.maintenance,
+      photo: 'assets/images/service_puncture.jpg',
+    ),
+    _ServiceOption(
       serviceType: 'Full Service',
       titleKey: 'services.full_service',
       descriptionKey: 'services.desc_full_service',
@@ -111,12 +119,50 @@ class _ServicesScreenState extends State<ServicesScreen> {
     ),
   ];
 
+  static _ServiceGroup _groupNamed(String name, _ServiceGroup fallback) =>
+      switch (name) {
+        'maintenance' => _ServiceGroup.maintenance,
+        'wash' => _ServiceGroup.wash,
+        'other' => _ServiceGroup.other,
+        _ => fallback,
+      };
+
+  /// What to offer, in order. With the admin's list (App Settings): its
+  /// order, names, groups and photos, the app's own photo and words where
+  /// the admin set none, and the services an admin added. Without it (an
+  /// older server): the app's own list. Services switched off are left out.
+  static List<_ServiceOption> _offered() {
+    final catalog = PublicConfig.serviceCatalog;
+    if (catalog.isEmpty) {
+      return _services
+          .where((service) => PublicConfig.serviceEnabled(service.serviceType))
+          .toList();
+    }
+    final own = {for (final s in _services) s.serviceType.toLowerCase(): s};
+    return [
+      for (final entry in catalog)
+        if (entry.enabled) _optionFor(entry, own[entry.type.toLowerCase()]),
+    ];
+  }
+
+  static _ServiceOption _optionFor(
+    ServiceCatalogEntry entry,
+    _ServiceOption? own,
+  ) {
+    return _ServiceOption(
+      serviceType: entry.type,
+      titleKey: own?.titleKey ?? '',
+      descriptionKey: own?.descriptionKey ?? '',
+      group: _groupNamed(entry.group, own?.group ?? _ServiceGroup.other),
+      photo: own?.photo,
+      entry: entry,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Services an admin switched off are not offered.
-    final offered = _services
-        .where((service) => PublicConfig.serviceEnabled(service.serviceType))
-        .toList();
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final offered = _offered();
     final groups = offered.map((service) => service.group).toSet();
     final group = groups.contains(_group) ? _group : null;
     final shown = offered
@@ -195,7 +241,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         onTap: () => openServiceRequestBottomSheet(
                           context,
                           serviceType: service.serviceType,
-                          serviceLabel: service.titleKey.tr(),
+                          serviceLabel: service.title(arabic),
                         ),
                       ),
                     ),
@@ -274,18 +320,20 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = service.titleKey.tr();
-    final description = service.descriptionKey.tr();
     // Localizations, not context.locale: this card is also built in tests
     // that have no EasyLocalization above it.
-    final coverLabel = _coverLabel(
-      Localizations.localeOf(context).languageCode == 'ar',
-    );
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final title = service.title(arabic);
+    final description = service.description(arabic);
+    final coverLabel = _coverLabel(arabic);
 
     return Semantics(
       button: true,
-      label: [title, description, if (coverLabel != null) coverLabel]
-          .join('. '),
+      label: [
+        title,
+        if (description.isNotEmpty) description,
+        if (coverLabel != null) coverLabel,
+      ].join('. '),
       onTap: onTap,
       excludeSemantics: true,
       child: ClipRRect(
@@ -297,11 +345,7 @@ class _ServiceCard extends StatelessWidget {
             children: [
               // Grey while the photo decodes, so the card never flashes white.
               const ColoredBox(color: ColorsManager.cardBorder),
-              Image.asset(
-                service.photo,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-              ),
+              _ServicePhoto(service: service),
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -343,16 +387,17 @@ class _ServiceCard extends StatelessWidget {
                         color: Colors.white,
                       ),
                     ),
-                    Text(
-                      description,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyles.font14Medium.copyWith(
-                        fontSize: 12.5.sp,
-                        fontWeight: FontWeight.w400,
-                        color: Colors.white.withValues(alpha: 0.88),
+                    if (description.isNotEmpty)
+                      Text(
+                        description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyles.font14Medium.copyWith(
+                          fontSize: 12.5.sp,
+                          fontWeight: FontWeight.w400,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -413,10 +458,17 @@ class _Pill extends StatelessWidget {
 
 class _ServiceOption {
   final String serviceType;
+
+  /// The app's own words; '' for a service an admin added.
   final String titleKey;
   final String descriptionKey;
   final _ServiceGroup group;
-  final String photo;
+
+  /// The app's own photo; null for a service an admin added.
+  final String? photo;
+
+  /// The admin's words and photo (App Settings), when the server sent them.
+  final ServiceCatalogEntry? entry;
 
   const _ServiceOption({
     required this.serviceType,
@@ -424,7 +476,71 @@ class _ServiceOption {
     required this.descriptionKey,
     required this.group,
     required this.photo,
+    this.entry,
   });
+
+  String title(bool arabic) {
+    final named = entry?.name(arabic: arabic) ?? '';
+    if (named.isNotEmpty) return named;
+    return titleKey.isEmpty ? serviceType : titleKey.tr();
+  }
+
+  /// The admin's short line when the server sent one (it may be left empty
+  /// on purpose), else the app's own.
+  String description(bool arabic) {
+    final admin = entry;
+    if (admin != null) return admin.description(arabic: arabic);
+    return descriptionKey.isEmpty ? '' : descriptionKey.tr();
+  }
+}
+
+/// The card's picture: the admin's photo, else the app's own, else (a
+/// service an admin added without one) a plain brand-red card. A photo that
+/// cannot be loaded falls back the same way.
+class _ServicePhoto extends StatelessWidget {
+  final _ServiceOption service;
+
+  const _ServicePhoto({required this.service});
+
+  Widget _ownOrPlain() {
+    final photo = service.photo;
+    if (photo != null) {
+      return Image.asset(photo, fit: BoxFit.cover, gaplessPlayback: true);
+    }
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [Color(0xFFB8302C), ColorsManager.mainColor, Color(0xFF6E1414)],
+          stops: [0, 0.55, 1],
+        ),
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.topEnd,
+        child: Padding(
+          padding: EdgeInsets.all(12.w),
+          child: Icon(
+            Icons.home_repair_service_outlined,
+            size: 40.sp,
+            color: Colors.white.withValues(alpha: 0.35),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = service.entry?.photoUrl;
+    if (url == null) return _ownOrPlain();
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => _ownOrPlain(),
+    );
+  }
 }
 
 /// The way from Services to the packages: one quiet row above the filters.
