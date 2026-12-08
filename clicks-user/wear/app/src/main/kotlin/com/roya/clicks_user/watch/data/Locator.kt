@@ -81,7 +81,9 @@ class Locator(private val context: Context) {
                     geocoder.getFromLocation(fix.latitude, fix.longitude, 1)?.firstOrNull()
                 }
             } ?: return@withTimeoutOrNull null
-            val area = address.subLocality ?: address.thoroughfare ?: address.featureName
+            // A place with no street or district name comes back as a Plus Code ("8FGQ+V4P"): leave it out.
+            val area = listOf(address.subLocality, address.thoroughfare, address.featureName)
+                .firstOrNull { !it.isNullOrBlank() && !PLUS_CODE.matches(it) }
             val city = address.locality ?: address.adminArea
             listOfNotNull(area?.takeIf { it.isNotBlank() && it != city }, city?.takeIf { it.isNotBlank() })
                 .joinToString(if (language == "ar") "، " else ", ")
@@ -89,5 +91,9 @@ class Locator(private val context: Context) {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private companion object {
+        val PLUS_CODE = Regex("^[23456789CFGHJMPQRVWX]{2,8}\\+[23456789CFGHJMPQRVWX]*([ ,].*)?$", RegexOption.IGNORE_CASE)
     }
 }

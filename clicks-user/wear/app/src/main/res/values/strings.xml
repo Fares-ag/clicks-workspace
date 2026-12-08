@@ -30,20 +30,20 @@
     <string name="on_hold_title">Your job is paused</string>
     <string name="on_hold_body">We will update you as soon as it resumes.</string>
     <string name="complete_title">Service complete</string>
-    <string name="complete_body">Thank you for using Sanad.</string>
+    <string name="complete_body">Thank you for using Sanad RSA.</string>
     <string name="done">Done</string>
     <string name="cancelled_title">Request cancelled</string>
     <string name="cancelled_body">Hold the button again if you still need help.</string>
     <string name="outside_title">We don\'t cover this place yet</string>
     <string name="outside_body">Call us and we will help.</string>
-    <string name="call_sanad">Call Sanad</string>
+    <string name="call_sanad">Call Sanad RSA</string>
     <string name="no_location_title">Can\'t get your location</string>
     <string name="no_location_body">Move to open sky, or use the phone.</string>
     <string name="try_again">Try again</string>
     <string name="location_off_title">Location is off</string>
     <string name="location_off_body">Turn it on in the watch\'s settings.</string>
     <string name="permission_title">Allow location</string>
-    <string name="permission_body">Sanad needs it to send help to you.</string>
+    <string name="permission_body">Sanad RSA needs it to send help to you.</string>
     <string name="allow">Allow</string>
     <string name="no_connection_title">No connection</string>
     <string name="no_connection_body">The watch and the phone are both offline.</string>
@@ -61,7 +61,7 @@
     <string name="opened_on_phone">Opened on your phone</string>
     <string name="phone_not_reached">Phone not reached</string>
     <string name="sign_in_title">Sign in on your phone</string>
-    <string name="sign_in_body">Open Sanad on your phone once, then come back.</string>
+    <string name="sign_in_body">Open Sanad RSA on your phone once, then come back.</string>
     <string name="throttled_title">Too many requests</string>
     <string name="throttled_body">Call us if you still need help.</string>
     <string name="busy_title">A request is already open</string>
@@ -71,4 +71,6 @@
     <string name="sos_off_title">SOS is not available now</string>
     <string name="sos_off_body">Call us and we will help.</string>
     <string name="call">Call</string>
+    <string name="channel_ongoing">Your request</string>
+    <string name="channel_updates">Request updates</string>
 </resources>

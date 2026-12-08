@@ -89,6 +89,7 @@ class WatchViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onShown() {
         visible = true
+        FollowService.visible = true
         viewModelScope.launch {
             store.pull()
             refresh()
@@ -113,6 +114,7 @@ class WatchViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onHidden() {
         visible = false
+        FollowService.visible = false
         poll?.cancel()
     }
 
@@ -132,6 +134,8 @@ class WatchViewModel(app: Application) : AndroidViewModel(app) {
         SosTileService.remember(getApplication(), state)
         val current = _screen.value
         if (state.phase.live) {
+            // Keeps following it once the screen sleeps. Started here, while the app is on the screen.
+            if (visible) FollowService.start(getApplication(), state)
             if (state.phase == Phase.EN_ROUTE) {
                 val eta = state.etaMinutes
                 if (eta != null && (etaStart == null || eta > etaStart!!)) etaStart = eta

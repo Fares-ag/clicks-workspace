@@ -104,6 +104,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // The tile.

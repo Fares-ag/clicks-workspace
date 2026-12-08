@@ -2,12 +2,15 @@ package com.roya.clicks_user.watch
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +37,9 @@ class MainActivity : ComponentActivity() {
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         model.onPermission(result.values.any { it })
     }
+
+    /** Asked once a request is running, for the notices that follow it (FollowService). */
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +69,13 @@ class MainActivity : ComponentActivity() {
                     call = model::call,
                     phone = model::openOnPhone,
                 )
+            }
+
+            val live = screen is Screen.Live
+            LaunchedEffect(live) {
+                if (live && Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
 
             WatchTheme(language) {

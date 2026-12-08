@@ -71,4 +71,6 @@
     <string name="sos_off_title">خدمة النجدة غير متاحة الآن</string>
     <string name="sos_off_body">اتصل بنا وسنساعدك.</string>
     <string name="call">اتصال</string>
+    <string name="channel_ongoing">طلبك</string>
+    <string name="channel_updates">تحديثات الطلب</string>
 </resources>
