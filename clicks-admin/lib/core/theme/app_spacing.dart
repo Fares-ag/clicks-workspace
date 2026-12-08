@@ -15,6 +15,12 @@ abstract final class AppRadii {
   static const double md = 8;
   static const double lg = 12;
   static const double xl = 16;
+
+  /// White cards and list groups.
+  static const double card = 16;
+
+  /// Big buttons (48 px and up).
+  static const double button = 14;
 }
 
 abstract final class AppShadows {

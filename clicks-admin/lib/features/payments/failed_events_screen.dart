@@ -3,16 +3,17 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
-import '../../core/api/end_points.dart';
-import '../../core/components/admin_data_table.dart';
+import '../../core/components/dispatch_ui.dart';
+import '../../core/helper/qatar_date.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import 'payment_ui.dart';
+import 'money_ui.dart';
+import 'payments_api.dart';
 
-/// Outbox events (technician credit, partner earnings, ...) that exhausted
-/// their retries. Replay puts one back in the queue with a fresh retry budget
-/// and tries it immediately; handlers are idempotent, so replay never double-pays.
+/// Outbox events (technician credit, partner earnings, ...) that failed
+/// every retry. Replay requeues one with a fresh budget and runs it now;
+/// handlers are idempotent, so a replay never double-pays.
 class FailedEventsScreen extends StatefulWidget {
   const FailedEventsScreen({super.key});
 
@@ -21,183 +22,192 @@ class FailedEventsScreen extends StatefulWidget {
 }
 
 class _FailedEventsScreenState extends State<FailedEventsScreen> {
-  static const _pageSize = 50;
-  final List<Map<String, dynamic>> _items = [];
-  int _total = 0;
-  int _page = 1;
-  bool _loading = false;
-  String? _error;
-  final Set<String> _replaying = {};
+  String? _replayingId;
+  late final PagedLoader _loader = PagedLoader(
+    endpoint: PaymentsApi.failedOutbox,
+    listKey: 'events',
+  )..refresh();
 
   @override
-  void initState() {
-    super.initState();
-    _load(refresh: true);
-  }
-
-  Future<void> _load({bool refresh = false}) async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-      if (refresh) {
-        _page = 1;
-        _items.clear();
-      }
-    });
-    final res = await DioHelper.getData(
-      url: EndPoints.outboxFailed,
-      query: {'page': _page, 'limit': _pageSize},
-    );
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      final data = res.data;
-      if (res.statusCode == 200 && data is Map) {
-        final list = data['events'];
-        if (list is List) {
-          _items.addAll(list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)));
-        }
-        _total = int.tryParse('${data['total']}') ?? _items.length;
-      } else {
-        _error = DioHelper.errorMessage(res) ?? 'Failed to load events';
-      }
-    });
+  void dispose() {
+    _loader.dispose();
+    super.dispose();
   }
 
   Future<void> _replay(Map<String, dynamic> event) async {
-    final id = event['_id']?.toString() ?? '';
-    if (id.isEmpty || _replaying.contains(id)) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Replay event'),
-        content: Text(
-          'Re-run "${event['type']}" now with a fresh retry budget? The handler is '
-          'idempotent, so money already credited is not credited twice.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Replay')),
-        ],
-      ),
+    final type = textOf(event, 'type');
+    final ok = await confirmAction(
+      context,
+      title: 'Replay this event?',
+      message: 'Re-run "$type" now with a fresh retry budget?',
+      confirm: 'Replay',
     );
-    if (ok != true || !mounted) return;
-    setState(() => _replaying.add(id));
-    final res = await DioHelper.postData(url: EndPoints.outboxReplay(id));
+    if (!ok || !mounted) return;
+    setState(() => _replayingId = textOf(event, '_id'));
+    final res = await DioHelper.postData(
+      url: PaymentsApi.replay(textOf(event, '_id')),
+    );
     if (!mounted) return;
-    setState(() => _replaying.remove(id));
-    final data = res.data;
-    if (res.statusCode == 200 && data is Map) {
-      final delivered = data['delivered'] == true;
-      PaymentUi.snack(
+    setState(() => _replayingId = null);
+    if (DioHelper.isOk(res)) {
+      final delivered = mapOf(res.data)?['delivered'] == true;
+      showToast(
         context,
         delivered
-            ? 'Replayed and delivered'
-            : 'Requeued — it did not go through yet; the worker keeps retrying',
-        error: !delivered,
+            ? 'Replayed and delivered.'
+            : 'Requeued — it did not go through yet; the worker keeps retrying.',
       );
+      _loader.refresh();
     } else {
-      PaymentUi.snack(
+      showToast(
         context,
-        DioHelper.errorMessage(res) ?? 'Replay failed',
+        paymentError(res, fallback: 'Replay failed'),
         error: true,
       );
     }
-    _load(refresh: true);
   }
 
-  void _showPayload(Map<String, dynamic> event) {
-    String pretty;
-    try {
-      pretty = const JsonEncoder.withIndent('  ').convert(event['payload']);
-    } catch (_) {
-      pretty = event['payload']?.toString() ?? '';
-    }
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(event['type']?.toString() ?? 'Event'),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Last error', style: AdminTypography.label),
-                SelectableText(
-                  event['last_error']?.toString() ?? '—',
-                  style: AdminTypography.body.copyWith(color: AppColors.danger),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text('Payload', style: AdminTypography.label),
-                SelectableText(
-                  pretty,
-                  style: AdminTypography.caption.copyWith(fontFamily: 'monospace'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-        ],
-      ),
+  void _view(Map<String, dynamic> event) {
+    showMoneySheet<void>(
+      context,
+      title: textOf(event, 'type'),
+      builder: (_) => _PayloadView(event: event),
     );
-  }
-
-  List<Widget> _row(Map<String, dynamic> e) {
-    final id = e['_id']?.toString() ?? '';
-    final busy = _replaying.contains(id);
-    return [
-      PaymentCell(
-        e['type']?.toString() ?? '—',
-        sub: PaymentUi.dateTime(e['created_at']),
-        bold: true,
-      ),
-      PaymentCell('${e['attempts'] ?? 0}'),
-      PaymentCell(e['last_error']?.toString() ?? '—', color: AppColors.danger),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: busy ? null : () => _replay(e),
-          icon: busy
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.replay, size: 18),
-          label: const Text('Replay'),
-        ),
-      ),
-    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    return PaymentsListLayout(
-      title: 'Failed events',
-      description: 'Background jobs (technician credit, partner earnings, ...) that '
-          'failed every retry. Fix the cause, then Replay. Tap a row for the payload.',
-      columns: const [
-        AdminTableColumn(label: 'Type / created', flex: 3),
-        AdminTableColumn(label: 'Attempts', flex: 1),
-        AdminTableColumn(label: 'Last error', flex: 5),
-        AdminTableColumn(label: '', flex: 2, badge: true),
-      ],
-      rows: _items.map(_row).toList(),
-      loading: _loading,
-      error: _error,
-      onRefresh: () => _load(refresh: true),
-      hasMore: _items.isNotEmpty && _items.length < _total,
-      onLoadMore: () {
-        _page += 1;
-        _load();
-      },
-      onRowTap: (index) => _showPayload(_items[index]),
-      emptyMessage: 'No failed events',
+    return RefreshWhileOpen(
+      onRefresh: _loader.refresh,
+      child: PagedCardList(
+        loader: _loader,
+        emptyMessage: 'No failed events. Everything went through.',
+        header: const [
+          PageIntro(
+            'Background jobs (technician credit, partner earnings, ...) that failed every retry. '
+            'Fix the cause, then Replay. Tap a card for the payload.',
+          ),
+        ],
+        cardBuilder: (context, e) {
+          final id = textOf(e, '_id');
+          return DispatchCard(
+            onTap: () => _view(e),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  textOf(e, 'type'),
+                  style: AdminTypography.body.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '${QatarDate.formatDateTime(e['created_at'])} · Attempts: ${e['attempts'] ?? 0}',
+                  style: AdminTypography.caption,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  textOf(e, 'last_error').isEmpty
+                      ? '—'
+                      : textOf(e, 'last_error'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AdminTypography.caption.copyWith(
+                    color: AppColors.danger,
+                  ),
+                ),
+                CardActions(
+                  children: [
+                    SmallAction(
+                      label: 'Payload',
+                      icon: Icons.data_object,
+                      onPressed: () => _view(e),
+                    ),
+                    SmallAction(
+                      label: _replayingId == id ? 'Replaying…' : 'Replay',
+                      icon: Icons.replay,
+                      primary: true,
+                      loading: _replayingId == id,
+                      onPressed: _replayingId == null ? () => _replay(e) : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
+}
+
+class _PayloadView extends StatefulWidget {
+  const _PayloadView({required this.event});
+  final Map<String, dynamic> event;
+
+  @override
+  State<_PayloadView> createState() => _PayloadViewState();
+}
+
+class _PayloadViewState extends State<_PayloadView> {
+  // Formatted once, not on every build.
+  late final String _pretty = () {
+    try {
+      return const JsonEncoder.withIndent(
+        '  ',
+      ).convert(widget.event['payload']);
+    } catch (_) {
+      return '${widget.event['payload'] ?? ''}';
+    }
+  }();
+
+  @override
+  Widget build(BuildContext context) {
+    final mono = AdminTypography.caption.copyWith(
+      fontFamily: 'monospace',
+      fontSize: 12,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Last error',
+          style: AdminTypography.body.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        _box(
+          SelectableText(
+            textOf(widget.event, 'last_error').isEmpty
+                ? '—'
+                : textOf(widget.event, 'last_error'),
+            style: mono.copyWith(color: AppColors.danger),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Payload',
+          style: AdminTypography.body.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        _box(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SelectableText(
+              _pretty,
+              style: mono.copyWith(color: AppColors.textPrimary),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _box(Widget child) => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: AppColors.selection,
+      borderRadius: BorderRadius.circular(AppRadii.md),
+    ),
+    child: child,
+  );
 }

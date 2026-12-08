@@ -1,88 +1,126 @@
-import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
+import '../../core/auth/admin_roles.dart';
 import '../../core/config/app_config.dart';
 import '../../core/helper/cache_helper.dart';
-import '../../core/notifications/admin_notification_service.dart';
 
 part 'login_state.dart';
 
+/// What the sign-in screen asks for next.
+enum LoginStep { password, twoStep, newPassword }
+
+/// Admin sign-in (POST /api/auth/login).
+///
+/// The server may answer a right password with `{step: "two_step"}` (the
+/// code from the authenticator app) or `{step: "new_password"}` (a new
+/// password is required), and no tokens yet. The same request is sent again
+/// with `code` and/or `newPassword` added. The old app took that answer as
+/// "Invalid login response".
 class LoginCubit extends Cubit<LoginState> {
   LoginCubit() : super(LoginInitial());
 
-  Future<void> login({
-    required String email,
-    required String password,
-  }) async {
-    emit(LoginLoading());
-    try {
-      final res = await DioHelper.postData(
-        url: EndPoints.login,
-        data: {
-          'email': email.trim().toLowerCase(),
-          'password': password,
-        },
-        auth: false,
-      );
+  String _email = '';
+  String _password = '';
+  String? _code;
+  LoginStep _step = LoginStep.password;
 
-      if (res.statusCode == 200 && res.data is Map) {
-        final data = res.data as Map;
-        final token = data['accessToken']?.toString();
-        final refresh = data['refreshToken']?.toString();
-        if (token == null || token.isEmpty) {
-          if (isClosed) return;
-          emit(const LoginError('Invalid login response'));
-          return;
-        }
-        await CacheHelper.secureWrite(CacheHelper.authTokenKey, token);
-        if (refresh != null && refresh.isNotEmpty) {
-          await CacheHelper.secureWrite(CacheHelper.refreshTokenKey, refresh);
-        }
-        final user = data['user'];
-        if (user is Map) {
-          await CacheHelper.setUserProfile(
-            user.map((k, v) => MapEntry(k.toString(), v)),
-          );
-        }
-        await AdminNotificationService.instance.registerAfterLogin();
-        if (isClosed) return;
-        emit(LoginSuccess());
-      } else {
-        if (isClosed) return;
-        emit(LoginError(DioHelper.errorMessage(res) ?? 'Invalid credentials'));
-      }
-    } catch (e) {
-      if (isClosed) return;
-      emit(LoginError(_loginErrorMessage(e)));
-    }
+  LoginStep get step => _step;
+
+  Future<void> submitPassword(String email, String password) {
+    _email = email.trim().toLowerCase();
+    _password = password;
+    _code = null;
+    _step = LoginStep.password;
+    return _send();
   }
 
-  static String _loginErrorMessage(Object e) {
-    if (e is DioException) {
-      final apiMsg = e.response?.data is Map
-          ? (e.response!.data['message'] ?? e.response!.data['error'])
-          : null;
-      if (apiMsg != null && apiMsg.toString().trim().isNotEmpty) {
-        return apiMsg.toString();
-      }
+  Future<void> submitCode(String code) {
+    _code = code.replaceAll(RegExp(r'\s'), '');
+    return _send();
+  }
 
-      if (kIsWeb &&
-          (e.type == DioExceptionType.connectionError ||
-              e.type == DioExceptionType.unknown)) {
-        return 'Cannot reach ${AppConfig.apiBaseUrl} from the browser. '
-            'Check your network/DNS, use local admin-api on :5000, or run '
-            'node tools/cors_proxy.js and --dart-define=API_BASE_URL=http://localhost:5055.';
-      }
+  Future<void> submitNewPassword(String newPassword) =>
+      _send(newPassword: newPassword);
 
-      if (e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.connectionTimeout) {
-        return 'Login failed. Cannot reach ${AppConfig.apiBaseUrl}.';
+  void restart() {
+    _step = LoginStep.password;
+    _code = null;
+    emit(LoginInitial());
+  }
+
+  Future<void> _send({String? newPassword}) async {
+    emit(LoginLoading(_step));
+    final res = await DioHelper.postData(
+      url: EndPoints.login,
+      auth: false,
+      data: {
+        'email': _email,
+        'password': _password,
+        if (_code != null && _code!.isNotEmpty) 'code': _code,
+        if (newPassword != null) 'newPassword': newPassword,
+      },
+    );
+    if (isClosed) return;
+    final data = res.data is Map ? res.data as Map : const {};
+    final stepName = data['step']?.toString();
+
+    if (DioHelper.isOk(res) &&
+        (data['accessToken'] ?? '').toString().isNotEmpty) {
+      final user =
+          data['user'] is Map
+              ? (data['user'] as Map).map((k, v) => MapEntry(k.toString(), v))
+              : <String, dynamic>{};
+      if (!AdminRoles.canUseApp(user['role']?.toString())) {
+        emit(
+          const LoginError(
+            'Your account cannot use the admin app. Use the website it was made for.',
+          ),
+        );
+        _step = LoginStep.password;
+        return;
       }
+      await CacheHelper.secureWrite(
+        CacheHelper.authTokenKey,
+        data['accessToken'].toString(),
+      );
+      final refresh = (data['refreshToken'] ?? '').toString();
+      if (refresh.isNotEmpty) {
+        await CacheHelper.secureWrite(CacheHelper.refreshTokenKey, refresh);
+      }
+      await CacheHelper.setUserProfile(user);
+      if (isClosed) return;
+      emit(LoginSuccess());
+      return;
     }
-    return 'Login failed. Check your connection.';
+
+    if (stepName == 'two_step' || stepName == 'new_password') {
+      final next =
+          stepName == 'two_step' ? LoginStep.twoStep : LoginStep.newPassword;
+      // A wrong code or a refused password comes back with the step and a
+      // message; the first time the step is asked there is no message.
+      final message = DioHelper.isOk(res) ? null : DioHelper.errorMessage(res);
+      _step = next;
+      emit(LoginNeedsStep(next, message: message));
+      return;
+    }
+
+    if (res.statusCode == 0) {
+      emit(
+        LoginError(
+          'Cannot reach ${AppConfig.apiBaseUrl}. Check the connection.',
+          step: _step,
+        ),
+      );
+      return;
+    }
+    emit(
+      LoginError(
+        DioHelper.errorMessage(res) ?? 'Invalid credentials',
+        step: _step,
+      ),
+    );
   }
 }

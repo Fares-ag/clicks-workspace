@@ -19,8 +19,29 @@ class PaginatedListRepository {
     if (res.statusCode != 200) {
       throw Exception(DioHelper.errorMessage(res) ?? 'Request failed');
     }
+    return parse(res.data, page);
+  }
 
-    final data = res.data;
+  /// The first page as it was last seen this session, without waiting.
+  PaginatedResult? remembered({
+    required String endpoint,
+    int limit = 20,
+    String search = '',
+    Map<String, String>? filters,
+  }) {
+    final res = DioHelper.remembered(
+      endpoint,
+      query: {
+        'page': 1,
+        'limit': limit,
+        if (search.isNotEmpty) 'search': search,
+        ...?filters,
+      },
+    );
+    return res == null ? null : parse(res.data, 1);
+  }
+
+  PaginatedResult parse(dynamic data, int page) {
     if (data is Map) {
       final items = _extractList(data);
       final pagination = data['pagination'];
@@ -30,15 +51,15 @@ class PaginatedListRepository {
       } else if (data['total'] != null) {
         total = int.tryParse('${data['total']}') ?? total;
       }
-      return PaginatedResult(
-        items: items,
-        total: total,
-        page: page,
-      );
+      return PaginatedResult(items: items, total: total, page: page);
     }
     if (data is List) {
       return PaginatedResult(
-        items: data.cast<Map<String, dynamic>>(),
+        items:
+            data
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList(),
         total: data.length,
         page: page,
       );
@@ -53,6 +74,7 @@ class PaginatedListRepository {
       'results',
       'requests',
       'jobs',
+      'records',
       'leads',
       'technicians',
       'vehicles',

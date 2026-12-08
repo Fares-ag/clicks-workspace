@@ -30,7 +30,9 @@ class JobStatusLabels {
 
   static String _titleCaseStatus(String raw) {
     if (raw.isEmpty) return '';
-    return raw.replaceAll('_', ' ').replaceAllMapped(
+    return raw
+        .replaceAll('_', ' ')
+        .replaceAllMapped(
           RegExp(r'\b\w'),
           (match) => match.group(0)!.toUpperCase(),
         );

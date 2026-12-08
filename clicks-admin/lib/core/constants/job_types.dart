@@ -26,6 +26,7 @@ const kJobTypes = <JobTypeOption>[
   JobTypeOption(value: 'Oil Change', label: 'Oil Change'),
   JobTypeOption(value: 'Full Service', label: 'Full Service'),
   JobTypeOption(value: 'Car Tinting', label: 'Car Tinting'),
+  JobTypeOption(value: 'Inspection', label: 'Inspection'),
 ];
 
 const _legacyJobTypeLabels = <String, String>{
@@ -70,6 +71,7 @@ const _jobTypeExpertiseAliases = <String, List<String>>{
   'Oil Change': ['Oil Change'],
   'Full Service': ['Full Service'],
   'Car Tinting': ['Car Tinting'],
+  'Inspection': ['Inspection'],
 };
 
 bool matchesJobTypeExpertise(String jobType, List<dynamic> expertise) {

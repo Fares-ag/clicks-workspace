@@ -23,7 +23,10 @@ class StatusPill extends StatelessWidget {
   final String? status;
 
   static StatusPillStyle styleFor(String? raw) {
-    final s = (raw ?? '').toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+    final s = (raw ?? '')
+        .toLowerCase()
+        .replaceAll(' ', '_')
+        .replaceAll('-', '_');
     switch (s) {
       case 'pending':
       case 'new':
@@ -142,8 +145,7 @@ class StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: style.backgroundColor,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: style.borderColor ?? style.backgroundColor),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
@@ -152,7 +154,7 @@ class StatusPill extends StatelessWidget {
         style: AdminTypography.caption.copyWith(
           color: style.textColor,
           fontWeight: FontWeight.w600,
-          fontSize: 12,
+          fontSize: 12.5,
         ),
       ),
     );

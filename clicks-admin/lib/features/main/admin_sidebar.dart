@@ -4,14 +4,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../core/auth/admin_roles.dart';
 import '../../core/helper/assets_manager.dart';
 import '../../core/navigation/admin_nav_config.dart';
-import '../../core/services/sidebar_badge_service.dart';
+import '../../core/session/dispatch_session.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_decorations.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/components/primary_button.dart';
 
-class AdminSidebar extends StatelessWidget {
+class AdminSidebar extends StatefulWidget {
   const AdminSidebar({
     super.key,
     required this.currentPath,
@@ -29,22 +29,40 @@ class AdminSidebar extends StatelessWidget {
 
   static const sidebarWidth = 292.0;
 
-  bool _isActive(String path) {
-    if (currentPath == path) return true;
-    if (path != '/dashboard' && currentPath.startsWith('$path/')) return true;
-    return false;
+  @override
+  State<AdminSidebar> createState() => _AdminSidebarState();
+}
+
+class _AdminSidebarState extends State<AdminSidebar> {
+  /// Open groups, kept while the app runs (the website keeps them too).
+  static final Set<String> _open = {'dispatch'};
+
+  bool _isActive(String path) =>
+      widget.currentPath == path || widget.currentPath.startsWith('$path/');
+
+  @override
+  void initState() {
+    super.initState();
+    // The group holding the page on screen is always open.
+    for (final s in kAdminNavSections) {
+      if (s.items.any((i) => _isActive(i.path))) _open.add(s.id);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = AdminRoles.filterNavItems(kAdminNavItems, role);
-    final badges = SidebarBadgeService.instance;
+    final sections = AdminRoles.filterNavSections(
+      kAdminNavSections,
+      widget.role,
+    );
+    // One group only (the support role): no headings needed.
+    final flat = sections.where((s) => s.label != null).length <= 1;
 
     return Material(
-      elevation: isDrawer ? 16 : 0,
+      elevation: widget.isDrawer ? 16 : 0,
       shadowColor: const Color(0x2E101828),
       child: Container(
-        width: sidebarWidth,
+        width: AdminSidebar.sidebarWidth,
         decoration: AppDecorations.sidebar(),
         child: Column(
           children: [
@@ -56,7 +74,10 @@ class AdminSidebar extends StatelessWidget {
                 border: Border(bottom: BorderSide(color: AppColors.border)),
               ),
               child: GestureDetector(
-                onTap: () => onNavigate('/dashboard'),
+                onTap:
+                    () => widget.onNavigate(
+                      AdminRoles.homePathForRole(widget.role),
+                    ),
                 child: Image.asset(
                   AssetsManager.brandLogo,
                   height: 24,
@@ -65,26 +86,50 @@ class AdminSidebar extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  120,
-                ),
-                children: [
-                  for (final item in items)
-                    _NavTile(
-                      item: item,
-                      active: _isActive(item.path),
-                      badgeCount: badges.badgeFor(item.badge),
-                      onTap: () => onNavigate(item.path),
+              child: ValueListenableBuilder<DispatchCounts>(
+                valueListenable: DispatchSession.instance.counts,
+                builder:
+                    (context, counts, _) => ListView(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      children: [
+                        for (final section in sections) ...[
+                          if (section.label != null && !flat)
+                            _GroupHeader(
+                              label: section.label!,
+                              open: _open.contains(section.id),
+                              count: section.items.fold<int>(
+                                0,
+                                (sum, i) => sum + counts.badgeFor(i.badge),
+                              ),
+                              onTap:
+                                  () => setState(() {
+                                    if (!_open.remove(section.id)) {
+                                      _open.add(section.id);
+                                    }
+                                  }),
+                            ),
+                          if (section.label == null ||
+                              flat ||
+                              _open.contains(section.id))
+                            for (final item in section.items)
+                              _NavTile(
+                                item: item,
+                                active: _isActive(item.path),
+                                badgeCount: counts.badgeFor(item.badge),
+                                onTap: () => widget.onNavigate(item.path),
+                              ),
+                        ],
+                      ],
                     ),
-                ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                0,
+                20,
+                20 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -96,8 +141,74 @@ class AdminSidebar extends StatelessWidget {
                 child: PrimaryButton(
                   label: 'Logout',
                   outlined: true,
-                  onPressed: onLogout,
+                  onPressed: widget.onLogout,
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({
+    required this.label,
+    required this.open,
+    required this.count,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool open;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, 14, AppSpacing.sm, 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label.toUpperCase(),
+                style: AdminTypography.caption.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ),
+            if (count > 0 && !open)
+              Container(
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.danger,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  count > 99 ? '99+' : '$count',
+                  style: AdminTypography.caption.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                    height: 1,
+                  ),
+                ),
+              ),
+            AnimatedRotation(
+              turns: open ? 0.5 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: const Icon(
+                Icons.expand_more,
+                size: 20,
+                color: AppColors.textMuted,
               ),
             ),
           ],
@@ -161,7 +272,9 @@ class _NavTileState extends State<_NavTile> {
                     width: 22,
                     height: 22,
                     colorFilter: ColorFilter.mode(
-                      active || _hovered ? AppColors.primary : AppColors.textMuted,
+                      active || _hovered
+                          ? AppColors.primary
+                          : AppColors.textMuted,
                       BlendMode.srcIn,
                     ),
                   ),
@@ -171,9 +284,10 @@ class _NavTileState extends State<_NavTile> {
                       widget.item.label,
                       style: AdminTypography.body.copyWith(
                         fontWeight: FontWeight.w500,
-                        color: active || _hovered
-                            ? AppColors.primary
-                            : AppColors.textMuted,
+                        color:
+                            active || _hovered
+                                ? AppColors.primary
+                                : AppColors.textMuted,
                       ),
                     ),
                   ),

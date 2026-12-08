@@ -5,17 +5,21 @@ import '../../core/api/end_points.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_empty_state.dart';
-import '../../core/components/admin_loading_state.dart';
 import '../../core/components/admin_page_content.dart';
 import '../../core/components/admin_page_scaffold.dart';
+import '../../core/components/dispatch_ui.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/constants/job_types.dart';
+import '../../core/forms/dispatch_fields.dart';
 import '../../core/forms/form_fields.dart';
+import '../../core/helper/qatar_date.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../main/main_frame.dart';
 
+/// Convert a lead to a job — mirrors clicks-interface ConvertLead.jsx.
 class ConvertLeadScreen extends StatefulWidget {
   const ConvertLeadScreen({super.key, required this.leadId});
   final String leadId;
@@ -31,164 +35,173 @@ class _ConvertLeadScreenState extends State<ConvertLeadScreen> {
   String? _error;
 
   final _location = TextEditingController();
+  final _locationLabel = TextEditingController();
+  final _customerNote = TextEditingController();
   final _price = TextEditingController();
   final _issue = TextEditingController();
   String? _jobType;
   String? _technicianId;
   DateTime? _dateTime;
 
-  List<Map<String, dynamic>> _technicians = [];
-
   @override
   void initState() {
     super.initState();
+    _location.addListener(() => setState(() {}));
     _load();
-    _loadTechnicians();
-  }
-
-  Future<void> _loadTechnicians() async {
-    final res = await DioHelper.getData(url: '${EndPoints.technicians}?limit=100');
-    if (res.statusCode == 200 && res.data is Map) {
-      final list = (res.data as Map)['technicians'];
-      if (list is List) {
-        setState(() {
-          _technicians = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        });
-      }
-    }
-  }
-
-  Future<void> _load() async {
-    try {
-      final res = await DioHelper.getData(url: '${EndPoints.leads}/${widget.leadId}');
-      if (res.statusCode == 200 && res.data is Map) {
-        final lead = Map<String, dynamic>.from(
-          ((res.data as Map)['lead'] ?? res.data) as Map,
-        );
-        setState(() {
-          _lead = lead;
-          _location.text = lead['location']?.toString() ?? '';
-          _issue.text = lead['inquiry']?.toString() ?? '';
-          _jobType = lead['serviceType']?.toString();
-          if (lead['proposedPrice'] != null) {
-            _price.text = lead['proposedPrice'].toString();
-          }
-          if (lead['preferredDateTime'] != null) {
-            _dateTime = DateTime.tryParse(lead['preferredDateTime'].toString());
-          }
-          _loading = false;
-        });
-      } else {
-        setState(() {
-          _error = DioHelper.errorMessage(res) ?? 'Lead not found';
-          _loading = false;
-        });
-      }
-    } catch (_) {
-      setState(() {
-        _error = 'Failed to load lead';
-        _loading = false;
-      });
-    }
-  }
-
-  List<Map<String, dynamic>> get _availableTechnicians {
-    return _technicians.where((tech) {
-      final approved = tech['applicationStatus'] == 'Approved';
-      final status = tech['currentStatus']?.toString() ?? '';
-      final available = status == 'Online' || status == 'On Job';
-      if (_jobType == null || _jobType!.isEmpty) return approved && available;
-      return approved &&
-          available &&
-          matchesJobTypeExpertise(_jobType!, (tech['expertise'] as List?) ?? []);
-    }).toList();
-  }
-
-  Future<void> _convert() async {
-    if (_location.text.trim().isEmpty ||
-        _dateTime == null ||
-        _jobType == null ||
-        _price.text.trim().isEmpty ||
-        _issue.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please complete all required job fields')),
-      );
-      return;
-    }
-
-    setState(() => _saving = true);
-    try {
-      final body = {
-        'location': _location.text.trim(),
-        'dateTime': _dateTime!.toUtc().toIso8601String(),
-        'jobType': _jobType,
-        'price': num.tryParse(_price.text.trim()) ?? _price.text.trim(),
-        'issue': _issue.text.trim(),
-        if (_technicianId != null && _technicianId!.isNotEmpty)
-          'assignedTechnician': _technicianId,
-      };
-      final res = await DioHelper.postData(
-        url: '${EndPoints.leads}/${widget.leadId}/convert',
-        data: body,
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200 || res.statusCode == 201) {
-        final data = res.data;
-        String? jobId;
-        if (data is Map) {
-          jobId = data['job']?['_id']?.toString() ?? data['job_id']?.toString();
-        }
-        if (jobId != null && jobId.isNotEmpty) {
-          Navigator.of(context).pushNamedAndRemoveUntil(
-            Routes.jobDetailPath(jobId),
-            (route) => route.settings.name == Routes.leads,
-          );
-        } else {
-          Navigator.of(context).pushNamedAndRemoveUntil(Routes.jobs, (_) => false);
-        }
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Convert failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
   }
 
   @override
   void dispose() {
-    _location.dispose();
-    _price.dispose();
-    _issue.dispose();
+    for (final c in [
+      _location,
+      _locationLabel,
+      _customerNote,
+      _price,
+      _issue,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  Future<void> _load({bool refill = true}) async {
+    final res = await DioHelper.getData(url: EndPoints.lead(widget.leadId));
+    if (!mounted) return;
+    if (!DioHelper.isOk(res) || res.data is! Map) {
+      setState(() {
+        _error = DioHelper.errorMessage(res) ?? 'Lead not found';
+        _loading = false;
+      });
+      return;
+    }
+    final lead = Map<String, dynamic>.from(
+      ((res.data as Map)['lead'] ?? res.data) as Map,
+    );
+    setState(() {
+      _lead = lead;
+      _loading = false;
+      _error = null;
+      if (!refill) return;
+      String s(String k) => (lead[k] ?? '').toString();
+      _location.text = s('location');
+      _issue.text = s('inquiry');
+      _locationLabel.text = s('location_label');
+      _customerNote.text = s('customer_note');
+      final type =
+          s('suggestedJobType').isNotEmpty
+              ? s('suggestedJobType')
+              : s('serviceType');
+      _jobType = type.isEmpty ? null : type;
+      if (lead['proposedPrice'] != null) {
+        _price.text = lead['proposedPrice'].toString();
+      }
+      _dateTime = QatarDate.parse(lead['preferredDateTime']) ?? DateTime.now();
+    });
+  }
+
+  Future<void> _convert() async {
+    final priceText = _price.text.trim().replaceAll(',', '');
+    final price = double.tryParse(priceText);
+    if (_location.text.trim().isEmpty ||
+        _dateTime == null ||
+        _jobType == null ||
+        _issue.text.trim().isEmpty) {
+      showToast(
+        context,
+        'Fill in the place, time, job type and issue',
+        error: true,
+      );
+      return;
+    }
+    if (price == null || price < 0) {
+      showToast(context, 'Enter the price (0 for a free job)', error: true);
+      return;
+    }
+
+    setState(() => _saving = true);
+    final res = await DioHelper.postData(
+      url: EndPoints.leadConvert(widget.leadId),
+      data: {
+        'location': _location.text.trim(),
+        'dateTime': QatarDate.toServer(_dateTime!),
+        'jobType': _jobType,
+        if (_technicianId != null && _technicianId!.isNotEmpty)
+          'assignedTechnician': _technicianId,
+        'price': price,
+        'issue': _issue.text.trim(),
+        'location_label': _locationLabel.text.trim(),
+        'customer_note': _customerNote.text.trim(),
+      },
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    final data = res.data is Map ? res.data as Map : const {};
+    if (DioHelper.isOk(res)) {
+      final job = data['job'];
+      final jobId = job is Map ? (job['_id'] ?? job['id'])?.toString() : null;
+      showToast(context, 'Lead converted to job');
+      if (jobId != null && jobId.isNotEmpty) {
+        Navigator.of(context).pushReplacementNamed(Routes.jobDetailPath(jobId));
+      } else {
+        openMenuPage(Routes.jobs);
+      }
+      return;
+    }
+    // The server says why (a cancelled booking, another dispatcher, a value
+    // the job cannot take). When a job already exists, open it.
+    showToast(
+      context,
+      DioHelper.errorMessage(res) ?? 'Could not convert the lead',
+      error: true,
+    );
+    final existing = data['job_id']?.toString();
+    if (existing != null && existing.isNotEmpty) {
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(Routes.jobDetailPath(existing));
+    } else if (data['code'] == 'LEAD_ALREADY_CONVERTED' ||
+        data['code'] == 'SERVICE_REQUEST_CLOSED') {
+      _load(refill: false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const AdminLoadingState(message: 'Loading lead…');
-    if (_error != null) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    if (_error != null || _lead == null) {
       return AdminEmptyState(
-        message: _error!,
+        message: _error ?? 'Lead not found',
         iconAsset: 'assets/icons/warning.svg',
-        action: PrimaryButton(label: 'Retry', onPressed: _load),
+        action: PrimaryButton(label: 'Try again', onPressed: _load),
       );
     }
 
     final lead = _lead!;
-    final status = lead['status']?.toString() ?? '';
-    final lostReason = lead['lost_reason']?.toString() ?? '';
+    final status = (lead['status'] ?? '').toString();
+    final lostReason = (lead['lost_reason'] ?? '').toString();
     // Mirrors CONVERTIBLE_LEAD_STATUSES on the API: lost leads may be converted.
     if (!['new', 'contacted', 'qualified', 'lost'].contains(status)) {
+      final jobId = lead['job_id']?.toString();
       return AdminEmptyState(
-        message: 'This lead cannot be converted (status: $status)',
+        message:
+            status == 'converted'
+                ? 'This lead is already a job.'
+                : 'This lead cannot be converted ($status).',
         iconAsset: 'assets/icons/warning.svg',
         action: PrimaryButton(
-          label: 'Back to lead',
-          onPressed: () => Navigator.pop(context),
+          label:
+              jobId != null && jobId.isNotEmpty
+                  ? 'Open the job'
+                  : 'Back to lead',
+          onPressed:
+              () =>
+                  jobId != null && jobId.isNotEmpty
+                      ? Navigator.of(
+                        context,
+                      ).pushReplacementNamed(Routes.jobDetailPath(jobId))
+                      : Navigator.pop(context),
         ),
       );
     }
@@ -199,64 +212,118 @@ class _ConvertLeadScreenState extends State<ConvertLeadScreen> {
           title: 'Convert Lead to Job',
           subtitle: lead['clientName']?.toString(),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         AdminCard(
           margin: const EdgeInsets.only(bottom: AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                lead['clientName']?.toString() ?? 'Lead',
+                (lead['clientName'] ?? 'Lead').toString(),
                 style: AdminTypography.heading,
               ),
               const SizedBox(height: 4),
               Text(
-                lead['clientMobileNumber']?.toString() ?? '',
+                (lead['clientMobileNumber'] ?? '').toString(),
                 style: AdminTypography.body.copyWith(color: AppColors.muted),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(lead['inquiry']?.toString() ?? ''),
-              const SizedBox(height: AppSpacing.sm),
-              PrimaryButton(
-                label: 'Edit lead details',
-                outlined: true,
-                onPressed: () async {
-                  await Navigator.of(context).pushNamed(
-                    Routes.leadEditPath(widget.leadId),
-                  );
-                  if (mounted) _load();
-                },
+              if ([
+                lead['vehicleMake'],
+                lead['vehicleModel'],
+                lead['vehicleYear'],
+              ].any((v) => (v ?? '').toString().isNotEmpty))
+                InfoLine(
+                  Icons.directions_car_outlined,
+                  [
+                        lead['vehicleMake'],
+                        lead['vehicleModel'],
+                        lead['vehicleYear'],
+                        lead['licensePlate'],
+                      ]
+                      .where((v) => (v ?? '').toString().trim().isNotEmpty)
+                      .join(' '),
+                ),
+              CardActions(
+                children: [
+                  SmallAction(
+                    label: 'Edit lead details',
+                    icon: Icons.edit_outlined,
+                    onPressed: () async {
+                      await Navigator.of(
+                        context,
+                      ).pushNamed(Routes.leadEditPath(widget.leadId));
+                      if (mounted) _load(refill: false);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
         ),
         if (status == 'lost')
-          AdminCard(
+          Container(
             margin: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.info_outline, color: Colors.orange),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    lostReason.isEmpty
-                        ? 'This lead was marked lost. Converting it creates a job and reopens the lead.'
-                        : 'This lead was marked lost. Converting it creates a job and reopens the lead.\nPrevious reason: $lostReason',
-                    style: AdminTypography.body,
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.warning.withValues(alpha: 0.4),
+              ),
+            ),
+            child: Text(
+              'This lead was marked lost. Converting it creates a job and '
+              'reopens the lead.'
+              '${lostReason.isEmpty ? '' : '\nPrevious reason: $lostReason'}',
+              style: AdminTypography.body,
             ),
           ),
         AdminCard(
-          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AdminLabeledField(
                 label: 'Location',
                 required: true,
-                child: TextField(controller: _location),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _location,
+                      maxLines: 2,
+                      minLines: 1,
+                      decoration: const InputDecoration(
+                        hintText:
+                            'Address, lat/lng, or Google Maps / Waze link',
+                      ),
+                    ),
+                    LocationPreview(value: _location.text),
+                  ],
+                ),
+              ),
+              AdminLabeledField(
+                label: 'Address for the technician',
+                child: TextField(
+                  controller: _locationLabel,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    hintText: 'Tower 12, The Pearl',
+                  ),
+                ),
+              ),
+              AdminLabeledField(
+                label: 'Note for the technician',
+                child: TextField(
+                  controller: _customerNote,
+                  maxLength: 500,
+                  maxLines: 2,
+                  minLines: 1,
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    hintText: 'Basement B2, slot 45, gate code 1234',
+                  ),
+                ),
               ),
               AdminLabeledField(
                 label: 'Date & Time',
@@ -267,42 +334,48 @@ class _ConvertLeadScreenState extends State<ConvertLeadScreen> {
                 ),
               ),
               AdminDropdown<String>(
-                label: 'Job Type',
+                label: 'Type of Job',
                 required: true,
                 value: _jobType,
-                items: kJobTypes.map((j) => j.value).toList(),
+                items: [
+                  if (_jobType != null &&
+                      !kJobTypes.any((j) => j.value == _jobType))
+                    _jobType!,
+                  ...kJobTypes.map((j) => j.value),
+                ],
                 itemLabel: jobTypeLabel,
-                onChanged: (v) => setState(() {
-                  _jobType = v;
-                  _technicianId = null;
-                }),
+                onChanged:
+                    (v) => setState(() {
+                      _jobType = v;
+                      _technicianId = null;
+                    }),
               ),
               AdminLabeledField(
-                label: 'Price',
+                label: 'Price (QAR)',
                 required: true,
-                child: TextField(controller: _price, keyboardType: TextInputType.number),
+                child: TextField(
+                  controller: _price,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: '0 for a free job',
+                  ),
+                ),
               ),
               AdminLabeledField(
                 label: 'Issue',
                 required: true,
-                child: TextField(controller: _issue, maxLines: 3),
+                child: TextField(controller: _issue, maxLines: 3, minLines: 2),
               ),
-              AdminDropdown<String>(
-                label: 'Assigned Technician',
+              TechnicianPicker(
+                jobType: _jobType,
                 value: _technicianId,
-                items: _availableTechnicians.map((t) => t['_id']?.toString() ?? '').where((s) => s.isNotEmpty).toList(),
-                itemLabel: (id) {
-                  final t = _availableTechnicians.firstWhere(
-                    (x) => x['_id']?.toString() == id,
-                    orElse: () => {},
-                  );
-                  return '${t['firstName'] ?? ''} ${t['lastName'] ?? ''}'.trim();
-                },
                 onChanged: (v) => setState(() => _technicianId = v),
               ),
               const SizedBox(height: 16),
               AdminFormActions(
-                onCancel: () => Navigator.pop(context),
+                onCancel: () => Navigator.of(context).maybePop(),
                 onSave: _convert,
                 saveLabel: 'Convert to job',
                 loading: _saving,

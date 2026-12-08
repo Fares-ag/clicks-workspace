@@ -2,232 +2,227 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
-import '../../core/components/primary_button.dart';
-import '../../core/constants/job_status_labels.dart';
 import '../../core/constants/job_types.dart';
-import '../../core/helper/admin_time_picker.dart';
-import '../../core/helper/qatar_date.dart';
-import '../../core/theme/app_spacing.dart';
-import 'job_filters.dart';
+import 'filter_sheet_parts.dart';
+import 'job_list_query.dart';
 
-class JobFilterSheet extends StatefulWidget {
-  const JobFilterSheet({super.key, required this.initial});
-  final JobFilters initial;
-
-  static Future<JobFilters?> show(BuildContext context, JobFilters initial) {
-    return showModalBottomSheet<JobFilters>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: JobFilterSheet(initial: initial),
-      ),
-    );
-  }
-
-  @override
-  State<JobFilterSheet> createState() => _JobFilterSheetState();
+/// The Filter menu of the Jobs list (JobFilterDropdown) as a bottom sheet.
+/// Returns the new filters (Apply), [JobFilters.empty] (Clear), or null
+/// when closed without a choice.
+Future<JobFilters?> showJobFilterSheet(
+  BuildContext context,
+  JobFilters initial,
+) {
+  return showModalBottomSheet<JobFilters>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (_) => _JobFilterSheet(initial: initial),
+  );
 }
 
-class _JobFilterSheetState extends State<JobFilterSheet> {
-  late JobFilters _filters;
-  List<Map<String, dynamic>> _technicians = [];
-  List<Map<String, dynamic>> _sources = [];
+/// Sources as (id, name), read once per session and shown at once after.
+Future<List<(String, String)>> loadSourceOptions(
+  void Function(List<(String, String)>) onData,
+) async {
+  List<(String, String)> parse(dynamic data) {
+    final list = data is Map ? data['sources'] : null;
+    if (list is! List) return const [];
+    return [
+      for (final s in list)
+        if (s is Map)
+          (
+            (s['_id'] ?? '').toString(),
+            (s['mainSourceName'] ?? s['name'] ?? 'Source').toString(),
+          ),
+    ].where((o) => o.$1.isNotEmpty).toList();
+  }
 
-  static const _statusKeys = [
-    '',
-    'pending',
-    'assigned',
-    'accepted',
-    'en_route',
-    'arrived',
-    'in_progress',
-    'on_hold',
-    'completed',
-    'cancelled',
-  ];
+  final res = await DioHelper.getWithMemory(
+    url: EndPoints.sources,
+    onData: (d) => onData(parse(d)),
+  );
+  return DioHelper.isOk(res) ? parse(res.data) : const [];
+}
+
+class _JobFilterSheet extends StatefulWidget {
+  const _JobFilterSheet({required this.initial});
+  final JobFilters initial;
+
+  @override
+  State<_JobFilterSheet> createState() => _JobFilterSheetState();
+}
+
+class _JobFilterSheetState extends State<_JobFilterSheet> {
+  late JobFilters _f = widget.initial;
+  List<(String, String)> _sources = const [];
+  List<(String, String)> _technicians = const [];
+  bool _loadingTechs = true;
+  bool _loadingSources = true;
 
   @override
   void initState() {
     super.initState();
-    _filters = widget.initial;
-    _loadMeta();
-  }
-
-  Future<void> _loadMeta() async {
-    try {
-      final results = await Future.wait([
-        DioHelper.getData(url: '${EndPoints.technicians}?limit=200'),
-        DioHelper.getData(url: EndPoints.sources),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _technicians = _list(results[0].data, 'technicians');
-        _sources = _list(results[1].data, 'sources');
-      });
-    } catch (_) {}
-  }
-
-  List<Map<String, dynamic>> _list(dynamic data, String key) {
-    if (data is! Map) return [];
-    final list = data[key];
-    if (list is! List) return [];
-    return list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-  }
-
-  Future<void> _pickTime({required bool from}) async {
-    final current = parseAdminTimeString(from ? _filters.timeFrom : _filters.timeTo);
-    final time = await showAdminTimePicker(
-      context,
-      initialTime: current ?? const TimeOfDay(hour: 8, minute: 0),
-      title: from ? 'From time' : 'To time',
-    );
-    if (time == null) return;
-    final value = formatAdminTimeString(time);
-    setState(() {
-      _filters = from ? _filters.copyWith(timeFrom: value) : _filters.copyWith(timeTo: value);
+    // Both lists load side by side, only when the menu opens (as the website).
+    loadSourceOptions((s) {
+      if (mounted) setState(() => _sources = s);
+    }).whenComplete(() {
+      if (mounted) setState(() => _loadingSources = false);
     });
+    _loadTechnicians();
   }
 
-  Future<void> _pickDate({required bool from}) async {
-    final current = QatarDate.parseLocalDate(from ? _filters.dateFrom : _filters.dateTo);
-    final date = await showDatePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-      initialDate: current ?? DateTime.now(),
+  Future<void> _loadTechnicians() async {
+    void apply(dynamic data) {
+      final list = data is Map ? data['technicians'] : null;
+      if (list is! List || !mounted) return;
+      final names = <String>{};
+      for (final t in list) {
+        if (t is! Map) continue;
+        final name = '${t['firstName'] ?? ''} ${t['lastName'] ?? ''}'.trim();
+        if (name.isNotEmpty) names.add(name);
+      }
+      setState(() => _technicians = [for (final n in names) (n, n)]);
+    }
+
+    await DioHelper.getWithMemory(
+      url: '/technicians',
+      query: const {'page': 1, 'limit': 200, 'search': ''},
+      onData: apply,
     );
-    if (date == null) return;
-    final value = QatarDate.toLocalDateString(date);
-    setState(() {
-      _filters = from ? _filters.copyWith(dateFrom: value) : _filters.copyWith(dateTo: value);
-    });
+    if (mounted) setState(() => _loadingTechs = false);
+  }
+
+  String _labelOf(List<(String, String)> options, String value) {
+    for (final o in options) {
+      if (o.$1 == value) return o.$2;
+    }
+    return value;
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final jobTypes = [for (final t in kJobTypes) (t.value, t.label)];
+    return FilterSheetFrame(
+      title: 'Filter jobs',
+      subtitle: 'Schedule, status, assignment, and billing',
+      onClear: () => Navigator.pop(context, JobFilters.empty),
+      onApply: () => Navigator.pop(context, _f),
+      children: [
+        const FilterSectionLabel('Schedule (Qatar)'),
+        Row(
           children: [
-            Text('Filter jobs', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<String>(
-              value: _filters.status,
-              decoration: const InputDecoration(labelText: 'Status'),
-              items: _statusKeys
-                  .map((s) => DropdownMenuItem(
-                        value: s,
-                        child: Text(s.isEmpty ? 'Any status' : JobStatusLabels.labelFor(s)),
-                      ))
-                  .toList(),
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(status: v ?? '')),
+            Expanded(
+              child: FilterDateBox(
+                label: 'Date from',
+                value: _f.dateFrom,
+                onChanged: (v) => setState(() => _f = _f.copyWith(dateFrom: v)),
+              ),
             ),
-            DropdownButtonFormField<String>(
-              value: _filters.jobType,
-              decoration: const InputDecoration(labelText: 'Job type'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Any type')),
-                ...kJobTypes.map((t) => DropdownMenuItem(value: t.value, child: Text(t.label))),
-              ],
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(jobType: v ?? '')),
-            ),
-            DropdownButtonFormField<String>(
-              value: _technicians.any((t) =>
-                      '${t['firstName'] ?? ''} ${t['lastName'] ?? ''}'.trim() ==
-                      _filters.technician)
-                  ? _filters.technician
-                  : '',
-              decoration: const InputDecoration(labelText: 'Technician'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Any technician')),
-                ..._technicians.map((t) {
-                  final name = '${t['firstName'] ?? ''} ${t['lastName'] ?? ''}'.trim();
-                  return DropdownMenuItem(value: name, child: Text(name.isEmpty ? 'Technician' : name));
-                }),
-              ],
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(technician: v ?? '')),
-            ),
-            DropdownButtonFormField<String>(
-              value: _sources.any((s) => s['_id']?.toString() == _filters.source)
-                  ? _filters.source
-                  : '',
-              decoration: const InputDecoration(labelText: 'Source'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('Any source')),
-                ..._sources.map((s) => DropdownMenuItem(
-                      value: s['_id']?.toString() ?? '',
-                      child: Text(s['mainSourceName']?.toString() ?? 'Source'),
-                    )),
-              ],
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(source: v ?? '')),
-            ),
-            DropdownButtonFormField<String>(
-              value: _filters.jobOrigin,
-              decoration: const InputDecoration(labelText: 'Origin'),
-              items: JobFilters.originOptions
-                  .map((o) => DropdownMenuItem(value: o.value, child: Text(o.label)))
-                  .toList(),
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(jobOrigin: v ?? '')),
-            ),
-            DropdownButtonFormField<String>(
-              value: _filters.paymentStatus,
-              decoration: const InputDecoration(labelText: 'Payment'),
-              items: JobFilters.paymentOptions
-                  .map((o) => DropdownMenuItem(value: o.value, child: Text(o.label)))
-                  .toList(),
-              onChanged: (v) => setState(() => _filters = _filters.copyWith(paymentStatus: v ?? '')),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(from: true),
-                    child: Text(_filters.dateFrom.isEmpty ? 'From date' : _filters.dateFrom),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(from: false),
-                    child: Text(_filters.dateTo.isEmpty ? 'To date' : _filters.dateTo),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickTime(from: true),
-                    child: Text(_filters.timeFrom.isEmpty ? 'From time' : _filters.timeFrom),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickTime(from: false),
-                    child: Text(_filters.timeTo.isEmpty ? 'To time' : _filters.timeTo),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            PrimaryButton(
-              label: 'Apply filters',
-              onPressed: () => Navigator.pop(context, _filters),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, JobFilters.empty),
-              child: const Text('Clear all'),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilterDateBox(
+                label: 'Date to',
+                value: _f.dateTo,
+                min: _f.dateFrom,
+                onChanged: (v) => setState(() => _f = _f.copyWith(dateTo: v)),
+              ),
             ),
           ],
         ),
-      ),
+        Row(
+          children: [
+            Expanded(
+              child: FilterTimeBox(
+                label: 'Time from',
+                value: _f.timeFrom,
+                onChanged: (v) => setState(() => _f = _f.copyWith(timeFrom: v)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilterTimeBox(
+                label: 'Time to',
+                value: _f.timeTo,
+                onChanged: (v) => setState(() => _f = _f.copyWith(timeTo: v)),
+              ),
+            ),
+          ],
+        ),
+        const FilterSectionLabel('Job details'),
+        FilterChoiceChips(
+          label: 'Status',
+          anyLabel: 'Any status',
+          options: jobStatusFilterOptions,
+          value: _f.status,
+          onChanged: (v) => setState(() => _f = _f.copyWith(status: v)),
+        ),
+        FilterPickBox(
+          label: 'Job type',
+          text: _f.jobType.isEmpty ? '' : jobTypeLabel(_f.jobType),
+          placeholder: 'Any job type',
+          onClear: () => setState(() => _f = _f.copyWith(jobType: '')),
+          onTap: () async {
+            final v = await pickFromList(
+              context,
+              title: 'Job type',
+              anyLabel: 'Any job type',
+              options: jobTypes,
+              selected: _f.jobType,
+            );
+            if (v != null) setState(() => _f = _f.copyWith(jobType: v));
+          },
+        ),
+        FilterChoiceChips(
+          label: 'Payment',
+          anyLabel: 'Any payment',
+          options: jobPaymentOptions,
+          value: _f.paymentStatus,
+          onChanged: (v) => setState(() => _f = _f.copyWith(paymentStatus: v)),
+        ),
+        FilterChoiceChips(
+          label: 'Origin',
+          anyLabel: 'Any origin',
+          options: jobOriginOptions,
+          value: _f.jobOrigin,
+          onChanged: (v) => setState(() => _f = _f.copyWith(jobOrigin: v)),
+        ),
+        FilterPickBox(
+          label: 'Source',
+          text: _f.source.isEmpty ? '' : _labelOf(_sources, _f.source),
+          placeholder: 'Any source',
+          onClear: () => setState(() => _f = _f.copyWith(source: '')),
+          onTap: () async {
+            final v = await pickFromList(
+              context,
+              title: 'Source',
+              anyLabel: 'Any source',
+              options: _sources,
+              selected: _f.source,
+              loading: _loadingSources,
+            );
+            if (v != null) setState(() => _f = _f.copyWith(source: v));
+          },
+        ),
+        FilterPickBox(
+          label: 'Technician',
+          text: _f.technician,
+          placeholder: 'Any technician',
+          onClear: () => setState(() => _f = _f.copyWith(technician: '')),
+          onTap: () async {
+            final v = await pickFromList(
+              context,
+              title: 'Technician',
+              anyLabel: 'Any technician',
+              options: _technicians,
+              selected: _f.technician,
+              loading: _loadingTechs,
+            );
+            if (v != null) setState(() => _f = _f.copyWith(technician: v));
+          },
+        ),
+      ],
     );
   }
 }

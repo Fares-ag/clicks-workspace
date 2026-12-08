@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/admin_typography.dart';
 import '../theme/app_colors.dart';
@@ -13,6 +12,7 @@ class AdminDetailHeader extends StatelessWidget {
     this.subtitle,
     this.trailing,
     this.onBack,
+    this.showBack = true,
   });
 
   final String title;
@@ -20,28 +20,35 @@ class AdminDetailHeader extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onBack;
 
+  /// False on screens whose top bar already has a back arrow.
+  final bool showBack;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadii.md),
-            onTap: onBack ?? () => Navigator.of(context).maybePop(),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: SvgPicture.asset(
-                'assets/icons/long-arrow-left.svg',
-                width: 18,
-                height: 18,
+        if (showBack) ...[
+          Semantics(
+            button: true,
+            label: 'Back',
+            excludeSemantics: true,
+            child: InkResponse(
+              onTap: onBack ?? () => Navigator.of(context).maybePop(),
+              radius: 24,
+              child: const SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  Icons.chevron_left_rounded,
+                  size: 34,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 4),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,7 +58,9 @@ class AdminDetailHeader extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   subtitle!,
-                  style: AdminTypography.caption.copyWith(color: AppColors.muted),
+                  style: AdminTypography.caption.copyWith(
+                    color: AppColors.muted,
+                  ),
                 ),
               ],
             ],

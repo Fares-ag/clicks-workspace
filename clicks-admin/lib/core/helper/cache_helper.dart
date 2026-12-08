@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../api/dio_helper.dart';
 
 class CacheHelper {
   static const String authTokenKey = 'token';
@@ -101,6 +103,11 @@ class CacheHelper {
 
   static Map<String, dynamic>? getUserProfileSync() => _cachedUserProfile;
 
+  /// Tests only: who is signed in, without the phone's storage.
+  @visibleForTesting
+  static set debugUserProfile(Map<String, dynamic>? user) =>
+      _cachedUserProfile = user;
+
   static void _loadUserProfileIntoCache() {
     final raw = get(userProfileKey);
     if (raw == null || raw.isEmpty) {
@@ -127,6 +134,7 @@ class CacheHelper {
   }
 
   static Future<bool> clear() async {
+    DioHelper.clearMemory();
     await _clearSecureTokens();
     _cachedUserProfile = null;
     return _prefs!.clear();

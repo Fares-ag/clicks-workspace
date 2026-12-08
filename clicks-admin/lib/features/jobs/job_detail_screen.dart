@@ -1,35 +1,58 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
+import '../../core/auth/admin_roles.dart';
 import '../../core/components/admin_card.dart';
-import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_empty_state.dart';
-import '../../core/components/admin_info_list.dart';
-import '../../core/components/admin_loading_state.dart';
-import '../../core/components/admin_page_content.dart';
+import '../../core/components/app_list.dart';
+import '../../core/components/dispatch_ui.dart';
+import '../../core/components/journey.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/components/status_pill.dart';
 import '../../core/constants/job_reassign_reasons.dart';
 import '../../core/constants/job_status_labels.dart';
 import '../../core/constants/job_types.dart';
-import '../../core/auth/admin_roles.dart';
-import '../../core/helper/admin_time_picker.dart';
-import '../../core/helper/cache_helper.dart';
-import '../../core/helper/download_helper.dart';
-import '../../core/helper/dropdown_value.dart';
-import '../../core/helper/job_location_display.dart';
+import '../../core/forms/dispatch_fields.dart';
 import '../../core/helper/job_origin.dart';
-import '../../core/helper/list_row_helpers.dart';
+import '../../core/helper/qatar_date.dart';
 import '../../core/routing/routes.dart';
 import '../../core/socket/admin_socket_service.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
-import '../payments/job_payment_card.dart';
+import 'job_list_query.dart' show jobDisplayId;
+import 'job_more_sections.dart';
+import 'jobs_screen.dart' show shareJobOnWhatsApp, technicianNameOf, vehicleOf;
 
+/// Statuses the office may put on hold (clicks-shared HOLDABLE_JOB_STATUSES).
+const _holdable = {'accepted', 'en_route', 'arrived', 'in_progress'};
+
+/// Statuses the office may complete (ADMIN_COMPLETABLE_JOB_STATUSES).
+const _completable = {
+  'pending',
+  'assigned',
+  'accepted',
+  'en_route',
+  'arrived',
+  'in_progress',
+  'on_hold',
+};
+
+const _paidStates = {'paid', 'partially_refunded', 'refunded'};
+
+/// One job, for dispatch: who, where, the technician, and the steps the
+/// website offers (assign, reassign, hold, resume, garage ready, complete,
+/// cancel, hold requests, the SOS inspection fee), then the website's lower
+/// sections (payment & refunds, signature, notes, pricing & parts, receipt).
+///
+/// Design version 7 ("Journey"): a left-aligned top ("type · date · #ref",
+/// the client's name, the status and payment pills), four quick tiles, the
+/// banners that need the office, the job's Progress timeline, then grouped
+/// white lists (Technician, Details, Actions with Share and Edit) on the
+/// grey page. The frame draws the "‹ Back" bar and the "Job Details" title.
 class JobDetailScreen extends StatefulWidget {
   const JobDetailScreen({super.key, required this.jobId});
   final String jobId;
@@ -40,1435 +63,1621 @@ class JobDetailScreen extends StatefulWidget {
 
 class _JobDetailScreenState extends State<JobDetailScreen> {
   Map<String, dynamic>? _job;
-  bool _loading = true;
-  bool _working = false;
+
+  /// The whole job answer (repairs, financials, archived) for the lower
+  /// sections.
+  Map<String, dynamic>? _data;
   String? _error;
-  List<Map<String, dynamic>> _technicians = [];
-  String? _selectedTechnician;
-  List<Map<String, dynamic>> _repairs = [];
-  Map<String, dynamic>? _receipt;
-  bool _downloadingReceipt = false;
+  bool _loading = true;
+  String? _busy;
+  String? _pickedTechnician;
+  StreamSubscription? _changesSub;
+  Timer? _reloadDebounce;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _loadTechnicians();
-    _loadRepairs();
-    _loadReceipt();
-    AdminSocketService.instance.onJobInvalidated = _onJobInvalidated;
+    _changesSub = AdminSocketService.instance.changes
+        .where(
+          (c) =>
+              c.topic == AdminTopic.jobs &&
+              (c.id == null || c.id == widget.jobId),
+        )
+        .listen((_) {
+          _reloadDebounce?.cancel();
+          _reloadDebounce = Timer(const Duration(milliseconds: 400), _load);
+        });
   }
 
   @override
   void dispose() {
-    if (AdminSocketService.instance.onJobInvalidated == _onJobInvalidated) {
-      AdminSocketService.instance.onJobInvalidated = null;
-    }
+    _changesSub?.cancel();
+    _reloadDebounce?.cancel();
     super.dispose();
   }
 
-  void _onJobInvalidated() {
-    if (mounted) {
-      _load();
-      _loadRepairs();
-    }
-  }
-
-  String _formatAt(dynamic raw) {
-    final dt = DateTime.tryParse(raw?.toString() ?? '');
-    if (dt == null) return '';
-    return DateFormat('dd MMM yyyy, h:mm a').format(dt.toLocal());
-  }
-
-  List<AdminInfoItem> _lifecycleItems(Map<String, dynamic> job) {
-    const steps = [
-      ('Assigned', 'assigned_at'),
-      ('Accepted', 'accepted_at'),
-      ('En route', 'en_route_at'),
-      ('Arrived', 'arrived_at'),
-      ('Started', 'started_at'),
-      ('Completed', 'completed_at'),
-    ];
-    return [
-      for (final step in steps)
-        if (_formatAt(job[step.$2]).isNotEmpty)
-          AdminInfoItem(
-            label: step.$1,
-            value: _formatAt(job[step.$2]),
-            icon: Icons.schedule,
-          ),
-    ];
-  }
-
-  Future<void> _loadTechnicians() async {
-    try {
-      final res = await DioHelper.getData(url: '${EndPoints.technicians}?limit=100');
-      if (res.statusCode == 200 && res.data is Map) {
-        final list = (res.data as Map)['technicians'];
-        if (list is List) {
-          setState(() {
-            _technicians = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-          });
-        }
-      }
-    } catch (_) {}
-  }
-
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final res = await DioHelper.getData(url: '${EndPoints.jobs}/${widget.jobId}');
-      if (res.statusCode == 200 && res.data is Map) {
-        final data = res.data as Map;
-        final job = Map<String, dynamic>.from((data['job'] ?? data) as Map);
+    // Speed: on first open, show the job as last seen while it refreshes.
+    if (_job == null) {
+      final seen = DioHelper.remembered(EndPoints.job(widget.jobId));
+      if (seen != null &&
+          seen.data is Map &&
+          (seen.data as Map)['job'] is Map) {
         setState(() {
-          _job = job;
-          _selectedTechnician = assignedTechnicianId(job['assignedTechnician']) ??
-              assignedTechnicianId(job['technician']);
           _loading = false;
-        });
-      } else {
-        setState(() {
-          _error = DioHelper.errorMessage(res) ?? 'Job not found';
-          _loading = false;
+          _job = Map<String, dynamic>.from((seen.data as Map)['job'] as Map);
+          _data = Map<String, dynamic>.from(seen.data as Map);
         });
       }
-    } catch (_) {
-      setState(() {
-        _error = 'Failed to load job';
-        _loading = false;
-      });
     }
-  }
-
-  Future<void> _loadRepairs() async {
-    try {
-      final res = await DioHelper.getData(url: EndPoints.jobRepairs(widget.jobId));
-      if (res.statusCode == 200 && res.data is Map) {
-        final list = (res.data as Map)['repairs'];
-        if (list is List && mounted) {
-          setState(() {
-            _repairs = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-          });
-        }
+    final res = await DioHelper.getData(url: EndPoints.job(widget.jobId));
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (DioHelper.isOk(res) &&
+          res.data is Map &&
+          (res.data as Map)['job'] is Map) {
+        _job = Map<String, dynamic>.from((res.data as Map)['job'] as Map);
+        _data = Map<String, dynamic>.from(res.data as Map);
+        _error = null;
+      } else if (_job == null) {
+        _error = DioHelper.errorMessage(res) ?? 'Could not load the job';
       }
-    } catch (_) {}
+    });
   }
 
-  Future<void> _loadReceipt() async {
-    try {
-      final res = await DioHelper.getData(url: EndPoints.jobReceipt(widget.jobId));
-      if (res.statusCode == 200 && res.data is Map && mounted) {
-        final data = Map<String, dynamic>.from(res.data as Map);
-        final inner = data['receipt'];
-        setState(() {
-          _receipt = inner is Map
-              ? Map<String, dynamic>.from(inner)
-              : data;
-        });
-      }
-    } catch (_) {}
+  /// Runs one server step, shows the outcome and reloads.
+  Future<bool> _run(
+    String key,
+    Future<dynamic> Function() call, {
+    String? success,
+    String failure = 'That did not work',
+  }) async {
+    setState(() => _busy = key);
+    final res = await call();
+    if (!mounted) return false;
+    setState(() => _busy = null);
+    final ok = reportResult(context, res, success: success, failure: failure);
+    if (ok) await _load();
+    return ok;
   }
 
-  Future<void> _assignTechnician() async {
-    if (_selectedTechnician == null || _selectedTechnician!.isEmpty) return;
-    if (canReassignJob(_job)) {
-      await _reassignTechnician();
+  String get _status => (_job?['job_status'] ?? '').toString();
+  bool get _feeDue =>
+      _job?['inspection_fee'] is Map &&
+      (_job!['inspection_fee'] as Map)['status'] == 'due';
+  bool get _feeExpired =>
+      _job?['inspection_fee'] is Map &&
+      (_job!['inspection_fee'] as Map)['status'] == 'expired' &&
+      _status != 'cancelled';
+  bool get _finished => _status == 'completed' || _status == 'cancelled';
+  bool get _isPaid =>
+      _paidStates.contains((_job?['payment_status'] ?? '').toString());
+
+  String? get _technicianId {
+    final t = _job?['assignedTechnician'];
+    if (t is Map) return (t['_id'] ?? t['id'])?.toString();
+    return t?.toString();
+  }
+
+  String? get _technicianPhone {
+    final t = _job?['assignedTechnician'];
+    return t is Map ? t['phone']?.toString() : null;
+  }
+
+  // --- Actions ---------------------------------------------------------------
+
+  Future<void> _assign() async {
+    final id = _pickedTechnician;
+    if (id == null || id.isEmpty) {
+      showToast(context, 'Pick a technician first', error: true);
       return;
     }
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.putData(
-        url: '${EndPoints.jobs}/${widget.jobId}',
-        data: {'assignedTechnician': _selectedTechnician},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Technician assigned')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Assign failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
+    final ok = await _run(
+      'assign',
+      () => DioHelper.putData(
+        url: EndPoints.job(widget.jobId),
+        data: {'assignedTechnician': id},
+      ),
+      success: 'Technician assigned and notified',
+      failure: 'Could not assign the technician',
+    );
+    if (ok) setState(() => _pickedTechnician = null);
   }
 
-  Future<void> _reassignTechnician() async {
-    String? reason = kJobReassignReasons.first.value;
-    final noteCtrl = TextEditingController();
-    try {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Reassign technician'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  value: reason,
-                  items: kJobReassignReasons
-                      .map((r) => DropdownMenuItem(value: r.value, child: Text(r.label)))
-                      .toList(),
-                  onChanged: (v) => setLocal(() => reason = v),
-                ),
-                TextField(
-                  controller: noteCtrl,
-                  decoration: const InputDecoration(labelText: 'Note (optional)'),
-                  maxLines: 2,
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reassign')),
-            ],
+  Future<void> _reassign() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder:
+          (_) => _ReassignDialog(
+            jobType: _job?['jobType']?.toString(),
+            currentTechnicianId: _technicianId,
           ),
-        ),
-      );
-      if (ok != true || reason == null) return;
-
-      setState(() => _working = true);
-      final res = await DioHelper.postData(
+    );
+    if (result == null || !mounted) return;
+    await _run(
+      'reassign',
+      () => DioHelper.postData(
         url: EndPoints.jobReassign(widget.jobId),
-        data: {
-          'technician_id': _selectedTechnician,
-          'reason': reason,
-          if (noteCtrl.text.trim().isNotEmpty) 'reason_note': noteCtrl.text.trim(),
-        },
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Technician reassigned')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Reassign failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-      noteCtrl.dispose();
-    }
-  }
-
-  Future<void> _approveHoldRequest() async {
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.postData(
-        url: EndPoints.jobHoldRequestApprove(widget.jobId),
-        data: {},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hold request approved')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Approve failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  Future<void> _rejectHoldRequest() async {
-    final note = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final ctrl = TextEditingController();
-        return AlertDialog(
-          title: const Text('Reject hold request'),
-          content: TextField(
-            controller: ctrl,
-            decoration: const InputDecoration(
-              labelText: 'Note for technician (optional)',
-            ),
-            maxLines: 3,
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-              child: const Text('Reject'),
-            ),
-          ],
-        );
-      },
-    );
-    if (note == null) return;
-
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.postData(
-        url: EndPoints.jobHoldRequestReject(widget.jobId),
-        data: {'note': note},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Reject failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  Future<void> _putOnHold() async {
-    final ctrl = TextEditingController();
-    DateTime? returnAt;
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Put job on hold'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: ctrl,
-                decoration: const InputDecoration(labelText: 'Reason'),
-                maxLines: 3,
-              ),
-              TextButton(
-                onPressed: () async {
-                  final date = await showDatePicker(
-                    context: ctx,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
-                    initialDate: returnAt ?? DateTime.now(),
-                  );
-                  if (date == null) return;
-                  final time = await showAdminTimePicker(
-                    ctx,
-                    initialTime: TimeOfDay.fromDateTime(returnAt ?? DateTime.now()),
-                    title: 'Return time',
-                  );
-                  if (time == null) return;
-                  setLocal(() {
-                    returnAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-                  });
-                },
-                child: Text(
-                  returnAt == null
-                      ? 'Optional return date'
-                      : 'Return: ${returnAt!.toLocal()}'.substring(0, 16),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                final text = ctrl.text.trim();
-                if (text.isEmpty) return;
-                Navigator.pop(ctx, text);
-              },
-              child: const Text('Confirm'),
-            ),
-          ],
-        ),
+        data: result,
       ),
+      success: 'Technician changed. Both technicians were told.',
+      failure: 'Could not change the technician',
     );
-    ctrl.dispose();
-    if (reason == null || reason.isEmpty) return;
+  }
 
-    setState(() => _working = true);
-    try {
-      final body = <String, dynamic>{'reason': reason};
-      if (returnAt != null) {
-        body['scheduled_return_at'] = returnAt!.toUtc().toIso8601String();
-      }
-      final res = await DioHelper.postData(
+  Future<void> _hold() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => const _HoldDialog(),
+    );
+    if (result == null || !mounted) return;
+    await _run(
+      'hold',
+      () => DioHelper.postData(
         url: EndPoints.jobHold(widget.jobId),
-        data: body,
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Hold failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  Future<void> _sendToGarage() async {
-    final reasonCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    DateTime? readyAt;
-    final submitted = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Send to garage'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: reasonCtrl,
-                decoration: const InputDecoration(labelText: 'Reason'),
-                maxLines: 3,
-              ),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Garage name (optional)'),
-              ),
-              TextButton(
-                onPressed: () async {
-                  final date = await showDatePicker(
-                    context: ctx,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
-                    initialDate: readyAt ?? DateTime.now(),
-                  );
-                  if (date == null) return;
-                  final time = await showAdminTimePicker(
-                    ctx,
-                    initialTime: TimeOfDay.fromDateTime(readyAt ?? DateTime.now()),
-                    title: 'Ready time',
-                  );
-                  if (time == null) return;
-                  setLocal(() {
-                    readyAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-                  });
-                },
-                child: Text(
-                  readyAt == null
-                      ? 'Expected ready date (optional)'
-                      : 'Ready: ${readyAt!.toLocal()}'.substring(0, 16),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                if (reasonCtrl.text.trim().isEmpty) return;
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('Send'),
-            ),
-          ],
-        ),
+        data: result,
       ),
+      success: 'Job put on hold',
+      failure: 'Could not put the job on hold',
     );
-    final reason = reasonCtrl.text.trim();
-    final name = nameCtrl.text.trim();
-    reasonCtrl.dispose();
-    nameCtrl.dispose();
-    if (submitted != true || reason.isEmpty) return;
-
-    setState(() => _working = true);
-    try {
-      final body = <String, dynamic>{'reason': reason};
-      if (name.isNotEmpty) body['garage_name'] = name;
-      if (readyAt != null) {
-        body['expected_ready_at'] = readyAt!.toUtc().toIso8601String();
-      }
-      final res = await DioHelper.postData(
-        url: EndPoints.jobGarage(widget.jobId),
-        data: body,
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Garage failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
   }
 
-  Future<void> _markGarageReady() async {
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.postData(
+  Future<void> _resume() => _run(
+    'resume',
+    () => DioHelper.postData(url: EndPoints.jobResume(widget.jobId), data: {}),
+    success: 'Job resumed',
+    failure: 'Could not resume the job',
+  );
+
+  Future<void> _garageReady() async {
+    final ok = await confirmAction(
+      context,
+      title: 'Car ready at the garage?',
+      message: 'The technician is told to pick it up and return it.',
+      confirm: 'Car is ready',
+    );
+    if (!ok || !mounted) return;
+    await _run(
+      'garage',
+      () => DioHelper.postData(
         url: EndPoints.jobGarageReady(widget.jobId),
         data: {},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Ready failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
+      ),
+      success: 'Technician told to collect the car',
+      failure: 'Could not mark the car ready',
+    );
   }
 
-  Future<void> _resumeJob() async {
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.postData(
-        url: EndPoints.jobResume(widget.jobId),
+  Future<void> _approveHold() async {
+    final ok = await _run(
+      'holdApprove',
+      () => DioHelper.postData(
+        url: EndPoints.jobHoldRequestApprove(widget.jobId),
         data: {},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Resume failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
+      ),
+      success: 'Hold approved',
+      failure: 'Could not approve the hold',
+    );
+    if (ok) _holdHandled();
+  }
+
+  /// Other dispatchers' hold-request popups for this job close at once.
+  void _holdHandled() => AdminSocketService.instance.emitAdminHandled(
+    kind: 'hold_request',
+    id: widget.jobId,
+  );
+
+  Future<void> _rejectHold() async {
+    final note = await askText(
+      context,
+      title: 'Refuse the hold',
+      label: 'Note for the technician (optional)',
+      confirm: 'Refuse',
+      required: false,
+    );
+    if (note == null || !mounted) return;
+    final ok = await _run(
+      'holdReject',
+      () => DioHelper.postData(
+        url: EndPoints.jobHoldRequestReject(widget.jobId),
+        data: {'note': note},
+      ),
+      success: 'Hold refused; the technician carries on',
+      failure: 'Could not refuse the hold',
+    );
+    if (ok) _holdHandled();
+  }
+
+  Future<void> _waiveFee() async {
+    final answer = await askFeeWaive(
+      context,
+      fullAdmin: AdminRoles.currentIsFullAdmin,
+    );
+    if (answer == null || !mounted) return;
+    setState(() => _busy = 'fee');
+    final res = await DioHelper.postData(
+      url: EndPoints.jobInspectionFeeWaive(widget.jobId),
+      data: {'reason': answer.$1, 'collect_on_site': answer.$2},
+    );
+    if (!mounted) return;
+    setState(() => _busy = null);
+    final serverText =
+        res.data is Map ? (res.data as Map)['message']?.toString() : null;
+    if (reportResult(
+      context,
+      res,
+      success:
+          serverText ??
+          (answer.$2
+              ? 'Confirmed. The fee is added to the bill and collected on site.'
+              : 'Confirmed without the inspection fee.'),
+      failure: 'Could not confirm the job. Please try again.',
+    )) {
+      await _load();
     }
   }
 
-  Future<void> _completeJob() async {
-    final notesCtrl = TextEditingController();
-    final refCtrl = TextEditingController();
-    final confirmed = await showDialog<bool>(
+  Future<void> _setPrice() async {
+    final current = _job?['price'];
+    final text = await askText(
+      context,
+      title: 'Job price',
+      label: 'Price in QAR (0 for a free job)',
+      initial: current?.toString(),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      maxLines: 1,
+    );
+    if (text == null || !mounted) return;
+    final price = double.tryParse(text.replaceAll(',', ''));
+    if (price == null || price < 0) {
+      showToast(context, 'Enter a number of 0 or more', error: true);
+      return;
+    }
+    await _run(
+      'price',
+      () => DioHelper.putData(
+        url: EndPoints.job(widget.jobId),
+        data: {'price': price},
+      ),
+      success: 'Price saved',
+      failure: 'Could not save the price',
+    );
+  }
+
+  Future<void> _editLocation() async {
+    final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Mark job as completed'),
-        content: SingleChildScrollView(
+      builder:
+          (_) => _LocationDialog(
+            jobId: widget.jobId,
+            location: (_job?['location'] ?? '').toString(),
+            label: (_job?['location_label'] ?? '').toString(),
+          ),
+    );
+    if (result == null || !mounted) return;
+    await _run(
+      'location',
+      () => DioHelper.putData(url: EndPoints.job(widget.jobId), data: result),
+      success: 'Place saved. The technician sees the new place.',
+      failure: 'Could not save the place',
+    );
+  }
+
+  Future<void> _complete() async {
+    if (_job?['price'] == null) {
+      showToast(
+        context,
+        'Set the job price first (0 for a free job)',
+        error: true,
+      );
+      return;
+    }
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => const _CompleteDialog(),
+    );
+    if (result == null || !mounted) return;
+    await _run(
+      'complete',
+      () => DioHelper.postData(
+        url: EndPoints.jobComplete(widget.jobId),
+        data: result,
+      ),
+      success: 'Job completed',
+      failure: 'Could not complete the job',
+    );
+  }
+
+  Future<void> _cancel() async {
+    final fullAdmin = AdminRoles.currentIsFullAdmin;
+    if (_isPaid && !fullAdmin) {
+      showToast(
+        context,
+        'This job is paid. An admin cancels it with a refund decision.',
+        error: true,
+      );
+      return;
+    }
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _CancelDialog(paid: _isPaid),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _busy = 'cancel');
+    final res = await DioHelper.postData(
+      url: EndPoints.jobCancel(widget.jobId),
+      data: result,
+    );
+    if (!mounted) return;
+    setState(() => _busy = null);
+    if (DioHelper.isOk(res)) {
+      showToast(context, _cancelledMessage(res.data));
+      await _load();
+    } else {
+      showToast(
+        context,
+        DioHelper.errorMessage(res) ?? 'Could not cancel the job',
+        error: true,
+      );
+    }
+  }
+
+  String _cancelledMessage(dynamic data) {
+    if (data is! Map) return 'Job cancelled';
+    if (data['already_cancelled'] == true) {
+      return 'The job was already cancelled';
+    }
+    final refund = data['refund'];
+    if (refund is! Map) {
+      return 'Job cancelled. The technician and customer were told.';
+    }
+    if (refund['decision']?.toString() == 'none') {
+      return 'Job cancelled, no refund';
+    }
+    final job = data['job'];
+    final stored = job is Map ? job['cancellation_refund'] : null;
+    final err = stored is Map ? (stored['request_error'] ?? '').toString() : '';
+    if (err.isNotEmpty) {
+      return 'Job cancelled, but the refund case could not be opened: $err';
+    }
+    return 'Job cancelled. The refund waits for a second approver.';
+  }
+
+  // --- Build -----------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading && _job == null) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+    final job = _job;
+    if (job == null) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        children: [
+          AdminCard(
+            child: SizedBox(
+              height: 200,
+              child: AdminEmptyState(message: _error ?? 'Job not found'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          PrimaryButton(label: 'Try again', onPressed: _load),
+        ],
+      );
+    }
+
+    final ref = (job['job_reference'] ?? '').toString();
+    final tech = technicianNameOf(job);
+    final techStatus =
+        job['assignedTechnician'] is Map
+            ? (job['assignedTechnician'] as Map)['currentStatus']?.toString()
+            : null;
+    final holdReq =
+        job['hold_request'] is Map ? job['hold_request'] as Map : const {};
+    final holdPending = holdReq['status'] == 'pending';
+    final garageAt =
+        job['garage'] is Map && (job['garage'] as Map)['phase'] == 'at_garage';
+    final clientPhone = job['clientMobileNumber']?.toString();
+    final hasClientPhone =
+        (clientPhone ?? '').replaceAll(RegExp(r'\D'), '').isNotEmpty;
+    final payment = (job['payment_status'] ?? 'unpaid').toString();
+    final canPick = canPickInitialTechnician(job);
+    final source = formatJobSourceLabel(job);
+    final steps = _steps(job, holdPending: holdPending, garageAt: garageAt);
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(top: 4, bottom: 32),
+        children: [
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Who: the client, the job, its status and payment.
+                  _hero(job, ref: ref, payment: payment),
+
+                  // Quick contact tiles
+                  QuickActions(
+                    actions: [
+                      QuickAction(
+                        icon: Icons.call_outlined,
+                        label: 'Call client',
+                        onTap:
+                            hasClientPhone
+                                ? () => callNumber(context, clientPhone)
+                                : null,
+                      ),
+                      QuickAction(
+                        icon: Icons.chat_outlined,
+                        label: 'WhatsApp',
+                        onTap:
+                            hasClientPhone
+                                ? () => openWhatsApp(context, clientPhone)
+                                : null,
+                      ),
+                      QuickAction(
+                        icon: Icons.map_outlined,
+                        label: 'Map',
+                        onTap: _hasPlace(job) ? () => _openJobMap(job) : null,
+                      ),
+                      QuickAction(
+                        icon: Icons.headset_mic_outlined,
+                        label: 'Call technician',
+                        onTap:
+                            (_technicianPhone ?? '').isNotEmpty
+                                ? () => callNumber(context, _technicianPhone)
+                                : null,
+                      ),
+                    ],
+                  ),
+
+                  if (_feeDue || _feeExpired)
+                    _banner(
+                      icon:
+                          _feeExpired
+                              ? Icons.error_outline
+                              : Icons.hourglass_top_rounded,
+                      title:
+                          _feeExpired
+                              ? 'Fee not paid: call the customer'
+                              : 'Waiting for the inspection fee',
+                      text:
+                          _feeExpired
+                              ? 'QAR ${(job['inspection_fee'] as Map)['amount'] ?? ''} was '
+                                  'not paid in time. The request is still open.'
+                              : 'The customer was asked to pay QAR '
+                                  '${(job['inspection_fee'] as Map)['amount'] ?? ''} in the app. '
+                                  'The technician is assigned once it is paid'
+                                  '${(job['inspection_fee'] as Map)['due_until'] != null ? ' (until ${QatarDate.formatShort((job['inspection_fee'] as Map)['due_until'])})' : ''}.',
+                      actions: [
+                        SmallAction(
+                          label: 'Confirm without payment',
+                          primary: true,
+                          loading: _busy == 'fee',
+                          onPressed: _waiveFee,
+                        ),
+                      ],
+                    ),
+
+                  if (holdPending)
+                    _banner(
+                      icon: Icons.pause_circle_outline,
+                      title: 'Technician asks to put this job on hold',
+                      text: [
+                        (holdReq['reason'] ?? '').toString().trim().isEmpty
+                            ? 'No reason given'
+                            : holdReq['reason'].toString(),
+                        if (holdReq['requested_at'] != null)
+                          'Asked ${QatarDate.formatShort(holdReq['requested_at'])}',
+                      ].join('\n'),
+                      actions: [
+                        SmallAction(
+                          label: 'Approve hold',
+                          primary: true,
+                          loading: _busy == 'holdApprove',
+                          onPressed: _busy == null ? _approveHold : null,
+                        ),
+                        SmallAction(
+                          label: 'Refuse',
+                          loading: _busy == 'holdReject',
+                          onPressed: _busy == null ? _rejectHold : null,
+                        ),
+                      ],
+                    ),
+
+                  // Where the job is on its way, step by step.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: JourneyCard(
+                      title: 'Progress',
+                      trailing: source == '—' ? null : source,
+                      child: JourneyTimeline(
+                        journey: JobJourney.of(job),
+                        technicianName: tech,
+                      ),
+                    ),
+                  ),
+
+                  if (_status == 'on_hold')
+                    _banner(
+                      icon:
+                          garageAt
+                              ? Icons.car_repair
+                              : Icons.pause_circle_outline,
+                      title: garageAt ? 'At the garage' : 'On hold',
+                      text: [
+                        (job['hold_reason'] ?? '').toString(),
+                        if (job['scheduled_return_at'] != null)
+                          'Back on ${QatarDate.formatDay(job['scheduled_return_at'])}',
+                      ].where((s) => s.trim().isNotEmpty).join('\n'),
+                      tone: AppColors.warning,
+                    ),
+
+                  if (_status == 'cancelled')
+                    _banner(
+                      icon: Icons.block,
+                      title: 'Cancelled',
+                      text: [
+                        (job['cancellation_reason'] ?? '').toString(),
+                        if (job['cancelled_at'] != null)
+                          QatarDate.formatShort(job['cancelled_at']),
+                      ].where((s) => s.trim().isNotEmpty).join('\n'),
+                      tone: AppColors.muted,
+                    ),
+
+                  // Technician
+                  const SectionLabel('Technician'),
+                  ListGroup(
+                    // The picker sits under the words, so its line does too.
+                    lineIndent: canPick ? 16 : 59,
+                    children: [
+                      if (tech.isEmpty)
+                        const ListRow(
+                          leading: IconSquare(icon: Icons.person_outline),
+                          title: 'No technician yet',
+                          danger: true,
+                        )
+                      else
+                        ListRow(
+                          leading: InitialsCircle(
+                            name: tech,
+                            size: 34,
+                            online:
+                                techStatus == 'Online' ||
+                                techStatus == 'On Job',
+                          ),
+                          title: tech,
+                          subtitle: techStatus,
+                        ),
+                      if (canPick)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TechnicianPicker(
+                                jobType: job['jobType']?.toString(),
+                                value: _pickedTechnician,
+                                enabled: !_feeDue,
+                                onChanged:
+                                    (v) =>
+                                        setState(() => _pickedTechnician = v),
+                              ),
+                              PrimaryButton(
+                                label:
+                                    _feeDue
+                                        ? 'Assigned when the fee is paid'
+                                        : 'Assign technician',
+                                loading: _busy == 'assign',
+                                onPressed:
+                                    _feeDue ||
+                                            _pickedTechnician == null ||
+                                            _busy != null
+                                        ? null
+                                        : _assign,
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (canReassignJob(job))
+                        _stepRow(
+                          icon: Icons.swap_horiz,
+                          title: 'Change technician',
+                          loading: _busy == 'reassign',
+                          onTap: _busy == null ? _reassign : null,
+                        ),
+                    ],
+                  ),
+
+                  // Details
+                  const SectionLabel('Details'),
+                  ListGroup(
+                    lineIndent: 16,
+                    children: [
+                      KeyValueRow(
+                        label: 'Phone',
+                        value: (job['clientMobileNumber'] ?? '—').toString(),
+                      ),
+                      KeyValueRow(
+                        label: 'Car',
+                        value: vehicleOf(job).isEmpty ? '—' : vehicleOf(job),
+                      ),
+                      KeyValueRow(
+                        label: 'Issue',
+                        value: (job['issue'] ?? '—').toString(),
+                      ),
+                      _PlaceRow(
+                        name: (job['location_label'] ?? '').toString().trim(),
+                        location: (job['location'] ?? '—').toString(),
+                        note: (job['customer_note'] ?? '').toString().trim(),
+                        showChange: !_finished,
+                        onChange: _busy == null ? _editLocation : null,
+                      ),
+                      KeyValueRow(label: 'Source', value: source),
+                      KeyValueRow(
+                        // The job's own price; with parts it is the
+                        // Total under Job Pricing & Parts.
+                        label: 'Base price',
+                        value:
+                            job['price'] == null
+                                ? 'Not set'
+                                : 'QAR ${job['price']}',
+                      ),
+                      KeyValueRow(
+                        label: 'Payment',
+                        value: JobStatusLabels.labelFor(payment),
+                      ),
+                      if (job['completed_at'] != null)
+                        KeyValueRow(
+                          label: 'Completed',
+                          value: QatarDate.formatDateTime(job['completed_at']),
+                        ),
+                    ],
+                  ),
+
+                  // Steps
+                  if (steps.isNotEmpty) ...[
+                    const SectionLabel('Actions'),
+                    ListGroup(children: steps),
+                  ],
+
+                  // The rest of the website's job page: fee, payment &
+                  // refunds, signature, notes, reassignments, pricing &
+                  // parts, receipt.
+                  if (_data != null)
+                    JobMoreSections(
+                      jobId: widget.jobId,
+                      data: _data!,
+                      onChanged: _load,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The top of the page, left-aligned: "service · date · #reference" in
+  /// grey (without a typed reference, the short id the Jobs list shows), the
+  /// client's name large, then the job status and payment pills.
+  Widget _hero(
+    Map<String, dynamic> job, {
+    required String ref,
+    required String payment,
+  }) {
+    final name = (job['clientName'] ?? 'Job').toString();
+    final shortId = jobDisplayId(job);
+    final line = [
+      jobTypeLabel(job['jobType']?.toString()),
+      QatarDate.formatDateTime(job['dateTime']),
+      if (ref.isNotEmpty) '#$ref' else if (shortId != 'N/A') shortId,
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return Padding(
+      // With the list's own 4 above: 4 under the title bar.
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (line.isNotEmpty)
+            Text(
+              line,
+              style: AdminTypography.body.copyWith(
+                fontSize: 13.5,
+                height: 1.35,
+                color: AppColors.greyText,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            child: Text(
+              name,
+              style: AdminTypography.pageTitle.copyWith(
+                fontSize: 26,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              StatusPill(
+                label: JobStatusLabels.labelFor(_status),
+                status: _status,
+              ),
+              if (payment.trim().isNotEmpty)
+                StatusPill(
+                  label: JobStatusLabels.labelFor(payment),
+                  status: payment,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The rows of the Actions group, in the website's order; Cancel job last.
+  /// Share (the job's details on WhatsApp) is there for every job, finished
+  /// and cancelled ones too.
+  List<Widget> _steps(
+    Map<String, dynamic> job, {
+    required bool holdPending,
+    required bool garageAt,
+  }) {
+    final share = _stepRow(
+      icon: Icons.share_outlined,
+      title: 'Share',
+      onTap: () => shareJobOnWhatsApp(context, job),
+    );
+    if (_finished && _status != 'completed') return [share];
+    return [
+      if (!_finished)
+        _stepRow(
+          icon: Icons.edit_outlined,
+          title: 'Edit job',
+          onTap:
+              _busy == null
+                  ? () async {
+                    final changed = await Navigator.of(
+                      context,
+                    ).pushNamed(Routes.jobEditPath(widget.jobId));
+                    if (changed == true) _load();
+                  }
+                  : null,
+        ),
+      share,
+      if (!_isPaid && (_status != 'completed' || AdminRoles.currentIsFullAdmin))
+        _stepRow(
+          icon: Icons.payments_outlined,
+          title: job['price'] == null ? 'Set price' : 'Change price',
+          loading: _busy == 'price',
+          onTap: _busy == null ? _setPrice : null,
+        ),
+      if (_holdable.contains(_status) && !holdPending)
+        _stepRow(
+          icon: Icons.pause_circle_outline,
+          title: 'Put on hold',
+          loading: _busy == 'hold',
+          onTap: _busy == null ? _hold : null,
+        ),
+      if (_status == 'on_hold' && garageAt)
+        _stepRow(
+          icon: Icons.car_repair,
+          title: 'Car is ready at the garage',
+          main: true,
+          loading: _busy == 'garage',
+          onTap: _busy == null ? _garageReady : null,
+        ),
+      if (_status == 'on_hold' && !garageAt)
+        _stepRow(
+          icon: Icons.play_circle_outline,
+          title: 'Resume job',
+          main: true,
+          loading: _busy == 'resume',
+          onTap: _busy == null ? _resume : null,
+        ),
+      if (_completable.contains(_status) && (_technicianId ?? '').isNotEmpty)
+        _stepRow(
+          icon: Icons.task_alt,
+          title: 'Mark completed',
+          main: true,
+          loading: _busy == 'complete',
+          onTap: _busy == null ? _complete : null,
+        ),
+      if (!_finished)
+        _stepRow(
+          icon: Icons.close,
+          title: 'Cancel job',
+          danger: true,
+          loading: _busy == 'cancel',
+          onTap: _busy == null ? _cancel : null,
+        ),
+    ];
+  }
+
+  /// The job's point on the map, when it has a real one.
+  (double, double)? _point(Map<String, dynamic> job) {
+    final geo = job['locationCoordinates'];
+    if (geo is Map &&
+        geo['coordinates'] is List &&
+        (geo['coordinates'] as List).length == 2) {
+      final c = geo['coordinates'] as List;
+      final lng = (c[0] as num?)?.toDouble();
+      final lat = (c[1] as num?)?.toDouble();
+      if (lat != null && lng != null && !(lat == 0 && lng == 0)) {
+        return (lat, lng);
+      }
+    }
+    return null;
+  }
+
+  bool _hasPlace(Map<String, dynamic> job) =>
+      _point(job) != null ||
+      (job['location'] ?? '').toString().trim().isNotEmpty;
+
+  void _openJobMap(Map<String, dynamic> job) {
+    final p = _point(job);
+    if (p != null) {
+      openMaps(context, lat: p.$1, lng: p.$2);
+      return;
+    }
+    openMaps(context, query: job['location']?.toString());
+  }
+
+  /// A white rounded notice under the quick tiles. Red ring when the office
+  /// must act (fee, hold request), amber for on hold, plain for cancelled.
+  Widget _banner({
+    required IconData icon,
+    required String title,
+    required String text,
+    List<Widget> actions = const [],
+    Color tone = AppColors.primary,
+  }) {
+    final urgent = tone == AppColors.primary;
+    final warn = tone == AppColors.warning;
+    final titleColor =
+        urgent
+            ? AppColors.primary
+            : (warn ? const Color(0xFFB45309) : AppColors.textPrimary);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: warn ? const Color(0xFFFFF7E6) : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          border:
+              urgent ? Border.all(color: AppColors.primary, width: 1.5) : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color:
+                    urgent
+                        ? AppColors.primary
+                        : (warn ? const Color(0xFFFDE7C2) : AppColors.softFill),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 20,
+                color:
+                    urgent
+                        ? Colors.white
+                        : (warn ? const Color(0xFFB45309) : AppColors.greyText),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7),
+                    child: Text(
+                      title,
+                      style: AdminTypography.body.copyWith(
+                        fontSize: 16,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        color: titleColor,
+                      ),
+                    ),
+                  ),
+                  if (text.trim().isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      text,
+                      style: AdminTypography.body.copyWith(
+                        fontSize: 14,
+                        height: 1.4,
+                        color:
+                            warn
+                                ? const Color(0xFF7C4A03)
+                                : const Color(0xFF374151),
+                      ),
+                    ),
+                  ],
+                  if (actions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Wrap(spacing: 8, runSpacing: 8, children: actions),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One row of an actions list: a grey icon square (red for the main step and
+/// for Cancel), the step's name, an arrow; a spinner while it runs. Faded
+/// while another step runs.
+Widget _stepRow({
+  required IconData icon,
+  required String title,
+  required VoidCallback? onTap,
+  bool loading = false,
+  bool main = false,
+  bool danger = false,
+}) {
+  final row = ListRow(
+    leading: IconSquare(
+      icon: icon,
+      color: main || danger ? AppColors.primary : null,
+    ),
+    title: title,
+    danger: danger,
+    onTap: loading ? null : onTap,
+    chevron: !danger && !loading,
+    trailing:
+        loading
+            ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+            : null,
+  );
+  if (onTap == null && !loading) return Opacity(opacity: 0.45, child: row);
+  return row;
+}
+
+/// The job's place in the Details list: the place name over the address or
+/// map link, the customer's note about it, and "Change" while the job is
+/// open.
+class _PlaceRow extends StatelessWidget {
+  const _PlaceRow({
+    required this.name,
+    required this.location,
+    required this.note,
+    required this.showChange,
+    required this.onChange,
+  });
+
+  final String name;
+  final String location;
+  final String note;
+  final bool showChange;
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = AdminTypography.body.copyWith(
+      fontSize: 15,
+      height: 1.35,
+      color: AppColors.textPrimary,
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 13, 16, showChange ? 4 : 13),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 104,
+            child: Text(
+              'Place',
+              style: AdminTypography.body.copyWith(
+                fontSize: 15,
+                height: 1.35,
+                color: AppColors.greyText,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (name.isNotEmpty)
+                  Text(
+                    name,
+                    textAlign: TextAlign.right,
+                    style: value.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                Text(
+                  location.trim().isEmpty ? '—' : location,
+                  textAlign: TextAlign.right,
+                  style: value,
+                ),
+                if (note.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2, right: 6),
+                          child: Icon(
+                            Icons.sticky_note_2_outlined,
+                            size: 16,
+                            color: AppColors.greyText,
+                          ),
+                        ),
+                        Flexible(
+                          child: Text(
+                            note,
+                            textAlign: TextAlign.right,
+                            style: value.copyWith(
+                              fontSize: 14,
+                              color: const Color(0xFF374151),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (showChange)
+                  TextButton.icon(
+                    onPressed: onChange,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(
+                      Icons.edit_location_alt_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Change'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// --- Dialogs -----------------------------------------------------------------
+
+class _ReassignDialog extends StatefulWidget {
+  const _ReassignDialog({this.jobType, this.currentTechnicianId});
+  final String? jobType;
+  final String? currentTechnicianId;
+
+  @override
+  State<_ReassignDialog> createState() => _ReassignDialogState();
+}
+
+class _ReassignDialogState extends State<_ReassignDialog> {
+  String? _tech;
+  String _reason = kJobReassignReasons.first.value;
+  final _note = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Change technician'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TechnicianPicker(
+                jobType: widget.jobType,
+                value: _tech,
+                excludeId: widget.currentTechnicianId,
+                label: 'New technician',
+                onChanged: (v) => setState(() => _tech = v),
+              ),
+              DropdownButtonFormField<String>(
+                // Keeps the keyboard from jumping back to the last text box.
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                initialValue: _reason,
+                decoration: const InputDecoration(labelText: 'Reason'),
+                items:
+                    kJobReassignReasons
+                        .map(
+                          (r) => DropdownMenuItem(
+                            value: r.value,
+                            child: Text(r.label),
+                          ),
+                        )
+                        .toList(),
+                onChanged: (v) => setState(() => _reason = v ?? _reason),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _note,
+                maxLines: 2,
+                minLines: 1,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText:
+                      _reason == 'other'
+                          ? 'Note (required)'
+                          : 'Note (optional)',
+                  counterText: '',
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: AppColors.danger),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_tech == null || _tech!.isEmpty) {
+              setState(() => _error = 'Pick the new technician');
+              return;
+            }
+            if (_reason == 'other' && _note.text.trim().isEmpty) {
+              setState(() => _error = 'Say why in the note');
+              return;
+            }
+            Navigator.pop(context, {
+              'technician_id': _tech,
+              'reason': _reason,
+              if (_note.text.trim().isNotEmpty)
+                'reason_note': _note.text.trim(),
+            });
+          },
+          child: const Text('Change'),
+        ),
+      ],
+    );
+  }
+}
+
+class _HoldDialog extends StatefulWidget {
+  const _HoldDialog();
+
+  @override
+  State<_HoldDialog> createState() => _HoldDialogState();
+}
+
+class _HoldDialogState extends State<_HoldDialog> {
+  final _reason = TextEditingController();
+  DateTime? _returnDay;
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Put job on hold'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Dispatch and the technician see this reason on the job.',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _reason,
+              autofocus: true,
+              maxLines: 3,
+              minLines: 2,
+              maxLength: 2000,
+              decoration: InputDecoration(
+                labelText: 'Reason',
+                hintText: 'Car sent to garage for 2-day maintenance',
+                errorText: _error,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 4),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: Text(
+                _returnDay == null
+                    ? 'Return day (optional)'
+                    : 'Back on ${QatarDate.toLocalDateString(_returnDay!)}',
+              ),
+              onPressed: () async {
+                final now = DateTime.now();
+                final d = await showDatePicker(
+                  context: context,
+                  firstDate: DateTime(now.year, now.month, now.day),
+                  lastDate: now.add(const Duration(days: 365)),
+                  initialDate: _returnDay ?? now,
+                );
+                if (d != null) setState(() => _returnDay = d);
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final reason = _reason.text.trim();
+            if (reason.isEmpty) {
+              setState(() => _error = 'Enter a reason');
+              return;
+            }
+            Navigator.pop(context, {
+              'reason': reason,
+              // A day, as the website sends it (YYYY-MM-DD).
+              if (_returnDay != null)
+                'scheduled_return_at': QatarDate.toLocalDateString(_returnDay!),
+            });
+          },
+          child: const Text('Confirm hold'),
+        ),
+      ],
+    );
+  }
+}
+
+class _LocationDialog extends StatefulWidget {
+  const _LocationDialog({
+    required this.jobId,
+    required this.location,
+    required this.label,
+  });
+  final String jobId;
+  final String location;
+  final String label;
+
+  @override
+  State<_LocationDialog> createState() => _LocationDialogState();
+}
+
+class _LocationDialogState extends State<_LocationDialog> {
+  late final _loc = TextEditingController(text: widget.location);
+  late final _label = TextEditingController(text: widget.label);
+
+  @override
+  void initState() {
+    super.initState();
+    _loc.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _loc.dispose();
+    _label.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Change the place'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _loc,
+                maxLines: 3,
+                minLines: 1,
+                decoration: const InputDecoration(
+                  labelText: 'Location',
+                  hintText: 'Map link, coordinates or address',
+                ),
+              ),
+              LocationPreview(value: _loc.text, jobId: widget.jobId),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _label,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Place name for the technician',
+                  counterText: '',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final loc = _loc.text.trim();
+            if (loc.isEmpty) return;
+            Navigator.pop(context, {
+              'location': loc,
+              'location_label': _label.text.trim(),
+            });
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class _CompleteDialog extends StatefulWidget {
+  const _CompleteDialog();
+
+  @override
+  State<_CompleteDialog> createState() => _CompleteDialogState();
+}
+
+class _CompleteDialogState extends State<_CompleteDialog> {
+  final _ref = TextEditingController();
+  final _notes = TextEditingController();
+
+  @override
+  void dispose() {
+    _ref.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mark job as completed'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'This closes the job in dispatch. Payment and signature are not required.',
+                'This closes the job. If nobody collected yet, the customer '
+                'still owes the bill ("pay later").',
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 12),
               TextField(
-                controller: refCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Job ID / reference (optional)',
-                ),
+                controller: _ref,
                 maxLength: 64,
+                decoration: const InputDecoration(
+                  labelText: 'Job reference (optional)',
+                ),
               ),
               TextField(
-                controller: notesCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Completion notes (optional)',
-                ),
+                controller: _notes,
                 maxLines: 3,
+                minLines: 1,
                 maxLength: 2000,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
               ),
             ],
           ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Mark completed'),
-          ),
-        ],
       ),
-    );
-    if (confirmed != true) return;
-
-    setState(() => _working = true);
-    try {
-      final body = <String, String>{};
-      final notes = notesCtrl.text.trim();
-      final ref = refCtrl.text.trim();
-      if (notes.isNotEmpty) body['completion_notes'] = notes;
-      if (ref.isNotEmpty) body['job_reference'] = ref;
-
-      final res = await DioHelper.postData(
-        url: EndPoints.jobComplete(widget.jobId),
-        data: body,
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Job marked as completed')),
-        );
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Complete failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  /// What happened to the money after a cancel: a full/partial decision opens
-  /// a refund case that still needs a second approver (or failed to open).
-  String _cancelledMessage(dynamic data) {
-    if (data is! Map) return 'Job cancelled';
-    if (data['already_cancelled'] == true) return 'Job was already cancelled';
-    final refund = data['refund'];
-    final job = data['job'];
-    final stored = job is Map ? job['cancellation_refund'] : null;
-    if (refund is! Map) return 'Job cancelled';
-    final decision = refund['decision']?.toString() ?? '';
-    if (decision == 'none') return 'Job cancelled — no refund';
-    final requestError = stored is Map ? stored['request_error']?.toString() ?? '' : '';
-    if (requestError.isNotEmpty) {
-      return 'Job cancelled, but the refund case could not be opened: $requestError';
-    }
-    return 'Job cancelled — refund case opened, awaiting approval by another Super Admin';
-  }
-
-  /// Cancel via POST /jobs/:id/cancel (shared cancel service on the server).
-  /// A paid job needs a refund decision — full, partial (with amount) or
-  /// none — plus a reason; only Super Admin / Admin may take it.
-  Future<void> _cancelJob() async {
-    final job = _job;
-    final isPaid = job?['payment_status']?.toString() == 'paid';
-    final canDecideRefund = AdminRoles.isFullAdmin(
-      CacheHelper.getUserProfileSync()?['role']?.toString(),
-    );
-    if (isPaid && !canDecideRefund) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This job is paid — an Admin must cancel it with a refund decision'),
-          backgroundColor: AppColors.danger,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back'),
         ),
-      );
-      return;
-    }
-
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) {
-        final reasonCtrl = TextEditingController();
-        final amountCtrl = TextEditingController();
-        final refundReasonCtrl = TextEditingController();
-        String refund = 'full';
-        String? error;
-        return StatefulBuilder(
-          builder: (ctx, setLocal) {
-            return AlertDialog(
-              title: const Text('Cancel job'),
-              content: SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextField(
-                        controller: reasonCtrl,
-                        decoration: const InputDecoration(labelText: 'Reason'),
-                      ),
-                      if (isPaid) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          'This job is paid. Choose what happens to the money.',
-                          style: AdminTypography.body.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                        RadioGroup<String>(
-                          groupValue: refund,
-                          onChanged: (v) => setLocal(() => refund = v ?? 'full'),
-                          child: const Column(
-                            children: [
-                              RadioListTile<String>(
-                                value: 'full',
-                                title: Text('Full refund'),
-                                dense: true,
-                              ),
-                              RadioListTile<String>(
-                                value: 'partial',
-                                title: Text('Partial refund'),
-                                dense: true,
-                              ),
-                              RadioListTile<String>(
-                                value: 'none',
-                                title: Text('No refund'),
-                                dense: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (refund == 'partial')
-                          TextField(
-                            controller: amountCtrl,
-                            keyboardType:
-                                const TextInputType.numberWithOptions(decimal: true),
-                            decoration:
-                                const InputDecoration(labelText: 'Refund amount (QAR)'),
-                          ),
-                        TextField(
-                          controller: refundReasonCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Refund reason (for finance)',
-                          ),
-                        ),
-                      ],
-                      if (error != null) ...[
-                        const SizedBox(height: 8),
-                        Text(error!, style: const TextStyle(color: AppColors.danger)),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Back')),
-                FilledButton(
-                  onPressed: () {
-                    final reason = reasonCtrl.text.trim();
-                    if (reason.isEmpty) {
-                      setLocal(() => error = 'Enter a reason');
-                      return;
-                    }
-                    final body = <String, dynamic>{'reason': reason};
-                    if (isPaid) {
-                      body['refund'] = refund;
-                      body['refund_reason'] =
-                          refundReasonCtrl.text.trim().isEmpty
-                              ? reason
-                              : refundReasonCtrl.text.trim();
-                      if (refund == 'partial') {
-                        final amount = double.tryParse(amountCtrl.text.trim());
-                        if (amount == null || amount <= 0) {
-                          setLocal(() => error = 'Enter the refund amount');
-                          return;
-                        }
-                        body['refund_amount'] = amount;
-                      }
-                    }
-                    Navigator.pop(ctx, body);
-                  },
-                  child: const Text('Cancel job'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    if (result == null) return;
-
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.postData(
-        url: EndPoints.jobCancel(widget.jobId),
-        data: result,
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_cancelledMessage(res.data))),
-        );
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Cancel failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  Future<void> _editEstimate() async {
-    final job = _job;
-    if (job == null) return;
-    final ctrl = TextEditingController(text: job['price']?.toString() ?? job['estimate']?.toString() ?? '');
-    final next = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit estimate'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Price / estimate (QAR)'),
+        FilledButton(
+          onPressed:
+              () => Navigator.pop(context, {
+                if (_notes.text.trim().isNotEmpty)
+                  'completion_notes': _notes.text.trim(),
+                if (_ref.text.trim().isNotEmpty)
+                  'job_reference': _ref.text.trim(),
+              }),
+          child: const Text('Mark completed'),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Save')),
-        ],
-      ),
+      ],
     );
-    if (next == null || next.isEmpty) return;
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.putData(
-        url: '${EndPoints.jobs}/${widget.jobId}',
-        data: {'price': next},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(DioHelper.errorMessage(res) ?? 'Estimate update failed'), backgroundColor: AppColors.danger),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
   }
+}
 
-  Future<void> _downloadReceipt() async {
-    final job = _job;
-    if (job == null) return;
-    if (job['job_status']?.toString() != 'completed') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Receipt can only be downloaded for completed jobs')),
-      );
-      return;
-    }
-    setState(() => _downloadingReceipt = true);
-    try {
-      final rawRef = job['job_reference']?.toString().trim();
-      final ref = (rawRef != null && rawRef.isNotEmpty) ? rawRef : widget.jobId;
-      final filename =
-          'sanadcom-receipt-${ref.replaceAll(RegExp(r'[^\w.-]+'), '-')}.pdf';
-      final path = await DownloadHelper.saveAuthenticatedBytes(
-        url: EndPoints.jobReceiptDownload(widget.jobId),
-        filename: filename,
-      );
-      if (!mounted) return;
-      if (path == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to download receipt'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to download receipt'),
-          backgroundColor: AppColors.danger,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _downloadingReceipt = false);
-    }
-  }
+class _CancelDialog extends StatefulWidget {
+  const _CancelDialog({required this.paid});
+  final bool paid;
 
-  Future<void> _deleteJob() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete job'),
-        content: const Text('This permanently deletes the job. Continue?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.deleteData(url: '${EndPoints.jobs}/${widget.jobId}');
-      if (!mounted) return;
-      if (res.statusCode == 200 || res.statusCode == 204) {
-        Navigator.of(context).pushNamedAndRemoveUntil(Routes.jobs, (_) => false);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(DioHelper.errorMessage(res) ?? 'Delete failed'), backgroundColor: AppColors.danger),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
 
-  Future<void> _openMaps() async {
-    final job = _job;
-    if (job == null) return;
-    final link = buildJobMapsLink(job);
-    if (link == null) return;
-    final uri = Uri.parse(link);
-    if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
+class _CancelDialogState extends State<_CancelDialog> {
+  final _reason = TextEditingController();
+  final _amount = TextEditingController();
+  final _refundReason = TextEditingController();
+  String _refund = 'full';
+  String? _error;
 
-  Future<void> _callClient() async {
-    final phone = _job?['clientMobileNumber']?.toString() ?? '';
-    if (phone.isEmpty) return;
-    final uri = Uri.parse('tel:$phone');
-    if (await canLaunchUrl(uri)) await launchUrl(uri);
-  }
-
-  /// Edit the job location (any status except completed — the API rejects
-  /// completed jobs with 400). PUT /jobs/:id with { location } only; the API
-  /// re-geocodes, updates locationCoordinates and clears a customer signature.
-  Future<void> _editLocation() async {
-    final job = _job;
-    if (job == null) return;
-    final ctrl = TextEditingController(text: job['location']?.toString() ?? '');
-    final next = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit location'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Location',
-            hintText: 'Address, lat/lng, or Google Maps / Waze link',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (next == null || next.isEmpty) return;
-    setState(() => _working = true);
-    try {
-      final res = await DioHelper.putData(
-        url: '${EndPoints.jobs}/${widget.jobId}',
-        data: {'location': next},
-      );
-      if (!mounted) return;
-      if (res.statusCode == 200) {
-        await _load();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Location updated')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(DioHelper.errorMessage(res) ?? 'Location update failed'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _working = false);
-    }
-  }
-
-  List<Map<String, dynamic>> get _availableTechnicians {
-    final jobType = _job?['jobType']?.toString() ?? '';
-    return _technicians.where((tech) {
-      final approved = tech['applicationStatus'] == 'Approved';
-      if (jobType.isEmpty) return approved;
-      final expertise = (tech['expertise'] as List?) ?? [];
-      return approved && matchesJobTypeExpertise(jobType, expertise);
-    }).toList();
+  @override
+  void dispose() {
+    _reason.dispose();
+    _amount.dispose();
+    _refundReason.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const AdminLoadingState(message: 'Loading job…');
-    if (_error != null) {
-      return AdminEmptyState(
-        message: _error!,
-        iconAsset: 'assets/icons/warning.svg',
-        action: PrimaryButton(label: 'Retry', onPressed: _load),
-      );
-    }
-    final job = _job!;
-    final status = job['job_status']?.toString() ?? '';
-    final holdRequest = job['hold_request'];
-    final holdRequestStatus =
-        holdRequest is Map ? holdRequest['status']?.toString() : null;
-    final holdRequestReason =
-        holdRequest is Map ? holdRequest['reason']?.toString() ?? '' : '';
-    final location = formatJobLocationDisplay(job);
-    final mapsLink = buildJobMapsLink(job);
-    final jobId = displayRef(job);
-    final clientId = entityId(job['customer_id']) ?? entityId(job['customer']);
-    final tech = job['assignedTechnician'] ?? job['technician'];
-    final techId = entityId(tech);
-    final techName = personName(tech, fallback: job['legacyTechnicianName']?.toString() ?? '—');
-    final businessId = entityId(job['business_id']) ?? entityId(job['business']);
-    final payment = paymentStatusOf(job);
-
-    return AdminPageContent(
-      children: [
-        AdminDetailHeader(
-          title: job['clientName']?.toString() ?? 'Job',
-          subtitle: 'Job #$jobId · ${jobTypeLabel(job['jobType']?.toString())}',
-          trailing: StatusPill(label: JobStatusLabels.labelFor(status), status: status),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () async {
-              final updated = await Navigator.of(context).pushNamed(
-                Routes.jobEditPath(widget.jobId),
-              );
-              if (updated == true) _load();
-            },
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Edit job'),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AdminCard(
+    return AlertDialog(
+      title: const Text('Cancel job'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AdminInfoList(
-                items: [
-                  AdminInfoItem(
-                    label: 'Client',
-                    value: job['clientName']?.toString() ?? '—',
-                    icon: Icons.person_outline,
-                    onTap: clientId == null
-                        ? null
-                        : () => Navigator.of(context).pushNamed(Routes.clientDetailPath(clientId)),
-                  ),
-                  AdminInfoItem(
-                    label: 'Phone',
-                    value: job['clientMobileNumber']?.toString() ?? '—',
-                    icon: Icons.phone_outlined,
-                  ),
-                  AdminInfoItem(
-                    label: 'Email',
-                    value: job['clientEmail']?.toString() ?? '—',
-                    icon: Icons.mail_outline,
-                  ),
-                  AdminInfoItem(
-                    label: 'Technician',
-                    value: techName,
-                    icon: Icons.engineering_outlined,
-                    onTap: techId == null
-                        ? null
-                        : () => Navigator.of(context).pushNamed(Routes.technicianDetailPath(techId)),
-                  ),
-                  if (businessId != null || (job['businessName']?.toString().isNotEmpty ?? false))
-                    AdminInfoItem(
-                      label: 'Business',
-                      value: job['businessName']?.toString() ?? 'Business',
-                      icon: Icons.business_outlined,
-                      onTap: businessId == null
-                          ? null
-                          : () => Navigator.of(context).pushNamed(Routes.businessDetailPath(businessId)),
-                    ),
-                  AdminInfoItem(
-                    label: 'Job type',
-                    value: jobTypeLabel(job['jobType']?.toString()),
-                    icon: Icons.build_outlined,
-                  ),
-                  AdminInfoItem(
-                    label: 'Issue',
-                    value: job['issue']?.toString() ?? '—',
-                    icon: Icons.report_problem_outlined,
-                  ),
-                  AdminInfoItem(
-                    label: 'Location',
-                    value: location.isEmpty ? '—' : location,
-                    icon: Icons.location_on_outlined,
-                    onTap: mapsLink == null ? null : _openMaps,
-                  ),
-                  AdminInfoItem(
-                    label: 'Price',
-                    value: formatPrice(job['price']),
-                    icon: Icons.payments_outlined,
-                  ),
-                  AdminInfoItem(
-                    label: 'Payment',
-                    icon: Icons.credit_card_outlined,
-                    valueWidget: PaymentStatusPill(status: payment.isEmpty ? 'unpaid' : payment),
-                  ),
-                  AdminInfoItem(
-                    label: 'Vehicle',
-                    value: '${job['vehicleMake'] ?? ''} ${job['vehicleModel'] ?? ''} ${job['vehicleYear'] ?? ''}'.trim().isEmpty
-                        ? '—'
-                        : '${job['vehicleMake'] ?? ''} ${job['vehicleModel'] ?? ''} ${job['vehicleYear'] ?? ''}'.trim(),
-                    icon: Icons.directions_car_outlined,
-                  ),
-                  AdminInfoItem(
-                    label: 'Source',
-                    value: formatJobSourceLabel(job),
-                    icon: Icons.source_outlined,
-                  ),
-                  ..._lifecycleItems(job),
-                ],
+              const Text(
+                'The technician is released and the customer is told.',
               ),
-              if (status == 'en_route')
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => Navigator.of(context).pushNamed(Routes.liveMap),
-                    icon: const Icon(Icons.map_outlined, size: 18),
-                    label: const Text('View on live map'),
-                  ),
-                ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _working ? null : _editEstimate,
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: const Text('Edit estimate'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _reason,
+                autofocus: true,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Reason',
+                  counterText: '',
                 ),
               ),
-              if (job['hold_reason'] != null || job['job_status']?.toString() == 'on_hold')
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: AdminInfoList(
-                    items: [
-                      AdminInfoItem(
-                        label: 'Hold reason',
-                        value: job['hold_reason']?.toString() ?? '—',
-                        icon: Icons.pause_circle_outline,
+              if (widget.paid) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'This job is paid. What happens to the money?',
+                  style: AdminTypography.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                RadioGroup<String>(
+                  groupValue: _refund,
+                  onChanged: (v) => setState(() => _refund = v ?? 'full'),
+                  child: const Column(
+                    children: [
+                      RadioListTile<String>(
+                        value: 'full',
+                        title: Text('Full refund'),
+                        dense: true,
                       ),
-                      AdminInfoItem(
-                        label: 'On hold at',
-                        value: job['on_hold_at']?.toString() ?? '—',
-                        icon: Icons.schedule,
+                      RadioListTile<String>(
+                        value: 'partial',
+                        title: Text('Partial refund'),
+                        dense: true,
                       ),
-                      AdminInfoItem(
-                        label: 'Status before hold',
-                        value: job['status_before_hold']?.toString() ?? '—',
-                        icon: Icons.history,
-                      ),
-                      AdminInfoItem(
-                        label: 'Scheduled return',
-                        value: job['scheduled_return_at']?.toString() ?? '—',
-                        icon: Icons.event,
+                      RadioListTile<String>(
+                        value: 'none',
+                        title: Text('No refund'),
+                        dense: true,
                       ),
                     ],
                   ),
                 ),
-              if (job['garage'] is Map && (job['garage'] as Map)['phase'] != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: AdminInfoList(
-                    items: [
-                      AdminInfoItem(
-                        label: 'Garage phase',
-                        value: (job['garage'] as Map)['phase']?.toString() ?? '—',
-                        icon: Icons.garage_outlined,
-                      ),
-                      AdminInfoItem(
-                        label: 'Garage name',
-                        value: (job['garage'] as Map)['name']?.toString().isNotEmpty == true
-                            ? (job['garage'] as Map)['name'].toString()
-                            : '—',
-                        icon: Icons.store_mall_directory_outlined,
-                      ),
-                      AdminInfoItem(
-                        label: 'Expected ready',
-                        value: (job['garage'] as Map)['expected_ready_at']?.toString() ?? '—',
-                        icon: Icons.event_available_outlined,
-                      ),
-                    ],
-                  ),
-                ),
-              if (isSourceLockedJob(job))
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    'Source is locked for technician / business portal jobs',
-                    style: AdminTypography.body.copyWith(color: AppColors.muted),
-                  ),
-                ),
-              if (status == 'completed')
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    'Location cannot be changed after completion',
-                    style: AdminTypography.body.copyWith(color: AppColors.muted),
-                  ),
-                )
-              else
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _working ? null : _editLocation,
-                    icon: const Icon(Icons.edit_location_alt_outlined, size: 18),
-                    label: const Text('Edit location'),
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: PrimaryButton(
-                      label: 'Call client',
-                      onPressed: _callClient,
+                if (_refund == 'partial')
+                  TextField(
+                    controller: _amount,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Refund amount (QAR)',
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: PrimaryButton(
-                      label: 'WhatsApp',
-                      outlined: true,
-                      onPressed: () => shareJobOnWhatsApp(job),
-                    ),
+                TextField(
+                  controller: _refundReason,
+                  decoration: const InputDecoration(
+                    labelText: 'Refund reason (for finance)',
                   ),
-                ],
-              ),
-              if (mapsLink != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                PrimaryButton(
-                  label: 'Open maps',
-                  outlined: true,
-                  onPressed: _openMaps,
                 ),
               ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: AppColors.danger),
+                  ),
+                ),
             ],
           ),
         ),
-        if (canPickInitialTechnician(job) || canReassignJob(job)) ...[
-          const SizedBox(height: AppSpacing.md),
-          AdminCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  canReassignJob(job) ? 'Reassign technician' : 'Assign technician',
-                  style: AdminTypography.heading,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                const Divider(height: 1, color: AppColors.border),
-                const SizedBox(height: AppSpacing.md),
-                DropdownButtonFormField<String>(
-                  value: safeDropdownValue(
-                    _selectedTechnician,
-                    _availableTechnicians.map((t) => t['_id']?.toString()),
-                  ),
-                  isExpanded: true,
-                  items: _availableTechnicians
-                      .map((t) => DropdownMenuItem(
-                            value: t['_id']?.toString(),
-                            child: Text('${t['firstName'] ?? ''} ${t['lastName'] ?? ''}'.trim()),
-                          ))
-                      .toList(),
-                  onChanged: _working ? null : (v) => setState(() => _selectedTechnician = v),
-                  decoration: const InputDecoration(hintText: 'Select technician'),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                PrimaryButton(
-                  label: canReassignJob(job) ? 'Reassign' : 'Save assignment',
-                  loading: _working,
-                  onPressed: _assignTechnician,
-                ),
-              ],
-            ),
-          ),
-        ],
-        if (_repairs.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          AdminCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Repairs', style: AdminTypography.heading),
-                const SizedBox(height: AppSpacing.sm),
-                for (final r in _repairs)
-                  ListTile(
-                    dense: true,
-                    title: Text(r['description']?.toString() ?? r['name']?.toString() ?? 'Repair'),
-                    subtitle: Text(r['status']?.toString() ?? ''),
-                  ),
-              ],
-            ),
-          ),
-        ],
-        if (status == 'completed') ...[
-          const SizedBox(height: AppSpacing.md),
-          AdminCard(
-            child: ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text('Download Receipt'),
-              subtitle: Text(
-                _downloadingReceipt
-                    ? 'Downloading PDF…'
-                    : (_receipt != null
-                        ? 'Tap to save the service receipt PDF'
-                        : 'Generate and save a service receipt PDF'),
-              ),
-              onTap: _downloadingReceipt ? null : _downloadReceipt,
-              trailing: _downloadingReceipt
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.download_outlined),
-            ),
-          ),
-        ],
-        if (job['reassignment_history'] is List &&
-            (job['reassignment_history'] as List).isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.md),
-          AdminCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Reassignment history', style: AdminTypography.heading),
-                const SizedBox(height: AppSpacing.sm),
-                for (final raw in job['reassignment_history'] as List)
-                  if (raw is Map)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        jobReassignReasonLabel(raw['reason']?.toString()),
-                        style: AdminTypography.body,
-                      ),
-                    ),
-              ],
-            ),
-          ),
-        ],
-        if (holdRequestStatus == 'pending') ...[
-          const SizedBox(height: AppSpacing.md),
-          AdminCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Hold request pending', style: AdminTypography.heading),
-                const SizedBox(height: AppSpacing.sm),
-                Text(holdRequestReason.isEmpty ? 'No reason provided' : holdRequestReason),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: PrimaryButton(
-                        label: 'Approve hold',
-                        loading: _working,
-                        onPressed: _approveHoldRequest,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: PrimaryButton(
-                        label: 'Reject',
-                        outlined: true,
-                        loading: _working,
-                        onPressed: _rejectHoldRequest,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-        if (AdminRoles.isFullAdmin(CacheHelper.getUserProfileSync()?['role']?.toString())) ...[
-          const SizedBox(height: AppSpacing.md),
-          JobPaymentCard(job: job, onChanged: _load),
-        ],
-        if (status != 'completed' && status != 'cancelled') ...[
-          const SizedBox(height: AppSpacing.md),
-          if (const {'accepted', 'en_route', 'arrived', 'in_progress'}.contains(status) &&
-              holdRequestStatus != 'pending') ...[
-            PrimaryButton(
-              label: 'Send to garage',
-              outlined: true,
-              loading: _working,
-              onPressed: _sendToGarage,
-            ),
-            PrimaryButton(
-              label: 'Put on hold',
-              outlined: true,
-              loading: _working,
-              onPressed: _putOnHold,
-            ),
-          ],
-          if (status == 'on_hold' &&
-              job['garage'] is Map &&
-              (job['garage'] as Map)['phase']?.toString() == 'at_garage')
-            PrimaryButton(
-              label: 'Mark ready — return car',
-              loading: _working,
-              onPressed: _markGarageReady,
-            )
-          else if (status == 'on_hold')
-            PrimaryButton(
-              label: 'Resume job',
-              loading: _working,
-              onPressed: _resumeJob,
-            ),
-          if (const {
-            'pending',
-            'assigned',
-            'accepted',
-            'en_route',
-            'arrived',
-            'in_progress',
-            'on_hold',
-          }.contains(status))
-            PrimaryButton(
-              label: 'Mark as completed',
-              loading: _working,
-              onPressed: _completeJob,
-            ),
-        ],
-        if (status != 'completed' && status != 'cancelled') ...[
-          const SizedBox(height: AppSpacing.md),
-          PrimaryButton(
-            label: 'Cancel job',
-            outlined: true,
-            loading: _working,
-            onPressed: _cancelJob,
-          ),
-        ],
-        if (AdminRoles.isFullAdmin(CacheHelper.getUserProfileSync()?['role']?.toString())) ...[
-          const SizedBox(height: AppSpacing.md),
-          PrimaryButton(
-            label: 'Delete job',
-            outlined: true,
-            loading: _working,
-            onPressed: _deleteJob,
-          ),
-        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () {
+            final reason = _reason.text.trim();
+            if (reason.isEmpty) {
+              setState(() => _error = 'Enter a reason');
+              return;
+            }
+            final body = <String, dynamic>{'reason': reason};
+            if (widget.paid) {
+              body['refund'] = _refund;
+              body['refund_reason'] =
+                  _refundReason.text.trim().isEmpty
+                      ? reason
+                      : _refundReason.text.trim();
+              if (_refund == 'partial') {
+                final amount = double.tryParse(_amount.text.trim());
+                if (amount == null || amount <= 0) {
+                  setState(() => _error = 'Enter the refund amount');
+                  return;
+                }
+                body['refund_amount'] = amount;
+              }
+            }
+            Navigator.pop(context, body);
+          },
+          child: const Text('Cancel job'),
+        ),
       ],
     );
   }

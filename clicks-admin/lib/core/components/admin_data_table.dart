@@ -113,11 +113,12 @@ class AdminDataTable extends StatelessWidget {
           Expanded(
             child: ListView.separated(
               itemCount: rows.length,
-              separatorBuilder: (_, __) => const Divider(
-                height: 1,
-                thickness: 1,
-                color: AppColors.border,
-              ),
+              separatorBuilder:
+                  (_, __) => const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.border,
+                  ),
               itemBuilder: (context, index) {
                 return _DataRow(
                   cells: rows[index],
@@ -134,11 +135,7 @@ class AdminDataTable extends StatelessWidget {
 }
 
 class _MobileCard extends StatelessWidget {
-  const _MobileCard({
-    required this.cells,
-    required this.columns,
-    this.onTap,
-  });
+  const _MobileCard({required this.cells, required this.columns, this.onTap});
 
   final List<Widget> cells;
   final List<AdminTableColumn> columns;
@@ -195,7 +192,8 @@ class _MobileCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(child: cells.first),
-                            if (badgeIndex > 0 && badgeIndex < cells.length) ...[
+                            if (badgeIndex > 0 &&
+                                badgeIndex < cells.length) ...[
                               const SizedBox(width: 8),
                               cells[badgeIndex],
                             ],
@@ -223,11 +221,7 @@ class _MobileCard extends StatelessWidget {
 }
 
 class _DataRow extends StatefulWidget {
-  const _DataRow({
-    required this.cells,
-    required this.columns,
-    this.onTap,
-  });
+  const _DataRow({required this.cells, required this.columns, this.onTap});
 
   final List<Widget> cells;
   final List<AdminTableColumn> columns;
@@ -246,7 +240,10 @@ class _DataRowState extends State<_DataRow> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
-        color: _hovered ? AppColors.selection.withValues(alpha: 0.5) : Colors.transparent,
+        color:
+            _hovered
+                ? AppColors.selection.withValues(alpha: 0.5)
+                : Colors.transparent,
         child: InkWell(
           onTap: widget.onTap,
           hoverColor: Colors.transparent,
@@ -259,15 +256,18 @@ class _DataRowState extends State<_DataRow> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  for (var i = 0;
-                      i < widget.columns.length && i < widget.cells.length;
-                      i++)
+                  for (
+                    var i = 0;
+                    i < widget.columns.length && i < widget.cells.length;
+                    i++
+                  )
                     Expanded(
                       flex: widget.columns[i].flex,
                       child: Align(
-                        alignment: widget.columns[i].align == TextAlign.end
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
+                        alignment:
+                            widget.columns[i].align == TextAlign.end
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
                         child: widget.cells[i],
                       ),
                     ),

@@ -40,10 +40,7 @@ class AdminEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AdminTypography.body.copyWith(color: AppColors.muted),
             ),
-            if (action != null) ...[
-              const SizedBox(height: 16),
-              action!,
-            ],
+            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
       ),

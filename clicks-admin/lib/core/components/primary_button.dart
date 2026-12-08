@@ -31,55 +31,57 @@ class _PrimaryButtonState extends State<PrimaryButton> {
 
   @override
   Widget build(BuildContext context) {
-    final child = widget.loading
-        ? SizedBox(
-            height: 20,
-            width: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: widget.outlined ? AppColors.primary : Colors.white,
-            ),
-          )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (widget.icon != null) ...[widget.icon!, const SizedBox(width: 8)],
-              Text(
-                widget.label,
-                style: AdminTypography.body.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: widget.outlined ? AppColors.primary : Colors.white,
-                ),
+    final child =
+        widget.loading
+            ? SizedBox(
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: widget.outlined ? AppColors.textPrimary : Colors.white,
               ),
-            ],
-          );
+            )
+            : Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.icon != null) ...[
+                  widget.icon!,
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  widget.label,
+                  style: AdminTypography.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color:
+                        widget.outlined ? AppColors.textPrimary : Colors.white,
+                  ),
+                ),
+              ],
+            );
 
-    final bg = widget.outlined
-        ? Colors.transparent
-        : (_hovered ? AppColors.primaryHover : AppColors.primary);
+    // "Outlined" is the second button: soft grey with dark words.
+    final bg =
+        widget.outlined
+            ? AppColors.softButton
+            : (_hovered ? AppColors.primaryHover : AppColors.primary);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(AppRadii.md),
+        borderRadius: BorderRadius.circular(AppRadii.button),
         child: InkWell(
           onTap: widget.loading ? null : widget.onPressed,
-          borderRadius: BorderRadius.circular(AppRadii.md),
+          borderRadius: BorderRadius.circular(AppRadii.button),
           child: Container(
-            height: 44,
+            height: widget.compact ? 44 : 48,
             padding: EdgeInsets.symmetric(
               horizontal: widget.compact ? AppSpacing.md : AppSpacing.lg,
             ),
             alignment: Alignment.center,
-            decoration: widget.outlined
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadii.md),
-                    border: Border.all(color: AppColors.primary),
-                  )
-                : null,
             child: child,
           ),
         ),

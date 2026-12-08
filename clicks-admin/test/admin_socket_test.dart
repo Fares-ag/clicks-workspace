@@ -4,10 +4,10 @@ import 'package:clicks_admin/core/socket/admin_socket_service.dart';
 
 void main() {
   test('notificationId dedupes SOS by sos_id', () {
-    final id = AdminSocketService.notificationId(
-      AdminNotificationType.sos,
-      {'sos_id': 'abc123', 'id': 'other'},
-    );
+    final id = AdminSocketService.notificationId(AdminNotificationType.sos, {
+      'sos_id': 'abc123',
+      'id': 'other',
+    });
     expect(id, 'abc123');
   });
 

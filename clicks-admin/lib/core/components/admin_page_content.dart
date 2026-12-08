@@ -23,12 +23,13 @@ class AdminPageContent extends StatelessWidget {
     );
 
     return ListView(
-      padding: padding ??
+      padding:
+          padding ??
           const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
             AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.xxl,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.xl,
           ),
       children: [
         Align(

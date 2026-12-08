@@ -12,7 +12,10 @@ void main() {
   });
 
   test('personName and displayRef', () {
-    expect(personName({'firstName': 'Ada', 'lastName': 'Lovelace'}), 'Ada Lovelace');
+    expect(
+      personName({'firstName': 'Ada', 'lastName': 'Lovelace'}),
+      'Ada Lovelace',
+    );
     expect(displayRef({'jobId': 'JOB-12'}), 'JOB-12');
     expect(displayRef({'_id': 'abcdef123456'}), '123456');
   });

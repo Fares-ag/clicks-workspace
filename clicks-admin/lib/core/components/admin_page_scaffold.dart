@@ -137,10 +137,7 @@ class AdminLabeledField extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            required ? '$label*' : label,
-            style: AdminTypography.label,
-          ),
+          Text(required ? '$label*' : label, style: AdminTypography.label),
           const SizedBox(height: 6),
           child,
           if (error != null && error!.isNotEmpty)
@@ -148,7 +145,9 @@ class AdminLabeledField extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 error!,
-                style: AdminTypography.caption.copyWith(color: AppColors.danger),
+                style: AdminTypography.caption.copyWith(
+                  color: AppColors.danger,
+                ),
               ),
             ),
         ],

@@ -10,7 +10,7 @@ abstract class PaginatedListState extends Equatable {
 }
 
 class PaginatedListInitial extends PaginatedListState {
-  PaginatedListInitial() : super(items: const []);
+  const PaginatedListInitial() : super(items: const []);
 }
 
 class PaginatedListLoading extends PaginatedListState {

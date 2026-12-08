@@ -6,6 +6,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push needs android/app/google-services.json from the Firebase project the
+// server sends with (FIREBASE_SERVICE_ACCOUNT_JSON). Without it the app still
+// builds and runs, with push off (as the technician app does).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {

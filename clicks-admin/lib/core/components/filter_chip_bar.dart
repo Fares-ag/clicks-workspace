@@ -19,33 +19,37 @@ class FilterChipBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chips = options.map((opt) {
-      final active = selected == opt.value;
-      return Material(
-        color: active ? AppColors.navHighlight : AppColors.surface,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: () => onSelected(opt.value),
-          borderRadius: BorderRadius.circular(999),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: active ? AppColors.primary : AppColors.border,
+    final chips =
+        options.map((opt) {
+          final active = selected == opt.value;
+          return Semantics(
+            button: true,
+            selected: active,
+            child: Material(
+              color: active ? AppColors.primary : AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: () => onSelected(opt.value),
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  child: Text(
+                    opt.label,
+                    maxLines: 1,
+                    style: AdminTypography.body.copyWith(
+                      fontSize: 14,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: active ? Colors.white : const Color(0xFF374151),
+                    ),
+                  ),
+                ),
               ),
             ),
-            child: Text(
-              opt.label,
-              style: AdminTypography.caption.copyWith(
-                fontWeight: FontWeight.w600,
-                color: active ? AppColors.primary : AppColors.textMuted,
-              ),
-            ),
-          ),
-        ),
-      );
-    }).toList();
+          );
+        }).toList();
 
     if (AdminBreakpoints.isCompact(context)) {
       return SingleChildScrollView(

@@ -1,111 +1,192 @@
 import 'package:flutter/material.dart';
 
+import '../../core/components/primary_button.dart';
+import '../../core/helper/app_navigator.dart';
+import '../../core/routing/routes.dart';
+import '../../core/session/alert_center.dart';
 import '../../core/socket/admin_socket_service.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_decorations.dart';
 import '../../core/theme/app_spacing.dart';
-import '../../core/components/primary_button.dart';
+import 'admin_shell.dart';
+import 'admin_tab_bar.dart';
+import 'main_frame.dart';
 
-class DispatchNotificationOverlay extends StatelessWidget {
-  const DispatchNotificationOverlay({
-    super.key,
-    required this.event,
-    required this.queueCount,
-    required this.onDismiss,
-    required this.onAction,
-  });
+/// Opens the screen an alert is about. Used by the pop-up and by a tapped
+/// phone notification (`type|id|leadId`).
+void openAlertTarget(String typeName, String id, String leadId) {
+  final nav = navigatorKey.currentState;
+  if (nav == null) return;
+  final t = typeName.toLowerCase();
+  if (t.contains('sos')) {
+    openMenuPage(Routes.sos);
+  } else if (t.contains('servicerequest') ||
+      t.contains('service_request') ||
+      t.contains('booking')) {
+    if (leadId.isNotEmpty) {
+      nav.pushNamed(Routes.leadDetailPath(leadId));
+    } else {
+      openMenuPage(Routes.serviceRequests);
+    }
+  } else if (t.contains('lead')) {
+    final target = leadId.isNotEmpty ? leadId : id;
+    if (target.isNotEmpty) {
+      nav.pushNamed(Routes.leadDetailPath(target));
+    } else {
+      openMenuPage(Routes.leads);
+    }
+  } else if ((t.contains('job') || t.contains('hold')) && id.isNotEmpty) {
+    nav.pushNamed(Routes.jobDetailPath(id));
+  } else if (t.contains('job') || t.contains('hold')) {
+    openMenuPage(Routes.jobs);
+  }
+}
 
-  final AdminSocketEvent event;
-  final int queueCount;
-  final VoidCallback onDismiss;
-  final VoidCallback onAction;
+void openAlertPayload(String payload) {
+  final parts = payload.split('|');
+  openAlertTarget(
+    parts.isNotEmpty ? parts[0] : '',
+    parts.length > 1 ? parts[1] : '',
+    parts.length > 2 ? parts[2] : '',
+  );
+}
+
+/// The pop-up shown over every screen while alerts are waiting.
+class DispatchAlertOverlay extends StatelessWidget {
+  const DispatchAlertOverlay({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Positioned(
-      left: AppSpacing.lg,
-      right: AppSpacing.lg,
-      bottom: AppSpacing.lg,
-      child: Material(
-        elevation: 12,
-        shadowColor: const Color(0x40101828),
-        borderRadius: BorderRadius.circular(AppRadii.xl),
-        color: Colors.transparent,
-        child: Container(
-          decoration: AppDecorations.card().copyWith(
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+    return ValueListenableBuilder<List<AdminSocketEvent>>(
+      valueListenable: AlertCenter.instance.queue,
+      builder: (context, queue, _) {
+        if (queue.isEmpty) return const SizedBox.shrink();
+        final event = queue.first;
+        // On a phone it sits above the tab bar, so the tabs stay usable
+        // while an alert waits.
+        final phone =
+            MediaQuery.sizeOf(context).width < AdminShell.wideBreakpoint;
+        return Positioned(
+          left: AppSpacing.md,
+          right: AppSpacing.md,
+          bottom:
+              AppSpacing.md +
+              MediaQuery.paddingOf(context).bottom +
+              (phone ? AdminTabBar.barHeight : 0),
+          child: _AlertCard(
+            key: ValueKey('${event.type.name}:${event.id}'),
+            event: event,
+            waiting: queue.length - 1,
           ),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.navHighlight,
-                      borderRadius: BorderRadius.circular(AppRadii.md),
-                    ),
-                    child: Icon(_icon, color: AppColors.primary, size: 22),
+        );
+      },
+    );
+  }
+}
+
+class _AlertCard extends StatelessWidget {
+  const _AlertCard({super.key, required this.event, required this.waiting});
+
+  final AdminSocketEvent event;
+  final int waiting;
+
+  void _open() {
+    final leadId = (event.data['lead_id'] ?? '').toString();
+    AlertCenter.instance.dismissFirst();
+    openAlertTarget(event.type.name, event.id, leadId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urgent = event.isSos;
+    return Material(
+      elevation: 12,
+      shadowColor: const Color(0x40101828),
+      borderRadius: BorderRadius.circular(AppRadii.xl),
+      color: Colors.transparent,
+      child: Container(
+        decoration: AppDecorations.card().copyWith(
+          border: Border.all(
+            color: urgent ? AppColors.primary : AppColors.primaryLine,
+            width: urgent ? 2 : 1,
+          ),
+        ),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: urgent ? AppColors.primary : AppColors.navHighlight,
+                    borderRadius: BorderRadius.circular(AppRadii.md),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_title, style: AdminTypography.heading),
-                        Text(
-                          _subtitle,
-                          style: AdminTypography.caption.copyWith(
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Icon(
+                    _icon,
+                    color: urgent ? Colors.white : AppColors.primary,
+                    size: 22,
                   ),
-                  if (queueCount > 1)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AlertCenter.alertTitle(event),
+                        style: AdminTypography.heading,
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.pageBackground,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '+${queueCount - 1}',
+                      Text(
+                        AlertCenter.alertBody(event),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: AdminTypography.caption.copyWith(
-                          fontWeight: FontWeight.w700,
+                          color: AppColors.muted,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+                if (waiting > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
                     ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: PrimaryButton(
-                      label: 'Dismiss',
-                      outlined: true,
-                      onPressed: onDismiss,
+                    decoration: BoxDecoration(
+                      color: AppColors.pageBackground,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '+$waiting',
+                      style: AdminTypography.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: PrimaryButton(
-                      label: _actionLabel,
-                      onPressed: onAction,
-                    ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'Dismiss',
+                    outlined: true,
+                    onPressed: AlertCenter.instance.dismissFirst,
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: PrimaryButton(label: _actionLabel, onPressed: _open),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -114,49 +195,31 @@ class DispatchNotificationOverlay extends StatelessWidget {
   IconData get _icon {
     switch (event.type) {
       case AdminNotificationType.sos:
+      case AdminNotificationType.sosEscalated:
+      case AdminNotificationType.sosReleased:
         return Icons.emergency;
       case AdminNotificationType.serviceRequest:
-        return Icons.inbox_outlined;
+        return Icons.event_available_outlined;
+      case AdminNotificationType.holdRequest:
+        return Icons.pause_circle_outline;
+      case AdminNotificationType.jobHandBack:
+        return Icons.undo_rounded;
       default:
         return Icons.notifications_active_outlined;
     }
   }
 
-  String get _title {
-    switch (event.type) {
-      case AdminNotificationType.sos:
-        return 'New SOS request';
-      case AdminNotificationType.serviceRequest:
-        return 'New service request';
-      case AdminNotificationType.businessLead:
-        return 'New business lead';
-      case AdminNotificationType.businessJob:
-        return 'New business job';
-      case AdminNotificationType.technicianJob:
-        return 'New technician job';
-    }
-  }
-
-  String get _subtitle {
-    final customer = event.data['customer'];
-    if (customer is Map) {
-      final name =
-          '${customer['firstName'] ?? ''} ${customer['lastName'] ?? ''}'.trim();
-      if (name.isNotEmpty) return name;
-    }
-    return 'Tap to review';
-  }
-
   String get _actionLabel {
     switch (event.type) {
       case AdminNotificationType.sos:
-        return 'Create job';
+      case AdminNotificationType.sosEscalated:
+      case AdminNotificationType.sosReleased:
+        return 'Open SOS';
       case AdminNotificationType.serviceRequest:
-        return 'Add lead';
       case AdminNotificationType.businessLead:
-        return 'Convert';
+        return 'Open lead';
       default:
-        return 'Open';
+        return 'Open job';
     }
   }
 }

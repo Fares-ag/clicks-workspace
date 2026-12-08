@@ -40,10 +40,14 @@ Future<TimeOfDay?> showAdminTimePicker(
                         ),
                       ),
                       TextButton(
-                        onPressed: () => Navigator.pop(
-                          ctx,
-                          TimeOfDay(hour: picked.hour, minute: picked.minute),
-                        ),
+                        onPressed:
+                            () => Navigator.pop(
+                              ctx,
+                              TimeOfDay(
+                                hour: picked.hour,
+                                minute: picked.minute,
+                              ),
+                            ),
                         child: const Text('Done'),
                       ),
                     ],
@@ -52,9 +56,9 @@ Future<TimeOfDay?> showAdminTimePicker(
                     preview,
                     textAlign: TextAlign.center,
                     style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.2,
-                        ),
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
@@ -62,11 +66,11 @@ Future<TimeOfDay?> showAdminTimePicker(
                     child: CupertinoTheme(
                       data: CupertinoTheme.of(ctx).copyWith(
                         textTheme: CupertinoTheme.of(ctx).textTheme.copyWith(
-                              dateTimePickerTextStyle: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                          dateTimePickerTextStyle: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
                       child: CupertinoDatePicker(
                         mode: CupertinoDatePickerMode.time,

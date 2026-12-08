@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 
 import '../config/app_config.dart';
+import '../api/dio_helper.dart';
+import '../api/end_points.dart';
 import '../helper/cache_helper.dart';
 
 void _log(String msg) {
@@ -13,25 +17,50 @@ void _log(String msg) {
 
 enum AdminNotificationType {
   sos,
+  sosEscalated,
+  sosReleased,
   serviceRequest,
   businessLead,
   businessJob,
   technicianJob,
+  holdRequest,
+  jobHandBack,
 }
 
 class AdminSocketEvent {
-  AdminSocketEvent({
-    required this.type,
-    required this.data,
-    required this.id,
-  });
+  AdminSocketEvent({required this.type, required this.data, required this.id});
 
   final AdminNotificationType type;
   final Map<String, dynamic> data;
   final String id;
+
+  bool get isSos =>
+      type == AdminNotificationType.sos ||
+      type == AdminNotificationType.sosEscalated ||
+      type == AdminNotificationType.sosReleased;
 }
 
-/// Socket.IO client for `/admin` namespace — mirrors AdminLayout.jsx.
+/// What changed on the server, so open screens can reload.
+enum AdminTopic { sos, serviceRequests, leads, jobs, supportTickets }
+
+class AdminTopicChange {
+  const AdminTopicChange(this.topic, [this.id, this.data = const {}]);
+  final AdminTopic topic;
+
+  /// The record that changed, when the event names one.
+  final String? id;
+  final Map<String, dynamic> data;
+}
+
+/// Socket.IO client for the `/admin` namespace.
+///
+/// The old client had one callback slot per event, which each screen
+/// overwrote and then cleared when it closed, so live updates stopped after
+/// the first change of screen (21 Nov QA). Now:
+/// - the connection belongs to the signed-in session, not to a screen;
+/// - every event is a broadcast stream any number of screens can listen to;
+/// - after a dropped connection comes back, [reconnects] fires so screens
+///   re-read what they missed.
 class AdminSocketService {
   AdminSocketService._();
   static final AdminSocketService instance = AdminSocketService._();
@@ -39,39 +68,58 @@ class AdminSocketService {
   sio.Socket? _socket;
   String? _boundToken;
   String? _adminId;
-  bool _listenersBound = false;
-
-  void Function(AdminSocketEvent event)? onNotification;
-  void Function()? onSosInvalidated;
-  void Function()? onServiceRequestInvalidated;
-  void Function()? onLeadInvalidated;
-  void Function()? onJobInvalidated;
-  void Function(String message)? onInfo;
-  void Function(String message)? onError;
-
-  // Live map socket handlers
-  void Function(dynamic raw)? onLiveMapBatch;
-  void Function(dynamic raw)? onLiveMapUpdate;
-  void Function(dynamic raw)? onLiveMapStale;
-  void Function(dynamic raw)? onLiveMapOnline;
-  void Function(dynamic raw)? onLiveMapOffline;
   bool _liveMapJoined = false;
+  bool _everConnected = false;
+
+  final _notifications = StreamController<AdminSocketEvent>.broadcast();
+  final _changes = StreamController<AdminTopicChange>.broadcast();
+  final _reconnects = StreamController<void>.broadcast();
+  final _infos = StreamController<String>.broadcast();
+  final _connection = StreamController<bool>.broadcast();
+  final _liveMap = StreamController<LiveMapSocketEvent>.broadcast();
+  final _handled = StreamController<String>.broadcast();
+  DateTime? _lastRenew;
+
+  /// New things for the dispatcher to act on (pop-ups and alerts).
+  Stream<AdminSocketEvent> get notifications => _notifications.stream;
+
+  /// Something changed: reload lists / the open record.
+  Stream<AdminTopicChange> get changes => _changes.stream;
+
+  /// The connection came back after a drop: re-read everything.
+  Stream<void> get reconnects => _reconnects.stream;
+
+  /// Short messages for a snack bar.
+  Stream<String> get infos => _infos.stream;
+
+  /// true when connected.
+  Stream<bool> get connection => _connection.stream;
+
+  Stream<LiveMapSocketEvent> get liveMap => _liveMap.stream;
+
+  /// An SOS, booking or hold request no longer needs this dispatcher (taken,
+  /// answered, cancelled): its pop-up and repeating alarm can stop.
+  Stream<String> get handled => _handled.stream;
 
   bool get isConnected => _socket?.connected ?? false;
 
   static String notificationId(AdminNotificationType type, Map data) {
     switch (type) {
       case AdminNotificationType.sos:
+      case AdminNotificationType.sosEscalated:
+      case AdminNotificationType.sosReleased:
         return _str(data['sos_id'] ?? data['id'] ?? data['_id']);
       case AdminNotificationType.businessLead:
         return _str(data['lead_id'] ?? data['id'] ?? data['_id']);
       case AdminNotificationType.businessJob:
       case AdminNotificationType.technicianJob:
-        return _str(data['job_id'] ?? data['id'] ?? data['_id']);
-      case AdminNotificationType.serviceRequest:
+      case AdminNotificationType.holdRequest:
+      case AdminNotificationType.jobHandBack:
         return _str(
-          data['service_request_id'] ?? data['id'] ?? data['_id'],
+          data['job_id'] ?? data['jobId'] ?? data['id'] ?? data['_id'],
         );
+      case AdminNotificationType.serviceRequest:
+        return _str(data['service_request_id'] ?? data['id'] ?? data['_id']);
     }
   }
 
@@ -80,23 +128,16 @@ class AdminSocketService {
   void connect({required String adminId}) {
     final token = CacheHelper.getAuthToken() ?? '';
     _adminId = adminId;
+    if (token.isEmpty) return;
 
-    if (_socket != null && isConnected && _boundToken == token) {
-      return;
-    }
-
-    if (_socket != null && _boundToken != token) {
-      disconnect();
-    }
-
-    if (_socket != null) {
+    if (_socket != null && _boundToken == token) {
       if (!isConnected) _socket!.connect();
       return;
     }
+    if (_socket != null) _teardown();
 
     _boundToken = token;
-    _listenersBound = false;
-
+    _everConnected = false;
     _socket = sio.io(
       '${AppConfig.socketUrl}/admin',
       sio.OptionBuilder()
@@ -104,107 +145,187 @@ class AdminSocketService {
           .setAuth({'token': token})
           .enableForceNew()
           .enableReconnection()
-          .setReconnectionAttempts(10)
+          .setReconnectionAttempts(double.maxFinite.toInt())
           .setReconnectionDelay(1000)
+          .setReconnectionDelayMax(10000)
           .disableAutoConnect()
           .build(),
     );
-
-    _bindListeners();
+    _bindListeners(_socket!);
     _socket!.connect();
   }
 
-  void _bindListeners() {
-    if (_socket == null || _listenersBound) return;
-    _listenersBound = true;
+  /// The access token was renewed: reconnect with the new one if it changed.
+  void refreshAuth() {
+    final id = _adminId;
+    if (id == null) return;
+    final token = CacheHelper.getAuthToken() ?? '';
+    if (token.isNotEmpty && token != _boundToken) connect(adminId: id);
+  }
 
-    _socket!.onConnect((_) {
+  void _bindListeners(sio.Socket s) {
+    s.onConnect((_) {
       _log('connected');
       final id = _adminId;
-      if (id != null && id.isNotEmpty) {
-        _socket!.emit('register', id);
-      }
-      if (_liveMapJoined) {
-        _socket!.emit('joinLiveMap');
-      }
+      if (id != null && id.isNotEmpty) s.emit('register', id);
+      if (_liveMapJoined) s.emit('joinLiveMap');
+      _connection.add(true);
+      if (_everConnected) _reconnects.add(null);
+      _everConnected = true;
     });
 
-    _socket!.onConnectError((err) {
+    s.onDisconnect((_) {
+      _log('disconnected');
+      _connection.add(false);
+    });
+
+    s.onConnectError((err) {
       _log('connect error: $err');
+      _connection.add(false);
+      // An expired token is refused at the handshake ("Unauthorized"). The
+      // socket cannot renew it, so ask the API once (that renews the token
+      // through the refresh token) and reconnect with the new one.
+      final token = CacheHelper.getAuthToken() ?? '';
+      if (token.isNotEmpty && token != _boundToken && _adminId != null) {
+        Future.microtask(() => connect(adminId: _adminId!));
+      } else if ('$err'.contains('Unauthorized')) {
+        _renewTokenThrottled();
+      }
     });
 
-    _socket!.on('newSOSRequest', (raw) {
+    // Event names are the ones the technician API sends to /admin
+    // (clicks-customer-tech-api/src/services/sosSocketService.js).
+
+    // --- SOS ---------------------------------------------------------------
+    s.on('newSOSRequest', (raw) {
       final data = _asMap(raw);
-      _emitNotification(
-        AdminNotificationType.sos,
-        data,
-      );
-      onSosInvalidated?.call();
+      _notify(AdminNotificationType.sos, data);
+      _change(AdminTopic.sos, data);
     });
-
-    _socket!.on('newServiceRequest', (raw) {
+    s.on('sosEscalated', (raw) {
       final data = _asMap(raw);
-      _emitNotification(AdminNotificationType.serviceRequest, data);
-      onServiceRequestInvalidated?.call();
+      _notify(AdminNotificationType.sosEscalated, data);
+      _change(AdminTopic.sos, data);
     });
-
-    _socket!.on('serviceRequestCancelled', (raw) {
-      onServiceRequestInvalidated?.call();
-    });
-
-    _socket!.on('newBusinessLead', (raw) {
+    s.on('sosClaimReleased', (raw) {
       final data = _asMap(raw);
-      _emitNotification(AdminNotificationType.businessLead, data);
-      onLeadInvalidated?.call();
+      _notify(AdminNotificationType.sosReleased, data);
+      _change(AdminTopic.sos, data);
     });
-
-    _socket!.on('newBusinessJob', (raw) {
-      final data = _asMap(raw);
-      final type = data['lead_id'] != null
-          ? AdminNotificationType.businessLead
-          : AdminNotificationType.businessJob;
-      _emitNotification(type, data);
-      onLeadInvalidated?.call();
-      onJobInvalidated?.call();
-    });
-
-    _socket!.on('newTechnicianJob', (raw) {
-      final data = _asMap(raw);
-      _emitNotification(AdminNotificationType.technicianJob, data);
-      onJobInvalidated?.call();
-    });
-
-    _socket!.on('jobStatusUpdated', (_) => onJobInvalidated?.call());
-
-    _socket!.on('sosExpired', (_) => onSosInvalidated?.call());
-
-    _socket!.on('sosClaimed', (raw) {
+    s.on('sosClaimed', (raw) {
       final data = _asMap(raw);
       final myId = _adminId ?? '';
-      if (myId.isNotEmpty && _str(data['admin_id']) != myId) {
-        onInfo?.call('SOS claimed by another dispatcher');
+      final by = _str(data['admin_id'] ?? data['claimed_by']);
+      if (myId.isNotEmpty && by.isNotEmpty && by != myId) {
+        _infos.add('An SOS was taken by another dispatcher');
       }
-      onSosInvalidated?.call();
+      // Someone is on it: the pop-up on the other phones can go.
+      _handledId(_str(data['sos_id']));
+      _change(AdminTopic.sos, data);
+    });
+    for (final e in const ['sosHandled', 'sosExpired', 'sosCancelled']) {
+      s.on(e, (raw) {
+        final data = _asMap(raw);
+        _handledId(_str(data['sos_id'] ?? data['id']));
+        _change(AdminTopic.sos, data);
+        if (data['job_id'] != null) _change(AdminTopic.jobs, data);
+      });
+    }
+
+    // --- Bookings and leads -------------------------------------------------
+    s.on('newServiceRequest', (raw) {
+      final data = _asMap(raw);
+      _notify(AdminNotificationType.serviceRequest, data);
+      _change(AdminTopic.serviceRequests, data);
+      _change(AdminTopic.leads, data);
+    });
+    s.on('serviceRequestCancelled', (raw) {
+      final data = _asMap(raw);
+      _handledId(_str(data['service_request_id'] ?? data['id']));
+      _change(AdminTopic.serviceRequests, data);
+      _change(AdminTopic.leads, data);
+    });
+    s.on('newBusinessLead', (raw) {
+      final data = _asMap(raw);
+      _notify(AdminNotificationType.businessLead, data);
+      _change(AdminTopic.leads, data);
     });
 
-    _socket!.on('sosCancelled', (_) => onSosInvalidated?.call());
+    // --- Support tickets ----------------------------------------------------
+    s.on('newSupportTicket', (raw) {
+      _change(AdminTopic.supportTickets, _asMap(raw));
+    });
 
-    _socket!.on('error', (raw) {
+    // --- Jobs ---------------------------------------------------------------
+    s.on('newBusinessJob', (raw) {
+      final data = _asMap(raw);
+      final type =
+          data['lead_id'] != null
+              ? AdminNotificationType.businessLead
+              : AdminNotificationType.businessJob;
+      _notify(type, data);
+      _change(AdminTopic.leads, data);
+      _change(AdminTopic.jobs, data);
+    });
+    s.on('newTechnicianJob', (raw) {
+      final data = _asMap(raw);
+      _notify(AdminNotificationType.technicianJob, data);
+      _change(AdminTopic.jobs, data);
+    });
+    s.on('holdRequestPending', (raw) {
+      final data = _asMap(raw);
+      _notify(AdminNotificationType.holdRequest, data);
+      _change(AdminTopic.jobs, data);
+    });
+    s.on('holdRequestResolved', (raw) {
+      final data = _asMap(raw);
+      _handledId(_str(data['job_id']));
+      _change(AdminTopic.jobs, data);
+    });
+    // A technician gave the job back (declined, or let it go): it needs a
+    // new technician.
+    s.on('jobNeedsRedispatch', (raw) {
+      final data = _asMap(raw);
+      _notify(AdminNotificationType.jobHandBack, data);
+      _change(AdminTopic.jobs, data);
+    });
+    s.on('jobStatusUpdated', (raw) {
+      final data = _asMap(raw);
+      _change(AdminTopic.jobs, data);
+    });
+
+    s.on('error', (raw) {
       final data = _asMap(raw);
       final code = data['code']?.toString() ?? '';
       if (code == 'SOS_ALREADY_CLAIMED') {
-        onError?.call('SOS already claimed by another dispatcher');
+        _infos.add('That SOS was already taken by another dispatcher');
       } else if (code == 'SOS_UNAVAILABLE') {
-        onError?.call('SOS is no longer available');
+        _infos.add('That SOS is no longer open');
       }
-      onSosInvalidated?.call();
+      _change(AdminTopic.sos, data);
     });
 
-    _socket!.on('technicianLocationBatch', (raw) => onLiveMapBatch?.call(raw));
-    _socket!.on('technicianLocationUpdate', (raw) => onLiveMapUpdate?.call(raw));
-    _socket!.on('technicianLocationStale', (raw) => onLiveMapStale?.call(raw));
-    _socket!.on('technicianOnline', (raw) => onLiveMapOnline?.call(raw));
-    _socket!.on('technicianOffline', (raw) => onLiveMapOffline?.call(raw));
+    // --- Live map -----------------------------------------------------------
+    s.on(
+      'technicianLocationBatch',
+      (raw) => _liveMap.add(LiveMapSocketEvent(LiveMapEventKind.batch, raw)),
+    );
+    s.on(
+      'technicianLocationUpdate',
+      (raw) => _liveMap.add(LiveMapSocketEvent(LiveMapEventKind.update, raw)),
+    );
+    s.on(
+      'technicianLocationStale',
+      (raw) => _liveMap.add(LiveMapSocketEvent(LiveMapEventKind.stale, raw)),
+    );
+    s.on(
+      'technicianOnline',
+      (raw) => _liveMap.add(LiveMapSocketEvent(LiveMapEventKind.online, raw)),
+    );
+    s.on(
+      'technicianOffline',
+      (raw) => _liveMap.add(LiveMapSocketEvent(LiveMapEventKind.offline, raw)),
+    );
   }
 
   void joinLiveMap() {
@@ -214,37 +335,95 @@ class AdminSocketService {
 
   void leaveLiveMap() {
     _liveMapJoined = false;
+    _socket?.emit('leaveLiveMap');
   }
 
   void emitSosAccepted({required String sosId, required String customerId}) {
-    _socket?.emit('sosAccepted', {
-      'sos_id': sosId,
-      'customer_id': customerId,
+    _socket?.emit('sosAccepted', {'sos_id': sosId, 'customer_id': customerId});
+  }
+
+  /// After a booking is declined or a hold request decided, as the website
+  /// does: the server checks the record and closes the same popup on every
+  /// other dispatcher's screen. [kind] is 'service_request' or 'hold_request'.
+  void emitAdminHandled({required String kind, required String id}) {
+    _socket?.emit('adminHandled', {'kind': kind, 'id': id});
+  }
+
+  void _notify(AdminNotificationType type, Map<String, dynamic> data) {
+    _notifications.add(
+      AdminSocketEvent(type: type, data: data, id: notificationId(type, data)),
+    );
+  }
+
+  void _handledId(String id) {
+    if (id.isNotEmpty) _handled.add(id);
+  }
+
+  /// Renews the access token through an ordinary API call (DioHelper renews
+  /// on a refused token), then reconnects. At most once every 30 seconds.
+  void _renewTokenThrottled() {
+    final now = DateTime.now();
+    if (_lastRenew != null &&
+        now.difference(_lastRenew!) < const Duration(seconds: 30)) {
+      return;
+    }
+    _lastRenew = now;
+    Future(() async {
+      await DioHelper.getData(url: EndPoints.me);
+      refreshAuth();
     });
   }
 
-  void _emitNotification(AdminNotificationType type, Map<String, dynamic> data) {
-    onNotification?.call(
-      AdminSocketEvent(
-        type: type,
-        data: data,
-        id: notificationId(type, data),
-      ),
+  void _change(AdminTopic topic, Map<String, dynamic> data) {
+    final id = _str(
+      data['job_id'] ??
+          data['jobId'] ??
+          data['sos_id'] ??
+          data['lead_id'] ??
+          data['service_request_id'] ??
+          data['_id'] ??
+          data['id'],
     );
+    _changes.add(AdminTopicChange(topic, id.isEmpty ? null : id, data));
   }
+
+  /// Lets the session nudge every open list (after the app comes back to the
+  /// front, or after a missed push).
+  void broadcastChange(AdminTopic topic) =>
+      _changes.add(AdminTopicChange(topic));
 
   Map<String, dynamic> _asMap(dynamic raw) {
     if (raw is Map) {
       return raw.map((k, v) => MapEntry(k.toString(), v));
     }
+    if (raw is List && raw.isNotEmpty && raw.first is Map) {
+      return (raw.first as Map).map((k, v) => MapEntry(k.toString(), v));
+    }
     return {};
   }
 
-  void disconnect() {
+  void _teardown() {
+    _socket?.clearListeners();
     _socket?.disconnect();
     _socket?.dispose();
     _socket = null;
     _boundToken = null;
-    _listenersBound = false;
   }
+
+  /// Sign-out only.
+  void disconnect() {
+    _teardown();
+    _adminId = null;
+    _liveMapJoined = false;
+    _everConnected = false;
+    _connection.add(false);
+  }
+}
+
+enum LiveMapEventKind { batch, update, stale, online, offline }
+
+class LiveMapSocketEvent {
+  const LiveMapSocketEvent(this.kind, this.raw);
+  final LiveMapEventKind kind;
+  final dynamic raw;
 }

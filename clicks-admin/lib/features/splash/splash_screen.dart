@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/helper/assets_manager.dart';
 import '../../core/api/end_points.dart';
+import '../../core/auth/admin_roles.dart';
+import '../../core/session/dispatch_session.dart';
+import '../main/dispatch_notification_overlay.dart';
 import '../../core/helper/cache_helper.dart';
 import '../../core/notifications/admin_notification_service.dart';
 import '../../core/routing/routes.dart';
@@ -23,7 +26,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _boot() async {
-    await Future.delayed(const Duration(milliseconds: 800));
+    await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
 
     final token = CacheHelper.getAuthToken();
@@ -32,30 +35,44 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    try {
-      final res = await DioHelper.getData(url: EndPoints.me);
-      if (res.statusCode == 401 || res.statusCode == 403) {
-        await CacheHelper.clear();
-        if (!mounted) return;
-        _go(Routes.login);
-        return;
-      }
-      if (res.statusCode == 200 && res.data is Map) {
-        final user = (res.data as Map)['user'];
-        if (user is Map) {
-          await CacheHelper.setUserProfile(
-            user.map((k, v) => MapEntry(k.toString(), v)),
-          );
-        }
-        await AdminNotificationService.instance.registerAfterLogin();
-        if (!mounted) return;
-        _go(Routes.dashboard);
-        return;
-      }
-    } catch (_) {}
-
+    // DioHelper renews an expired token by itself and signs out (to the login
+    // screen) only when the refresh token is refused.
+    final res = await DioHelper.getData(url: EndPoints.me);
     if (!mounted) return;
-    _go(Routes.dashboard);
+    if (res.statusCode == 401 || res.statusCode == 403) {
+      await CacheHelper.clear();
+      if (!mounted) return;
+      _go(Routes.login);
+      return;
+    }
+    if (DioHelper.isOk(res) && res.data is Map) {
+      final user = (res.data as Map)['user'];
+      if (user is Map) {
+        await CacheHelper.setUserProfile(
+          user.map((k, v) => MapEntry(k.toString(), v)),
+        );
+      }
+    }
+    // Offline: carry on with the stored profile; the session reconnects.
+    final role = AdminRoles.currentRole();
+    if (!AdminRoles.canUseApp(role)) {
+      await CacheHelper.clear();
+      if (!mounted) return;
+      _go(Routes.login);
+      return;
+    }
+    if (AdminRoles.isOpsRole(role)) await DispatchSession.instance.start();
+    if (!mounted) return;
+    _go(AdminRoles.homePathForRole(role));
+
+    // A notification tapped while the app was closed.
+    final pending = AdminNotificationService.instance.pendingOpen;
+    if (pending != null) {
+      AdminNotificationService.instance.pendingOpen = null;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => openAlertPayload(pending),
+      );
+    }
   }
 
   void _go(String route) {
@@ -79,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               const SizedBox(height: 28),
               Text(
-                'Dispatch Console',
+                'Sanad Admin',
                 style: AdminTypography.body.copyWith(
                   color: AppColors.muted,
                   letterSpacing: 0.5,

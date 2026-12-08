@@ -1,6 +1,22 @@
 /// Live map merge helpers — mirrors LiveMap/liveMapUtils.js
 const locationStaleMs = 60000;
+
+/// REST re-read once the live connection has been down 10 s or more.
 const restPollMs = 8000;
+
+/// REST re-read while the live connection is up (it keeps the feed honest).
+const restResyncMs = 20000;
+
+/// How long the connection must be down before the faster REST poll starts.
+const socketDownPollMs = 10000;
+
+/// A technician known only from live events is kept this long while REST
+/// has not listed them yet (longer than two re-reads).
+const socketOnlyGraceMs = 45000;
+
+/// A snapshot that still lists a technician who just went Offline is
+/// ignored for them this long.
+const offlineEchoGuardMs = 30000;
 
 DateTime? parseTs(dynamic value) {
   if (value == null) return null;
@@ -76,16 +92,18 @@ Map<String, dynamic> mergeApiTechnicianWithSocketState(
   );
   final heartbeatAt = parseTs(lastHeartbeatAt);
   final clock = now ?? DateTime.now();
-  final presenceStale = heartbeatAt == null
-      ? apiTech['presenceStale'] == true
-      : clock.difference(heartbeatAt).inMilliseconds >= locationStaleMs;
+  final presenceStale =
+      heartbeatAt == null
+          ? apiTech['presenceStale'] == true
+          : clock.difference(heartbeatAt).inMilliseconds >= locationStaleMs;
 
-  final base = Map<String, dynamic>.from(apiTech)
-    ..['_id'] = id
-    ..['lastLocationAt'] = apiTech['lastLocationAt']
-    ..['lastHeartbeatAt'] = lastHeartbeatAt
-    ..['locationStale'] = apiTech['locationStale']
-    ..['presenceStale'] = presenceStale;
+  final base =
+      Map<String, dynamic>.from(apiTech)
+        ..['_id'] = id
+        ..['lastLocationAt'] = apiTech['lastLocationAt']
+        ..['lastHeartbeatAt'] = lastHeartbeatAt
+        ..['locationStale'] = apiTech['locationStale']
+        ..['presenceStale'] = presenceStale;
 
   if (existing == null ||
       existing['_locationUpdatedAt'] == null ||
@@ -93,7 +111,8 @@ Map<String, dynamic> mergeApiTechnicianWithSocketState(
     return base;
   }
 
-  final socketAt = parseTs(existing['lastLocationAt']) ??
+  final socketAt =
+      parseTs(existing['lastLocationAt']) ??
       parseTs(existing['_locationUpdatedAt']);
   final apiAt = parseTs(apiTech['lastLocationAt']);
 
@@ -132,7 +151,8 @@ bool isSocketOnlyPreserved(
   final presence = tech['_socketPresenceAt'] ?? tech['_locationUpdatedAt'];
   final at = parseTs(presence);
   if (at == null) return false;
-  return (now ?? DateTime.now()).difference(at).inMilliseconds < restPollMs * 2;
+  return (now ?? DateTime.now()).difference(at).inMilliseconds <
+      socketOnlyGraceMs;
 }
 
 bool hasUsableLocation(Map<String, dynamic> tech) {
@@ -146,7 +166,8 @@ bool hasUsableLocation(Map<String, dynamic> tech) {
 }
 
 Map<String, dynamic> buildLocationPatch(Map<String, dynamic> data) {
-  final updatedAt = data['updatedAt']?.toString() ?? DateTime.now().toUtc().toIso8601String();
+  final updatedAt =
+      data['updatedAt']?.toString() ?? DateTime.now().toUtc().toIso8601String();
   return {
     'location': {
       'latitude': (data['latitude'] as num?)?.toDouble(),
@@ -154,9 +175,89 @@ Map<String, dynamic> buildLocationPatch(Map<String, dynamic> data) {
     },
     '_locationUpdatedAt': updatedAt,
     'lastLocationAt': data['lastLocationAt'] ?? updatedAt,
-    'lastHeartbeatAt': data['lastHeartbeatAt'] ?? DateTime.now().toUtc().toIso8601String(),
+    'lastHeartbeatAt':
+        data['lastHeartbeatAt'] ?? DateTime.now().toUtc().toIso8601String(),
     'locationStale': data['locationStale'] == true,
     'presenceStale': data['presenceStale'] == true,
     '_socketPresenceAt': DateTime.now().toUtc().toIso8601String(),
   };
 }
+
+/// Online or On Job: the only technicians the map shows.
+bool isWorkingTech(Map<String, dynamic> tech) {
+  final s = tech['currentStatus']?.toString();
+  return s == 'Online' || s == 'On Job';
+}
+
+/// The "{n} disconnected" count beside the connection badge.
+int countVisibleStaleTechnicians(
+  Iterable<Map<String, dynamic>> techs, [
+  DateTime? now,
+]) =>
+    techs.where((t) => isWorkingTech(t) && isTechPresenceStale(t, now)).length;
+
+/// " · Disconnected", " · Connected" (GPS parked) or " · Live".
+String presenceSuffix(Map<String, dynamic> tech, [DateTime? now]) {
+  if (isTechPresenceStale(tech, now)) return 'Disconnected';
+  if (isTechGpsStale(tech, now)) return 'Connected';
+  return 'Live';
+}
+
+/// "Toyota Hilux - 123456", or "No vehicle assigned".
+String techVehicleLine(Map<String, dynamic> tech) {
+  final v = tech['vehicle'];
+  if (v is! Map) return 'No vehicle assigned';
+  String p(String k) => (v[k] ?? '').toString().trim();
+  final name = [p('make'), p('model')].where((x) => x.isNotEmpty).join(' ');
+  final plate = p('plateNumber');
+  if (name.isEmpty && plate.isEmpty) return 'No vehicle assigned';
+  return plate.isEmpty ? name : '$name - $plate';
+}
+
+/// One entry per vehicle in use, with its technician (the Vehicle panel).
+List<
+  ({
+    String id,
+    String make,
+    String model,
+    String plate,
+    String techId,
+    String techName,
+  })
+>
+vehiclesOf(Iterable<Map<String, dynamic>> techs) {
+  final out =
+      <
+        ({
+          String id,
+          String make,
+          String model,
+          String plate,
+          String techId,
+          String techName,
+        })
+      >[];
+  final seen = <String>{};
+  for (final t in techs) {
+    final v = t['vehicle'];
+    if (v is! Map) continue;
+    final id = (v['_id'] ?? v['id'] ?? '').toString();
+    if (id.isEmpty || !seen.add(id)) continue;
+    out.add((
+      id: id,
+      make: (v['make'] ?? '').toString(),
+      model: (v['model'] ?? '').toString(),
+      plate: (v['plateNumber'] ?? '').toString(),
+      techId: (t['_id'] ?? '').toString(),
+      techName: '${t['firstName'] ?? ''} ${t['lastName'] ?? ''}'.trim(),
+    ));
+  }
+  return out;
+}
+
+/// Was this technician reported Offline too recently to trust a snapshot
+/// that still lists them?
+bool isOfflineEcho(DateTime? wentOfflineAt, [DateTime? now]) =>
+    wentOfflineAt != null &&
+    (now ?? DateTime.now()).difference(wentOfflineAt).inMilliseconds <
+        offlineEchoGuardMs;

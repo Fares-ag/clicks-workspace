@@ -9,6 +9,9 @@ import 'core/helper/app_navigator.dart';
 import 'core/helper/cache_helper.dart';
 import 'core/notifications/admin_notification_service.dart';
 import 'core/routing/routes.dart';
+import 'core/session/alert_center.dart';
+import 'core/session/dispatch_session.dart';
+import 'features/main/dispatch_notification_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +20,10 @@ Future<void> main() async {
 
   await CacheHelper.init();
   DioHelper.init();
-  DioHelper.onUnauthorized = () {
+  // Only a refused refresh token gets here (see DioHelper).
+  DioHelper.onUnauthorized = () async {
+    AlertCenter.instance.stop();
+    await DispatchSession.instance.stop(clearPushToken: false);
     navigatorKey.currentState?.pushNamedAndRemoveUntil(
       Routes.login,
       (_) => false,
@@ -26,6 +32,7 @@ Future<void> main() async {
 
   FirebaseMessaging.onBackgroundMessage(adminFirebaseBackgroundHandler);
   await AdminNotificationService.instance.init();
+  AdminNotificationService.instance.onOpened = openAlertPayload;
 
   runApp(const AppRoot());
 }

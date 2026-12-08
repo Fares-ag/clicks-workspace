@@ -10,67 +10,58 @@ class EndPoints {
   static const String fcmToken = '/auth/fcm-token';
   static const String forgotPassword = '/auth/forgot-password';
 
-  // Dashboard
-  static const String dashboardSummary = '/dashboard/summary';
-  static const String dashboardEarnings = '/dashboard/earnings';
-  static const String dashboardJobCompletion = '/dashboard/job-completion';
-  static const String dashboardTechnicianPerformance =
-      '/dashboard/technician-performance';
-  static const String dashboardEarningsByDate = '/dashboard/earnings-by-date';
-
-  // Ops
+  // SOS
   static const String sos = '/sos';
+  static String sosOne(String id) => '/sos/$id';
+  static String sosClaim(String id) => '/sos/$id/claim';
+  static String sosClaimRenew(String id) => '/sos/$id/claim/renew';
+  static String sosRelease(String id) => '/sos/$id/release';
   static String sosTakeover(String id) => '/sos/$id/takeover';
-  static String jobCancel(String id) => '/jobs/$id/cancel';
-  static const String opsSettings = '/ops-settings';
+  static String sosClose(String id) => '/sos/$id/close';
+  static String sosSchedule(String id) => '/sos/$id/schedule';
+  static const String sosClaimNext = '/sos/claim-next';
+
+  // Bookings (service requests)
   static const String serviceRequests = '/service-requests';
+  static String serviceRequest(String id) => '/service-requests/$id';
+  static String serviceRequestDecline(String id) =>
+      '/service-requests/$id/decline';
+  static String leadByServiceRequest(String id) =>
+      '/leads/by-service-request/$id';
+  static String offerOpenLead(String offerId) =>
+      '/service-requests/offers/$offerId/open-lead';
+
+  // Leads
+  static const String leads = '/leads';
+  static String lead(String id) => '/leads/$id';
+  static String leadLost(String id) => '/leads/$id/lost';
+  static String leadConvert(String id) => '/leads/$id/convert';
+
+  // Jobs
   static const String jobs = '/jobs';
+  static String job(String id) => '/jobs/$id';
+  static String jobCancel(String id) => '/jobs/$id/cancel';
   static String jobHold(String id) => '/jobs/$id/hold';
   static String jobResume(String id) => '/jobs/$id/resume';
   static String jobGarage(String id) => '/jobs/$id/garage';
   static String jobGarageReady(String id) => '/jobs/$id/garage/ready';
   static String jobComplete(String id) => '/jobs/$id/complete';
-  static String jobMarkPaid(String id) => '/jobs/$id/mark-paid';
-
-  // Payments (full admin): refund cases, payment ledger, failed outbox events.
-  static const String refunds = '/payments/refunds';
-  static String refund(String id) => '/payments/refunds/$id';
-  static String refundApprove(String id) => '/payments/refunds/$id/approve';
-  static String refundReject(String id) => '/payments/refunds/$id/reject';
-  static String refundCreditNote(String id) =>
-      '/payments/refunds/$id/credit-note';
-  static const String paymentAttempts = '/payments/payment-attempts';
-  static const String outboxFailed = '/payments/outbox/failed';
-  static String outboxReplay(String id) => '/payments/outbox/$id/replay';
-  static String jobHoldRequestApprove(String id) => '/jobs/$id/hold-request/approve';
-  static String jobHoldRequestReject(String id) => '/jobs/$id/hold-request/reject';
   static String jobReassign(String id) => '/jobs/$id/reassign';
-  static String jobRepairs(String id) => '/jobs/$id/repairs';
-  static String jobReceipt(String id) => '/receipts/job/$id';
-  static String jobReceiptDownload(String id) => '/receipts/job/$id/download';
-  static const String jobsImport = '/jobs/import';
-  static const String jobsHeatmap = '/jobs/heatmap';
-  static const String jobsNearby = '/jobs/nearby';
-  static const String leads = '/leads';
-  static const String technicians = '/technicians';
+  static String jobHoldRequestApprove(String id) =>
+      '/jobs/$id/hold-request/approve';
+  static String jobHoldRequestReject(String id) =>
+      '/jobs/$id/hold-request/reject';
+  static String jobInspectionFeeWaive(String id) =>
+      '/jobs/$id/inspection-fee/waive';
+  static const String inspectionFeeSetting = '/jobs/inspection-fee/setting';
+  static const String resolveLocation = '/jobs/resolve-location';
+
+  // Technicians
+  static const String assignmentRoster = '/technicians/assignment-roster';
   static const String techniciansLiveMap = '/technicians/live-map';
 
-  // Phase 2
-  static const String vehicles = '/vehicles';
-  static const String customers = '/customers';
-  static const String businesses = '/businesses';
-  static const String partners = '/partners';
-  static const String financeOverviewSummary = '/finance-overview/summary';
-  static const String financeOverviewJobs = '/finance-overview/jobs';
-  static const String technicianActivity = '/technician-activity';
-  static const String technicianActivityFilters = '/technician-activity/filters';
-  static const String technicianActivityExport = '/technician-activity/export';
-  static const String financeUsers = '/finance-users';
-  static const String admins = '/admins';
-  static const String performance = '/performance';
+  // Lookups
   static const String sources = '/sources';
   static const String vehicleMakes = '/vehicle-makes';
   static const String vehicleModels = '/vehicle-models';
-  static const String subscriptionPlans = '/subscription-plans';
-  static const String customerSubscriptions = '/customer-subscriptions';
 }

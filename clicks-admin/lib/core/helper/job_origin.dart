@@ -1,4 +1,4 @@
-/// Mirrors clicks-interface/src/utils/jobOrigin.js
+// Mirrors clicks-interface/src/utils/jobOrigin.js
 
 String jobSourceName(Map<String, dynamic>? job) {
   if (job == null) return '';
@@ -14,10 +14,14 @@ String jobSourceName(Map<String, dynamic>? job) {
 
 bool isBusinessPortalJob(Map<String, dynamic>? job) {
   if (job == null) return false;
-  if (job['business_id'] != null || (job['businessName']?.toString().isNotEmpty ?? false)) {
+  if (job['business_id'] != null ||
+      (job['businessName']?.toString().isNotEmpty ?? false)) {
     return true;
   }
-  return RegExp(r'business\s*portal', caseSensitive: false).hasMatch(jobSourceName(job));
+  return RegExp(
+    r'business\s*portal',
+    caseSensitive: false,
+  ).hasMatch(jobSourceName(job));
 }
 
 bool isTechnicianCreatedJob(Map<String, dynamic>? job) {
@@ -26,7 +30,10 @@ bool isTechnicianCreatedJob(Map<String, dynamic>? job) {
       (job['createdByTechnicianName']?.toString().trim().isNotEmpty ?? false)) {
     return true;
   }
-  return RegExp(r'technician\s*app', caseSensitive: false).hasMatch(jobSourceName(job));
+  return RegExp(
+    r'technician\s*app',
+    caseSensitive: false,
+  ).hasMatch(jobSourceName(job));
 }
 
 bool isSourceLockedJob(Map<String, dynamic>? job) =>
