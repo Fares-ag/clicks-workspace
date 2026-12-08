@@ -2,10 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Push notifications. Xcode swaps this to "production" when it signs
-	     an App Store or TestFlight build. Needs the Push Notifications
-	     capability on the App ID com.roya.clicksUser. -->
+	<!-- Debug is development. Release and Profile (TestFlight / App Store)
+	     are production. A hardcoded "development" value is what gets signed,
+	     and production APNs then never delivers to an iPhone. -->
 	<key>aps-environment</key>
-	<string>development</string>
+	<string>$(APS_ENVIRONMENT)</string>
+	<!-- Shared with the SanadWidgets extension (car widget, Live Activity,
+	     control) and the watch app. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.roya.clicksUser</string>
+	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.roya.clicksUser</string>
+		<string>$(AppIdentifierPrefix)com.roya.clicksUser.shared</string>
+	</array>
 </dict>
 </plist>

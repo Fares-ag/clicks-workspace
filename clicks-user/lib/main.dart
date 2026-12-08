@@ -9,6 +9,7 @@ import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/customer_notification_router.dart';
 import 'package:clicks_user/core/services/fcm_notification_service.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
+import 'package:clicks_user/core/services/watch_bridge.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -96,6 +97,9 @@ Future<void> _bootstrap() async {
       child: const AppRoot(),
     ),
   );
+  // After the first frame: the app's language is known only once AppRoot
+  // has built (it sets Intl.defaultLocale).
+  WidgetsBinding.instance.addPostFrameCallback((_) => WatchBridge.instance.start());
 }
 
 /// Initialize FCM in the background without blocking the app launch

@@ -217,6 +217,14 @@ class SessionResume {
       case Routes.findingTechnician:
         final pending = liveJob as Map;
         final loc = customerLatLng(pending, context);
+        final created = pending['created_at'] ?? pending['createdAt'];
+        final startedAt = created == null
+            ? (replace
+                ? DateTime.now().subtract(
+                    const Duration(seconds: SosCubit.contactCountdownSeconds),
+                  )
+                : null)
+            : DateTime.tryParse(created.toString());
         open(
           Routes.findingTechnician,
           arguments: FindingTechnicianArgs(
@@ -225,6 +233,7 @@ class SessionResume {
             latitude: loc?.$1,
             longitude: loc?.$2,
             fee: InspectionFee.fromJob(pending),
+            startedAt: startedAt,
           ),
         );
         return;

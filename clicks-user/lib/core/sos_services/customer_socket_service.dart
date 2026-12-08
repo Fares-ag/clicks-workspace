@@ -361,6 +361,7 @@ class CustomerSocketService {
     double? accuracyM,
     DateTime? fixTime,
     String? locationSource,
+    String? source,
     Duration timeout = const Duration(seconds: 10),
   }) async {
     if (_socket == null || !isConnected) {
@@ -377,6 +378,7 @@ class CustomerSocketService {
       if (accuracyM != null) 'accuracy_m': accuracyM,
       if (fixTime != null) 'fix_time': fixTime.toUtc().toIso8601String(),
       if (locationSource != null) 'location_source': locationSource,
+      if (source != null) 'source': source,
     };
 
     if (!skipVehicle &&

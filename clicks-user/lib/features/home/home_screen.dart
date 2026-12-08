@@ -386,6 +386,9 @@ Future<void> openConfirmVehicleBottomSheet(
   String? serviceType, {
   bool isEmergency = true,
   String? serviceLabel,
+  String? source,
+  String? preselectVehicleId,
+  bool autoStart = false,
 }) async {
   // One sheet at a time, however many times the button is tapped.
   if (_vehicleSheetOpen) return;
@@ -414,6 +417,9 @@ Future<void> openConfirmVehicleBottomSheet(
       isEmergency: isEmergency,
       serviceLabel: serviceLabel,
       blockedVehicle: blockedVehicle,
+      source: source,
+      preselectVehicleId: preselectVehicleId,
+      autoStart: autoStart,
     );
   } finally {
     sheetClosed = true;
@@ -428,7 +434,13 @@ Future<void> _showConfirmVehicleSheet(
   required bool isEmergency,
   required String? serviceLabel,
   required ValueNotifier<String?> blockedVehicle,
+  String? source,
+  String? preselectVehicleId,
+  bool autoStart = false,
 }) async {
+  // Opened from the control or the lock screen: pick the car and take the
+  // fix straight away, so the customer only confirms the pin.
+  var autoStartPending = autoStart;
   await showModalBottomSheet<void>(
     sheetAnimationStyle: AppMotion.sheet,
     context: context,
@@ -546,6 +558,25 @@ Future<void> _showConfirmVehicleSheet(
                     // "Confirm" works straight away.
                     if (state is! SuccessGetMyCarsState) return;
                     final cubit = context.read<MyCarsCubit>();
+                    if (autoStartPending) {
+                      autoStartPending = false;
+                      final usable = cubit.cars
+                          .where((c) => c.sId != blockedVehicle.value)
+                          .toList();
+                      if (usable.isNotEmpty) {
+                        final car = usable.firstWhere(
+                          (c) => c.sId == preselectVehicleId,
+                          orElse: () => usable.first,
+                        );
+                        cubit.selectCar(car);
+                        context.read<SosCubit>().createSOS(
+                              customerVehicleId: car.sId,
+                              serviceType: serviceType,
+                              source: source,
+                            );
+                        return;
+                      }
+                    }
                     if (cubit.selectedCar != null || cubit.cars.length != 1) {
                       return;
                     }
@@ -664,6 +695,7 @@ Future<void> _showConfirmVehicleSheet(
                               context.read<SosCubit>().createSOS(
                                     serviceType: serviceType,
                                     skipVehicle: true,
+                                    source: source,
                                   );
                             },
                             style: OutlinedButton.styleFrom(
@@ -699,6 +731,7 @@ Future<void> _showConfirmVehicleSheet(
                               context.read<SosCubit>().createSOS(
                                     customerVehicleId: selectedCar.sId,
                                     serviceType: serviceType,
+                                    source: source,
                                   );
                             },
                             style: ElevatedButton.styleFrom(

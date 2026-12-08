@@ -54,6 +54,9 @@ fi
 if [ ! -f "$ENTITLEMENTS" ] || ! grep -q "aps-environment" "$ENTITLEMENTS"; then
   problems+=("$ENTITLEMENTS has no aps-environment: the app could not receive push notifications.")
 fi
+if ! grep -q "APS_ENVIRONMENT = production" ios/Runner.xcodeproj/project.pbxproj; then
+  problems+=("Release/Profile APS_ENVIRONMENT is not production. TestFlight and the App Store will not deliver iPhone pushes.")
+fi
 if ! grep -q "CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements" ios/Runner.xcodeproj/project.pbxproj; then
   problems+=("The Xcode project does not point at Runner.entitlements.")
 fi

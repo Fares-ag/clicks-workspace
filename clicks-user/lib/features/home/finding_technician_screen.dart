@@ -43,12 +43,17 @@ class FindingTechnicianArgs {
   /// The job's inspection fee as last seen, so a request waiting for the
   /// payment opens on "Confirm your request" and not on "Finding" first.
   final InspectionFee? fee;
+
+  /// When the job was created. A cold start uses this so the "searching"
+  /// clock does not begin again at 0:00.
+  final DateTime? startedAt;
   const FindingTechnicianArgs({
     required this.jobId,
     this.jobReference = '',
     this.latitude,
     this.longitude,
     this.fee,
+    this.startedAt,
   });
 }
 
@@ -85,7 +90,7 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
   bool _busy = false;
   bool _navigating = false;
   int _ticks = 0;
-  late final DateTime _openedAt = DateTime.now();
+  late final DateTime _openedAt = widget.args.startedAt ?? DateTime.now();
   late String _jobReference = widget.args.jobReference;
   String? _vehicle;
   String? _location;

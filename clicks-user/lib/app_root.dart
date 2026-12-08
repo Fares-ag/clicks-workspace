@@ -1,3 +1,4 @@
+import 'package:clicks_user/core/services/sos_live_activity.dart';
 import 'package:clicks_user/core/sos_services/customer_socket_service.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/features/my_cars/cubit/my_cars_cubit.dart';
@@ -32,7 +33,11 @@ class AppRoot extends StatelessWidget {
               // MainScreen.initState); nothing to load while signed out.
               BlocProvider(create: (context) => MembershipCubit()),
               BlocProvider(
-                create: (context) => SosCubit(CustomerSocketService()),
+                create: (context) {
+                  final cubit = SosCubit(CustomerSocketService());
+                  SosLiveActivity.instance.attach(cubit);
+                  return cubit;
+                },
               ),
             ],
             child: MaterialApp(
@@ -153,11 +158,12 @@ class AppRoot extends StatelessWidget {
               // Exactly one splash. Left to itself Flutter builds '/' and then
               // '/splash' for this initial route: two splash screens, each
               // loading the session and each navigating.
-              onGenerateInitialRoutes: (_) => [
-                AppRouter.generateRoute(
-                  const RouteSettings(name: Routes.splash),
-                ),
-              ],
+              onGenerateInitialRoutes:
+                  (_) => [
+                    AppRouter.generateRoute(
+                      const RouteSettings(name: Routes.splash),
+                    ),
+                  ],
             ),
           ),
     );

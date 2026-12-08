@@ -1,10 +1,10 @@
 # Sanad RSA customer app: answers for the store privacy forms
 
-What to enter in Google Play's **Data safety** form and Apple's **App Privacy** section for the Sanad RSA customer app (Android `com.roya.clicks_user`, iOS `com.roya.clicksUser`), version 1.2.0.
+What to enter in Google Play's **Data safety** form and Apple's **App Privacy** section for the Sanad RSA customer app (Android `com.roya.clicks_user`, iOS `com.roya.clicksUser`), version 1.3.0.
 
 The answers come from what the app's code sends. They match `ios/Runner/PrivacyInfo.xcprivacy` and the privacy policy at `https://admin.clicks.qa/privacy-policy.html`. If the app starts collecting something new, change all three together.
 
-These answers assume the first listing has **no card payment inside the app**. Customers pay the technician in cash, by card on the technician's machine (tap to pay), by Fawran transfer, or through a payment link we send them. None of those pass card or bank details through the app, so the app collects no payment details. When card payment inside the app is switched on, read "When in-app card payment goes live" at the end.
+Production (`GET /api/config/public`, 28 Nov 2026) has in-app card payment, saved cards, and packages switched on. Card numbers are typed on SkipCash's page, not in the app, so the app still collects no payment-card details. Booking photos are off, and the binary does not declare camera or photo-library access. Customers can also pay the technician in cash, by card on the technician's machine, by Fawran, or through a payment link.
 
 ## Links both stores ask for
 
@@ -105,20 +105,21 @@ Do not tick Coarse Location, Payment Info, Contacts, Photos or Videos, Health, B
 
 ## App Review demo account
 
-Apple and Google both need a login that works without a real SMS. Create one customer account on production for review only and put its phone number and password in the review notes. Do not reuse the QA demo account: its password has been in the repository's documents.
+Apple and Google both need a login that works without a real SMS. Create one customer account on production for review only. Do not reuse the QA demo account: its password has been in the repository's documents.
 
-Write in the review notes: "Sanad RSA: roadside help and booked car care in Qatar. To see the full flow, sign in with the demo account and tap SOS. This raises a real request that our dispatch team answers, so please cancel it when done. Location outside Qatar is refused by design; place the pin in Doha."
+The paste-ready text is in `APP_STORE_REVIEW_NOTES.md`. Fill in the phone number and password, then paste it into App Store Connect.
 
 ## Listing text and screenshots
 
-The listing may say that customers can pay by cash, card, Fawran or payment link, because all four are real. Do not show or promise card payment inside the app, or membership, while those are switched off.
+The listing may say that customers can pay by card in the app (SkipCash), keep a card for next time, buy a package, or pay the technician in cash, by card machine, by Fawran, or with a payment link. Do not show a photo attachment on a booking while `service_booking.photos` is off.
 
-## When in-app card payment goes live
+## In-app card payment and packages
 
 - Play: card numbers are typed into the payment provider's page, not the app, so User payment info stays unticked. Recheck this if the app ever shows its own card form.
-- Apple: same reasoning; Payment Info stays unticked.
+- Apple: same reasoning; Payment Info stays unticked. Purchase History stays ticked.
 - The policy already says the payment provider handles card details.
 - When Apple Pay is added, add nothing to these forms; add the Apple Pay capability and merchant ID.
+- Saved cards live on SkipCash. The app shows brand and last four digits only.
 
 ## Before each release
 

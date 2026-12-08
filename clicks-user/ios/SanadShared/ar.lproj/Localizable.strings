@@ -1,0 +1,56 @@
+/* استغاثة السيارة: Siri والاختصارات والأدوات وزر التحكم. */
+
+"Car" = "السيارة";
+"Problem" = "المشكلة";
+"Request" = "الطلب";
+"Armed until" = "جاهز حتى";
+"Choose car" = "اختر السيارة";
+"The car the SOS button sends for." = "السيارة التي يرسل زر الاستغاثة طلبها.";
+"Get SOS ready" = "تجهيز الاستغاثة";
+"Send SOS from the widget" = "إرسال الاستغاثة من الأداة";
+"Send Sanad SOS" = "إرسال استغاثة سند";
+"Asks Sanad for roadside help at your current location." = "يطلب مساعدة سند على الطريق في موقعك الحالي.";
+"Open Sanad SOS" = "فتح استغاثة سند";
+"Opens Sanad ready to send an SOS." = "يفتح سند جاهزاً لإرسال استغاثة.";
+
+"Flat tyre" = "إطار مثقوب";
+"Battery" = "البطارية";
+"Out of fuel" = "نفاد الوقود";
+"Accident" = "حادث";
+"Not sure" = "لست متأكداً";
+
+"Which car?" = "أي سيارة؟";
+"What's wrong?" = "ما المشكلة؟";
+"Send a Sanad SOS for your %@ at your current location?" = "هل ترسل استغاثة سند لسيارتك %@ من موقعك الحالي؟";
+"Done. Sanad has your SOS. Turn on your hazard lights and stay somewhere safe." = "تم. وصلت استغاثتك إلى سند. شغّل أضواء التحذير وابقَ في مكان آمن.";
+"Done. Sanad has your SOS but not your location, so Sanad will call you. Turn on your hazard lights and stay somewhere safe." = "تم. وصلت استغاثتك إلى سند بدون موقعك، لذلك سيتصل بك سند. شغّل أضواء التحذير وابقَ في مكان آمن.";
+"Open Sanad on your iPhone to set up SOS." = "افتح سند على هاتفك لإعداد الاستغاثة.";
+"Open Sanad on your iPhone and add your car." = "افتح سند على هاتفك وأضف سيارتك.";
+"Sorry, the SOS didn't go through. Call Sanad on %@." = "عذراً، لم تُرسل الاستغاثة. اتصل بسند على %@.";
+"Sorry, the SOS didn't go through. Open Sanad on your iPhone." = "عذراً، لم تُرسل الاستغاثة. افتح سند على هاتفك.";
+"%@ is on the way, about %lld minutes away." = "%1$@ في الطريق إليك، على بُعد %2$lld دقيقة تقريباً.";
+"%@ is on the way." = "%@ في الطريق إليك.";
+"%@ has arrived." = "وصل %@.";
+"Your technician is on the way." = "الفني في الطريق إليك.";
+"Your technician has arrived." = "وصل الفني.";
+"Your SOS is open. Finish on your iPhone when you're parked." = "استغاثتك مفتوحة. أكمل على هاتفك بعد التوقف.";
+"You already have an SOS open. Sanad is finding a technician." = "لديك استغاثة مفتوحة. سند يبحث عن فني.";
+
+/* معرض الأدوات وزر التحكم */
+"Sanad SOS" = "استغاثة سند";
+"Roadside help with two taps. Tap once, then tap again within five seconds to send." = "مساعدة على الطريق بضغطتين. اضغط مرة، ثم اضغط مرة أخرى خلال خمس ثوانٍ للإرسال.";
+"Opens Sanad's SOS screen." = "يفتح شاشة الاستغاثة في سند.";
+"Sanad SOS status" = "حالة استغاثة سند";
+
+/* أين الفني (Siri) */
+"Where's my Sanad technician?" = "أين فني سند؟";
+"Tells you who is coming to help and how far away they are." = "يخبرك من القادم لمساعدتك وكم يبعد عنك.";
+"Where's my technician" = "أين الفني";
+"You don't have a Sanad request open right now." = "ليس لديك طلب مفتوح في سند الآن.";
+"Sanad is finding a technician and will call you for your location." = "سند يبحث لك عن فني وسيتصل بك لمعرفة موقعك.";
+"Sanad is finding a technician for you. Keep your hazard lights on." = "سند يبحث لك عن فني. أبقِ أضواء التحذير مشغّلة.";
+"Your technician is about a minute away." = "الفني على بُعد دقيقة تقريباً.";
+"%@ is about a minute away." = "%@ على بُعد دقيقة تقريباً.";
+"Your technician is about %lld minutes away." = "الفني على بُعد %lld دقيقة تقريباً.";
+"Your technician has arrived. Look for the %@, plate %@." = "وصل الفني. ابحث عن %1$@، رقم اللوحة %2$@.";
+"%@ has arrived. Look for the %@, plate %@." = "وصل %1$@. ابحث عن %2$@، رقم اللوحة %3$@.";

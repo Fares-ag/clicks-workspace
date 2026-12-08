@@ -1,12 +1,10 @@
 import 'dart:async';
 
-import 'package:clicks_user/core/constants/map_style.dart';
+import 'package:clicks_user/core/components/center_drop_map.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/features/welcome/logic/services/welcome_service.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geocoding/geocoding.dart';
@@ -54,8 +52,8 @@ Future<String> placeLabel(double latitude, double longitude) async {
   }
 }
 
-/// A map with a pin the customer moves to where the service should happen.
-/// Returns null when dismissed.
+/// A map with a pin in the middle. The customer pans to where the service
+/// should happen. Returns null when dismissed.
 Future<BookingPlace?> showServiceLocationSheet(
   BuildContext context, {
   BookingPlace? initial,
@@ -185,33 +183,13 @@ class _ServiceLocationSheetState extends State<_ServiceLocationSheet> {
                 borderRadius: BorderRadius.circular(12.r),
                 child: Stack(
                   children: [
-                    GoogleMap(
-                      initialCameraPosition: CameraPosition(
+                    CenterDropMap(
+                      initialCamera: CameraPosition(
                         target: _pin,
                         zoom: _placed ? 17 : 12,
                       ),
-                      style: kMapStyle,
                       onMapCreated: (c) => _map = c,
-                      myLocationEnabled: false,
-                      myLocationButtonEnabled: false,
-                      zoomControlsEnabled: true,
-                      mapToolbarEnabled: false,
-                      onTap: _movePin,
-                      gestureRecognizers:
-                          <Factory<OneSequenceGestureRecognizer>>{
-                        Factory<OneSequenceGestureRecognizer>(
-                          () => EagerGestureRecognizer(),
-                        ),
-                      },
-                      markers: {
-                        if (_placed)
-                          Marker(
-                            markerId: const MarkerId('service_pin'),
-                            position: _pin,
-                            draggable: true,
-                            onDragEnd: _movePin,
-                          ),
-                      },
+                      onCenterChanged: _movePin,
                     ),
                     PositionedDirectional(
                       top: 10.h,

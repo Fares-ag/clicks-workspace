@@ -242,9 +242,14 @@ class SosCubit extends Cubit<SosState> {
   String? _pendingServiceType;
   bool _pendingSkipVehicle = false;
 
+  /// Where the SOS was started when not from inside the app (`control`,
+  /// `lock_widget`): sent as `source`.
+  String? _pendingSource;
+
   /// Reset cubit to initial state so a new SOS flow can start cleanly.
   void reset() {
     sosId = null;
+    _pendingSource = null;
     expiresAt = null;
     outstandingBalance = 0;
     highDemand = false;
@@ -284,9 +289,10 @@ class SosCubit extends Cubit<SosState> {
     final balance = data['outstanding_balance'];
     if (balance is num) outstandingBalance = balance.toDouble();
     _applyHighDemand(data);
-    expiresAt = DateTime.now().add(
-      const Duration(seconds: contactCountdownSeconds),
-    );
+    expiresAt = _parseExpiresAt(data['expires_at'] ?? data['expiresAt']) ??
+        DateTime.now().add(
+          const Duration(seconds: contactCountdownSeconds),
+        );
   }
 
   @visibleForTesting
@@ -546,12 +552,30 @@ class SosCubit extends Cubit<SosState> {
     String? customerVehicleId,
     String? serviceType,
     bool skipVehicle = false,
+    String? source,
   }) async {
     emit(SosLoading());
     _pendingVehicleId = customerVehicleId;
     _pendingServiceType = serviceType;
     _pendingSkipVehicle = skipVehicle;
+    _pendingSource = source;
     _clientRequestId ??= _newClientRequestId();
+
+    // A booking still with dispatch makes the server refuse the SOS. Say so
+    // before the location prompt, and offer the request that is in the way.
+    try {
+      final session = await SessionService.getCustomerSession();
+      final pending = session['active_service_request'];
+      final status = pending is Map ? pending['status']?.toString() ?? '' : '';
+      if (status == 'pending' || status == 'assigned') {
+        if (isClosed) return;
+        emit(SosError(
+          'errors.SERVICE_REQUEST_ALREADY_ACTIVE'.tr(),
+          code: 'SERVICE_REQUEST_ALREADY_ACTIVE',
+        ));
+        return;
+      }
+    } catch (_) {}
 
     Position? fix;
     try {
@@ -659,6 +683,7 @@ class SosCubit extends Cubit<SosState> {
         accuracyM: pinMoved ? null : accuracyM,
         fixTime: pinMoved ? null : fixTime,
         locationSource: pinMoved ? 'manual_pin' : 'gps',
+        source: _pendingSource,
         timeout: createAckTimeout,
       );
     } catch (e, st) {

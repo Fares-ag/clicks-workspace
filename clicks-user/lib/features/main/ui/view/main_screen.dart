@@ -4,6 +4,7 @@ import 'package:clicks_user/core/components/tab_crossfade_stack.dart';
 import 'package:clicks_user/core/components/press_scale.dart';
 import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/assets_manager.dart';
+import 'package:clicks_user/core/services/car_bridge.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
@@ -68,6 +69,9 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Services and Settings tabs show this customer's packages.
       context.read<MembershipCubit>().load();
       SessionSync.instance.promptRatingFromHome();
+      // The control, the Action button and the lock-screen widget open the
+      // SOS screen here, once a customer is in.
+      CarBridge.instance.attachHome(_openSosFromCar);
       // The settings call at launch can fail on a weak signal; try again
       // once the customer is in, so flags and the support number are current.
       if (!PublicConfig.loaded) PublicConfig.load();
@@ -84,8 +88,22 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _openSosFromCar(String source) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (PublicConfig.publicSos == false) return;
+    context.read<HomeCubit>().changeBottomNavIndex(0);
+    openConfirmVehicleBottomSheet(
+      context,
+      null,
+      isEmergency: true,
+      source: source,
+      autoStart: true,
+    );
+  }
+
   @override
   void dispose() {
+    CarBridge.instance.detachHome(_openSosFromCar);
     ActiveSessionScreen.leaveHome(this);
     WidgetsBinding.instance.removeObserver(this);
     _activityCubit.close();

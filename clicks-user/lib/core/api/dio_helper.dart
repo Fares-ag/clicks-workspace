@@ -69,6 +69,12 @@ class DioHelper {
                   ),
                 );
               }
+              if (refreshed == TokenRefresh.inactive) {
+                // The inactive screen is already up. Clearing the session
+                // and then opening Login used to cover it immediately.
+                await _endSession();
+                return handler.next(response);
+              }
               if (refreshed == TokenRefresh.ok) {
                 try {
                   final retried = await _retryWithFreshToken(options);

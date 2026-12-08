@@ -19,7 +19,7 @@ import 'end_points.dart';
 /// * [hasLiveSession] remembers that the last session fetch showed a live
 ///   SOS/job, so a failed refresh sends the customer to Login and — after
 ///   signing in — back through splash to the job, never to an empty Home.
-enum TokenRefresh { ok, refused, unreachable }
+enum TokenRefresh { ok, refused, unreachable, inactive }
 
 class AuthSession {
   AuthSession._();
@@ -137,6 +137,7 @@ class AuthSession {
           data is Map &&
           data['code']?.toString() == 'ACCOUNT_INACTIVE') {
         openAccountInactive();
+        ok = TokenRefresh.inactive;
       }
     } catch (_) {
       ok = TokenRefresh.unreachable;

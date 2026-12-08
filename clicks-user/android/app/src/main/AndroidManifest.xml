@@ -1,5 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Booking photos are off. image_picker would otherwise merge a camera
+         permission the listing does not use. -->
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -75,6 +81,12 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/>
+        </intent>
+        <!-- url_launcher checks tel: with ACTION_VIEW. Without this query,
+             canLaunchUrl is false on Android 11+ and Call buttons do nothing. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="tel"/>
         </intent>
         <!-- Google Pay on the in-app payment page: lets that page find the

@@ -42,6 +42,12 @@ The script needs:
 
 `--check-only` runs the checks without building. After archiving, open the archive in Xcode Organizer and read the privacy report before uploading.
 
+The iPhone archive embeds the Apple Watch companion (`ios/WatchApp`, bundle `com.roya.clicksUser.watchkitapp`). First archive after adding it:
+
+- In Apple Developer, the App ID `com.roya.clicksUser.watchkitapp` (and `.watchkitapp.widgets` for complications) must exist, with App Group `group.com.roya.clicksUser` on the Watch app, the widget extension, and the iPhone App ID if Xcode asks.
+- App Store Connect needs Watch screenshots. SOS from the Watch requires a nearby, signed-in iPhone.
+- For local Watch builds, install the **watchOS** simulator runtime in Xcode → Settings → Platforms. Without it, `actool` fails even when compiling for a physical Watch.
+
 ### What the dart-defines do
 
 | Define | Without it |

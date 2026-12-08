@@ -1,6 +1,6 @@
 /// Map style JSON matching the admin dashboard live-map style.
 /// Muted landscape, hidden POIs, white roads with grey strokes,
-/// orange highways — same as clicks-interface LiveMap.
+/// orange highways — same as clicks-interface LiveMap, and the Android app.
 const String kMapStyle = '''
 [
   {

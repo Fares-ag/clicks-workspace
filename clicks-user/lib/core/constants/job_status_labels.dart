@@ -22,6 +22,8 @@ class JobStatusLabels {
     'paid': 'job_status.paid',
     'confirmed': 'job_status.confirmed',
     'on_hold': 'job_status.on_hold',
+    'at_garage': 'job_status.at_garage',
+    'returning': 'job_status.returning',
   };
 
   static String labelFor(String? status) {

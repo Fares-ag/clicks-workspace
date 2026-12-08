@@ -3,6 +3,7 @@ import 'package:bloc/bloc.dart';
 import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
+import 'package:clicks_user/core/services/car_bridge.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:clicks_user/features/my_cars/models/make_response_model.dart';
 import 'package:clicks_user/features/my_cars/models/model_response_model.dart';
@@ -32,6 +33,7 @@ class MyCarsCubit extends Cubit<MyCarsState> {
       if (response.statusCode == 200) {
         var data = response.data["vehicles"] as List;
         cars = data.map((e) => CarResponseModel.fromJson(e)).toList();
+        CarBridge.instance.setCars(cars);
         emit(SuccessGetMyCarsState());
       } else {
         emit(ErrorGetMyCarsState('my_cars.error_try_again'.tr()));
@@ -128,6 +130,7 @@ class MyCarsCubit extends Cubit<MyCarsState> {
       );
 
       if (response.statusCode == 201) {
+        CarBridge.instance.refreshCars();
         emit(SuccessAddMyCarsState());
       } else {
         _log('❌ Add vehicle error: ${response.data}');
@@ -162,6 +165,7 @@ class MyCarsCubit extends Cubit<MyCarsState> {
       );
 
       if (response.statusCode == 200) {
+        CarBridge.instance.refreshCars();
         emit(SuccessAddMyCarsState());
       } else {
         _log('\u274c Update vehicle error: ${response.data}');
@@ -184,6 +188,7 @@ class MyCarsCubit extends Cubit<MyCarsState> {
 
       if (response.statusCode == 200) {
         cars.removeWhere((c) => c.sId == vehicleId);
+        CarBridge.instance.setCars(cars);
         emit(SuccessDeleteMyCarsState());
       } else {
         emit(ErrorDeleteMyCarsState(

@@ -4,6 +4,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../firebase_options.dart';
 import '../api/dio_helper.dart';
@@ -88,7 +90,7 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
   // Create channel
   const channel = AndroidNotificationChannel(
     'clicks_customer_channel',
-    'Clicks Customer Notifications',
+    'Sanad RSA',
     description: 'Notifications for SOS updates and job status',
     importance: Importance.max,
     playSound: true,
@@ -101,15 +103,28 @@ Future<void> _showNotificationFromBackground(RemoteMessage message) async {
       ?.createNotificationChannel(channel);
 
   final data = message.data;
-  final title = data['title'] ?? message.notification?.title ?? 'Sanad RSA';
-  final body = data['body'] ?? message.notification?.body ?? '';
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('locale');
+    if (saved != null && saved.isNotEmpty) Intl.defaultLocale = saved;
+  } catch (_) {}
+  final title = localizedNotificationText(
+    data,
+    'title',
+    fallback: message.notification?.title ?? 'Sanad RSA',
+  );
+  final body = localizedNotificationText(
+    data,
+    'body',
+    fallback: message.notification?.body ?? '',
+  );
 
   _log('🔔 BG Notification - title: $title');
   _log('🔔 BG Notification - body: $body');
 
   final androidDetails = AndroidNotificationDetails(
     'clicks_customer_channel',
-    'Clicks Customer Notifications',
+    'Sanad RSA',
     channelDescription: 'Notifications for SOS updates and job status',
     importance: Importance.max,
     priority: Priority.max,
@@ -150,7 +165,7 @@ class FCMNotificationService {
   // Notification channel for Android
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'clicks_customer_channel',
-    'Clicks Customer Notifications',
+    'Sanad RSA',
     description: 'Notifications for SOS updates and job status',
     importance: Importance.max,
     playSound: true,

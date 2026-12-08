@@ -52,10 +52,12 @@
 			</array>
 		</dict>
 	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>Sanad RSA uses the camera so you can add a photo to a service booking.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Sanad RSA opens your photos so you can add one to a service booking.</string>
+	<!-- The watch app advertises a running request through Handoff, so the
+	     app shows on the iPhone's app switcher ("Continue on your iPhone"). -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.roya.clicksUser.request</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Sanad RSA uses your location to send a technician to you and to show how far away they are.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
@@ -67,6 +69,13 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<!-- The app asks iOS whether it can place a call before every Call
 	     button (canLaunchUrl). iOS answers "no" for any scheme not listed
@@ -83,5 +92,37 @@
 	</array>
 	<key>GOOGLE_MAPS_API_KEY</key>
 	<string>$(GOOGLE_MAPS_API_KEY)</string>
+	<!-- Car SOS: Siri knows the app by these names too ("Sanad SOS"). -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Sanad</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>سند</string>
+		</dict>
+	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<!-- sanad://sos opens the SOS screen (lock-screen widget). Flutter's
+	     own deep linking stays off so the router never sees it. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.roya.clicksUser.sos</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sanad</string>
+			</array>
+		</dict>
+	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<!-- The shared Keychain group the car widget reads the sign-in from. -->
+	<key>AppIdentifierPrefix</key>
+	<string>$(AppIdentifierPrefix)</string>
 </dict>
 </plist>

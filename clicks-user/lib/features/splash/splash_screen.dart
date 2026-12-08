@@ -117,23 +117,29 @@ class _SplashScreenState extends State<SplashScreen> {
         if (id != null && id.isNotEmpty) {
           sosCubit.sosId = id;
         }
+        // Already waiting when the app was killed: do not start a fresh
+        // 60-second countdown. The call-us card shows straight away.
+        sosCubit.expiresAt ??=
+            DateTime.now().subtract(const Duration(seconds: 1));
         final coords = activeSos['location']?['coordinates'];
         if (coords is List && coords.length >= 2) {
-          final lng = (coords[0] as num).toDouble();
-          final lat = (coords[1] as num).toDouble();
-          sosCubit.confirmedPin = (latitude: lat, longitude: lng);
-          sosCubit.lastKnownPosition = Position(
-            latitude: lat,
-            longitude: lng,
-            timestamp: DateTime.now(),
-            accuracy: 0,
-            altitude: 0,
-            altitudeAccuracy: 0,
-            heading: 0,
-            headingAccuracy: 0,
-            speed: 0,
-            speedAccuracy: 0,
-          );
+          final lng = double.tryParse(coords[0].toString());
+          final lat = double.tryParse(coords[1].toString());
+          if (lng != null && lat != null) {
+            sosCubit.confirmedPin = (latitude: lat, longitude: lng);
+            sosCubit.lastKnownPosition = Position(
+              latitude: lat,
+              longitude: lng,
+              timestamp: DateTime.now(),
+              accuracy: 0,
+              altitude: 0,
+              altitudeAccuracy: 0,
+              heading: 0,
+              headingAccuracy: 0,
+              speed: 0,
+              speedAccuracy: 0,
+            );
+          }
         }
       }
 

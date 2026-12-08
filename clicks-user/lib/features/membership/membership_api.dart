@@ -186,7 +186,10 @@ class MembershipApi {
     }
     if (response.statusCode != 200 || response.data is! Map) {
       throw Exception(
-        DioHelper.errorMessage(response) ?? 'Failed to start membership checkout',
+        errorMessageForResponse(
+          response,
+          fallbackKey: 'membership.checkout_failed',
+        ),
       );
     }
     return SkipcashSession.fromJson(
@@ -225,7 +228,9 @@ class MembershipApi {
       data: const {'terms_accepted': true},
     );
     if (response.statusCode != 200) {
-      throw Exception(DioHelper.errorMessage(response) ?? 'Failed to cancel');
+      throw Exception(
+        errorMessageForResponse(response, fallbackKey: 'membership.cancel_failed'),
+      );
     }
   }
 }

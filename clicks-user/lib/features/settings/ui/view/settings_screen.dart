@@ -45,13 +45,20 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: ColorsManager.canvas,
       appBar: ClicksAppHeader(title: 'settings.settings'.tr()),
       body: BlocConsumer<SettingsCubit, SettingsState>(
-        listener: (context, state) {
+        listener: (context, state) async {
           if (state is SuccessDeleteAccountSettingsState) {
             AppSnackBars.successSnackBar('settings.account_deleted'.tr());
             try {
               context.read<SosCubit>().socketService.disconnect();
             } catch (_) {}
-            context.offAllNamed(Routes.splash);
+            // Same as logout: drop this phone's push token after the
+            // account is gone, so the next sign-in does not inherit it.
+            try {
+              await FCMNotificationService.instance
+                  .deleteToken()
+                  .timeout(const Duration(seconds: 3));
+            } catch (_) {}
+            if (context.mounted) context.offAllNamed(Routes.splash);
           } else if (state is ErrorDeleteAccountSettingsState) {
             // Was a silent ErrorSettingsState: the customer believed the
             // account was gone (scenario 5).

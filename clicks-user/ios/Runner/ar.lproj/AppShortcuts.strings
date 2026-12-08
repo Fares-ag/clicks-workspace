@@ -1,0 +1,13 @@
+/* عبارات Siri بالعربية. كل عبارة يجب أن تذكر اسم التطبيق. */
+
+"${applicationName} SOS" = "استغاثة ${applicationName}";
+"Send ${applicationName} SOS" = "أرسل استغاثة ${applicationName}";
+"Send an SOS with ${applicationName}" = "أرسل استغاثة عبر ${applicationName}";
+"Get roadside help from ${applicationName}" = "اطلب مساعدة على الطريق من ${applicationName}";
+"${applicationName} roadside help" = "مساعدة ${applicationName} على الطريق";
+"Open ${applicationName} SOS" = "افتح استغاثة ${applicationName}";
+"Where's my ${applicationName} technician" = "أين فني ${applicationName}";
+"Where is my ${applicationName} technician" = "أين وصل فني ${applicationName}";
+"Track my ${applicationName} technician" = "تتبع فني ${applicationName}";
+"How far is my ${applicationName} technician" = "كم يبعد فني ${applicationName}";
+"${applicationName} status" = "حالة طلب ${applicationName}";

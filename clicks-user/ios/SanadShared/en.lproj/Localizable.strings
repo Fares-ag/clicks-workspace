@@ -1,0 +1,56 @@
+/* Car SOS: Siri, Shortcuts, widgets and the control. English is the key. */
+
+"Car" = "Car";
+"Problem" = "Problem";
+"Request" = "Request";
+"Armed until" = "Armed until";
+"Choose car" = "Choose car";
+"The car the SOS button sends for." = "The car the SOS button sends for.";
+"Get SOS ready" = "Get SOS ready";
+"Send SOS from the widget" = "Send SOS from the widget";
+"Send Sanad SOS" = "Send Sanad SOS";
+"Asks Sanad for roadside help at your current location." = "Asks Sanad for roadside help at your current location.";
+"Open Sanad SOS" = "Open Sanad SOS";
+"Opens Sanad ready to send an SOS." = "Opens Sanad ready to send an SOS.";
+
+"Flat tyre" = "Flat tyre";
+"Battery" = "Battery";
+"Out of fuel" = "Out of fuel";
+"Accident" = "Accident";
+"Not sure" = "Not sure";
+
+"Which car?" = "Which car?";
+"What's wrong?" = "What's wrong?";
+"Send a Sanad SOS for your %@ at your current location?" = "Send a Sanad SOS for your %@ at your current location?";
+"Done. Sanad has your SOS. Turn on your hazard lights and stay somewhere safe." = "Done. Sanad has your SOS. Turn on your hazard lights and stay somewhere safe.";
+"Done. Sanad has your SOS but not your location, so Sanad will call you. Turn on your hazard lights and stay somewhere safe." = "Done. Sanad has your SOS but not your location, so Sanad will call you. Turn on your hazard lights and stay somewhere safe.";
+"Open Sanad on your iPhone to set up SOS." = "Open Sanad on your iPhone to set up SOS.";
+"Open Sanad on your iPhone and add your car." = "Open Sanad on your iPhone and add your car.";
+"Sorry, the SOS didn't go through. Call Sanad on %@." = "Sorry, the SOS didn't go through. Call Sanad on %@.";
+"Sorry, the SOS didn't go through. Open Sanad on your iPhone." = "Sorry, the SOS didn't go through. Open Sanad on your iPhone.";
+"%@ is on the way, about %lld minutes away." = "%1$@ is on the way, about %2$lld minutes away.";
+"%@ is on the way." = "%@ is on the way.";
+"%@ has arrived." = "%@ has arrived.";
+"Your technician is on the way." = "Your technician is on the way.";
+"Your technician has arrived." = "Your technician has arrived.";
+"Your SOS is open. Finish on your iPhone when you're parked." = "Your SOS is open. Finish on your iPhone when you're parked.";
+"You already have an SOS open. Sanad is finding a technician." = "You already have an SOS open. Sanad is finding a technician.";
+
+/* Widget gallery and control */
+"Sanad SOS" = "Sanad SOS";
+"Roadside help with two taps. Tap once, then tap again within five seconds to send." = "Roadside help with two taps. Tap once, then tap again within five seconds to send.";
+"Opens Sanad's SOS screen." = "Opens Sanad's SOS screen.";
+"Sanad SOS status" = "Sanad SOS status";
+
+/* Where is my technician (Siri) */
+"Where's my Sanad technician?" = "Where's my Sanad technician?";
+"Tells you who is coming to help and how far away they are." = "Tells you who is coming to help and how far away they are.";
+"Where's my technician" = "Where's my technician";
+"You don't have a Sanad request open right now." = "You don't have a Sanad request open right now.";
+"Sanad is finding a technician and will call you for your location." = "Sanad is finding a technician and will call you for your location.";
+"Sanad is finding a technician for you. Keep your hazard lights on." = "Sanad is finding a technician for you. Keep your hazard lights on.";
+"Your technician is about a minute away." = "Your technician is about a minute away.";
+"%@ is about a minute away." = "%@ is about a minute away.";
+"Your technician is about %lld minutes away." = "Your technician is about %lld minutes away.";
+"Your technician has arrived. Look for the %@, plate %@." = "Your technician has arrived. Look for the %1$@, plate %2$@.";
+"%@ has arrived. Look for the %@, plate %@." = "%1$@ has arrived. Look for the %2$@, plate %3$@.";

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +13,20 @@ class CacheHelper {
   /// In-memory cache so sync callers (Dio headers, socket auth) can read the token
   /// after [init] has loaded secure storage.
   static String? _cachedAuthToken;
+
+  static bool _authTokenUnreadable = false;
+
+  /// True when [init] could not read the auth token. On an iPhone that is a
+  /// phone still locked when the app started (the keychain item is readable
+  /// only while unlocked; CarPlay is mostly used with the phone locked), not
+  /// a sign-out: the car and watch links must keep the sign-in they hold.
+  /// Cleared by the next real read, write or wipe of the token.
+  static bool get authTokenUnreadable => _authTokenUnreadable;
+
+  @visibleForTesting
+  static set authTokenUnreadable(bool value) => _authTokenUnreadable = value;
+
+  static bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   /// Plain-SharedPreferences marker that this install has run before.
   ///
@@ -41,11 +56,19 @@ class CacheHelper {
       await _migrateLegacyTokens();
       await _loadSecureTokensIntoCache();
     } catch (_) {
-      // A corrupted secure-storage entry (e.g. an Android backup restored
-      // without its key) used to throw before runApp and crash every
-      // launch. Reset to a signed-out state instead.
-      await _safeDeleteAllSecure();
       _cachedAuthToken = null;
+      if (_isIOS) {
+        // On an iPhone this is the keychain refusing while the phone is
+        // locked (the app woken in the background), not a corrupted entry.
+        // Wiping here signed the customer out, and the car and watch with
+        // them. Leave it; the next launch reads it.
+        _authTokenUnreadable = true;
+      } else {
+        // A corrupted secure-storage entry (e.g. an Android backup restored
+        // without its key) used to throw before runApp and crash every
+        // launch. Reset to a signed-out state instead.
+        await _safeDeleteAllSecure();
+      }
     }
   }
 
@@ -73,6 +96,7 @@ class CacheHelper {
   static Future<bool> secureWrite(String key, String value) async {
     await _secureStorage.write(key: key, value: value);
     _updateSecureCache(key, value);
+    if (key == authTokenKey) onAuthTokenChanged?.call();
     return true;
   }
 
@@ -85,6 +109,7 @@ class CacheHelper {
   static Future<bool> secureDelete(String key) async {
     await _secureStorage.delete(key: key);
     _clearSecureCacheKey(key);
+    if (key == authTokenKey) onAuthTokenChanged?.call();
     return true;
   }
 
@@ -92,11 +117,15 @@ class CacheHelper {
   static String? getAuthToken() => _cachedAuthToken;
 
   static void _updateSecureCache(String key, String? value) {
-    if (key == authTokenKey) _cachedAuthToken = value;
+    if (key != authTokenKey) return;
+    _cachedAuthToken = value;
+    _authTokenUnreadable = false;
   }
 
   static void _clearSecureCacheKey(String key) {
-    if (key == authTokenKey) _cachedAuthToken = null;
+    if (key != authTokenKey) return;
+    _cachedAuthToken = null;
+    _authTokenUnreadable = false;
   }
 
   static Future<void> _clearSecureTokens() async {
@@ -104,6 +133,7 @@ class CacheHelper {
       await _secureStorage.delete(key: key);
     }
     _cachedAuthToken = null;
+    _authTokenUnreadable = false;
   }
 
   /// Save a value dynamically based on its type (non-sensitive prefs only).
@@ -152,11 +182,16 @@ class CacheHelper {
   /// Deliberately does NOT call `SharedPreferences.clear()` — that also wipes
   /// keys owned by other packages (e.g. easy_localization's saved locale,
   /// which silently reset Arabic users back to English on logout).
+  /// Called whenever the auth token is written or wiped (sign-in, renewal,
+  /// logout, 401). The watch link uses it to follow the sign-in.
+  static void Function()? onAuthTokenChanged;
+
   static Future<bool> clear() async {
     await _clearSecureTokens();
     for (final key in _secureKeys) {
       await _instance?.remove(key);
     }
+    onAuthTokenChanged?.call();
     return true;
   }
 }

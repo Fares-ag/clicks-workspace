@@ -1,11 +1,9 @@
+import 'package:clicks_user/core/components/center_drop_map.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
-import 'package:clicks_user/core/constants/map_style.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:geolocator/geolocator.dart';
@@ -23,9 +21,10 @@ class ConfirmedSosLocation {
   });
 }
 
-/// Shows the fix on a map with a draggable pin before an SOS is sent
-/// (scenario 31). When the fix is missing, stale or vague the customer must
-/// move the pin before the send button unlocks. Returns null when dismissed.
+/// Shows the fix on a map before an SOS is sent (scenario 31). The pin sits
+/// in the middle; the customer pans the map under it. When the fix is
+/// missing, stale or vague they must move the map before send unlocks.
+/// Returns null when dismissed.
 Future<ConfirmedSosLocation?> showConfirmLocationSheet(
   BuildContext context,
   SosConfirmLocation fix,
@@ -106,6 +105,7 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
   }
 
   void _movePin(LatLng next) {
+    if (_pin == next) return;
     setState(() {
       _pin = next;
       _moved = true;
@@ -168,29 +168,12 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
             Expanded(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12.r),
-                child: GoogleMap(
-                  initialCameraPosition: CameraPosition(
+                child: CenterDropMap(
+                  initialCamera: CameraPosition(
                     target: _pin,
                     zoom: reliable ? 17 : 13,
                   ),
-                  style: kMapStyle,
-                  myLocationEnabled: false,
-                  zoomControlsEnabled: true,
-                  mapToolbarEnabled: false,
-                  onTap: _movePin,
-                  gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                    Factory<OneSequenceGestureRecognizer>(
-                      () => EagerGestureRecognizer(),
-                    ),
-                  },
-                  markers: {
-                    Marker(
-                      markerId: const MarkerId('sos_pin'),
-                      position: _pin,
-                      draggable: true,
-                      onDragEnd: _movePin,
-                    ),
-                  },
+                  onCenterChanged: _movePin,
                 ),
               ),
             ),

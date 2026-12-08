@@ -5,6 +5,7 @@ import 'package:clicks_user/core/api/dio_helper.dart';
 import 'package:clicks_user/core/api/end_points.dart';
 import 'package:clicks_user/core/config/public_config.dart';
 import 'package:clicks_user/core/helper/app_snack_bars.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_sync.dart';
@@ -130,7 +131,7 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
         _showError('home.pay_cash_hold_success'.tr());
       } else {
         _showError(
-          DioHelper.errorMessage(response) ?? 'home.pay_cash_failed'.tr(),
+          errorMessageForResponse(response, fallbackKey: 'home.pay_cash_failed'),
         );
       }
     } catch (_) {
@@ -176,7 +177,9 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
               Text(
                 (PublicConfig.cardPayments
                         ? 'home.payment_needed_body'
-                        : 'home.payment_needed_body_cash')
+                        : PublicConfig.market.takesCards
+                            ? 'home.payment_needed_body_cash'
+                            : 'home.payment_needed_body_cash_only')
                     .tr(),
                 style: TextStyles.font14RegularGrey,
               ),
@@ -224,7 +227,7 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
                 width: double.infinity,
                 height: 50.h,
                 child: OutlinedButton(
-                  onPressed: _paying ? null : _payCash,
+                  onPressed: (_paying || _cashChosen) ? null : _payCash,
                   child: Text(
                     _cashChosen
                         ? 'home.pay_cash_hold_success'.tr()
