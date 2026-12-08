@@ -194,7 +194,7 @@ function Finance() {
   return (
     <div className="fin-container">
       <div className="fin-header-row">
-        <h1 className="fin-title">Finance</h1>
+        <h1 className="fin-title">Finance<span className="page-sub">Money from completed jobs, audited and not yet audited.</span></h1>
         <span className="fin-readonly-note">
           Read-only overview. Auditing is done in the finance portal.
         </span>

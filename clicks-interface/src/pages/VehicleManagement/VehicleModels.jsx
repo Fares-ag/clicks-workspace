@@ -99,9 +99,11 @@ function VehicleModels() {
   ];
 
   return (
-    <div style={{ padding: 32 }}>
-      <h2 style={{ color: "var(--color-primary)" }}>Vehicle Models</h2>
-      <div style={{ marginBottom: 16 }}>
+    <div className="admin-page admin-page--scroll vehicle-models-page">
+      <div className="admin-page-header">
+        <h1 className="admin-page-title">Vehicle Models<span className="page-sub">Car models under each make.</span></h1>
+      </div>
+      <div className="vehicle-models-toolbar">
         <Select
           placeholder="Filter by Make"
           allowClear
@@ -115,7 +117,7 @@ function VehicleModels() {
             </Select.Option>
           ))}
         </Select>
-        <Button type="primary" onClick={handleAdd} style={{ marginLeft: 16 }}>
+        <Button type="primary" onClick={handleAdd} className="admin-page-add-btn">
           Add Model
         </Button>
       </div>

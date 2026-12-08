@@ -149,6 +149,7 @@ function Performance() {
       <div className="performance-header-row">
         <span className="performance-title">
           Performance
+          <span className="page-sub">How each technician is doing.</span>
         </span>
       </div>
       <DataTable

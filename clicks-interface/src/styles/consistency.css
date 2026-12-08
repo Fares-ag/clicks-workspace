@@ -1,0 +1,2293 @@
+/* ==========================================================================
+   Consistency layer for the admin. Loaded after brand.css.
+
+   brand.css gave every screen the Sanad colours. This file makes the same
+   PARTS look the same on every screen: the page frame, the title row, the
+   buttons, the search and filter fields, the tables, the status pills, the
+   number cards, the filter chips and the empty states. Layouts and wording
+   stay as they are.
+
+   Every rule starts with :is(#root, body) .admin-layout-main:not(.super-main) so it outranks
+   the page stylesheets without editing them.
+   ========================================================================== */
+
+:root {
+  --cx-ink: #101828;
+  --cx-ink-2: #344054;
+  --cx-ink-3: #667085;
+  --cx-line: #eaecf0;
+  --cx-line-strong: #d0d5dd;
+  --cx-page: #f5f6f8;
+  --cx-head: #f9fafb;
+  --cx-brand: #981f1f;
+  --cx-brand-tint: #fdf1f1;
+  --cx-radius: 8px;
+  --cx-radius-card: 12px;
+  --cx-control: 40px;
+  --cx-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+
+/* ---- 1. Page frame: the same margin around every page ------------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) > div:not([class*="map"]):not([class*="wall"]) {
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+/* ---- 2. Title row ------------------------------------------------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    [class*="-header-row"],
+    [class$="-page-header"],
+    .admin-page-header,
+    .amr-header,
+    .tech-logs-header,
+    .pk-head,
+    .data-analysis-header,
+    .performance-header
+  ) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  min-height: var(--cx-control);
+  height: auto;
+  padding: 0;
+  margin: 0 0 20px;
+  border: 0;
+}
+
+/* The title itself: one size, one weight, on every page. */
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    [class*="-header-row"],
+    [class$="-page-header"],
+    .admin-page-header,
+    .amr-header,
+    .tech-logs-header,
+    .pk-head,
+    .data-analysis-header,
+    .performance-header
+  ) :is(h1, h2, span[class$="-title"]),
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.amr-title, .text-heading, .vehicle-models-title) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-main);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+  color: var(--cx-ink);
+}
+
+/* The one line under a title, on the pages that did not have one. */
+:is(#root, body) .admin-layout-main:not(.super-main) .page-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: var(--cx-ink-3);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .vehicle-makes-page-title {
+  margin: 0 0 20px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--cx-ink);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .vehicle-models-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .vehicle-models-toolbar .ant-select-selector {
+  height: var(--cx-control);
+  align-items: center;
+  border-color: var(--cx-line-strong);
+  border-radius: var(--cx-radius);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .vehicle-models-toolbar .ant-select {
+  height: var(--cx-control);
+}
+
+/* The one line under a title. */
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    [class*="-header-row"],
+    [class$="-page-header"],
+    .admin-page-header,
+    .amr-header,
+    .tech-logs-header,
+    .pk-head,
+    .data-analysis-header
+  ) p,
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.pay-page-intro, .sos-inbox-subtitle, .dashboard-subtitle, .amr-subtitle, .tech-logs-subtitle, .partner-subtitle, .pk-sub, .data-analysis-subtitle) {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--cx-ink-3);
+  max-width: 720px;
+}
+
+/* ---- 3. Buttons --------------------------------------------------------- */
+
+/* Main (red) button. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .jobs-add-btn,
+    .technicians-add-btn,
+    .vehicles-add-btn,
+    .biz-add-btn,
+    .partner-add-btn,
+    .admin-management-add-btn,
+    .sources-add-btn,
+    .vehicle-makes-add-btn,
+    .admin-page-add-btn,
+    .btn-primary,
+    .pk-btn--primary
+  ),
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is([class*="-header-row"], .admin-page-header, .amr-header) .primary-btn {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto !important;
+  min-width: 0;
+  height: var(--cx-control) !important;
+  min-height: var(--cx-control);
+  padding: 0 18px;
+  border-radius: var(--cx-radius);
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+/* Second (outlined) button: Filter, Export, Refresh, Reset and the like. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .filter-btn,
+    .vehicles-config-btn,
+    .jobs-stats-action,
+    .fin-reset-btn,
+    .vehicle-makes-filter-btn,
+    .onb-secondary-btn,
+    .btn-secondary,
+    .tech-logs-export,
+    .sos-refresh-btn,
+    .data-analysis-export,
+    .amr-filter-clear,
+    .fin-page-btn,
+    .amr-pager button
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--cx-control);
+  min-height: var(--cx-control);
+  padding: 0 16px;
+  background: #fff;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: var(--cx-radius);
+  box-shadow: var(--cx-shadow);
+  color: var(--cx-ink-2);
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .filter-btn,
+    .vehicles-config-btn,
+    .jobs-stats-action,
+    .fin-reset-btn,
+    .vehicle-makes-filter-btn,
+    .onb-secondary-btn,
+    .btn-secondary,
+    .tech-logs-export,
+    .sos-refresh-btn,
+    .data-analysis-export,
+    .amr-filter-clear,
+    .fin-page-btn,
+    .amr-pager button
+  ):hover:not(:disabled) {
+  background: var(--cx-head);
+  border-color: #98a2b3;
+  color: var(--cx-ink);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.fin-page-btn, .amr-pager button):disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---- 4. Search boxes and drop-downs beside a table ---------------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .search-bar,
+    .sos-inbox-search,
+    .sos-inbox-select,
+    .support-tickets-select,
+    .biz-search,
+    .partner-search,
+    .sources-search,
+    .sources-search-input,
+    .vehicle-makes-search-input,
+    .partner-header-actions select,
+    .biz-header-actions select,
+    .amr-filter :is(input, select),
+    .fin-field :is(input, select)
+  ) {
+  height: var(--cx-control);
+  min-height: var(--cx-control);
+  box-sizing: border-box;
+  background-color: #fff;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: var(--cx-radius);
+  box-shadow: var(--cx-shadow);
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--cx-ink);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-search, .partner-search) input {
+  height: 100%;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.amr-filter, .fin-field) > :is(label, span):first-child {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--cx-ink-3);
+}
+
+/* ---- 5. Tables ---------------------------------------------------------- */
+
+/* The white card a table sits in. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .data-table,
+    .biz-table-wrap,
+    .partner-table-wrap,
+    .fin-table-wrap,
+    .amr-card,
+    .vehicle-makes-table-card,
+    .sources-table,
+    .ant-table-wrapper
+  ) {
+  background: #fff;
+  border: 1px solid var(--cx-line);
+  border-radius: var(--cx-radius-card);
+  box-shadow: var(--cx-shadow);
+  overflow: hidden;
+}
+
+/* The page title already names the list, so the card does not repeat it. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-header .table-title {
+  display: none;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .table-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 0;
+  height: auto;
+  padding: 16px;
+  border-bottom: 1px solid var(--cx-line);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .table-header .table-controls {
+  margin: 0;
+  gap: 12px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .table-content {
+  margin: 0;
+  padding: 0;
+}
+
+/* Column headings. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-header-row,
+    .biz-table thead tr,
+    .partner-table thead tr,
+    .fin-table thead tr,
+    .amr-table thead tr,
+    .vehicle-makes-table thead tr,
+    .responsive-table thead tr,
+    .sources-table-header
+  ) {
+  background: var(--cx-head);
+  min-height: 44px;
+  height: 44px;
+  border-bottom: 1px solid var(--cx-line);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-header-cell,
+    .responsive-table th,
+    .vehicle-makes-table th,
+    .sources-table-header > *,
+    .ant-table-thead > tr > th
+  ) {
+  background: var(--cx-head);
+  padding: 0 16px;
+  height: 44px;
+  font-family: var(--font-main);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #475467;
+  border-bottom: 1px solid var(--cx-line);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .ant-table-thead > tr > th::before {
+  display: none;
+}
+
+/* Rows. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-row:not(.table-header-row),
+    .responsive-table tbody tr,
+    .vehicle-makes-table tbody tr,
+    .sources-table-row
+  ) {
+  min-height: 56px;
+  border-bottom: 1px solid var(--cx-line);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-row:not(.table-header-row) .table-cell,
+    .responsive-table td,
+    .vehicle-makes-table td,
+    .sources-table-row > *,
+    .ant-table-tbody > tr > td
+  ) {
+  padding: 12px 16px;
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--cx-ink);
+  border-bottom-color: var(--cx-line);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.responsive-table, .vehicle-makes-table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* Page numbers under a table. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-pagination-section {
+  height: 64px;
+  padding: 0 16px;
+  background: #fff;
+  border: 1px solid var(--cx-line);
+  border-top: 0;
+  border-radius: 0 0 var(--cx-radius-card) var(--cx-radius-card);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .data-table {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.pagination-btn, .pagination-page-btn) {
+  min-width: 36px;
+  height: 36px;
+  border-radius: var(--cx-radius);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.fin-pagination, .amr-pager) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 0 0;
+  font-size: 13px;
+  color: var(--cx-ink-3);
+}
+
+/* ---- 6. Status pills: one shape; the colour still says the state -------- */
+
+:is(#root, body) :is(
+    .job-status-pill,
+    .status-pill,
+    .pay-badge,
+    .onb-badge,
+    .sos-status-badge,
+    .biz-badge,
+    .biz-status-pill,
+    .partner-badge,
+    .fin-pill,
+    .amr-pill,
+    .admin-status-badge,
+    .client-details-status,
+    .job-details-status-badge,
+    .ticket-badge,
+    .tech-log-badge
+  ):not(.super-shell *) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-family: var(--font-main);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .partner-badge {
+  text-transform: capitalize;
+}
+
+/* ---- 7. Number cards ---------------------------------------------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .jobs-stat-chip,
+    .amr-summary-card,
+    .fin-summary-card,
+    .dashboard-ops-chip,
+    .partner-stat-card,
+    .biz-stat-card
+  ) {
+  border-radius: var(--cx-radius-card);
+  border-width: 1px;
+  box-shadow: var(--cx-shadow);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.jobs-stats-panel, .tech-logs-summary, .amr-filters) {
+  background: #fff;
+  border: 1px solid var(--cx-line);
+  border-radius: var(--cx-radius-card);
+  box-shadow: var(--cx-shadow);
+}
+
+/* ---- 8. Filter chips and tabs: one pill style --------------------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.fin-tabs, .amr-tabs, .data-analysis-tabs) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.pay-chip, .sos-queue-chip, .fin-tab, .amr-tab, .data-analysis-tab) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: 999px;
+  box-shadow: none;
+  color: var(--cx-ink-2);
+  font-family: var(--font-main);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .pay-chip.active,
+    .sos-queue-chip.is-active,
+    .fin-tab.active,
+    .amr-tab.active,
+    .data-analysis-tab.active
+  ) {
+  background: var(--cx-brand-tint);
+  border-color: var(--cx-brand);
+  color: var(--cx-brand);
+}
+
+/* ---- 9. Empty lists ----------------------------------------------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-empty-state,
+    .partner-empty,
+    .fin-empty,
+    .amr-empty,
+    .biz-empty,
+    .data-analysis-empty
+  ) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--cx-ink-3);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .table-empty-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  opacity: 0.9;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .table-empty-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--cx-ink-3);
+}
+
+/* ---- 10. Small tidy-ups ------------------------------------------------- */
+
+/* A table with no search box and no Filter button has no bar above it. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-header:not(:has(.search-bar, .filter-btn, input, select, button)) {
+  display: none;
+}
+
+/* No page numbers to show: no empty strip under the table. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-pagination-section:not(:has(button)) {
+  display: none;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .data-table-outer:not(:has(.table-pagination-section button)) .data-table {
+  border-radius: var(--cx-radius-card);
+}
+
+/* Vehicle Configuration: the page title already says it; search sits left. */
+:is(#root, body) .admin-layout-main:not(.super-main) .vehicle-makes-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--cx-line);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .vehicle-makes-header :is(h2, .vehicle-makes-title) {
+  display: none;
+}
+
+/* Column headings never break in the middle of a word. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-header-cell, .responsive-table th, .vehicle-makes-table th) {
+  padding: 0 12px 0 16px;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+/* ---- 11. Detail and form pages: back button, then the title ------------- */
+
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    .tech-details-header-row,
+    .client-details-header-row,
+    .admin-details-header-row,
+    .vehicle-details-header-row,
+    .add-new-job-header
+  ) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: var(--cx-control);
+  margin: 0 0 20px;
+  padding: 0;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .tech-details-back-btn,
+    .client-details-back-btn,
+    .admin-details-back-btn,
+    .vehicle-details-back-btn,
+    .add-new-job-back
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cx-control);
+  height: var(--cx-control);
+  padding: 0;
+  background: #fff;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: var(--cx-radius);
+  box-shadow: var(--cx-shadow);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .tech-details-page-title,
+    .client-details-page-title,
+    .admin-details-page-title,
+    .vehicle-details-page-title,
+    .add-new-job-title,
+    .job-details-page-header,
+    .ticket-details-title
+  ) {
+  margin: 0;
+  padding: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--cx-ink);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .job-details-page-header {
+  min-height: var(--cx-control);
+  display: flex;
+  align-items: center;
+  margin: 0 0 20px;
+}
+
+/* The name of the card under it ("Job Details", "Client Details"…). */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .job-details-title,
+    .tech-details-title,
+    .client-details-title,
+    .vehicle-details-title,
+    .biz-section-title
+  ) {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--cx-ink);
+}
+
+/* Headings of the parts inside a card. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .job-details-section-title,
+    .client-details-section-title,
+    .tech-details-section-title,
+    .admin-details-section-title,
+    .add-new-job-section-title
+  ) {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--cx-ink);
+}
+
+/* The white cards on detail and form pages. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .job-details-card,
+    .tech-details-container,
+    .client-details-container,
+    .admin-details-container,
+    .add-new-job-card,
+    .biz-form-card,
+    .biz-stats > *
+  ) {
+  background: #fff;
+  border: 1px solid var(--cx-line);
+  border-radius: var(--cx-radius-card);
+  box-shadow: var(--cx-shadow);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-btn-secondary, .tech-details-logs-btn) {
+  height: var(--cx-control);
+  padding: 0 16px;
+  background: #fff;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: var(--cx-radius);
+  color: var(--cx-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* A pill is as wide as its words, wherever it sits. */
+:is(#root, body) :is(
+    .job-status-pill,
+    .status-pill,
+    .pay-badge,
+    .onb-badge,
+    .sos-status-badge,
+    .biz-badge,
+    .biz-status-pill,
+    .partner-badge,
+    .fin-pill,
+    .amr-pill,
+    .admin-status-badge,
+    .client-details-status,
+    .job-details-status-badge
+  ):not(.super-shell *) {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  justify-self: start;
+  max-width: max-content;
+}
+
+/* The count inside a filter chip. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.amr-tab, .fin-tab, .pay-chip) :is(.amr-tab-count, [class*="-count"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  color: var(--cx-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.amr-tab.active, .fin-tab.active, .pay-chip.active) :is(.amr-tab-count, [class*="-count"]) {
+  background: var(--cx-brand) !important;
+  color: #fff !important;
+}
+
+/* ==========================================================================
+   Part 2. Lined up, a little richer, nothing cut off, and fitting every
+   screen: computer, tablet and phone.
+   ========================================================================== */
+
+/* ---- 12. One rhythm down the page --------------------------------------- */
+
+/* Pages that spaced their blocks with their own gap now use the shared one. */
+:is(#root, body) .admin-layout-main:not(.super-main) > :is(.dashboard-container, .tech-details-wrapper, .data-analysis-page) {
+  gap: 0;
+}
+
+/* 20px under the title row, 16px between the blocks under it. */
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    .data-table-outer,
+    .jobs-stats-panel,
+    .tech-logs-summary,
+    .biz-table-wrap,
+    .partner-table-wrap,
+    .biz-stats,
+    .partner-stats,
+    .biz-detail-card,
+    .fin-summary-row,
+    .fin-controls,
+    .fin-table-wrap,
+    .amr-summary-cards,
+    .amr-tabs,
+    .amr-card,
+    .amr-filters,
+    .pay-chips,
+    .pk-grid,
+    .as-card,
+    .onb-card,
+    .sos-oncall-banner,
+    .data-analysis-banner,
+    .data-analysis-filters,
+    .data-analysis-tabs,
+    .data-analysis-body,
+    .sources-table,
+    .vehicle-makes-table-card,
+    .vehicle-models-toolbar,
+    .ant-table-wrapper,
+    .dashboard-ops-strip,
+    .dashboard-metrics-section,
+    .dashboard-charts-section,
+    .dashboard-bottom-section,
+    .tech-details-container,
+    .client-details-container,
+    .admin-details-container,
+    .job-details-card,
+    .add-new-job-form,
+    .add-new-job-card,
+    .vehicle-details-card,
+    .ticket-details-grid,
+    .onb-details-grid
+  ) {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    .data-table-outer,
+    .biz-table-wrap,
+    .partner-table-wrap,
+    .fin-table-wrap,
+    .amr-card,
+    .as-card,
+    .onb-card,
+    .pk-grid,
+    .data-analysis-body,
+    .sources-table,
+    .vehicle-makes-table-card,
+    .ant-table-wrapper,
+    .dashboard-bottom-section,
+    .tech-details-container,
+    .client-details-container,
+    .admin-details-container,
+    .job-details-card,
+    .add-new-job-form,
+    .vehicle-details-card,
+    .ticket-details-grid,
+    .onb-details-grid
+  ):last-child {
+  margin-bottom: 0;
+}
+
+/* Two rows of filter chips belong together. */
+:is(#root, body) .admin-layout-main:not(.super-main) > div > .pay-chips:has(+ .pay-chips) {
+  margin-bottom: 8px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) > div > .amr-tabs {
+  display: flex;
+}
+
+/* Title rows that were not on the shared spacing yet. */
+:is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+    .sources-header,
+    .vehicle-details-breadcrumb,
+    .ticket-details-back-row,
+    .ticket-details-header
+  ) {
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) > div > .ticket-details-back-row {
+  margin-bottom: 12px;
+}
+
+/* ---- 13. Things line up ------------------------------------------------- */
+
+/* Dashboard: the five numbers span the page like the cards under them,
+   and every card on the page sits on the same 16px grid. */
+:is(#root, body) .admin-layout-main:not(.super-main) .dashboard-ops-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 16px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .dashboard-ops-chip {
+  min-width: 0;
+  width: 100%;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .dashboard-metrics-section,
+    .dashboard-metrics-grid,
+    .dashboard-metrics-left,
+    .dashboard-charts-section,
+    .dashboard-bottom-section
+  ) {
+  gap: 16px;
+}
+
+/* Number cards: equal columns, and the same three lines in each:
+   a small label, the number, then a quiet note. */
+:is(#root, body) .admin-layout-main:not(.super-main) .jobs-stats-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .jobs-stat-chip-label,
+    .dashboard-ops-chip-label,
+    .amr-summary-label,
+    .partner-stat-label,
+    .biz-stat-label
+  ) {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cx-ink-3);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .jobs-stat-chip-value,
+    .dashboard-ops-chip-value,
+    .amr-summary-value,
+    .partner-stat-value,
+    .biz-stat-value
+  ) {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+  color: var(--cx-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The note under a number is shown in full, never shortened with dots. */
+:is(#root, body) .admin-layout-main:not(.super-main) .jobs-stat-chip-hint {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--cx-ink-3);
+}
+
+/* Finance: all three cards start at the top; the note sits under the title. */
+:is(#root, body) .admin-layout-main:not(.super-main) .fin-summary-row {
+  gap: 16px;
+  align-items: stretch;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .fin-summary-card.total {
+  justify-content: flex-start;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.fin-readonly-note, .amr-readonly-note) {
+  order: 3;
+  flex: 0 0 100%;
+  max-width: none;
+  margin: -6px 0 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: left;
+  color: var(--cx-ink-3);
+}
+
+/* Filter rows: every control sits on one line, centred on the same height. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.fin-controls, .amr-filters, .data-analysis-filters) {
+  align-items: flex-end;
+  gap: 12px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .fin-controls .fin-tabs {
+  min-height: var(--cx-control);
+  align-items: center;
+  align-self: flex-end;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters {
+  align-items: center;
+  gap: 8px 12px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-actions {
+  gap: 8px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-actions :is(.sos-action-btn, .sos-refresh-btn) {
+  height: var(--cx-control);
+  padding: 0 16px;
+  border-radius: var(--cx-radius);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The tables that were not on the shared look yet. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .onb-table,
+    .tech-details-table,
+    .tech-details-settlement-table,
+    .data-analysis-table
+  ) {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .onb-table,
+    .tech-details-table,
+    .tech-details-settlement-table,
+    .data-analysis-table
+  ) th {
+  background: var(--cx-head);
+  padding: 0 12px 0 16px;
+  height: 44px;
+  font-family: var(--font-main);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #475467;
+  border-bottom: 1px solid var(--cx-line);
+  white-space: nowrap;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .onb-table,
+    .tech-details-table,
+    .tech-details-settlement-table,
+    .data-analysis-table
+  ) td {
+  padding: 12px 12px 12px 16px;
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--cx-ink);
+  border-bottom: 1px solid var(--cx-line);
+}
+
+/* Everything in a row sits on the row's middle line; numbers line up. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .responsive-table,
+    .vehicle-makes-table,
+    .onb-table,
+    .tech-details-table,
+    .tech-details-settlement-table,
+    .data-analysis-table
+  ) :is(th, td) {
+  vertical-align: middle;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(table, .table-content, .fin-summary-row, .amr-summary-cards) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Job details: the two columns of facts share the width evenly. */
+:is(#root, body) .admin-layout-main:not(.super-main) .job-details-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .job-details-info-column {
+  width: auto;
+  min-width: 0;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .client-details-info-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* "Back" on Businesses, Partners and Tickets is a button like the others. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-back, .partner-back, .ticket-details-back, .ticket-details-back-row > :is(a, button)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--cx-control);
+  padding: 0 14px;
+  margin: 0 0 12px;
+  background: #fff;
+  border: 1px solid var(--cx-line-strong);
+  border-radius: var(--cx-radius);
+  box-shadow: var(--cx-shadow);
+  color: var(--cx-ink-2);
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* ---- 14. A little richer ------------------------------------------------ */
+
+/* A small dot leads every status pill, in the pill's own colour. */
+:is(#root, body) :is(
+    .job-status-pill,
+    .status-pill,
+    .pay-badge,
+    .onb-badge,
+    .sos-status-badge,
+    .biz-badge,
+    .biz-status-pill,
+    .partner-badge,
+    .fin-pill.audited,
+    .fin-pill.pending,
+    .fin-pill.not-audited,
+    .amr-pill,
+    .admin-status-badge,
+    .client-details-status,
+    .job-details-status-badge,
+    .ticket-badge
+  ):not(.super-shell *)::before {
+  content: "";
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+/* Rows answer the pointer, whatever colour the row already has. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-row:not(.table-header-row),
+    .responsive-table tbody tr,
+    .vehicle-makes-table tbody tr,
+    .onb-table tbody tr,
+    .tech-details-table tbody tr,
+    .sources-table-row,
+    .ant-table-tbody > tr
+  ) {
+  transition: box-shadow 0.12s ease;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-row:not(.table-header-row),
+    .responsive-table tbody tr,
+    .vehicle-makes-table tbody tr,
+    .onb-table tbody tr,
+    .tech-details-table tbody tr,
+    .sources-table-row
+  ):hover {
+  box-shadow: inset 0 0 0 999px rgba(16, 24, 40, 0.025);
+}
+
+/* Number cards you can click lift a little. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(button, a, [role="button"]):is(.jobs-stat-chip, .dashboard-ops-chip, .amr-summary-card) {
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(button, a, [role="button"]):is(.jobs-stat-chip, .dashboard-ops-chip, .amr-summary-card):hover {
+  box-shadow: 0 6px 16px -6px rgba(16, 24, 40, 0.18);
+  transform: translateY(-1px);
+}
+
+/* The red button: one soft shadow, a shade darker under the pointer. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .jobs-add-btn,
+    .technicians-add-btn,
+    .vehicles-add-btn,
+    .biz-add-btn,
+    .partner-add-btn,
+    .admin-management-add-btn,
+    .sources-add-btn,
+    .vehicle-makes-add-btn,
+    .admin-page-add-btn,
+    .btn-primary,
+    .pk-btn--primary
+  ) {
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.1);
+  transition: filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .jobs-add-btn,
+    .technicians-add-btn,
+    .vehicles-add-btn,
+    .biz-add-btn,
+    .partner-add-btn,
+    .admin-management-add-btn,
+    .sources-add-btn,
+    .vehicle-makes-add-btn,
+    .admin-page-add-btn,
+    .btn-primary,
+    .pk-btn--primary
+  ):hover:not(:disabled) {
+  filter: brightness(0.93);
+  box-shadow: 0 4px 10px -4px rgba(152, 31, 31, 0.45);
+}
+
+/* One focus ring for the keyboard, one for the box being typed in. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(button, a, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid rgba(152, 31, 31, 0.5);
+  outline-offset: 2px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .search-bar:focus-within,
+    .biz-search:focus-within,
+    .partner-search:focus-within,
+    .sos-inbox-search:focus,
+    .sos-inbox-select:focus,
+    .support-tickets-select:focus,
+    .amr-filter :is(input, select):focus,
+    .fin-field :is(input, select):focus,
+    .sources-search-input:focus,
+    .vehicle-makes-search-input:focus
+  ) {
+  border-color: var(--cx-brand);
+  box-shadow: 0 0 0 3px rgba(152, 31, 31, 0.12);
+  outline: 0;
+}
+
+/* Thin, quiet scroll bars where something scrolls sideways. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .table-content,
+    .data-table-outer,
+    .biz-table-wrap,
+    .partner-table-wrap,
+    .fin-table-wrap,
+    .amr-table-wrap,
+    .da-matrix-wrap,
+    .table-pagination-section
+  ) {
+  scrollbar-width: thin;
+  scrollbar-color: #d0d5dd transparent;
+}
+
+/* ---- 15. Nothing is cut off --------------------------------------------- */
+
+/* A wide table scrolls sideways inside its card. It is never clipped. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .biz-table-wrap,
+    .partner-table-wrap,
+    .fin-table-wrap,
+    .amr-table-wrap,
+    .da-matrix-wrap
+  ) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Text in a table box wraps onto the next line. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop .table-cell {
+  min-width: 0;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop .table-cell > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Text that used to end in dots is shown in full. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .job-hold-reason,
+    .dashboard-pending-job-client,
+    .onb-note-cell,
+    .job-client-mobile,
+    .sos-customer-phone
+  ) {
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A pill with a long sentence in it wraps; it does not run out of its box. */
+:is(#root, body) :is(
+    .job-status-pill,
+    .status-pill,
+    .pay-badge,
+    .onb-badge,
+    .sos-status-badge,
+    .biz-badge,
+    .biz-status-pill,
+    .partner-badge,
+    .fin-pill,
+    .amr-pill,
+    .admin-status-badge,
+    .client-details-status,
+    .job-details-status-badge,
+    .ticket-badge,
+    .tech-log-badge
+  ):not(.super-shell *) {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: min-content;
+  max-width: 100%;
+  height: auto;
+  min-height: 24px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* Long words, links and e-mail addresses break before they leave a card. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    [class*="-value"],
+    [class*="-info-group"],
+    .table-card,
+    .responsive-table td,
+    .as-card,
+    .job-details-card,
+    .biz-detail-card
+  ) {
+  overflow-wrap: anywhere;
+}
+
+/* A box to type or choose in is never wider than the space it sits in. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(input, select, textarea, .ant-select, .ant-picker) {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(img, svg, canvas, video):not(.gm-style *) {
+  max-width: 100%;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) .recharts-responsive-container {
+  min-width: 0;
+}
+
+/* On a computer a pill inside a table stays on one line; the table scrolls
+   sideways in its card if it ever runs out of room. */
+@media (min-width: 901px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.responsive-table, .onb-table, .tech-details-table) :is(
+      .amr-pill,
+      .fin-pill,
+      .biz-badge,
+      .partner-badge,
+      .onb-badge,
+      .status-pill
+    ) {
+    white-space: nowrap;
+  }
+}
+
+/* ---- 16. Small computer and tablet on its side (up to 1220px) ----------- */
+
+@media (max-width: 1220px) {
+  /* Finance: two cards in a row, the total across the full width. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-summary-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-summary-card.total {
+    grid-column: 1 / -1;
+  }
+
+  /* Dashboard: total earnings goes under the number cards, full width. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .dashboard-metrics-grid {
+    flex-wrap: wrap;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .dashboard-earnings-card {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* ---- 17. Tablet (up to 900px): the menu becomes a drawer ---------------- */
+
+@media (max-width: 900px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) > div:not([class*="map"]):not([class*="wall"]) {
+    padding: 20px !important;
+    max-width: 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) > :is(.jobs-container, .biz-container, .partner-container) {
+    height: auto;
+    overflow: visible;
+  }
+
+  /* The sound prompt moves to the bottom, clear of the top bar. */
+  :is(#root, body) .admin-sound-unlock {
+    top: auto;
+    bottom: 16px;
+    max-width: calc(100vw - 32px);
+  }
+
+  /* Title on the left, its button on the right, as on the computer. */
+  :is(#root, body) .admin-layout-main:not(.super-main) > div > :is([class*="-header-row"], .admin-page-header, .amr-header, .sources-header) > :is(
+      .jobs-header-actions,
+      .biz-header-actions,
+      .partner-header-actions,
+      .sources-header-actions,
+      .admin-page-actions
+    ) {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    width: auto;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) > div > :is([class*="-header-row"], .admin-page-header, .amr-header, .sources-header) :is(
+      .jobs-add-btn,
+      .technicians-add-btn,
+      .vehicles-add-btn,
+      .biz-add-btn,
+      .partner-add-btn,
+      .admin-management-add-btn,
+      .sources-add-btn,
+      .admin-page-add-btn,
+      .btn-primary
+    ) {
+    flex: 0 0 auto;
+    width: auto !important;
+    white-space: nowrap;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .performance-header-row {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  /* SOS and the other inboxes: chips on one line, then the controls. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters > .sos-queue-chips {
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters > :is(.sos-inbox-select, .support-tickets-select) {
+    flex: 0 1 200px;
+    width: auto !important;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters > .sos-inbox-search {
+    flex: 1 1 220px;
+    width: auto !important;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters > .sos-inbox-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    width: auto;
+    justify-content: flex-start;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-actions > * {
+    width: auto;
+  }
+
+  /* Finance: the tabs, then search, dates and Reset on one line. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-tabs {
+    flex: 0 0 100%;
+    justify-content: flex-start;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-field {
+    flex: 1 1 150px;
+    width: auto !important;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-search-field {
+    flex: 2 1 240px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-reset-btn {
+    flex: 0 0 auto;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-search-field input {
+    min-width: 0;
+  }
+
+  /* A hand-made table becomes a list of cards: one card for each row,
+     the heading on the left, the value on the right. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-table-wrap, .partner-table-wrap, .fin-table-wrap):has(.responsive-table),
+  :is(#root, body) .admin-layout-main:not(.super-main) > div > .amr-card:not(.aps-section):has(.responsive-table) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    padding: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .amr-table-wrap:has(.responsive-table) {
+    overflow: visible;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.responsive-table, .responsive-table tbody) {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table tbody tr {
+    display: block;
+    height: auto;
+    min-height: 0;
+    margin: 0 0 12px;
+    padding: 4px 16px;
+    background: #fff;
+    border: 1px solid var(--cx-line);
+    border-radius: var(--cx-radius-card);
+    box-shadow: var(--cx-shadow);
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table td {
+    display: grid;
+    grid-template-columns: minmax(96px, 36%) minmax(0, 1fr);
+    column-gap: 16px;
+    row-gap: 2px;
+    align-items: start;
+    justify-items: end;
+    min-height: 0;
+    height: auto;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--cx-line);
+    text-align: right;
+    white-space: normal;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table td:last-child {
+    border-bottom: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table td::before {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    justify-self: start;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: left;
+    color: var(--cx-ink-3);
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table td > * {
+    grid-column: 2;
+    justify-self: end;
+    max-width: 100%;
+    text-align: right;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .amr-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .amr-action-cell {
+    white-space: normal;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table td[data-label="Actions"] :is(.partner-header-actions, .biz-actions, .amr-actions) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: auto;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .responsive-table td[data-label="Actions"] button {
+    width: auto;
+  }
+
+  /* A table without a card of its own scrolls sideways where it stands. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(
+      .onb-table,
+      .tech-details-table,
+      .tech-details-settlement-table,
+      .data-analysis-table,
+      .data-analysis-card table,
+      .biz-table:not(.responsive-table),
+      .ant-table-content
+    ) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Detail pages: the parts stack, each using the full width. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.tech-details-section, .tech-details-header, .client-details-header) {
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .tech-details-docs-cash-section {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.tech-details-cash-outer, .tech-details-cash) {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .tech-details-docs {
+    width: 100%;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .tech-details-cash-progress-wrapper {
+    max-width: 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .tech-details-job-cards-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .job-details-section-right {
+    width: 100%;
+  }
+
+  /* The row of buttons under a form wraps and starts at the left. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .add-new-job-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .add-new-job-actions > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .biz-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.vehicle-makes-header, .vehicle-makes-header-left, .vehicle-makes-controls) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.vehicle-makes-header-left, .vehicle-makes-controls) {
+    flex: 1 1 auto;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .vehicle-makes-search {
+    flex: 1 1 200px;
+    width: auto;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.vehicle-makes-filter-btn, .vehicle-makes-add-btn) {
+    flex: 0 0 auto;
+  }
+}
+
+/* ---- 18. Phone (up to 600px) -------------------------------------------- */
+
+@media (max-width: 600px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) > div:not([class*="map"]):not([class*="wall"]) {
+    padding: 16px !important;
+  }
+
+  /* The top bar keeps the menu, the bell and the picture; the name is in the menu. */
+  :is(#root, body) .admin-layout:not(.super-shell) .admin-topbar :is(.admin-name, .admin-role) {
+    display: none;
+  }
+
+  :is(#root, body) .admin-layout:not(.super-shell) .admin-topbar .arrow-down-icon {
+    display: block;
+  }
+
+  /* Title a size smaller. */
+  :is(#root, body) .admin-layout-main:not(.super-main) > div > :is(
+      [class*="-header-row"],
+      [class$="-page-header"],
+      .admin-page-header,
+      .amr-header,
+      .tech-logs-header,
+      .pk-head,
+      .data-analysis-header,
+      .performance-header
+    ) :is(h1, h2, span[class$="-title"]),
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(
+      .amr-title,
+      .text-heading,
+      .vehicle-makes-page-title,
+      .tech-details-page-title,
+      .client-details-page-title,
+      .admin-details-page-title,
+      .vehicle-details-page-title,
+      .add-new-job-title,
+      .job-details-page-header,
+      .ticket-details-title
+    ) {
+    font-size: 20px !important;
+    line-height: 26px !important;
+  }
+
+  /* The title row's controls take the full width, the red button last. */
+  :is(#root, body) .admin-layout-main:not(.super-main) > div > :is([class*="-header-row"], .admin-page-header, .amr-header, .sources-header, .tech-logs-header, .pk-head) > :is(
+      .jobs-header-actions,
+      .biz-header-actions,
+      .partner-header-actions,
+      .sources-header-actions,
+      .admin-page-actions
+    ) {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) > div > :is([class*="-header-row"], .admin-page-header, .amr-header, .sources-header, .tech-logs-header, .pk-head) :is(
+      .jobs-add-btn,
+      .technicians-add-btn,
+      .vehicles-add-btn,
+      .vehicles-config-btn,
+      .biz-add-btn,
+      .partner-add-btn,
+      .admin-management-add-btn,
+      .sources-add-btn,
+      .admin-page-add-btn,
+      .btn-primary,
+      .pk-btn--primary,
+      .tech-logs-export
+    ) {
+    flex: 1 1 100%;
+    width: 100% !important;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-search, .partner-search, .sources-search) {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-header-actions, .partner-header-actions) > :is(select, .biz-filter) {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .biz-filter select {
+    width: 100%;
+  }
+
+  /* The search box and Filter above a table share one line. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-header {
+    padding: 12px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-header .table-controls {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 8px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-header .search-bar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-header .filter-btn {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  /* SOS and the other inboxes: each control on its own full line,
+     the two buttons side by side. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters > :is(.sos-inbox-select, .support-tickets-select, .sos-inbox-search) {
+    flex: 1 1 100%;
+    width: 100% !important;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-filters > .sos-inbox-actions {
+    flex: 1 1 100%;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .sos-inbox-actions > * {
+    width: 100%;
+    margin: 0;
+  }
+
+  /* Number cards: two equal columns. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.dashboard-ops-strip, .jobs-stats-grid, .amr-summary-cards, .partner-stats, .biz-stats) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.jobs-stat-chip, .dashboard-ops-chip, .amr-summary-card) {
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.dashboard-ops-strip, .amr-summary-cards, .partner-stats, .biz-stats) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .jobs-stats-panel-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.fin-summary-row, .dashboard-metrics-left) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-summary-card.total {
+    grid-column: auto;
+  }
+
+  /* Finance: search on its own line, the two dates side by side. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-search-field {
+    flex: 1 1 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-field:not(.fin-search-field) {
+    flex: 1 1 calc(50% - 6px);
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .fin-controls > .fin-reset-btn {
+    flex: 1 1 100%;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .amr-filters > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .data-analysis-filters > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Cards use less of the narrow screen for their own margins. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(
+      .job-details-card,
+      .tech-details-container,
+      .client-details-container,
+      .admin-details-container,
+      .add-new-job-card,
+      .biz-form-card,
+      .biz-detail-card,
+      .as-card,
+      .jobs-stats-panel,
+      .vehicle-details-card
+    ) {
+    padding: 16px;
+  }
+
+  /* Facts and form boxes go one under the other. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(
+      .job-details-info-grid,
+      .client-details-info-grid,
+      .biz-form-grid,
+      .amr-field-row,
+      .ticket-details-grid,
+      .onb-details-grid
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.job-details-pricing-row, .job-details-repair-header, .tech-details-docs-row, .tech-details-profile) {
+    flex-wrap: wrap;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .tech-details-job-cards-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Page numbers sit in the middle. */
+  :is(#root, body) .admin-layout-main:not(.super-main) :is(.table-pagination-section, .table-pagination, .fin-pagination, .amr-pager) {
+    justify-content: center;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .vehicle-makes-header {
+    padding: 12px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .vehicle-makes-header .vehicle-makes-add-btn {
+    flex: 1 1 100%;
+    width: 100% !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#root, body) .admin-layout-main:not(.super-main) * {
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   19. One weight for text in lists
+   The first column of a list is semi-bold (600). A name or an amount further
+   along the row is medium (500). Second lines and everything else are
+   regular (400). Nothing in a list is heavier than 600.
+   ========================================================================== */
+
+/* Names and amounts along the row. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop, .table-card, tbody tr) :is(
+    strong,
+    b,
+    .sos-customer-name,
+    .tech-name-text,
+    .tech-log-tech-name,
+    .admin-name-text,
+    .amr-strong,
+    .onb-due,
+    .sr-waiting--late,
+    .fin-job-id,
+    .da-barlist-value
+  ) {
+  font-weight: 500;
+}
+
+/* The first column names the row. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop .table-cell:first-child, tbody td:first-child) :is(
+    strong,
+    b,
+    .sos-customer-name,
+    .tech-name-text,
+    .tech-log-tech-name,
+    .admin-name-text,
+    .amr-strong,
+    .biz-name,
+    .partner-name,
+    .fin-job-id
+  ) {
+  font-weight: 600;
+}
+
+/* Second lines stay regular, also under a semi-bold first line. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop, .table-card, tbody tr) :is(
+    .pay-sub,
+    .sos-customer-phone,
+    .amr-sub,
+    .biz-muted,
+    .partner-muted,
+    .job-client-mobile,
+    .client-user-email,
+    .fin-client-phone,
+    .tech-log-tech-phone
+  ) {
+  font-weight: 400;
+}
+
+/* ==========================================================================
+   20. One type scale
+   Page title 22/600 (the heading of a detail card 18/600). Card and section
+   headings 16/600. Form labels 14/500.
+   Fields 14/400. Buttons 14/600 (small buttons inside a row 13/600). Text in
+   lists 14/400 with 12px second lines. Number-card figures 22/700. Only
+   large figures are heavier than 600.
+   ========================================================================== */
+
+/* Card and section headings. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .data-analysis-card-head h2,
+    .data-analysis-card > h2,
+    .dashboard-card-title,
+    .aps-section-title,
+    .as-card-title,
+    .biz-section-title,
+    .partner-section-title,
+    .jobs-stats-panel-title,
+    .ticket-details-section-title,
+    .ticket-details-card > h3,
+    .vehicle-details-section-title,
+    .tech-details-docs-title,
+    .tech-details-cash-title,
+    .admin-details-info-title,
+    .onb-card-title,
+    .add-new-job-section-title
+  ) {
+  font-family: var(--font-main);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: 0;
+  color: var(--cx-ink);
+}
+
+/* A name at the top of a card. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.vehicle-details-vehicle-name, .vehicle-details-tech-name, .admin-details-user-name, .pk-card-name) {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  color: var(--cx-ink);
+}
+
+/* Small group labels above a set of cards. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.jobs-stats-section-title, .da-highlight-title) {
+  font-weight: 600;
+}
+
+/* Form labels. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .add-new-job-field > label,
+    .add-new-job-field > div > label,
+    .biz-field > label,
+    .partner-form label,
+    .partner-terms-form label,
+    .job-details-form-label,
+    .pay-field-label,
+    .tech-details-docs-label
+  ) {
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--cx-ink-2);
+}
+
+/* A label beside a tick box or a switch reads as ordinary text. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.data-analysis-filters > label, .add-new-job-actions > label, .onb-toggle, label.biz-muted) {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--cx-ink);
+}
+
+/* The small label above a fact on a detail page, and the fact under it. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.ticket-info-label, .job-details-step-label) {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--cx-ink-3);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.ticket-info-value, .client-details-value, .job-details-value-dark) {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--cx-ink);
+}
+
+/* Fields: what you type is the same size everywhere. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea
+  ):not(.gm-style *) {
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-field, .partner-form, .partner-terms-form) :is(input, select, textarea):not(:disabled) {
+  color: var(--cx-ink);
+}
+
+/* Main buttons that were a size off. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(
+    .biz-btn-primary,
+    .ticket-status-update-btn,
+    .ticket-admin-notes-save,
+    .ticket-secondary-btn,
+    .partner-form-actions button
+  ) {
+  font-family: var(--font-main);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* Small buttons inside a row or a card. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.biz-action-btn, .biz-btn-danger, .onb-segment button, .da-segment button) {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A status pill is the same size wherever it sits. */
+:is(#root, body) .admin-layout-main:not(.super-main) .tech-details-job-status-pill {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+/* Number cards: the same figure size as on the other pages. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.data-analysis-kpi-value, .tech-details-job-card-number) {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+/* Lists: every plain value 14px in the main ink, every second line 12px. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop, .table-card, tbody tr) :is(
+    .sos-id-cell,
+    .ticket-id-cell,
+    .ticket-submitter-name,
+    .ticket-issue-cell,
+    .ticket-desc-cell,
+    .ticket-date-cell,
+    .tech-log-when,
+    .tech-log-message,
+    .tech-log-message > span,
+    .tech-phone-cell,
+    .tech-vehicle-model,
+    .admin-phone-cell,
+    .admin-email-cell,
+    .onb-note-cell
+  ) {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop, .table-card, tbody tr) :is(
+    .tech-log-when,
+    .tech-log-message,
+    .tech-log-message > span,
+    .tech-phone-cell,
+    .tech-vehicle-model,
+    .admin-phone-cell,
+    .admin-email-cell,
+    .onb-note-cell,
+    .ticket-issue-cell
+  ) {
+  color: var(--cx-ink);
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop, .table-card, tbody tr) :is(.ticket-id-cell) {
+  font-weight: 600;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.table-row--desktop, .table-card, tbody tr) :is(.biz-muted, .ticket-submitter-contact) {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--cx-ink-3);
+}
+
+/* A code that names a row stays on one line. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop :is(.sos-id-cell, .job-id-cell, .client-id-cell, .ticket-id-cell) {
+  white-space: nowrap;
+}
+
+/* ...and its column is always wide enough for it, on a small laptop too. */
+:is(#root, body) .admin-layout-main:not(.super-main) .table-content:has(
+    .table-row--desktop > .table-cell:first-child :is(.sos-id-cell, .job-id-cell, .client-id-cell, .ticket-id-cell)
+  ) .table-row > .table-cell:first-child {
+  flex: 0 0 124px !important;
+  width: 124px !important;
+  min-width: 124px !important;
+}
+
+/* Small laptops: a little less padding in each box leaves more room for the words. */
+@media (min-width: 901px) and (max-width: 1366px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row .table-cell {
+    padding-left: 10px;
+    padding-right: 8px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row .table-cell:first-child {
+    padding-left: 16px;
+  }
+}
+
+/* Column headings in the report tables match the other lists. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.data-analysis-table, .da-barlist, .da-matrix) th {
+  color: #475467;
+}
+
+:is(#root, body) .admin-layout-main:not(.super-main) :is(.data-analysis-table, .da-barlist) tbody :is(td, td span:not([class*="sub"])) {
+  font-size: 14px;
+}
+
+/* Bold words inside a sentence: semi-bold, never heavier. */
+:is(#root, body) .admin-layout-main:not(.super-main) :is(p, li, dd, span, div, label) > :is(strong, b):where(:not([class*="value"]):not([class*="total"]):not([class*="amount"]):not([class*="number"])) {
+  font-weight: 600;
+}
+
+/* Lead details: the summary reads like the other detail pages. */
+:is(#root, body) .admin-layout-main:not(.super-main) .add-new-job-section > p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--cx-ink);
+}
+
+/* ==========================================================================
+   21. Small laptops (901px to about 1400px)
+   A list never squeezes its columns until words break in the middle. Each
+   column keeps a sensible width; when the window is too narrow for all of
+   them, the list scrolls sideways inside its card.
+   ========================================================================== */
+
+@media (min-width: 901px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(5)) { min-width: 516px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(6)) { min-width: 614px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(7)) { min-width: 712px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(8)) { min-width: 810px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(9)) { min-width: 908px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(10)) { min-width: 1006px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(11)) { min-width: 1104px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(12)) { min-width: 1202px; }
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:not(.table-content--mobile) .table-row:has(> .table-cell:nth-child(13)) { min-width: 1300px; }
+
+  /* Shorter codes need a little less room. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:has(
+      .table-row--desktop > .table-cell:first-child :is(.job-id-cell, .client-id-cell)
+    ) .table-row > .table-cell:first-child {
+    flex: 0 0 108px !important;
+    width: 108px !important;
+    min-width: 108px !important;
+  }
+
+  /* Dates, times and phone numbers stay in one piece. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop :is(
+      .job-date,
+      .job-time,
+      .job-client-mobile,
+      .client-phone-cell,
+      .tech-phone-cell,
+      .admin-phone-cell,
+      .tech-log-tech-phone,
+      .fin-client-phone
+    ) {
+    white-space: nowrap;
+  }
+
+  /* Buttons inside a row keep their words on one line... */
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop :is(.sos-action-btn, .amr-act-btn, .pay-small-btn, .biz-action-btn, .job-whatsapp-btn) {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  /* ...and the column that holds them is wide enough for them. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-content:has(.table-row--desktop > .table-cell:last-child .sos-action-btn) .table-row > .table-cell:last-child {
+    min-width: 124px !important;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1500px) {
+  /* Jobs: a smaller picture leaves the technician's name in one piece. */
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop .job-tech-cell {
+    gap: 6px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop .table-cell:has(.job-tech-cell) {
+    padding-right: 2px;
+  }
+
+  :is(#root, body) .admin-layout-main:not(.super-main) .table-row--desktop .job-tech-img {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* Add partner pop-up: its labels are a little taller now, so on a phone let it use the full height and keep the buttons in view. */
+@media (max-width: 600px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) .partner-modal { max-height: calc(100dvh - 32px); }
+}

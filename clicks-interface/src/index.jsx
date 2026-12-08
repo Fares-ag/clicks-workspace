@@ -13,6 +13,10 @@ import "./styles/admin-page.css";
 import "./styles/responsive.css";
 import "./styles/fonts.css";
 import "./styles/brand.css";
+import "./styles/consistency.css";
+
+
+
 // Ant Design components (tables, switches, pop-ups) follow the Sanad brand
 // instead of the library's default blue. Colours only; behaviour is untouched.
 const antTheme = {

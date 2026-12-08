@@ -515,6 +515,7 @@ function Technicians() {
       <div className="technicians-header-row">
         <span className="technicians-title">
           Technician Management
+          <span className="page-sub">Your technicians, their documents and their status.</span>
         </span>
         {/* Adding a technician (password, documents) is for admins. */}
         {isFullAdmin && (

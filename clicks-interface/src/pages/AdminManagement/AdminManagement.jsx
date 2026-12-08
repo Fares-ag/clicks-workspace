@@ -185,6 +185,7 @@ function AdminManagement() {
       <div className="admin-management-header-row">
         <span className="admin-management-title">
           Admin Management
+          <span className="page-sub">Who can sign in to this admin, and with which role.</span>
         </span>
         <button className="admin-management-add-btn" onClick={() => setModalOpen(true)}>
           + Add New Admin

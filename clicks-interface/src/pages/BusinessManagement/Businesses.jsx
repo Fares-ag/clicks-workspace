@@ -38,7 +38,7 @@ function Businesses() {
   return (
     <div className="biz-container">
       <div className="biz-header-row">
-        <h1 className="biz-title">Business Management</h1>
+        <h1 className="biz-title">Business Management<span className="page-sub">Companies that send you jobs.</span></h1>
         <div className="biz-header-actions">
           <div className="biz-search">
             <img src="/icons/Search.svg" alt="" width={16} height={16} />

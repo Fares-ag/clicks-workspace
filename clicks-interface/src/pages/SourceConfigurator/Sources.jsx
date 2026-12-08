@@ -70,7 +70,7 @@ function Sources() {
     <div className="sources-container">
       {/* Header */}
       <div className="sources-header">
-        <h1 className="sources-title">Source Configuration</h1>
+        <h1 className="sources-title">Source Configuration<span className="page-sub">Where your jobs and leads come from.</span></h1>
         <div className="sources-header-actions">
           <div className="sources-search">
             <img src="/icons/Search.svg" alt="Search" className="sources-search-icon" />
