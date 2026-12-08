@@ -921,15 +921,20 @@ function initializeSOSSocket(io) {
           clientRequestId,
         });
 
-        const sosCreatedPayload = (sos, extra = {}) => ({
-          sos_id: sos._id.toString(),
-          status: sos.status,
-          expires_at: sos.broadcast_expires_at,
-          client_request_id: sos.client_request_id || null,
-          outstanding_balance: sos.outstanding_balance || 0,
-          outstanding_job_ids: (sos.outstanding_job_ids || []).map(String),
-          ...extra,
-        });
+        const sosCreatedPayload = async (sos, extra = {}) => {
+          const { isHighDemand } = require("../../../clicks-shared/utils/sosBusy");
+          const highDemand = await isHighDemand().catch(() => false);
+          return {
+            sos_id: sos._id.toString(),
+            status: sos.status,
+            expires_at: sos.broadcast_expires_at,
+            client_request_id: sos.client_request_id || null,
+            outstanding_balance: sos.outstanding_balance || 0,
+            outstanding_job_ids: (sos.outstanding_job_ids || []).map(String),
+            high_demand: highDemand,
+            ...extra,
+          };
+        };
 
         // Replay of a request we already accepted: same answer, no new SOS.
         if (clientRequestId) {
@@ -938,7 +943,7 @@ function initializeSOSSocket(io) {
             client_request_id: clientRequestId,
           });
           if (replay) {
-            const payload = sosCreatedPayload(replay, { duplicate: true });
+            const payload = await sosCreatedPayload(replay, { duplicate: true });
             reply({ ok: true, ...payload });
             if (["pending", "in_call"].includes(replay.status)) {
               emitToUser(customerNamespace, customer_id, "sosCreated", payload);
@@ -1138,7 +1143,7 @@ function initializeSOSSocket(io) {
             clientRequestId &&
             winner.client_request_id === clientRequestId
           ) {
-            const payload = sosCreatedPayload(winner, { duplicate: true });
+            const payload = await sosCreatedPayload(winner, { duplicate: true });
             reply({ ok: true, ...payload });
             emitToUser(customerNamespace, customer_id, "sosCreated", payload);
             return;
@@ -1151,7 +1156,7 @@ function initializeSOSSocket(io) {
         }
         schedulePendingExpiry(sos);
 
-        const createdPayload = sosCreatedPayload(sos);
+        const createdPayload = await sosCreatedPayload(sos);
         reply({ ok: true, ...createdPayload });
         emitToUser(customerNamespace, customer_id, "sosCreated", createdPayload);
 
