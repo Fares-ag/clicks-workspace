@@ -42,8 +42,8 @@ android {
         targetSdk = 35 // Google Play requires 35 for Wear OS since 31 Aug 2026
         // Google Play wants a number no other upload of this app has used,
         // phone or watch. Watch builds count up from one million.
-        versionCode = 1_000_001
-        versionName = "1.0.0"
+        versionCode = 1_000_002
+        versionName = "1.0.1"
 
         manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = mapsApiKey
         // Without a key the confirm screen keeps its drawn map.
