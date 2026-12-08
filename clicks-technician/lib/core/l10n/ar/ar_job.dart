@@ -157,6 +157,7 @@ const Map<String, String> arJob = {
   'Plate No. {plate}': 'لوحة رقم {plate}',
   '{vehicle} (Plate No. {plate})': '{vehicle} (لوحة رقم {plate})',
   'Location': 'الموقع',
+  'Note': 'ملاحظة',
   'Navigate': 'الملاحة',
   'Could not open maps': 'تعذّر فتح الخرائط',
 
