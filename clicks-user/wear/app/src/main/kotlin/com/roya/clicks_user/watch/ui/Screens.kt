@@ -308,13 +308,16 @@ fun LiveScreen(state: WatchState, etaStart: Int?, actions: Actions) {
             val body = if (first != null) word(R.string.coming_named, first) else word(R.string.coming)
             if (eta != null) {
                 At(20) { Words(word(R.string.on_the_way), 10, weight = FontWeight.Medium, color = Ink.Label, lines = 1) }
+                // Arabic digits and words sit lower in their line than Latin ones: on a real
+                // watch "دقيقة" dropped onto the line below, so in Arabic it is centred on the number.
+                val arabic = LocalLanguage.current == "ar"
                 Row(
                     Modifier.align(Alignment.TopCenter).offset(y = u(31)),
-                    verticalAlignment = Alignment.Bottom,
+                    verticalAlignment = if (arabic) Alignment.CenterVertically else Alignment.Bottom,
                 ) {
                     Words(num(eta), 49, weight = FontWeight.Bold, lines = 1, lineHeight = 56)
                     Spacer(Modifier.width(u(4.5)))
-                    Words(word(R.string.min), 14.5, Modifier.padding(bottom = u(9)), FontWeight.Medium, Ink.Muted, lines = 1)
+                    Words(word(R.string.min), 14.5, Modifier.padding(bottom = u(if (arabic) 0 else 9)), FontWeight.Medium, Ink.Muted, lines = 1)
                 }
                 At(90) { Words(body, 9.5, color = Ink.Muted, lines = 1) }
             } else {
