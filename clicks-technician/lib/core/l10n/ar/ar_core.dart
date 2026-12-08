@@ -132,6 +132,8 @@ const Map<String, String> arCore = {
   'This job cannot be put on hold from "{status}".':
       'لا يمكن تعليق هذه المهمة وهي «{status}».',
   'Enter the Job ID before completing.': 'أدخل رقم المهمة قبل الإنهاء.',
+  'This Job ID is already used on another of your jobs. Check your book and enter the right number.':
+      'رقم المهمة هذا مستخدم في مهمة أخرى لك. راجع دفترك وأدخل الرقم الصحيح.',
   'Job ID is too long (max 64 characters).':
       'رقم المهمة طويل جداً (64 حرفاً كحد أقصى).',
   'This job is no longer available. Pull to refresh or reopen the job from Activity.':

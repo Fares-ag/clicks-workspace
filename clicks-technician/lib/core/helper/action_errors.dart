@@ -85,6 +85,10 @@ class ActionErrors {
       return t('Enter the Job ID before completing.');
     }
 
+    if (lower.contains('job id is already used')) {
+      return t('This Job ID is already used on another of your jobs. Check your book and enter the right number.');
+    }
+
     if (lower.contains('job id must be 64 characters')) {
       return t('Job ID is too long (max 64 characters).');
     }

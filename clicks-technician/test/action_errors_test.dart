@@ -1,4 +1,5 @@
 import 'package:clicks_technician/core/helper/action_errors.dart';
+import 'package:clicks_technician/core/l10n/ar/ar_core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,6 +29,19 @@ void main() {
       );
       expect(msg, contains('Arrived'));
       expect(msg, contains('Start Job'));
+    });
+    test('a repeated Job ID gets its own sentence, in Arabic too', () {
+      const sentence =
+          'This Job ID is already used on another of your jobs. Check your book and enter the right number.';
+      final msg = ActionErrors.fromResponse(
+        Response(
+          requestOptions: RequestOptions(path: '/'),
+          statusCode: 400,
+          data: {'error': sentence, 'code': 'job_reference_repeated'},
+        ),
+      );
+      expect(msg, sentence);
+      expect(arCore[sentence], isNotNull);
     });
   });
 
