@@ -2111,6 +2111,13 @@
   font-weight: 600;
 }
 
+/* A status pill is the same size wherever it sits. */
+:is(#root, body) .admin-layout-main:not(.super-main) .tech-details-job-status-pill {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
 /* Number cards: the same figure size as on the other pages. */
 :is(#root, body) .admin-layout-main:not(.super-main) :is(.data-analysis-kpi-value, .tech-details-job-card-number) {
   font-size: 22px;
