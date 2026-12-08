@@ -54,7 +54,7 @@ class LoginScreen extends StatelessWidget {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(12.r),
                     ),
-                    child: const ClicksLogo(height: 28),
+                    child: const ClicksLogo(height: 18),
                   ),
                 ),
                 SizedBox(height: 24.h),

@@ -56,7 +56,7 @@ class HomeScreen extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          const ClicksLogo(height: 28),
+                          const ClicksLogo(height: 18),
                           const Spacer(),
                           HeaderIconButton(
                             icon: Icons.notifications_outlined,

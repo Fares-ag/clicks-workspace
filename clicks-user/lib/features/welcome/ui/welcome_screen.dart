@@ -1,5 +1,5 @@
 import '../../../../../core/components/app_button.dart';
-import '../../../../../core/helper/assets_manager.dart';
+import '../../../../../core/components/clicks_logo.dart';
 import '../../../../../core/helper/extensions.dart';
 import '../../../../../core/routing/routes.dart';
 import '../../../../../core/theme/colors_manager.dart';
@@ -7,7 +7,6 @@ import '../../../../../core/theme/text_styles.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -25,10 +24,7 @@ class WelcomeScreen extends StatelessWidget {
             Container(
               margin: EdgeInsetsDirectional.only(top: 65.h, start: 13.w),
               alignment: AlignmentDirectional.centerStart,
-              child: SvgPicture.asset(
-                AssetsManager.loginIconSvg,
-                height: 36,
-              ),
+              child: const ClicksLogo(height: 20, color: Colors.white),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
