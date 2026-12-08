@@ -32,7 +32,7 @@ class WelcomeScreen extends StatelessWidget {
               children: [
                 SizedBox(height: 22.h),
                 Image.asset(
-                  AssetsManager.logoHeader,
+                  AssetsManager.logoFor(context),
                   height: 56.h,
                   color: Colors.white,
                   colorBlendMode: BlendMode.srcIn,

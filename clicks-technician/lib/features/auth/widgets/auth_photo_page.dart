@@ -115,7 +115,7 @@ class AuthLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      AssetsManager.logoHeader,
+      AssetsManager.logoFor(context),
       height: 56.h,
       color: Colors.white,
       colorBlendMode: BlendMode.srcIn,

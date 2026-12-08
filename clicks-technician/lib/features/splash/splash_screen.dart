@@ -99,7 +99,7 @@ class _SplashScreenState extends State<SplashScreen> {
       backgroundColor: SanadColors.red,
       body: Center(
         child: Image.asset(
-          AssetsManager.logoImage,
+          AssetsManager.logoFor(context, stacked: true),
           width: 180,
           fit: BoxFit.contain,
           color: Colors.white,
