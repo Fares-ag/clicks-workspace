@@ -93,6 +93,13 @@ const navSections = [
         to: "/money-requests",
         badge: "money",
       },
+      // Packages technicians sold; the count is Fawran transfers to confirm.
+      {
+        label: "Package Sales",
+        icon: "/icons/nav/shopping-bag.svg",
+        to: "/package-sales",
+        badge: "packages",
+      },
       { label: "Refunds", icon: "/icons/nav/banknote-arrow-down.svg", to: "/refunds" },
       {
         label: "Payment Ledger",
@@ -169,6 +176,7 @@ function badgeCount(item, counts) {
   if (item.badge === "service") return counts.service;
   if (item.badge === "leads") return counts.leads;
   if (item.badge === "money") return counts.money;
+  if (item.badge === "packages") return counts.packages;
   return 0;
 }
 
@@ -204,6 +212,9 @@ function NavItem({ item, counts, prefetchNav, onNavigate }) {
       {item.badge === "leads" && <NavBadge count={count} label={`${count} open leads`} />}
       {item.badge === "money" && (
         <NavBadge count={count} label={`${count} money requests waiting for finance`} />
+      )}
+      {item.badge === "packages" && (
+        <NavBadge count={count} label={`${count} Fawran package sales waiting for finance`} />
       )}
     </NavLink>
   );
@@ -253,6 +264,7 @@ function AdminSidebar({ isOpen = true, onNavigate }) {
     service: navBadges?.serviceRequests ?? 0,
     leads: navBadges?.openLeads ?? 0,
     money: navBadges?.moneyRequestsWaiting ?? 0,
+    packages: navBadges?.packageSalesFawranWaiting ?? 0,
   };
 
   const prefetchNav = (to) => {

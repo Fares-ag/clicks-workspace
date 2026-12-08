@@ -1,0 +1,162 @@
+/* Package sales (7 Dec 2026). Built on the Money requests look: its tables,
+   filters, summary cards and notices are reused; only what is new is here. */
+
+.ps-month {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.ps-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.ps-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #101828;
+}
+
+.ps-section-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: #667085;
+}
+
+.ps-section-total {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 700;
+  color: #101828;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The one thing on the page that needs doing: an amber edge. */
+.ps-waiting {
+  border-color: #fedf89;
+  box-shadow: inset 4px 0 0 #f79009, 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+.ps-waiting .ps-section-head {
+  background: #fffcf5;
+}
+
+.ps-list-head {
+  margin-bottom: -8px;
+}
+
+.ps-table {
+  min-width: 1000px;
+}
+.ps-table td.num,
+.ps-table th.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-bytech {
+  min-width: 820px;
+}
+
+.ps-noapp {
+  color: #b54708;
+}
+
+/* Where a sale stands. */
+.ps-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.ps-pill--green {
+  background: #ecfdf3;
+  color: #067647;
+}
+.ps-pill--amber {
+  background: #fffaeb;
+  color: #b54708;
+}
+.ps-pill--red {
+  background: #fef3f2;
+  color: #b42318;
+}
+.ps-pill--grey {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+/* Card machine: the one method Money requests does not have. */
+.mr-method-pill--card {
+  background: #f4f3ff;
+  color: #5925dc;
+}
+
+#root .mr-summary-card--purple::before {
+  background: #7a5af8;
+}
+
+/* A technician row filters the list. */
+#root .ps-pick-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #101828;
+  text-align: start;
+  cursor: pointer;
+}
+#root .ps-pick-btn:hover {
+  color: var(--ui-brand, #981f1f);
+  text-decoration: underline;
+}
+#root .ps-pick-btn:focus-visible {
+  outline: 2px solid var(--ui-brand, #981f1f);
+  outline-offset: 2px;
+}
+.ps-pick.active td {
+  background: #fdf1f1;
+}
+.ps-pick.active .ps-pick-btn {
+  color: var(--ui-brand, #981f1f);
+}
+
+.ps-dialog-hint {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 640px) {
+  .ps-month {
+    width: 100%;
+  }
+  .ps-section-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ps-table,
+  .ps-bytech {
+    min-width: 0;
+  }
+  .mr-table td.ps-wide {
+    grid-column: 1 / -1;
+  }
+  .ps-table td.num {
+    text-align: start;
+  }
+}

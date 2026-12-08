@@ -32,6 +32,12 @@ const SettlementEntrySchema = new mongoose.Schema({
     ref: "MoneyRequest",
     default: null,
   },
+  // Set on the "Package sale" line a technician's cash package sale puts here.
+  package_sale_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "CustomerSubscription",
+    default: null,
+  },
 });
 
 const SettlementHistorySchema = new mongoose.Schema(

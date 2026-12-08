@@ -20,6 +20,13 @@ requireEnv();
 function createAdminApp() {
   const app = express();
 
+  // A technician's package sale changed here (finance confirmed or refused a
+  // Fawran transfer, the reconciler saw a link paid): the technician API
+  // sends the socket event, the push and the customer's receipt text.
+  require("../../clicks-shared/services/packageSales").setSaleNotifier((payload) =>
+    require("./utils/techApiNotify").postToTechApi("/api/technicians/internal/package-sale-updated", payload)
+  );
+
   const corsOrigins = getCorsOrigins();
   const isProduction = process.env.NODE_ENV === "production";
   // Local listeners are only trusted outside production. In production this was

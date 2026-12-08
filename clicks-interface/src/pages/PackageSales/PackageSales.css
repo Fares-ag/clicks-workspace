@@ -1,0 +1,102 @@
+/* Package sales (7 Dec 2026). Built on the Money requests look (amr-*):
+   only what is new is here. */
+
+.aps-month {
+  min-width: 170px;
+}
+
+.aps-section {
+  margin-bottom: var(--spacing-lg, 24px);
+}
+
+.aps-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.aps-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-main);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.aps-section-total {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aps-list-title {
+  margin-bottom: 10px;
+}
+
+/* The one thing on the page that needs doing: an amber edge. */
+.aps-waiting {
+  border-color: #fedf89;
+  box-shadow: inset 4px 0 0 #f79009, var(--shadow-sm);
+}
+.aps-waiting .aps-section-head {
+  background: #fffcf5;
+}
+
+.aps-noapp {
+  color: #b54708;
+}
+
+/* Card machine: the one method Money requests does not have. */
+.amr-method-pill--card {
+  background: #f4f3ff;
+  border-color: #d9d6fe;
+  color: #5925dc;
+}
+
+.amr-summary-card--purple::before {
+  background: #7a5af8;
+}
+
+/* A technician's name filters the list. */
+.aps-pick-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+.aps-pick-btn:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.aps-pick-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.aps-picked td {
+  background: var(--color-bg-nav-highlight, #fdf1f1);
+}
+.aps-picked .aps-pick-btn {
+  color: var(--color-primary);
+}
+
+@media (max-width: 768px) {
+  .aps-month {
+    width: 100%;
+  }
+  .aps-section-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+}

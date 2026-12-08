@@ -51,4 +51,32 @@ router.post(
   financeMoneyRequestController.markMoneyRequestSent
 );
 
+// Packages sold by technicians, as finance sees them, with the same Fawran
+// confirm / not received buttons (the finance portal's own handlers).
+const financePackageSaleController = require("../controllers/financePackageSaleController");
+router.get(
+  "/package-sales",
+  authenticateToken,
+  requireFullAdmin,
+  financePackageSaleController.listPackageSales
+);
+router.get(
+  "/package-sales/counts",
+  authenticateToken,
+  requireFullAdmin,
+  financePackageSaleController.packageSaleCounts
+);
+router.post(
+  "/package-sales/:id/confirm-fawran",
+  authenticateToken,
+  requireFullAdmin,
+  financePackageSaleController.confirmFawranSale
+);
+router.post(
+  "/package-sales/:id/reject-fawran",
+  authenticateToken,
+  requireFullAdmin,
+  financePackageSaleController.rejectFawranSale
+);
+
 module.exports = router;

@@ -1,8 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { SETTLED_PAYMENT_STATUSES } = require("../../../clicks-shared/constants/jobStatuses");
-const { Technician, Job, RepairProcedure } = require("../../../clicks-shared/models");
+const { Technician, Job } = require("../../../clicks-shared/models");
 const {
-  DAY_MS,
   startOfQatarWeekSunday,
   startOfQatarMonth,
   addDays,
@@ -64,6 +63,10 @@ const { compareVersions } = require("../utils/appVersion");
 const { addSASTokenIfNeeded } = require("../utils/sasHelper");
 const { runInCountryScope } = require("../../../clicks-shared/utils/countryContext");
 const { signTechnicianToken } = require("../middleware/auth");
+const {
+  auditedGrossProfitForTechnician,
+  auditedGrossProfitByDay,
+} = require("../../../clicks-shared/services/auditedGrossProfit");
 const {
   findAndVerifyOtp,
   generateOtp,
@@ -251,108 +254,6 @@ const pctChange = (current, previous) => {
 };
 
 /**
- * What counts as a technician's earnings: completed jobs that were paid (in
- * full, or partly refunded), at the job price plus its repair lines, less
- * anything refunded. Unpaid and fully refunded jobs count for nothing. The
- * day a job counts on is the day it was paid (else the day it was completed).
- */
-const EARNING_PAYMENT_STATUSES = ["paid", "partially_refunded"];
-
-/** Aggregation stages giving one `{ at, amount }` row per earning job. */
-const earningJobStages = (technicianId, extraMatch = {}) => [
-  {
-    $match: {
-      // Aggregations are not cast by Mongoose: the id must be a real ObjectId.
-      assignedTechnician: new Job.base.Types.ObjectId(String(technicianId)),
-      job_status: "completed",
-      payment_status: { $in: EARNING_PAYMENT_STATUSES },
-      ...extraMatch,
-    },
-  },
-  {
-    $lookup: {
-      from: RepairProcedure.collection.name,
-      localField: "_id",
-      foreignField: "job_id",
-      as: "repair_lines",
-    },
-  },
-  {
-    $project: {
-      at: { $ifNull: ["$paid_at", "$completed_at"] },
-      amount: {
-        $max: [
-          0,
-          {
-            $subtract: [
-              {
-                $add: [
-                  { $ifNull: ["$price", 0] },
-                  {
-                    $sum: {
-                      $map: {
-                        input: "$repair_lines",
-                        as: "line",
-                        in: {
-                          $multiply: [
-                            { $ifNull: ["$$line.price", 0] },
-                            { $ifNull: ["$$line.quantity", 1] },
-                          ],
-                        },
-                      },
-                    },
-                  },
-                ],
-              },
-              { $ifNull: ["$refunded_amount", 0] },
-            ],
-          },
-        ],
-      },
-    },
-  },
-];
-
-/** Sum of every earning job the technician has ever done. */
-const sumAllEarnings = async (technicianId) => {
-  const rows = await Job.aggregate([
-    ...earningJobStages(technicianId),
-    { $group: { _id: null, total: { $sum: "$amount" }, jobs: { $sum: 1 } } },
-  ]);
-  return { total: Number(rows[0]?.total) || 0, jobs: Number(rows[0]?.jobs) || 0 };
-};
-
-/** Sun–Sat daily earnings for the week containing `now`, days turning over at midnight in Qatar. */
-const buildDailyEarningsThisWeek = async (technicianId, now = new Date()) => {
-  const weekStart = startOfQatarWeekSunday(now);
-  const weekEnd = addDays(weekStart, 7);
-
-  const days = Array.from({ length: 7 }, (_, i) => ({
-    date: addDays(weekStart, i).toISOString(),
-    amount: 0,
-    dayIndex: i,
-  }));
-
-  const inWeek = { $gte: weekStart, $lt: weekEnd };
-  const rows = await Job.aggregate(
-    earningJobStages(technicianId, {
-      $or: [{ paid_at: inWeek }, { completed_at: inWeek }],
-    })
-  );
-
-  for (const row of rows) {
-    if (!row.at) continue;
-    const ts = new Date(row.at).getTime();
-    if (ts < weekStart.getTime() || ts >= weekEnd.getTime()) continue;
-    const idx = Math.floor((ts - weekStart.getTime()) / DAY_MS);
-    if (idx >= 0 && idx < 7) {
-      days[idx].amount += Number(row.amount) || 0;
-    }
-  }
-  return days;
-};
-
-/**
  * From this app version on, the dashboard names the home photo by version
  * and the app reads the photo itself from GET /home-hero, once per version.
  * Older apps on technicians' phones still get the photo inline.
@@ -443,9 +344,9 @@ const getDashboard = async (req, res) => {
       prevWeekRejected,
       completedThisMonth,
       completedLastMonth,
-      allEarnings,
       earningsData,
       cancelledAll,
+      auditedProfit,
     ] = await Promise.all([
       Job.countDocuments({ ...techFilter, job_status: "completed" }),
       Job.countDocuments({
@@ -502,21 +403,28 @@ const getDashboard = async (req, res) => {
         job_status: "completed",
         completed_at: { $gte: lastMonthStart, $lt: thisMonthStart },
       }),
-      sumAllEarnings(id),
-      buildDailyEarningsThisWeek(id, now),
+      auditedGrossProfitByDay(id, thisWeekStart),
       Job.countDocuments({ ...techFilter, job_status: "cancelled" }),
+      auditedGrossProfitForTechnician(id),
     ]);
 
     const finalCancelled = Math.max(cancelledJobs, cancelledAll - rejectedJobs);
     const finalRejected = rejectedJobs;
 
-    // One rule for every earnings figure on this screen (see earningJobStages).
-    const totalEarnings = allEarnings.total;
+    // Every earnings figure is the gross profit of the jobs finance has
+    // audited (owner, 6 and 7 Dec 2026): price minus the job's costs, as
+    // finance signed it off, with refunds taken off. A finished job counts
+    // once it is audited; 100 finished jobs with none audited show 0. The
+    // weekly chart puts each audited job on the day it was done.
+    const totalEarnings = auditedProfit.total;
 
     const onlineHours = await getWeeklyOnlineHoursSummary(id, technician);
 
     const performance = {
       totalEarnings,
+      totalEarningsBasis: "audited_gross_profit",
+      auditedJobs: auditedProfit.jobs,
+      jobsAwaitingAudit: auditedProfit.awaiting,
       cashBalance: Number(earnings?.cash_balance) || 0,
       completedJobs,
       rejectedJobs: finalRejected,
@@ -530,10 +438,8 @@ const getDashboard = async (req, res) => {
       completedJobsTrendPct: pctChange(weekCompleted, prevWeekCompleted),
       rejectedJobsTrendPct: pctChange(weekRejected, prevWeekRejected),
       cancelledJobsTrendPct: pctChange(weekCancelled, prevWeekCancelled),
-      weeklyEarningsTotal: earningsData.reduce(
-        (s, d) => s + (Number(d.amount) || 0),
-        0
-      ),
+      weeklyEarningsTotal:
+        Math.round(earningsData.reduce((s, d) => s + (Number(d.amount) || 0), 0) * 100) / 100,
       earningsData,
       // The photo is 0.2-3 MB inline, and the app reads this on every Home
       // and Earnings tap: since 1.2.7 only its version is sent.
@@ -1920,57 +1826,17 @@ const getHomeHero = async (req, res) => {
   }
 };
 
+/**
+ * Retired 6 Dec 2026. This wrote a free-text row (a plan name and a price the
+ * technician typed, no payment) that gave the customer no cover and never
+ * showed in their app. Technicians now sell real packages:
+ * /api/technicians/package-sales (controllers/packageSaleController.js).
+ */
 const createTechnicianSubscription = async (req, res) => {
-  try {
-    const Subscription = require("../../../clicks-shared/models/Subscription");
-    const techId = req.user.id;
-    const technician = await Technician.findById(techId);
-    if (!technician) {
-      return res.status(404).json({ error: "Technician not found" });
-    }
-
-    const {
-      clientName,
-      phone,
-      plateNumber,
-      vinNumber,
-      planName,
-      durationMonths,
-      price,
-      startDate,
-    } = req.body;
-
-    if (!clientName || !phone || !plateNumber || !planName || !durationMonths || price == null) {
-      return res.status(400).json({ error: "Missing required fields" });
-    }
-
-    const start = startDate ? new Date(startDate) : new Date();
-    const end = new Date(start);
-    end.setMonth(end.getMonth() + Number(durationMonths));
-    const techName = `${technician.firstName || ""} ${technician.lastName || ""}`.trim();
-
-    const subscription = await Subscription.create({
-      clientName: String(clientName).trim(),
-      phone: String(phone).trim(),
-      plateNumber: String(plateNumber).trim().toUpperCase(),
-      vinNumber: vinNumber ? String(vinNumber).trim() : "",
-      planName: String(planName).trim(),
-      durationMonths: Number(durationMonths),
-      price: Number(price),
-      startDate: start,
-      endDate: end,
-      status: "active",
-      created_by_technician: technician._id,
-      createdByTechnicianName: techName,
-    });
-
-    const obj = subscription.toObject();
-    obj.status = subscription.resolveStatus();
-    res.status(201).json({ message: "Subscription created", subscription: obj });
-  } catch (err) {
-    captureHandledError(err, req);
-    res.status(500).json({ error: "Failed to create subscription", details: err.message });
-  }
+  res.status(410).json({
+    error: "This screen was replaced. Update the app and use Settings > Sell a package.",
+    code: "TECH_SUBSCRIPTION_RETIRED",
+  });
 };
 
 module.exports = {

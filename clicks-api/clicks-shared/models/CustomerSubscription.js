@@ -85,7 +85,50 @@ const CustomerSubscriptionSchema = new mongoose.Schema(
       recurring_subscription_id: { type: String, default: "" },
       recurring_cancelled_at: { type: Date, default: null },
     },
-    source: { type: String, enum: ["app", "admin"], default: "app" },
+    // app: bought by the customer in the app. admin: given by staff.
+    // technician: sold by a technician from their app (see `sale`).
+    source: { type: String, enum: ["app", "admin", "technician"], default: "app" },
+    /**
+     * Filled only for a package a technician sold (source "technician"):
+     * who sold it, how the customer paid, and where the money is.
+     * See clicks-shared/services/packageSales.js.
+     */
+    sale: {
+      /** Shown as PKG-00012; the customer writes it on a Fawran transfer. */
+      number: { type: Number, default: null },
+      sold_by: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
+      sold_by_name: { type: String, default: "" },
+      /** The job it was sold during, when the technician chose one. */
+      job_id: { type: mongoose.Schema.Types.ObjectId, ref: "Job", default: null },
+      job_reference: { type: String, default: "" },
+      /** cash / card (machine): paid to the technician. fawran: sent to the
+       *  company, finance confirms. (No payment link since 7 Dec 2026.) */
+      method: { type: String, enum: ["", "cash", "card", "fawran"], default: "" },
+      /** Card machine receipt number, or the Fawran reference. */
+      reference: { type: String, default: "", maxlength: 80 },
+      /** The customer's receipt text: when it went out (claimed once). */
+      sms_sent_at: { type: Date, default: null },
+      sms_count: { type: Number, default: 0 },
+      sms_lang: { type: String, default: "" },
+      /** Fawran only: waiting until finance says the transfer arrived. */
+      finance_status: {
+        type: String,
+        enum: ["", "waiting", "confirmed", "rejected"],
+        default: "",
+      },
+      finance_by: { type: mongoose.Schema.Types.ObjectId, ref: "FinanceUser", default: null },
+      finance_by_name: { type: String, default: "" },
+      finance_at: { type: Date, default: null },
+      finance_note: { type: String, default: "", maxlength: 500 },
+      /** Cash sales: what went onto the technician's cash balance. */
+      cash_credited: { type: Number, default: 0 },
+      /** Cash sales: the settlement whose "Package sale" line this is. */
+      settlement_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "TechnicianSettlement",
+        default: null,
+      },
+    },
     /** Snapshot of the plan flag; null means "follow the plan". */
     coversEmergency: { type: Boolean, default: null },
     /** Granted by an admin without payment. */
@@ -127,6 +170,11 @@ CustomerSubscriptionSchema.index(
   { sparse: true }
 );
 CustomerSubscriptionSchema.index({ customer_id: 1, status: 1 });
+// A technician's own sales, newest first (My package sales, finance report).
+CustomerSubscriptionSchema.index(
+  { "sale.sold_by": 1, createdAt: -1 },
+  { partialFilterExpression: { source: "technician" }, name: "technician_sales" }
+);
 
 CustomerSubscriptionSchema.methods.resolveStatus = function resolveStatus(
   now = new Date()

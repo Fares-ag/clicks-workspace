@@ -7,9 +7,12 @@ import MembershipDetailModal from "./MembershipDetailModal.jsx";
 import {
   MEMBERSHIP_FILTERS,
   MembershipStatusBadge,
+  SOURCE_FILTERS,
   customerLabel,
   formatDate,
   plateLabel,
+  saleMethodLine,
+  soldThrough,
 } from "./membershipUi.jsx";
 import "../../components/ConfirmationModal.css";
 import "../Payments/Payments.css";
@@ -19,12 +22,14 @@ const PAGE_SIZE = 20;
 
 function CustomerMemberships() {
   const [status, setStatus] = useState("active");
+  const [source, setSource] = useState("");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState(null);
   const [granting, setGranting] = useState(false);
   const { data, isLoading, isFetching, error } = useGetCustomerMembershipsQuery({
     status,
+    source,
     page,
     limit: PAGE_SIZE,
     search,
@@ -35,7 +40,7 @@ function CustomerMemberships() {
     {
       title: "Customer",
       key: "customer",
-      width: "22%",
+      width: "20%",
       render: (row) => (
         <div className="pay-cell">
           <strong>{customerLabel(row)}</strong>
@@ -52,11 +57,26 @@ function CustomerMemberships() {
     {
       title: "Package",
       key: "plan",
-      width: "18%",
+      width: "16%",
       render: (row) => (
         <div className="pay-cell">
           <strong>{row.planName || row.planCode || "—"}</strong>
           <span className="pay-sub">{row.interval === "year" ? "Yearly" : "Monthly"}</span>
+        </div>
+      ),
+    },
+    {
+      title: "Sold through",
+      key: "source",
+      width: "16%",
+      render: (row) => (
+        <div className="pay-cell">
+          <strong>{soldThrough(row)}</strong>
+          {row.sale ? (
+            <span className="pay-sub">
+              {[row.sale.number, saleMethodLine(row.sale)].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
         </div>
       ),
     },
@@ -86,8 +106,8 @@ function CustomerMemberships() {
         <div>
           <h1 className="admin-page-title">Customer Memberships</h1>
           <p className="pay-page-intro">
-            Live memberships on customer vehicles. Grant complimentary cover, extend, cancel, or
-            open a refund for finance to approve.
+            Memberships on customer vehicles, bought in the app, sold by a technician or given by an
+            admin. Grant complimentary cover, extend, cancel, or open a refund for finance to approve.
           </p>
         </div>
         <PrimaryButton width="200px" onClick={() => setGranting(true)}>
@@ -102,6 +122,23 @@ function CustomerMemberships() {
             className={`pay-chip${status === f.value ? " active" : ""}`}
             onClick={() => {
               setStatus(f.value);
+              setPage(1);
+            }}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div className="pay-chips mm-source-chips" role="group" aria-label="Sold through">
+        <span className="mm-chips-label">Sold through</span>
+        {SOURCE_FILTERS.map((f) => (
+          <button
+            key={f.value || "all"}
+            type="button"
+            className={`pay-chip${source === f.value ? " active" : ""}`}
+            aria-pressed={source === f.value}
+            onClick={() => {
+              setSource(f.value);
               setPage(1);
             }}
           >

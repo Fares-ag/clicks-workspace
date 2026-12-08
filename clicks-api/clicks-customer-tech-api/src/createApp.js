@@ -93,6 +93,12 @@ function createTechApp(opts = {}) {
 
   const app = express();
 
+  // A package a technician sold was paid by link (webhook or poll): tell the
+  // technician from here (socket event and push).
+  require("../../clicks-shared/services/packageSales").setSaleNotifier((payload) =>
+    require("./controllers/packageSaleController").deliverToTechnician(app, payload)
+  );
+
   app.use(
     cors({
       origin: corsOrigins.length ? corsOrigins : true,

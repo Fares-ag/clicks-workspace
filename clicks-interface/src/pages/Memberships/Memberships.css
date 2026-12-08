@@ -169,3 +169,18 @@
     align-items: flex-start;
   }
 }
+
+/* "Sold through" filter (7 Dec 2026: technicians sell packages too). */
+.mm-source-chips {
+  align-items: center;
+  margin-top: -6px;
+}
+.mm-chips-label {
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+.mm-sale-link {
+  margin-top: 4px;
+}

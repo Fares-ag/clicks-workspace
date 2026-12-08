@@ -31,8 +31,17 @@ afterEach(() => {
   clearPayloadCache();
 });
 
-async function seedCompletedJob({ technician, source, price, paymentStatus, at, refunded = 0 }) {
+async function seedCompletedJob({ technician, source, price, paymentStatus, at, refunded = 0, audit }) {
+  const finance = audit
+    ? {
+        finance_status: "audited",
+        finance_revenue: audit.revenue,
+        finance_net_profit: audit.profit,
+        finance_audited_at: audit.at || new Date(),
+      }
+    : {};
   return Job.create({
+    ...finance,
     clientName: "Ahmed Mohamed",
     clientMobileNumber: "+97450000001",
     issue: "Flat tire",
@@ -81,73 +90,105 @@ describe("Qatar calendar boundaries", () => {
   });
 });
 
-describe("technician dashboard earnings", () => {
-  test("counts paid jobs with their repair lines, less refunds; leaves out unpaid and refunded jobs", async () => {
+describe("technician dashboard earnings: audited gross profit only (owner, 7 Dec 2026)", () => {
+  test("finished and paid jobs finance has not audited count for nothing, anywhere", async () => {
     const tech = await seedTechnician();
     const source = await seedSource();
     const weekStart = startOfQatarWeekSunday();
-    const longAgo = addDays(weekStart, -60);
-
+    for (let i = 0; i < 5; i += 1) {
+      await seedCompletedJob({
+        technician: tech, source, price: 200, paymentStatus: "paid",
+        at: new Date(weekStart.getTime() + (i + 1) * 60 * 60 * 1000),
+      });
+    }
     const paid = await seedCompletedJob({
-      technician: tech, source, price: 100, paymentStatus: "paid", at: longAgo,
+      technician: tech, source, price: 100, paymentStatus: "paid", at: addDays(weekStart, -60),
     });
     await RepairProcedure.create({
-      job_id: paid._id,
-      technician_id: tech._id,
-      description: "Battery",
-      quantity: 2,
-      price: 150,
-    });
-    await seedCompletedJob({
-      technician: tech, source, price: 200, paymentStatus: "partially_refunded", at: longAgo, refunded: 50,
-    });
-    await seedCompletedJob({
-      technician: tech, source, price: 500, paymentStatus: "unpaid", at: longAgo,
-    });
-    await seedCompletedJob({
-      technician: tech, source, price: 700, paymentStatus: "refunded", at: longAgo, refunded: 700,
+      job_id: paid._id, technician_id: tech._id, description: "Battery", quantity: 2, price: 150,
     });
 
     const p = await dashboard(tech);
-    // (100 + 2 x 150) + (200 - 50) = 550
-    expect(p.totalEarnings).toBe(550);
-    expect(p.completedJobs).toBe(4);
+    expect(p.completedJobs).toBe(6);
+    expect(p.weeklyCompletedJobs).toBe(5);
+    expect(p.totalEarnings).toBe(0);
+    expect(p.totalEarningsBasis).toBe("audited_gross_profit");
+    expect(p.jobsAwaitingAudit).toBe(6);
     expect(p.weeklyEarningsTotal).toBe(0);
+    expect(p.earningsData).toHaveLength(7);
+    expect(p.earningsData.every((d) => d.amount === 0)).toBe(true);
+    // The paid total is no longer sent at all.
+    expect(p.paidJobsTotal).toBeUndefined();
   });
 
-  test("another technician's jobs are not counted", async () => {
+  test("an audited job shows its gross profit on the day it was done, refund taken off", async () => {
+    const tech = await seedTechnician();
+    const source = await seedSource();
+    const weekStart = startOfQatarWeekSunday();
+    const monday = addDays(weekStart, 1);
+
+    await seedCompletedJob({
+      technician: tech, source, price: 200, paymentStatus: "paid",
+      at: new Date(monday.getTime() + 2 * 60 * 60 * 1000),
+      audit: { revenue: 200, profit: 120 },
+    });
+    await seedCompletedJob({
+      technician: tech, source, price: 300, paymentStatus: "partially_refunded", refunded: 50,
+      at: new Date(monday.getTime() + 5 * 60 * 60 * 1000),
+      audit: { revenue: 300, profit: 200 },
+    });
+    // Done the same day, not audited: not on the chart.
+    await seedCompletedJob({
+      technician: tech, source, price: 900, paymentStatus: "paid",
+      at: new Date(monday.getTime() + 6 * 60 * 60 * 1000),
+    });
+
+    const p = await dashboard(tech);
+    expect(p.earningsData[1].amount).toBe(270);
+    expect(p.weeklyEarningsTotal).toBe(270);
+    expect(p.totalEarnings).toBe(270);
+    expect(p.auditedJobs).toBe(2);
+    expect(p.jobsAwaitingAudit).toBe(1);
+  });
+
+  test("another technician's audited jobs are not counted", async () => {
     const tech = await seedTechnician();
     const other = await seedTechnician({ email: "other@test.local", phone: "+97455500002" });
     const source = await seedSource();
-    const at = addDays(startOfQatarWeekSunday(), -10);
-    await seedCompletedJob({ technician: other, source, price: 900, paymentStatus: "paid", at });
+    await seedCompletedJob({
+      technician: other, source, price: 900, paymentStatus: "paid",
+      at: addDays(startOfQatarWeekSunday(), 1), audit: { revenue: 900, profit: 600 },
+    });
 
     const p = await dashboard(tech);
     expect(p.totalEarnings).toBe(0);
+    expect(p.weeklyEarningsTotal).toBe(0);
   });
 
-  test("a job paid just after midnight in Qatar on Sunday counts in this week's first day", async () => {
+  test("a job done just after midnight in Qatar on Sunday counts on this week's first day", async () => {
     const tech = await seedTechnician();
     const source = await seedSource();
     const weekStart = startOfQatarWeekSunday();
 
-    // 00:30 on Sunday in Qatar is 21:30 UTC on Saturday: the old UTC cut put it in last week.
+    // 00:30 on Sunday in Qatar is 21:30 UTC on Saturday.
     await seedCompletedJob({
       technician: tech, source, price: 120, paymentStatus: "paid",
       at: new Date(weekStart.getTime() + 30 * 60 * 1000),
+      audit: { revenue: 120, profit: 90 },
     });
-    // 23:30 on Saturday in Qatar: last week.
+    // 23:30 on Saturday in Qatar: last week, though audited now.
     await seedCompletedJob({
       technician: tech, source, price: 80, paymentStatus: "paid",
       at: new Date(weekStart.getTime() - 30 * 60 * 1000),
+      audit: { revenue: 80, profit: 50 },
     });
 
     const p = await dashboard(tech);
     expect(p.earningsData).toHaveLength(7);
     expect(p.earningsData[0].date).toBe(weekStart.toISOString());
-    expect(p.earningsData[0].amount).toBe(120);
-    expect(p.weeklyEarningsTotal).toBe(120);
+    expect(p.earningsData[0].amount).toBe(90);
+    expect(p.weeklyEarningsTotal).toBe(90);
     expect(p.weeklyCompletedJobs).toBe(1);
-    expect(p.totalEarnings).toBe(200);
+    expect(p.totalEarnings).toBe(140);
   });
 });

@@ -17,6 +17,7 @@ const { ONGOING_JOB_STATUSES } = require("clicks-shared/constants/jobStatuses");
 const Lead = require("clicks-shared/models/Lead");
 const ServiceRequest = require("clicks-shared/models/ServiceRequest");
 const MoneyRequest = require("clicks-shared/models/MoneyRequest");
+const CustomerSubscription = require("clicks-shared/models/CustomerSubscription");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { FULL_ACCESS } = require("../middleware/rbac");
 const { perMarketState, currentTimezone } = require("clicks-shared/utils/countryContext");
@@ -148,23 +149,30 @@ const liveCount = (model, query, key) =>
 async function getNavBadges(req, res) {
   try {
     const payload = await readNavBadges(async () => {
-      const [sosPending, sosInCall, servicePending, openLeads, moneyWaiting] = await Promise.all([
+      const [sosPending, sosInCall, servicePending, openLeads, moneyWaiting, fawranWaiting] = await Promise.all([
         liveCount(SOSRequest, { status: "pending" }, "nav_sos_pending"),
         liveCount(SOSRequest, { status: "in_call" }, "nav_sos_in_call"),
         liveCount(ServiceRequest, { status: "pending" }, "nav_sr_pending"),
         liveCount(Lead, { status: { $in: OPEN_LEAD_STATUSES } }, "nav_leads_open"),
         liveCount(MoneyRequest, { status: "waiting" }, "nav_money_waiting"),
+        // Packages technicians sold by Fawran, waiting for the money to be confirmed.
+        liveCount(
+          CustomerSubscription,
+          { source: "technician", status: "pending_payment", "sale.method": "fawran", "sale.finance_status": "waiting" },
+          "nav_package_fawran_waiting"
+        ),
       ]);
       return {
         sos: sosPending + sosInCall,
         serviceRequests: servicePending,
         openLeads,
         moneyRequestsWaiting: moneyWaiting,
+        packageSalesFawranWaiting: fawranWaiting,
       };
     });
-    // Money requests are finance's: only full admins see them in the menu.
+    // Money requests and package sales are finance's: only full admins see them in the menu.
     if (FULL_ACCESS.has(req.user?.role)) return res.json(payload);
-    const { moneyRequestsWaiting, ...forOps } = payload;
+    const { moneyRequestsWaiting, packageSalesFawranWaiting, ...forOps } = payload;
     res.json(forOps);
   } catch (err) {
     captureHandledError(err, req);

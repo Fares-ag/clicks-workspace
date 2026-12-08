@@ -71,10 +71,29 @@ router.post(
   authenticateInternal,
   moneyRequestController.notifyMoneyRequestUpdated
 );
+// Retired 6 Dec 2026 (answers 410): replaced by package sales below.
 router.post(
   "/subscriptions",
   approvedTechnician,
   technicianController.createTechnicianSubscription
+);
+
+// Package sales: Settings > Sell a package (controllers/packageSaleController.js).
+const packageSales = require("../controllers/packageSaleController");
+const selling = [...approvedTechnician, packageSales.requireSelling];
+router.get("/package-sales/summary", approvedTechnician, packageSales.getSummary);
+router.get("/package-sales/customer", selling, packageSales.lookupCustomer);
+router.post("/package-sales/customers", selling, packageSales.createCustomer);
+router.post("/package-sales/customers/:customerId/vehicles", selling, packageSales.addVehicle);
+router.get("/package-sales/plans", selling, packageSales.listPlans);
+router.get("/package-sales", approvedTechnician, packageSales.listSales);
+router.post("/package-sales", selling, packageSales.createSale);
+router.get("/package-sales/:id", approvedTechnician, packageSales.getSale);
+router.post("/package-sales/:id/cancel", approvedTechnician, packageSales.cancelSale);
+router.post(
+  "/internal/package-sale-updated",
+  authenticateInternal,
+  packageSales.notifyPackageSaleUpdated
 );
 
 router.post(
