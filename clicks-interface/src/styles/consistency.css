@@ -2286,3 +2286,8 @@
     height: 24px;
   }
 }
+
+/* Add partner pop-up: its labels are a little taller now, so on a phone let it use the full height and keep the buttons in view. */
+@media (max-width: 600px) {
+  :is(#root, body) .admin-layout-main:not(.super-main) .partner-modal { max-height: calc(100dvh - 32px); }
+}
