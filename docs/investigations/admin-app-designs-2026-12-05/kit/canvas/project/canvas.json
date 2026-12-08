@@ -1,0 +1,294 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-05T18:10:46Z"
+ },
+ "title": "Sanad Admin app: design versions",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 867,
+   "title": "Today · Home"
+  },
+  "today-sos.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 867,
+   "title": "Today · SOS Inbox"
+  },
+  "today-jobs.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 867,
+   "title": "Today · Jobs"
+  },
+  "today-job.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 867,
+   "title": "Today · Job details"
+  },
+  "today-map.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 867,
+   "title": "Today · Live Map"
+  },
+  "today-more.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 867,
+   "title": "Today · More"
+  },
+  "v1-home.dc.html": {
+   "x": 0,
+   "y": 1247,
+   "w": 390,
+   "h": 844,
+   "title": "1 Tab bar · Home"
+  },
+  "v1-sos.dc.html": {
+   "x": 470,
+   "y": 1247,
+   "w": 390,
+   "h": 844,
+   "title": "1 Tab bar · SOS Inbox"
+  },
+  "v1-jobs.dc.html": {
+   "x": 940,
+   "y": 1247,
+   "w": 390,
+   "h": 844,
+   "title": "1 Tab bar · Jobs"
+  },
+  "v1-job.dc.html": {
+   "x": 1410,
+   "y": 1247,
+   "w": 390,
+   "h": 844,
+   "title": "1 Tab bar · Job details"
+  },
+  "v1-map.dc.html": {
+   "x": 1880,
+   "y": 1247,
+   "w": 390,
+   "h": 844,
+   "title": "1 Tab bar · Live Map"
+  },
+  "v1-more.dc.html": {
+   "x": 2350,
+   "y": 1247,
+   "w": 390,
+   "h": 844,
+   "title": "1 Tab bar · More"
+  },
+  "v2-home.dc.html": {
+   "x": 0,
+   "y": 2471,
+   "w": 390,
+   "h": 844,
+   "title": "2 Android · Home"
+  },
+  "v2-sos.dc.html": {
+   "x": 470,
+   "y": 2471,
+   "w": 390,
+   "h": 844,
+   "title": "2 Android · SOS Inbox"
+  },
+  "v2-jobs.dc.html": {
+   "x": 940,
+   "y": 2471,
+   "w": 390,
+   "h": 844,
+   "title": "2 Android · Jobs"
+  },
+  "v2-job.dc.html": {
+   "x": 1410,
+   "y": 2471,
+   "w": 390,
+   "h": 844,
+   "title": "2 Android · Job details"
+  },
+  "v2-map.dc.html": {
+   "x": 1880,
+   "y": 2471,
+   "w": 390,
+   "h": 844,
+   "title": "2 Android · Live Map"
+  },
+  "v2-more.dc.html": {
+   "x": 2350,
+   "y": 2471,
+   "w": 390,
+   "h": 844,
+   "title": "2 Android · More"
+  },
+  "v3-home.dc.html": {
+   "x": 0,
+   "y": 3695,
+   "w": 390,
+   "h": 844,
+   "title": "3 Red header · Home"
+  },
+  "v3-sos.dc.html": {
+   "x": 470,
+   "y": 3695,
+   "w": 390,
+   "h": 844,
+   "title": "3 Red header · SOS Inbox"
+  },
+  "v3-jobs.dc.html": {
+   "x": 940,
+   "y": 3695,
+   "w": 390,
+   "h": 844,
+   "title": "3 Red header · Jobs"
+  },
+  "v3-job.dc.html": {
+   "x": 1410,
+   "y": 3695,
+   "w": 390,
+   "h": 844,
+   "title": "3 Red header · Job details"
+  },
+  "v3-map.dc.html": {
+   "x": 1880,
+   "y": 3695,
+   "w": 390,
+   "h": 844,
+   "title": "3 Red header · Live Map"
+  },
+  "v3-more.dc.html": {
+   "x": 2350,
+   "y": 3695,
+   "w": 390,
+   "h": 844,
+   "title": "3 Red header · More"
+  },
+  "v4-home.dc.html": {
+   "x": 0,
+   "y": 4919,
+   "w": 390,
+   "h": 844,
+   "title": "4 Dispatch first · Home"
+  },
+  "v4-sos.dc.html": {
+   "x": 470,
+   "y": 4919,
+   "w": 390,
+   "h": 844,
+   "title": "4 Dispatch first · SOS Inbox"
+  },
+  "v4-jobs.dc.html": {
+   "x": 940,
+   "y": 4919,
+   "w": 390,
+   "h": 844,
+   "title": "4 Dispatch first · Jobs"
+  },
+  "v4-job.dc.html": {
+   "x": 1410,
+   "y": 4919,
+   "w": 390,
+   "h": 844,
+   "title": "4 Dispatch first · Job details"
+  },
+  "v4-map.dc.html": {
+   "x": 1880,
+   "y": 4919,
+   "w": 390,
+   "h": 844,
+   "title": "4 Dispatch first · Live Map"
+  },
+  "v4-more.dc.html": {
+   "x": 2350,
+   "y": 4919,
+   "w": 390,
+   "h": 844,
+   "title": "4 Dispatch first · More"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "today-sos.dc.html",
+  "today-jobs.dc.html",
+  "today-job.dc.html",
+  "today-map.dc.html",
+  "today-more.dc.html",
+  "v1-home.dc.html",
+  "v1-sos.dc.html",
+  "v1-jobs.dc.html",
+  "v1-job.dc.html",
+  "v1-map.dc.html",
+  "v1-more.dc.html",
+  "v2-home.dc.html",
+  "v2-sos.dc.html",
+  "v2-jobs.dc.html",
+  "v2-job.dc.html",
+  "v2-map.dc.html",
+  "v2-more.dc.html",
+  "v3-home.dc.html",
+  "v3-sos.dc.html",
+  "v3-jobs.dc.html",
+  "v3-job.dc.html",
+  "v3-map.dc.html",
+  "v3-more.dc.html",
+  "v4-home.dc.html",
+  "v4-sos.dc.html",
+  "v4-jobs.dc.html",
+  "v4-job.dc.html",
+  "v4-map.dc.html",
+  "v4-more.dc.html"
+ ],
+ "notes": {
+  "title-today": {
+   "x": 0,
+   "y": -260,
+   "text": "Today: the app as it is now",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "title-v1": {
+   "x": 0,
+   "y": 987,
+   "text": "1 · Tab bar: big titles, white grouped lists",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "title-v2": {
+   "x": 0,
+   "y": 2211,
+   "text": "2 · Android: Google's Material look",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "title-v3": {
+   "x": 0,
+   "y": 3435,
+   "text": "3 · Red header: Sanad red band, white cards",
+   "kind": "title1",
+   "maxW": 2740
+  },
+  "title-v4": {
+   "x": 0,
+   "y": 4659,
+   "text": "4 · Dispatch first: bigger, SOS in the middle",
+   "kind": "title1",
+   "maxW": 2740
+  }
+ },
+ "designSystems": []
+}

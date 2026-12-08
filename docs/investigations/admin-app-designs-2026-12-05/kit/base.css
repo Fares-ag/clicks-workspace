@@ -1,0 +1,49 @@
+@font-face { font-family: Roboto; font-weight: 400; src: url(assets/roboto-regular.ttf); }
+@font-face { font-family: Roboto; font-weight: 500; src: url(assets/roboto-medium.ttf); }
+@font-face { font-family: Roboto; font-weight: 700; src: url(assets/roboto-bold.ttf); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; }
+body { font-family: Roboto, Arial, sans-serif; color: #111827; -webkit-font-smoothing: antialiased; }
+
+/* One phone screen. */
+.scr { position: relative; width: 390px; height: 844px; overflow: hidden; background: #F4F5F7; font-size: 15px; line-height: 1.35; }
+.scr p { margin: 0; }
+
+/* Status bar (the phone's, drawn plainly). */
+.sb { height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 26px; font-size: 14px; font-weight: 500; }
+.sb .r { display: flex; gap: 6px; align-items: center; }
+.sb .r span { display: block; background: currentColor; border-radius: 2px; }
+.sb .sig { width: 15px; height: 10px; clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.sb .wifi { width: 14px; height: 10px; border-radius: 10px 10px 2px 2px !important; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.sb .bat { width: 22px; height: 11px; border-radius: 3px !important; }
+
+/* Icons: <svg class="i"><use href="#i-name"/></svg> */
+.i { width: 22px; height: 22px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.i.s { width: 18px; height: 18px; }
+.i.xs { width: 15px; height: 15px; }
+.i.l { width: 26px; height: 26px; }
+
+/* Shared colours. */
+.red { color: #981F1F; }
+.muted { color: #6B7280; }
+.amber { color: #B45309; }
+.green { color: #15803D; }
+
+/* Pills. */
+.pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.pill.grey { background: #EEF0F3; color: #374151; }
+.pill.amber { background: #FEF3C7; color: #92400E; }
+.pill.green { background: #DCFCE7; color: #166534; }
+.pill.blue { background: #E0E7FF; color: #3730A3; }
+.pill.redt { background: #FBEAEA; color: #981F1F; }
+
+/* Initials avatar. */
+.av { width: 40px; height: 40px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 15px; background: #EEF0F3; color: #374151; position: relative; }
+.av .on { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #16A34A; border: 2px solid #fff; }
+
+/* The map picture. */
+.map { position: absolute; inset: 0; background: url(assets/map.jpg) center 30% / cover no-repeat; }
+
+/* Android gesture bar. */
+.gest { position: absolute; left: 50%; bottom: 8px; width: 120px; height: 4px; margin-left: -60px; border-radius: 4px; background: #1F2937; opacity: .55; }

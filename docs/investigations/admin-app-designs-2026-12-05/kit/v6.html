@@ -1,0 +1,211 @@
+<style>
+/* 6 Night: dark, calm at night; red only for SOS and the main action. */
+.v6 { background: #0D0E11; color: #F4F4F5; }
+.v6 .sb { color: #F4F4F5; }
+.v6 .muted { color: #9A9CA5; }
+.v6 .top { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 0 20px; }
+.v6 .role { font-size: 13.5px; color: #9A9CA5; font-weight: 500; }
+.v6 .lt { margin: 2px 20px 14px; font-size: 30px; font-weight: 700; letter-spacing: -.3px; }
+.v6 .ib { width: 42px; height: 42px; border-radius: 50%; border: 0; display: flex; align-items: center; justify-content: center; background: #1A1C21; color: #F4F4F5; }
+.v6 .ib.red { background: #C9302C; color: #fff; }
+.v6 .sosc { margin: 0 16px; border-radius: 22px; padding: 16px; background: radial-gradient(120% 140% at 0% 0%, #7A1717 0%, #3A0E0E 55%, #1A1012 100%); border: 1px solid rgba(233,72,72,.35); position: relative; overflow: hidden; }
+.v6 .sosc .k { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #FCA5A5; font-weight: 500; letter-spacing: .4px; text-transform: uppercase; }
+.v6 .sosc .k i { width: 8px; height: 8px; border-radius: 50%; background: #F87171; box-shadow: 0 0 0 4px rgba(248,113,113,.22); }
+.v6 .sosc b.big { display: block; font-size: 24px; font-weight: 700; margin: 8px 0 2px; }
+.v6 .sosc .s { font-size: 14px; color: #E5C9C9; }
+.v6 .sosc .go { margin-top: 14px; height: 46px; border-radius: 14px; background: #fff; color: #7A1717; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15.5px; }
+.v6 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 16px 0; }
+.v6 .g { background: #16181D; border: 1px solid #23262D; border-radius: 16px; padding: 12px 12px 11px; }
+.v6 .g b { display: block; font-size: 24px; font-weight: 700; }
+.v6 .g span { font-size: 12.5px; color: #9A9CA5; display: flex; align-items: center; gap: 6px; }
+.v6 .g span i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.v6 .sec { margin: 22px 20px 9px; display: flex; justify-content: space-between; align-items: baseline; }
+.v6 .sec b { font-size: 17px; font-weight: 700; }
+.v6 .sec a { font-size: 14px; color: #F87171; }
+.v6 .list { margin: 0 16px; background: #16181D; border: 1px solid #23262D; border-radius: 18px; overflow: hidden; }
+.v6 .li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; position: relative; }
+.v6 .li + .li::before { content: ""; position: absolute; top: 0; left: 76px; right: 0; height: 1px; background: #23262D; }
+.v6 .th { width: 50px; height: 50px; border-radius: 13px; background: #333 center / cover no-repeat; flex: none; }
+.v6 .li .t { flex: 1; min-width: 0; }
+.v6 .li .t b { display: block; font-size: 15.5px; font-weight: 500; }
+.v6 .li .t span { font-size: 13px; color: #9A9CA5; }
+.v6 .dp { height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12.5px; font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
+.v6 .dp.blue { background: rgba(96,165,250,.16); color: #93C5FD; }
+.v6 .dp.green { background: rgba(74,222,128,.14); color: #86EFAC; }
+.v6 .dp.amber { background: rgba(251,191,36,.15); color: #FCD34D; }
+.v6 .dp.red { background: rgba(248,113,113,.16); color: #FCA5A5; }
+.v6 .seg { display: flex; margin: 0 16px 12px; background: #16181D; border: 1px solid #23262D; border-radius: 12px; padding: 3px; }
+.v6 .seg span { flex: 1; text-align: center; height: 34px; line-height: 34px; border-radius: 9px; font-size: 14.5px; font-weight: 500; color: #9A9CA5; }
+.v6 .seg span.on { background: #2A2D35; color: #fff; }
+.v6 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 15px; border: 0; font: 500 16px Roboto, sans-serif; }
+.v6 .btn.red { background: #C9302C; color: #fff; }
+.v6 .btn.soft { background: #23262D; color: #F4F4F5; }
+.v6 .search { flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 13px; background: #16181D; border: 1px solid #23262D; border-radius: 14px; color: #8B8E97; font-size: 15.5px; }
+.v6 .sos { margin: 0 16px; background: #16181D; border: 1px solid rgba(233,72,72,.45); border-radius: 22px; padding: 15px 16px 16px; box-shadow: 0 0 0 4px rgba(201,48,44,.08); }
+.v6 .sos .h { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #9A9CA5; }
+.v6 .sos .h .sp { flex: 1; }
+.v6 .sos .who { display: flex; align-items: center; gap: 10px; margin: 11px 0 6px; }
+.v6 .sos .who div { flex: 1; }
+.v6 .sos .who b { display: block; font-size: 21px; font-weight: 700; }
+.v6 .sos .who span { font-size: 14.5px; color: #9A9CA5; }
+.v6 .rb { width: 44px; height: 44px; border-radius: 50%; border: 0; background: #23262D; color: #F87171; display: flex; align-items: center; justify-content: center; }
+.v6 .ln { display: flex; gap: 9px; align-items: flex-start; font-size: 14px; color: #D4D4D8; margin-top: 8px; }
+.v6 .ln .i { color: #8B8E97; margin-top: 1px; }
+.v6 .ln.amber, .v6 .ln.amber .i { color: #FBBF24; font-weight: 500; }
+.v6 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.v6 .acts .btn.red { grid-column: 1 / 3; }
+.v6 .chips { display: flex; gap: 8px; padding: 0 16px; overflow: hidden; margin: 12px 0 2px; }
+.v6 .chip { height: 34px; padding: 0 13px; border-radius: 17px; background: #16181D; border: 1px solid #23262D; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; white-space: nowrap; color: #C4C5CB; }
+.v6 .chip.on { background: #F4F4F5; color: #0D0E11; border-color: #F4F4F5; }
+.v6 .job { margin: 12px 16px 0; background: #16181D; border: 1px solid #23262D; border-radius: 20px; padding: 12px; display: flex; gap: 12px; }
+.v6 .job .th { width: 76px; height: 76px; border-radius: 14px; }
+.v6 .job .t { flex: 1; min-width: 0; }
+.v6 .job .h { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #9A9CA5; }
+.v6 .job .n { font-size: 17px; font-weight: 700; margin: 4px 0 3px; }
+.v6 .job .l { font-size: 13.5px; color: #C4C5CB; display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.v6 .job .l .i { color: #8B8E97; }
+.v6 .job .f { display: flex; align-items: center; gap: 8px; margin-top: 9px; font-size: 13px; color: #9A9CA5; }
+.v6 .job .f .pr { margin-left: auto; color: #F4F4F5; font-weight: 600; }
+.v6 .jh { position: absolute; left: 0; right: 0; top: 0; height: 300px; background: #222 center / cover no-repeat; }
+.v6 .jh::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(13,14,17,.45) 0%, rgba(13,14,17,.1) 30%, #0D0E11 100%); }
+.v6 .jbar { position: relative; z-index: 2; display: flex; justify-content: space-between; padding: 6px 14px 0; }
+.v6 .glass { height: 40px; min-width: 40px; padding: 0 12px 0 8px; border-radius: 20px; background: rgba(13,14,17,.55); color: #fff; display: flex; align-items: center; gap: 2px; font-size: 15.5px; font-weight: 500; }
+.v6 .glass.r { padding: 0; justify-content: center; }
+.v6 .jt { position: relative; z-index: 2; padding: 128px 20px 0; }
+.v6 .jt small { font-size: 13.5px; color: #C4C5CB; }
+.v6 .jt h2 { margin: 3px 0 8px; font-size: 29px; font-weight: 700; letter-spacing: -.3px; }
+.v6 .jt .pills { display: flex; gap: 6px; }
+.v6 .qa { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 16px 0; }
+.v6 .qa a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 2px 10px; background: #16181D; border: 1px solid #23262D; border-radius: 16px; font-size: 12.5px; font-weight: 500; color: #E4E4E7; text-align: center; }
+.v6 .qa a .i { color: #F87171; }
+.v6 .lbl { margin: 20px 32px 8px; font-size: 12.5px; font-weight: 500; color: #8B8E97; text-transform: uppercase; letter-spacing: .6px; }
+.v6 .row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 9px 15px; position: relative; font-size: 15px; }
+.v6 .row + .row::before { content: ""; position: absolute; top: 0; left: 15px; right: 0; height: 1px; background: #23262D; }
+.v6 .row .k { color: #9A9CA5; width: 70px; flex: none; }
+.v6 .row .v { flex: 1; text-align: right; }
+.v6 .av { background: #2A2D35; color: #F4F4F5; }
+.v6 .av .on { border-color: #16181D; }
+.v6 .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: rgba(16,17,21,.97); border-top: 1px solid #1F2128; display: flex; padding: 7px 4px 0; z-index: 9; }
+.v6 .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 500; color: #7D808A; text-decoration: none; position: relative; }
+.v6 .tabs a .i { width: 25px; height: 25px; }
+.v6 .tabs a.on { color: #fff; }
+.v6 .tabs a.on .i { color: #F87171; }
+.v6 .tabs a .bd { position: absolute; top: -3px; left: 50%; margin-left: 5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #E5484D; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #101115; }
+</style>
+
+<template data-screen="v6-home"><div class="scr v6">
+<div class="sb"><span>9:41</span><span class="r"><span class="sig"></span><span class="wifi"></span><span class="bat"></span></span></div>
+<div class="top"><span class="role">Super Admin · Friday 5 Dec</span><button class="ib" aria-label="Search"><svg class="i s"><use href="#i-search"/></svg></button></div>
+<h1 class="lt">Dashboard</h1>
+<div class="sosc">
+  <div class="k"><i></i>Live · 1 SOS waiting</div>
+  <b class="big">Ahmed Mohamed</b>
+  <span class="s">Waiting 0:13 · 2022 White Toyota Land Cruiser</span>
+  <div class="go">Open SOS</div>
+</div>
+<div class="grid">
+  <div class="g"><b>0</b><span><i style="background:#FBBF24"></i>Pending</span></div>
+  <div class="g"><b>1</b><span><i style="background:#60A5FA"></i>On job</span></div>
+  <div class="g"><b>4</b><span><i style="background:#4ADE80"></i>Online</span></div>
+</div>
+<div class="sec"><b>Today's jobs</b><a>See all</a></div>
+<div class="list">
+  <div class="li"><span class="th" style="background-image:url(assets/ph-battery.jpg)"></span><span class="t"><b>Ahmed Mohamed</b><span>Jump Start · Khalid Hassan</span></span><span class="dp blue">Assigned</span></div>
+  <div class="li"><span class="th" style="background-image:url(assets/ph-full_service.jpg)"></span><span class="t"><b>Noor Haddad</b><span>Lock Out · Faisal Ali</span></span><span class="dp green">Completed</span></div>
+  <div class="li"><span class="th" style="background-image:url(assets/ph-wash_exterior.jpg)"></span><span class="t"><b>John Smith</b><span>Car Wash · Rami Nasser</span></span><span class="dp green">Completed</span></div>
+</div>
+<nav class="tabs">
+  <a class="on" href="#"><svg class="i"><use href="#i-home"/></svg>Home</a>
+  <a href="#"><svg class="i"><use href="#i-siren"/></svg>SOS<span class="bd">1</span></a>
+  <a href="#"><svg class="i"><use href="#i-briefcase"/></svg>Jobs</a>
+  <a href="#"><svg class="i"><use href="#i-map"/></svg>Map</a>
+  <a href="#"><svg class="i"><use href="#i-more"/></svg>More</a>
+</nav>
+</div></template>
+
+<template data-screen="v6-sos"><div class="scr v6">
+<div class="sb"><span>9:41</span><span class="r"><span class="sig"></span><span class="wifi"></span><span class="bat"></span></span></div>
+<div class="top"><span class="role">Super Admin</span></div>
+<h1 class="lt">SOS Inbox</h1>
+<div class="seg"><span class="on">Pending 1</span><span>In call 0</span></div>
+<div style="display:flex;gap:8px;margin:0 16px 12px"><div class="search"><svg class="i s"><use href="#i-search"/></svg>Search name, phone, plate</div></div>
+<div style="margin:0 16px 14px"><button class="btn red" style="width:100%">Take next oldest</button></div>
+<div class="sos">
+  <div class="h"><span>#E6C14BC6</span><span class="dp red"><svg class="i xs" style="margin-right:4px"><use href="#i-clock"/></svg>0:13</span><span class="sp"></span><span class="dp amber">Pending</span></div>
+  <div class="who"><div><b>Ahmed Mohamed</b><span>+97455560001</span></div><button class="rb" aria-label="Call"><svg class="i"><use href="#i-phone"/></svg></button><button class="rb" aria-label="Map"><svg class="i"><use href="#i-map"/></svg></button></div>
+  <div class="ln amber"><svg class="i xs"><use href="#i-cash"/></svg>Owes QAR 100 from earlier jobs: collect on site</div>
+  <div class="ln"><svg class="i xs"><use href="#i-car"/></svg>2022 White Toyota Land Cruiser · 123456</div>
+  <div class="ln"><svg class="i xs"><use href="#i-pin"/></svg>25.32236, 51.53110 (112 m)</div>
+  <div class="ln"><svg class="i xs"><use href="#i-clock"/></svg>Updated 5 Dec 2026, 7:48 PM</div>
+  <div class="acts"><button class="btn red">Create job</button><button class="btn soft">Not a job</button><button class="btn soft">Schedule</button></div>
+</div>
+<nav class="tabs">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Home</a>
+  <a class="on" href="#"><svg class="i"><use href="#i-siren"/></svg>SOS<span class="bd">1</span></a>
+  <a href="#"><svg class="i"><use href="#i-briefcase"/></svg>Jobs</a>
+  <a href="#"><svg class="i"><use href="#i-map"/></svg>Map</a>
+  <a href="#"><svg class="i"><use href="#i-more"/></svg>More</a>
+</nav>
+</div></template>
+
+<template data-screen="v6-jobs"><div class="scr v6">
+<div class="sb"><span>9:41</span><span class="r"><span class="sig"></span><span class="wifi"></span><span class="bat"></span></span></div>
+<div class="top"><span class="role">Super Admin</span><button class="ib red" aria-label="Add New Lead"><svg class="i"><use href="#i-plus"/></svg></button></div>
+<h1 class="lt">Jobs</h1>
+<div style="display:flex;gap:8px;margin:0 16px"><div class="search"><svg class="i s"><use href="#i-search"/></svg>Name, phone or job ID</div><button class="ib" style="border-radius:14px;width:44px;height:44px" aria-label="Filter"><svg class="i s"><use href="#i-filter"/></svg></button></div>
+<div class="chips"><span class="chip on">All today · 7</span><span class="chip">Open · 2</span><span class="chip">Completed · 3</span><span class="chip">Cancelled · 2</span></div>
+<div class="job"><span class="th" style="background-image:url(assets/ph-battery.jpg)"></span><div class="t">
+  <div class="h"><span>#c14cfe · Jump Start</span><span class="dp blue">Assigned</span></div>
+  <div class="n">Ahmed Mohamed</div>
+  <div class="l"><svg class="i xs"><use href="#i-car"/></svg>Land Cruiser 2022 · 123456</div>
+  <div class="l"><svg class="i xs"><use href="#i-user"/></svg>Khalid Hassan</div>
+  <div class="f"><span class="dp amber">Unpaid</span><span>Customer App · 7:49 PM</span><span class="pr">—</span></div>
+</div></div>
+<div class="job"><span class="th" style="background-image:url(assets/ph-full_service.jpg)"></span><div class="t">
+  <div class="h"><span>#QA-1023 · Lock Out</span><span class="dp green">Completed</span></div>
+  <div class="n">Noor Haddad</div>
+  <div class="l"><svg class="i xs"><use href="#i-pin"/></svg>Duhail</div>
+  <div class="l"><svg class="i xs"><use href="#i-user"/></svg>Faisal Ali</div>
+  <div class="f"><span class="dp amber">Unpaid</span><span>Phone Call · 2 Dec</span><span class="pr">QAR 250</span></div>
+</div></div>
+<div class="job"><span class="th" style="background-image:url(assets/ph-wash_exterior.jpg)"></span><div class="t">
+  <div class="h"><span>#QA-1022 · Car Wash</span><span class="dp green">Completed</span></div>
+  <div class="n">John Smith</div>
+  <div class="l"><svg class="i xs"><use href="#i-pin"/></svg>Old Airport</div>
+</div></div>
+<nav class="tabs">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Home</a>
+  <a href="#"><svg class="i"><use href="#i-siren"/></svg>SOS<span class="bd">1</span></a>
+  <a class="on" href="#"><svg class="i"><use href="#i-briefcase"/></svg>Jobs</a>
+  <a href="#"><svg class="i"><use href="#i-map"/></svg>Map</a>
+  <a href="#"><svg class="i"><use href="#i-more"/></svg>More</a>
+</nav>
+</div></template>
+
+<template data-screen="v6-job"><div class="scr v6">
+<div class="jh" style="background-image:url(assets/ph-battery.jpg)"></div>
+<div class="sb"><span>9:41</span><span class="r"><span class="sig"></span><span class="wifi"></span><span class="bat"></span></span></div>
+<div class="jbar"><span class="glass"><svg class="i"><use href="#i-backc"/></svg>Jobs</span><span class="glass r"><svg class="i"><use href="#i-doth"/></svg></span></div>
+<div class="jt"><small>Jump Start · 5 Dec, 7:49 PM · #c14cfe</small><h2>Ahmed Mohamed</h2><div class="pills"><span class="dp blue">Assigned</span><span class="dp amber">Unpaid</span></div></div>
+<div class="qa">
+  <a><svg class="i"><use href="#i-phone"/></svg>Call client</a>
+  <a><svg class="i"><use href="#i-chat"/></svg>WhatsApp</a>
+  <a><svg class="i"><use href="#i-map"/></svg>Map</a>
+  <a><svg class="i"><use href="#i-headset"/></svg>Call tech</a>
+</div>
+<div class="lbl">Technician</div>
+<div class="list"><div class="row"><span class="av">KH<span class="on"></span></span><span style="flex:1"><b style="font-weight:500">Khalid Hassan</b><br><span class="muted" style="font-size:13.5px">Online</span></span><svg class="i s muted"><use href="#i-chev"/></svg></div></div>
+<div class="lbl">Details</div>
+<div class="list">
+  <div class="row"><span class="k">Car</span><span class="v">Toyota Land Cruiser 2022 · 123456</span></div>
+  <div class="row"><span class="k">Issue</span><span class="v">Local QA battery dead</span></div>
+  <div class="row"><span class="k">Price</span><span class="v">Not set</span></div>
+</div>
+<nav class="tabs">
+  <a href="#"><svg class="i"><use href="#i-home"/></svg>Home</a>
+  <a href="#"><svg class="i"><use href="#i-siren"/></svg>SOS<span class="bd">1</span></a>
+  <a class="on" href="#"><svg class="i"><use href="#i-briefcase"/></svg>Jobs</a>
+  <a href="#"><svg class="i"><use href="#i-map"/></svg>Map</a>
+  <a href="#"><svg class="i"><use href="#i-more"/></svg>More</a>
+</nav>
+</div></template>

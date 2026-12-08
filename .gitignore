@@ -53,3 +53,11 @@ SECRETS.TRANSFER.md
 .prod-cli-deploy/
 **/SECRETS.TRANSFER.md
 
+# Kept off GitHub: a browser profile, built app packages, Python caches, a broken key-file copy
+docs/investigations/**/.chrome/
+docs/investigations/**/*.apk
+docs/investigations/**/*.apk.idsig
+docs/investigations/**/*.aab
+**/google-services.json.broken
+__pycache__/
+*.pyc
