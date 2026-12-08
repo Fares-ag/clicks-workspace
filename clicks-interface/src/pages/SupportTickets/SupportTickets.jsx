@@ -136,7 +136,7 @@ function SupportTickets() {
   return (
     <div className="support-tickets-container">
       <div className="support-tickets-header-row">
-        <span className="support-tickets-title">Support Tickets</span>
+        <span className="support-tickets-title">Support Tickets<span className="page-sub">Questions and complaints from customers.</span></span>
         <div className="support-tickets-filters">
           <select
             className="support-tickets-select"

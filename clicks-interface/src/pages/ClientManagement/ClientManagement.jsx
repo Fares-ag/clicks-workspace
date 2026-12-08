@@ -262,6 +262,7 @@ function ClientManagement() {
       <div className="client-management-header-row">
         <span className="client-management-title">
           Client Management
+          <span className="page-sub">Customers, their cars and their accounts.</span>
         </span>
       </div>
       {(pageError || error) && (

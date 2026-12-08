@@ -98,9 +98,9 @@ function FinanceUsers() {
   };
 
   return (
-    <div className="biz-container">
+    <div className="biz-container finance-users-page">
       <div className="biz-header-row">
-        <h1 className="biz-title">Finance Users</h1>
+        <h1 className="biz-title">Finance Users<span className="page-sub">Who can sign in to the finance portal.</span></h1>
         <button type="button" className="biz-add-btn" onClick={openCreate}>
           <span>+</span>
           Add finance user

@@ -613,6 +613,7 @@ function Jobs() {
       <div className="jobs-header-row">
         <span className="jobs-title">
           Job Management
+          <span className="page-sub">Every job, from the first request to completion.</span>
         </span>
         <div className="jobs-header-actions">
           <button className="jobs-add-btn" onClick={() => navigate("/leads/new")}>

@@ -213,6 +213,7 @@ function Vehicles() {
       <div className="vehicles-header-row">
         <span className="vehicles-title">
           Vehicle Management
+          <span className="page-sub">Service vehicles and who drives them.</span>
         </span>
         <div className="vehicles-buttons">
           <button className="vehicles-add-btn" onClick={() => setModalOpen(true)}>

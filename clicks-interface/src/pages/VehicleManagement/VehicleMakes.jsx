@@ -120,7 +120,7 @@ function VehicleMakes() {
   return (
     <div className="vehicle-makes-container">
       {/* Page Title */}
-      <h1 className="vehicle-makes-page-title">Vehicle Configuration</h1>
+      <h1 className="vehicle-makes-page-title">Vehicle Configuration<span className="page-sub">Car makes and types customers can choose.</span></h1>
 
       {/* Table Card */}
       <div className="vehicle-makes-table-card">
