@@ -301,6 +301,10 @@ class MoneySummaryCubit extends Cubit<MoneySummaryState>
 class MoneyFormState {
   const MoneyFormState({
     this.purpose,
+    this.vendor,
+    this.vendors,
+    this.vendorsLoading = false,
+    this.vendorsError,
     this.photo,
     this.photoName = 'photo.jpg',
     this.problems = const {},
@@ -310,10 +314,21 @@ class MoneyFormState {
   });
 
   final MoneyPurpose? purpose;
+
+  /// The vendor the technician picked; null until they pick one.
+  final MoneyVendor? vendor;
+
+  /// Finance's vendors; null until the list has loaded once.
+  final List<MoneyVendor>? vendors;
+  final bool vendorsLoading;
+
+  /// Why the list did not load (shown in the list, with Retry).
+  final String? vendorsError;
   final Uint8List? photo;
   final String photoName;
 
-  /// Field problems by field name ("purpose", "amount", "note", "shop").
+  /// Field problems by field name ("purpose", "job", "amount", "vendor",
+  /// "note").
   final Map<String, String> problems;
   final bool sending;
 
@@ -325,6 +340,12 @@ class MoneyFormState {
 
   MoneyFormState copyWith({
     MoneyPurpose? purpose,
+    MoneyVendor? vendor,
+    bool clearVendor = false,
+    List<MoneyVendor>? vendors,
+    bool? vendorsLoading,
+    String? vendorsError,
+    bool clearVendorsError = false,
     Uint8List? photo,
     bool clearPhoto = false,
     String? photoName,
@@ -336,6 +357,11 @@ class MoneyFormState {
   }) =>
       MoneyFormState(
         purpose: purpose ?? this.purpose,
+        vendor: clearVendor ? null : (vendor ?? this.vendor),
+        vendors: vendors ?? this.vendors,
+        vendorsLoading: vendorsLoading ?? this.vendorsLoading,
+        vendorsError:
+            clearVendorsError ? null : (vendorsError ?? this.vendorsError),
         photo: clearPhoto ? null : (photo ?? this.photo),
         photoName: photoName ?? this.photoName,
         problems: problems ?? this.problems,
@@ -350,7 +376,9 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
       : super(MoneyFormState(
           purpose:
               purpose ?? (jobId == null ? null : MoneyPurpose.jobPart),
-        ));
+        )) {
+    loadVendors();
+  }
 
   /// The server id of the job the form was opened from; null from Earnings.
   final String? jobId;
@@ -362,6 +390,32 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
   void choose(MoneyPurpose purpose) {
     final problems = Map<String, String>.of(state.problems)..remove('purpose');
     emit(state.copyWith(purpose: purpose, problems: problems, clearError: true));
+  }
+
+  /// Reads finance's vendors: when the form opens, and again from Retry.
+  Future<void> loadVendors() async {
+    if (state.vendorsLoading) return;
+    emit(state.copyWith(vendorsLoading: true, clearVendorsError: true));
+    final result = await MoneyRequestsApi.vendors();
+    if (isClosed) return;
+    final vendors = result.value;
+    if (vendors == null) {
+      emit(state.copyWith(vendorsLoading: false, vendorsError: result.error));
+      return;
+    }
+    // A vendor finance removed meanwhile can no longer be picked.
+    final picked = state.vendor;
+    final gone = picked != null && !vendors.any((v) => v.id == picked.id);
+    emit(state.copyWith(
+      vendorsLoading: false,
+      vendors: vendors,
+      clearVendor: gone,
+    ));
+  }
+
+  void chooseVendor(MoneyVendor vendor) {
+    final problems = Map<String, String>.of(state.problems)..remove('vendor');
+    emit(state.copyWith(vendor: vendor, problems: problems, clearError: true));
   }
 
   /// Keeps a picked photo, or says why it cannot be sent.
@@ -384,7 +438,6 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
   Future<bool> submit({
     required String amount,
     required String note,
-    String shop = '',
     String job = '',
   }) async {
     if (state.sending || state.created != null) return false;
@@ -392,7 +445,7 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
       purpose: state.purpose,
       amount: amount,
       note: note,
-      shop: shop,
+      vendor: state.vendor,
       job: job,
     );
     if (problems.isNotEmpty) {
@@ -401,10 +454,10 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
     }
     emit(state.copyWith(sending: true, problems: const {}, clearError: true));
     final purpose = state.purpose!;
-    // Battery stock is never for a job. For parts the typed job ID goes as
-    // written; the job's server id goes with it only while the box still
-    // holds the job the form was opened from.
-    final typed = purpose.takesJob ? MoneyRequestForm.jobText(job) : '';
+    // The typed job ID goes as written; the job's server id goes with it
+    // only while the box still holds the job the form was opened from.
+    // A battery refill names its job as parts do; an empty box sends none.
+    final typed = MoneyRequestForm.jobText(job);
     final sameJob = jobId != null &&
         typed.isNotEmpty &&
         typed == MoneyRequestForm.jobText(jobReference);
@@ -412,7 +465,7 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
       purpose: purpose,
       amount: MoneyRequestForm.parseAmount(amount)!,
       note: note,
-      shop: shop,
+      vendorId: state.vendor!.id,
       job: typed,
       jobId: sameJob ? jobId : null,
       photo: state.photo,
@@ -426,14 +479,20 @@ class MoneyFormCubit extends Cubit<MoneyFormState> {
         'INVALID_AMOUNT' => 'amount',
         'NOTE_REQUIRED' => 'note',
         'INVALID_PURPOSE' => 'purpose',
-        'JOB_NOT_FOUND' => 'job',
+        'JOB_NOT_FOUND' || 'JOB_REQUIRED' => 'job',
+        'VENDOR_NOT_FOUND' || 'VENDOR_REQUIRED' => 'vendor',
         _ => null,
       };
       if (field != null) {
+        // Finance removed the vendor since the list was read: it is
+        // un-picked and the list read again.
+        final stale = result.code == 'VENDOR_NOT_FOUND';
         emit(state.copyWith(
           sending: false,
           problems: {field: result.error!},
+          clearVendor: stale,
         ));
+        if (stale) loadVendors();
       } else {
         emit(state.copyWith(sending: false, error: result.error));
       }

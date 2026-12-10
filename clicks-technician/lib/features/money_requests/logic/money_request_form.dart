@@ -12,7 +12,6 @@ class MoneyRequestForm {
   static const num maxAmount = 100000;
   static const int noteMin = 3;
   static const int noteMax = 500;
-  static const int shopMax = 120;
 
   /// The photo is kept inside the database record when the server has no
   /// file storage; it refuses one over 600 KB. The app stays well under.
@@ -29,14 +28,24 @@ class MoneyRequestForm {
 
   static const int jobMax = 60;
 
-  /// The job ID is optional for every purpose (owner, 1 Dec 2026: often a
-  /// purchase is general, not for one job).
   static String? purposeProblem(MoneyPurpose? purpose) {
     if (purpose == null) return t('Choose what the money is for.');
     return null;
   }
 
+  /// Whether a request must name its job. Off "just for now" (owner, 10 Dec
+  /// 2026: "let the technicians request money even without the job id"):
+  /// the job is not always in the system when the money is needed. It was
+  /// required from 9 Dec 2026 and optional from 1 Dec before that. The
+  /// server has the same switch (MONEY_REQUEST_JOB_REQUIRED).
+  static const bool jobRequired = false;
+
+  /// A Job ID that is typed is sent and checked by the server; an empty box
+  /// is a problem only while [jobRequired] is on.
   static String? jobProblem(String typed) {
+    if (typed.trim().isEmpty) {
+      return jobRequired ? t('Enter the Job ID.') : null;
+    }
     if (typed.trim().length > jobMax) {
       return t('Keep the job ID under 60 letters.');
     }
@@ -70,10 +79,10 @@ class MoneyRequestForm {
     return null;
   }
 
-  static String? shopProblem(String typed) {
-    if (typed.trim().length > shopMax) {
-      return t('Keep the shop name under 120 letters.');
-    }
+  /// The vendor is picked from finance's list, for every request (owner,
+  /// 9 Dec 2026). It was a shop's name, typed and optional, until then.
+  static String? vendorProblem(MoneyVendor? vendor) {
+    if (vendor == null) return t('Choose the vendor.');
     return null;
   }
 
@@ -90,7 +99,7 @@ class MoneyRequestForm {
     required MoneyPurpose? purpose,
     required String amount,
     required String note,
-    String shop = '',
+    MoneyVendor? vendor,
     String job = '',
   }) {
     final out = <String, String>{};
@@ -100,10 +109,10 @@ class MoneyRequestForm {
     if (a != null) out['amount'] = a;
     final n = noteProblem(note);
     if (n != null) out['note'] = n;
-    final s = shopProblem(shop);
-    if (s != null) out['shop'] = s;
+    final v = vendorProblem(vendor);
+    if (v != null) out['vendor'] = v;
     final j = jobProblem(job);
-    if (j != null && (purpose?.takesJob ?? true)) out['job'] = j;
+    if (j != null) out['job'] = j;
     return out;
   }
 }

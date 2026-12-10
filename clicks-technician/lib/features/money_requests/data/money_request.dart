@@ -6,9 +6,12 @@
 /// docs/specs/money-requests.md in the server repository.
 library;
 
+import 'package:clicks_technician/core/l10n/tr.dart';
+
 /// What the money is for. The wire value is the server's word.
 ///
-/// Purchases are parts and battery stock only (owner, 1 Dec 2026).
+/// Purchases are parts and batteries only (owner, 1 Dec 2026). The second is
+/// shown as "Battery refill" (owner, 9 Dec 2026); its wire word is unchanged.
 enum MoneyPurpose {
   jobPart('job_part'),
   batteryStock('battery_stock');
@@ -16,10 +19,6 @@ enum MoneyPurpose {
   const MoneyPurpose(this.wire);
 
   final String wire;
-
-  /// Parts may name the job they are for (optional); battery stock is for
-  /// the van, never a job.
-  bool get takesJob => this == jobPart;
 
   static MoneyPurpose? fromWire(Object? raw) {
     final value = raw?.toString().trim() ?? '';
@@ -86,6 +85,92 @@ DateTime? _date(Object? raw) {
 
 String _text(Object? raw) => raw?.toString().trim() ?? '';
 
+/// A vendor from finance's list: where the money is spent. The technician
+/// picks one for every request (owner, 9 Dec 2026) and finds it by either
+/// name.
+class MoneyVendor {
+  const MoneyVendor({
+    required this.id,
+    required this.name,
+    this.nameAr = '',
+    this.category = '',
+  });
+
+  final String id;
+
+  /// The name in English, as finance typed it.
+  final String name;
+
+  /// The name in Arabic, or '' when finance has not added one.
+  final String nameAr;
+  final String category;
+
+  static MoneyVendor? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final id = _text(json['id'] ?? json['_id']);
+    final name = _text(json['name']);
+    final nameAr = _text(json['name_ar'] ?? json['nameAr']);
+    if (id.isEmpty || (name.isEmpty && nameAr.isEmpty)) return null;
+    return MoneyVendor(
+      id: id,
+      name: name,
+      nameAr: nameAr,
+      category: _text(json['category']),
+    );
+  }
+
+  /// The vendors of a server answer; rows that are not vendors are skipped.
+  static List<MoneyVendor> parseList(Object? json) {
+    final rows = json is Map ? json['vendors'] : null;
+    if (rows is! List) return const [];
+    return [
+      for (final row in rows)
+        if (tryParse(row) case final vendor?) vendor,
+    ];
+  }
+
+  /// The name in the app's language, or the other one when that is missing.
+  String get label => vendorLabel(name, nameAr);
+
+  /// The other name, for the second line; '' when there is none.
+  String get otherName {
+    final other = label == nameAr ? name : nameAr;
+    return other == label ? '' : other;
+  }
+
+  /// True when [query] is part of either name. Letter case, Arabic marks
+  /// and the different ways of writing alef, ta marbuta and ya do not
+  /// matter, nor do Arabic digits.
+  bool matches(String query) {
+    final wanted = vendorSearchKey(query);
+    if (wanted.isEmpty) return true;
+    return vendorSearchKey(name).contains(wanted) ||
+        vendorSearchKey(nameAr).contains(wanted);
+  }
+}
+
+/// A vendor's name as the app shows it: Arabic in Arabic, English otherwise,
+/// and whichever exists when one is missing.
+String vendorLabel(String name, String nameAr) {
+  if (appIsArabic) return nameAr.isNotEmpty ? nameAr : name;
+  return name.isNotEmpty ? name : nameAr;
+}
+
+final RegExp _arabicMarks = RegExp('[\u064B-\u065F\u0670\u0640]');
+final RegExp _alefForms = RegExp('[\u0623\u0625\u0622\u0671]');
+final RegExp _spaces = RegExp(r'\s+');
+
+/// [text] as vendor search compares it: no marks or tatweel; every alef as
+/// a bare alef, ta marbuta as ha, alef maqsura as ya.
+String vendorSearchKey(String text) => storedDigits(text)
+    .toLowerCase()
+    .replaceAll(_arabicMarks, '')
+    .replaceAll(_alefForms, '\u0627')
+    .replaceAll('\u0629', '\u0647')
+    .replaceAll('\u0649', '\u064A')
+    .replaceAll(_spaces, ' ')
+    .trim();
+
 class MoneyRequest {
   const MoneyRequest({
     required this.id,
@@ -100,6 +185,7 @@ class MoneyRequest {
     this.jobId,
     this.jobReference = '',
     this.shop = '',
+    this.vendorNameAr = '',
     this.note = '',
     this.hasPhoto = false,
     this.financeNote = '',
@@ -128,7 +214,13 @@ class MoneyRequest {
   final num? amountSent;
   final String? jobId;
   final String jobReference;
+
+  /// Where the money is spent: the vendor's English name, or what an older
+  /// app's technician typed.
   final String shop;
+
+  /// The picked vendor's Arabic name, or ''.
+  final String vendorNameAr;
   final String note;
   final bool hasPhoto;
   final String financeNote;
@@ -152,6 +244,7 @@ class MoneyRequest {
     final number = _number(json['number'])?.toInt() ?? 0;
     final label = _text(json['label']);
     final job = json['job'];
+    final vendor = json['vendor'];
     final currency = _text(json['currency']);
     return MoneyRequest(
       id: id,
@@ -167,7 +260,10 @@ class MoneyRequest {
       amountSent: _number(json['amount_sent']),
       jobId: job is Map && _text(job['id']).isNotEmpty ? _text(job['id']) : null,
       jobReference: job is Map ? _text(job['reference']) : '',
-      shop: _text(json['shop']),
+      shop: vendor is Map && _text(vendor['name']).isNotEmpty
+          ? _text(vendor['name'])
+          : _text(json['shop']),
+      vendorNameAr: vendor is Map ? _text(vendor['name_ar']) : '',
       note: _text(json['note']),
       hasPhoto: json['has_photo'] == true,
       financeNote: _text(json['finance_note']),
@@ -181,6 +277,9 @@ class MoneyRequest {
       cancelledAt: _date(json['cancelled_at']),
     );
   }
+
+  /// The vendor's name in the app's language; '' when none was given.
+  String get vendorName => vendorLabel(shop, vendorNameAr);
 
   /// The amount that counts now: sent, else approved, else asked.
   num get currentAmount => amountSent ?? amountApproved ?? amountRequested;

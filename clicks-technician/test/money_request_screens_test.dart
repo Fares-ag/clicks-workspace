@@ -23,6 +23,11 @@ Map<String, dynamic> _request(String status) => {
       'amount_sent': status == 'sent' ? 300 : null,
       'job': {'id': 'job1', 'reference': 'SAN-4821'},
       'shop': 'Al Attiyah Auto Parts',
+      'vendor': {
+        'id': 'v1',
+        'name': 'Al Attiyah Auto Parts',
+        'name_ar': 'العطية لقطع الغيار',
+      },
       'note': 'Alternator for the Land Cruiser.',
       'has_photo': false,
       'finance_note': 'Our usual supplier has it for 300.',
@@ -33,6 +38,15 @@ Map<String, dynamic> _request(String status) => {
       'sent_at': status == 'sent' ? '2026-12-01T08:05:00.000Z' : null,
     };
 
+/// Finance's vendors, as the form's list reads them.
+const _vendors = {
+  'vendors': [
+    {'id': 'v1', 'name': 'Al Attiyah Auto Parts', 'name_ar': 'العطية لقطع الغيار'},
+    {'id': 'v2', 'name': 'Al Noor Batteries', 'name_ar': 'بطاريات النور'},
+    {'id': 'v3', 'name': 'Zed Tyres', 'name_ar': ''},
+  ],
+};
+
 void main() {
   setUpAll(loadAppFont);
 
@@ -41,7 +55,9 @@ void main() {
   setUp(() async {
     debugSetAppLanguage(null);
     MoneyRequestEvents.debugReset();
-    api = FakeApi((_) => json(201, {'request': _request('waiting')}));
+    api = FakeApi((request) => request.path.endsWith('/vendors')
+        ? json(200, _vendors)
+        : json(201, {'request': _request('waiting')}));
     await startFakeApi(api, token: 'token');
   });
 
@@ -51,18 +67,26 @@ void main() {
       tester,
       const MoneyRequestFormScreen(jobId: 'job1', jobReference: 'SAN-4821'),
     );
-    // Purchases are parts and battery stock only (owner, 1 Dec 2026).
+    // Purchases are parts and battery refills only (owner, 1 Dec 2026; the
+    // second was "Battery stock" until 9 Dec 2026).
     expect(find.text('Parts'), findsOneWidget);
-    expect(find.text('Battery stock'), findsOneWidget);
+    expect(find.text('Battery refill'), findsOneWidget);
+    expect(find.text('Battery stock'), findsNothing);
     for (final gone in ['Petrol', 'Tool', 'General purchase', 'Part']) {
       expect(find.text(gone), findsNothing);
     }
     final job = tester.widget<TextField>(find.byKey(const ValueKey('money-job')));
     expect(job.controller!.text, 'SAN-4821');
-    // Battery stock is for the van: no job ID box.
-    await tester.tap(find.text('Battery stock'));
+    // A battery refill names its job too: the box stays, still filled in.
+    await tester.tap(find.text('Battery refill'));
     await settle(tester);
-    expect(find.byKey(const ValueKey('money-job')), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('money-job')))
+          .controller!
+          .text,
+      'SAN-4821',
+    );
     expect(find.text('Finance sends approved money to you by Fawran.'),
         findsOneWidget);
     await closeMessages(tester);
@@ -72,39 +96,116 @@ void main() {
       (tester) async {
     await open(tester, const MoneyRequestFormScreen());
     expect(find.text('Parts'), findsOneWidget);
-    // Nothing chosen yet: no job ID box.
-    expect(find.byKey(const ValueKey('money-job')), findsNothing);
+    // The job ID box is there from the start, empty.
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('money-job')))
+          .controller!
+          .text,
+      isEmpty,
+    );
 
     await tester.tap(find.text('Send request'));
     await settle(tester);
     expect(find.text('Choose what the money is for.'), findsOneWidget);
     expect(find.text('Enter the amount.'), findsOneWidget);
+    // The Job ID may be left empty for now (owner, 10 Dec 2026).
+    expect(find.text('Enter the Job ID.'), findsNothing);
+    expect(find.text('Job ID (optional)'), findsOneWidget);
+    expect(find.text('Choose the vendor.'), findsOneWidget);
     expect(find.text('Write a short note: what you are buying and why.'),
         findsOneWidget);
-    expect(api.requests, isEmpty);
+    // Only the vendor list was read: nothing was sent.
+    expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
+    // One box for anything else (owner, 9 Dec 2026): no shop box any more.
+    expect(find.text('Additional details'), findsOneWidget);
+    expect(find.text('Shop'), findsNothing);
+    expect(find.byType(TextField), findsNWidgets(3));
 
-    // Parts brings the (empty) job ID box; Battery stock takes it away.
-    await tester.tap(find.text('Parts'));
-    await settle(tester);
-    final job = tester.widget<TextField>(find.byKey(const ValueKey('money-job')));
-    expect(job.controller!.text, isEmpty);
-    await tester.tap(find.text('Battery stock'));
-    await settle(tester);
-    expect(find.byKey(const ValueKey('money-job')), findsNothing);
+    // The box stays whichever purpose is chosen.
+    for (final purpose in ['Parts', 'Battery refill']) {
+      await tester.tap(find.text(purpose));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('money-job')), findsOneWidget);
+    }
     await closeMessages(tester);
   });
 
   testWidgets('a sent request opens on its detail, waiting', (tester) async {
-    await open(tester, const MoneyRequestFormScreen(jobId: 'job1'));
-    // Job ID, amount, shop, note.
+    await open(
+      tester,
+      const MoneyRequestFormScreen(jobId: 'job1', jobReference: 'SAN-4821'),
+    );
+    // Job ID, amount, additional details.
     await tester.enterText(find.byType(TextField).at(1), '350');
-    await tester.enterText(find.byType(TextField).at(3), 'Alternator');
+    await tester.enterText(find.byType(TextField).at(2), 'Alternator');
+
+    // The vendor: picked from finance's list, found by either name.
+    await tester.tap(find.byKey(const ValueKey('money-vendor')));
+    await routeChange(tester);
+    await settle(tester);
+    expect(find.text('Al Attiyah Auto Parts'), findsOneWidget);
+    expect(find.text('Al Noor Batteries'), findsOneWidget);
+    expect(find.text('Zed Tyres'), findsOneWidget);
+    final search = find.byKey(const ValueKey('money-vendor-search'));
+    await tester.enterText(search, 'النور');
+    await settle(tester);
+    expect(find.text('Al Noor Batteries'), findsOneWidget);
+    expect(find.text('Zed Tyres'), findsNothing);
+    await tester.enterText(search, 'nothing like this');
+    await settle(tester);
+    expect(
+      find.text(
+          'No vendor has this name. Check the spelling, or ask finance to add the vendor.'),
+      findsOneWidget,
+    );
+    await tester.enterText(search, 'ATTIYAH');
+    await settle(tester);
+    await tester.tap(find.text('Al Attiyah Auto Parts'));
+    await routeChange(tester);
+    await settle(tester);
+    // Back on the form, the box shows the vendor with its other name.
+    expect(find.text('Al Attiyah Auto Parts'), findsOneWidget);
+    expect(find.text('العطية لقطع الغيار'), findsOneWidget);
+
     await tester.tap(find.text('Send request'));
     await routeChange(tester);
     await settle(tester);
+    final sent = api.requests.singleWhere((r) => r.method == 'POST');
+    expect((sent.data as Map)['vendor_id'], 'v1');
     expect(find.byType(MoneyRequestDetailScreen), findsOneWidget);
     expect(find.text('Waiting for finance'), findsOneWidget);
     expect(find.text('Cancel request'), findsOneWidget);
+    // The request names its vendor.
+    final detail = find.byType(MoneyRequestDetailScreen);
+    expect(find.descendant(of: detail, matching: find.text('Vendor')),
+        findsOneWidget);
+    expect(
+      find.descendant(
+          of: detail, matching: find.text('Al Attiyah Auto Parts')),
+      findsOneWidget,
+    );
+    await closeMessages(tester);
+  });
+
+  testWidgets('a vendor list that did not load offers Retry', (tester) async {
+    var fail = true;
+    api.answer = (request) => request.path.endsWith('/vendors')
+        ? (fail ? json(500, {'message': 'x'}) : json(200, _vendors))
+        : json(201, {'request': _request('waiting')});
+    await open(tester, const MoneyRequestFormScreen());
+    await tester.tap(find.byKey(const ValueKey('money-vendor')));
+    await routeChange(tester);
+    await settle(tester);
+    expect(
+      find.text(
+          'Could not load the vendors. Check your connection and try again.'),
+      findsOneWidget,
+    );
+    fail = false;
+    await tester.tap(find.text('Retry'));
+    await settle(tester);
+    expect(find.text('Zed Tyres'), findsOneWidget);
     await closeMessages(tester);
   });
 

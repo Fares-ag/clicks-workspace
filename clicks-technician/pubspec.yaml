@@ -2,7 +2,7 @@ name: clicks_technician
 description: "A new Flutter project."
 publish_to: "none"
 
-version: 1.2.14+28
+version: 1.2.16+30
 
 environment:
   sdk: ^3.7.2

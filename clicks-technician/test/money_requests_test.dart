@@ -36,6 +36,11 @@ Map<String, dynamic> requestJson({
       'amount_sent': sent,
       'job': {'id': 'job1', 'reference': 'SAN-4821'},
       'shop': 'Al Attiyah Auto Parts',
+      'vendor': {
+        'id': 'v9',
+        'name': 'Al Attiyah Auto Parts',
+        'name_ar': 'العطية لقطع الغيار',
+      },
       'note': 'Alternator for the Land Cruiser.',
       'has_photo': true,
       'finance_note': '',
@@ -97,8 +102,6 @@ void main() {
       }
       expect(MoneyPurpose.values.map((p) => p.wire),
           ['job_part', 'battery_stock']);
-      expect(MoneyPurpose.jobPart.takesJob, isTrue);
-      expect(MoneyPurpose.batteryStock.takesJob, isFalse);
     });
 
     test('no id is not a request; unknown words read safely', () {
@@ -151,8 +154,11 @@ void main() {
       expect(MoneyRequestForm.noteProblem('Alternator'), isNull);
       expect(MoneyRequestForm.noteProblem('x' * 501), isNotNull);
       expect(MoneyRequestForm.purposeProblem(null), isNotNull);
-      // A part needs no job (owner, 1 Dec 2026: the job ID is optional).
       expect(MoneyRequestForm.purposeProblem(MoneyPurpose.jobPart), isNull);
+      // The Job ID may be left empty for now (owner, 10 Dec 2026).
+      expect(MoneyRequestForm.jobRequired, isFalse);
+      expect(MoneyRequestForm.jobProblem(''), isNull);
+      expect(MoneyRequestForm.jobProblem('   '), isNull);
       expect(MoneyRequestForm.jobProblem('SAN-4821'), isNull);
       expect(MoneyRequestForm.jobProblem('x' * 61), isNotNull);
       // Typed on an Arabic keyboard, sent as the office searches it.
@@ -163,9 +169,103 @@ void main() {
     });
 
     test('problems() lists every field at once', () {
-      final problems = MoneyRequestForm.problems(
-          purpose: null, amount: '', note: '', shop: 'x' * 121);
-      expect(problems.keys, containsAll(['purpose', 'amount', 'note', 'shop']));
+      final problems =
+          MoneyRequestForm.problems(purpose: null, amount: '', note: '');
+      expect(problems.keys,
+          unorderedEquals(['purpose', 'amount', 'note', 'vendor']));
+      const vendor = MoneyVendor(id: 'v1', name: 'Al Noor Batteries');
+      // The vendor is asked for a battery refill as much as for parts
+      // (owner, 9 Dec 2026); the job is not asked for now (10 Dec 2026).
+      for (final purpose in MoneyPurpose.values) {
+        expect(
+          MoneyRequestForm.problems(
+              purpose: purpose, amount: '100', note: 'Two 70Ah'),
+          {'vendor': 'Choose the vendor.'},
+          reason: purpose.wire,
+        );
+        expect(
+          MoneyRequestForm.problems(
+              purpose: purpose,
+              amount: '100',
+              note: 'Two 70Ah',
+              job: '6363',
+              vendor: vendor),
+          isEmpty,
+          reason: purpose.wire,
+        );
+        expect(
+          MoneyRequestForm.problems(
+              purpose: purpose,
+              amount: '100',
+              note: 'Two 70Ah',
+              vendor: vendor),
+          isEmpty,
+          reason: '${purpose.wire}, no job',
+        );
+      }
+    });
+
+    test('a vendor is found by either name, however it is typed', () {
+      const vendor = MoneyVendor(
+          id: 'v1', name: 'Al Noor Batteries', nameAr: 'بطاريات النور');
+      for (final typed in [
+        '',
+        'noor',
+        '  AL NOOR ',
+        'batt',
+        'النور',
+        'بطاريات',
+        // Marks and a different alef do not matter.
+        'النُّور',
+        'ألنور',
+      ]) {
+        expect(vendor.matches(typed), isTrue, reason: typed);
+      }
+      expect(vendor.matches('tyres'), isFalse);
+      expect(vendor.matches('إطارات'), isFalse);
+      // Ta marbuta and ha, alef maqsura and ya, are the same letter here.
+      const other = MoneyVendor(id: 'v2', name: '', nameAr: 'ورشة المدينة');
+      expect(other.matches('ورشه المدينه'), isTrue);
+      expect(other.label, 'ورشة المدينة');
+      expect(other.otherName, '');
+
+      expect(vendor.label, 'Al Noor Batteries');
+      expect(vendor.otherName, 'بطاريات النور');
+      debugSetAppLanguage('ar');
+      expect(vendor.label, 'بطاريات النور');
+      expect(vendor.otherName, 'Al Noor Batteries');
+      debugSetAppLanguage(null);
+    });
+
+    test('a request shows its vendor in the language of the app', () {
+      final picked = MoneyRequest.tryParse(requestJson())!;
+      expect(picked.vendorName, 'Al Attiyah Auto Parts');
+      debugSetAppLanguage('ar');
+      expect(picked.vendorName, 'العطية لقطع الغيار');
+      debugSetAppLanguage(null);
+      // From an older app: the shop's name as the technician typed it.
+      final typed = MoneyRequest.tryParse(
+          {...requestJson(), 'vendor': null, 'shop': 'Souq Al Haraj'})!;
+      expect(typed.vendorName, 'Souq Al Haraj');
+      final none = MoneyRequest.tryParse(
+          {...requestJson(), 'vendor': null, 'shop': ''})!;
+      expect(none.vendorName, '');
+    });
+
+    test('the vendor list skips rows that are not vendors', () {
+      final vendors = MoneyVendor.parseList({
+        'vendors': [
+          {'id': 'v1', 'name': 'Al Noor Batteries', 'name_ar': 'بطاريات النور'},
+          {'id': '', 'name': 'No id'},
+          {'id': 'v3'},
+          'not a vendor',
+          {'id': 'v4', 'name': '', 'name_ar': 'ورشة المدينة', 'category': 'Garage'},
+        ],
+      });
+      expect(vendors.map((v) => v.id), ['v1', 'v4']);
+      expect(vendors.last.category, 'Garage');
+      expect(MoneyVendor.parseList({'vendors': 'x'}), isEmpty);
+      expect(MoneyVendor.parseList(null), isEmpty);
     });
   });
 
@@ -183,7 +283,7 @@ void main() {
         purpose: MoneyPurpose.jobPart,
         amount: 350,
         note: ' Alternator ',
-        shop: 'Al Attiyah',
+        vendorId: 'v1',
         job: 'SAN-4821',
         jobId: 'job1',
       ));
@@ -195,7 +295,7 @@ void main() {
         'purpose': 'job_part',
         'amount': '350',
         'note': 'Alternator',
-        'shop': 'Al Attiyah',
+        'vendor_id': 'v1',
         'job': 'SAN-4821',
         'job_id': 'job1',
       });
@@ -253,9 +353,36 @@ void main() {
   group('the form', () {
     late FakeApi api;
 
+    const noor = MoneyVendor(
+        id: 'v1', name: 'Al Noor Batteries', nameAr: 'بطاريات النور');
+    final vendorsJson = {
+      'vendors': [
+        {'id': 'v1', 'name': 'Al Noor Batteries', 'name_ar': 'بطاريات النور'},
+        {'id': 'v2', 'name': 'Zed Tyres', 'name_ar': ''},
+      ],
+    };
+
+    /// The server: the vendor list, and [create] for a request sent.
+    void serve(ResponseBody Function(RequestOptions) create,
+        {ResponseBody Function()? vendors}) {
+      api.answer = (request) => request.path.endsWith('/vendors')
+          ? (vendors?.call() ?? json(200, vendorsJson))
+          : create(request);
+    }
+
+    /// The requests the form sent (the vendor list is read, not sent).
+    List<RequestOptions> sent() =>
+        api.requests.where((r) => r.method == 'POST').toList();
+
+    /// A form with the vendor already picked.
+    MoneyFormCubit form({String? jobId, String jobReference = ''}) =>
+        MoneyFormCubit(jobId: jobId, jobReference: jobReference)
+          ..chooseVendor(noor);
+
     setUp(() async {
-      api = FakeApi((_) => json(201, {'request': requestJson()}));
+      api = FakeApi((_) => json(200, {}));
       await startFakeApi(api, token: 'token');
+      serve((_) => json(201, {'request': requestJson()}));
     });
 
     test('opened from a job, the part for that job is chosen', () {
@@ -265,79 +392,159 @@ void main() {
       expect(fromEarnings.state.purpose, isNull);
     });
 
+    test('the vendor list is read when the form opens', () async {
+      final cubit = MoneyFormCubit();
+      expect(cubit.state.vendors, isNull);
+      expect(cubit.state.vendorsLoading, isTrue);
+      await settle();
+      expect(cubit.state.vendorsLoading, isFalse);
+      expect(cubit.state.vendors!.map((v) => v.name),
+          ['Al Noor Batteries', 'Zed Tyres']);
+      expect(api.to('/api/technicians/money-requests/vendors').single.method,
+          'GET');
+    });
+
+    test('a list that did not load says so, and Retry reads it again',
+        () async {
+      serve((_) => json(201, {'request': requestJson()}),
+          vendors: () => json(500, {'message': 'Failed', 'error': 'boom'}));
+      final cubit = MoneyFormCubit();
+      await settle();
+      expect(cubit.state.vendors, isNull);
+      expect(cubit.state.vendorsError, contains('Could not load the vendors'));
+      expect(cubit.state.vendorsError, isNot(contains('boom')));
+
+      serve((_) => json(201, {'request': requestJson()}));
+      await cubit.loadVendors();
+      expect(cubit.state.vendorsError, isNull);
+      expect(cubit.state.vendors, hasLength(2));
+    });
+
     test('mistakes are shown and nothing is sent', () async {
       final cubit = MoneyFormCubit();
       final ok = await cubit.submit(amount: '', note: 'x');
       expect(ok, isFalse);
       expect(cubit.state.problems.keys,
-          containsAll(['purpose', 'amount', 'note']));
-      expect(api.requests, isEmpty);
+          unorderedEquals(['purpose', 'amount', 'note', 'vendor']));
+      expect(sent(), isEmpty);
       // Choosing a purpose clears that problem only.
       cubit.choose(MoneyPurpose.batteryStock);
       expect(cubit.state.problems.containsKey('purpose'), isFalse);
       expect(cubit.state.problems.containsKey('amount'), isTrue);
+      // And picking the vendor clears the vendor's.
+      cubit.chooseVendor(noor);
+      expect(cubit.state.problems.containsKey('vendor'), isFalse);
+      expect(cubit.state.vendor!.id, 'v1');
+    });
+
+    test('without a vendor nothing is sent', () async {
+      final cubit = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
+      final ok = await cubit.submit(
+          amount: '350', note: 'Alternator', job: 'SAN-4821');
+      expect(ok, isFalse);
+      expect(cubit.state.problems, {'vendor': 'Choose the vendor.'});
+      expect(sent(), isEmpty);
     });
 
     test('from a job, its ID left as it was: the job goes with its id',
         () async {
-      final cubit = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
+      final cubit = form(jobId: 'job1', jobReference: 'SAN-4821');
       await cubit.submit(amount: '350', note: 'Alternator', job: ' SAN-4821 ');
-      final sent = api.requests.single.data as Map;
-      expect(sent['job'], 'SAN-4821');
-      expect(sent['job_id'], 'job1');
+      final data = sent().single.data as Map;
+      expect(data['job'], 'SAN-4821');
+      expect(data['job_id'], 'job1');
+      // The vendor goes by its id; no shop name is typed any more.
+      expect(data['vendor_id'], 'v1');
+      expect(data.containsKey('shop'), isFalse);
     });
 
     test('a job ID typed or changed goes as text only', () async {
-      final fromJob = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
+      final fromJob = form(jobId: 'job1', jobReference: 'SAN-4821');
       await fromJob.submit(amount: '350', note: 'Alternator', job: '#c60013');
-      final changed = api.requests.last.data as Map;
+      final changed = sent().last.data as Map;
       expect(changed['job'], '#c60013');
       expect(changed.containsKey('job_id'), isFalse);
 
-      final fromEarnings = MoneyFormCubit()..choose(MoneyPurpose.jobPart);
+      final fromEarnings = form()..choose(MoneyPurpose.jobPart);
       await fromEarnings.submit(amount: '85', note: 'Fuses', job: 'SAN-4790');
-      final typed = api.requests.last.data as Map;
+      final typed = sent().last.data as Map;
       expect(typed['purpose'], 'job_part');
       expect(typed['job'], 'SAN-4790');
       expect(typed.containsKey('job_id'), isFalse);
     });
 
-    test('a cleared job ID, or battery stock, send no job',
+    test('a cleared job ID is not sent; a battery refill sends its job',
         () async {
-      final cleared = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821');
-      await cleared.submit(amount: '350', note: 'Alternator', job: '');
-      expect((api.requests.last.data as Map).containsKey('job'), isFalse);
-      expect((api.requests.last.data as Map).containsKey('job_id'), isFalse);
+      final cleared = form(jobId: 'job1', jobReference: 'SAN-4821');
+      final ok =
+          await cleared.submit(amount: '350', note: 'Alternator', job: '');
+      // Sent without a job (owner, 10 Dec 2026): neither the typed ID nor
+      // the id of the job the form was opened from.
+      expect(ok, isTrue);
+      final bare = sent().single.data as Map;
+      expect(bare.containsKey('job'), isFalse);
+      expect(bare.containsKey('job_id'), isFalse);
+      expect(bare['vendor_id'], 'v1');
 
-      final battery = MoneyFormCubit(jobId: 'job1', jobReference: 'SAN-4821')
+      final battery = form(jobId: 'job1', jobReference: 'SAN-4821')
         ..choose(MoneyPurpose.batteryStock);
       await battery.submit(amount: '1200', note: 'Six 70Ah', job: 'SAN-4821');
-      expect((api.requests.last.data as Map).containsKey('job'), isFalse);
-      expect((api.requests.last.data as Map).containsKey('job_id'), isFalse);
+      final data = sent().last.data as Map;
+      expect(data['purpose'], 'battery_stock');
+      expect(data['job'], 'SAN-4821');
+      expect(data['job_id'], 'job1');
+      expect(data['vendor_id'], 'v1');
+    });
+
+    test('the server asking for a Job ID is shown at the Job ID box',
+        () async {
+      serve((_) => json(400, {'code': 'JOB_REQUIRED', 'error': 'x'}));
+      final cubit = form()..choose(MoneyPurpose.batteryStock);
+      await cubit.submit(amount: '20', note: 'Fuse', job: 'SAN-1');
+      expect(cubit.state.problems['job'], 'Enter the Job ID.');
+      expect(cubit.state.error, isNull);
     });
 
     test('a job ID that is not theirs is shown at the Job ID box', () async {
-      api.answer = (_) => json(404, {'code': 'JOB_NOT_FOUND', 'error': 'x'});
-      final cubit = MoneyFormCubit()..choose(MoneyPurpose.jobPart);
+      serve((_) => json(404, {'code': 'JOB_NOT_FOUND', 'error': 'x'}));
+      final cubit = form()..choose(MoneyPurpose.jobPart);
       await cubit.submit(amount: '20', note: 'Fuse', job: 'SAN-9999');
       expect(cubit.state.problems['job'], contains('not one of your jobs'));
       expect(cubit.state.error, isNull);
     });
 
+    test('a vendor finance removed is un-picked and the list read again',
+        () async {
+      serve((_) => json(404, {'code': 'VENDOR_NOT_FOUND', 'error': 'x'}));
+      final cubit = form()..choose(MoneyPurpose.jobPart);
+      await settle();
+      final ok = await cubit.submit(amount: '20', note: 'Fuse', job: 'SAN-1');
+      expect(ok, isFalse);
+      expect(cubit.state.problems['vendor'], contains('no longer on the list'));
+      expect(cubit.state.vendor, isNull);
+      expect(cubit.state.error, isNull);
+      await settle();
+      expect(api.to('/api/technicians/money-requests/vendors'), hasLength(2));
+    });
+
     test('a good form is sent once and the request kept', () async {
-      final cubit = MoneyFormCubit(jobId: 'job1');
-      final ok = await cubit.submit(amount: '350', note: 'Alternator');
+      final cubit = form(jobId: 'job1');
+      final ok = await cubit.submit(
+          amount: '350', note: 'Alternator', job: 'SAN-4821');
       expect(ok, isTrue);
       expect(cubit.state.created!.id, 'r1');
       // A second tap does nothing.
-      expect(await cubit.submit(amount: '350', note: 'Alternator'), isFalse);
-      expect(api.requests, hasLength(1));
+      expect(
+        await cubit.submit(amount: '350', note: 'Alternator', job: 'SAN-4821'),
+        isFalse,
+      );
+      expect(sent(), hasLength(1));
     });
 
     test('a field code from the server is shown at the field', () async {
-      api.answer = (_) => json(400, {'code': 'NOTE_REQUIRED', 'error': 'x'});
-      final cubit = MoneyFormCubit()..choose(MoneyPurpose.batteryStock);
-      await cubit.submit(amount: '20', note: 'Battery');
+      serve((_) => json(400, {'code': 'NOTE_REQUIRED', 'error': 'x'}));
+      final cubit = form()..choose(MoneyPurpose.batteryStock);
+      await cubit.submit(amount: '20', note: 'Battery', job: 'SAN-4821');
       expect(cubit.state.problems['note'], contains('short note'));
       expect(cubit.state.error, isNull);
       expect(cubit.state.sending, isFalse);

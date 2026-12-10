@@ -420,7 +420,7 @@ class _Details extends StatelessWidget {
 
     add(t('Request'), ltrCode(r.label));
     add(t('For'), purposeWithJob(r));
-    if (r.shop.isNotEmpty) add(t('Shop'), r.shop);
+    if (r.vendorName.isNotEmpty) add(t('Vendor'), r.vendorName);
     if (r.note.isNotEmpty) {
       final layout = contentLayout(r.note);
       add(

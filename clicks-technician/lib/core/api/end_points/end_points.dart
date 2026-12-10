@@ -73,6 +73,8 @@ class EndPoints {
 
   //! Money requests: purchase money asked from finance (sent by Fawran).
   static const String moneyRequests = "/api/technicians/money-requests";
+  static const String moneyRequestVendors =
+      "/api/technicians/money-requests/vendors";
   static String moneyRequest(String id) => "/api/technicians/money-requests/$id";
   static String moneyRequestPhoto(String id) =>
       "/api/technicians/money-requests/$id/photo";

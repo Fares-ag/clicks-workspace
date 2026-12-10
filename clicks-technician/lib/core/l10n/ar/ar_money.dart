@@ -18,7 +18,8 @@ const Map<String, String> arMoney = {
   // What the money is for, and the job it may name.
   'Parts': 'قطع غيار',
   'Parts for job {id}': 'قطع غيار للمهمة {id}',
-  'Battery stock': 'مخزون بطاريات',
+  'Battery refill': 'تعبئة البطاريات',
+  'Battery refill for job {id}': 'تعبئة بطاريات للمهمة {id}',
 
   // Where a request is.
   'Waiting': 'بانتظار الرد',
@@ -30,10 +31,22 @@ const Map<String, String> arMoney = {
   // The form.
   'What is it for?': 'لأي غرض؟',
   'Job ID': 'رقم المهمة',
-  'For example SAN-4821': 'مثال: SAN-4821',
+  'The job this money is for': 'المهمة التي تطلب المبلغ لها',
+  'Enter the Job ID.': 'أدخل رقم المهمة.',
   'Keep the job ID under 60 letters.': 'اجعل رقم المهمة أقل من 60 حرفًا.',
-  'Shop': 'المحل',
-  'Where you will buy it': 'من أين ستشتريه',
+  'Vendor': 'المورّد',
+  'Choose the vendor': 'اختر المورّد',
+  'Choose the vendor.': 'اختر المورّد.',
+  'Search by name, in English or Arabic': 'ابحث بالاسم، بالعربية أو الإنجليزية',
+  'There are no vendors yet. Ask finance to add the vendor, then try again.':
+      'لا يوجد مورّدون بعد. اطلب من المالية إضافة المورّد ثم حاول مرة أخرى.',
+  'No vendor has this name. Check the spelling, or ask finance to add the vendor.':
+      'لا يوجد مورّد بهذا الاسم. تحقق من الكتابة، أو اطلب من المالية إضافة المورّد.',
+  'Could not load the vendors. Check your connection and try again.':
+      'تعذّر تحميل المورّدين. تحقق من الاتصال ثم حاول مرة أخرى.',
+  'This vendor is no longer on the list. Choose the vendor again.':
+      'هذا المورّد لم يعد في القائمة. اختر المورّد مرة أخرى.',
+  'Additional details': 'تفاصيل إضافية',
   'Note': 'ملاحظة',
   'What you are buying and why': 'ماذا ستشتري ولماذا',
   '(optional)': '(اختياري)',
@@ -48,8 +61,6 @@ const Map<String, String> arMoney = {
   'Request sent to finance.': 'أُرسل الطلب إلى المالية.',
   'Enter the amount.': 'أدخل المبلغ.',
   'Keep the note under 500 letters.': 'اجعل الملاحظة أقل من 500 حرف.',
-  'Keep the shop name under 120 letters.':
-      'اجعل اسم المحل أقل من 120 حرفًا.',
   'This photo is still too large after shrinking. Take it again closer up, or send the request without a photo.':
       'الصورة ما زالت كبيرة بعد تصغيرها. التقطها مرة أخرى من مسافة أقرب، أو أرسل الطلب بدون صورة.',
 
@@ -59,8 +70,8 @@ const Map<String, String> arMoney = {
       'أدخل مبلغًا أكبر من صفر وحتى 100,000.',
   'Write a short note: what you are buying and why.':
       'اكتب ملاحظة قصيرة: ماذا ستشتري ولماذا.',
-  'That job ID is not one of your jobs. Check it or leave it empty.':
-      'رقم المهمة هذا ليس من مهامك. تحقق منه أو اتركه فارغًا.',
+  'That Job ID is not one of your jobs. Check the number, or open the job and ask from there.':
+      'رقم المهمة هذا ليس من مهامك. تحقق من الرقم، أو افتح المهمة واطلب المبلغ منها.',
   'You already have 5 requests waiting. Wait for finance to answer them first.':
       'لديك 5 طلبات بانتظار الرد. انتظر رد المالية عليها أولًا.',
   'The photo is too large. Take it again, or send the request without it.':

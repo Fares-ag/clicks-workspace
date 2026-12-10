@@ -30,7 +30,7 @@ class MoneyRequestDraft {
     required this.purpose,
     required this.amount,
     required this.note,
-    this.shop = '',
+    this.vendorId = '',
     this.job = '',
     this.jobId,
     this.photo,
@@ -40,7 +40,9 @@ class MoneyRequestDraft {
   final MoneyPurpose purpose;
   final num amount;
   final String note;
-  final String shop;
+
+  /// The picked vendor's server id.
+  final String vendorId;
 
   /// The job ID as the technician typed it ("SAN-4821", "#c60013"), or ''.
   final String job;
@@ -62,8 +64,12 @@ class MoneyRequestsApi {
         'INVALID_AMOUNT' => t('Enter an amount above zero, up to 100,000.'),
         'NOTE_REQUIRED' =>
           t('Write a short note: what you are buying and why.'),
-        'JOB_NOT_FOUND' =>
-          t('That job ID is not one of your jobs. Check it or leave it empty.'),
+        'JOB_NOT_FOUND' => t(
+            'That Job ID is not one of your jobs. Check the number, or open the job and ask from there.'),
+        'JOB_REQUIRED' => t('Enter the Job ID.'),
+        'VENDOR_REQUIRED' => t('Choose the vendor.'),
+        'VENDOR_NOT_FOUND' => t(
+            'This vendor is no longer on the list. Choose the vendor again.'),
         'TOO_MANY_WAITING' => t(
             'You already have 5 requests waiting. Wait for finance to answer them first.'),
         // The second is the upload filter's own word for the same thing.
@@ -132,6 +138,19 @@ class MoneyRequestsApi {
     }
   }
 
+  /// Finance's vendors, for the form's list.
+  static Future<MoneyResult<List<MoneyVendor>>> vendors() async {
+    final fallback =
+        t('Could not load the vendors. Check your connection and try again.');
+    try {
+      final res = await DioHelper.getData(url: EndPoints.moneyRequestVendors);
+      if (!_good(res)) return _failure(res, fallback);
+      return MoneyResult.ok(MoneyVendor.parseList(res.data));
+    } catch (e) {
+      return _offline(e, fallback);
+    }
+  }
+
   static Future<MoneyResult<MoneyRequest>> create(
       MoneyRequestDraft draft) async {
     final fallback = t(
@@ -140,7 +159,7 @@ class MoneyRequestsApi {
       'purpose': draft.purpose.wire,
       'amount': draft.amount.toString(),
       'note': draft.note.trim(),
-      if (draft.shop.trim().isNotEmpty) 'shop': draft.shop.trim(),
+      if (draft.vendorId.trim().isNotEmpty) 'vendor_id': draft.vendorId.trim(),
       if (draft.job.trim().isNotEmpty) 'job': draft.job.trim(),
       if (draft.jobId != null && draft.jobId!.isNotEmpty) 'job_id': draft.jobId,
     };

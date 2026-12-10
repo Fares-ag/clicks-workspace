@@ -16,11 +16,13 @@ import '../logic/money_request_form.dart';
 import '../logic/money_requests_cubit.dart';
 import 'money_request_detail_screen.dart';
 import 'money_request_parts.dart';
+import 'money_vendor_picker.dart';
 
-/// Asks finance for purchase money: parts or battery stock (owner, 1 Dec
-/// 2026). Parts may name a job (optional); opened from a job, Parts is
-/// chosen and that job's ID is already filled in. From Earnings nothing is
-/// chosen: the two go on different settlement lines, so the technician picks.
+/// Asks finance for purchase money: parts or a battery refill (owner, 1 Dec
+/// 2026). Every request names its job and the vendor, picked from finance's
+/// list (owner, 9 Dec 2026). Opened from a job, Parts is chosen and that
+/// job's ID is already filled in. From Earnings nothing is chosen: the two
+/// go on different settlement lines, so the technician picks.
 class MoneyRequestFormScreen extends StatelessWidget {
   const MoneyRequestFormScreen({
     super.key,
@@ -60,14 +62,12 @@ class _FormView extends StatefulWidget {
 
 class _FormViewState extends State<_FormView> {
   final _amount = TextEditingController();
-  final _shop = TextEditingController();
   final _note = TextEditingController();
   late final _job = TextEditingController(text: widget.jobReference);
 
   @override
   void dispose() {
     _amount.dispose();
-    _shop.dispose();
     _note.dispose();
     _job.dispose();
     super.dispose();
@@ -134,13 +134,20 @@ class _FormViewState extends State<_FormView> {
     if (problem != null) AppSnackBars.errorSnackBar(problem);
   }
 
+  Future<void> _pickVendor() async {
+    FocusScope.of(context).unfocus();
+    final cubit = context.read<MoneyFormCubit>();
+    final vendor = await showMoneyVendorPicker(context);
+    if (vendor == null || !mounted) return;
+    cubit.chooseVendor(vendor);
+  }
+
   Future<void> _send() async {
     FocusScope.of(context).unfocus();
     final cubit = context.read<MoneyFormCubit>();
     final ok = await cubit.submit(
       amount: _amount.text,
       note: _note.text,
-      shop: _shop.text,
       job: _job.text,
     );
     if (!ok || !mounted) return;
@@ -155,9 +162,8 @@ class _FormViewState extends State<_FormView> {
   Widget build(BuildContext context) {
     final state = context.watch<MoneyFormCubit>().state;
     final cubit = context.read<MoneyFormCubit>();
-    // Parts and Battery stock, in that order.
+    // Parts and Battery refill, in that order.
     const purposes = MoneyPurpose.values;
-    final showJob = state.purpose?.takesJob ?? false;
 
     return Scaffold(
       backgroundColor: SanadColors.ground,
@@ -184,9 +190,13 @@ class _FormViewState extends State<_FormView> {
             Text(state.problems['purpose']!,
                 style: moneyText(12, SanadColors.danger)),
           ],
-          if (showJob) ...[
+          // Shown for every purpose (owner, 9 Dec 2026); may be left empty
+          // for now (owner, 10 Dec 2026).
+          ...[
             SizedBox(height: 16.h),
-            _OptionalLabel(t('Job ID')),
+            SanadLabel(MoneyRequestForm.jobRequired
+                ? t('Job ID')
+                : '${t('Job ID')} ${t('(optional)')}'),
             SizedBox(height: 6.h),
             TextField(
               key: const ValueKey('money-job'),
@@ -200,7 +210,7 @@ class _FormViewState extends State<_FormView> {
               style: moneyText(15, SanadColors.ink),
               onChanged: (_) => cubit.edited('job'),
               decoration: moneyFieldDecoration(
-                hint: t('For example SAN-4821'),
+                hint: t('The job this money is for'),
                 error: state.problems['job'],
               ).copyWith(counterText: ''),
             ),
@@ -215,22 +225,17 @@ class _FormViewState extends State<_FormView> {
             onChanged: (_) => cubit.edited('amount'),
           ),
           SizedBox(height: 16.h),
-          _OptionalLabel(t('Shop')),
+          SanadLabel(t('Vendor')),
           SizedBox(height: 6.h),
-          TextField(
-            controller: _shop,
-            enabled: !state.sending,
-            maxLength: MoneyRequestForm.shopMax,
-            textCapitalization: TextCapitalization.words,
-            style: moneyText(15, SanadColors.ink),
-            onChanged: (_) => cubit.edited('shop'),
-            decoration: moneyFieldDecoration(
-              hint: t('Where you will buy it'),
-              error: state.problems['shop'],
-            ).copyWith(counterText: ''),
+          MoneyVendorBox(
+            vendor: state.vendor,
+            error: state.problems['vendor'],
+            onTap: state.sending ? null : _pickVendor,
           ),
           SizedBox(height: 16.h),
-          SanadLabel(t('Note')),
+          // The one box for anything else finance should know (owner, 9 Dec
+          // 2026: "just keep 1 field for additional details").
+          SanadLabel(t('Additional details')),
           SizedBox(height: 6.h),
           TextField(
             controller: _note,
@@ -335,28 +340,6 @@ class _PurposeChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// "Shop (optional)".
-class _OptionalLabel extends StatelessWidget {
-  const _OptionalLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text.rich(
-      TextSpan(children: [
-        TextSpan(text: text),
-        const TextSpan(text: ' '),
-        TextSpan(
-          text: t('(optional)'),
-          style: moneyText(12, SanadColors.faint),
-        ),
-      ]),
-      style: moneyText(12, SanadColors.muted, weight: FontWeight.w600),
     );
   }
 }

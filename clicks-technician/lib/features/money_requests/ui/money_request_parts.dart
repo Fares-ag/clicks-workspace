@@ -12,17 +12,20 @@ import '../data/money_request.dart';
 
 String purposeLabel(MoneyPurpose purpose) => switch (purpose) {
       MoneyPurpose.jobPart => t('Parts'),
-      MoneyPurpose.batteryStock => t('Battery stock'),
+      MoneyPurpose.batteryStock => t('Battery refill'),
     };
 
 /// What it is for, with its job when it has one: "Parts for job SAN-4821",
-/// "Parts", "Battery stock".
+/// "Battery refill for job SAN-4821"; "Parts" or "Battery refill" for an
+/// older request without one.
 String purposeWithJob(MoneyRequest r) {
   final ref = r.jobReference;
-  if (r.purpose == MoneyPurpose.jobPart && ref.isNotEmpty) {
-    return t('Parts for job {id}', {'id': ltrCode(ref)});
-  }
-  return purposeLabel(r.purpose);
+  if (ref.isEmpty) return purposeLabel(r.purpose);
+  return switch (r.purpose) {
+    MoneyPurpose.jobPart => t('Parts for job {id}', {'id': ltrCode(ref)}),
+    MoneyPurpose.batteryStock =>
+      t('Battery refill for job {id}', {'id': ltrCode(ref)}),
+  };
 }
 
 String statusLabel(MoneyStatus status) => switch (status) {
@@ -54,14 +57,14 @@ String moneyAmount(num value, [String currency = '']) {
 /// comma is used there.
 String get moneySep => appIsArabic ? '، ' : ' · ';
 
-/// What a card says under the amount: the purpose, and the job or the shop.
+/// What a card says under the amount: the purpose, and the job or the vendor.
 String requestLine(MoneyRequest r) {
   final purpose = purposeWithJob(r);
   final extra = switch (r.status) {
     MoneyStatus.sent => t('sent by Fawran'),
     MoneyStatus.approved => t('finance is sending it'),
     MoneyStatus.refused when r.refusedReason.isNotEmpty => '"${r.refusedReason}"',
-    _ => r.shop,
+    _ => r.vendorName,
   };
   return extra.isEmpty ? purpose : '$purpose$moneySep$extra';
 }
