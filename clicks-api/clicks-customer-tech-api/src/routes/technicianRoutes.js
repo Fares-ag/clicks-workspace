@@ -48,6 +48,8 @@ router.get("/home-hero", approvedTechnician, technicianController.getHomeHero);
 // Money requests: the technician asks finance for purchase money.
 const moneyRequestController = require("../controllers/moneyRequestController");
 router.get("/money-requests", approvedTechnician, moneyRequestController.listMoneyRequests);
+// Before "/money-requests/:id", which would read "vendors" as an id.
+router.get("/money-requests/vendors", approvedTechnician, moneyRequestController.listVendors);
 router.post(
   "/money-requests",
   approvedTechnician,

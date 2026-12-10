@@ -11,8 +11,8 @@ const countsTag = { type: "MoneyRequests", id: "COUNTS" };
 export const moneyRequestsApi = withTags.injectEndpoints({
   endpoints: (builder) => ({
     listMoneyRequests: builder.query({
-      // Filters on every tab (5 Dec 2026). from/to are the day sent on the
-      // Sent tab and the day asked on the others; method is the Sent tab's.
+      // Filters on every tab (5 Dec 2026): the day asked on all of them; the
+      // day sent and the method on the Sent tab (9 Dec 2026: Sent has both days).
       query: ({
         status,
         page = 1,
@@ -20,9 +20,10 @@ export const moneyRequestsApi = withTags.injectEndpoints({
         technicianId,
         search,
         purpose,
-        from,
-        to,
-        dateField = "sent",
+        askedFrom,
+        askedTo,
+        sentFrom,
+        sentTo,
         method,
       } = {}) => ({
         url: "/finance/money-requests",
@@ -33,8 +34,10 @@ export const moneyRequestsApi = withTags.injectEndpoints({
           ...(technicianId ? { technician_id: technicianId } : {}),
           ...(search ? { search } : {}),
           ...(purpose ? { purpose } : {}),
-          ...(from ? { [`${dateField}_from`]: from } : {}),
-          ...(to ? { [`${dateField}_to`]: to } : {}),
+          ...(askedFrom ? { asked_from: askedFrom } : {}),
+          ...(askedTo ? { asked_to: askedTo } : {}),
+          ...(sentFrom ? { sent_from: sentFrom } : {}),
+          ...(sentTo ? { sent_to: sentTo } : {}),
           ...(method ? { transfer_method: method } : {}),
         },
       }),
@@ -50,10 +53,11 @@ export const moneyRequestsApi = withTags.injectEndpoints({
       keepUnusedDataFor: 30,
     }),
     approveMoneyRequest: builder.mutation({
-      query: ({ id, amount, note }) => ({
+      // The batch number is required to approve (owner, 9 Dec 2026).
+      query: ({ id, amount, batchNumber, note }) => ({
         url: `/finance/money-requests/${id}/approve`,
         method: "POST",
-        body: { amount, note },
+        body: { amount, batch_number: batchNumber, note },
       }),
       invalidatesTags: [listTag, countsTag],
     }),

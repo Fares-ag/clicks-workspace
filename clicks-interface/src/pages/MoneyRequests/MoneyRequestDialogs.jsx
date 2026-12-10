@@ -12,7 +12,9 @@ import { currentMarket } from "../../utils/market";
  * same checks and books the same settlement lines.
  */
 
-const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery stock" };
+const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery refill" };
+/** Longest batch number the server keeps. */
+const BATCH_NUMBER_MAX = 40;
 /** Purposes whose money, with a job given, also becomes a cost on that job. */
 const JOB_COST_PURPOSES = ["job_part"];
 const REASON_MIN = 3;
@@ -143,10 +145,12 @@ function Actions({ busy, onCancel, children }) {
 export function ApproveDialog({ request, onClose }) {
   const [approve, { isLoading }] = useApproveAdminMoneyRequestMutation();
   const [amount, setAmount] = useState(String(request.amount_requested ?? ""));
+  const [batch, setBatch] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const value = amountFrom(amount);
   const asked = Number(request.amount_requested) || 0;
+  const batchNumber = batch.trim();
 
   const submit = async () => {
     setError("");
@@ -154,10 +158,14 @@ export function ApproveDialog({ request, onClose }) {
       setError("Enter the amount to approve.");
       return;
     }
+    if (!batchNumber) {
+      setError("Enter the batch number.");
+      return;
+    }
     try {
-      await approve({ id: request.id, amount: value, note: note.trim() }).unwrap();
+      await approve({ id: request.id, amount: value, batchNumber, note: note.trim() }).unwrap();
       onClose({
-        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)}. ${firstName(request)} was told. Mark it as sent once the money is transferred.`,
+        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)} in batch ${batchNumber}. ${firstName(request)} was told. Mark it as sent once the money is transferred.`,
       });
     } catch (err) {
       const failure = actionError(err);
@@ -209,6 +217,19 @@ export function ApproveDialog({ request, onClose }) {
         </p>
       </div>
       <div className="amr-field">
+        <label htmlFor="amr-approve-batch">Batch number</label>
+        <input
+          id="amr-approve-batch"
+          type="text"
+          value={batch}
+          maxLength={BATCH_NUMBER_MAX}
+          autoComplete="off"
+          onChange={(event) => setBatch(event.target.value)}
+          required
+        />
+        <p className="amr-hint">The payment batch this request is paid in. Needed to approve.</p>
+      </div>
+      <div className="amr-field">
         <label htmlFor="amr-approve-note">
           Note to the technician <span className="amr-optional">(optional)</span>
         </label>
@@ -222,7 +243,7 @@ export function ApproveDialog({ request, onClose }) {
       </div>
       {error ? <p className="amr-form-error">{error}</p> : null}
       <Actions busy={isLoading} onCancel={() => onClose(null)}>
-        <button type="submit" className="amr-act-btn" disabled={isLoading || value === null}>
+        <button type="submit" className="amr-act-btn" disabled={isLoading || value === null || !batchNumber}>
           {isLoading ? "Approving…" : `Approve ${money(value ?? asked, request.currency)}`}
         </button>
       </Actions>
@@ -320,7 +341,9 @@ export function SentDialog({ request, onClose }) {
         id="amr-sent-title"
         title="Mark as sent"
         request={request}
-        extra={`approved ${money(approved, request.currency)}`}
+        extra={`approved ${money(approved, request.currency)}${
+          request.batch_number ? ` · batch ${request.batch_number}` : ""
+        }`}
       />
       <p className="amr-hint amr-hint--top">Do this after the money has gone to {firstName(request)}.</p>
       <div className="amr-field-row">

@@ -6,10 +6,16 @@ const mongoose = require("mongoose");
 const VendorSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
+    // The same supplier's name in Arabic, as technicians know it (owner,
+    // 9 Dec 2026). The technician app's vendor list searches both names.
+    nameAr: { type: String, default: "", trim: true, maxlength: 200 },
     category: { type: String, default: "" },
     contactPerson: { type: String, default: "" },
     phone: { type: String, default: "" },
     email: { type: String, default: "", lowercase: true, trim: true },
+    // Where finance sends this supplier's money: a Fawran number or name,
+    // or bank details (owner, 9 Dec 2026). Shown beside a money request.
+    transferDetails: { type: String, default: "", trim: true, maxlength: 200 },
     notes: { type: String, default: "", maxlength: 1000 },
     isActive: { type: Boolean, default: true },
   },

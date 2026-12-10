@@ -22,6 +22,12 @@ const { cachedCount } = require("../../../clicks-shared/utils/cachedCount");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { str, num, objectId } = require("../../../clicks-shared/utils/coerce");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const MoneyRequest = require("../../../clicks-shared/models/MoneyRequest");
+const {
+  JOB_REFERENCE_MAX,
+  cleanJobReference,
+  findJobReferenceRepeat,
+} = require("../../../clicks-shared/services/jobReference");
 const {
   parseFinanceIssueInput,
   openIssueAttentionTypes,
@@ -1930,6 +1936,86 @@ async function flagJobIssue(req, res) {
   }
 }
 
+/**
+ * PATCH /api/finance/jobs/:id/job-reference { job_reference }
+ * Finance corrects the Job ID a technician typed (owner, 9 Dec 2026: "in audit
+ * add the option for finance to edit the Job ID"). It is a label, not money,
+ * so an audited job can be corrected too. The same rule as at completion: a
+ * technician's Job ID is on one of their jobs only.
+ */
+async function updateJobReference(req, res) {
+  try {
+    const loaded = await loadCompletedJob(req.params.id);
+    if (!loaded) return res.status(404).json({ message: "Job not found" });
+    if (loaded.error) return res.status(400).json({ message: loaded.error });
+    const { job } = loaded;
+
+    const reference = cleanJobReference(req.body?.job_reference);
+    if (!reference) {
+      return res.status(400).json({ code: "JOB_ID_REQUIRED", message: "Enter the Job ID" });
+    }
+    if (reference.length > JOB_REFERENCE_MAX) {
+      return res.status(400).json({
+        code: "JOB_ID_TOO_LONG",
+        message: `Keep the Job ID to ${JOB_REFERENCE_MAX} characters or fewer`,
+      });
+    }
+    const before = String(job.job_reference || "").trim();
+    if (reference === before) {
+      return res.json({ message: "Job ID unchanged", job_reference: before, changed: false });
+    }
+
+    const technicianId = job.assignedTechnician?._id || job.assignedTechnician || null;
+    const repeat = await findJobReferenceRepeat({
+      jobId: job._id,
+      technicianId,
+      reference,
+      select: "_id job_reference clientName completed_at createdAt",
+    });
+    if (repeat) {
+      return res.status(409).json({
+        code: "JOB_ID_REPEATED",
+        message: `This technician already has Job ID ${repeat.job_reference} on another job${
+          repeat.clientName ? ` (${repeat.clientName})` : ""
+        }. Correct that job first, or enter a different number.`,
+        other_job: {
+          id: String(repeat._id),
+          job_reference: repeat.job_reference,
+          clientName: repeat.clientName || "",
+          completed_at: repeat.completed_at || repeat.createdAt || null,
+        },
+      });
+    }
+
+    // Guarded on the value it was read with: two people correcting the same
+    // job do not silently overwrite each other.
+    const changed = await Job.updateOne(
+      { _id: job._id, job_reference: before ? job.job_reference : { $in: ["", null] } },
+      { $set: { job_reference: reference } }
+    );
+    if (!changed.modifiedCount) {
+      return res.status(409).json({
+        code: "JOB_CHANGED",
+        message: "Someone else just changed this job. Reload the page and try again.",
+      });
+    }
+    // Money requests keep their own copy of the job's ID (lists, settlement notes).
+    await MoneyRequest.updateMany({ job_id: job._id }, { $set: { job_reference: reference } });
+
+    await appendFinanceAuditLog({
+      jobId: job._id,
+      action: "job_id_change",
+      financeUserId: req.financeUser._id,
+      notes: `Job ID changed from ${before || `#${String(job._id).slice(-6)} (none typed)`} to ${reference}`,
+    });
+
+    res.json({ message: "Job ID saved", job_reference: reference, changed: true });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to save the Job ID", error: err.message });
+  }
+}
+
 async function clearJobIssue(req, res) {
   try {
     const jobId = objectId(req.params.id);
@@ -2016,6 +2102,7 @@ module.exports = {
   reopenAudit,
   flagJobIssue,
   clearJobIssue,
+  updateJobReference,
   getJobHistory,
   // Shared with the monthly report, so both add money up the same way.
   moneyForJobs,

@@ -120,7 +120,7 @@
 
 .amr-table th,
 .amr-table td {
-  padding: 12px 14px;
+  padding: 12px 10px;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--color-border);
@@ -135,8 +135,39 @@
   white-space: nowrap;
 }
 
+/* Narrow gutters between ten columns; the card's own edges keep their room. */
+.amr-table th:first-child,
+.amr-table td:first-child {
+  padding-left: 16px;
+}
+.amr-table th:last-child,
+.amr-table td:last-child {
+  padding-right: 16px;
+}
+
 .amr-table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+/* The admin look gives every table 16px gutters (styles/consistency.css).
+   This table has up to ten columns, so its gutters are narrower; the
+   selector is this long only to outrank that shared rule. Phones show
+   cards, which keep the shared spacing. */
+@media (min-width: 901px) {
+  :is(#root, body) .admin-layout-main .amr-page .amr-card .amr-table.responsive-table :is(th, td) {
+    padding-inline: 10px;
+  }
+  :is(#root, body) .admin-layout-main .amr-page .amr-card .amr-table.responsive-table :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  :is(#root, body) .admin-layout-main .amr-page .amr-card .amr-table.responsive-table :is(th, td):last-child {
+    padding-right: 16px;
+  }
+}
+
+/* Who moved the request and when: wraps under the status word. */
+.amr-status {
+  min-width: 124px;
 }
 
 .amr-num,
@@ -145,9 +176,51 @@
   white-space: nowrap;
 }
 
-.amr-note {
+/* The vendor: name, Arabic name, then phone and transfer details as two
+   labelled lines. */
+.amr-vendor {
+  min-width: 168px;
   max-width: 260px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* Arabic reads right to left, but sits on the cell's left edge under the
+   English name. */
+.amr-vendor-ar {
+  text-align: left;
+}
+.amr-vendor-facts {
+  margin: 6px 0 0;
+  display: grid;
+  gap: 2px;
+}
+.amr-vendor-facts > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 6px;
+  font-size: 12px;
+  line-height: 17px;
+}
+.amr-vendor-facts dt {
+  color: var(--color-text-secondary, #667085);
+}
+.amr-vendor-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.amr-vendor-facts dd.amr-vendor-missing {
+  color: #98a2b3;
+}
+
+/* break-word, not anywhere: the column keeps the width of its longest word
+   instead of being squeezed to a letter a line. */
+.amr-note {
+  min-width: 116px;
+  max-width: 260px;
+  overflow-wrap: break-word;
+}
+/* "Parts for job 6363": never narrower than its longest word. */
+.amr-table td[data-label="For"] {
+  min-width: 84px;
 }
 
 .amr-strong {
@@ -256,20 +329,30 @@
 
 /* ---- Photo ---- */
 
-.amr-photo-btn {
+/* Sits under the note; opens the technician's photo. */
+.amr-photo-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
+  gap: 6px;
+  min-height: 30px;
+  margin-top: 6px;
+  padding: 0 10px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-bg-white);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--color-text-primary);
   cursor: pointer;
 }
 
-.amr-photo-btn:hover {
+.amr-photo-link svg {
+  width: 16px;
+  height: 16px;
+}
+
+.amr-photo-link:hover {
   background: var(--color-bg-hover);
   color: var(--color-primary);
 }
@@ -376,9 +459,31 @@
   white-space: nowrap;
 }
 
+/* The buttons stay in reach when the table is wider than the screen: their
+   column stays at the right edge while the others scroll under it. */
+.amr-table td.amr-action-cell,
+.amr-table th.amr-action-head {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+}
+.amr-table td.amr-action-cell {
+  background: var(--color-bg-white, #fff);
+}
+
 .amr-actions {
   display: inline-flex;
   gap: 8px;
+}
+
+/* Laptop widths: the two buttons stack, which gives the other columns the
+   width of one button back. */
+@media (max-width: 1600px) and (min-width: 901px) {
+  .amr-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
 }
 
 .amr-act-btn {
@@ -780,6 +885,20 @@
     grid-column: 2;
     max-width: 100%;
   }
+
+  /* Cards, not columns: nothing to pin. */
+  .amr-table td.amr-action-cell {
+    position: static;
+  }
+
+  /* A card's line is as wide as the card, whatever its column was. */
+  .amr-table.responsive-table td.amr-vendor,
+  .amr-table.responsive-table td.amr-note,
+  .amr-table.responsive-table td.amr-status,
+  .amr-table.responsive-table td[data-label="For"] {
+    min-width: 0;
+    max-width: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -807,6 +926,7 @@
   .amr-filter--search {
     flex-basis: 100%;
   }
+
 }
 
 /* Summary cards above the tabs (owner, 5 Dec 2026). */

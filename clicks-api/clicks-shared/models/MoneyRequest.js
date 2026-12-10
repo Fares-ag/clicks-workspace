@@ -51,7 +51,13 @@ const MoneyRequestSchema = new mongoose.Schema(
     amount_approved: { type: Number, default: null, min: 0 },
     amount_sent: { type: Number, default: null, min: 0 },
 
-    shop: { type: String, default: "", trim: true, maxlength: 120 },
+    // Where the money is spent. Since 9 Dec 2026 the technician picks a
+    // vendor from finance's list (owner: "choose the vendor from a mandatory
+    // drop-down list"): vendor_id, with its names as they were then in shop
+    // (English) and vendor_name_ar. An older app typed the shop's name freely.
+    vendor_id: { type: mongoose.Schema.Types.ObjectId, ref: "Vendor", default: null },
+    vendor_name_ar: { type: String, default: "", trim: true, maxlength: 200 },
+    shop: { type: String, default: "", trim: true, maxlength: 200 },
     note: { type: String, default: "", trim: true, maxlength: 500 },
     // Data URL while there is no file storage (see fileUploadService). Kept
     // out of every list: it is read on its own by the photo endpoints.
@@ -61,6 +67,9 @@ const MoneyRequestSchema = new mongoose.Schema(
     status: { type: String, enum: MONEY_REQUEST_STATUSES, default: "waiting" },
 
     finance_note: { type: String, default: "", maxlength: 500 },
+    // Finance's payment batch this request is paid in: typed when approving,
+    // and required there (owner, 9 Dec 2026). Empty on requests approved before.
+    batch_number: { type: String, default: "", trim: true, maxlength: 40 },
     refused_reason: { type: String, default: "", maxlength: 300 },
     // The transfer's reference, whatever the method (named when only Fawran existed).
     fawran_reference: { type: String, default: "", trim: true, maxlength: 60 },

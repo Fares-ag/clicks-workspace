@@ -709,3 +709,96 @@
   color: #344054;
   border: 1px solid #d0d5dd;
 }
+
+/* Job ID with finance's "Edit" (9 Dec 2026). */
+.job-id-editor {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.job-id-editor--open {
+  display: flex;
+}
+
+.job-id-input {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 220px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-bg-white);
+}
+
+.job-id-input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.job-id-edit-btn,
+.job-id-save-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.job-id-edit-btn {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-white);
+  color: var(--color-text-primary);
+}
+
+.job-id-save-btn {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.job-id-edit-btn:disabled,
+.job-id-save-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.job-id-saved {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a7f4b;
+}
+
+.job-id-hint,
+.job-id-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-secondary);
+}
+
+.job-id-error {
+  color: #b42318;
+}
+
+.job-id-other-link {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.job-id-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

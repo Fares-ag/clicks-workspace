@@ -16,6 +16,7 @@ import JobPayments from "../Refunds/JobPayments.jsx";
 import JobInspectionFee from "./JobInspectionFee.jsx";
 import JobRepzo from "./JobRepzo.jsx";
 import JobDetailIssues from "./JobDetailIssues.jsx";
+import JobIdEditor from "./JobIdEditor.jsx";
 import "./JobDetailIssues.css";
 import {
   ATTENTION_LABELS,
@@ -36,6 +37,7 @@ const HISTORY_ACTION_LABELS = {
   reopen: "Reopened",
   flag_issue: "Issue flagged",
   clear_issue: "Issue cleared",
+  job_id_change: "Job ID changed",
 };
 
 const HISTORY_BY_PREFIX = {
@@ -45,6 +47,7 @@ const HISTORY_BY_PREFIX = {
   reopen: "Reopened by",
   flag_issue: "Flagged by",
   clear_issue: "Cleared by",
+  job_id_change: "Changed by",
 };
 
 function financeAccountLabel(user) {
@@ -664,7 +667,14 @@ function JobDetail() {
           <h2>Job info</h2>
           <dl className="job-detail-dl">
             <dt>Job ID</dt>
-            <dd className="job-detail-job-id">{formatJobId(job)}</dd>
+            <dd>
+              <JobIdEditor
+                jobId={id}
+                shown={formatJobId(job)}
+                reference={String(job.job_reference || "").trim()}
+                canEdit={!isCancelled}
+              />
+            </dd>
             <dt>Client name</dt>
             <dd>{job.clientName || "—"}</dd>
             <dt>Client phone</dt>
@@ -1156,6 +1166,9 @@ function JobDetail() {
                       Reason: {entry.reason}
                     </div>
                   )}
+                  {entry.action === "job_id_change" && entry.notes ? (
+                    <div className="job-detail-history-price">{entry.notes}</div>
+                  ) : null}
                   {entry.price_before != null &&
                   entry.price_after != null &&
                   Math.abs(Number(entry.price_after) - Number(entry.price_before)) > 0.009 ? (

@@ -33,10 +33,12 @@ const VENDOR_CATEGORIES = [
 
 const emptyForm = {
   name: "",
+  nameAr: "",
   category: "",
   contactPerson: "",
   phone: "",
   email: "",
+  transferDetails: "",
   notes: "",
 };
 
@@ -103,7 +105,7 @@ function Vendors() {
       if (statusFilter === "active" && !active) return false;
       if (statusFilter === "inactive" && active) return false;
       if (!term) return true;
-      return [v.name, v.category, v.contactPerson, v.phone, v.email]
+      return [v.name, v.nameAr, v.category, v.contactPerson, v.phone, v.email, v.transferDetails]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(term));
     });
@@ -139,10 +141,12 @@ function Vendors() {
     setEditingId(vendor._id);
     setForm({
       name: vendor.name || "",
+      nameAr: vendor.nameAr || "",
       category: vendor.category || "",
       contactPerson: vendor.contactPerson || "",
       phone: vendor.phone || "",
       email: vendor.email || "",
+      transferDetails: vendor.transferDetails || "",
       notes: vendor.notes || "",
     });
     setFormError("");
@@ -170,10 +174,12 @@ function Vendors() {
     }
     const payload = {
       name,
+      nameAr: form.nameAr.trim(),
       category: form.category.trim(),
       contactPerson: form.contactPerson.trim(),
       phone: form.phone.trim(),
       email,
+      transferDetails: form.transferDetails.trim(),
       notes: form.notes.trim().slice(0, 1000),
     };
     try {
@@ -220,7 +226,7 @@ function Vendors() {
     {
       title: "Vendor",
       key: "name",
-      width: "26%",
+      width: "22%",
       render: (row) => {
         const active = row.isActive !== false;
         return (
@@ -231,6 +237,11 @@ function Vendors() {
                 <span className="vendor-category-tag">{row.category}</span>
               ) : null}
             </div>
+            {row.nameAr ? (
+              <div className="vendor-name-ar" dir="rtl" lang="ar">
+                {row.nameAr}
+              </div>
+            ) : null}
             {row.notes ? (
               <div className="vendor-notes" title={row.notes}>
                 {row.notes}
@@ -243,7 +254,7 @@ function Vendors() {
     {
       title: "Contact person",
       key: "contactPerson",
-      width: "16%",
+      width: "13%",
       render: (row) => (
         <span className="vendor-text">{row.contactPerson || "—"}</span>
       ),
@@ -251,13 +262,21 @@ function Vendors() {
     {
       title: "Phone",
       key: "phone",
-      width: "15%",
+      width: "13%",
       render: (row) => <span className="vendor-text">{row.phone || "—"}</span>,
+    },
+    {
+      title: "Transfer details",
+      key: "transferDetails",
+      width: "16%",
+      render: (row) => (
+        <span className="vendor-text vendor-transfer">{row.transferDetails || "—"}</span>
+      ),
     },
     {
       title: "Email",
       key: "email",
-      width: "20%",
+      width: "14%",
       render: (row) => (
         <span className="vendor-text vendor-email">{row.email || "—"}</span>
       ),
@@ -265,7 +284,7 @@ function Vendors() {
     {
       title: "Status",
       key: "isActive",
-      width: "11%",
+      width: "10%",
       render: (row) => <VendorStatusPill active={row.isActive !== false} />,
     },
     {
@@ -426,6 +445,21 @@ function Vendors() {
                 />
               </div>
               <div className="vendors-form-group">
+                <label htmlFor="vendor-name-ar">Arabic name</label>
+                <input
+                  id="vendor-name-ar"
+                  dir="rtl"
+                  lang="ar"
+                  value={form.nameAr}
+                  maxLength={200}
+                  placeholder="الاسم بالعربية"
+                  onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
+                />
+                <span className="vendors-form-hint vendors-form-hint--start">
+                  Technicians find the vendor by either name.
+                </span>
+              </div>
+              <div className="vendors-form-group">
                 <label htmlFor="vendor-category">Category</label>
                 <select
                   id="vendor-category"
@@ -465,6 +499,21 @@ function Vendors() {
                   placeholder="+974…"
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />
+              </div>
+              <div className="vendors-form-group">
+                <label htmlFor="vendor-transfer">Transfer details (Fawran)</label>
+                <input
+                  id="vendor-transfer"
+                  value={form.transferDetails}
+                  maxLength={200}
+                  placeholder="Fawran number or bank details"
+                  onChange={(e) =>
+                    setForm({ ...form, transferDetails: e.target.value })
+                  }
+                />
+                <span className="vendors-form-hint vendors-form-hint--start">
+                  Shown beside a money request that names this vendor.
+                </span>
               </div>
               <div className="vendors-form-group vendors-form-group--full">
                 <label htmlFor="vendor-email">Email</label>

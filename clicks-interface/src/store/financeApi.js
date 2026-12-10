@@ -73,9 +73,21 @@ export const financeApi = apiSlice.injectEndpoints({
     // Technicians' money requests: the list finance sees. Full admins can
     // also approve, refuse and mark them sent (owner, 3 Dec 2026).
     getAdminMoneyRequests: builder.query({
-      // search, purpose, from, to: the Sent tab's filters (from/to = day sent).
+      // search, purpose, from, to: the Sent tab's filters (from/to = day sent;
+      // askedFrom/askedTo = day asked, 9 Dec 2026).
       // method: how the money went (fawran also finds sent requests saved before 5 Dec 2026).
-      query: ({ status = "waiting", page = 1, limit = 20, search, purpose, from, to, method } = {}) => {
+      query: ({
+        status = "waiting",
+        page = 1,
+        limit = 20,
+        search,
+        purpose,
+        from,
+        to,
+        askedFrom,
+        askedTo,
+        method,
+      } = {}) => {
         const params = new URLSearchParams();
         params.set("status", status);
         params.set("page", String(page));
@@ -84,6 +96,8 @@ export const financeApi = apiSlice.injectEndpoints({
         if (purpose) params.set("purpose", purpose);
         if (from) params.set("sent_from", from);
         if (to) params.set("sent_to", to);
+        if (askedFrom) params.set("asked_from", askedFrom);
+        if (askedTo) params.set("asked_to", askedTo);
         if (method) params.set("transfer_method", method);
         return { url: `/finance-overview/money-requests?${params.toString()}`, method: "GET" };
       },
@@ -94,10 +108,11 @@ export const financeApi = apiSlice.injectEndpoints({
       keepUnusedDataFor: 300,
     }),
     approveAdminMoneyRequest: builder.mutation({
-      query: ({ id, amount, note }) => ({
+      // The batch number is required to approve (owner, 9 Dec 2026).
+      query: ({ id, amount, batchNumber, note }) => ({
         url: `/finance-overview/money-requests/${id}/approve`,
         method: "POST",
-        body: { amount, note },
+        body: { amount, batch_number: batchNumber, note },
       }),
       invalidatesTags: ["FinanceOverview", "NavBadges"],
     }),

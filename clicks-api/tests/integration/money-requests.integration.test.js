@@ -47,6 +47,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearCollections();
   postToTechApi.mockClear();
+  // The Job ID rule is off unless a test switches it on.
+  delete process.env.MONEY_REQUEST_JOB_REQUIRED;
 });
 
 function qatarToday() {
@@ -71,8 +73,15 @@ async function setup() {
   return { technician, job, tech: bearer(technicianToken(technician._id)) };
 }
 
+// Every request names a job (owner, 9 Dec 2026). setup() gives the technician
+// job SAN-4821; a test about the job itself passes its own `job` or `job_id`
+// (or `job: ""` for none).
 async function ask(tech, fields) {
-  return request(techApp).post("/api/technicians/money-requests").set(tech).send(fields);
+  const named = "job" in fields || "job_id" in fields;
+  return request(techApp)
+    .post("/api/technicians/money-requests")
+    .set(tech)
+    .send(named ? fields : { ...fields, job: "SAN-4821" });
 }
 
 async function createDraftSettlement(finance, technician) {
@@ -89,7 +98,7 @@ async function approveAndSend(finance, id, { approve = 300, sent = approve, refe
   const approved = await request(adminApp)
     .post(`/api/finance/money-requests/${id}/approve`)
     .set(finance)
-    .send({ amount: approve, note: "Our usual supplier has it for 300." });
+    .send({ batch_number: "B-2041", amount: approve, note: "Our usual supplier has it for 300." });
   expect(approved.status).toBe(200);
   const done = await request(adminApp)
     .post(`/api/finance/money-requests/${id}/sent`)
@@ -178,6 +187,7 @@ describe("technician side", () => {
       job_id: String(job._id),
     });
     expect(cancelledJob.body.code).toBe("JOB_NOT_FOUND");
+    await Job.updateOne({ _id: job._id }, { $set: { job_status: "arrived" } });
 
     const tooBig = await request(techApp)
       .post("/api/technicians/money-requests")
@@ -185,20 +195,51 @@ describe("technician side", () => {
       .field("purpose", "battery_stock")
       .field("amount", "80")
       .field("note", "Jack")
+      .field("job", "SAN-4821")
       .attach("photo", Buffer.alloc(700 * 1024, 1), { filename: "big.jpg", contentType: "image/jpeg" });
     expect(tooBig.status).toBe(413);
     expect(tooBig.body.code).toBe("PHOTO_TOO_LARGE");
     expect(await MoneyRequest.countDocuments()).toBe(0);
   });
 
-  test("the job is optional, and can be typed as the app shows it", async () => {
+  test("for now a request needs no Job ID; one that is typed is still checked (owner, 10 Dec 2026)", async () => {
     const { tech, job } = await setup();
-    // A general purchase with no job.
-    // Parts with no job (a general purchase).
-    const loosePart = await ask(tech, { purpose: "job_part", amount: 30, note: "Fuses for the van" });
-    expect(loosePart.status).toBe(201);
-    expect(loosePart.body.request).toMatchObject({ purpose: "job_part", purpose_label: "Parts", job: null });
-    // Only parts and battery stock are asked for (owner, 1 Dec).
+    expect(process.env.MONEY_REQUEST_JOB_REQUIRED).toBeUndefined();
+    // No job, from any app, for parts and for a battery refill.
+    // (From 1.2.16 the app also names a vendor; that rule has its own tests.)
+    const versions = [undefined, "1.2.14", "1.2.15", "1.2.15+29"];
+    for (const [index, version] of versions.entries()) {
+      const purpose = index % 2 ? "battery_stock" : "job_part";
+      const call = request(techApp).post("/api/technicians/money-requests").set(tech);
+      if (version) call.set("x-app-version", version);
+      const res = await call.send({ purpose, amount: 30, note: "Fuses for the van", job: "" });
+      expect(res.status).toBe(201);
+      expect(res.body.request.job).toBeNull();
+    }
+    expect(await MoneyRequest.countDocuments()).toBe(4);
+    // A request with no job is sent like any other: nothing goes on a job.
+    // A typed Job ID still has to be one of the technician's jobs.
+    await MoneyRequest.deleteMany({});
+    const named = await ask(tech, { purpose: "job_part", amount: 80, note: "Puller", job: "san-4821" });
+    expect(named.status).toBe(201);
+    expect(named.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
+    const wrong = await ask(tech, { purpose: "job_part", amount: 80, note: "Puller", job: "9999" });
+    expect(wrong.status).toBe(404);
+    expect(wrong.body.code).toBe("JOB_NOT_FOUND");
+    expect(wrong.body.message).toMatch(/leave it empty/);
+  });
+
+  test("with the rule switched on, every request names a job (owner, 9 Dec 2026), typed as the app shows it", async () => {
+    process.env.MONEY_REQUEST_JOB_REQUIRED = "true";
+    const { tech, job } = await setup();
+    // No job: refused, for parts and for a battery refill, with a code for the app.
+    for (const purpose of ["job_part", "battery_stock"]) {
+      const none = await ask(tech, { purpose, amount: 30, note: "Fuses for the van", job: "" });
+      expect(none.status).toBe(400);
+      expect(none.body.code).toBe("JOB_REQUIRED");
+    }
+    expect(await MoneyRequest.countDocuments()).toBe(0);
+    // Only parts and battery refills are asked for (owner, 1 Dec).
     for (const gone of ["petrol", "tool", "other"]) {
       expect((await ask(tech, { purpose: gone, amount: 10, note: "something" })).body.code).toBe(
         "INVALID_PURPOSE"
@@ -211,10 +252,37 @@ describe("technician side", () => {
     // Typed with Arabic digits.
     const arabic = await ask(tech, { purpose: "job_part", amount: 15, note: "Tape", job: "SAN-٤٨٢١" });
     expect(arabic.body.request.job).toEqual({ id: String(job._id), reference: "SAN-4821" });
-    // Battery stock never belongs to a job: a job ID is ignored.
-    const stock = await ask(tech, { purpose: "battery_stock", amount: 400, note: "2 batteries", job: "SAN-4821" });
-    expect(stock.status).toBe(201);
-    expect(stock.body.request.job).toBeNull();
+    // A battery refill names its job too, under its new name.
+    const refill = await ask(tech, { purpose: "battery_stock", amount: 400, note: "2 batteries", job: "SAN-4821" });
+    expect(refill.status).toBe(201);
+    expect(refill.body.request).toMatchObject({
+      purpose_label: "Battery refill",
+      job: { id: String(job._id), reference: "SAN-4821" },
+    });
+    // A job ID that is not one of the technician's jobs.
+    const wrong = await ask(tech, { purpose: "battery_stock", amount: 400, note: "2 batteries", job: "9999" });
+    expect(wrong.status).toBe(404);
+    expect(wrong.body.code).toBe("JOB_NOT_FOUND");
+  });
+
+  test("with the rule switched on, an app from before it can still ask for a battery refill without a job", async () => {
+    process.env.MONEY_REQUEST_JOB_REQUIRED = "true";
+    const { tech } = await setup();
+    const send = (version, purpose) =>
+      request(techApp)
+        .post("/api/technicians/money-requests")
+        .set(tech)
+        .set("x-app-version", version)
+        .send({ purpose, amount: 100, note: "2 batteries" });
+    // Its battery form has no job box, so the server lets it through.
+    const old = await send("1.2.14", "battery_stock");
+    expect(old.status).toBe(201);
+    expect(old.body.request.job).toBeNull();
+    // Its parts form has the box: the rule applies.
+    expect((await send("1.2.14", "job_part")).body.code).toBe("JOB_REQUIRED");
+    // The app with the new form.
+    expect((await send("1.2.15", "battery_stock")).body.code).toBe("JOB_REQUIRED");
+    expect((await send("1.3.0", "battery_stock")).body.code).toBe("JOB_REQUIRED");
   });
 
   test("a job without a reference is found by # and the end of its id", async () => {
@@ -250,7 +318,7 @@ describe("technician side", () => {
     await request(adminApp)
       .post(`/api/finance/money-requests/${second.id}/approve`)
       .set(finance)
-      .send({ amount: 100 });
+      .send({ batch_number: "B-2041", amount: 100 });
     const late = await request(techApp)
       .post(`/api/technicians/money-requests/${second.id}/cancel`)
       .set(tech);
@@ -294,7 +362,7 @@ describe("finance side", () => {
     const approved = await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/approve`)
       .set(finance)
-      .send({ amount: 300, note: "Buy the 300 one." });
+      .send({ batch_number: "B-2041", amount: 300, note: "Buy the 300 one." });
     expect(approved.status).toBe(200);
     expect(approved.body.request).toMatchObject({
       status: "approved",
@@ -320,7 +388,7 @@ describe("finance side", () => {
     const again = await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/approve`)
       .set(finance)
-      .send({ amount: 300 });
+      .send({ batch_number: "B-2041", amount: 300 });
     expect(again.status).toBe(409);
     expect(again.body.code).toBe("NOT_WAITING");
 
@@ -346,7 +414,7 @@ describe("finance side", () => {
     await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/approve`)
       .set(finance)
-      .send({ amount: 120 });
+      .send({ batch_number: "B-2041", amount: 120 });
     const refused = await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/refuse`)
       .set(finance)
@@ -481,7 +549,7 @@ describe("finance side", () => {
     expect(again.entries.filter((e) => e.money_request_id === asked.id)).toHaveLength(2);
   });
 
-  test("parts for a job go on the job's costs; parts without a job do not", async () => {
+  test("parts for a job go on the job's costs; a battery refill's job is a reference only", async () => {
     const { tech, job } = await setup();
     const finance = await financeAuth();
     const forJob = (await ask(tech, { purpose: "job_part", amount: 70, note: "Coolant", job: "SAN-4821" })).body.request;
@@ -492,8 +560,11 @@ describe("finance side", () => {
     expect(costs[0]).toMatchObject({ amount: 70, receipt_ref: "" });
     expect(costs[0].label).toMatch(/^Parts \(money request MR-\d+\)/);
 
-    const noJob = (await ask(tech, { purpose: "job_part", amount: 20, note: "Fuses" })).body.request;
-    const plain = await approveAndSend(finance, noJob.id, { approve: 20, reference: "" });
+    // The battery's cost is already in the settlement: it is not added to the job again.
+    const refill = (await ask(tech, { purpose: "battery_stock", amount: 20, note: "1 battery", job: "SAN-4821" }))
+      .body.request;
+    const plain = await approveAndSend(finance, refill.id, { approve: 20, reference: "" });
+    expect(plain.request.job).toMatchObject({ reference: "SAN-4821" });
     expect(plain.request.job_cost_added).toBeNull();
     expect((await Job.findById(job._id).lean()).finance_extra_costs).toHaveLength(1);
   });
@@ -518,7 +589,7 @@ describe("finance side", () => {
     await request(adminApp)
       .post(`/api/finance/money-requests/${asked.id}/approve`)
       .set(finance)
-      .send({ amount: 100 });
+      .send({ batch_number: "B-2041", amount: 100 });
     const send = (body) =>
       request(adminApp).post(`/api/finance/money-requests/${asked.id}/sent`).set(finance).send(body);
     expect((await send({ amount: -5, reference: "FW" })).body.code).toBe("INVALID_AMOUNT");
@@ -556,7 +627,7 @@ describe("finance side", () => {
     const approve = await request(adminApp)
       .post(`/api/finance/money-requests/${egypt.insertedId}/approve`)
       .set(finance)
-      .send({ amount: 200 });
+      .send({ batch_number: "B-2041", amount: 200 });
     expect(approve.status).toBe(404);
   });
 
@@ -565,7 +636,7 @@ describe("finance side", () => {
     const asked = (await ask(tech, { purpose: "battery_stock", amount: 100, note: "tank" })).body.request;
     expect((await request(adminApp).get("/api/finance/money-requests")).status).toBe(401);
     expect(
-      (await request(adminApp).post(`/api/finance/money-requests/${asked.id}/approve`).send({ amount: 1 }))
+      (await request(adminApp).post(`/api/finance/money-requests/${asked.id}/approve`).send({ batch_number: "B-2041", amount: 1 }))
         .status
     ).toBe(401);
   });

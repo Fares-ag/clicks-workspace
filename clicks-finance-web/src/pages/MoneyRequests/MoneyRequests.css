@@ -107,6 +107,8 @@
   opacity: 0.7;
 }
 
+/* Ten columns on the Sent tab: narrower gutters than the other money tables,
+   so Waiting and Approved fit a laptop without cutting off their buttons. */
 .mr-table {
   min-width: 1040px;
 }
@@ -116,7 +118,15 @@
 }
 .mr-table th,
 .mr-table td {
-  padding-inline: 16px;
+  padding-inline: 10px;
+}
+.mr-table th:first-child,
+.mr-table td:first-child {
+  padding-inline-start: 16px;
+}
+.mr-table th:last-child,
+.mr-table td:last-child {
+  padding-inline-end: 16px;
 }
 .mr-table td {
   vertical-align: top;
@@ -147,10 +157,50 @@
   color: #98a2b3;
 }
 
+/* The vendor: name, Arabic name, then phone and transfer details as two
+   labelled lines, so finance reads where to send the money without opening
+   the vendor. */
+.mr-vendor {
+  min-width: 176px;
+  max-width: 260px;
+  overflow-wrap: break-word;
+}
+/* Arabic reads right to left, but sits on the cell's left edge under the
+   English name. */
+.mr-vendor-ar {
+  text-align: left;
+}
+.mr-vendor-facts {
+  margin: 6px 0 0;
+  display: grid;
+  gap: 2px;
+}
+.mr-vendor-facts > div {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 6px;
+  font-size: 12px;
+  line-height: 17px;
+}
+.mr-vendor-facts dt {
+  color: #667085;
+}
+.mr-vendor-facts dd {
+  margin: 0;
+  color: #101828;
+  font-variant-numeric: tabular-nums;
+}
+.mr-vendor-facts dd.mr-vendor-missing {
+  color: #98a2b3;
+}
+
+/* break-word, not anywhere: the column keeps the width of its longest word
+   instead of being squeezed to a letter a line. */
 .mr-note {
-  max-width: 280px;
+  min-width: 130px;
+  max-width: 240px;
   color: #344054;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mr-amount {
@@ -170,7 +220,19 @@
 }
 
 .mr-outcome {
-  min-width: 190px;
+  min-width: 160px;
+}
+
+/* Approve and Refuse stay in reach when the table is wider than the screen:
+   their column stays at the right edge while the others scroll under it. */
+.mr-table td.mr-action-cell,
+.mr-table th.mr-action-head {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+}
+.mr-table td.mr-action-cell {
+  background: #fff;
 }
 
 .mr-reason {
@@ -281,21 +343,30 @@
   outline-offset: 2px;
 }
 
-#root .mr-photo-btn {
-  width: 44px;
-  height: 44px;
+/* Sits under the note; opens the technician's photo. */
+#root .mr-photo-link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  margin-top: 6px;
+  padding: 0 10px;
   border: 1px solid #eaecf0;
   border-radius: 8px;
   background: #f2f4f7;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
   color: #475467;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
+#root .mr-photo-link svg {
+  width: 16px;
+  height: 16px;
+}
 @media (hover: hover) and (pointer: fine) {
-  #root .mr-photo-btn:hover {
+  #root .mr-photo-link:hover {
     background: #fff;
     border-color: #d0d5dd;
   }
@@ -596,13 +667,18 @@ select.mr-filter-input {
     color: #98a2b3;
   }
   .mr-table td.mr-for,
+  .mr-table td.mr-vendor,
   .mr-table td.mr-note,
   .mr-table td.mr-outcome,
   .mr-table td.mr-action-cell {
     grid-column: 1 / -1;
   }
-  .mr-note {
+  .mr-note,
+  .mr-vendor {
     max-width: none;
+  }
+  .mr-table td.mr-action-cell {
+    position: static;
   }
   .mr-amount {
     text-align: start;

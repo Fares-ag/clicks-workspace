@@ -114,6 +114,19 @@ export const portalApi = financeApi.injectEndpoints({
         historyTag(id),
       ],
     }),
+    // Finance corrects the Job ID the technician typed (9 Dec 2026).
+    updateJobReference: builder.mutation({
+      query: ({ id, jobReference }) => ({
+        url: `/finance/jobs/${id}/job-reference`,
+        method: "PATCH",
+        body: { job_reference: jobReference },
+      }),
+      invalidatesTags: (_r, _e, { id }) => [
+        "Jobs",
+        { type: "Job", id },
+        historyTag(id),
+      ],
+    }),
     flagJobIssue: builder.mutation({
       query: ({ id, type, note }) => ({
         url: `/finance/jobs/${id}/issues`,
@@ -361,6 +374,7 @@ export const {
   useReauditJobMutation,
   useFlagJobIssueMutation,
   useClearJobIssueMutation,
+  useUpdateJobReferenceMutation,
   useListVendorsQuery,
   useCreateVendorMutation,
   useUpdateVendorMutation,

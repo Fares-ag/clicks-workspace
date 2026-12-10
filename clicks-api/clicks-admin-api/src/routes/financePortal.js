@@ -127,6 +127,11 @@ router.post(
   financePortalController.clearJobIssue
 );
 router.get("/jobs/:id", authenticateFinance, financePortalController.getJob);
+router.patch(
+  "/jobs/:id/job-reference",
+  authenticateFinance,
+  financePortalController.updateJobReference
+);
 router.patch("/jobs/:id/finance", authenticateFinance, financePortalController.updateFinance);
 router.post("/jobs/:id/audit", authenticateFinance, financePortalController.auditJob);
 // Re-auditing an audited job is the one way past the lock without reopening it:

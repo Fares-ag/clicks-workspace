@@ -5,17 +5,20 @@ const { captureHandledError } = require("../../../clicks-shared/middleware/sentr
 
 // Projection shared by every vendor response so the finance portal always sees
 // the same keys back from list / create / update.
-const VENDOR_FIELDS = "name category contactPerson phone email notes isActive createdAt";
+const VENDOR_FIELDS =
+  "name nameAr category contactPerson phone email transferDetails notes isActive createdAt";
 
 function serializeVendor(vendor) {
   if (!vendor) return null;
   return {
     _id: vendor._id,
     name: vendor.name || "",
+    nameAr: vendor.nameAr || "",
     category: vendor.category || "",
     contactPerson: vendor.contactPerson || "",
     phone: vendor.phone || "",
     email: vendor.email || "",
+    transferDetails: vendor.transferDetails || "",
     notes: vendor.notes || "",
     isActive: vendor.isActive !== false,
     createdAt: vendor.createdAt,
@@ -35,6 +38,12 @@ function parseVendorBody(body, { requireName }) {
     const name = str(src.name, { maxLength: 200 }).trim();
     if (!name) return { error: "Vendor name is required" };
     fields.name = name;
+  }
+  if (src.nameAr !== undefined) {
+    fields.nameAr = str(src.nameAr, { maxLength: 200 }).trim();
+  }
+  if (src.transferDetails !== undefined) {
+    fields.transferDetails = str(src.transferDetails, { maxLength: 200 }).trim();
   }
   if (src.category !== undefined) {
     fields.category = str(src.category, { maxLength: 120 }).trim();
@@ -74,10 +83,12 @@ async function listVendors(req, res) {
       const rx = new RegExp(escapeRegex(search), "i");
       query.$or = [
         { name: rx },
+        { nameAr: rx },
         { category: rx },
         { contactPerson: rx },
         { phone: rx },
         { email: rx },
+        { transferDetails: rx },
       ];
     }
 

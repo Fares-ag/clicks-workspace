@@ -8,6 +8,7 @@ import {
 } from "../../store/moneyRequestsApi";
 import { qatarToday } from "../Jobs/jobFilters";
 import {
+  BATCH_NUMBER_MAX,
   DEFAULT_TRANSFER_METHOD,
   JOB_COST_PURPOSES,
   TRANSFER_METHODS,
@@ -73,10 +74,12 @@ function amountFrom(text) {
 export function ApproveDialog({ request, onClose }) {
   const [approve, { isLoading }] = useApproveMoneyRequestMutation();
   const [amount, setAmount] = useState(String(request.amount_requested ?? ""));
+  const [batch, setBatch] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const value = amountFrom(amount);
   const asked = Number(request.amount_requested) || 0;
+  const batchNumber = batch.trim();
 
   const submit = async () => {
     setError("");
@@ -84,10 +87,14 @@ export function ApproveDialog({ request, onClose }) {
       setError("Enter the amount to approve.");
       return;
     }
+    if (!batchNumber) {
+      setError("Enter the batch number.");
+      return;
+    }
     try {
-      await approve({ id: request.id, amount: value, note: note.trim() }).unwrap();
+      await approve({ id: request.id, amount: value, batchNumber, note: note.trim() }).unwrap();
       onClose({
-        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)}. ${firstName(request)} was told. Mark it as sent once the money is transferred.`,
+        message: `Approved ${requestLabel(request)} for ${money(value, request.currency)} in batch ${batchNumber}. ${firstName(request)} was told. Mark it as sent once the money is transferred.`,
       });
     } catch (err) {
       const failure = actionError(err);
@@ -139,6 +146,19 @@ export function ApproveDialog({ request, onClose }) {
         </p>
       </div>
       <div className="settlement-form-group mr-gap-top">
+        <label htmlFor="mr-approve-batch">Batch number</label>
+        <input
+          id="mr-approve-batch"
+          type="text"
+          value={batch}
+          maxLength={BATCH_NUMBER_MAX}
+          autoComplete="off"
+          onChange={(event) => setBatch(event.target.value)}
+          required
+        />
+        <p className="settlement-form-hint">The payment batch this request is paid in. Needed to approve.</p>
+      </div>
+      <div className="settlement-form-group mr-gap-top">
         <label htmlFor="mr-approve-note">
           Note to the technician <span className="mr-optional">(optional)</span>
         </label>
@@ -160,7 +180,7 @@ export function ApproveDialog({ request, onClose }) {
         >
           Cancel
         </button>
-        <PrimaryButton type="submit" disabled={isLoading || value === null}>
+        <PrimaryButton type="submit" disabled={isLoading || value === null || !batchNumber}>
           {isLoading ? "Approving…" : `Approve ${money(value ?? asked, request.currency)}`}
         </PrimaryButton>
       </div>
@@ -277,7 +297,9 @@ export function SentDialog({ request, onClose }) {
         id="mr-sent-title"
         title="Mark as sent"
         request={request}
-        extra={`approved ${money(approved, request.currency)}`}
+        extra={`approved ${money(approved, request.currency)}${
+          request.batch_number ? ` · batch ${request.batch_number}` : ""
+        }`}
       />
       <div className="settlement-form-grid">
         <div className="settlement-form-group">

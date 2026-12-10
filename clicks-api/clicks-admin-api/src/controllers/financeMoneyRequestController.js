@@ -15,6 +15,7 @@
 const {
   MoneyRequest,
   Technician,
+  Vendor,
   FinanceUser,
   Admin,
   TechnicianSettlement,
@@ -49,6 +50,7 @@ const { technicianSearchFilter } = require("./technicianController");
 const STATUSES = ["waiting", "approved", "sent", "refused", "cancelled"];
 const MAX_LIMIT = 100;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const BATCH_NUMBER_MAX = 40;
 
 function technicianName(tech) {
   return `${tech?.firstName || ""} ${tech?.lastName || ""}`.trim();
@@ -105,7 +107,8 @@ async function serializeForFinance(docs) {
   const userIds = idsOf(USER_FIELDS);
   const adminIds = idsOf(USER_FIELDS.map((field) => `${field}_admin`));
   const settlementIds = [...new Set(docs.map((doc) => doc.settlement_id).filter(Boolean).map(String))];
-  const [technicians, users, admins, settlements] = await Promise.all([
+  const vendorIds = [...new Set(docs.map((doc) => doc.vendor_id).filter(Boolean).map(String))];
+  const [technicians, users, admins, settlements, vendors] = await Promise.all([
     technicianIds.length
       ? Technician.find({ _id: { $in: technicianIds } }).select("firstName lastName phone").lean()
       : [],
@@ -114,7 +117,13 @@ async function serializeForFinance(docs) {
     settlementIds.length
       ? TechnicianSettlement.find({ _id: { $in: settlementIds } }).select("number status").lean()
       : [],
+    // The vendor as finance keeps it today: a corrected phone or transfer
+    // detail shows on every request that names the vendor.
+    vendorIds.length
+      ? Vendor.find({ _id: { $in: vendorIds } }).select("name nameAr phone transferDetails").lean()
+      : [],
   ]);
+  const vendorById = new Map(vendors.map((vendor) => [String(vendor._id), vendor]));
   const techById = new Map(technicians.map((tech) => [String(tech._id), tech]));
   const financeNames = new Map(users.map((u) => [String(u._id), u.name || ""]));
   // "(admin)" so finance can tell an admin did it, in both portals.
@@ -130,8 +139,20 @@ async function serializeForFinance(docs) {
   return docs.map((doc) => {
     const tech = techById.get(String(doc.technician_id));
     const settlement = doc.settlement_id ? settlementById.get(String(doc.settlement_id)) : null;
+    const vendor = doc.vendor_id ? vendorById.get(String(doc.vendor_id)) : null;
     return {
       ...serializeForTechnician(doc),
+      // The vendor the technician picked, with what finance needs to pay it.
+      // Null for a request from an older app (its typed shop is in `shop`).
+      vendor: doc.vendor_id
+        ? {
+            id: String(doc.vendor_id),
+            name: vendor?.name || doc.shop || "",
+            name_ar: vendor?.nameAr || doc.vendor_name_ar || "",
+            phone: vendor?.phone || "",
+            transfer_details: vendor?.transferDetails || "",
+          }
+        : null,
       technician: {
         id: String(doc.technician_id),
         name: technicianName(tech) || "Unknown technician",
@@ -146,6 +167,7 @@ async function serializeForFinance(docs) {
       settlement: settlement
         ? { id: String(settlement._id), number: settlement.number, status: settlement.status }
         : null,
+      batch_number: doc.batch_number || "",
       job_cost_added: doc.job_cost_added ?? null,
       job_cost_note: doc.job_cost_note || "",
     };
@@ -227,8 +249,9 @@ function noonOf(value) {
  *   sent_to          YYYY-MM-DD, last day sent (inclusive)
  *   transfer_method  fawran | bank_transfer | cash (Fawran also finds requests
  *                    sent before methods existed)
- *   search           MR-123 or 123, a job reference, a transfer reference, or
- *                    a technician's name or phone
+ *   search           MR-123 or 123, a job reference, a transfer reference, a
+ *                    batch number, a vendor's name (English or Arabic), or a
+ *                    technician's name or phone
  * Returns the conditions to add to the list's filter (none when no filter is set).
  */
 async function listFilterConditions(query) {
@@ -266,7 +289,13 @@ async function listFilterConditions(query) {
   const search = str(query.search, { maxLength: 64 }).trim();
   if (search) {
     const text = new RegExp(escapeRegex(search.replace(/^#/, "")), "i");
-    const or = [{ job_reference: text }, { fawran_reference: text }];
+    const or = [
+      { job_reference: text },
+      { fawran_reference: text },
+      { batch_number: text },
+      { shop: text },
+      { vendor_name_ar: text },
+    ];
     const number = search.match(/^(?:MR[-\s]?)?#?(\d{1,9})$/i);
     if (number) or.push({ number: Number(number[1]) });
     // A technician the same way the Technicians list finds one: name or phone.
@@ -313,9 +342,8 @@ async function listMoneyRequests(req, res) {
     const conditions = await listFilterConditions(req.query);
     if (conditions.length) filter.$and = conditions;
     const onlySent = statuses.length === 1 && statuses[0] === "sent";
-    // Waiting and approved are a queue: oldest first. The rest: newest first.
-    const queue = statuses.every((s) => s === "waiting" || s === "approved");
-    const sort = queue ? { createdAt: 1 } : { updatedAt: -1 };
+    // Every tab: by the day asked, newest first (owner, 9 Dec 2026).
+    const sort = { createdAt: -1, _id: -1 };
 
     const countFilter = technicianId ? { technician_id: technicianId } : {};
     // The page's summary cards (owner, 5 Dec 2026): the whole picture, not the
@@ -417,7 +445,7 @@ async function getMoneyRequestPhoto(req, res) {
   }
 }
 
-// POST /api/finance/money-requests/:id/approve { amount, note }
+// POST /api/finance/money-requests/:id/approve { amount, batch_number, note }
 async function approveMoneyRequest(req, res) {
   try {
     const id = objectId(req.params.id);
@@ -425,6 +453,17 @@ async function approveMoneyRequest(req, res) {
     const amount = parseAmount(req.body?.amount);
     if (amount === null) {
       return res.status(400).json({ code: "INVALID_AMOUNT", message: "Enter an amount above 0" });
+    }
+    // No approval without the payment batch it goes in (owner, 9 Dec 2026).
+    const batch = str(req.body?.batch_number, { maxLength: 200 }).trim();
+    if (!batch) {
+      return res.status(400).json({ code: "BATCH_REQUIRED", message: "Enter the batch number" });
+    }
+    if (batch.length > BATCH_NUMBER_MAX) {
+      return res.status(400).json({
+        code: "BATCH_TOO_LONG",
+        message: `Keep the batch number to ${BATCH_NUMBER_MAX} characters or fewer`,
+      });
     }
     const note = str(req.body?.note, { maxLength: 500 }).trim();
     const actor = actorOf(req);
@@ -436,6 +475,7 @@ async function approveMoneyRequest(req, res) {
         $set: {
           status: "approved",
           amount_approved: amount,
+          batch_number: batch,
           finance_note: note,
           ...actor.by("approved_by"),
           approved_at: now,
@@ -452,6 +492,7 @@ async function approveMoneyRequest(req, res) {
     auditAdminAction(req, actor, updated, "approve", {
       amount_requested: updated.amount_requested,
       amount_approved: amount,
+      batch_number: batch,
       note,
     });
     await tellTechnician(updated, req);

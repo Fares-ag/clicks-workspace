@@ -7,9 +7,12 @@
 const MoneyRequest = require("../../../clicks-shared/models/MoneyRequest");
 const Job = require("../../../clicks-shared/models/Job");
 const Technician = require("../../../clicks-shared/models/Technician");
+const Vendor = require("../../../clicks-shared/models/Vendor");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const {
-  JOB_PURPOSES,
+  JOB_REQUIRED_FROM_APP_VERSION,
+  jobRequired,
+  VENDOR_REQUIRED_FROM_APP_VERSION,
   MAX_WAITING_PER_TECHNICIAN,
   MAX_AMOUNT,
   ensureMoneyRequestIndexes,
@@ -21,6 +24,7 @@ const { nextSequence } = require("../../../clicks-shared/services/sequence");
 const { roundMoney } = require("../../../clicks-shared/utils/technicianSettlement");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { uploadFile } = require("../services/fileUploadService");
+const { compareVersions } = require("../utils/appVersion");
 
 const PURPOSES = MoneyRequest.MONEY_REQUEST_PURPOSES;
 /** A stored photo larger than this is refused: the app shrinks photos first. */
@@ -91,6 +95,33 @@ async function findOwn(req) {
   return MoneyRequest.findOne({ _id: id, technician_id: req.user.id }).lean();
 }
 
+/**
+ * GET /api/technicians/money-requests/vendors
+ * Finance's active vendors in the technician's market, for the form's list:
+ * the two names only (the app searches both). Phone and transfer details are
+ * finance's and stay in the finance portal.
+ */
+async function listVendors(req, res) {
+  try {
+    const vendors = await Vendor.find({ isActive: { $ne: false } })
+      .select("name nameAr category")
+      .sort({ name: 1 })
+      .limit(2000)
+      .lean();
+    res.json({
+      vendors: vendors.map((vendor) => ({
+        id: String(vendor._id),
+        name: vendor.name || "",
+        name_ar: vendor.nameAr || "",
+        category: vendor.category || "",
+      })),
+    });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to load the vendors", error: err.message });
+  }
+}
+
 // GET /api/technicians/money-requests
 async function listMoneyRequests(req, res) {
   try {
@@ -147,27 +178,53 @@ async function createMoneyRequest(req, res) {
     if (note.length < 3) {
       return fail(res, 400, "NOTE_REQUIRED", "Write what you need to buy.");
     }
-    const shop = text(body.shop, 120);
-
-    // The job is optional (owner, 1 Dec): parts may name one, by the job ID
-    // the technician types or by the job the form was opened from. Battery
-    // stock never does.
+    // A request names its job by the Job ID the technician types or by the
+    // job the form was opened from; a job that is named must be one of the
+    // technician's own. Naming one is not required for now (owner, 10 Dec
+    // 2026; see jobRequired). When the rule is on (owner, 9 Dec 2026) the one
+    // exception is a battery refill from an app older than the rule, whose
+    // form has no job box for it.
+    const jobId = String(body.job_id || "").trim();
+    const typed = text(body.job, 64);
     let job = null;
-    if (JOB_PURPOSES.includes(purpose)) {
-      const jobId = String(body.job_id || "").trim();
-      const typed = text(body.job, 64);
-      if (jobId || typed) {
-        job = await findOwnJob(technicianId, { jobId, typed });
-        if (!job) {
-          return fail(
-            res,
-            404,
-            "JOB_NOT_FOUND",
-            "That job ID is not one of your jobs. Check it or leave it empty."
-          );
-        }
+    if (jobId || typed) {
+      job = await findOwnJob(technicianId, { jobId, typed });
+      if (!job) {
+        return fail(
+          res,
+          404,
+          "JOB_NOT_FOUND",
+          jobRequired()
+            ? "That Job ID is not one of your jobs. Check the number, or open the job and ask from there."
+            : "That Job ID is not one of your jobs. Check the number, or leave it empty."
+        );
+      }
+    } else if (jobRequired()) {
+      const appIsOlder =
+        compareVersions(req.headers["x-app-version"], JOB_REQUIRED_FROM_APP_VERSION) === -1;
+      if (!(purpose === "battery_stock" && appIsOlder)) {
+        return fail(res, 400, "JOB_REQUIRED", "Enter the Job ID this money is for.");
       }
     }
+
+    // The vendor, picked from finance's list (owner, 9 Dec 2026). An app from
+    // before the list types a shop's name instead, or nothing.
+    const vendorId = String(body.vendor_id || "").trim();
+    let vendor = null;
+    if (vendorId) {
+      vendor = isObjectId(vendorId)
+        ? await Vendor.findOne({ _id: vendorId, isActive: { $ne: false } }).select("name nameAr").lean()
+        : null;
+      if (!vendor) {
+        return fail(res, 404, "VENDOR_NOT_FOUND", "Choose the vendor from the list.");
+      }
+    } else {
+      const cmp = compareVersions(req.headers["x-app-version"], VENDOR_REQUIRED_FROM_APP_VERSION);
+      if (cmp !== null && cmp >= 0) {
+        return fail(res, 400, "VENDOR_REQUIRED", "Choose the vendor.");
+      }
+    }
+    const shop = vendor ? String(vendor.name || "").slice(0, 200) : text(body.shop, 120);
 
     const waiting = await MoneyRequest.countDocuments({ technician_id: technicianId, status: "waiting" });
     if (waiting >= MAX_WAITING_PER_TECHNICIAN) {
@@ -199,6 +256,8 @@ async function createMoneyRequest(req, res) {
       job_reference: job ? jobReference(job) : "",
       amount_requested: roundMoney(amount),
       shop,
+      vendor_id: vendor?._id || null,
+      vendor_name_ar: vendor ? String(vendor.nameAr || "").slice(0, 200) : "",
       note,
       photo,
       has_photo: Boolean(photo),
@@ -309,6 +368,7 @@ async function notifyMoneyRequestUpdated(req, res) {
 }
 
 module.exports = {
+  listVendors,
   listMoneyRequests,
   createMoneyRequest,
   getMoneyRequest,

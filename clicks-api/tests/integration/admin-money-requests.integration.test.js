@@ -78,7 +78,7 @@ async function setup() {
   await request(techApp)
     .post("/api/technicians/money-requests")
     .set(tech)
-    .send({ purpose: "battery_stock", amount: 1200, note: "6 batteries for the van" })
+    .send({ purpose: "battery_stock", amount: 1200, note: "6 batteries for the van", job: "SAN-4821" })
     .expect(201);
   return {
     technician,
@@ -94,7 +94,7 @@ test("a full admin sees the requests finance sees, with who acted", async () => 
   await request(adminApp)
     .post(`/api/finance/money-requests/${first.id}/approve`)
     .set(finance)
-    .send({ amount: 300, note: "Our supplier has it for 300." })
+    .send({ batch_number: "B-2041", amount: 300, note: "Our supplier has it for 300." })
     .expect(200);
 
   const waiting = await request(adminApp).get("/api/finance-overview/money-requests").set(admin);
@@ -137,7 +137,11 @@ const toldTechnician = (status) =>
 test("a full admin approves, then marks sent: booked as finance would, under the admin's name", async () => {
   const { technician, first, admin } = await setup();
 
-  const approved = await act(admin, first.id, "approve", { amount: 300, note: "Our supplier has it for 300." });
+  const approved = await act(admin, first.id, "approve", {
+    amount: 300,
+    batch_number: "B-2041",
+    note: "Our supplier has it for 300.",
+  });
   expect(approved.status).toBe(200);
   expect(approved.body.request).toMatchObject({
     status: "approved",
@@ -206,7 +210,7 @@ test("a full admin refuses with a reason; finance's own actions still work", asy
   const byFinance = await request(adminApp)
     .post(`/api/finance/money-requests/${first.id}/approve`)
     .set(finance)
-    .send({ amount: 350 });
+    .send({ batch_number: "B-2041", amount: 350 });
   expect(byFinance.status).toBe(200);
   expect(byFinance.body.request.approved_by_admin).toBe(false);
   expect(byFinance.body.request.approved_by_name).not.toMatch(/\(admin\)/);
@@ -218,28 +222,28 @@ test("a full admin refuses with a reason; finance's own actions still work", asy
 
 test("the same request cannot be acted on twice, by an admin or by finance", async () => {
   const { first, admin } = await setup();
-  expect((await act(admin, first.id, "approve", { amount: 350 })).status).toBe(200);
+  expect((await act(admin, first.id, "approve", { amount: 350, batch_number: "B-2041" })).status).toBe(200);
 
-  const again = await act(admin, first.id, "approve", { amount: 350 });
+  const again = await act(admin, first.id, "approve", { amount: 350, batch_number: "B-2041" });
   expect(again.status).toBe(409);
   const finance = await financeAuth();
   const financeAgain = await request(adminApp)
     .post(`/api/finance/money-requests/${first.id}/approve`)
     .set(finance)
-    .send({ amount: 350 });
+    .send({ batch_number: "B-2041", amount: 350 });
   expect(financeAgain.status).toBe(409);
 
   // Not approved yet: cannot be marked sent.
   const battery = await MoneyRequest.findOne({ purpose: "battery_stock" }).lean();
   expect((await act(admin, battery._id, "sent", { amount: 1200 })).status).toBe(409);
   expect((await act(admin, battery._id, "approve", { amount: 0 })).status).toBe(400);
-  expect((await act(admin, "507f1f77bcf86cd799439099", "approve", { amount: 10 })).status).toBe(404);
+  expect((await act(admin, "507f1f77bcf86cd799439099", "approve", { amount: 10, batch_number: "B-1" })).status).toBe(404);
 
   // An admin token is still not a finance sign-in.
   const viaFinance = await request(adminApp)
     .post(`/api/finance/money-requests/${battery._id}/approve`)
     .set(admin)
-    .send({ amount: 350 });
+    .send({ batch_number: "B-2041", amount: 350 });
   expect([401, 403]).toContain(viaFinance.status);
 });
 

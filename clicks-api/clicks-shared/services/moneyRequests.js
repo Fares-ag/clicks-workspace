@@ -13,13 +13,44 @@ const Job = require("../models/Job");
 const { computeSettlementTotals, roundMoney } = require("../utils/technicianSettlement");
 const { currentCurrency, currentTimezone } = require("../utils/countryContext");
 
+// "Battery refill" was "Battery stock" until 9 Dec 2026 (owner's wording); the
+// stored word is still battery_stock.
 const PURPOSE_LABELS = {
   job_part: "Parts",
-  battery_stock: "Battery stock",
+  battery_stock: "Battery refill",
 };
 
-/** Purposes that may name a job (optional). Battery stock is the van's own. */
-const JOB_PURPOSES = ["job_part"];
+/**
+ * Every request names the job it is for (owner, 9 Dec 2026: "it should be
+ * mandatory to add a job ID"). An app from before then has no job box for a
+ * battery refill, so the server lets that one through without a job.
+ */
+const JOB_REQUIRED_FROM_APP_VERSION = "1.2.15";
+
+/**
+ * The rule above is switched off "just for now" (owner, 10 Dec 2026: "let the
+ * technicians request money even without the job id"): jobs are not always
+ * in the system when the money is needed. A Job ID that is typed is still
+ * checked. MONEY_REQUEST_JOB_REQUIRED=true on the tech API brings the rule
+ * back without a code change.
+ */
+function jobRequired() {
+  return String(process.env.MONEY_REQUEST_JOB_REQUIRED || "").trim().toLowerCase() === "true";
+}
+
+/**
+ * Every request names the vendor the money is spent at, picked from finance's
+ * list (owner, 9 Dec 2026). An app from before then has no list: it types a
+ * shop's name, or nothing, and the server lets that through.
+ */
+const VENDOR_REQUIRED_FROM_APP_VERSION = "1.2.16";
+
+/**
+ * Purposes whose money also goes on the named job's costs. A battery refill
+ * names its job as a reference only: the battery's cost is already in the
+ * settlement (battery cost), so adding it here would count it twice.
+ */
+const JOB_COST_PURPOSES = ["job_part"];
 
 /**
  * How finance sent the money (owner, 5 Dec 2026). The settlement lines are
@@ -112,6 +143,10 @@ function serializeForTechnician(doc) {
     amount_sent: money(doc.amount_sent),
     job: doc.job_id ? { id: String(doc.job_id), reference: doc.job_reference || "" } : null,
     shop: doc.shop || "",
+    // The vendor picked from finance's list, by the names it had then.
+    vendor: doc.vendor_id
+      ? { id: String(doc.vendor_id), name: doc.shop || "", name_ar: doc.vendor_name_ar || "" }
+      : null,
     note: doc.note || "",
     has_photo: Boolean(doc.has_photo),
     finance_note: doc.finance_note || "",
@@ -253,14 +288,15 @@ async function releaseFromSettlement(settlementId) {
  * there. Returns { added, note }; added is null when no job was named.
  */
 async function addJobCost(request) {
-  if (!JOB_PURPOSES.includes(request.purpose) || !request.job_id) return { added: null, note: "" };
+  if (!JOB_COST_PURPOSES.includes(request.purpose) || !request.job_id) return { added: null, note: "" };
   const what = PURPOSE_LABELS[request.purpose] || "Purchase";
   const cost = {
+    // A picked vendor is the row's own vendor; a typed shop goes in the words.
     label: `${what} (money request ${requestLabel(request.number)})${
-      request.shop ? `: ${request.shop}` : ""
+      request.shop && !request.vendor_id ? `: ${request.shop}` : ""
     }`.slice(0, 200),
     amount: roundMoney(request.amount_sent),
-    vendor_id: null,
+    vendor_id: request.vendor_id || null,
     receipt_ref: request.fawran_reference ? transferText(request) : "",
     discount: 0,
   };
@@ -283,7 +319,10 @@ function isObjectId(value) {
 
 module.exports = {
   PURPOSE_LABELS,
-  JOB_PURPOSES,
+  JOB_COST_PURPOSES,
+  JOB_REQUIRED_FROM_APP_VERSION,
+  jobRequired,
+  VENDOR_REQUIRED_FROM_APP_VERSION,
   TRANSFER_METHOD_LABELS,
   DEFAULT_TRANSFER_METHOD,
   transferMethodOf,

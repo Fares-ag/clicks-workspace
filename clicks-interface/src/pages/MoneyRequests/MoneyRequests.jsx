@@ -42,9 +42,13 @@ const EMPTY = {
   refused: "No refused or cancelled requests.",
 };
 
-const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery stock" };
+const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery refill" };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** The Sent tab's filters, kept in the address so a filtered list can be shared. */
+/**
+ * The Sent tab's filters, kept in the address so a filtered list can be shared.
+ * from/to are the day the request was asked: they were the day sent until
+ * 9 Dec 2026, when the owner asked for the request date instead.
+ */
 const FILTER_KEYS = ["q", "purpose", "method", "from", "to"];
 const METHOD_KEYS = TRANSFER_METHODS.map((item) => item.value);
 
@@ -161,7 +165,7 @@ function PhotoViewer({ request, onClose }) {
   );
 }
 
-/** What the request is for: purpose, the job (linked) and the shop. */
+/** What the request is for: purpose and the job (linked). The vendor has its own column. */
 function ForCell({ request }) {
   const joiner = request.purpose === "job_part" ? " for job " : " · job ";
   return (
@@ -177,7 +181,51 @@ function ForCell({ request }) {
           </>
         ) : null}
       </div>
-      {request.shop ? <div className="amr-sub">{request.shop}</div> : null}
+    </td>
+  );
+}
+
+/**
+ * Where the money is spent: the vendor the technician picked, with the phone
+ * and transfer details finance keeps for it (owner, 9 Dec 2026). A request
+ * from an older app has only the shop's name as the technician typed it.
+ */
+function VendorCell({ request }) {
+  const vendor = request.vendor;
+  if (!vendor) {
+    return (
+      <td data-label="Vendor" className="amr-vendor">
+        {request.shop ? (
+          <>
+            <div className="amr-strong">{request.shop}</div>
+            <div className="amr-sub">Typed by the technician</div>
+          </>
+        ) : (
+          <span className="amr-none">—</span>
+        )}
+      </td>
+    );
+  }
+  return (
+    <td data-label="Vendor" className="amr-vendor">
+      <div className="amr-strong">{vendor.name || "—"}</div>
+      {vendor.name_ar ? (
+        <div className="amr-sub amr-vendor-ar" dir="rtl" lang="ar">
+          {vendor.name_ar}
+        </div>
+      ) : null}
+      <dl className="amr-vendor-facts">
+        <div>
+          <dt>Phone</dt>
+          <dd className={vendor.phone ? "amr-nowrap" : "amr-vendor-missing"}>{vendor.phone || "Not set"}</dd>
+        </div>
+        <div>
+          <dt>Transfer</dt>
+          <dd className={vendor.transfer_details ? "" : "amr-vendor-missing"}>
+            {vendor.transfer_details || "Not set"}
+          </dd>
+        </div>
+      </dl>
     </td>
   );
 }
@@ -203,16 +251,16 @@ function AmountCell({ request }) {
 function StatusCell({ request, now }) {
   if (request.status === "waiting") {
     return (
-      <td data-label="Status">
-        <span className="amr-pill amr-pill--amber">Waiting for approval</span>
+      <td className="amr-status" data-label="Status">
+        <span className="amr-pill amr-pill--amber">Waiting</span>
         <div className="amr-sub">for {timeAgo(request.created_at, now).replace(" ago", "") || "a moment"}</div>
       </td>
     );
   }
   if (request.status === "approved") {
     return (
-      <td data-label="Status">
-        <span className="amr-pill amr-pill--blue">Approved, not sent yet</span>
+      <td className="amr-status" data-label="Status">
+        <span className="amr-pill amr-pill--blue">Approved</span>
         {request.approved_by_name ? (
           <div className="amr-sub">
             by {request.approved_by_name}
@@ -224,7 +272,7 @@ function StatusCell({ request, now }) {
   }
   if (request.status === "sent") {
     return (
-      <td data-label="Status">
+      <td className="amr-status" data-label="Status">
         <span className="amr-pill amr-pill--green">
           Sent{request.sent_date ? ` ${formatDay(request.sent_date)}` : ""}
         </span>
@@ -232,7 +280,7 @@ function StatusCell({ request, now }) {
         <div className="amr-sub">
           {request.settlement?.number ? `In settlement ${request.settlement.number}` : "Goes into the next settlement"}
         </div>
-        {request.job ? (
+        {request.job && request.purpose === "job_part" ? (
           <div className={`amr-sub${request.job_cost_added ? " amr-ok" : " amr-warn"}`}>
             {request.job_cost_added ? "Added to the job's costs" : request.job_cost_note || "Not added to the job's costs"}
           </div>
@@ -242,14 +290,14 @@ function StatusCell({ request, now }) {
   }
   if (request.status === "cancelled") {
     return (
-      <td data-label="Status">
+      <td className="amr-status" data-label="Status">
         <span className="amr-pill amr-pill--grey">Cancelled by the technician</span>
         {request.cancelled_at ? <div className="amr-sub">{timeAgo(request.cancelled_at, now)}</div> : null}
       </td>
     );
   }
   return (
-    <td data-label="Status">
+    <td className="amr-status" data-label="Status">
       <span className="amr-pill amr-pill--red">Refused</span>
       {request.refused_reason ? <div className="amr-reason">{request.refused_reason}</div> : null}
       {request.refused_by_name ? <div className="amr-sub">by {request.refused_by_name}</div> : null}
@@ -292,7 +340,20 @@ function MethodCell({ request }) {
   );
 }
 
-function RequestRow({ request, onPhoto, onAction, withActions, showMethod, now }) {
+/** The payment batch typed when approving (owner, 9 Dec 2026). */
+function BatchCell({ request }) {
+  return (
+    <td data-label="Batch number">
+      {request.batch_number ? (
+        <span className="amr-strong amr-nowrap">{request.batch_number}</span>
+      ) : (
+        <span className="amr-none">—</span>
+      )}
+    </td>
+  );
+}
+
+function RequestRow({ request, onPhoto, onAction, withActions, showMethod, showBatch, now }) {
   return (
     <tr>
       <td data-label="Request">
@@ -304,25 +365,26 @@ function RequestRow({ request, onPhoto, onAction, withActions, showMethod, now }
         {request.technician?.phone ? <div className="amr-sub amr-nowrap">{request.technician.phone}</div> : null}
       </td>
       <ForCell request={request} />
+      <VendorCell request={request} />
       <td className="amr-note" data-label="Note">
         <div>{request.note || "—"}</div>
         {request.finance_note ? <div className="amr-sub">Note to technician: {request.finance_note}</div> : null}
-      </td>
-      <td data-label="Photo">
+        {/* The photo opens from here: its own column cost the table a
+            laptop screen's width once the vendor was added (9 Dec 2026). */}
         {request.has_photo ? (
           <button
             type="button"
-            className="amr-photo-btn"
+            className="amr-photo-link"
             aria-label={`Open the photo of ${requestLabel(request)}`}
             onClick={() => onPhoto(request)}
           >
             <PhotoIcon />
+            Photo
           </button>
-        ) : (
-          <span className="amr-none">None</span>
-        )}
+        ) : null}
       </td>
       <AmountCell request={request} />
+      {showBatch ? <BatchCell request={request} /> : null}
       {showMethod ? <MethodCell request={request} /> : null}
       <StatusCell request={request} now={now} />
       {withActions ? <ActionCell request={request} onAction={onAction} /> : null}
@@ -331,7 +393,18 @@ function RequestRow({ request, onPhoto, onAction, withActions, showMethod, now }
 }
 
 /** The Sent tab's filters (owner, 3 Dec 2026: "in money request in sent add filters"). */
-function SentFilters({ searchText, onSearchText, purpose, method, from, to, today, onChange, onClear, active }) {
+function SentFilters({
+  searchText,
+  onSearchText,
+  purpose,
+  method,
+  from,
+  to,
+  today,
+  onChange,
+  onClear,
+  active,
+}) {
   return (
     <div className="amr-filters" role="search" aria-label="Filter sent requests">
       <div className="amr-filter amr-filter--search">
@@ -339,7 +412,7 @@ function SentFilters({ searchText, onSearchText, purpose, method, from, to, toda
         <input
           id="amr-filter-search"
           type="search"
-          placeholder="MR number, job, technician name or phone"
+          placeholder="MR number, job, batch, vendor, technician name or phone"
           value={searchText}
           maxLength={64}
           onChange={(event) => onSearchText(event.target.value)}
@@ -368,7 +441,7 @@ function SentFilters({ searchText, onSearchText, purpose, method, from, to, toda
         </select>
       </div>
       <div className="amr-filter">
-        <label htmlFor="amr-filter-from">Sent from</label>
+        <label htmlFor="amr-filter-from">Asked from</label>
         <input
           id="amr-filter-from"
           type="date"
@@ -378,7 +451,7 @@ function SentFilters({ searchText, onSearchText, purpose, method, from, to, toda
         />
       </div>
       <div className="amr-filter">
-        <label htmlFor="amr-filter-to">Sent to</label>
+        <label htmlFor="amr-filter-to">Asked to</label>
         <input
           id="amr-filter-to"
           type="date"
@@ -496,7 +569,8 @@ function MoneyRequests() {
       status: tab === "refused" ? "refused,cancelled" : tab,
       page,
       limit: PAGE_SIZE,
-      ...(onSent ? { search: q, purpose, method, from, to } : {}),
+      // The days are the day asked (the server's asked_from / asked_to).
+      ...(onSent ? { search: q, purpose, method, askedFrom: from, askedTo: to } : {}),
     },
     { pollingInterval: pageVisible ? 60000 : 0, refetchOnMountOrArgChange: true }
   );
@@ -513,7 +587,9 @@ function MoneyRequests() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // Open requests can be acted on: those two tabs get the Action column.
   const withActions = tab === "waiting" || tab === "approved";
-  const columns = withActions || onSent ? 8 : 7;
+  // Nothing waiting has a batch yet: it is typed when approving.
+  const showBatch = tab !== "waiting";
+  const columns = 7 + (withActions || onSent ? 1 : 0) + (showBatch ? 1 : 0);
 
   const switchTab = (key) => {
     setPage(1);
@@ -568,7 +644,7 @@ function MoneyRequests() {
         <div>
           <h1 className="amr-title">Money requests</h1>
           <p className="amr-subtitle">
-            What technicians asked for in their app: parts and battery stock, sent by Fawran, bank transfer or cash.
+            What technicians asked for in their app: parts and battery refills, sent by Fawran, bank transfer or cash.
           </p>
         </div>
         <span className="amr-readonly-note">
@@ -655,9 +731,10 @@ function MoneyRequests() {
                 <th>Request</th>
                 <th>Technician</th>
                 <th>For</th>
+                <th>Vendor</th>
                 <th>Note</th>
-                <th>Photo</th>
                 <th className="amr-num">Amount</th>
+                {showBatch ? <th>Batch #</th> : null}
                 {onSent ? <th>Method</th> : null}
                 <th>Status</th>
                 {withActions ? <th className="amr-action-head">Action</th> : null}
@@ -696,6 +773,7 @@ function MoneyRequests() {
                     onPhoto={setPhoto}
                     withActions={withActions}
                     showMethod={onSent}
+                    showBatch={showBatch}
                     onAction={(kind, row) => {
                       setNotice(null);
                       setDialog({ kind, request: row });

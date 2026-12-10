@@ -9,7 +9,8 @@ const FinanceAuditLogSchema = new mongoose.Schema({
   },
   action: {
     type: String,
-    enum: ["update", "audit", "reopen", "reaudit", "flag_issue", "clear_issue"],
+    // "job_id_change": finance corrected the Job ID; notes say from what to what.
+    enum: ["update", "audit", "reopen", "reaudit", "flag_issue", "clear_issue", "job_id_change"],
     required: true,
   },
   finance_revenue: { type: Number, default: null },

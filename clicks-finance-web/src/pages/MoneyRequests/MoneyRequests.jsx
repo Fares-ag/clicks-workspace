@@ -8,6 +8,7 @@ import {
 import { playChime, useSoundOn } from "../../utils/requestChime";
 import { ApproveDialog, PhotoDialog, RefuseDialog, SentDialog } from "./MoneyRequestDialogs.jsx";
 import {
+  JOB_COST_PURPOSES,
   PURPOSE_LABELS,
   STALE_MESSAGE,
   TRANSFER_METHODS,
@@ -38,12 +39,13 @@ const PAGE_SIZE = 20;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Filters on every tab (owner, 5 Dec 2026), kept in the address so a filtered
- * list can be shared. from/to are the day sent on the Sent tab and the day
- * asked on the others; method is the Sent tab's.
+ * list can be shared. from/to are the day the request was asked, on every tab:
+ * the Sent tab filtered by the day sent until 9 Dec 2026, when the owner
+ * asked for the request date there too. method is the Sent tab's.
  */
 const FILTER_KEYS = ["q", "purpose", "from", "to", "method"];
 /** Kept when changing tab: they mean the same on every tab. */
-const SHARED_FILTER_KEYS = ["q", "purpose"];
+const SHARED_FILTER_KEYS = ["q", "purpose", "from", "to"];
 const METHOD_KEYS = TRANSFER_METHODS.map((method) => method.value);
 
 const EMPTY = {
@@ -72,7 +74,7 @@ function PhotoIcon() {
   );
 }
 
-/** What the request is for: purpose, the job (linked) and the shop. */
+/** What the request is for: purpose and the job (linked). The vendor has its own column. */
 function ForCell({ request }) {
   return (
     <td data-label="For" className="mr-for">
@@ -87,7 +89,51 @@ function ForCell({ request }) {
           </>
         ) : null}
       </div>
-      {request.shop ? <div className="mr-sub">{request.shop}</div> : null}
+    </td>
+  );
+}
+
+/**
+ * Where the money is spent: the vendor the technician picked, with the phone
+ * and transfer details finance keeps for it (owner, 9 Dec 2026). A request
+ * from an older app has only the shop's name as the technician typed it.
+ */
+function VendorCell({ request }) {
+  const vendor = request.vendor;
+  if (!vendor) {
+    return (
+      <td data-label="Vendor" className="mr-vendor">
+        {request.shop ? (
+          <>
+            <div className="mr-strong">{request.shop}</div>
+            <div className="mr-sub">Typed by the technician</div>
+          </>
+        ) : (
+          <span className="mr-none">—</span>
+        )}
+      </td>
+    );
+  }
+  return (
+    <td data-label="Vendor" className="mr-vendor">
+      <div className="mr-strong">{vendor.name || "—"}</div>
+      {vendor.name_ar ? (
+        <div className="mr-sub mr-vendor-ar" dir="rtl" lang="ar">
+          {vendor.name_ar}
+        </div>
+      ) : null}
+      <dl className="mr-vendor-facts">
+        <div>
+          <dt>Phone</dt>
+          <dd className={vendor.phone ? "mr-nowrap" : "mr-vendor-missing"}>{vendor.phone || "Not set"}</dd>
+        </div>
+        <div>
+          <dt>Transfer</dt>
+          <dd className={vendor.transfer_details ? "" : "mr-vendor-missing"}>
+            {vendor.transfer_details || "Not set"}
+          </dd>
+        </div>
+      </dl>
     </td>
   );
 }
@@ -164,7 +210,7 @@ function OutcomeCell({ request, onAction }) {
             "Goes into the next settlement"
           )}
         </div>
-        {request.job ? (
+        {request.job && JOB_COST_PURPOSES.includes(request.purpose) ? (
           <div className={`mr-sub${request.job_cost_added ? " mr-ok" : " mr-warn"}`}>
             {request.job_cost_added ? "Added to job costs" : request.job_cost_note || "Not added to job costs"}
           </div>
@@ -205,7 +251,20 @@ function MethodCell({ request }) {
   );
 }
 
-function RequestRow({ request, onAction, onPhoto, now, showMethod }) {
+/** The payment batch typed when approving (owner, 9 Dec 2026). */
+function BatchCell({ request }) {
+  return (
+    <td className="mr-batch" data-label="Batch number">
+      {request.batch_number ? (
+        <span className="mr-strong mr-nowrap">{request.batch_number}</span>
+      ) : (
+        <span className="mr-none">—</span>
+      )}
+    </td>
+  );
+}
+
+function RequestRow({ request, onAction, onPhoto, now, showMethod, showBatch }) {
   const asked = askedAt(request.created_at);
   return (
     <tr>
@@ -223,25 +282,26 @@ function RequestRow({ request, onAction, onPhoto, now, showMethod }) {
         {request.technician?.phone ? <div className="mr-sub mr-nowrap">{request.technician.phone}</div> : null}
       </td>
       <ForCell request={request} />
+      <VendorCell request={request} />
       <td className="mr-note" data-label="Note">
         <div>{request.note || "—"}</div>
         {request.finance_note ? <div className="mr-sub">Your note: {request.finance_note}</div> : null}
-      </td>
-      <td data-label="Photo">
+        {/* The photo opens from here: its own column cost the table a
+            laptop screen's width once the vendor was added (9 Dec 2026). */}
         {request.has_photo ? (
           <button
             type="button"
-            className="mr-photo-btn"
+            className="mr-photo-link"
             aria-label={`Open the photo of ${requestLabel(request)}`}
             onClick={() => onPhoto(request)}
           >
             <PhotoIcon />
+            Photo
           </button>
-        ) : (
-          <span className="mr-none">None</span>
-        )}
+        ) : null}
       </td>
       <AmountCell request={request} />
+      {showBatch ? <BatchCell request={request} /> : null}
       {showMethod ? <MethodCell request={request} /> : null}
       <OutcomeCell request={request} onAction={onAction} />
     </tr>
@@ -250,13 +310,23 @@ function RequestRow({ request, onAction, onPhoto, now, showMethod }) {
 
 /**
  * The list's filters, on every tab (owner, 3 Dec 2026 on the Sent tab; 5 Dec
- * on all of them). The days are the day sent on the Sent tab and the day
- * asked on the others; the transfer method only means something once sent.
+ * on all of them). The days are the day the request was asked, on every tab
+ * (owner, 9 Dec 2026); the transfer method only means something once sent.
  */
-function ListFilters({ tab, searchText, onSearchText, purpose, from, to, method, onChange, onClear, active }) {
+function ListFilters({
+  tab,
+  searchText,
+  onSearchText,
+  purpose,
+  from,
+  to,
+  method,
+  onChange,
+  onClear,
+  active,
+}) {
   const today = todayKey();
   const onSent = tab === "sent";
-  const dayWord = onSent ? "Sent" : "Asked";
   return (
     <div className="mr-filters" role="search" aria-label={`Filter ${TABS.find((t) => t.key === tab)?.noun || ""} requests`}>
       <div className="mr-filter mr-filter--search">
@@ -267,7 +337,13 @@ function ListFilters({ tab, searchText, onSearchText, purpose, from, to, method,
           id="mr-filter-search"
           type="search"
           className="mr-filter-input"
-          placeholder={onSent ? "Technician, job, reference or MR number" : "Technician, job or MR number"}
+          placeholder={
+            tab === "waiting"
+              ? "Technician, vendor, job or MR number"
+              : onSent
+                ? "Technician, vendor, job, batch or reference"
+                : "Technician, vendor, job, batch or MR number"
+          }
           value={searchText}
           maxLength={64}
           onChange={(event) => onSearchText(event.target.value)}
@@ -313,7 +389,7 @@ function ListFilters({ tab, searchText, onSearchText, purpose, from, to, method,
       ) : null}
       <div className="mr-filter">
         <label className="mr-filter-label" htmlFor="mr-filter-from">
-          {dayWord} from
+          Asked from
         </label>
         <input
           id="mr-filter-from"
@@ -326,7 +402,7 @@ function ListFilters({ tab, searchText, onSearchText, purpose, from, to, method,
       </div>
       <div className="mr-filter">
         <label className="mr-filter-label" htmlFor="mr-filter-to">
-          {dayWord} to
+          Asked to
         </label>
         <input
           id="mr-filter-to"
@@ -448,9 +524,8 @@ function MoneyRequests() {
     limit: PAGE_SIZE,
     search: q,
     purpose,
-    from,
-    to,
-    dateField: onSent ? "sent" : "asked",
+    askedFrom: from,
+    askedTo: to,
     method,
   });
 
@@ -479,8 +554,8 @@ function MoneyRequests() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const tabCounts = counts || liveCounts || {};
 
-  // The search and "For" stay when the tab changes; the days do not (they are
-  // the day sent on one tab and the day asked on the others), nor the method.
+  // The search, "For" and the days asked stay when the tab changes (they mean
+  // the same on every tab); the method does not: it is the Sent tab's.
   const switchTab = (key) => {
     setPage(1);
     setNotice(null);
@@ -552,7 +627,9 @@ function MoneyRequests() {
   };
 
   const lastHeader = tab === "sent" ? "Sent" : tab === "refused" ? "Outcome" : "";
-  const columnCount = onSent ? 8 : 7;
+  // Nothing waiting has a batch yet: it is typed when approving.
+  const showBatch = tab !== "waiting";
+  const columnCount = 7 + (showBatch ? 1 : 0) + (onSent ? 1 : 0);
 
   return (
     <div className="money-page mr-page">
@@ -652,11 +729,14 @@ function MoneyRequests() {
                 <th>Asked on</th>
                 <th>Technician</th>
                 <th>For</th>
+                <th>Vendor</th>
                 <th>Note</th>
-                <th>Photo</th>
                 <th className="num">Amount</th>
+                {showBatch ? <th>Batch #</th> : null}
                 {onSent ? <th>Method</th> : null}
-                <th>{lastHeader || <span className="mr-visually-hidden">Actions</span>}</th>
+                <th className={lastHeader ? undefined : "mr-action-head"}>
+                  {lastHeader || <span className="mr-visually-hidden">Actions</span>}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -688,6 +768,7 @@ function MoneyRequests() {
                     request={request}
                     now={now}
                     showMethod={onSent}
+                    showBatch={showBatch}
                     onAction={(kind, row) => {
                       setNotice(null);
                       setDialog({ kind, request: row });

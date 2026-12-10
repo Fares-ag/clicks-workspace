@@ -2,11 +2,14 @@ import { formatMoney } from "../Jobs/jobFilters";
 import { cur, tz } from "../../utils/market";
 
 // Technicians buy only two things with this money (owner, 1 Dec): parts and
-// battery stock.
+// batteries. "Battery refill" was "Battery stock" until 9 Dec 2026.
 export const PURPOSE_LABELS = {
   job_part: "Parts",
-  battery_stock: "Battery stock",
+  battery_stock: "Battery refill",
 };
+
+/** Longest batch number the server keeps. */
+export const BATCH_NUMBER_MAX = 40;
 
 /**
  * How finance sent the money (owner, 5 Dec 2026: "add the transfer method").
@@ -41,7 +44,7 @@ export function jobJoiner(request) {
   return request.purpose === "job_part" ? " for job " : " · job ";
 }
 
-/** "Parts for job SAN-4821", "Parts", "Battery stock". */
+/** "Parts for job SAN-4821", "Battery refill · job 4821", "Parts". */
 export function purposeWithJob(request) {
   if (request?.job?.reference) {
     return `${purposeLabel(request)}${jobJoiner(request)}${request.job.reference}`;
