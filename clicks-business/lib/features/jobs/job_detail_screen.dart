@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:clicks_business/core/helper/job_location_display.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../core/components/sanad_widgets.dart';
 import '../../core/constants/job_status_labels.dart';
+import '../../core/motion/content_switcher.dart';
 import '../../core/theme/app_colors.dart';
 import 'jobs_cubit.dart';
 
@@ -27,7 +29,10 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _load(silent: true));
+    _poll = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _load(silent: true),
+    );
   }
 
   @override
@@ -47,6 +52,14 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final job = await cubit.fetchJob(widget.jobId);
     await cubit.close();
     if (!mounted) return;
+    // A background refresh that brings back the same job redraws nothing.
+    if (silent &&
+        job != null &&
+        _job != null &&
+        _error == null &&
+        _same(job, _job!)) {
+      return;
+    }
     setState(() {
       _loading = false;
       if (job == null) {
@@ -58,29 +71,39 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     });
   }
 
+  static bool _same(Map<String, dynamic> a, Map<String, dynamic> b) {
+    try {
+      return jsonEncode(a) == jsonEncode(b);
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: Text(
-          'Job details',
-          style: GoogleFonts.dmSans(
-            fontWeight: FontWeight.w700,
-            color: AppColors.text,
-          ),
-        ),
-        iconTheme: const IconThemeData(color: AppColors.text),
+        title: const Text('Job details'),
         actions: [
-          IconButton(onPressed: () => _load(), icon: const Icon(Icons.refresh)),
+          HeaderIconButton(
+            icon: Icons.refresh,
+            tooltip: 'Refresh',
+            onTap: () => _load(),
+          ),
+          const SizedBox(width: 16),
         ],
       ),
-      body: _loading && _job == null
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null && _job == null
-              ? Center(
+      body: ContentSwitcher(
+        child:
+            _loading && _job == null
+                ? const Center(
+                  key: ValueKey('loading'),
+                  child: CircularProgressIndicator(),
+                )
+                : _error != null && _job == null
+                ? Center(
+                  key: const ValueKey('error'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -93,7 +116,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     ],
                   ),
                 )
-              : _buildBody(_job!),
+                : KeyedSubtree(
+                  key: const ValueKey('content'),
+                  child: _buildBody(_job!),
+                ),
+      ),
     );
   }
 
@@ -112,14 +139,16 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppShape.card),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 job['clientName']?.toString() ?? '',
-                style: GoogleFonts.dmSans(
+                style: TextStyle(
+                  fontFamily: AppFonts.family,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
@@ -127,13 +156,19 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               const SizedBox(height: 4),
               Text(
                 job['clientMobileNumber']?.toString() ?? '',
-                style: GoogleFonts.dmSans(color: AppColors.muted),
+                style: TextStyle(
+                  fontFamily: AppFonts.family,
+                  color: AppColors.muted,
+                ),
               ),
               if ((job['clientEmail']?.toString() ?? '').isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   job['clientEmail'].toString(),
-                  style: GoogleFonts.dmSans(color: AppColors.muted),
+                  style: TextStyle(
+                    fontFamily: AppFonts.family,
+                    color: AppColors.muted,
+                  ),
                 ),
               ],
               const SizedBox(height: 12),
@@ -146,10 +181,12 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                 _row(
                   'Vehicle',
                   [
-                    job['vehicleMake'],
-                    job['vehicleModel'],
-                    if (job['vehicleYear'] != null) job['vehicleYear'],
-                  ].where((e) => e != null && e.toString().isNotEmpty).join(' '),
+                        job['vehicleMake'],
+                        job['vehicleModel'],
+                        if (job['vehicleYear'] != null) job['vehicleYear'],
+                      ]
+                      .where((e) => e != null && e.toString().isNotEmpty)
+                      .join(' '),
                 ),
               if ((job['licensePlate']?.toString() ?? '').isNotEmpty)
                 _row('Plate', job['licensePlate'].toString()),
@@ -175,7 +212,11 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         const SizedBox(height: 20),
         Text(
           'Status timeline',
-          style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 16),
+          style: TextStyle(
+            fontFamily: AppFonts.family,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+          ),
         ),
         const SizedBox(height: 12),
         ..._timeline(job),
@@ -193,13 +234,20 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
             width: 100,
             child: Text(
               label,
-              style: GoogleFonts.dmSans(color: AppColors.muted, fontSize: 13),
+              style: TextStyle(
+                fontFamily: AppFonts.family,
+                color: AppColors.muted,
+                fontSize: 13,
+              ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: GoogleFonts.dmSans(fontWeight: FontWeight.w500),
+              style: TextStyle(
+                fontFamily: AppFonts.family,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -235,7 +283,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           leading: const Icon(Icons.cancel, color: AppColors.primary),
           title: Text(
             JobStatusLabels.labelFor('cancelled'),
-            style: GoogleFonts.dmSans(),
+            style: const TextStyle(fontFamily: AppFonts.family),
           ),
         ),
       ];
@@ -248,23 +296,30 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       return ListTile(
         leading: Icon(
           done ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: currentStep
-              ? AppColors.primary
-              : (done ? AppColors.accent : AppColors.muted),
+          color:
+              currentStep
+                  ? AppColors.primary
+                  : (done ? AppColors.accent : AppColors.muted),
         ),
         title: Text(
           JobStatusLabels.labelFor(e.value.$1),
-          style: GoogleFonts.dmSans(
+          style: TextStyle(
+            fontFamily: AppFonts.family,
             fontWeight: currentStep || done ? FontWeight.w600 : FontWeight.w400,
             color: done || currentStep ? AppColors.text : AppColors.muted,
           ),
         ),
-        subtitle: ts != null
-            ? Text(
-                ts,
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
-              )
-            : null,
+        subtitle:
+            ts != null
+                ? Text(
+                  ts,
+                  style: TextStyle(
+                    fontFamily: AppFonts.family,
+                    fontSize: 12,
+                    color: AppColors.muted,
+                  ),
+                )
+                : null,
       );
     }).toList();
   }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/helper/assets_manager.dart';
+import '../../core/motion/press_scale.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/app_colors.dart';
 import 'login_cubit.dart';
@@ -36,14 +36,13 @@ class _LoginScreenState extends State<LoginScreen> {
         body: BlocConsumer<LoginCubit, LoginState>(
           listener: (context, state) {
             if (state is LoginSuccess) {
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                Routes.home,
-                (_) => false,
-              );
+              Navigator.of(
+                context,
+              ).pushNamedAndRemoveUntil(Routes.home, (_) => false);
             } else if (state is LoginError) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(state.message)),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.message)));
             }
           },
           builder: (context, state) {
@@ -79,7 +78,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 20),
                         Text(
                           'Business Portal',
-                          style: GoogleFonts.dmSans(
+                          style: TextStyle(
+                            fontFamily: AppFonts.family,
                             fontSize: 28,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -88,7 +88,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'Create and track roadside jobs for your customers.',
-                          style: GoogleFonts.dmSans(
+                          style: TextStyle(
+                            fontFamily: AppFonts.family,
                             fontSize: 14,
                             color: Colors.white70,
                           ),
@@ -109,9 +110,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           keyboardType: TextInputType.emailAddress,
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Required'
-                              : null,
+                          validator:
+                              (v) =>
+                                  (v == null || v.trim().isEmpty)
+                                      ? 'Required'
+                                      : null,
                         ),
                         const SizedBox(height: 14),
                         TextFormField(
@@ -126,49 +129,49 @@ class _LoginScreenState extends State<LoginScreen> {
                                     : Icons.visibility,
                                 color: AppColors.muted,
                               ),
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
+                              onPressed:
+                                  () => setState(() => _obscure = !_obscure),
                             ),
                           ),
-                          validator: (v) =>
-                              (v == null || v.isEmpty) ? 'Required' : null,
+                          validator:
+                              (v) =>
+                                  (v == null || v.isEmpty) ? 'Required' : null,
                         ),
                         const SizedBox(height: 28),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          onPressed: loading
-                              ? null
-                              : () {
-                                  if (!_formKey.currentState!.validate()) {
-                                    return;
-                                  }
-                                  context.read<LoginCubit>().login(
+                        PressScale(
+                          enabled: !loading,
+                          child: FilledButton(
+                            onPressed:
+                                loading
+                                    ? null
+                                    : () {
+                                      if (!_formKey.currentState!.validate()) {
+                                        return;
+                                      }
+                                      context.read<LoginCubit>().login(
                                         identifier: _idCtrl.text,
                                         password: _passCtrl.text,
                                       );
-                                },
-                          child: loading
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  'Sign in',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                                    },
+                            child:
+                                loading
+                                    ? const SizedBox(
+                                      height: 22,
+                                      width: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                    : Text(
+                                      'Sign in',
+                                      style: TextStyle(
+                                        fontFamily: AppFonts.family,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                          ),
                         ),
                         const SizedBox(height: 24),
                       ],

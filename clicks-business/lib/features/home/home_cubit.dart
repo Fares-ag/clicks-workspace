@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -68,12 +69,39 @@ class HomeCubit extends Cubit<HomeState> {
     await loadAnalytics();
   }
 
+  /// Everything the two tabs draw, as one string. A background refresh that
+  /// brings back the same data must not redraw the lists.
+  String _signature() {
+    try {
+      return jsonEncode([
+        submitted,
+        completed,
+        ongoing,
+        pending,
+        cancelled,
+        open,
+        inProgress,
+        totalEarnings,
+        completedTrendPct,
+        earningsTrendPct,
+        pendingList,
+        jobs,
+      ]);
+    } catch (_) {
+      // Not encodable: treat as changed so the screen is never left stale.
+      return 'rev-${++_rev}';
+    }
+  }
+
   Future<void> load({bool silent = false}) async {
     if (!silent) emit(HomeLoading());
+    final before = silent && state is HomeLoaded ? _signature() : null;
     try {
       await loadSummary();
-      await loadJobs();
-      emit(HomeLoaded(++_rev));
+      await loadJobs(notify: false);
+      if (before == null || before != _signature()) {
+        emit(HomeLoaded(++_rev));
+      }
     } catch (_) {
       if (!silent || jobs.isEmpty) {
         emit(const HomeError('Failed to load dashboard'));
@@ -96,10 +124,11 @@ class HomeCubit extends Cubit<HomeState> {
         inProgress = ongoing;
         final rawPending = jobsMap['pendingList'];
         if (rawPending is List) {
-          pendingList = rawPending
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
+          pendingList =
+              rawPending
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
         }
       }
       final earnings = data['earnings'];
@@ -160,7 +189,7 @@ class HomeCubit extends Cubit<HomeState> {
     emit(HomeLoaded(++_rev));
   }
 
-  Future<void> loadJobs() async {
+  Future<void> loadJobs({bool notify = true}) async {
     final list = await DioHelper.getData(
       url: EndPoints.jobs,
       query: {'limit': 50},
@@ -168,14 +197,15 @@ class HomeCubit extends Cubit<HomeState> {
     if (list.statusCode == 200 && list.data is Map) {
       final raw = list.data['jobs'];
       if (raw is List) {
-        jobs = raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+        jobs =
+            raw
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
       } else {
         jobs = [];
       }
     }
-    emit(HomeLoaded(++_rev));
+    if (notify) emit(HomeLoaded(++_rev));
   }
 }

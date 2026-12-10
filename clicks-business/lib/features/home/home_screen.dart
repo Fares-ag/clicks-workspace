@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/components/sanad_widgets.dart';
 import '../../core/constants/job_status_labels.dart';
 import '../../core/helper/assets_manager.dart';
 import '../../core/helper/cache_helper.dart';
+import '../../core/motion/content_switcher.dart';
+import '../../core/motion/press_scale.dart';
+import '../../core/motion/tab_crossfade_stack.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/app_colors.dart';
 import 'home_cubit.dart';
@@ -16,7 +19,11 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => HomeCubit()..load()..startPolling(),
+      create:
+          (_) =>
+              HomeCubit()
+                ..load()
+                ..startPolling(),
       child: const _MainShell(),
     );
   }
@@ -62,15 +69,18 @@ class _MainShellState extends State<_MainShell> {
                 children: [
                   Text(
                     userName.isNotEmpty ? userName : businessName,
-                    style: GoogleFonts.dmSans(
-                      fontWeight: FontWeight.w600,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.family,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   if (userName.isNotEmpty && businessName != userName)
                     Text(
                       businessName,
-                      style: GoogleFonts.dmSans(
+                      style: TextStyle(
+                        fontFamily: AppFonts.family,
                         fontSize: 12,
                         color: AppColors.muted,
                       ),
@@ -81,51 +91,48 @@ class _MainShellState extends State<_MainShell> {
           ],
         ),
         actions: [
-          IconButton(
+          HeaderIconButton(
+            icon: Icons.logout_outlined,
             tooltip: 'Log out',
-            onPressed: () async {
+            onTap: () async {
               await CacheHelper.clear();
               if (context.mounted) {
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  Routes.login,
-                  (_) => false,
-                );
+                Navigator.of(
+                  context,
+                ).pushNamedAndRemoveUntil(Routes.login, (_) => false);
               }
             },
-            icon: const Icon(Icons.logout_outlined, color: AppColors.muted),
           ),
+          const SizedBox(width: 16),
         ],
       ),
-      body: IndexedStack(
+      body: TabCrossfadeStack(
         index: _tab,
-        children: const [
-          _DashboardTab(),
-          _JobsTab(),
-        ],
+        children: const [_DashboardTab(), _JobsTab()],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: SanadBottomBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) {
+        onSelected: (i) {
           if (i == 2) {
             _openNewJob();
             return;
           }
           setState(() => _tab = i);
         },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
+        items: const [
+          SanadNavItem(
+            icon: Icons.dashboard_outlined,
+            selectedIcon: Icons.dashboard,
             label: 'Dashboard',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.work_outline),
-            selectedIcon: Icon(Icons.work),
+          SanadNavItem(
+            icon: Icons.work_outline,
+            selectedIcon: Icons.work,
             label: 'Jobs',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+          SanadNavItem(
+            icon: Icons.add_circle_outline,
+            selectedIcon: Icons.add_circle,
             label: 'New Job',
           ),
         ],
@@ -141,52 +148,84 @@ class _DashboardTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<HomeCubit, HomeState>(
       builder: (context, state) {
-        final cubit = context.watch<HomeCubit>();
-        if (state is HomeLoading && cubit.submitted == 0) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (state is HomeError && cubit.submitted == 0) {
-          return Center(
+        final cubit = context.read<HomeCubit>();
+        final Widget body;
+        if ((state is HomeInitial || state is HomeLoading) &&
+            cubit.submitted == 0) {
+          body = const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          );
+        } else if (state is HomeError && cubit.submitted == 0) {
+          body = Center(
+            key: const ValueKey('error'),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(state.message),
-                TextButton(onPressed: () => cubit.load(), child: const Text('Retry')),
+                TextButton(
+                  onPressed: () => cubit.load(),
+                  child: const Text('Retry'),
+                ),
               ],
             ),
           );
+        } else {
+          final pending = cubit.pendingList;
+          body = RefreshIndicator(
+            key: const ValueKey('content'),
+            onRefresh: () => cubit.load(silent: true),
+            // Built row by row as it scrolls into view. Row 0 is everything
+            // above the pending list.
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              itemCount: 1 + (pending.isEmpty ? 1 : pending.length),
+              itemBuilder: (context, i) {
+                if (i == 0) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Dashboard',
+                        style: TextStyle(
+                          fontFamily: AppFonts.family,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        'Your jobs & earnings',
+                        style: TextStyle(
+                          fontFamily: AppFonts.family,
+                          fontSize: 14,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _MetricsGrid(cubit: cubit),
+                      const SizedBox(height: 16),
+                      _EarningsCard(cubit: cubit),
+                      const SizedBox(height: 20),
+                      _SectionHeader(title: 'Pending Jobs · ${cubit.pending}'),
+                      const SizedBox(height: 8),
+                    ],
+                  );
+                }
+                if (pending.isEmpty) {
+                  return const _EmptyCard(message: 'No pending jobs');
+                }
+                final job = pending[i - 1];
+                return _PendingJobRow(
+                  key: ValueKey('pending-${job['_id']}'),
+                  job: job,
+                );
+              },
+            ),
+          );
         }
-
-        return RefreshIndicator(
-          onRefresh: () => cubit.load(),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              Text(
-                'Dashboard',
-                style: GoogleFonts.dmSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                'Your jobs & earnings',
-                style: GoogleFonts.dmSans(fontSize: 14, color: AppColors.muted),
-              ),
-              const SizedBox(height: 16),
-              _MetricsGrid(cubit: cubit),
-              const SizedBox(height: 16),
-              _EarningsCard(cubit: cubit),
-              const SizedBox(height: 20),
-              _SectionHeader(title: 'Pending Jobs · ${cubit.pending}'),
-              const SizedBox(height: 8),
-              if (cubit.pendingList.isEmpty)
-                _EmptyCard(message: 'No pending jobs')
-              else
-                ...cubit.pendingList.map((job) => _PendingJobRow(job: job)),
-            ],
-          ),
-        );
+        return ContentSwitcher(child: body);
       },
     );
   }
@@ -199,40 +238,64 @@ class _JobsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<HomeCubit, HomeState>(
       builder: (context, state) {
-        final cubit = context.watch<HomeCubit>();
-        if (state is HomeLoading && cubit.jobs.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        final cubit = context.read<HomeCubit>();
+        final Widget body;
+        if ((state is HomeInitial || state is HomeLoading) &&
+            cubit.jobs.isEmpty) {
+          body = const Center(
+            key: ValueKey('loading'),
+            child: CircularProgressIndicator(),
+          );
+        } else {
+          final jobs = cubit.jobs;
+          body = RefreshIndicator(
+            key: const ValueKey('content'),
+            onRefresh: () => cubit.load(silent: true),
+            // Built row by row as it scrolls into view. Row 0 is the heading.
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              itemCount: 1 + (jobs.isEmpty ? 1 : jobs.length),
+              itemBuilder: (context, i) {
+                if (i == 0) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Job Management',
+                        style: TextStyle(
+                          fontFamily: AppFonts.family,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Jobs',
+                        style: TextStyle(
+                          fontFamily: AppFonts.family,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  );
+                }
+                if (jobs.isEmpty) {
+                  return const _EmptyCard(
+                    message: 'No jobs yet. Tap New Job to create one.',
+                  );
+                }
+                final job = jobs[i - 1];
+                return _JobTile(key: ValueKey('job-${job['_id']}'), job: job);
+              },
+            ),
+          );
         }
-
-        return RefreshIndicator(
-          onRefresh: () => cubit.load(),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              Text(
-                'Job Management',
-                style: GoogleFonts.dmSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Jobs',
-                style: GoogleFonts.dmSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (cubit.jobs.isEmpty)
-                _EmptyCard(message: 'No jobs yet. Tap New Job to create one.')
-              else
-                ...cubit.jobs.map((job) => _JobTile(job: job)),
-            ],
-          ),
-        );
+        return ContentSwitcher(child: body);
       },
     );
   }
@@ -304,35 +367,38 @@ class _MetricCard extends StatelessWidget {
         border: Border.all(
           color: warning ? AppColors.warning : AppColors.border,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A101828),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 22, color: AppColors.muted),
           const Spacer(),
-          Text(
-            value,
-            style: GoogleFonts.dmSans(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
+          ContentSwitcher(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              key: ValueKey(value),
+              style: TextStyle(
+                fontFamily: AppFonts.family,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Text(
             label,
-            style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
+            style: TextStyle(
+              fontFamily: AppFonts.family,
+              fontSize: 12,
+              color: AppColors.muted,
+            ),
           ),
           if (trend != null) ...[
             const SizedBox(height: 4),
             Text(
               '${trend! >= 0 ? '+' : ''}${trend!.toStringAsFixed(1)}% vs yesterday',
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
+                fontFamily: AppFonts.family,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color: trend! >= 0 ? AppColors.success : AppColors.danger,
@@ -371,25 +437,32 @@ class _EarningsCard extends StatelessWidget {
         children: [
           Text(
             'Total Earnings',
-            style: GoogleFonts.dmSans(
+            style: TextStyle(
+              fontFamily: AppFonts.family,
               fontSize: 16,
               color: Colors.white.withValues(alpha: 0.9),
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${money.format(cubit.totalEarnings)} QAR',
-            style: GoogleFonts.dmSans(
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+          ContentSwitcher(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '${money.format(cubit.totalEarnings)} QAR',
+              key: ValueKey(cubit.totalEarnings),
+              style: TextStyle(
+                fontFamily: AppFonts.family,
+                fontSize: 32,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ),
           if (cubit.earningsTrendPct != null) ...[
             const SizedBox(height: 6),
             Text(
               'Today ${cubit.earningsTrendPct! >= 0 ? '+' : ''}${cubit.earningsTrendPct!.toStringAsFixed(1)}% vs yesterday',
-              style: GoogleFonts.dmSans(
+              style: TextStyle(
+                fontFamily: AppFonts.family,
                 fontSize: 12,
                 color: Colors.white.withValues(alpha: 0.85),
               ),
@@ -398,7 +471,8 @@ class _EarningsCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Estimated earnings (your cut)',
-            style: GoogleFonts.dmSans(
+            style: TextStyle(
+              fontFamily: AppFonts.family,
               fontSize: 12,
               color: Colors.white.withValues(alpha: 0.75),
             ),
@@ -417,7 +491,11 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: GoogleFonts.dmSans(fontSize: 16, fontWeight: FontWeight.w600),
+      style: TextStyle(
+        fontFamily: AppFonts.family,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }
@@ -439,14 +517,14 @@ class _EmptyCard extends StatelessWidget {
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: GoogleFonts.dmSans(color: AppColors.muted),
+        style: TextStyle(fontFamily: AppFonts.family, color: AppColors.muted),
       ),
     );
   }
 }
 
 class _PendingJobRow extends StatelessWidget {
-  const _PendingJobRow({required this.job});
+  const _PendingJobRow({super.key, required this.job});
   final Map<String, dynamic> job;
 
   @override
@@ -456,63 +534,61 @@ class _PendingJobRow extends StatelessWidget {
     final raw = job['dateTime'];
     if (raw != null) dt = DateTime.tryParse(raw.toString());
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: id.isEmpty
-            ? null
-            : () async {
-                await Navigator.of(context).pushNamed(
-                  Routes.jobDetail,
-                  arguments: id,
-                );
-                if (context.mounted) {
-                  context.read<HomeCubit>().load(silent: true);
-                }
-              },
-        title: Text(
-          job['issue']?.toString() ?? job['jobType']?.toString() ?? 'Job',
-          style: GoogleFonts.dmSans(fontWeight: FontWeight.w600, fontSize: 14),
+    return PressScale(
+      enabled: id.isNotEmpty,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          onTap:
+              id.isEmpty
+                  ? null
+                  : () async {
+                    await Navigator.of(
+                      context,
+                    ).pushNamed(Routes.jobDetail, arguments: id);
+                    if (context.mounted) {
+                      context.read<HomeCubit>().load(silent: true);
+                    }
+                  },
+          title: Text(
+            job['issue']?.toString() ?? job['jobType']?.toString() ?? 'Job',
+            style: TextStyle(
+              fontFamily: AppFonts.family,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          subtitle: Text(
+            [
+              job['clientName'],
+              job['clientMobileNumber'],
+            ].whereType<String>().where((s) => s.isNotEmpty).join(', '),
+            style: TextStyle(
+              fontFamily: AppFonts.family,
+              fontSize: 12,
+              color: AppColors.muted,
+            ),
+          ),
+          trailing:
+              dt != null
+                  ? Text(
+                    DateFormat('HH:mm').format(dt.toLocal()),
+                    style: TextStyle(
+                      fontFamily: AppFonts.family,
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
+                  )
+                  : null,
         ),
-        subtitle: Text(
-          [
-            job['clientName'],
-            job['clientMobileNumber'],
-          ].whereType<String>().where((s) => s.isNotEmpty).join(', '),
-          style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
-        ),
-        trailing: dt != null
-            ? Text(
-                DateFormat('HH:mm').format(dt.toLocal()),
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
-              )
-            : null,
       ),
     );
   }
 }
 
 class _JobTile extends StatelessWidget {
-  const _JobTile({required this.job});
+  const _JobTile({super.key, required this.job});
   final Map<String, dynamic> job;
-
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'completed':
-        return AppColors.success;
-      case 'cancelled':
-        return AppColors.danger;
-      case 'en_route':
-      case 'arrived':
-      case 'in_progress':
-        return AppColors.accent;
-      case 'assigned':
-      case 'accepted':
-        return AppColors.info;
-      default:
-        return AppColors.warning;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -525,87 +601,75 @@ class _JobTile extends StatelessWidget {
     final raw = job['dateTime'] ?? job['createdAt'];
     if (raw != null) dt = DateTime.tryParse(raw.toString());
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: id.isEmpty
-            ? null
-            : () async {
-                await Navigator.of(context).pushNamed(
-                  Routes.jobDetail,
-                  arguments: id,
-                );
-                if (context.mounted) {
-                  context.read<HomeCubit>().load(silent: true);
-                }
-              },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      name,
-                      style: GoogleFonts.dmSans(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
+    return PressScale(
+      enabled: id.isNotEmpty,
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppShape.card),
+          onTap:
+              id.isEmpty
+                  ? null
+                  : () async {
+                    await Navigator.of(
+                      context,
+                    ).pushNamed(Routes.jobDetail, arguments: id);
+                    if (context.mounted) {
+                      context.read<HomeCubit>().load(silent: true);
+                    }
+                  },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                          fontFamily: AppFonts.family,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
-                  ),
-                  _StatusPill(status: status, color: _statusColor(status)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                [
-                  if (jobType.isNotEmpty) jobType,
-                  if (price != null) 'QR $price',
-                  if (dt != null) DateFormat('dd MMM · HH:mm').format(dt.toLocal()),
-                ].join(' · '),
-                style: GoogleFonts.dmSans(fontSize: 12, color: AppColors.muted),
-              ),
-              if (id.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                    StatusPill(
+                      status: status,
+                      label: JobStatusLabels.labelFor(status),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Text(
-                  '#${id.length > 8 ? id.substring(id.length - 8).toUpperCase() : id.toUpperCase()}',
-                  style: GoogleFonts.dmSans(
+                  [
+                    if (jobType.isNotEmpty) jobType,
+                    if (price != null) 'QR $price',
+                    if (dt != null)
+                      DateFormat('dd MMM · HH:mm').format(dt.toLocal()),
+                  ].join(' · '),
+                  style: TextStyle(
+                    fontFamily: AppFonts.family,
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
+                    color: AppColors.muted,
                   ),
                 ),
+                if (id.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '#${id.length > 8 ? id.substring(id.length - 8).toUpperCase() : id.toUpperCase()}',
+                    style: TextStyle(
+                      fontFamily: AppFonts.family,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status, required this.color});
-  final String status;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        JobStatusLabels.labelFor(status),
-        style: GoogleFonts.dmSans(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
         ),
       ),
     );

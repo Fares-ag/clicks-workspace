@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/job_types.dart';
 import '../../core/components/vehicle_make_model_fields.dart';
 import '../../core/helper/phone_utils.dart';
+import '../../core/motion/press_scale.dart';
 import '../../core/theme/app_colors.dart';
 import 'jobs_cubit.dart';
 
@@ -81,9 +81,9 @@ class _NewJobScreenState extends State<NewJobScreen> {
           '${pos.latitude.toStringAsFixed(6)}, ${pos.longitude.toStringAsFixed(6)}';
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not get location: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not get location: $e')));
       }
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -138,18 +138,7 @@ class _NewJobScreenState extends State<NewJobScreen> {
       create: (_) => JobsCubit(),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          title: Text(
-            'New Request',
-            style: GoogleFonts.dmSans(
-              fontWeight: FontWeight.w700,
-              color: AppColors.text,
-            ),
-          ),
-          iconTheme: const IconThemeData(color: AppColors.text),
-        ),
+        appBar: AppBar(title: const Text('New Request')),
         body: BlocConsumer<JobsCubit, JobsState>(
           listener: (context, state) {
             if (state is JobsCreateSuccess) {
@@ -162,9 +151,9 @@ class _NewJobScreenState extends State<NewJobScreen> {
               );
               Navigator.of(context).pop(true);
             } else if (state is JobsError) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(state.message)),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(state.message)));
             }
           },
           builder: (context, state) {
@@ -204,9 +193,7 @@ class _NewJobScreenState extends State<NewJobScreen> {
                       _yearCtrl,
                       'Vehicle Year',
                       keyboard: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     ),
                     const SizedBox(height: 12),
                     _field(_plateCtrl, 'License Plate'),
@@ -227,15 +214,20 @@ class _NewJobScreenState extends State<NewJobScreen> {
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
                         onPressed: _locating ? null : _useCurrentLocation,
-                        icon: _locating
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.my_location, size: 18),
+                        icon:
+                            _locating
+                                ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                : const Icon(Icons.my_location, size: 18),
                         label: Text(
-                          _locating ? 'Getting location…' : 'Use current location',
+                          _locating
+                              ? 'Getting location…'
+                              : 'Use current location',
                         ),
                       ),
                     ),
@@ -249,12 +241,15 @@ class _NewJobScreenState extends State<NewJobScreen> {
                         child: Text(
                           _dateTime == null
                               ? 'Select date and time'
-                              : DateFormat('MMM d, yyyy h:mm a')
-                                  .format(_dateTime!),
-                          style: GoogleFonts.dmSans(
-                            color: _dateTime == null
-                                ? AppColors.muted
-                                : AppColors.text,
+                              : DateFormat(
+                                'MMM d, yyyy h:mm a',
+                              ).format(_dateTime!),
+                          style: TextStyle(
+                            fontFamily: AppFonts.family,
+                            color:
+                                _dateTime == null
+                                    ? AppColors.muted
+                                    : AppColors.text,
                           ),
                         ),
                       ),
@@ -272,8 +267,8 @@ class _NewJobScreenState extends State<NewJobScreen> {
                         return value;
                       },
                       onChanged: (v) => setState(() => _jobType = v),
-                      validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Required' : null,
+                      validator:
+                          (v) => (v == null || v.isEmpty) ? 'Required' : null,
                     ),
                     const SizedBox(height: 12),
                     _field(
@@ -293,106 +288,109 @@ class _NewJobScreenState extends State<NewJobScreen> {
                       },
                     ),
                     const SizedBox(height: 12),
-                    _field(
-                      _issueCtrl,
-                      'Issue*',
-                      maxLines: 4,
-                      validator: _req,
-                    ),
+                    _field(_issueCtrl, 'Issue*', maxLines: 4, validator: _req),
                     const SizedBox(height: 8),
                     Text(
                       'Clicks reviews each request and assigns a technician.',
-                      style: GoogleFonts.dmSans(
+                      style: TextStyle(
+                        fontFamily: AppFonts.family,
                         fontSize: 12,
                         color: AppColors.muted,
                       ),
                     ),
                     const SizedBox(height: 28),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: loading
-                          ? null
-                          : () {
-                              final phoneOk = isValidLocalPhone(
-                                toLocalDigits(_phoneCtrl.text, _countryCode),
-                              );
-                              if (_dateTime == null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Date & time is required'),
-                                  ),
-                                );
-                                return;
-                              }
-                              if (!phoneOk) {
-                                setState(() {
-                                  _phoneError =
-                                      'Phone number must be exactly 8 digits (without country code)';
-                                });
-                                return;
-                              }
-                              if (!_formKey.currentState!.validate()) return;
-                              final yearRaw = _yearCtrl.text.trim();
-                              final vs = _vehicleKey.currentState;
-                              final make = _useCatalog && vs != null
-                                  ? vs.make
-                                  : _makeCtrl.text.trim();
-                              final model = _useCatalog && vs != null
-                                  ? vs.model
-                                  : _modelCtrl.text.trim();
-                              if (make.isEmpty || model.isEmpty) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Vehicle make and model are required',
+                    PressScale(
+                      enabled: !loading,
+                      child: FilledButton(
+                        onPressed:
+                            loading
+                                ? null
+                                : () {
+                                  final phoneOk = isValidLocalPhone(
+                                    toLocalDigits(
+                                      _phoneCtrl.text,
+                                      _countryCode,
                                     ),
-                                  ),
-                                );
-                                return;
-                              }
-                              context.read<JobsCubit>().createJob(
+                                  );
+                                  if (_dateTime == null) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Date & time is required',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  if (!phoneOk) {
+                                    setState(() {
+                                      _phoneError =
+                                          'Phone number must be exactly 8 digits (without country code)';
+                                    });
+                                    return;
+                                  }
+                                  if (!_formKey.currentState!.validate()) {
+                                    return;
+                                  }
+                                  final yearRaw = _yearCtrl.text.trim();
+                                  final vs = _vehicleKey.currentState;
+                                  final make =
+                                      _useCatalog && vs != null
+                                          ? vs.make
+                                          : _makeCtrl.text.trim();
+                                  final model =
+                                      _useCatalog && vs != null
+                                          ? vs.model
+                                          : _modelCtrl.text.trim();
+                                  if (make.isEmpty || model.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Vehicle make and model are required',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  context.read<JobsCubit>().createJob(
                                     clientName: _nameCtrl.text,
                                     clientMobileLocal: _phoneCtrl.text,
                                     countryCode: _countryCode,
                                     clientEmail: _emailCtrl.text,
                                     vehicleMake: make,
                                     vehicleModel: model,
-                                    vehicleYear: yearRaw.isEmpty
-                                        ? null
-                                        : int.tryParse(yearRaw),
+                                    vehicleYear:
+                                        yearRaw.isEmpty
+                                            ? null
+                                            : int.tryParse(yearRaw),
                                     licensePlate: _plateCtrl.text,
                                     vinNumber: _vinCtrl.text,
                                     issue: _issueCtrl.text,
                                     location: _locationCtrl.text,
                                     jobType: _jobType!,
-                                    price: double.parse(
-                                      _priceCtrl.text.trim(),
-                                    ),
+                                    price: double.parse(_priceCtrl.text.trim()),
                                     dateTime: _dateTime!,
                                   );
-                            },
-                      child: loading
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              'Submit request',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                                },
+                        child:
+                            loading
+                                ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                                : Text(
+                                  'Submit request',
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.family,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                      ),
                     ),
                   ],
                 ),
@@ -409,7 +407,8 @@ class _NewJobScreenState extends State<NewJobScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: GoogleFonts.dmSans(
+        style: TextStyle(
+          fontFamily: AppFonts.family,
           fontSize: 16,
           fontWeight: FontWeight.w700,
           color: AppColors.text,
@@ -431,7 +430,10 @@ class _NewJobScreenState extends State<NewJobScreen> {
                 decoration: _dec('Code'),
                 child: Text(
                   _countryCode,
-                  style: GoogleFonts.dmSans(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontFamily: AppFonts.family,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -452,9 +454,9 @@ class _NewJobScreenState extends State<NewJobScreen> {
                   }
                   return null;
                 },
-                decoration: _dec('Client Phone Number*').copyWith(
-                  errorText: _phoneError,
-                ),
+                decoration: _dec(
+                  'Client Phone Number*',
+                ).copyWith(errorText: _phoneError),
               ),
             ),
           ],
@@ -476,15 +478,19 @@ class _NewJobScreenState extends State<NewJobScreen> {
     return DropdownButtonFormField<T>(
       value: value != null && items.contains(value) ? value : null,
       decoration: _dec(label),
-      hint: Text(hint, style: GoogleFonts.dmSans(color: AppColors.muted)),
-      items: items
-          .map(
-            (t) => DropdownMenuItem(
-              value: t,
-              child: Text(itemLabel?.call(t) ?? t),
-            ),
-          )
-          .toList(),
+      hint: Text(
+        hint,
+        style: TextStyle(fontFamily: AppFonts.family, color: AppColors.muted),
+      ),
+      items:
+          items
+              .map(
+                (t) => DropdownMenuItem(
+                  value: t,
+                  child: Text(itemLabel?.call(t) ?? t),
+                ),
+              )
+              .toList(),
       onChanged: enabled ? onChanged : null,
       validator: validator,
     );
