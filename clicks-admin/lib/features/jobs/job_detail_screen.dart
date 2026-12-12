@@ -26,6 +26,7 @@ import '../../core/theme/app_spacing.dart';
 import 'job_list_query.dart' show jobDisplayId;
 import 'job_more_sections.dart';
 import 'jobs_screen.dart' show shareJobOnWhatsApp, technicianNameOf, vehicleOf;
+import 'reassign_rules.dart';
 
 /// Statuses the office may put on hold (clicks-shared HOLDABLE_JOB_STATUSES).
 const _holdable = {'accepted', 'en_route', 'arrived', 'in_progress'};
@@ -187,24 +188,36 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   Future<void> _reassign() async {
+    final job = _job;
+    if (job == null) return;
+    // The technician this window shows is the one the server checks: if the
+    // job has moved since (another dispatcher, a stale screen), it refuses.
+    final shownTechnicianId = _technicianId;
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder:
           (_) => _ReassignDialog(
-            jobType: _job?['jobType']?.toString(),
-            currentTechnicianId: _technicianId,
+            job: Map<String, dynamic>.from(job),
+            currentTechnicianId: shownTechnicianId,
           ),
     );
     if (result == null || !mounted) return;
-    await _run(
+    final ok = await _run(
       'reassign',
       () => DioHelper.postData(
         url: EndPoints.jobReassign(widget.jobId),
-        data: result,
+        data: {
+          ...result,
+          if (shownTechnicianId != null && shownTechnicianId.isNotEmpty)
+            'expected_technician_id': shownTechnicianId,
+        },
       ),
       success: 'Technician changed. Both technicians were told.',
       failure: 'Could not change the technician',
     );
+    // Refused because the job changed or the technician set off meanwhile:
+    // show the job as it is now (the message says what happened).
+    if (!ok && mounted) await _load();
   }
 
   Future<void> _hold() async {
@@ -1175,9 +1188,15 @@ class _PlaceRow extends StatelessWidget {
 
 // --- Dialogs -----------------------------------------------------------------
 
+/// Move the job to another technician. Like the website's window (12 Dec
+/// 2026): it names the job first (a move once landed on the wrong job), says
+/// where the current technician is with it, and when they are on the way or
+/// at the customer it needs the "Yes, take this job from …" tick.
 class _ReassignDialog extends StatefulWidget {
-  const _ReassignDialog({this.jobType, this.currentTechnicianId});
-  final String? jobType;
+  const _ReassignDialog({required this.job, this.currentTechnicianId});
+
+  /// The job as the page showed it when the window opened.
+  final Map<String, dynamic> job;
   final String? currentTechnicianId;
 
   @override
@@ -1188,6 +1207,7 @@ class _ReassignDialogState extends State<_ReassignDialog> {
   String? _tech;
   String _reason = kJobReassignReasons.first.value;
   final _note = TextEditingController();
+  bool _takeConfirmed = false;
   String? _error;
 
   @override
@@ -1196,8 +1216,87 @@ class _ReassignDialogState extends State<_ReassignDialog> {
     super.dispose();
   }
 
+  String get _currentName {
+    final name = technicianNameOf(widget.job);
+    return name.isEmpty ? 'the current technician' : name;
+  }
+
+  bool get _onTheWay => isOnTheWay(widget.job['job_status']?.toString());
+
+  Widget _jobCard() {
+    final job = widget.job;
+    final title = [job['jobType'], job['subSource']]
+        .map((v) => (v ?? '').toString().trim())
+        .where((v) => v.isNotEmpty)
+        .join(' · ');
+    final client = (job['clientName'] ?? '').toString().trim();
+    final facts = [
+      'Job ID ${jobDisplayId(job)}',
+      if (client.isNotEmpty) client,
+    ].join(' · ');
+    return Container(
+      key: const ValueKey('reassign-job-card'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title.isEmpty ? 'Job' : title,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            facts,
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 6),
+          Text.rich(
+            TextSpan(
+              text: 'Now with ',
+              children: [
+                TextSpan(
+                  text: _currentName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+            style: const TextStyle(fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _stepBanner() {
+    final step = reassignStep(widget.job, _currentName);
+    if (step == null) return null;
+    final tone = step.warn ? AppColors.warning : AppColors.info;
+    return Container(
+      key: const ValueKey('reassign-step'),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.10),
+        border: Border.all(color: tone.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        step.warn
+            ? '${step.text} Moving the job takes it away from them.'
+            : step.text,
+        style: const TextStyle(fontSize: 13, height: 1.35),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final banner = _stepBanner();
     return AlertDialog(
       title: const Text('Change technician'),
       content: SizedBox(
@@ -1207,8 +1306,11 @@ class _ReassignDialogState extends State<_ReassignDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _jobCard(),
+              if (banner != null) banner,
+              const SizedBox(height: 8),
               TechnicianPicker(
-                jobType: widget.jobType,
+                jobType: widget.job['jobType']?.toString(),
                 value: _tech,
                 excludeId: widget.currentTechnicianId,
                 label: 'New technician',
@@ -1218,13 +1320,18 @@ class _ReassignDialogState extends State<_ReassignDialog> {
                 // Keeps the keyboard from jumping back to the last text box.
                 onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
                 initialValue: _reason,
+                // Long reasons ran off the edge of the window on phones.
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Reason'),
                 items:
                     kJobReassignReasons
                         .map(
                           (r) => DropdownMenuItem(
                             value: r.value,
-                            child: Text(r.label),
+                            child: Text(
+                              r.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -1244,6 +1351,32 @@ class _ReassignDialogState extends State<_ReassignDialog> {
                   counterText: '',
                 ),
               ),
+              if (_onTheWay)
+                CheckboxListTile(
+                  key: const ValueKey('reassign-take-confirm'),
+                  value: _takeConfirmed,
+                  onChanged:
+                      (v) => setState(() {
+                        _takeConfirmed = v ?? false;
+                        if (_takeConfirmed) _error = null;
+                      }),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  activeColor: AppColors.primary,
+                  title: Text.rich(
+                    TextSpan(
+                      text: 'Yes, take this job from ',
+                      children: [
+                        TextSpan(
+                          text: _currentName,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -1252,6 +1385,13 @@ class _ReassignDialogState extends State<_ReassignDialog> {
                     style: const TextStyle(color: AppColors.danger),
                   ),
                 ),
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text(
+                  'The job goes back to Assigned and both technicians are told.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ),
             ],
           ),
         ),
@@ -1271,11 +1411,20 @@ class _ReassignDialogState extends State<_ReassignDialog> {
               setState(() => _error = 'Say why in the note');
               return;
             }
+            if (_onTheWay && !_takeConfirmed) {
+              setState(
+                () =>
+                    _error =
+                        'Tick the box to take the job from $_currentName',
+              );
+              return;
+            }
             Navigator.pop(context, {
               'technician_id': _tech,
               'reason': _reason,
               if (_note.text.trim().isNotEmpty)
                 'reason_note': _note.text.trim(),
+              if (_onTheWay) 'confirm_on_the_way': true,
             });
           },
           child: const Text('Change'),
