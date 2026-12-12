@@ -136,18 +136,25 @@ void main() {
       await tester.pump(const Duration(seconds: 30));
     }
 
-    testWidgets('before the tap there is no map on the screen', (tester) async {
-      for (final status in ['assigned', 'accepted']) {
-        final cubit = _cubit(_job(status));
-        usePhoneScreen(tester);
-        await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
-        await tester.pump();
+    // Owner, 12 Dec 2026: the map shows once the job is accepted (from
+    // 27 Nov until then, only from Start En Route).
+    testWidgets('before Accept there is no map; once accepted it is there',
+        (tester) async {
+      final waiting = _cubit(_job('assigned'));
+      usePhoneScreen(tester);
+      await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: waiting)));
+      await tester.pump();
+      expect(find.byType(LiveJobMap), findsNothing);
+      expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
+      await leave(tester, waiting);
 
-        expect(find.byType(LiveJobMap), findsNothing, reason: status);
-        expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget,
-            reason: status);
-        await leave(tester, cubit);
-      }
+      final accepted = _cubit(_job('accepted'));
+      await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: accepted)));
+      await tester.pump();
+      expect(find.byType(LiveJobMap), findsOneWidget);
+      expect(find.byKey(const ValueKey('map-hidden')), findsNothing);
+      expect(debugMapsOpened, isEmpty);
+      await leave(tester, accepted);
     });
 
     testWidgets('one tap: the job is en route, the map comes up, no other app opens',
@@ -162,14 +169,15 @@ void main() {
       await leave(tester, cubit);
     });
 
-    testWidgets('if the server refuses, the map stays hidden', (tester) async {
+    testWidgets('if the server refuses, the job stays accepted and no other '
+        'app opens', (tester) async {
       api.answer = (_) => json(400, {'error': 'Cannot start en route'});
       final cubit = _cubit(_job('accepted'));
       await tapStart(tester, cubit);
 
       expect(cubit.jobStatus, 'accepted');
-      expect(find.byType(LiveJobMap), findsNothing);
-      expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
+      // The map was already there from Accept.
+      expect(find.byType(LiveJobMap), findsOneWidget);
       expect(debugMapsOpened, isEmpty);
       await leave(tester, cubit);
     });
@@ -205,8 +213,10 @@ void main() {
       await leave(tester, cubit);
     });
 
-    testWidgets('a held job that never set off still has no map', (tester) async {
-      final cubit = _cubit(_job('on_hold'));
+    testWidgets('a job the office held before anyone accepted it has no map',
+        (tester) async {
+      final cubit =
+          _cubit(_job('on_hold', extra: {'status_before_hold': 'assigned'}));
       usePhoneScreen(tester);
       await tester.pumpWidget(testApp(home: ActiveJobScreen(cubit: cubit)));
       await tester.pump();

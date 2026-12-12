@@ -5,7 +5,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
 import 'dart:io';
 
-import 'package:clicks_technician/core/constants/job_types.dart';
+import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/app_context.dart';
@@ -18,6 +18,7 @@ import 'package:clicks_technician/features/auth/register/ui/cubit/register_cubit
 import 'package:clicks_technician/features/auth/register/ui/view/register_screen.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/customer_phone.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/incoming_job_top_banner.dart';
 import 'package:clicks_technician/features/main/ui/view/main_shell.dart';
 import 'package:clicks_technician/features/money_requests/ui/money_request_detail_screen.dart';
@@ -335,11 +336,12 @@ final List<ShotScreen> screens = [
   ShotScreen('incoming-job', (s) async {
     final job = _job('assigned');
     await s.openShell(s.home(job: job, queue: [job, _secondJob]));
+    // The banner no longer names the job type before Accept (2 Dec 2026):
+    // its hidden-type line is what is tapped.
     await s.tap(find
         .descendant(
           of: find.byType(IncomingJobTopBanner),
-          // The banner writes a known job type in the app's language.
-          matching: find.text(jobTypeLabel(Sample.jobType)),
+          matching: find.text(JobReveal.typeHiddenText),
         )
         .first);
   }),
@@ -369,6 +371,18 @@ final List<ShotScreen> screens = [
   // ── A job ──────────────────────────────────────────────────────────────
   ShotScreen('job-accepted', (s) {
     final job = _job('accepted');
+    return s.openJob(s.home(job: job, queue: [job]));
+  }),
+  // Before Accept: no map, no price, the number hidden and no Reveal.
+  ShotScreen('job-before-accept', (s) {
+    final job = _job('assigned');
+    return s.openJob(s.home(job: job, queue: [job]));
+  }),
+  // After Reveal (owner, 12 Dec 2026): the number to tap and call.
+  ShotScreen('job-phone-revealed', (s) {
+    final job = _job('accepted');
+    PhoneReveals.remember(
+        (job['_id'] ?? '').toString(), (job['clientMobileNumber'] ?? '').toString());
     return s.openJob(s.home(job: job, queue: [job]));
   }),
   ShotScreen('job-en-route', (s) {

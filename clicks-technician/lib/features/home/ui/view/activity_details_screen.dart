@@ -6,7 +6,6 @@ import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
 import 'package:clicks_technician/core/helper/notification_time.dart';
-import 'package:clicks_technician/core/helper/phone_launcher.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
@@ -15,6 +14,8 @@ import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.d
 import 'package:clicks_technician/features/home/ui/view/invoice_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/activity_job_card.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/customer_phone.dart';
+import 'package:clicks_technician/features/money_requests/ui/request_money_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -252,6 +253,11 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                               showLocation: widget.cubit != null
                                   ? widget.cubit!.locationVisibleFor(job)
                                   : JobReveal.locationVisible(job),
+                              canRevealPhone: widget.cubit != null
+                                  ? widget.cubit!.phoneRevealableFor(job)
+                                  : JobReveal.phoneRevealable(job),
+                              latitude: widget.cubit?.lastLatitude,
+                              longitude: widget.cubit?.lastLongitude,
                             ),
                             SizedBox(height: 12.h),
                             _SectionCard(
@@ -316,55 +322,72 @@ class _ActivityDetailsScreenState extends State<ActivityDetailsScreen> {
                       top: false,
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 12.h),
-                        child: _canAccept
-                            ? AppButton(
-                                onPressed: _onAccept,
-                                label: t('Accept job'),
-                                margin: 0,
-                                width: double.infinity,
-                                bgColor: SanadColors.red,
-                                textColor: Colors.white,
-                              )
-                            : _canContinue && widget.cubit != null
-                            ? AppButton(
-                                onPressed: _onContinue,
-                                label: _status == 'completed'
-                                    ? t('Continue to payment')
-                                    : t('Continue job'),
-                                margin: 0,
-                                width: double.infinity,
-                                bgColor: SanadColors.red,
-                                textColor: Colors.white,
-                              )
-                            : _showReceipt
-                                ? AppButton(
-                                    onPressed: _jobId.isEmpty
-                                        ? null
-                                        : () {
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute<void>(
-                                                builder: (_) =>
-                                                    InvoiceScreen(
-                                                      jobId: _jobId,
-                                                      jobReference: job[
-                                                                  'job_reference']
-                                                              ?.toString() ??
-                                                          '',
-                                                    ),
-                                              ),
-                                            );
-                                          },
-                                    label: t('View Receipt'),
-                                    margin: 0,
-                                    width: double.infinity,
-                                    bgColor: SanadColors.red,
-                                    textColor: Colors.white,
-                                  )
-                                : const SizedBox.shrink(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Money for a part from this job, at every step
+                            // and after it is completed (owner, 10 Dec 2026).
+                            if (_jobId.isNotEmpty &&
+                                RequestMoneyButton.shownFor(_status)) ...[
+                              RequestMoneyButton(
+                                jobId: _jobId,
+                                jobReference: JobDisplay.ocId(job),
+                              ),
+                              SizedBox(height: 10.h),
+                            ],
+                            _bottomAction(job),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
+    );
+  }
+
+  /// Accept, Continue, or View Receipt, whichever this job is at.
+  Widget _bottomAction(Map<String, dynamic> job) {
+    if (_canAccept) {
+      return AppButton(
+        onPressed: _onAccept,
+        label: t('Accept job'),
+        margin: 0,
+        width: double.infinity,
+        bgColor: SanadColors.red,
+        textColor: Colors.white,
+      );
+    }
+    if (_canContinue && widget.cubit != null) {
+      return AppButton(
+        onPressed: _onContinue,
+        label: _status == 'completed'
+            ? t('Continue to payment')
+            : t('Continue job'),
+        margin: 0,
+        width: double.infinity,
+        bgColor: SanadColors.red,
+        textColor: Colors.white,
+      );
+    }
+    if (!_showReceipt) return const SizedBox.shrink();
+    return AppButton(
+      onPressed: _jobId.isEmpty
+          ? null
+          : () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => InvoiceScreen(
+                    jobId: _jobId,
+                    jobReference: job['job_reference']?.toString() ?? '',
+                  ),
+                ),
+              );
+            },
+      label: t('View Receipt'),
+      margin: 0,
+      width: double.infinity,
+      bgColor: SanadColors.red,
+      textColor: Colors.white,
     );
   }
 }
@@ -425,10 +448,22 @@ class _JobStatusCard extends StatelessWidget {
 }
 
 class _ClientCard extends StatelessWidget {
-  const _ClientCard({required this.job, required this.showLocation});
+  const _ClientCard({
+    required this.job,
+    required this.showLocation,
+    required this.canRevealPhone,
+    this.latitude,
+    this.longitude,
+  });
 
-  /// False before Start En Route: the address is not written or opened.
+  /// False before the job is accepted: the address is not written or opened.
   final bool showLocation;
+
+  /// The number shows hidden; Reveal is offered once the job is accepted,
+  /// never on a cancelled job (see [CustomerPhone]).
+  final bool canRevealPhone;
+  final double? latitude;
+  final double? longitude;
 
   final Map<String, dynamic> job;
 
@@ -455,23 +490,15 @@ class _ClientCard extends StatelessWidget {
           ),
           if (phone.isNotEmpty) ...[
             SizedBox(height: 6.h),
-            InkWell(
-              onTap: () => launchTel(phone),
-              child: Row(
-                children: [
-                  Icon(Icons.phone_outlined, size: 16.r, color: SanadColors.red),
-                  SizedBox(width: 6.w),
-                  Text(
-                    // For reading only: the dialler above gets [phone].
-                    ltrText(phone),
-                    style: _text(14, SanadColors.red, weight: FontWeight.w600)
-                        .copyWith(
-                      decoration: TextDecoration.underline,
-                      decorationColor: SanadColors.red,
-                    ),
-                  ),
-                ],
-              ),
+            CustomerPhone(
+              key: const ValueKey('activity-phone'),
+              jobId: (job['_id'] ?? job['job_id'])?.toString(),
+              phone: phone,
+              canReveal: canRevealPhone,
+              screen: 'activity',
+              style: _text(14, SanadColors.ink, weight: FontWeight.w600),
+              latitude: latitude,
+              longitude: longitude,
             ),
           ],
           SizedBox(height: 6.h),

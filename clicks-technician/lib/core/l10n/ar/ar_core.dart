@@ -95,10 +95,8 @@ const Map<String, String> arCore = {
   '{date}, {time}': '{date}، {time}',
 
   // What is held back until the job has come far enough (`JobReveal`).
-  'The location shows when you start en route.':
-      'يظهر الموقع بعد الضغط على «بدء التوجّه».',
-  'The map shows when you start en route.':
-      'تظهر الخريطة بعد الضغط على «بدء التوجّه».',
+  'The location shows when you accept the job.': 'يظهر الموقع عند قبول المهمة.',
+  'The map shows when you accept the job.': 'تظهر الخريطة عند قبول المهمة.',
   'The price shows when you accept the job.': 'يظهر السعر عند قبول المهمة.',
   'The job type shows when you accept the job.': 'يظهر نوع المهمة عند قبولها.',
   'Location not provided': 'الموقع غير محدد',

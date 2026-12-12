@@ -37,6 +37,9 @@ class EndPoints {
   static const String technicianJobs = "/api/technicians/jobs";
   static const String createTechnicianJob = "/api/technicians/jobs";
   static String acceptJob(String id) => "/api/technicians/jobs/$id/accept";
+  /// The customer's number for a job, written to Technician Logs on each call.
+  static String revealCustomerPhone(String id) =>
+      "/api/technicians/jobs/$id/reveal-phone";
   static const String fcmToken = "/api/technicians/fcm-token";
   static const String homeHero = "/api/technicians/home-hero";
   static const String createSubscription = "/api/technicians/subscriptions";

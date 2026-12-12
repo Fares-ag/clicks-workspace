@@ -4,7 +4,6 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
 import 'package:clicks_technician/core/helper/maps_launcher.dart';
-import 'package:clicks_technician/core/helper/phone_launcher.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
@@ -13,14 +12,13 @@ import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/complete_job_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/collect_payment_sheet.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/customer_phone.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_price_field.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/live_job_map.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
-import 'package:clicks_technician/features/money_requests/ui/money_request_form_screen.dart';
-import 'package:clicks_technician/features/money_requests/ui/money_request_parts.dart'
-    show moneyIcon;
+import 'package:clicks_technician/features/money_requests/ui/request_money_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -236,7 +234,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final bottomPad = (media.size.height * sizes.initial)
         .clamp(140.0, media.size.height * 0.6);
     final compactEnRoute = status == 'en_route';
-    // The place shows from Start En Route on, the price once accepted.
+    // The place and the price show once the job is accepted.
     final showLocation = cubit.locationVisibleFor();
     final showPrice = cubit.priceVisibleFor();
 
@@ -245,9 +243,10 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // No map at all until Start En Route (owner, 27 Nov 2026): a map of
-          // the technician alone still says where they are and invites
-          // guessing. From en route on it shows the customer and the road.
+          // No map at all until the job is accepted (owner, 12 Dec 2026; from
+          // 27 Nov until then, until Start En Route): a map of the technician
+          // alone still says where they are and invites guessing. Once
+          // accepted it shows the customer and the road.
           if (showLocation)
             LiveJobMap(
               jobId: cubit.jobId,
@@ -347,10 +346,18 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     ),
                     if (cubit.customerPhone.isNotEmpty) ...[
                       SizedBox(height: 2.h),
-                      Text(
-                        ltrText(cubit.customerPhone),
+                      // Hidden until Reveal; every Reveal is logged (owner,
+                      // 12 Dec 2026).
+                      CustomerPhone(
+                        key: const ValueKey('sheet-phone'),
+                        jobId: cubit.jobId,
+                        phone: cubit.customerPhone,
+                        canReveal: cubit.phoneRevealableFor(),
+                        screen: 'job',
                         style:
                             _sheetText(12, FontWeight.w400, SanadColors.muted),
+                        latitude: cubit.lastLatitude,
+                        longitude: cubit.lastLongitude,
                       ),
                     ],
                     if (!showLocation) ...[
@@ -404,10 +411,17 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     SizedBox(height: 12.h),
                     _HoldRequestPanel(cubit: cubit),
                     // Money for a part, asked from finance (no more
-                    // WhatsApp): once at the car, until the job ends.
-                    if (status == 'arrived' || status == 'in_progress') ...[
+                    // WhatsApp): at every step of the job, completed
+                    // included (owner, 10 Dec 2026).
+                    if (RequestMoneyButton.shownFor(status)) ...[
                       SizedBox(height: 10.h),
-                      _RequestMoneyButton(cubit: cubit),
+                      RequestMoneyButton(
+                        jobId: cubit.jobId,
+                        // The ID as the app shows it; the technician may
+                        // change it.
+                        jobReference: JobDisplay.ocId(
+                            cubit.activeJob ?? const <String, dynamic>{}),
+                      ),
                     ],
                     if (compactEnRoute) ...[
                       SizedBox(height: 12.h),
@@ -536,28 +550,15 @@ class _ClientBlock extends StatelessWidget {
               style: _sheetText(16, FontWeight.w700, SanadColors.ink)),
           if (cubit.customerPhone.isNotEmpty) ...[
             SizedBox(height: 4.h),
-            InkWell(
-              onTap: () async {
-                final ok = await launchTel(cubit.customerPhone);
-                if (!ok) {
-                  AppSnackBars.errorSnackBar(t('Could not open dialer'));
-                }
-              },
-              child: Row(
-                children: [
-                  Icon(Icons.phone_outlined,
-                      size: 16.sp, color: SanadColors.red),
-                  SizedBox(width: 6.w),
-                  Text(
-                    ltrText(cubit.customerPhone),
-                    style: _sheetText(14, FontWeight.w600, SanadColors.red)
-                        .copyWith(
-                      decoration: TextDecoration.underline,
-                      decorationColor: SanadColors.red,
-                    ),
-                  ),
-                ],
-              ),
+            CustomerPhone(
+              key: const ValueKey('client-phone'),
+              jobId: cubit.jobId,
+              phone: cubit.customerPhone,
+              canReveal: cubit.phoneRevealableFor(),
+              screen: 'job',
+              style: _sheetText(14, FontWeight.w600, SanadColors.ink),
+              latitude: cubit.lastLatitude,
+              longitude: cubit.lastLongitude,
             ),
           ],
         ],
@@ -569,7 +570,10 @@ class _ClientBlock extends StatelessWidget {
     final canEdit =
         cubit.jobStatus == 'arrived' || cubit.jobStatus == 'in_progress';
     final nameCtrl = TextEditingController(text: cubit.customerName);
-    final phoneCtrl = TextEditingController(text: cubit.customerPhone);
+    // The number is written in only once it was revealed: the box must not
+    // be a way round Reveal. Left empty, the number on the job is kept.
+    final revealedPhone = PhoneReveals.of(cubit.jobId);
+    final phoneCtrl = TextEditingController(text: revealedPhone ?? '');
     final issueCtrl = TextEditingController(text: cubit.jobIssue);
     final body = _sheetText(14, FontWeight.w400, SanadColors.ink);
     showModalBottomSheet<void>(
@@ -598,8 +602,10 @@ class _ClientBlock extends StatelessWidget {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  t('Phone: {phone}',
-                      {'phone': ltrText(cubit.customerPhone)}),
+                  t('Phone: {phone}', {
+                    'phone': ltrText(revealedPhone ??
+                        PhoneReveals.masked(cubit.customerPhone)),
+                  }),
                   style: body,
                 ),
                 SizedBox(height: 8.h),
@@ -621,8 +627,15 @@ class _ClientBlock extends StatelessWidget {
                 ),
                 SizedBox(height: 8.h),
                 TextField(
+                  key: const ValueKey('client-phone-field'),
                   controller: phoneCtrl,
-                  decoration: InputDecoration(labelText: t('Phone')),
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: t('Phone'),
+                    helperText: revealedPhone == null
+                        ? t('Leave empty to keep the number')
+                        : null,
+                  ),
                 ),
                 SizedBox(height: 8.h),
                 TextField(
@@ -633,11 +646,18 @@ class _ClientBlock extends StatelessWidget {
                 SizedBox(height: 12.h),
                 AppButton(
                   onPressed: () async {
+                    final typedPhone = phoneCtrl.text.trim();
                     final ok = await cubit.updateJobDetails({
                       'clientName': nameCtrl.text.trim(),
-                      'clientMobileNumber': phoneCtrl.text.trim(),
+                      // Empty: the number on the job stays as it is.
+                      if (typedPhone.isNotEmpty)
+                        'clientMobileNumber': typedPhone,
                       'issue': issueCtrl.text.trim(),
                     });
+                    if (ok && typedPhone.isNotEmpty) {
+                      // They typed it, so they know it.
+                      PhoneReveals.remember(cubit.jobId ?? '', typedPhone);
+                    }
                     if (!ok) {
                       // Stay open: closing here threw away what was typed.
                       AppSnackBars.errorSnackBar(
@@ -1151,47 +1171,6 @@ class _HoldRequestPanelState extends State<_HoldRequestPanel> {
       textColor: SanadColors.red,
       borderColor: SanadColors.red,
       height: SanadSizes.buttonHeight.h,
-    );
-  }
-}
-
-/// "Request money for this job": a white button with a hairline border,
-/// quieter than the red ones above it. Opens the request form with the part
-/// for this job chosen.
-class _RequestMoneyButton extends StatelessWidget {
-  const _RequestMoneyButton({required this.cubit});
-
-  final HomeCubit cubit;
-
-  @override
-  Widget build(BuildContext context) {
-    final job = cubit.activeJob ?? const <String, dynamic>{};
-    final radius = BorderRadius.circular(SanadRadius.button.r);
-    return SizedBox(
-      height: SanadSizes.buttonHeight.h,
-      child: OutlinedButton.icon(
-        key: const ValueKey('request-money'),
-        onPressed: () {
-          final id = cubit.jobId;
-          if (id == null) return;
-          Navigator.of(context).push(MoneyRequestFormScreen.route(
-            jobId: id,
-            // The ID as the app shows it; the technician may change it.
-            jobReference: JobDisplay.ocId(job),
-          ));
-        },
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: SanadColors.ink,
-          side: const BorderSide(color: SanadColors.fieldLine),
-          shape: RoundedRectangleBorder(borderRadius: radius),
-        ),
-        icon: Icon(moneyIcon, size: 20.r, color: SanadColors.red),
-        label: Text(
-          t('Request money for this job'),
-          style: _sheetText(15, FontWeight.w600, SanadColors.ink),
-        ),
-      ),
     );
   }
 }

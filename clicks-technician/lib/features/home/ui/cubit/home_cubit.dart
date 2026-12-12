@@ -745,11 +745,37 @@ class HomeCubit extends Cubit<HomeState> {
   /// True when this tech created the active job (GPS start gate skipped).
   bool get isOwnCreatedJob => isOwnCreated(activeJob);
 
+  /// The job whose Accept is with the server. Accept shows "accepted" at
+  /// once, but the place and Reveal wait for the server to agree: a refused
+  /// accept must not have shown where the customer is.
+  String? _acceptPendingId;
+
+  bool _acceptPending(Map<String, dynamic>? job) {
+    final pending = _acceptPendingId;
+    if (pending == null || job == null) return false;
+    return (job['_id'] ?? job['job_id'])?.toString() == pending;
+  }
+
+  void _endAcceptPending() {
+    if (_acceptPendingId == null) return;
+    _acceptPendingId = null;
+    if (!isClosed) _emitLoaded();
+  }
+
   /// Whether the customer's place may show for [job] (the active job when
-  /// left out): from Start En Route on. See [JobReveal].
+  /// left out): once accepted. See [JobReveal].
   bool locationVisibleFor([Map<String, dynamic>? job]) {
     final j = job ?? activeJob;
+    if (_acceptPending(j)) return false;
     return JobReveal.locationVisible(j, ownJob: isOwnCreated(j));
+  }
+
+  /// Whether Reveal is offered for the customer's number on [job]: once
+  /// accepted, never on a cancelled job.
+  bool phoneRevealableFor([Map<String, dynamic>? job]) {
+    final j = job ?? activeJob;
+    if (_acceptPending(j)) return false;
+    return JobReveal.phoneRevealable(j, ownJob: isOwnCreated(j));
   }
 
   /// Whether the price may show for [job]: once accepted.
@@ -1287,6 +1313,7 @@ class HomeCubit extends Cubit<HomeState> {
     // marking it first left a failed accept with no alarm.
     await JobNotificationService.instance
         .cancelUrgentJobNotification(jobId: id, markHandled: false);
+    _acceptPendingId = id;
     final ok = await _runJobAction(
       () => DioHelper.postData(url: EndPoints.acceptJob(id), data: {}),
       optimisticStatus: 'accepted',
@@ -1302,6 +1329,7 @@ class HomeCubit extends Cubit<HomeState> {
         _upsertHistoryJob(activeJob!);
       },
     );
+    _endAcceptPending();
     // Another job may still be waiting, or this accept failed.
     _ringForWaitingJob();
     // Accepted before the full job had been read (see onNewJobAssigned).
@@ -1321,6 +1349,7 @@ class HomeCubit extends Cubit<HomeState> {
     final busyElsewhere = activeJob != null &&
         this.jobId != jobId &&
         _isFulfillPathStatus(jobStatus);
+    _acceptPendingId = jobId;
     final ok = await _runJobAction(
       () => DioHelper.postData(url: EndPoints.acceptJob(jobId), data: {}),
       optimisticStatus: touchThisActiveJob ? 'accepted' : null,
@@ -1351,6 +1380,7 @@ class HomeCubit extends Cubit<HomeState> {
         fetchSession();
       },
     );
+    _endAcceptPending();
     _ringForWaitingJob();
     return ok;
   }

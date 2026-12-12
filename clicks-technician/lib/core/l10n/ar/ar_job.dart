@@ -155,6 +155,18 @@ const Map<String, String> arJob = {
   'Issue: {issue}': 'المشكلة: {issue}',
   'Phone': 'الهاتف',
   'Editable after you arrive': 'يمكن التعديل بعد وصولك',
+
+  // The customer's number, hidden until Reveal (`CustomerPhone`). The
+  // server's refusals come through [t] too.
+  'Reveal': 'إظهار',
+  'Leave empty to keep the number': 'اتركه فارغًا للإبقاء على الرقم',
+  'Could not show the number. Try again.': 'تعذّر إظهار الرقم. حاول من جديد.',
+  'Could not show the number. Check your connection and try again.':
+      'تعذّر إظهار الرقم. تحقق من الاتصال وحاول من جديد.',
+  "Accept the job to see the customer's phone.":
+      'اقبل المهمة لترى رقم العميل.',
+  'This job has no customer phone number.': 'لا يوجد رقم للعميل في هذه المهمة.',
+  'Job not found': 'المهمة غير موجودة',
   'Could not save. Check your connection and try again.':
       'تعذّر الحفظ. تحقق من الاتصال وحاول من جديد.',
   'Customer must sign again after job edits':

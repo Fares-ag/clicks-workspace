@@ -144,13 +144,30 @@ void main() {
   });
 
   group('the rule', () {
-    test('the place shows from Start En Route on', () {
-      for (final status in ['assigned', 'accepted']) {
+    // Owner, 12 Dec 2026: "once the techncian accepts a job then the map can
+    // show to them also" (from 27 Nov until then: from Start En Route).
+    test('the place shows once the job is accepted', () {
+      for (final status in ['', 'pending', 'assigned']) {
         expect(JobReveal.locationVisible(_job(status)), isFalse, reason: status);
       }
-      for (final status in ['en_route', 'arrived', 'in_progress', 'completed']) {
+      for (final status in [
+        'accepted',
+        'en_route',
+        'arrived',
+        'in_progress',
+        'completed',
+      ]) {
         expect(JobReveal.locationVisible(_job(status)), isTrue, reason: status);
       }
+    });
+
+    test('a job given on after another technician set off waits for Accept',
+        () {
+      final job = _job('assigned', extra: {
+        'accepted_at': '2026-12-12T08:00:00Z',
+        'en_route_at': '2026-12-12T08:05:00Z',
+      });
+      expect(JobReveal.locationVisible(job), isFalse);
     });
 
     test('the price shows once the job is accepted', () {
@@ -177,7 +194,7 @@ void main() {
 
       final heldEarly =
           _job('on_hold', extra: {'status_before_hold': 'accepted'});
-      expect(JobReveal.locationVisible(heldEarly), isFalse);
+      expect(JobReveal.locationVisible(heldEarly), isTrue);
       expect(JobReveal.priceVisible(heldEarly), isTrue);
 
       final heldOnTheWay = _job('on_hold', extra: {
@@ -469,13 +486,22 @@ void main() {
       expect(anyWords(), findsNothing);
     });
 
-    testWidgets('accepted: the job screen shows neither', (tester) async {
-      final cubit = _cubit(withWords('accepted'));
+    testWidgets('before Accept: the job screen shows neither', (tester) async {
+      final cubit = _cubit(withWords('assigned'));
       await _openJob(tester, cubit);
       await _toLocationCard(tester);
       expect(find.byKey(const ValueKey('location-hidden')), findsOneWidget);
       expect(anyWords(), findsNothing);
       expect(find.byKey(const ValueKey('location-note')), findsNothing);
+    });
+
+    testWidgets('accepted: the words and the note show', (tester) async {
+      final cubit = _cubit(withWords('accepted'));
+      await _openJob(tester, cubit);
+      await _toLocationCard(tester);
+      expect(find.byKey(const ValueKey('location-hidden')), findsNothing);
+      expect(find.text(words), findsOneWidget);
+      expect(find.text('Note: $note'), findsOneWidget);
     });
 
     testWidgets('en route: the words, the pin under them and the note show',
@@ -508,19 +534,16 @@ void main() {
   });
 
   group('the job screen', () {
-    testWidgets('accepted: drive time and the price, no place, no Navigate',
+    testWidgets('before Accept: drive time only, no place, no map',
         (tester) async {
-      final cubit = _cubit(_job('accepted'));
+      final cubit = _cubit(_job('assigned'));
       await _openJob(tester, cubit);
 
       expect(find.text('ETA 12 min'), findsOneWidget);
-      // The price is there to read, not yet to change.
-      expect(find.byKey(const ValueKey('price-hidden')), findsNothing);
-      expect(find.byKey(const ValueKey('price-line')), findsOneWidget);
-      expect(find.byType(JobPriceField), findsNothing);
-      expect(find.text('Start En Route'), findsOneWidget);
+      expect(find.byKey(const ValueKey('price-hidden')), findsOneWidget);
+      expect(find.text('Accept Job'), findsOneWidget);
       expect(_anyPlace, findsNothing);
-      expect(_anyPrice, findsWidgets);
+      expect(_anyPrice, findsNothing);
 
       await _toLocationCard(tester);
       expect(find.byKey(const ValueKey('location-hidden')), findsOneWidget);
@@ -530,8 +553,29 @@ void main() {
       // There is no map at all yet.
       expect(find.byType(LiveJobMap), findsNothing);
       expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
-      expect(find.text('The map shows when you start en route.'),
+      expect(find.text('The map shows when you accept the job.'),
           findsOneWidget);
+    });
+
+    testWidgets('accepted: the map, the place, Navigate and the price show',
+        (tester) async {
+      final cubit = _cubit(_job('accepted'));
+      await _openJob(tester, cubit);
+
+      final map = tester.widget<LiveJobMap>(find.byType(LiveJobMap));
+      expect(map.locationLabel, isNotEmpty);
+      expect(find.byKey(const ValueKey('map-hidden')), findsNothing);
+      // The price is there to read, not yet to change.
+      expect(find.byKey(const ValueKey('price-hidden')), findsNothing);
+      expect(find.byKey(const ValueKey('price-line')), findsOneWidget);
+      expect(find.byType(JobPriceField), findsNothing);
+      expect(find.text('Start En Route'), findsOneWidget);
+      expect(_anyPrice, findsWidgets);
+
+      await _toLocationCard(tester);
+      expect(find.byKey(const ValueKey('location-hidden')), findsNothing);
+      expect(find.text('Navigate'), findsOneWidget);
+      expect(_anyPlace, findsWidgets);
     });
 
     testWidgets('en route: the place, Navigate and the price show',
@@ -569,28 +613,26 @@ void main() {
       expect(find.text('Navigate'), findsOneWidget);
     });
 
-    testWidgets('tapping Start En Route is what brings the place up',
-        (tester) async {
-      final api = FakeApi((_) => json(200, {'job_status': 'en_route'}));
+    testWidgets('tapping Accept is what brings the place up', (tester) async {
+      final api = FakeApi((_) => json(200, {'job_status': 'accepted'}));
       await startFakeApi(api, token: 't');
-      final cubit = _cubit(_job('accepted'));
+      final cubit = _cubit(_job('assigned'));
       await _openJob(tester, cubit);
       expect(_anyPlace, findsNothing);
 
-      await tester.tap(find.text('Start En Route'));
+      await tester.tap(find.text('Accept Job'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(api.to('/api/jobs/job-1/status'), hasLength(1));
-      expect(cubit.jobStatus, 'en_route');
+      expect(api.to('/api/technicians/jobs/job-1/accept'), hasLength(1));
+      expect(cubit.jobStatus, 'accepted');
       expect(find.byType(LiveJobMap), findsOneWidget);
       expect(find.byKey(const ValueKey('map-hidden')), findsNothing);
 
       await _toLocationCard(tester);
       expect(find.text('Navigate'), findsOneWidget);
       expect(_anyPlace, findsWidgets);
-      expect(_anyPrice, findsNothing);
 
       // The action leaves short follow-up work behind; let it finish.
       await tester.pumpWidget(const SizedBox());
@@ -600,29 +642,32 @@ void main() {
   });
 
   group('nothing shows before the server has agreed', () {
-    testWidgets('Start En Route on a slow line: no map and no place while '
+    testWidgets('Accept on a slow line: no map, no place and no Reveal while '
         'the request is out', (tester) async {
-      final api = _HeldApi((_) => json(200, {'job_status': 'en_route'}));
+      final api = _HeldApi((_) => json(200, {'job_status': 'accepted'}));
       await startFakeApi(api, token: 't');
-      final cubit = _cubit(_job('accepted'));
+      final cubit = _cubit(_job('assigned'));
       await _openJob(tester, cubit);
 
-      await tester.tap(find.text('Start En Route'));
+      await tester.tap(find.text('Accept Job'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 5));
 
-      expect(api.to('/api/jobs/job-1/status'), hasLength(1));
+      expect(api.to('/api/technicians/jobs/job-1/accept'), hasLength(1));
+      // The step shows at once; the place waits for the server.
       expect(cubit.jobStatus, 'accepted');
       expect(find.byType(LiveJobMap), findsNothing);
       expect(find.byKey(const ValueKey('map-hidden')), findsOneWidget);
       expect(_anyPlace, findsNothing);
+      expect(find.text('Reveal'), findsNothing);
 
       api.gate.complete();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(cubit.jobStatus, 'en_route');
+      expect(cubit.jobStatus, 'accepted');
       expect(find.byType(LiveJobMap), findsOneWidget);
+      expect(find.text('Reveal'), findsWidgets);
 
       await tester.pumpWidget(const SizedBox());
       await cubit.close();

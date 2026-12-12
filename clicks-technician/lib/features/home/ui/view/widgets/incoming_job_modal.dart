@@ -6,6 +6,7 @@ import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
+import 'package:clicks_technician/features/home/ui/view/widgets/customer_phone.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/job_eta_line.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -105,16 +106,20 @@ class IncomingJobModal extends StatelessWidget {
                           colorFilter: iconColor,
                         ),
                         SizedBox(width: 10.w),
+                        // Before Accept the number stays hidden: Reveal
+                        // comes on the job screen once accepted (owner,
+                        // 12 Dec 2026).
                         Text(
-                          ltrText(phone),
-                          style: _text(14, FontWeight.w400, SanadColors.ink),
+                          ltrText(PhoneReveals.masked(phone)),
+                          key: const ValueKey('incoming-phone-masked'),
+                          style: _text(14, FontWeight.w400, SanadColors.muted),
                         ),
                       ],
                     ),
                   ],
                   SizedBox(height: 10.h),
-                  // Where the customer is shows after Start En Route,
-                  // and the price on arrival: here only the drive time.
+                  // Where the customer is and the price show once the job
+                  // is accepted: here only the drive time.
                   SanadKeyValue(
                     t('ETA'),
                     '',
