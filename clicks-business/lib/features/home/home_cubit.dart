@@ -99,10 +99,13 @@ class HomeCubit extends Cubit<HomeState> {
     try {
       await loadSummary();
       await loadJobs(notify: false);
+      // Home may have closed meanwhile (signed out by a 401 answer).
+      if (isClosed) return;
       if (before == null || before != _signature()) {
         emit(HomeLoaded(++_rev));
       }
     } catch (_) {
+      if (isClosed) return;
       if (!silent || jobs.isEmpty) {
         emit(const HomeError('Failed to load dashboard'));
       }
@@ -153,7 +156,11 @@ class HomeCubit extends Cubit<HomeState> {
         completed = (counts['completed'] as num?)?.toInt() ?? 0;
         submitted = open + inProgress + completed;
       }
+      return;
     }
+    // Both answers were errors: say so, rather than showing zero jobs and
+    // zero earnings as if they were the real figures.
+    throw StateError('Dashboard not available (${legacy.statusCode})');
   }
 
   Future<void> loadAnalytics() async {

@@ -2,17 +2,16 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// One look for the whole app, matched to the customer and technician apps:
-/// their typeface, Sanad red as the only accent (Material's own tints never
-/// show), white bars with a hairline, and one shape for every button, field,
-/// sheet and dialog.
+/// One look for the whole app, matched to the technician app: Poppins, white
+/// pages, Sanad red as the only accent (Material's own tints never show),
+/// outlined white fields, and one shape for every button, sheet and dialog.
 class AppTheme {
   static ThemeData light() {
     const font = AppFonts.family;
     const buttonText = TextStyle(
       fontFamily: font,
       fontSize: 16,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w600,
     );
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppShape.button),
@@ -55,20 +54,18 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        // The customer app's back arrow and header icons are Sanad red.
-        iconTheme: IconThemeData(color: AppColors.primary),
         titleTextStyle: TextStyle(
           fontFamily: font,
-          fontSize: 18,
+          fontSize: 17,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
-        shape: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surface,
+        color: AppColors.card,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppShape.card),
           side: const BorderSide(color: AppColors.border),
@@ -87,11 +84,12 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(color: AppColors.primary),
-          minimumSize: const Size.fromHeight(AppShape.buttonHeight),
+          foregroundColor: AppColors.textPrimary,
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.inputBorder),
+          minimumSize: const Size.fromHeight(50),
           shape: buttonShape,
-          textStyle: buttonText,
+          textStyle: buttonText.copyWith(fontSize: 15),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -109,15 +107,23 @@ class AppTheme {
         ),
         border: fieldBorder(AppColors.inputBorder),
         enabledBorder: fieldBorder(AppColors.inputBorder),
+        disabledBorder: fieldBorder(AppColors.border),
         focusedBorder: fieldBorder(AppColors.primary, 1.5),
         errorBorder: fieldBorder(AppColors.danger),
         focusedErrorBorder: fieldBorder(AppColors.danger, 1.5),
-        hintStyle: const TextStyle(fontFamily: font, color: AppColors.muted),
-        labelStyle: const TextStyle(fontFamily: font, color: AppColors.muted),
+        hintStyle: const TextStyle(fontFamily: font, color: AppColors.faint),
+        labelStyle: const TextStyle(fontFamily: font, color: AppColors.faint),
         floatingLabelStyle: const TextStyle(
           fontFamily: font,
           color: AppColors.muted,
         ),
+        helperStyle: const TextStyle(
+          fontFamily: font,
+          fontSize: 12,
+          color: AppColors.muted,
+        ),
+        suffixIconColor: AppColors.muted,
+        prefixIconColor: AppColors.muted,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
@@ -137,6 +143,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.textPrimary,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppShape.field),
         ),

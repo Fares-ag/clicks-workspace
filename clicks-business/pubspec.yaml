@@ -33,16 +33,16 @@ flutter:
     - assets/icons/
     - assets/images/
 
-  # The same typeface as the customer app, shipped inside the app so text is
-  # right on the first frame (it used to be fetched from the internet).
+  # Poppins, the technician app's typeface, shipped inside the app so text is
+  # right on the first frame (SIL Open Font License, see assets/fonts/OFL.txt).
   fonts:
-    - family: HelveticaNeue
+    - family: Poppins
       fonts:
-        - asset: assets/fonts/HelveticaNeueLight.otf
-          weight: 300
-        - asset: assets/fonts/HelveticaNeueRoman.otf
+        - asset: assets/fonts/Poppins-Regular.ttf
           weight: 400
-        - asset: assets/fonts/HelveticaNeueMedium.otf
+        - asset: assets/fonts/Poppins-Medium.ttf
           weight: 500
-        - asset: assets/fonts/HelveticaNeueBold.otf
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
           weight: 700

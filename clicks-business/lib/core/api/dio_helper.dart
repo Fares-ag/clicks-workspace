@@ -27,14 +27,16 @@ class DioHelper {
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (response, handler) async {
-          if (response.statusCode == 401) {
+          if (response.statusCode == 401 &&
+              _sentToken(response.requestOptions)) {
             await CacheHelper.clear();
             onUnauthorized?.call();
           }
           return handler.next(response);
         },
         onError: (error, handler) async {
-          if (error.response?.statusCode == 401) {
+          if (error.response?.statusCode == 401 &&
+              _sentToken(error.requestOptions)) {
             await CacheHelper.clear();
             onUnauthorized?.call();
           }
@@ -43,6 +45,12 @@ class DioHelper {
       ),
     );
   }
+
+  /// A 401 means "your session ended" only when the request carried a token.
+  /// The sign-in request carries none: its 401 means a wrong password, and
+  /// the sign-in page must show that message instead of being reset.
+  static bool _sentToken(RequestOptions options) =>
+      options.headers.keys.any((k) => k.toLowerCase() == 'authorization');
 
   static Options _authOptions(bool auth) {
     final options = Options();

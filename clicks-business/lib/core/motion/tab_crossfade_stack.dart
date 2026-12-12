@@ -26,14 +26,23 @@ class TabCrossfadeStack extends StatefulWidget {
 
 class _TabCrossfadeStackState extends State<TabCrossfadeStack>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: AppMotion.tab,
-    value: 1,
-  )..addStatusListener(_onStatus);
+  // Made in initState, not lazily: a lazy controller first touched in
+  // dispose() (Home closed before any tab change, e.g. Log out from the
+  // dashboard) would be created on a widget that is already leaving.
+  late final AnimationController _controller;
 
   /// The tab being left while a change is in flight, otherwise null.
   int? _leaving;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotion.tab,
+      value: 1,
+    )..addStatusListener(_onStatus);
+  }
 
   void _onStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed && _leaving != null && mounted) {
@@ -79,7 +88,7 @@ class _TabCrossfadeStackState extends State<TabCrossfadeStack>
     final isLeaving = leaving != null && i == leaving;
 
     // Children paint in list order, so whichever of the two tabs sits later
-    // in the list is the one on top â€” that is the one that fades: in if it is
+    // in the list is the one on top; that is the one that fades: in if it is
     // the tab being opened, out if it is the tab being left.
     Animation<double> opacity = kAlwaysCompleteAnimation;
     if (leaving != null) {

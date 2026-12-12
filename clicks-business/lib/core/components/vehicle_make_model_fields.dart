@@ -216,17 +216,18 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     bool enabled = true,
     FocusNode? focusNode,
   }) {
+    // Outlined white field from the app theme, like every other field.
     return InputDecoration(
       labelText: label,
       hintText: enabled ? 'Type to search or scroll' : 'Enter make first',
-      hintStyle: TextStyle(
+      hintStyle: const TextStyle(
         fontFamily: AppFonts.family,
         fontSize: 13,
-        color: AppColors.muted,
+        color: AppColors.faint,
       ),
       suffixIcon: IconButton(
         tooltip: 'Show all',
-        icon: const Icon(Icons.arrow_drop_down),
+        icon: const Icon(Icons.keyboard_arrow_down_rounded),
         onPressed:
             enabled && focusNode != null
                 ? () {
@@ -237,13 +238,6 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                 }
                 : null,
       ),
-      filled: true,
-      fillColor: AppColors.field,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide.none,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }
 
@@ -358,8 +352,9 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
             controller: textController,
             focusNode: fieldFocus,
             enabled: enabled,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: AppFonts.family,
+              fontSize: 15,
               color: AppColors.text,
             ),
             decoration: _fieldDeco(
@@ -456,7 +451,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _searchable(
-          label: 'Vehicle Make*',
+          label: 'Vehicle Make *',
           controller: _makeCtrl,
           focusNode: _makeFocus,
           items: _makeNames,
@@ -469,7 +464,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
           )
         else if (showCatalogModels)
           _searchable(
-            label: 'Vehicle Model*',
+            label: 'Vehicle Model *',
             controller: _modelCtrl,
             focusNode: _modelFocus,
             items: _modelNames,
@@ -485,7 +480,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                 fontFamily: AppFonts.family,
                 color: AppColors.text,
               ),
-              decoration: _fieldDeco('Vehicle Model*'),
+              decoration: _fieldDeco('Vehicle Model *'),
               onChanged: (value) {
                 _selectedModel = value;
                 _modelIsOther = false;
@@ -502,7 +497,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
                 fontFamily: AppFonts.family,
                 color: AppColors.text,
               ),
-              decoration: _fieldDeco('Specify model*'),
+              decoration: _fieldDeco('Specify model *'),
               onChanged: (_) => _notifyChanged(),
             ),
           ),
@@ -524,16 +519,7 @@ class VehicleMakeModelTextFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration deco(String label) => InputDecoration(
-      labelText: label,
-      filled: true,
-      fillColor: AppColors.field,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide.none,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    );
+    InputDecoration deco(String label) => InputDecoration(labelText: label);
 
     return Column(
       children: [
@@ -541,17 +527,18 @@ class VehicleMakeModelTextFields extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 12),
           child: TextFormField(
             controller: makeController,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: AppFonts.family,
+              fontSize: 15,
               color: AppColors.text,
             ),
-            decoration: deco('Vehicle Make*'),
+            decoration: deco('Vehicle Make *'),
           ),
         ),
         TextFormField(
           controller: modelController,
           style: TextStyle(fontFamily: AppFonts.family, color: AppColors.text),
-          decoration: deco('Vehicle Model*'),
+          decoration: deco('Vehicle Model *'),
         ),
       ],
     );
