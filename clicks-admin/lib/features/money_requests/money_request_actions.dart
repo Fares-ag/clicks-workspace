@@ -21,7 +21,7 @@ abstract final class MoneyRequestsApi {
   static String sent(String id) => '$list/$id/sent';
 }
 
-const purposeLabels = {'job_part': 'Parts', 'battery_stock': 'Battery stock'};
+const purposeLabels = {'job_part': 'Parts', 'battery_stock': 'Battery refill'};
 
 /// Purposes whose money, with a job given, also becomes a cost on that job.
 const _jobCostPurposes = {'job_part'};
@@ -121,6 +121,8 @@ class _ActionFormState extends State<_ActionForm> {
   late final Map<String, dynamic> r = widget.request;
   late final TextEditingController _amount;
   final _text = TextEditingController();
+  // The payment batch: needed to approve (owner, 9 Dec 2026).
+  final _batch = TextEditingController();
   late String _date = QatarDate.toLocalDateString(DateTime.now());
   String _method = defaultTransferMethod;
   String _error = '';
@@ -140,6 +142,7 @@ class _ActionFormState extends State<_ActionForm> {
     _amount = TextEditingController(text: start == null ? '' : _plain(start));
     _amount.addListener(() => setState(() {}));
     _text.addListener(() => setState(() {}));
+    _batch.addListener(() => setState(() {}));
   }
 
   String _plain(num n) =>
@@ -149,6 +152,7 @@ class _ActionFormState extends State<_ActionForm> {
   void dispose() {
     _amount.dispose();
     _text.dispose();
+    _batch.dispose();
     super.dispose();
   }
 
@@ -169,12 +173,17 @@ class _ActionFormState extends State<_ActionForm> {
         if (value == null) {
           return setState(() => _error = 'Enter the amount to approve.');
         }
+        final batch = _batch.text.trim();
+        if (batch.isEmpty) {
+          return setState(() => _error = 'Enter the batch number.');
+        }
         url = MoneyRequestsApi.approve(id);
-        body = {'amount': value, 'note': reason};
+        body = {'amount': value, 'batch_number': batch, 'note': reason};
         confirmTitle = 'Approve $label?';
         confirmText =
             'Approve ${_money(value)} for ${techName(r)} (${purposeWithJob(r)}).'
             '${value != _asked ? ' They asked for ${_money(_asked)}.' : ''}'
+            ' Batch $batch.'
             ' ${firstName(r)} is told at once.';
         confirmButton = 'Approve ${_money(value)}';
       case RequestAction.refuse:
@@ -297,6 +306,18 @@ class _ActionFormState extends State<_ActionForm> {
                 ? 'More than asked. The technician sees the new amount and your note.'
                 : 'The technician is told as soon as you approve.',
             style: AdminTypography.caption,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextField(
+            controller: _batch,
+            maxLength: 40,
+            enabled: !_busy,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'Batch number',
+              helperText: 'The payment batch this request is paid in.',
+              counterText: '',
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
