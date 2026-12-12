@@ -61,7 +61,7 @@ class Push {
       );
       FirebaseMessaging.onBackgroundMessage(hqBackgroundPush);
       await _local.initialize(
-        const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher'), iOS: DarwinInitializationSettings()),
+        const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_qtree'), iOS: DarwinInitializationSettings()),
         onDidReceiveNotificationResponse: (r) => _taps.add({'type': r.payload ?? 'alert'}),
       );
       final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
@@ -84,7 +84,7 @@ class Push {
               channel.name,
               importance: channel.importance,
               priority: isUrgent ? Priority.max : Priority.defaultPriority,
-              color: const Color(0xFF981F1F),
+              color: const Color(0xFF0A3344),
             ),
           ),
           payload: m.data['type']?.toString() ?? 'alert',

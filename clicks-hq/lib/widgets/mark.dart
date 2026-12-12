@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 
-/// The app's mark: "HQ" on the Sanad red tile.
+/// The app's mark: the QTree tree on the Sanad blue tile.
 class HqMark extends StatelessWidget {
   const HqMark({super.key, this.size = 64});
   final double size;
@@ -13,9 +13,6 @@ class HqMark extends StatelessWidget {
     height: size,
     alignment: Alignment.center,
     decoration: BoxDecoration(gradient: Hq.heroGradient, borderRadius: BorderRadius.circular(size * 0.29), boxShadow: Hq.heroShadow),
-    child: Text(
-      'HQ',
-      style: TextStyle(color: Colors.white, fontSize: size * 0.34, fontWeight: FontWeight.w900, letterSpacing: 0.5),
-    ),
+    child: Image.asset('assets/images/qtree-white.png', height: size * 0.66, filterQuality: FilterQuality.high),
   );
 }

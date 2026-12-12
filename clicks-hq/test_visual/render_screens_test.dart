@@ -53,6 +53,12 @@ Future<void> _appFont(String family, List<String> files) async {
 
 void main() {
   setUpAll(() async {
+    await _appFont('TitilliumWeb', [
+      'assets/fonts/TitilliumWeb-Light.ttf',
+      'assets/fonts/TitilliumWeb-Regular.ttf',
+      'assets/fonts/TitilliumWeb-SemiBold.ttf',
+      'assets/fonts/TitilliumWeb-Bold.ttf',
+    ]);
     await _appFont('Poppins', [
       'assets/fonts/Poppins-Regular.ttf',
       'assets/fonts/Poppins-Medium.ttf',

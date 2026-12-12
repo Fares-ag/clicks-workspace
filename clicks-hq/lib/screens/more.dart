@@ -123,7 +123,7 @@ class _List extends StatelessWidget {
     children: [
       for (var i = 0; i < items.length; i++)
         RowTile(
-          lead: IconDot(items[i].icon, color: Hq.red, background: const Color(0xFFF2F3F5), size: 44),
+          lead: IconDot(items[i].icon, color: Hq.red, background: Hq.redTint, size: 44),
           title: items[i].title,
           sub: items[i].sub,
           onTap: items[i].onTap,

@@ -6,7 +6,6 @@ import '../core/scope.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import '../widgets/code.dart';
-import '../widgets/mark.dart';
 import '../widgets/ui.dart';
 
 /// Email and password, then the authenticator code and, when the server asks
@@ -79,6 +78,7 @@ class _SignInFlowState extends State<SignInFlow> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
+        top: _step != null,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 280),
           child: switch (_step) {
@@ -99,20 +99,53 @@ class _SignInFlowState extends State<SignInFlow> {
         );
 
   Widget _credentials(TextTheme t) {
+    final top = MediaQuery.paddingOf(context).top;
     return ListView(
       key: const ValueKey('cred'),
-      padding: const EdgeInsets.fromLTRB(28, 64, 28, 28),
+      padding: EdgeInsets.zero,
       children: [
-        const Center(child: HqMark(size: 78)),
-        const SizedBox(height: 18),
-        Text(Config.appName, textAlign: TextAlign.center, style: t.headlineMedium?.copyWith(fontSize: 30)),
-        const SizedBox(height: 6),
-        Text(
-          'Sanad RSA head office.\nEvery country, in your pocket.',
-          textAlign: TextAlign.center,
-          style: t.bodyMedium?.copyWith(color: Hq.dim, fontSize: 15.5),
+        Container(
+          decoration: const BoxDecoration(gradient: Hq.headerGradient),
+          clipBehavior: Clip.hardEdge,
+          child: Stack(
+            children: [
+              Positioned(
+                right: -70,
+                top: top + 26,
+                child: Transform.rotate(angle: 0.62, child: Image.asset('assets/images/tape.png', width: 300, height: 13, fit: BoxFit.cover)),
+              ),
+              Positioned(
+                left: -90,
+                bottom: 30,
+                child: Transform.rotate(angle: 0.62, child: Image.asset('assets/images/tape.png', width: 220, height: 13, fit: BoxFit.cover)),
+              ),
+              Column(
+                children: [
+                  SizedBox(height: top + 52),
+                  Image.asset('assets/images/qtree-white.png', height: 104, filterQuality: FilterQuality.high),
+                  const SizedBox(height: 18),
+                  Text(Config.appName, textAlign: TextAlign.center, style: t.headlineMedium?.copyWith(fontSize: 32, color: Colors.white, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Sanad RSA head office.\nEvery country, in your pocket.',
+                    textAlign: TextAlign.center,
+                    style: t.bodyMedium?.copyWith(color: const Color(0xFFCFC7B0), fontSize: 16),
+                  ),
+                  const SizedBox(height: 40),
+                  Container(
+                    height: 28,
+                    decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 34),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 6, 28, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         AutofillGroup(
           child: Column(
             children: [
@@ -153,10 +186,13 @@ class _SignInFlowState extends State<SignInFlow> {
             child: const Text('Forgot your password? Reset it on the website'),
           ),
         ),
-        const SizedBox(height: 36),
-        Center(child: Image.asset('assets/images/sanad-rsa.png', height: 34)),
-        const SizedBox(height: 10),
+        const SizedBox(height: 30),
+        Center(child: Image.asset('assets/images/sanad-qatar-navy.png', height: 40, filterQuality: FilterQuality.high)),
+        const SizedBox(height: 12),
         Text('For Super Admins only. Other accounts work in their own country\'s admin website.', textAlign: TextAlign.center, style: t.bodySmall),
+            ],
+          ),
+        ),
       ],
     );
   }

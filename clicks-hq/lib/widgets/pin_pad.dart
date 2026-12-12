@@ -223,14 +223,11 @@ class _AppIcon extends StatelessWidget {
     alignment: Alignment.center,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(22),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFB62C2C), Color(0xFF6E1515)]),
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2E5869), Color(0xFF0A3447)]),
       border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
-      boxShadow: const [BoxShadow(color: Color(0x59280000), blurRadius: 26, offset: Offset(0, 12))],
+      boxShadow: const [BoxShadow(color: Color(0x59001018), blurRadius: 26, offset: Offset(0, 12))],
     ),
-    child: const Text(
-      'HQ',
-      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: Colors.white),
-    ),
+    child: Image.asset('assets/images/qtree-white.png', height: 48, filterQuality: FilterQuality.high),
   );
 }
 

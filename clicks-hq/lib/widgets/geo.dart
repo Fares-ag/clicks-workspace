@@ -321,7 +321,7 @@ class _HeatPainter extends CustomPainter {
       final r = 18 + 46 * math.sqrt(t);
       final shader = RadialGradient(
         colors: [
-          Color.lerp(const Color(0xFFEDA100), Hq.red, t)!.withValues(alpha: 0.35 + 0.5 * t),
+          Color.lerp(const Color(0xFFEDA100), Hq.bad, t)!.withValues(alpha: 0.35 + 0.5 * t),
           const Color(0xFFEDA100).withValues(alpha: 0),
         ],
       ).createShader(Rect.fromCircle(center: o, radius: r));
@@ -448,7 +448,7 @@ class _GoogleViewState extends State<_GoogleView> {
             circleId: g.CircleId(id),
             center: pos,
             radius: 300 + 900 * math.sqrt(t),
-            fillColor: Color.lerp(const Color(0xFFEDA100), Hq.red, t)!.withValues(alpha: 0.25 + 0.4 * t),
+            fillColor: Color.lerp(const Color(0xFFEDA100), Hq.bad, t)!.withValues(alpha: 0.25 + 0.4 * t),
             strokeWidth: 0,
           ),
         );

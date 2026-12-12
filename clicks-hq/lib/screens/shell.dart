@@ -150,7 +150,7 @@ class _Tabs extends StatelessWidget {
               decoration: const BoxDecoration(
                 color: Colors.white,
                 boxShadow: [
-                  BoxShadow(color: Color(0xFFE9EBEE), offset: Offset(0, -1)),
+                  BoxShadow(color: Color(0xFFEAE4D8), offset: Offset(0, -1)),
                   BoxShadow(color: Color(0x12101828), blurRadius: 28, offset: Offset(0, -12)),
                 ],
               ),
@@ -176,7 +176,7 @@ class _Tabs extends StatelessWidget {
                                 Stack(
                                   clipBehavior: Clip.none,
                                   children: [
-                                    Icon(i == index ? _items[i].$2 : _items[i].$1, size: 26, color: i == index ? Hq.red : const Color(0xFF6B7280)),
+                                    Icon(i == index ? _items[i].$2 : _items[i].$1, size: 26, color: i == index ? Hq.red : Hq.dim),
                                     if (i == 1 && alerts > 0)
                                       Positioned(
                                         left: 15,
@@ -207,7 +207,7 @@ class _Tabs extends StatelessWidget {
                                   fontSize: 12,
                                   height: 1.3,
                                   fontWeight: i == index ? FontWeight.w600 : FontWeight.w500,
-                                  color: i == index ? Hq.red : const Color(0xFF6B7280),
+                                  color: i == index ? Hq.red : Hq.dim,
                                 ),
                               ),
                               const SizedBox(height: 10),
@@ -235,7 +235,7 @@ class _Tabs extends StatelessWidget {
                     shape: BoxShape.circle,
                     gradient: Hq.fabGradient,
                     boxShadow: [
-                      BoxShadow(color: Color(0x61981F1F), blurRadius: 22, offset: Offset(0, 10), spreadRadius: 4),
+                      BoxShadow(color: Color(0x610A3344), blurRadius: 22, offset: Offset(0, 10), spreadRadius: 4),
                       BoxShadow(color: Colors.white, spreadRadius: 6),
                     ],
                   ),

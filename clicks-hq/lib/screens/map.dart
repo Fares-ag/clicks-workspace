@@ -229,7 +229,7 @@ class _RedBar extends StatelessWidget {
       decoration: const BoxDecoration(
         gradient: Hq.headerGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
-        boxShadow: [BoxShadow(color: Color(0x40460A0A), blurRadius: 22, offset: Offset(0, 8))],
+        boxShadow: [BoxShadow(color: Color(0x40052B3E), blurRadius: 22, offset: Offset(0, 8))],
       ),
       child: Row(
         children: [
@@ -691,7 +691,7 @@ class _HeatMapScreenState extends State<HeatMapScreen> {
                                 height: 8,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(4),
-                                  gradient: const LinearGradient(colors: [Color(0x55EDA100), Color(0xFFEDA100), Color(0xFFDC6803), Hq.red]),
+                                  gradient: const LinearGradient(colors: [Color(0x55EDA100), Color(0xFFEDA100), Color(0xFFDC6803), Hq.bad]),
                                 ),
                               ),
                             ),

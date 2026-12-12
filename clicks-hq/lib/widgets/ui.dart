@@ -124,7 +124,7 @@ class _HqPageState extends State<HqPage> {
         clipBehavior: Clip.hardEdge,
         child: Stack(
           children: [
-            Positioned(right: -150, top: -170, child: _Circle(340, Colors.white.withValues(alpha: 0.07))),
+            Positioned(right: -34, top: -26, child: Opacity(opacity: 0.07, child: Image.asset('assets/images/qtree-white.png', height: 250))),
             Positioned(left: -110, bottom: -40, child: _Circle(220, Colors.black.withValues(alpha: 0.06))),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,7 +225,7 @@ class _HqPageState extends State<HqPage> {
                   padding: EdgeInsets.fromLTRB(back == null ? 20 : 12, pad.top, 12, 0),
                   decoration: const BoxDecoration(
                     gradient: Hq.headerGradient,
-                    boxShadow: [BoxShadow(color: Color(0x33460A0A), blurRadius: 16, offset: Offset(0, 4))],
+                    boxShadow: [BoxShadow(color: Color(0x33052B3E), blurRadius: 16, offset: Offset(0, 4))],
                   ),
                   child: Row(
                     children: [
@@ -818,7 +818,7 @@ class Pills<T> extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 15),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: v == selected ? (red ? Colors.white : Hq.red) : (red ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFF0F1F4)),
+                    color: v == selected ? (red ? Colors.white : Hq.red) : (red ? Colors.white.withValues(alpha: 0.15) : Hq.surf),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: _label(v, label, v == selected, red, chip: true),

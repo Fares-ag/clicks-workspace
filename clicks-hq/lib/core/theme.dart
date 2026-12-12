@@ -1,30 +1,32 @@
 import 'package:flutter/material.dart';
 
 /// The owner's pick of 5 Dec 2026 ("Red header", version 2, with the round
-/// flags of version 3): a Sanad red header, the content on a white sheet
-/// that slides over it, grey rounded tiles, round tinted icons, Poppins.
+/// flags of version 3), re-coloured on 13 Dec 2026 in the blue Sanad look of
+/// the Sanad Qatar pitch deck with the QTree logo: a deck-blue header, the
+/// content on a white sheet that slides over it, cream rounded tiles, round
+/// tinted icons, Titillium Web. The accent keeps its old name `red`.
 class Hq {
   Hq._();
 
-  static const font = 'Poppins';
+  static const font = 'TitilliumWeb';
 
-  static const red = Color(0xFF981F1F);
-  static const redLight = Color(0xFFA82828);
-  static const redDark = Color(0xFF5E1212);
-  static const redTint = Color(0xFFF8E9E9);
+  static const red = Color(0xFF0E3B50);
+  static const redLight = Color(0xFF24495A);
+  static const redDark = Color(0xFF052B3E);
+  static const redTint = Color(0xFFEFE9DD);
 
-  static const ink = Color(0xFF1D2433);
-  static const body = Color(0xFF344054);
-  static const dim = Color(0xFF5B6472);
-  static const faint = Color(0xFFA0A6B1);
-  static const line = Color(0xFFE4E7EC);
-  static const lineSoft = Color(0xFFECEEF1);
+  static const ink = Color(0xFF0A3344);
+  static const body = Color(0xFF2C4249);
+  static const dim = Color(0xFF5A7072);
+  static const faint = Color(0xFF9AA7A9);
+  static const line = Color(0xFFE6E0D4);
+  static const lineSoft = Color(0xFFEEE9E0);
   static const page = Colors.white;
-  static const field = Color(0xFFF5F6F8);
+  static const field = Color(0xFFF6F2EB);
 
   /// The grey of tiles and grouped rows on the white sheet.
-  static const surf = Color(0xFFF5F6F8);
-  static const track = Color(0xFFEEF0F3);
+  static const surf = Color(0xFFF6F2EB);
+  static const track = Color(0xFFEBE5D9);
 
   static const good = Color(0xFF12805C);
   static const goodInk = Color(0xFF0B6B4A);
@@ -40,12 +42,12 @@ class Hq {
   static const badLine = Color(0xFFFECDCA);
   static const info = Color(0xFF1F5FAD);
   static const infoTint = Color(0xFFE8F0FA);
-  static const greyTint = Color(0xFFEEF0F3);
+  static const greyTint = Color(0xFFEFEBE3);
 
   /// The website's country palette, in the same order (Qatar first, red).
   static const countryPalette = [
-    Color(0xFF981F1F),
-    Color(0xFF2A78D6),
+    Color(0xFF1F6F8B),
+    Color(0xFFB59A5B),
     Color(0xFFEDA100),
     Color(0xFF1BAF7A),
     Color(0xFF6250D6),
@@ -65,7 +67,7 @@ class Hq {
   static const headerGradient = LinearGradient(
     begin: Alignment(-0.3, -1),
     end: Alignment(0.3, 1),
-    colors: [Color(0xFFA82727), red, Color(0xFF821A1A)],
+    colors: [Color(0xFF1E3F4E), Color(0xFF113A4D), Color(0xFF04334A)],
     stops: [0, 0.48, 1],
   );
 
@@ -77,7 +79,7 @@ class Hq {
   );
 
   /// The round Map button in the tab bar.
-  static const fabGradient = LinearGradient(begin: Alignment(-0.35, -1), end: Alignment(0.35, 1), colors: [Color(0xFFAC2828), Color(0xFF861A1A)]);
+  static const fabGradient = LinearGradient(begin: Alignment(-0.35, -1), end: Alignment(0.35, 1), colors: [Color(0xFF24495A), Color(0xFF052B3E)]);
 
   static List<BoxShadow> get softShadow => const [
     BoxShadow(color: Color(0x0F101828), blurRadius: 2, offset: Offset(0, 1)),
@@ -90,7 +92,7 @@ class Hq {
     BoxShadow(color: Color(0x1F101828), blurRadius: 28, offset: Offset(0, 10)),
   ];
 
-  static List<BoxShadow> get heroShadow => const [BoxShadow(color: Color(0x47981F1F), blurRadius: 16, offset: Offset(0, 6))];
+  static List<BoxShadow> get heroShadow => const [BoxShadow(color: Color(0x470A3344), blurRadius: 16, offset: Offset(0, 6))];
 
   static const radius = 22.0;
 
@@ -183,7 +185,7 @@ class Hq {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        dragHandleColor: Color(0xFFDADDE2),
+        dragHandleColor: Color(0xFFDCD5C8),
         dragHandleSize: Size(40, 4),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       ),
