@@ -1694,11 +1694,19 @@ function initializeSOSSocket(io) {
               )) || (await countryRegistry.getCountry(countryRegistry.DEFAULT_COUNTRY_CODE));
           } else {
             const { countryFromPoint } = require("../../../clicks-shared/utils/serviceAreas");
-            sosCountry = (await countryFromPoint(latitude, longitude, "sos")).country;
-            require("../utils/customerMarket").rememberCustomerMarket(
-              socket.user.id,
-              sosCountry.code
-            );
+            try {
+              sosCountry = (await countryFromPoint(latitude, longitude, "sos")).country;
+              require("../utils/customerMarket").rememberCustomerMarket(
+                socket.user.id,
+                sosCountry.code
+              );
+            } catch (placeErr) {
+              // A few listed customers may ask from anywhere: their SOS goes
+              // to the market they last used (utils/sosAnywhere).
+              const { sosAnywhereMarket } = require("../../../clicks-shared/utils/sosAnywhere");
+              sosCountry = await sosAnywhereMarket(customer_id, placeErr);
+              if (!sosCountry) throw placeErr;
+            }
           }
           // SOS can be on in one market and off in another.
           const marketSos = countryRegistry.marketFlags(
@@ -2926,17 +2934,38 @@ function initializeSOSSocket(io) {
       const prevId = String(previousTechnicianId || "").trim();
       if (!prevId) return false;
 
+      // Say which job and why, in words (it used to read "Reason:
+      // technician_unavailable" with no job named).
+      const { JOB_REASSIGN_REASON_LABELS } = require("../../../clicks-shared/constants/jobReassignReasons");
+      let jobText = "this job";
+      try {
+        const job = await Job.findById(jobId).select("jobType clientName job_reference").lean();
+        if (job) {
+          const what = [job.jobType, "job"].filter(Boolean).join(" ");
+          const ref = job.job_reference ? ` (Job ID ${job.job_reference})` : "";
+          const who = job.clientName ? ` for ${String(job.clientName).trim()}` : "";
+          jobText = `the ${what}${who}${ref}`;
+        }
+      } catch {
+        /* the notice still goes out without the job's name */
+      }
+      const reasonLabel = JOB_REASSIGN_REASON_LABELS[reason] || String(reason || "").trim();
+      const noticeTitle = "Job moved by the office";
+      const noticeBody = `The office moved ${jobText} to another technician.${
+        reasonLabel ? ` Reason: ${reasonLabel}.` : ""
+      }`;
+
       const payload = {
         job_id: String(jobId),
         reason: reason || "",
-        message: "This job has been reassigned to another technician",
+        message: noticeBody,
       };
 
       recordTechnicianNotificationFireAndForget({
         technicianId: prevId,
         type: "job.reassigned",
-        title: "Job given to another technician",
-        body: payload.reason ? `Reason: ${payload.reason}` : "",
+        title: noticeTitle,
+        body: noticeBody,
         data: { job_id: payload.job_id },
       });
 
@@ -2954,6 +2983,8 @@ function initializeSOSSocket(io) {
           await sendJobReassignedPush(tech, {
             job_id: payload.job_id,
             reason: payload.reason,
+            title: noticeTitle,
+            body: noticeBody,
           });
         } catch (fcmErr) {
           console.error("[fcm] job_reassigned push error:", fcmErr.message);

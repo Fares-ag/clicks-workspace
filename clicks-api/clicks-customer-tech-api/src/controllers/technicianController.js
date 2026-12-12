@@ -1843,6 +1843,106 @@ const createTechnicianSubscription = async (req, res) => {
   });
 };
 
+/**
+ * The customer's phone number, for the technician who has the job (owner,
+ * 12 Dec 2026). From app 1.2.18 the number shows hidden until the technician
+ * taps Reveal; this answers the tap and writes it to Technician Logs, so the
+ * office sees who looked at a number, on which job and when.
+ *
+ * Only on the technician's own job, and only once they have accepted it (the
+ * place, the price and the job type are held back before that too); never on
+ * a cancelled job. A refused tap is logged as blocked.
+ */
+const PHONE_REVEAL_SCREENS = new Set(["job", "client_sheet", "activity"]);
+
+function phoneRevealRefusal(job, techId) {
+  const status = String(job.job_status || "");
+  if (status === "cancelled") return "This job was cancelled.";
+  // A job the technician added themselves is theirs from the start.
+  if (job.created_by_technician && String(job.created_by_technician) === String(techId)) {
+    return null;
+  }
+  // A hold is asked for after accepting; one the office put on a job nobody
+  // accepted yet keeps the number hidden (the app's JobReveal rule).
+  const notAccepted =
+    status === "on_hold"
+      ? ["pending", "assigned"].includes(String(job.status_before_hold || ""))
+      : ["", "pending", "assigned"].includes(status);
+  return notAccepted ? "Accept the job to see the customer's phone." : null;
+}
+
+const revealCustomerPhone = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const techId = req.user.id;
+    if (!require("mongoose").isValidObjectId(id)) {
+      return res.status(404).json({ error: "Job not found" });
+    }
+
+    const job = await Job.findOne({ _id: id, assignedTechnician: techId })
+      .select(
+        "_id job_status status_before_hold clientMobileNumber clientName customer_id created_by_technician job_reference"
+      )
+      .lean();
+    if (!job) {
+      return res.status(404).json({ error: "Job not found" });
+    }
+
+    const screen = String(req.body?.screen || "");
+    const reference = job.job_reference || `#${String(job._id).slice(-6)}`;
+    const entry = {
+      req,
+      technicianId: techId,
+      event: "job.customer_phone_revealed",
+      jobId: job._id,
+      jobReference: job.job_reference,
+      latitude: req.body?.latitude,
+      longitude: req.body?.longitude,
+      metadata: {
+        job_status: job.job_status,
+        screen: PHONE_REVEAL_SCREENS.has(screen) ? screen : undefined,
+      },
+    };
+
+    const refusal = phoneRevealRefusal(job, techId);
+    if (refusal) {
+      recordTechnicianActivity({
+        ...entry,
+        event: "job.customer_phone_reveal_refused",
+        outcome: "blocked",
+        statusCode: 409,
+        message: `Tried to reveal the customer's phone on job ${reference} (${job.job_status})`,
+      });
+      return res.status(409).json({ error: refusal, code: "PHONE_NOT_AVAILABLE" });
+    }
+
+    let phone = String(job.clientMobileNumber || "").trim();
+    if (!phone && job.customer_id) {
+      const { Customer } = require("../../../clicks-shared/models");
+      const customer = await Customer.findById(job.customer_id)
+        .select("phone_number")
+        .lean();
+      phone = String(customer?.phone_number || "").trim();
+    }
+    if (!phone) {
+      return res
+        .status(404)
+        .json({ error: "This job has no customer phone number.", code: "NO_PHONE" });
+    }
+
+    const name = String(job.clientName || "").trim();
+    recordTechnicianActivity({
+      ...entry,
+      statusCode: 200,
+      message: `Revealed ${name ? `${name}'s` : "the customer's"} phone on job ${reference}`,
+    });
+    res.json({ phone });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ error: "Could not show the phone number" });
+  }
+};
+
 module.exports = {
   login,
   getDashboard,
@@ -1851,6 +1951,7 @@ module.exports = {
   createTechnicianJob,
   acceptJob,
   rejectJob,
+  revealCustomerPhone,
   sendOTP,
   verifyOTP,
   registerTechnician,

@@ -14,6 +14,11 @@ const FinanceUserSchema = new mongoose.Schema(
     isActive: { type: Boolean, default: true },
     /** The last time this person signed in (head office's access list). */
     lastLoginAt: { type: Date, default: null },
+    /**
+     * Carried in every finance sign-in (website and phone app). Resetting the
+     * password raises it, which ends every sign-in made before.
+     */
+    sessionVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

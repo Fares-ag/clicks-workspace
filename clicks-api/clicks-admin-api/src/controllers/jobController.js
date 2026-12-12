@@ -1110,6 +1110,10 @@ async function reassignJob(req, res) {
       reason,
       reasonNote,
       adminId: req.user?.id || req.user?._id,
+      // What the dispatcher's window showed, and their "yes, take it" when
+      // the technician was already on the way (12 Dec 2026).
+      expectedTechnicianId: req.body?.expected_technician_id,
+      confirmOnTheWay: req.body?.confirm_on_the_way === true,
     });
 
     const job = await Job.findById(result.job._id)
@@ -1128,6 +1132,9 @@ async function reassignJob(req, res) {
         to_technician: serializeAuditValue(result.toTechnicianId),
         reason: serializeAuditValue(result.reason),
         reason_note: serializeAuditValue(result.reasonNote),
+        from_status: result.fromStatus,
+        on_the_way_confirmed: Boolean(result.onTheWayConfirmed),
+        job_reference: job.job_reference || "",
       },
     });
 
@@ -1141,6 +1148,7 @@ async function reassignJob(req, res) {
     res.status(status).json({
       message: err.message || "Failed to reassign job",
       error: err.message,
+      ...(err.code ? { code: err.code } : {}),
     });
   }
 }

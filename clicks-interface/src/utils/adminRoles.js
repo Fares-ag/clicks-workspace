@@ -33,6 +33,8 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/calls",
   // Login attempts, IPs and GPS pings — security data, not dispatch data.
   "/technician-logs",
+  // What office staff did: for the people who oversee them.
+  "/dispatcher-logs",
   "/data-analysis",
   // Refund approvals, the SkipCash ledger and outbox replay move money.
   // Who can sign up and where SOS is offered.

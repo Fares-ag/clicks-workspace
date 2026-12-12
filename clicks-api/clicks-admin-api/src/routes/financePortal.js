@@ -11,6 +11,15 @@ const financeCashboxController = require("../controllers/financeCashboxControlle
 const financeReportController = require("../controllers/financeReportController");
 
 router.post("/auth/login", authLimiter, financePortalController.login);
+// The phone app's next pair of tokens (services/financeSession.js).
+router.post("/auth/refresh", financePortalController.refresh);
+
+// Sanad Finance, the phone app: each person's phones and the alerts they get.
+const financeDevicesController = require("../controllers/financeDevicesController");
+router.get("/devices", authenticateFinance, financeDevicesController.mine);
+router.post("/devices", authenticateFinance, financeDevicesController.register);
+router.patch("/devices/:id/prefs", authenticateFinance, financeDevicesController.setPrefs);
+router.delete("/devices/:id", authenticateFinance, financeDevicesController.removeMine);
 
 router.get("/me", authenticateFinance, financePortalController.me);
 router.get("/dashboard", authenticateFinance, financePortalController.dashboard);
@@ -44,6 +53,8 @@ router.get("/reports/monthly", authenticateFinance, financeReportController.mont
 const financeMoneyRequestController = require("../controllers/financeMoneyRequestController");
 router.get("/money-requests", authenticateFinance, financeMoneyRequestController.listMoneyRequests);
 router.get("/money-requests/counts", authenticateFinance, financeMoneyRequestController.moneyRequestCounts);
+// The phone app's Home: asked, approved, sent and settled.
+router.get("/money-requests/journey", authenticateFinance, financeMoneyRequestController.moneyRequestJourney);
 router.get(
   "/money-requests/:id/photo",
   authenticateFinance,

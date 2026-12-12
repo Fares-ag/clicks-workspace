@@ -8,6 +8,7 @@ import {
   toE164,
   toLocalDigits,
 } from "./phone.js";
+import { ALL_CALLING_CODES, COUNTRIES } from "./countryCallingCodes.js";
 
 /** What an edit form shows for a stored number, and what it saves back. */
 function roundTrip(stored) {
@@ -29,19 +30,59 @@ describe("a stored number survives the edit form", () => {
     assert.ok(isValidLocalPhone("1012345678", "+20"));
   });
 
-  it("keeps a number from a country not in the list exactly", () => {
+  it("opens a number from any country under its own code", () => {
     const uk = roundTrip("+447700900123");
-    assert.equal(uk.code, OTHER_COUNTRY_CODE);
-    assert.equal(uk.local, "447700900123");
-    assert.equal(uk.saved, "+447700900123");
+    assert.deepEqual(uk, { code: "+44", local: "7700900123", saved: "+447700900123" });
     assert.ok(isValidLocalPhone(uk.local, uk.code));
-    assert.equal(roundTrip("+15551234567").saved, "+15551234567");
+    assert.deepEqual(roundTrip("+15551234567"), { code: "+1", local: "5551234567", saved: "+15551234567" });
+    assert.deepEqual(roundTrip("+919876543210"), { code: "+91", local: "9876543210", saved: "+919876543210" });
+    assert.deepEqual(roundTrip("+639171234567"), { code: "+63", local: "9171234567", saved: "+639171234567" });
     assert.equal(roundTrip("0044 7700 900123").saved, "+447700900123");
+  });
+
+  it("keeps a number with a code no country has exactly", () => {
+    const odd = roundTrip("+99912345678");
+    assert.deepEqual(odd, { code: OTHER_COUNTRY_CODE, local: "99912345678", saved: "+99912345678" });
   });
 
   it("refuses an Other number without its country code", () => {
     assert.ok(!isValidLocalPhone("07700900123", OTHER_COUNTRY_CODE));
     assert.ok(!isValidLocalPhone("1234", OTHER_COUNTRY_CODE));
+  });
+});
+
+describe("the country list", () => {
+  it("has every country once and real codes", () => {
+    const isos = COUNTRIES.map((c) => c.iso);
+    assert.equal(new Set(isos).size, isos.length);
+    assert.ok(COUNTRIES.length >= 240);
+    for (const c of COUNTRIES) assert.match(c.code, /^\+[1-9]\d{0,2}$/, c.name);
+  });
+
+  it("no calling code starts another one, so a pasted number finds one country code", () => {
+    for (const a of ALL_CALLING_CODES) {
+      for (const b of ALL_CALLING_CODES) {
+        if (a !== b) assert.ok(!b.startsWith(a), `${a} starts ${b}`);
+      }
+    }
+  });
+});
+
+describe("a number typed the way it is dialled at home", () => {
+  it("drops the home 0 when it is saved", () => {
+    assert.equal(toE164("07700900123", "+44"), "+447700900123");
+    assert.ok(isValidLocalPhone("07700900123", "+44"));
+    assert.equal(toE164("09171234567", "+63"), "+639171234567");
+  });
+
+  it("keeps the 0 where it is part of the number", () => {
+    assert.equal(toE164("0612345678", "+39"), "+390612345678");
+    assert.equal(toE164("0701234567", "+225"), "+2250701234567");
+  });
+
+  it("leaves Qatar and the Gulf as before", () => {
+    assert.equal(toE164("55123456", "+974"), "+97455123456");
+    assert.equal(toE164("0501234567", "+971"), "+971501234567");
   });
 });
 
@@ -56,9 +97,12 @@ describe("typing or pasting into the number box", () => {
   it("switches the prefix when another code is pasted", () => {
     assert.deepEqual(parsePhoneEntry("+971 50 123 4567", "+974"), { countryCode: "+971", local: "501234567" });
     assert.deepEqual(parsePhoneEntry("+20 10 1234 5678", "+974"), { countryCode: "+20", local: "1012345678" });
-    assert.deepEqual(parsePhoneEntry("+44 7700 900123", "+974"), {
+    assert.deepEqual(parsePhoneEntry("+44 7700 900123", "+974"), { countryCode: "+44", local: "7700900123" });
+    assert.deepEqual(parsePhoneEntry("0091 98765 43210", "+974"), { countryCode: "+91", local: "9876543210" });
+    assert.deepEqual(parsePhoneEntry("+1 (555) 123-4567", "+974"), { countryCode: "+1", local: "5551234567" });
+    assert.deepEqual(parsePhoneEntry("+999 1234 5678", "+974"), {
       countryCode: OTHER_COUNTRY_CODE,
-      local: "447700900123",
+      local: "99912345678",
     });
     assert.deepEqual(parsePhoneEntry("+974 5512 3456", OTHER_COUNTRY_CODE), { countryCode: "+974", local: "55123456" });
   });

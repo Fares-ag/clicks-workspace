@@ -429,6 +429,50 @@ async function moneyRequestCounts(req, res) {
   }
 }
 
+/**
+ * GET /api/finance/money-requests/journey
+ *
+ * Where the money is, step by step, for the phone app's Home:
+ *   asked     waiting for finance now (and since when);
+ *   approved  approved, not sent yet;
+ *   sent      sent, and not on a closed settlement yet: the money is with
+ *             the technician until he hands over at his settlement;
+ *   settled   sent this month (by the day sent) and on a closed settlement.
+ * Each with how many and how much.
+ */
+async function moneyRequestJourney(req, res) {
+  try {
+    await ensureMoneyRequestIndexes();
+    const month = marketToday().slice(0, 7);
+    // Few at any time: at most one open settlement per technician.
+    const open = await TechnicianSettlement.find({ status: { $ne: "closed" } }).distinct("_id");
+    const step = async (match) => {
+      const [row] = await MoneyRequest.aggregate([
+        { $match: match },
+        { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: AMOUNT_OF_ROW }, oldest: { $min: "$createdAt" } } },
+      ]);
+      return { count: row?.n || 0, amount: roundMoney(row?.amount || 0), oldest_at: row?.oldest || null };
+    };
+    const [asked, approved, sent, settled] = await Promise.all([
+      step({ status: "waiting" }),
+      step({ status: "approved" }),
+      step({ status: "sent", $or: [{ settlement_id: null }, { settlement_id: { $in: open } }] }),
+      step({ status: "sent", sent_date: { $gte: `${month}-01` }, settlement_id: { $ne: null, $nin: open } }),
+    ]);
+    res.json({
+      currency: currentCurrency("QAR"),
+      month,
+      asked,
+      approved: { count: approved.count, amount: approved.amount },
+      sent: { count: sent.count, amount: sent.amount },
+      settled: { count: settled.count, amount: settled.amount },
+    });
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(500).json({ message: "Failed to load the money request steps", error: err.message });
+  }
+}
+
 // GET /api/finance/money-requests/:id/photo
 async function getMoneyRequestPhoto(req, res) {
   try {
@@ -637,6 +681,7 @@ async function markMoneyRequestSent(req, res) {
 module.exports = {
   listMoneyRequests,
   moneyRequestCounts,
+  moneyRequestJourney,
   getMoneyRequestPhoto,
   approveMoneyRequest,
   refuseMoneyRequest,

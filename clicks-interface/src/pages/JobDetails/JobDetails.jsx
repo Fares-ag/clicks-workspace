@@ -1401,6 +1401,13 @@ function JobDetails() {
                       <div className="reassignment-text">
                         <strong>Reassigned from:</strong> {reassignment.from_technician?.firstName} {reassignment.from_technician?.lastName}
                         {' '}<strong>to:</strong> {reassignment.to_technician?.firstName} {reassignment.to_technician?.lastName}
+                        {reassignment.from_status === "en_route" || reassignment.from_status === "arrived" ? (
+                          <span className="reassignment-on-the-way">
+                            {reassignment.from_status === "arrived"
+                              ? " — taken while they were at the customer"
+                              : " — taken while they were on the way"}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="reassignment-meta">
                         <span className="reassignment-date">

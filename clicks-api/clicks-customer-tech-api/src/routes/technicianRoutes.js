@@ -29,6 +29,11 @@ router.get("/jobs", approvedTechnician, technicianController.getJobs);
 router.post("/jobs", approvedTechnician, technicianController.createTechnicianJob);
 router.post("/jobs/:id/accept", approvedTechnician, technicianController.acceptJob);
 router.post("/jobs/:id/reject", approvedTechnician, technicianController.rejectJob);
+router.post(
+  "/jobs/:id/reveal-phone",
+  approvedTechnician,
+  technicianController.revealCustomerPhone
+);
 router.post("/fcm-token", approvedTechnician, technicianController.saveFcmToken);
 router.delete("/fcm-token", authenticate(["technician"]), technicianController.clearFcmToken);
 

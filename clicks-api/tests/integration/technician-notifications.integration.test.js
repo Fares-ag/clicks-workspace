@@ -106,11 +106,14 @@ describe("technician notifications list", () => {
 
     const body = await list(tech);
     expect(body.notifications.map((n) => n.title)).toEqual([
-      "Job given to another technician",
+      "Job moved by the office",
       "Job cancelled",
     ]);
     expect(body.notifications[1].body).toBe("Reason: Customer no longer needs help");
-    expect(body.notifications[0].body).toBe("Reason: Closer technician");
+    // Which job and why, in words (12 Dec 2026).
+    expect(body.notifications[0].body).toBe(
+      "The office moved the Flat tire job for Test Client to another technician. Reason: Closer technician."
+    );
   });
 
   test("other events on the technician channel are not listed", async () => {

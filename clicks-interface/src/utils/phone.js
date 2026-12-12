@@ -1,32 +1,32 @@
 /** Qatar-first phone helpers — UI shows the local digits; storage uses E.164. */
 
+import { ALL_CALLING_CODES } from "./countryCallingCodes.js";
+
 export const DEFAULT_COUNTRY_CODE = "+974";
 
 /**
- * "Other": a number from a country that is not in the list. The number box
- * then holds the whole international number, country code first, and it is
- * saved exactly as typed ("+" and the digits). A saved number whose code is
- * not in the list opens this way, so editing a record never turns a foreign
- * number into a Qatar one (dispatcher QA, 28 Nov 2026: +44 7700 900123 came
- * back as +974 4477 0090).
+ * "Other": a number whose code is not a real calling code. The number box
+ * then holds the whole international number, code first, and it is saved
+ * exactly as typed ("+" and the digits). Every country is in the list since
+ * 12 Dec 2026, so this is only for an odd stored number: editing a record
+ * never turns a foreign number into a Qatar one (dispatcher QA, 28 Nov 2026:
+ * +44 7700 900123 came back as +974 4477 0090).
  */
 export const OTHER_COUNTRY_CODE = "other";
 
+/** Every calling code a number can have (see countryCallingCodes.js). */
 export const COUNTRY_CODES = [
-  { value: "+974", label: "+974" },
-  { value: "+971", label: "+971" },
-  { value: "+966", label: "+966" },
-  { value: "+973", label: "+973" },
-  { value: "+968", label: "+968" },
-  { value: "+965", label: "+965" },
-  { value: "+20", label: "+20" },
+  ...ALL_CALLING_CODES.map((code) => ({ value: code, label: code })),
   { value: OTHER_COUNTRY_CODE, label: "Other" },
 ];
 
 /** Shortest local number any offered prefix accepts. */
 export const MIN_LOCAL_LENGTH = 8;
 
-/** Longest national (local) number per offered prefix. */
+/**
+ * Longest national (local) number for the codes most numbers come from. Any
+ * other code takes whatever E.164 leaves after it.
+ */
 export const LOCAL_LENGTHS = {
   "+974": 8,
   "+971": 9,
@@ -42,8 +42,25 @@ export const LOCAL_LENGTHS = {
 const MAX_INTERNATIONAL_DIGITS = 15;
 const MIN_INTERNATIONAL_DIGITS = 8;
 
-/** The listed codes, longest first. No calling code starts another one. */
-const KNOWN_CODES = Object.keys(LOCAL_LENGTHS).sort((a, b) => b.length - a.length);
+/** Every calling code, longest first. No calling code starts another one. */
+const KNOWN_CODES = [...ALL_CALLING_CODES].sort((a, b) => b.length - a.length);
+
+/**
+ * Countries whose numbers keep their leading 0 after the code (Italian
+ * landlines +39 06…, Côte d'Ivoire +225 07…, Gabon, Congo). Anywhere else a
+ * leading 0 is only how the number is dialled at home ("07700 900123" in the
+ * UK) and is dropped when the number is saved.
+ */
+const KEEPS_LEADING_ZERO = new Set(["+39", "+378", "+379", "+225", "+241", "+242"]);
+
+/** The local digits as they go after the code: a home-dialled 0 dropped. */
+function nationalDigits(local, code) {
+  const digits = String(local ?? "");
+  if (code === OTHER_COUNTRY_CODE || LOCAL_LENGTHS[code] || KEEPS_LEADING_ZERO.has(code)) {
+    return digits;
+  }
+  return digits.replace(/^0+/, "");
+}
 
 /** Normalize a prefix to "+XXX" form ("other" stays "other"). */
 export function normalizeCountryCode(countryCode) {
@@ -118,6 +135,22 @@ export function toLocalDigits(raw, countryCode = DEFAULT_COUNTRY_CODE) {
   }
   const max = localLengthFor(code);
   const cc = code.replace(/^\+/, "");
+  // A number written with "+" or "00" carries its code: take it off whatever
+  // its length ("+44 7700 900123" is shorter than the 13 digits +44 allows).
+  const compact = String(raw ?? "").trim().replace(/[\s().-]/g, "");
+  let codeTaken = false;
+  if (/^(\+|00)/.test(compact)) {
+    if (compact.startsWith("00")) digits = digits.slice(2);
+    if (cc && digits.startsWith(cc) && digits.length > cc.length) {
+      digits = digits.slice(cc.length);
+      codeTaken = true;
+    }
+  }
+  if (codeTaken) {
+    // "+971 050 123 4567": the home 0 written after the code.
+    if (digits.length > max && digits.startsWith("0")) digits = digits.slice(1);
+    return digits.slice(0, max);
+  }
   // "00" international prefix, e.g. 0097433123456
   if (digits.length > max && digits.startsWith("00")) {
     digits = digits.slice(2);
@@ -143,7 +176,7 @@ export function toE164(localDigits, countryCode = DEFAULT_COUNTRY_CODE) {
   const cc = normalizeCountryCode(countryCode);
   const local = toLocalDigits(localDigits, cc);
   if (cc === OTHER_COUNTRY_CODE) return `+${local}`;
-  return `${cc}${local}`;
+  return `${cc}${nationalDigits(local, cc)}`;
 }
 
 export function isValidLocalPhone(localDigits, countryCode = DEFAULT_COUNTRY_CODE) {
@@ -154,7 +187,8 @@ export function isValidLocalPhone(localDigits, countryCode = DEFAULT_COUNTRY_COD
   if (code === OTHER_COUNTRY_CODE && !/^[1-9]/.test(value)) return false;
   // Qatar stays exactly 8; the 9-digit countries also accept 8 so records saved
   // by the older 8-digit-only form can still be edited.
-  return value.length >= minLocalLengthFor(code) && value.length <= localLengthFor(code);
+  const national = nationalDigits(value, code);
+  return national.length >= minLocalLengthFor(code) && national.length <= localLengthFor(code);
 }
 
 /**
@@ -162,7 +196,7 @@ export function isValidLocalPhone(localDigits, countryCode = DEFAULT_COUNTRY_COD
  *
  *   "+974 5512 3456" / "00974 5512 3456"  ->  +974  / 55123456
  *   "+971 50 123 4567"                     ->  +971  / 501234567
- *   "+44 7700 900123"                      ->  Other / 447700900123
+ *   "+44 7700 900123"                      ->  +44   / 7700900123
  *   "5512-3456" (no code)                  ->  the current prefix / 55123456
  *
  * Spaces, dashes and brackets are dropped. A number starting with "+" or
@@ -184,7 +218,8 @@ export function parsePhoneEntry(raw, currentCode = DEFAULT_COUNTRY_CODE) {
   if (known) {
     return { countryCode: known, local: toLocalDigits(digits.slice(known.length - 1), known) };
   }
-  // No listed code is longer than 3 digits: with 4 or more, it is another country.
+  // No calling code is longer than 3 digits: with 4 or more and none matched,
+  // the code is not a real one; keep the number whole.
   if (digits.length >= 4) {
     return { countryCode: OTHER_COUNTRY_CODE, local: toLocalDigits(digits, OTHER_COUNTRY_CODE) };
   }

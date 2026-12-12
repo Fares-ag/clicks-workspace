@@ -147,10 +147,18 @@ export const jobApi = apiSlice.injectEndpoints({
       invalidatesTags: ["Job"],
     }),
     reassignJob: builder.mutation({
-      query: ({ id, technician_id, reason, reason_note }) => ({
+      query: ({ id, technician_id, reason, reason_note, expected_technician_id, confirm_on_the_way }) => ({
         url: `/jobs/${id}/reassign`,
         method: "POST",
-        body: { technician_id, reason, reason_note },
+        body: {
+          technician_id,
+          reason,
+          reason_note,
+          // The technician the window showed, and the "yes, take it" for one
+          // already on the way (the server checks both).
+          ...(expected_technician_id ? { expected_technician_id } : {}),
+          ...(confirm_on_the_way ? { confirm_on_the_way: true } : {}),
+        },
       }),
       invalidatesTags: ["Job"],
     }),

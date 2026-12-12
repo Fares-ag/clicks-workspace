@@ -177,6 +177,72 @@ describe("POST /api/sos", () => {
   });
 });
 
+describe("SOS from anywhere for listed numbers (SOS_ANYWHERE_PHONES)", () => {
+  const LISTED = "+97431620001";
+  const before = {
+    phones: process.env.SOS_ANYWHERE_PHONES,
+    sos: process.env.LAUNCH_PUBLIC_SOS,
+  };
+  const restore = (key, value) => {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  };
+  afterEach(() => {
+    restore("SOS_ANYWHERE_PHONES", before.phones);
+    restore("LAUNCH_PUBLIC_SOS", before.sos);
+  });
+
+  const outside = (extra = {}) =>
+    fromWatch({ latitude: NEW_CAIRO.lat, longitude: NEW_CAIRO.lng, ...extra });
+
+  test("a listed customer's SOS from outside every zone is taken, for their market", async () => {
+    process.env.SOS_ANYWHERE_PHONES = `+97455500000, ${LISTED}`;
+    const customer = await seedCustomer({ phone_number: LISTED });
+    const res = await createSos(customer, outside());
+    expect(res.status).toBe(201);
+    const saved = await SOSRequest.findById(res.body.sos_id).lean();
+    expect(saved).toMatchObject({ status: "pending", countryCode: "QA" });
+    // The pin is kept as sent: dispatch sees where the customer really is.
+    expect(saved.location.coordinates).toEqual([NEW_CAIRO.lng, NEW_CAIRO.lat]);
+  });
+
+  test("the number may be written as 8 digits, with spaces, or without the plus", async () => {
+    for (const written of ["31620001", "+974 3162 0001", "97431620001"]) {
+      await clearCollections();
+      process.env.SOS_ANYWHERE_PHONES = written;
+      const customer = await seedCustomer({ phone_number: LISTED });
+      const res = await createSos(customer, outside());
+      expect({ written, status: res.status }).toEqual({ written, status: 201 });
+    }
+  });
+
+  test("a customer who is not listed is still refused outside the zones", async () => {
+    process.env.SOS_ANYWHERE_PHONES = LISTED;
+    const customer = await seedCustomer();
+    const res = await createSos(customer, outside());
+    expect(res.status).toBe(422);
+    expect(res.body).toMatchObject({ ok: false, code: "OUTSIDE_COVERAGE" });
+    expect(await SOSRequest.countDocuments({})).toBe(0);
+  });
+
+  test("a listed customer inside the zones is served as before", async () => {
+    process.env.SOS_ANYWHERE_PHONES = LISTED;
+    const customer = await seedCustomer({ phone_number: LISTED });
+    const res = await createSos(customer, fromWatch());
+    expect(res.status).toBe(201);
+    expect((await SOSRequest.findById(res.body.sos_id).lean()).countryCode).toBe("QA");
+  });
+
+  test("the SOS switch still applies to a listed customer", async () => {
+    process.env.SOS_ANYWHERE_PHONES = LISTED;
+    process.env.LAUNCH_PUBLIC_SOS = "false";
+    const customer = await seedCustomer({ phone_number: LISTED });
+    const res = await createSos(customer, outside());
+    expect(res.status).toBe(503);
+    expect(res.body).toMatchObject({ ok: false, code: "LAUNCH_PUBLIC_SOS_OFF" });
+  });
+});
+
 describe("GET /api/watch/state", () => {
   test("nothing running: idle, with the customer's cars", async () => {
     const customer = await seedCustomer();

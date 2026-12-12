@@ -20,6 +20,7 @@ Where customers can request SOS and book services. A request from outside every 
 - Presets exist for Qatar, Saudi Arabia, the UAE, Bahrain, Kuwait and Oman. They are rough country rectangles that reach past the border; tighten them to the cities you serve. New areas are added switched off.
 - Removing every area resets to Qatar. To stop SOS somewhere, switch it off for that area.
 - A dispatcher's job location (pin or map link) is accepted anywhere inside a configured area.
+- **SOS from anywhere for chosen customers:** the tech API variable `SOS_ANYWHERE_PHONES` (numbers separated by commas, e.g. `+97455512345,+97466612345`; an 8-digit number is read as Qatar) lists customers whose SOS is taken wherever they are: outside every area or zone, in an area with SOS switched off, or in a country that is not open. Their SOS goes to the country they last used (else Qatar), so that country's dispatch gets it, with the real pin. The SOS on/off switch (`LAUNCH_PUBLIC_SOS`) still applies to them. It is a server variable, not an App Settings field, so the numbers never go into the public repository. Code: `clicks-shared/utils/sosAnywhere.js`.
 
 ## How fast changes apply
 

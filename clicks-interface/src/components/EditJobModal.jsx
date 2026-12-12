@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useGetJobByIdQuery, useUpdateJobMutation } from "../store/jobApi";
 import { useGetOnlineTechniciansQuery } from "../store/technicianApi";
 import { useGetSourcesQuery } from "../store/sourceApi";
+import { useGetVehicleMakesQuery, useGetVehicleModelsByMakeQuery } from "../store/vehicleConfigApi";
 import CustomSelect from "./CustomSelect.jsx";
 import PhoneInput from "./PhoneInput.jsx";
 import {
@@ -41,11 +42,27 @@ function fromLocalInputValue(text) {
   });
 }
 
+/** A job's make or model as the form shows it: "Unknown" (an SOS sent
+ * without a car) shows as empty, the same as on Add Job. */
+function vehicleText(value) {
+  const text = String(value ?? "").trim();
+  return text && text !== "Unknown" ? text : "";
+}
+
+/** The list's options, plus the job's own value when the list lacks it (a
+ * make typed in the customer app, a model since removed), so it still shows. */
+function withCurrent(options, current) {
+  if (!current || options.some((o) => o.value === current)) return options;
+  return [{ value: current, label: current }, ...options];
+}
+
 function EditJobModal({ open, onClose, jobId, onSuccess }) {
   const [formData, setFormData] = useState({
     clientName: "",
     clientMobileNumber: "",
     countryCode: DEFAULT_COUNTRY_CODE,
+    vehicleMake: "",
+    vehicleModel: "",
     issue: "",
     location: "",
     dateTime: "",
@@ -58,6 +75,28 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
   const [updateJob, { isLoading }] = useUpdateJobMutation();
   const { data: techniciansData } = useGetOnlineTechniciansQuery(undefined, { skip: !open });
   const { data: sourcesData } = useGetSourcesQuery(undefined, { skip: !open });
+  const { data: vehicleMakesData } = useGetVehicleMakesQuery(undefined, { skip: !open });
+  const vehicleMakes = vehicleMakesData?.makes || [];
+  const selectedMakeObj = vehicleMakes.find(
+    (m) => m.makeName === formData.vehicleMake || m._id === formData.vehicleMake
+  );
+  const { data: vehicleModelsData } = useGetVehicleModelsByMakeQuery(selectedMakeObj?._id, {
+    skip: !open || !selectedMakeObj?._id,
+  });
+  const vehicleMakeOptions = withCurrent(
+    vehicleMakes.map((make) => ({ value: make.makeName, label: make.makeName })),
+    formData.vehicleMake
+  );
+  const vehicleModelOptions = withCurrent(
+    [
+      ...(vehicleModelsData?.models || []).map((model) => ({
+        value: model.modelName,
+        label: model.modelName,
+      })),
+      { value: "Other", label: "Other" },
+    ],
+    formData.vehicleModel
+  );
   
   const onlineTechnicians = techniciansData?.technicians || [];
   const sources = sourcesData?.sources || [];
@@ -74,6 +113,8 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
           countryCodeFromPhone(job.clientMobileNumber)
         ),
         countryCode: countryCodeFromPhone(job.clientMobileNumber),
+        vehicleMake: vehicleText(job.vehicleMake),
+        vehicleModel: vehicleText(job.vehicleModel),
         issue: job.issue || "",
         location: job.location || "",
         dateTime: toLocalInputValue(job.dateTime),
@@ -99,6 +140,15 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
       alert("Enter a valid local phone number (without the country code)");
       return;
     }
+    // A new make clears the model; a car needs both.
+    if (
+      formData.vehicleMake &&
+      !formData.vehicleModel &&
+      formData.vehicleMake !== vehicleText(job?.vehicleMake)
+    ) {
+      alert("Pick the vehicle model for the new make");
+      return;
+    }
     try {
       const { countryCode, source, ...rest } = formData;
       const payload = {
@@ -122,6 +172,8 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
         const original = {
           clientName: job.clientName || "",
           clientMobileNumber: job.clientMobileNumber || "",
+          vehicleMake: vehicleText(job.vehicleMake),
+          vehicleModel: vehicleText(job.vehicleModel),
           issue: job.issue || "",
           location: job.location || "",
           dateTime: job.dateTime ? new Date(job.dateTime).toISOString() : "",
@@ -155,6 +207,8 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
       clientName: "",
       clientMobileNumber: "",
       countryCode: DEFAULT_COUNTRY_CODE,
+      vehicleMake: "",
+      vehicleModel: "",
       issue: "",
       location: "",
       dateTime: "",
@@ -215,6 +269,36 @@ function EditJobModal({ open, onClose, jobId, onSuccess }) {
                       }))
                     }
                     required
+                  />
+                </div>
+              </div>
+              <div className="edit-job-modal-row">
+                <div className="edit-job-modal-field">
+                  <label>Vehicle Make</label>
+                  <CustomSelect
+                    value={formData.vehicleMake}
+                    onChange={(value) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        vehicleMake: value,
+                        // A model belongs to its make.
+                        vehicleModel: value === prev.vehicleMake ? prev.vehicleModel : "",
+                      }))
+                    }
+                    options={vehicleMakeOptions}
+                    placeholder="Select vehicle make"
+                    searchable
+                  />
+                </div>
+                <div className="edit-job-modal-field">
+                  <label>Vehicle Model</label>
+                  <CustomSelect
+                    value={formData.vehicleModel}
+                    onChange={(value) => setFormData((prev) => ({ ...prev, vehicleModel: value }))}
+                    options={vehicleModelOptions}
+                    placeholder={formData.vehicleMake ? "Select vehicle model" : "Select Make First"}
+                    disabled={!formData.vehicleMake}
+                    searchable
                   />
                 </div>
               </div>

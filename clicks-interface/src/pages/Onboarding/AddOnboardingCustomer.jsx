@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PhoneInput from "../../components/PhoneInput.jsx";
-import { DEFAULT_COUNTRY_CODE, MIN_LOCAL_LENGTH, toLocalDigits } from "../../utils/phone";
+import { DEFAULT_COUNTRY_CODE, isValidLocalPhone, toE164, toLocalDigits } from "../../utils/phone";
 import {
   useCreateOnboardingCustomerMutation,
   useGetOnboardingCatalogQuery,
@@ -121,8 +121,10 @@ function AddOnboardingCustomer() {
   const makes = useMemo(() => catalog?.makes || [], [catalog]);
   const [createCustomer, { isLoading: saving }] = useCreateOnboardingCustomerMutation();
 
-  const fullPhone = form.phone ? `${countryCode}${form.phone}` : "";
-  const phoneComplete = form.phone.length >= MIN_LOCAL_LENGTH;
+  // Any country: the shared helpers drop a home-dialled 0 ("07700…" in the
+  // UK) and know each code's length.
+  const fullPhone = form.phone ? toE164(form.phone, countryCode) : "";
+  const phoneComplete = isValidLocalPhone(form.phone, countryCode);
 
   // Look the number up shortly after the last digit is typed.
   useEffect(() => {

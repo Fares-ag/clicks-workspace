@@ -129,13 +129,24 @@ function capChanges(changes) {
 /**
  * Append an admin audit row. Never throws — failures are logged only.
  */
-async function recordAudit({ req, action, entityType, entityId, changes, countryCode }) {
+async function recordAudit({
+  req,
+  action,
+  entityType,
+  entityId,
+  changes,
+  countryCode,
+  // A sign-in has no req.user yet: the caller names the person.
+  adminId: adminIdGiven,
+  adminRole,
+}) {
   try {
-    const adminId = req?.user?.id || req?.user?._id;
+    const adminId = adminIdGiven || req?.user?.id || req?.user?._id;
     if (!adminId) {
       console.error("AdminAuditLog skipped: missing admin id on req.user");
       return;
     }
+    const userAgent = String(req?.headers?.["user-agent"] || "").slice(0, 300);
 
     await AdminAuditLog.create({
       // The market the admin was working in when they did it (or the one
@@ -145,7 +156,7 @@ async function recordAudit({ req, action, entityType, entityId, changes, country
         req.country?.code ||
         require("../../../clicks-shared/services/countryRegistry").DEFAULT_COUNTRY_CODE,
       admin_id: adminId,
-      admin_role: req.user?.role || "",
+      admin_role: adminRole || req?.user?.role || "",
       action,
       entity_type: entityType,
       entity_id: entityId,
@@ -153,6 +164,7 @@ async function recordAudit({ req, action, entityType, entityId, changes, country
       ip: getClientIp(req),
       // Done from QTree HQ, the head office phone app (it sends X-Client).
       ...(clientOf(req) === "qtree-hq" ? { source: "qtree-hq" } : {}),
+      ...(userAgent ? { user_agent: userAgent } : {}),
     });
   } catch (err) {
     console.error("AdminAuditLog record failed:", err.message);

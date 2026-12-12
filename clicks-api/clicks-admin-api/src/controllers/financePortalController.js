@@ -1,4 +1,5 @@
-const { generateAccessToken, comparePassword } = require("../utils/authUtils");
+const { comparePassword } = require("../utils/authUtils");
+const financeSession = require("../services/financeSession");
 const FinanceUser = require("../models/FinanceUser");
 const Job = require("../models/Job");
 const Technician = require("../models/Technician");
@@ -401,17 +402,16 @@ async function login(req, res) {
       return res.status(503).json({ message: "Auth not configured" });
     }
 
-    const accessToken = generateAccessToken({
-      id: user._id.toString(),
-      role: "finance",
-      email: user.email,
-    });
+    const accessToken = financeSession.accessTokenFor(user);
+    // Only the phone app asks to stay signed in; the website keeps its 8 hours.
+    const keepSignedIn = req.body.keep_signed_in === true;
 
     // For head office's access list. Never holds up or fails a sign-in.
     FinanceUser.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }, { timestamps: false }).catch(() => {});
 
     res.json({
       accessToken,
+      ...(keepSignedIn ? { refreshToken: financeSession.refreshTokenFor(user) } : {}),
       user: {
         id: user._id,
         name: user.name,
@@ -426,6 +426,18 @@ async function login(req, res) {
     console.error("Finance login error:", err);
     captureHandledError(err, req);
     res.status(500).json({ message: "Login failed", error: err.message });
+  }
+}
+
+// POST /api/finance/auth/refresh { refreshToken }: the phone app's next pair of tokens.
+async function refresh(req, res) {
+  try {
+    const out = await financeSession.renew(req.body?.refreshToken);
+    if (out.status) return res.status(out.status).json({ code: out.code, message: out.message });
+    res.json(out);
+  } catch (err) {
+    captureHandledError(err, req);
+    res.status(503).json({ message: "Sign-in is not available right now, try again" });
   }
 }
 
@@ -2087,6 +2099,7 @@ async function getJobHistory(req, res) {
 
 module.exports = {
   login,
+  refresh,
   me,
   dashboard,
   listJobs,

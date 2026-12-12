@@ -102,6 +102,9 @@ mongoose
     // QTree HQ (head office phone app): urgent alerts, warnings and the
     // morning summary by push; does nothing until a phone is registered.
     require("./services/hqAlertWatcher").startHqAlertWatcher();
+    // Sanad Finance (finance phone app): new money requests, Fawran package
+    // sales and refunds by push; does nothing until a phone is registered.
+    require("./services/financeAlertWatcher").startFinanceAlertWatcher();
     // Sales to Repzo's books; does nothing unless REPZO_SYNC=on with its key and start day.
     repzoSyncHandle = require("../../clicks-shared/services/repzoSync").startRepzoSync();
     const { warmAdminLookups } = require("../../clicks-shared/utils/adminLookups");

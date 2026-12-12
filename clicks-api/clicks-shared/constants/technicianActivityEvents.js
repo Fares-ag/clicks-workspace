@@ -152,6 +152,19 @@ const TECHNICIAN_ACTIVITY_EVENTS = {
     severity: "info",
   },
   "job.resumed": { category: "job", label: "Took job off hold", severity: "info" },
+  // The app shows the customer's number hidden; the technician taps Reveal,
+  // and every tap is written here (owner, 12 Dec 2026).
+  "job.customer_phone_revealed": {
+    category: "job",
+    label: "Revealed customer phone",
+    severity: "warn",
+  },
+  // A Reveal the server refused: before Accept, or on a cancelled job.
+  "job.customer_phone_reveal_refused": {
+    category: "job",
+    label: "Phone reveal refused",
+    severity: "alert",
+  },
 };
 
 /** Label for the admin table; unknown events fall back to the raw key. */

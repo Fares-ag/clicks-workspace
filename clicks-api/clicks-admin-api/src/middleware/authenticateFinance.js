@@ -26,13 +26,18 @@ async function authenticateFinance(req, res, next) {
       return res.status(403).json({ message: "Invalid token" });
     }
 
-    if (payload.role !== "finance" || !payload.id) {
+    // A refresh token (services/financeSession.js) is never an access token.
+    if (payload.role !== "finance" || !payload.id || payload.typ) {
       return res.status(403).json({ message: "Finance access required" });
     }
 
     const financeUser = await FinanceUser.findById(payload.id);
     if (!financeUser || !financeUser.isActive) {
       return res.status(403).json({ message: "Finance user inactive or not found" });
+    }
+    // The password was reset after this sign-in: it has ended.
+    if ((Number(payload.sv) || 0) !== (Number(financeUser.sessionVersion) || 0)) {
+      return res.status(401).json({ code: "SESSION_ENDED", message: "Your password was changed. Sign in again." });
     }
 
     req.user = payload;

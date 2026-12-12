@@ -12,6 +12,11 @@ router.param("id", guardCountry(require("../../../clicks-shared/models/Admin")))
 
 router.get("/audit-log", authenticateToken, requireFullAdmin, adminAuditController.listAuditLog);
 
+// Dispatcher Logs: everything office staff did, in words (full admins only).
+const staffActivityController = require("../controllers/staffActivityController");
+router.get("/staff-activity/filters", authenticateToken, requireFullAdmin, staffActivityController.staffActivityFilters);
+router.get("/staff-activity", authenticateToken, requireFullAdmin, staffActivityController.listStaffActivity);
+
 router.get("/", authenticateToken, requireFullAdmin, adminController.getAdmins);
 
 router.post(
