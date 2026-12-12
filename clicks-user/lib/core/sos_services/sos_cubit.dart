@@ -10,7 +10,9 @@ import 'package:geolocator/geolocator.dart';
 import '../../features/welcome/logic/services/welcome_service.dart';
 import '../helper/booking_errors.dart';
 import '../monitoring/sentry_config.dart';
+import '../routing/routes.dart';
 import '../services/notification_permission.dart';
+import '../services/session_sync.dart';
 import 'customer_socket_service.dart';
 import 'sos_support_contact.dart';
 import '../config/public_config.dart';
@@ -312,6 +314,20 @@ class SosCubit extends Cubit<SosState> {
     return v == null ? '' : v.toString();
   }
 
+  /// A request this phone did not start (the customer's watch, their car,
+  /// another phone) began or moved on while this phone shows Home. Nothing on
+  /// Home listens for that, so the phone stayed on Home for the whole rescue.
+  /// The session is fetched again and it opens the live screen, as it does
+  /// when the app comes back to the front. A screen that already shows the
+  /// request handles the event itself, so this only acts on Home.
+  @visibleForTesting
+  static void Function(String reason) openStartedElsewhere = _openStartedElsewhere;
+
+  static void _openStartedElsewhere(String reason) {
+    if (ActiveSessionScreen.route != Routes.home) return;
+    SessionSync.instance.resync(reason: reason, force: true);
+  }
+
   void _setupSocketListeners() {
     socketService.onSosCreated = (data) {
       _log('📱 SOS Created: ${data['sos_id']}');
@@ -325,6 +341,7 @@ class SosCubit extends Cubit<SosState> {
       if (map != null) _applyCreated(map);
       if (isClosed) return;
       emit(SosCreated(sosId!, expiresAt: expiresAt));
+      openStartedElsewhere('sosCreated');
     };
 
     socketService.onSosInCall = (data) {
@@ -333,6 +350,7 @@ class SosCubit extends Cubit<SosState> {
       final id = _str(data, 'sos_id');
       if (sosId == null || sosId!.isEmpty) sosId = id;
       emit(SosInCall(id));
+      openStartedElsewhere('sosInCall');
     };
 
     socketService.onTechnicianAssigned = (data) {
@@ -343,6 +361,7 @@ class SosCubit extends Cubit<SosState> {
         _str(data, 'job_id'),
         sosId: _str(data, 'sos_id'),
       ));
+      openStartedElsewhere('technicianAssigned');
     };
 
     socketService.onJobReassigning = (data) {

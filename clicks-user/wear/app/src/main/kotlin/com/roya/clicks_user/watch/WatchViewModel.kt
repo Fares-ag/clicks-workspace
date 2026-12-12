@@ -90,6 +90,9 @@ class WatchViewModel(app: Application) : AndroidViewModel(app) {
     fun onShown() {
         visible = true
         FollowService.visible = true
+        // Opened again from a notice: what the follow service last heard is shown
+        // at once, not the screen the customer left. The server is asked right after.
+        if (_screen.value is Screen.Live) FollowService.latest?.takeIf { it.phase.live }?.let(::onState)
         viewModelScope.launch {
             store.pull()
             refresh()
