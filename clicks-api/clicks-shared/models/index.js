@@ -53,6 +53,8 @@ module.exports = {
   Business: require("./Business"),
   BusinessUser: require("./BusinessUser"),
   FinanceUser: require("./FinanceUser"),
+  FinanceDevice: require("./FinanceDevice"),
+  FinancePushState: require("./FinancePushState"),
   FinanceAuditLog: require("./FinanceAuditLog"),
   Vendor: require("./Vendor"),
   VendorPurchase: require("./VendorPurchase"),

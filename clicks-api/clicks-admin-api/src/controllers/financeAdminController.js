@@ -119,6 +119,8 @@ async function resetFinanceUserPassword(req, res) {
     }
 
     user.password = hashPassword(password);
+    // Ends every sign-in made with the old password, on the website and on phones.
+    user.sessionVersion = (Number(user.sessionVersion) || 0) + 1;
     await user.save();
 
     res.json({ message: "Password reset successfully" });

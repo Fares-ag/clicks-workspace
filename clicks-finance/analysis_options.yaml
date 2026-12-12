@@ -1,0 +1,11 @@
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Server answers are loose JSON read through the extension helpers in
+    # core/format.dart. Extensions do not apply to `dynamic`, so a dynamic
+    # call there fails only at run time. Keep this on.
+    avoid_dynamic_calls: true
+
+formatter:
+  page_width: 150
