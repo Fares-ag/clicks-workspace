@@ -1,0 +1,241 @@
+<!-- Version 3: both together. The customer app's frame (Helvetica Neue, white header with the red
+     logo, white bottom bar with the raised red button, booking choices) with the technician app's
+     photos and labelled detail cards. -->
+
+<template data-screen="sign-in">
+<div class="screen">
+  <div class="photo road scrim-low"></div>
+  @sbl
+  <div style="position:relative;z-index:2;padding:26px 18px 0;color:#fff">
+    <div class="logo white l34"></div>
+    <div style="font-size:30px;font-weight:700;line-height:1.1;margin-top:6px">Business Portal</div>
+  </div>
+  <div class="authform">
+    <div class="f15" style="color:rgba(255,255,255,.8)">Create and track roadside jobs for your customers.</div>
+    <div style="height:20px"></div>
+    <div class="authfield">@i(user)Email or phone</div>
+    <div style="height:14px"></div>
+    <div class="authfield">@i(key)Password <span class="end">@i(eye-off)</span></div>
+    <div style="height:22px"></div>
+    <div class="btn" style="height:52px">Sign in</div>
+  </div>
+  @homel
+</div>
+</template>
+
+<template data-screen="dashboard">
+<div class="screen">
+  @sb
+  <div class="hdr">
+    <div class="top"><div class="logo"></div><div class="grow"></div><div class="hbtn">@i(logout)</div></div>
+    <div class="row between" style="align-items:flex-end">
+      <div class="col"><span class="muted f15">Welcome,</span><span class="f22 b">Khalid Hassan</span></div>
+      <span class="pill brand">@i(case,sm) Al Mana Motors</span>
+    </div>
+  </div>
+  <div class="scroll">
+    <div class="photocard" style="background-image:url(assets/tech_hero.jpg);background-position:center 25%">
+      <div class="in">
+        <div class="f14" style="opacity:.85">Total Earnings</div>
+        <div class="row between" style="align-items:flex-end">
+          <div class="col">
+            <span style="font-size:32px;font-weight:700;line-height:1.1">18,450 <span class="f16" style="opacity:.85">QAR</span></span>
+            <span class="f12" style="opacity:.9;margin-top:4px">Today +8.3% vs yesterday</span><span class="f11" style="opacity:.75">Estimated earnings (your cut)</span>
+          </div>
+          <span class="bookpill">@i(plus,sm)New Job</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid2" style="gap:10px">
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px"><div class="ic" style="margin:0">@i(doc)</div><div class="col"><span class="f20 b lh1">128</span><span class="l">Submitted Jobs</span></div></div>
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px"><div class="ic" style="margin:0;background:var(--green-bg);color:var(--green)">@i(check-circle)</div><div class="col"><span class="f20 b lh1">96 <span class="trend">+12.5%</span></span><span class="l">Completed Jobs</span></div></div>
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px"><div class="ic" style="margin:0;background:var(--blue-bg);color:var(--blue)">@i(progress)</div><div class="col"><span class="f20 b lh1">3</span><span class="l">On Going Jobs</span></div></div>
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px;border-color:#F7B27A"><div class="ic" style="margin:0;background:var(--amber-bg);color:var(--amber)">@i(info)</div><div class="col"><span class="f20 b lh1">2</span><span class="l">Pending Jobs</span></div></div>
+    </div>
+    <div class="secthead" style="margin-top:2px">Pending Jobs <span class="count">2</span></div>
+    <div class="dcard" style="background:#fff;gap:4px;padding:14px">
+      <div class="row between"><span class="sb6 f15">Front left tyre flat</span><span class="pill pending">14:56</span></div>
+      <span class="f13 muted">Ahmed Mohamed, 50000002</span>
+    </div>
+  </div>
+  <div class="cbar">
+    <a class="on">@i(grid,md)<span>Dashboard</span></a>
+    <div class="fab"><b>@i(plus)</b><span>New Job</span></div>
+    <a>@i(case,md)<span>Jobs</span></a>
+  </div>
+  @home
+</div>
+</template>
+
+<template data-screen="jobs">
+<div class="screen">
+  @sb
+  <div class="hdr">
+    <div class="top"><div class="logo"></div><div class="grow"></div><div class="hbtn">@i(logout)</div></div>
+    <div class="title">Job Management</div>
+  </div>
+  <div class="scroll">
+    <div class="chips"><span class="chip on">All</span><span class="chip">Pending</span><span class="chip">On going</span><span class="chip">Completed</span><span class="chip">Cancelled</span></div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:url(assets/service_tyre.jpg) center/cover;flex:none"></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Ahmed Mohamed</span><span class="pill pending">Pending</span></div><span class="su">Flat Tire</span><span class="su">Job ID: #A8B9C101</span></div>
+      </div>
+      <div class="hair"></div>
+      <div class="row between f13"><span class="row muted" style="gap:6px">@i(calendar,sm)10 Dec 2026 - 2:56 PM</span><span class="b f15">150 QAR</span></div>
+    </div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:url(assets/service_battery.jpg) center/cover;flex:none"></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Sara Al Kuwari</span><span class="pill route">En route</span></div><span class="su">Battery Jump Start</span><span class="su">Job ID: #A8B9C102</span></div>
+      </div>
+      <div class="hair"></div>
+      <div class="row between f13"><span class="row muted" style="gap:6px">@i(calendar,sm)10 Dec 2026 - 1:56 PM</span><span class="b f15">120 QAR</span></div>
+    </div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:url(assets/service_breakdown.jpg) center/cover;flex:none"></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Yousef Darwish</span><span class="pill route">In progress</span></div><span class="su">Towing</span><span class="su">Job ID: #A8B9C103</span></div>
+      </div>
+      <div class="hair"></div>
+      <div class="row between f13"><span class="row muted" style="gap:6px">@i(calendar,sm)10 Dec 2026 - 11:56 AM</span><span class="b f15">300 QAR</span></div>
+    </div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:var(--wash);color:var(--red);display:grid;place-items:center;flex:none">@i(fuel,lg)</div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Mariam Hassan</span><span class="pill done">Completed</span></div><span class="su">Fuel Delivery</span><span class="su">Job ID: #A8B9C104</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="cbar">
+    <a>@i(grid,md)<span>Dashboard</span></a>
+    <div class="fab"><b>@i(plus)</b><span>New Job</span></div>
+    <a class="on">@i(case,md)<span>Jobs</span></a>
+  </div>
+  @home
+</div>
+</template>
+
+<template data-screen="job">
+<div class="screen">
+  @sb
+  <div class="hdr">
+    <div class="top"><span class="backarrow">@i(back,md)</span><div class="logo"></div><div class="grow"></div><div class="hbtn">@i(refresh)</div></div>
+    <div class="title">Job details</div>
+  </div>
+  <div class="scroll">
+    <div class="photocard" style="height:150px;background-image:url(assets/service_battery.jpg)">
+      <div class="in">
+        <div class="row" style="gap:6px;margin-bottom:8px"><span class="pill route">En route</span><span class="pill pending">Unpaid</span></div>
+        <span class="f20 b">Battery Jump Start</span>
+        <span class="f13" style="opacity:.85">Job ID: #A8B9C102 · 10 Dec 2026 - 1:56 PM</span>
+      </div>
+    </div>
+    <div class="dcard" style="background:#fff">
+      <div class="h">@i(user)Client Details</div>
+      <span class="f16 b">Sara Al Kuwari</span>
+      <span class="row f14" style="gap:8px">@i(phone,sm)55001234</span>
+      <span class="row f14 muted" style="gap:8px">@i(mail,sm)sara@example.test</span>
+    </div>
+    <div class="dcard" style="background:#fff">
+      <div class="h">@i(car)Vehicle Details</div>
+      <div class="kv" style="padding:6px 0"><span>Vehicle</span><span>Lexus LX 600 2022</span></div>
+      <div class="kv" style="padding:6px 0"><span>Plate</span><span>123452</span></div>
+    </div>
+    <div class="dcard" style="background:#fff">
+      <div class="h">@i(wrench)Job Description</div>
+      <div class="kv" style="padding:6px 0"><span>Issue</span><span>Car will not start</span></div>
+      <div class="kv" style="padding:6px 0"><span>Location</span><span>Lusail Marina</span></div>
+    </div>
+  </div>
+  @home
+</div>
+</template>
+
+<template data-screen="job-lower">
+<div class="screen">
+  @sb
+  <div class="hdr">
+    <div class="top"><span class="backarrow">@i(back,md)</span><div class="logo"></div><div class="grow"></div><div class="hbtn">@i(refresh)</div></div>
+    <div class="title">Job details</div>
+  </div>
+  <div class="scroll">
+    <div class="dcard" style="background:#fff">
+      <div class="h">@i(money)Price</div>
+      <div class="kv" style="padding:7px 0"><span>Price</span><span>120 QAR</span></div>
+      <div class="kv" style="padding:7px 0"><span>Your cut</span><span>15% (revenue)</span></div>
+      <div class="kv" style="padding:7px 0"><span>When</span><span>10 Dec 2026, 13:56</span></div>
+      <div class="kv" style="padding:7px 0"><span>Partner</span><span>Al Mana Motors</span></div>
+    </div>
+    <div class="dcard" style="background:#fff;gap:14px">
+      <div class="h">@i(clock)Status timeline</div>
+      <div class="tl">
+        <div class="st"><div class="dot">@i(check,sm)</div><div><div class="t">Pending</div><div class="w">10 Dec 13:44</div></div></div>
+        <div class="st"><div class="dot">@i(check,sm)</div><div><div class="t">Assigned</div><div class="w">10 Dec 14:02</div></div></div>
+        <div class="st"><div class="dot">@i(check,sm)</div><div><div class="t">Accepted</div><div class="w">10 Dec 14:08</div></div></div>
+        <div class="st cur"><div class="dot"></div><div><div class="t">En route</div><div class="w">10 Dec 14:14</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">Arrived</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">In progress</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">Completed</div></div></div>
+      </div>
+    </div>
+  </div>
+  @home
+</div>
+</template>
+
+<template data-screen="new">
+<div class="screen">
+  @sb
+  <div class="hdr">
+    <div class="top"><span class="backarrow">@i(back,md)</span><div class="logo"></div></div>
+    <div class="title">New Request</div>
+  </div>
+  <div class="scroll">
+    <div class="dcard" style="background:#fff;gap:10px">
+      <div class="h">@i(user)Client Details</div>
+      <div class="input">Client Name*</div>
+      <div class="row" style="gap:10px"><div class="input code">+974 <span class="muted">@i(chev-down,sm)</span></div><div class="input grow">Client Phone Number*</div></div>
+      <div class="input">Client Email Address</div>
+    </div>
+    <div class="dcard" style="background:#fff;gap:10px">
+      <div class="h">@i(car)Vehicle</div>
+      <div class="row" style="gap:10px"><div class="input grow">Vehicle Make*<span class="end">@i(chev-down)</span></div><div class="input grow" style="opacity:.55">Model*<span class="end">@i(chev-down)</span></div></div>
+      <div class="row" style="gap:10px"><div class="input grow">Vehicle Year</div><div class="input grow">License Plate</div></div>
+      <div class="input">VIN Number</div>
+    </div>
+  </div>
+  <div class="footer"><div class="btn">Submit request</div></div>
+  @home
+</div>
+</template>
+
+<template data-screen="new-lower">
+<div class="screen">
+  @sb
+  <div class="hdr">
+    <div class="top"><span class="backarrow">@i(back,md)</span><div class="logo"></div></div>
+    <div class="title">New Request</div>
+  </div>
+  <div class="scroll">
+    <div class="dcard" style="background:#fff;gap:12px">
+      <div class="h">@i(wrench)Job Details</div>
+      <div class="sb6 f14">Type of Job<span class="redt">*</span></div>
+      <div class="grid3">
+        <div class="typecard on" style="background-image:url(assets/service_breakdown.jpg)"><span>Towing</span></div>
+        <div class="typecard" style="background-image:url(assets/service_battery.jpg)"><span>Jump Start</span></div>
+        <div class="typecard" style="background-image:url(assets/service_tyre.jpg)"><span>Flat Tire</span></div>
+        <div class="typecard more"><span class="redt">@i(key,md)</span><span>Lock Out</span></div>
+        <div class="typecard more"><span class="redt">@i(fuel,md)</span><span>Fuel Delivery</span></div>
+        <div class="typecard more"><span class="redt">@i(more,md)</span><span>All 19 types</span></div>
+      </div>
+      <div class="sb6 f14" style="margin-top:2px">When do you need it?</div>
+      <div class="grid2"><div class="choice on">Now</div><div class="choice">Schedule</div></div>
+      <div class="input">Location*<span class="end" style="color:var(--red)">@i(target)</span></div>
+      <span class="linkbtn">@i(target,sm) Use current location</span>
+    </div>
+  </div>
+  <div class="footer"><div class="btn">Submit request</div></div>
+  @home
+</div>
+</template>

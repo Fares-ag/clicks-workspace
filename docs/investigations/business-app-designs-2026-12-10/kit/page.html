@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sanad RSA Business designs</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .wrap { padding: 30px; width: max-content; }
+  .wtitle { font: 700 26px Arial, sans-serif; color: #17181A; margin-bottom: 18px; }
+  .phones { display: flex; gap: 34px; }
+  .c { display: flex; flex-direction: column; gap: 12px; }
+  .cap { font: 700 16px Arial, sans-serif; color: #5D6166; }
+  .cap.today { color: #17181A; }
+</style></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h11"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-case" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-plus-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></symbol>
+  <symbol id="i-progress" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11M4 11h16a1 1 0 0 1 1 1v5h-2M5 17H3v-5a1 1 0 0 1 1-1M7 17h10"/><circle cx="7" cy="17" r="1.5"/><circle cx="17" cy="17" r="1.5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6a4 4 0 0 0 5 5L11 19.5a2.1 2.1 0 0 1-3-3L16.5 8a4 4 0 0 1-2-2z"/></symbol>
+  <symbol id="i-money" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.2A9.6 9.6 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 6.7A17 17 0 0 0 2 12s3.5 6 10 6a9.5 9.5 0 0 0 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+  <symbol id="i-tow" viewBox="0 0 24 24"><path d="M2 16V9h8l3 4h5l3 3v0M2 16h2M8 16h7M19 16h2"/><circle cx="6" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/><path d="M13 13V6l4-2"/></symbol>
+  <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3M7 12.5h3M8.5 11v3M13 12.5h3"/></symbol>
+  <symbol id="i-tyre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 3v6a1.5 1.5 0 0 0 3 0V9l-3-3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+</svg>
+
+<!-- Version 1: like the customer app. Helvetica Neue, white header with the red logo,
+     grey page, white hairline cards, white bottom bar with a raised red button in the middle. -->
+
+<template data-v="v1" data-screen="sign-in">
+<div class="screen">
+  <div class="photo road scrim-low"></div>
+  <div class="sb light"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="authform">
+    <div class="logo white l26"></div>
+    <div style="height:26px"></div>
+    <div class="tab">Business Portal</div>
+    <div class="f15" style="color:rgba(255,255,255,.74);margin-top:12px">Create and track roadside jobs for your customers.</div>
+    <div style="height:24px"></div>
+    <div class="authfield">Email or phone</div>
+    <div style="height:14px"></div>
+    <div class="authfield">Password <span class="end"><svg class="i"><use href="#i-eye-off"/></svg></span></div>
+    <div style="height:24px"></div>
+    <div class="btn" style="height:50px;border-radius:12px">Sign in</div>
+  </div>
+  <div class="home-ind light"></div>
+</div>
+</template>
+
+<template data-v="v1" data-screen="dashboard">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-logout"/></svg></div></div>
+    <div class="row between" style="align-items:flex-end">
+      <div class="col"><span class="muted f15">Welcome,</span><span class="f22 b">Khalid Hassan</span></div>
+      <span class="pill brand"><svg class="i sm"><use href="#i-case"/></svg> Al Mana Motors</span>
+    </div>
+  </div>
+  <div class="scroll">
+    <div class="col"><span class="f20 b">Dashboard</span><span class="muted f13">Your jobs &amp; earnings</span></div>
+    <div class="grid2">
+      <div class="tile"><div class="ic"><svg class="i"><use href="#i-doc"/></svg></div><div class="n">128</div><div class="l">Submitted Jobs</div></div>
+      <div class="tile"><div class="ic"><svg class="i"><use href="#i-check-circle"/></svg></div><div class="n">96</div><div class="l">Completed Jobs</div><div class="trend"><svg class="i sm"><use href="#i-trend"/></svg> +12.5% vs yesterday</div></div>
+      <div class="tile"><div class="ic"><svg class="i"><use href="#i-progress"/></svg></div><div class="n">3</div><div class="l">On Going Jobs</div></div>
+      <div class="tile" style="border-color:#F7B27A"><div class="ic" style="background:#FFFAEB;color:#DC6803"><svg class="i"><use href="#i-info"/></svg></div><div class="n">2</div><div class="l">Pending Jobs</div></div>
+    </div>
+    <div class="earn">
+      <div class="k">Total Earnings</div>
+      <div class="v">18,450<small>QAR</small></div>
+      <div class="row" style="gap:8px"><span class="pill onred"><svg class="i sm"><use href="#i-trend"/></svg> Today +8.3% vs yesterday</span></div>
+      <div class="f12" style="color:rgba(255,255,255,.75);margin-top:10px">Estimated earnings (your cut)</div>
+    </div>
+    <div class="secthead" style="margin-top:4px">Pending Jobs <span class="count">2</span></div>
+    <div class="card tight row"><div class="grow"><div class="sb6 f15">Front left tyre flat</div><div class="f12 muted">Ahmed Mohamed, 50000002</div></div><span class="f13 muted">14:56</span><span class="faint"><svg class="i"><use href="#i-chev"/></svg></span></div>
+  </div>
+  <div class="cbar">
+    <a class="on"><svg class="i md"><use href="#i-grid"/></svg><span>Dashboard</span></a>
+    <div class="fab"><b><svg class="i"><use href="#i-plus"/></svg></b><span>New Job</span></div>
+    <a><svg class="i md"><use href="#i-case"/></svg><span>Jobs</span></a>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v1" data-screen="jobs">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-logout"/></svg></div></div>
+    <div class="title">Job Management</div>
+  </div>
+  <div class="scroll">
+    <div class="f18 b">Jobs</div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">Pending</span><span class="chip">On going</span><span class="chip">Completed</span><span class="chip">Cancelled</span></div>
+    <div class="jc">
+      <div class="top"><svg class="i sm"><use href="#i-calendar"/></svg><span class="grow">10 Dec 2026 - 2:56 PM</span><span class="pill pending">Pending</span></div>
+      <div class="hair" style="margin:12px 0"></div>
+      <div class="mid"><div class="thumb"></div><div class="grow"><div class="ti">Ahmed Mohamed</div><div class="su">Flat Tire</div><div class="su">Job ID: #A8B9C101</div></div><span class="faint"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+      <div class="amt">150 QAR</div>
+    </div>
+    <div class="jc">
+      <div class="top"><svg class="i sm"><use href="#i-calendar"/></svg><span class="grow">10 Dec 2026 - 1:56 PM</span><span class="pill route">En route</span></div>
+      <div class="hair" style="margin:12px 0"></div>
+      <div class="mid"><div class="thumb"></div><div class="grow"><div class="ti">Sara Al Kuwari</div><div class="su">Battery Jump Start</div><div class="su">Job ID: #A8B9C102</div></div><span class="faint"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+      <div class="amt">120 QAR</div>
+    </div>
+    <div class="jc">
+      <div class="top"><svg class="i sm"><use href="#i-calendar"/></svg><span class="grow">10 Dec 2026 - 11:56 AM</span><span class="pill route">In progress</span></div>
+      <div class="hair" style="margin:12px 0"></div>
+      <div class="mid"><div class="thumb"></div><div class="grow"><div class="ti">Yousef Darwish</div><div class="su">Towing</div><div class="su">Job ID: #A8B9C103</div></div><span class="faint"><svg class="i"><use href="#i-arrow"/></svg></span></div>
+      <div class="amt">300 QAR</div>
+    </div>
+  </div>
+  <div class="cbar">
+    <a><svg class="i md"><use href="#i-grid"/></svg><span>Dashboard</span></a>
+    <div class="fab"><b><svg class="i"><use href="#i-plus"/></svg></b><span>New Job</span></div>
+    <a class="on"><svg class="i md"><use href="#i-case"/></svg><span>Jobs</span></a>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v1" data-screen="job">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-refresh"/></svg></div></div>
+    <div class="title">Job details</div>
+  </div>
+  <div class="scroll" style="gap:0">
+    <div class="row top" style="gap:14px">
+      <div class="jc" style="border:0;padding:0"><div class="thumb" style="width:64px;height:64px"></div></div>
+      <div class="grow col" style="gap:3px">
+        <span class="f18 b">Sara Al Kuwari</span>
+        <span class="f13 muted">Battery Jump Start</span>
+        <span class="f13 muted">10 Dec 2026 - 1:56 PM</span>
+        <div class="row" style="gap:6px;margin-top:6px"><span class="pill route">En route</span><span class="pill pending">Unpaid</span></div>
+      </div>
+    </div>
+    <div class="hair" style="margin:18px 0 16px"></div>
+    <div class="f16 b">Client</div>
+    <div class="row" style="margin-top:12px"><span class="redt"><svg class="i"><use href="#i-phone"/></svg></span><span class="f15">55001234</span></div>
+    <div class="row" style="margin-top:10px"><span class="redt"><svg class="i"><use href="#i-mail"/></svg></span><span class="f15">sara@example.test</span></div>
+    <div class="hair" style="margin:16px 0 6px"></div>
+    <div class="kv"><span>Status</span><span>En route</span></div>
+    <div class="kv"><span>Payment</span><span>unpaid</span></div>
+    <div class="kv"><span>Issue</span><span>Car will not start</span></div>
+    <div class="kv"><span>Type</span><span>Battery Jump Start</span></div>
+    <div class="kv"><span>Vehicle</span><span>Lexus LX 600 2022</span></div>
+    <div class="kv"><span>Plate</span><span>123452</span></div>
+    <div class="kv"><span>Location</span><span>Lusail Marina</span></div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v1" data-screen="job-lower">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-refresh"/></svg></div></div>
+    <div class="title">Job details</div>
+  </div>
+  <div class="scroll" style="gap:0">
+    <div class="kv"><span>Location</span><span>Lusail Marina</span></div>
+    <div class="kv"><span>Price</span><span>120 QAR</span></div>
+    <div class="kv"><span>Your cut</span><span>15% (revenue)</span></div>
+    <div class="kv"><span>When</span><span>10 Dec 2026, 13:56</span></div>
+    <div class="kv"><span>Partner</span><span>Al Mana Motors</span></div>
+    <div class="f16 b" style="margin:22px 0 16px">Status timeline</div>
+    <div class="tl">
+      <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Pending</div><div class="w">10 Dec 13:44</div></div></div>
+      <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Assigned</div><div class="w">10 Dec 14:02</div></div></div>
+      <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Accepted</div><div class="w">10 Dec 14:08</div></div></div>
+      <div class="st cur"><div class="dot"></div><div><div class="t">En route</div><div class="w">10 Dec 14:14</div></div></div>
+      <div class="st next"><div class="dot"></div><div><div class="t">Arrived</div></div></div>
+      <div class="st next"><div class="dot"></div><div><div class="t">In progress</div></div></div>
+      <div class="st next"><div class="dot"></div><div><div class="t">Completed</div></div></div>
+    </div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v1" data-screen="new">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div></div>
+    <div class="title">New Request</div>
+  </div>
+  <div class="scroll">
+    <div class="card col" style="gap:10px">
+      <div class="secthead"><span class="redt"><svg class="i"><use href="#i-user"/></svg></span>Client Details</div>
+      <div class="input">Client Name*</div>
+      <div class="row" style="gap:10px"><div class="input code">+974 <span class="muted"><svg class="i sm"><use href="#i-chev-down"/></svg></span></div><div class="input grow">Client Phone Number*</div></div>
+      <div class="input">Client Email Address</div>
+      <div class="input">Vehicle Make*<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div>
+      <div class="input" style="opacity:.55">Vehicle Model*<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div>
+      <div class="input">Vehicle Year</div>
+      <div class="input">License Plate</div>
+    </div>
+  </div>
+  <div class="footer"><div class="btn">Submit request</div></div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v1" data-screen="new-lower">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div></div>
+    <div class="title">New Request</div>
+  </div>
+  <div class="scroll" style="padding-top:0">
+    <div class="card col" style="gap:10px;border-top-left-radius:0;border-top-right-radius:0;border-top:0">
+      <div class="input">VIN Number</div>
+    </div>
+    <div class="card col" style="gap:10px">
+      <div class="secthead"><span class="redt"><svg class="i"><use href="#i-wrench"/></svg></span>Job Details</div>
+      <div><div class="input area">Location*<span class="end" style="color:var(--red)"><svg class="i"><use href="#i-target"/></svg></span></div><div class="help">Address, lat/lng, or Google Maps / Waze link</div></div>
+      <span class="linkbtn"><svg class="i sm"><use href="#i-target"/></svg> Use current location</span>
+      <div class="input">Select date and time<span class="end"><svg class="i"><use href="#i-calendar"/></svg></span></div>
+      <div class="input val">Towing<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div>
+      <div class="input"><span class="muted sb6">QAR</span> Price*</div>
+      <div class="input area">Issue*</div>
+    </div>
+    <div class="f12 muted" style="text-align:center">Sanad RSA reviews each request and assigns a technician.</div>
+  </div>
+  <div class="footer"><div class="btn">Submit request</div></div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<!-- Version 2: like the technician app. Poppins, photo sign-in with the white logo at the top,
+     red welcome header, light grey cards, round back buttons, dark red bottom bar. -->
+
+<template data-v="v2" data-screen="sign-in">
+<div class="screen">
+  <div class="photo biz scrim-tech"></div>
+  <div class="sb light"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div style="position:relative;z-index:2;padding:26px 18px 0;color:#fff">
+    <div class="logo white l34"></div>
+    <div style="font-size:31px;font-weight:600;line-height:1.1;margin-top:4px">Business Portal</div>
+  </div>
+  <div class="authform">
+    <div class="row" style="gap:22px"><div class="tab">Sign in</div></div>
+    <div class="f15" style="color:rgba(255,255,255,.8);margin-top:12px">Create and track roadside jobs for your customers.</div>
+    <div style="height:22px"></div>
+    <div class="authfield"><svg class="i"><use href="#i-user"/></svg>Email or phone</div>
+    <div style="height:14px"></div>
+    <div class="authfield"><svg class="i"><use href="#i-key"/></svg>Password <span class="end"><svg class="i"><use href="#i-eye-off"/></svg></span></div>
+    <div style="height:22px"></div>
+    <div class="btn" style="height:52px">Sign In</div>
+  </div>
+  <div class="home-ind light"></div>
+</div>
+</template>
+
+<template data-v="v2" data-screen="dashboard">
+<div class="screen" style="background:#fff">
+  <div class="redhead bleed">
+    <div class="sb light" style="position:absolute;top:0;left:0;right:0"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+    <div class="row between" style="padding-top:14px">
+      <div class="col"><span style="font-size:23px;font-weight:700;line-height:1.25">Welcome Khalid,</span><span class="f15" style="opacity:.85">Al Mana Motors</span></div>
+      <div class="hbtn glass" style="width:48px;height:48px"><svg class="i"><use href="#i-logout"/></svg></div>
+    </div>
+  </div>
+  <div class="scroll" style="gap:14px">
+    <div class="earn" style="padding:20px">
+      <div style="position:absolute;right:18px;top:50%;transform:translateY(-50%);width:84px;height:84px;border-radius:99px;background:rgba(255,255,255,.95);color:var(--red);display:grid;place-items:center"><svg class="i lg"><use href="#i-money"/></svg></div>
+      <div class="k" style="font-weight:600">Total Earnings</div>
+      <div class="v" style="font-size:34px">18,450<small>QAR</small></div>
+      <div class="f12" style="opacity:.85">Today +8.3% vs yesterday</div>
+      <div class="f12" style="opacity:.7">Estimated earnings (your cut)</div>
+    </div>
+    <div class="grid2">
+      <div class="dcard" style="gap:2px;padding:14px"><span style="color:#C4320A"><svg class="i"><use href="#i-doc"/></svg></span><span class="f13 sb6 muted" style="margin-top:4px">Submitted Jobs</span><span class="f24 b lh1">128</span></div>
+      <div class="dcard" style="gap:2px;padding:14px"><span style="color:var(--green)"><svg class="i"><use href="#i-check-circle"/></svg></span><span class="f13 sb6 muted" style="margin-top:4px">Completed Jobs</span><div class="row" style="gap:6px"><span class="f24 b lh1">96</span><span class="pill done" style="height:22px;font-size:10.5px;padding:0 6px">+12.5% vs yesterday</span></div></div>
+      <div class="dcard" style="gap:2px;padding:14px"><span class="redt"><svg class="i"><use href="#i-progress"/></svg></span><span class="f13 sb6 muted" style="margin-top:4px">On Going Jobs</span><span class="f24 b lh1">3</span></div>
+      <div class="dcard" style="gap:2px;padding:14px;border-color:#FEC84B;background:#FFFCF5"><span style="color:var(--amber)"><svg class="i"><use href="#i-info"/></svg></span><span class="f13 sb6 muted" style="margin-top:4px">Pending Jobs</span><span class="f24 b lh1">2</span></div>
+    </div>
+    <div class="f20 b" style="margin-top:2px">Pending Jobs</div>
+    <div class="tj">
+      <div class="top"><svg class="i sm"><use href="#i-clock"/></svg><span class="grow">Today - 2:56 PM</span><span class="pill pending">Pending</span></div>
+      <div class="id">Front left tyre flat</div>
+      <div class="tx">Ahmed Mohamed, 50000002</div>
+    </div>
+  </div>
+  <div class="tbar">
+    <a class="on"><svg class="i md"><use href="#i-grid"/></svg><span>Dashboard</span></a>
+    <a><svg class="i md"><use href="#i-case"/></svg><span>Jobs</span></a>
+    <a><svg class="i md"><use href="#i-plus-circle"/></svg><span>New Job</span></a>
+  </div>
+</div>
+</template>
+
+<template data-v="v2" data-screen="jobs">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="scroll" style="padding-top:10px">
+    <div class="row between"><span style="font-size:28px;font-weight:700">Job Management</span><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-logout"/></svg></div></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">Pending</span><span class="chip">En route</span><span class="chip">In progress</span><span class="chip">Completed</span></div>
+    <div class="tj">
+      <div class="top"><svg class="i sm"><use href="#i-calendar"/></svg><span class="grow">Dec 10, 2026 - 2:56 PM</span><span class="pill pending">Pending</span></div>
+      <div class="id">Ahmed Mohamed</div>
+      <div class="tx">Flat Tire · QR 150 · #A8B9C101</div>
+      <div class="btn">view details</div>
+    </div>
+    <div class="tj">
+      <div class="top"><svg class="i sm"><use href="#i-calendar"/></svg><span class="grow">Dec 10, 2026 - 1:56 PM</span><span class="pill route">En route</span></div>
+      <div class="id">Sara Al Kuwari</div>
+      <div class="tx">Battery Jump Start · QR 120 · #A8B9C102</div>
+      <div class="btn">view details</div>
+    </div>
+    <div class="tj">
+      <div class="top"><svg class="i sm"><use href="#i-calendar"/></svg><span class="grow">Dec 10, 2026 - 11:56 AM</span><span class="pill route">In progress</span></div>
+      <div class="id">Yousef Darwish</div>
+      <div class="tx">Towing · QR 300 · #A8B9C103</div>
+      <div class="btn">view details</div>
+    </div>
+  </div>
+  <div class="tbar">
+    <a><svg class="i md"><use href="#i-grid"/></svg><span>Dashboard</span></a>
+    <a class="on"><svg class="i md"><use href="#i-case"/></svg><span>Jobs</span></a>
+    <a><svg class="i md"><use href="#i-plus-circle"/></svg><span>New Job</span></a>
+  </div>
+</div>
+</template>
+
+<template data-v="v2" data-screen="job">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="scroll" style="padding-top:10px">
+    <div class="row" style="gap:14px"><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-back"/></svg></div><span class="f22 b grow">Job details</span><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-refresh"/></svg></div></div>
+    <div class="dcard" style="gap:4px">
+      <span class="f20 b">Job Id: #A8B9C102</span>
+      <span class="f16">Battery Jump Start</span>
+      <span class="f13 muted">Dec 10, 2026 - 1:56 PM</span>
+      <div class="row" style="gap:8px;margin-top:8px"><span class="pill route">En route</span><span class="pill pending">Unpaid</span></div>
+    </div>
+    <div class="dcard">
+      <div class="h"><svg class="i"><use href="#i-user"/></svg>Client Details:</div>
+      <span class="f16 b">Sara Al Kuwari</span>
+      <span class="row redt u sb6" style="gap:8px"><svg class="i sm"><use href="#i-phone"/></svg>55001234</span>
+      <span class="redt u sb6">sara@example.test</span>
+    </div>
+    <div class="dcard">
+      <div class="h"><svg class="i"><use href="#i-car"/></svg>Vehicle Details:</div>
+      <span class="f15">Lexus LX 600 2022 (Plate No. 123452)</span>
+    </div>
+    <div class="dcard">
+      <div class="h"><svg class="i"><use href="#i-wrench"/></svg>Job Description:</div>
+      <span class="f15">Car will not start</span>
+      <span class="row muted f14" style="gap:6px"><svg class="i sm"><use href="#i-pin"/></svg>Lusail Marina</span>
+    </div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v2" data-screen="job-lower">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="scroll" style="padding-top:10px">
+    <div class="row" style="gap:14px"><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-back"/></svg></div><span class="f22 b grow">Job details</span><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-refresh"/></svg></div></div>
+    <div class="dcard" style="gap:6px">
+      <div class="h"><svg class="i"><use href="#i-money"/></svg>Price:</div>
+      <div class="row between f15"><span>Price</span><span class="b" style="color:var(--green)">QR 120</span></div>
+      <div class="row between f15"><span>Your cut</span><span class="sb6">15% (revenue)</span></div>
+      <div class="row between f15"><span>When</span><span class="sb6">Dec 10, 2026 - 1:56 PM</span></div>
+      <div class="row between f15"><span>Partner</span><span class="sb6">Al Mana Motors</span></div>
+    </div>
+    <div class="dcard" style="gap:14px">
+      <div class="h"><svg class="i"><use href="#i-clock"/></svg>Status timeline:</div>
+      <div class="tl">
+        <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Pending</div><div class="w">Dec 10 - 1:44 PM</div></div></div>
+        <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Assigned</div><div class="w">Dec 10 - 2:02 PM</div></div></div>
+        <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Accepted</div><div class="w">Dec 10 - 2:08 PM</div></div></div>
+        <div class="st cur"><div class="dot"></div><div><div class="t">En route</div><div class="w">Dec 10 - 2:14 PM</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">Arrived</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">In progress</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">Completed</div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v2" data-screen="new">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="scroll" style="padding-top:10px">
+    <div class="row" style="gap:14px"><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-back"/></svg></div><span class="f22 b">New Request</span></div>
+    <div class="dcard" style="background:#fff;border:0;padding:4px 0 0"><div class="h"><svg class="i"><use href="#i-user"/></svg>Client Details:</div></div>
+    <div class="input">Client Name *</div>
+    <div class="row" style="gap:10px"><div class="input code">+974 <span class="muted"><svg class="i sm"><use href="#i-chev-down"/></svg></span></div><div class="input grow">Client Phone Number *</div></div>
+    <div class="input">Client Email Address</div>
+    <div class="input">Vehicle Make *<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div>
+    <div class="input" style="opacity:.55">Vehicle Model *<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div>
+    <div class="input">Vehicle Year</div>
+    <div class="input">License Plate</div>
+    <div class="input">VIN Number</div>
+  </div>
+  <div class="footer" style="border-top-color:#F0F0F2"><div class="btn">Submit request</div></div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v2" data-screen="new-lower">
+<div class="screen" style="background:#fff">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="scroll" style="padding-top:10px">
+    <div class="row" style="gap:14px"><div class="hbtn round" style="width:48px;height:48px"><svg class="i"><use href="#i-back"/></svg></div><span class="f22 b">New Request</span></div>
+    <div class="dcard" style="background:#fff;border:0;padding:4px 0 0"><div class="h"><svg class="i"><use href="#i-wrench"/></svg>Job Details:</div></div>
+    <div><div class="input area" style="height:84px">Location *<span class="end" style="color:var(--red)"><svg class="i md"><use href="#i-target"/></svg></span></div><div class="help">Address, lat/lng, or Google Maps / Waze link</div></div>
+    <div class="btn out" style="border-color:var(--field-line);height:50px"><span class="redt"><svg class="i"><use href="#i-target"/></svg></span>Use current location</div>
+    <div class="input">Date &amp; Time *<span class="end"><svg class="i"><use href="#i-calendar"/></svg></span></div>
+    <div class="input val">Towing<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div>
+    <div class="input">Price *</div>
+    <div class="input area" style="height:84px">Issue *</div>
+    <div class="f12 muted">Sanad RSA reviews each request and assigns a technician.</div>
+  </div>
+  <div class="footer" style="border-top-color:#F0F0F2"><div class="btn">Submit request</div></div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<!-- Version 3: both together. The customer app's frame (Helvetica Neue, white header with the red
+     logo, white bottom bar with the raised red button, booking choices) with the technician app's
+     photos and labelled detail cards. -->
+
+<template data-v="v3" data-screen="sign-in">
+<div class="screen">
+  <div class="photo road scrim-low"></div>
+  <div class="sb light"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div style="position:relative;z-index:2;padding:26px 18px 0;color:#fff">
+    <div class="logo white l34"></div>
+    <div style="font-size:30px;font-weight:700;line-height:1.1;margin-top:6px">Business Portal</div>
+  </div>
+  <div class="authform">
+    <div class="f15" style="color:rgba(255,255,255,.8)">Create and track roadside jobs for your customers.</div>
+    <div style="height:20px"></div>
+    <div class="authfield"><svg class="i"><use href="#i-user"/></svg>Email or phone</div>
+    <div style="height:14px"></div>
+    <div class="authfield"><svg class="i"><use href="#i-key"/></svg>Password <span class="end"><svg class="i"><use href="#i-eye-off"/></svg></span></div>
+    <div style="height:22px"></div>
+    <div class="btn" style="height:52px">Sign in</div>
+  </div>
+  <div class="home-ind light"></div>
+</div>
+</template>
+
+<template data-v="v3" data-screen="dashboard">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-logout"/></svg></div></div>
+    <div class="row between" style="align-items:flex-end">
+      <div class="col"><span class="muted f15">Welcome,</span><span class="f22 b">Khalid Hassan</span></div>
+      <span class="pill brand"><svg class="i sm"><use href="#i-case"/></svg> Al Mana Motors</span>
+    </div>
+  </div>
+  <div class="scroll">
+    <div class="photocard" style="background-image:url(assets/tech_hero.jpg);background-position:center 25%">
+      <div class="in">
+        <div class="f14" style="opacity:.85">Total Earnings</div>
+        <div class="row between" style="align-items:flex-end">
+          <div class="col">
+            <span style="font-size:32px;font-weight:700;line-height:1.1">18,450 <span class="f16" style="opacity:.85">QAR</span></span>
+            <span class="f12" style="opacity:.9;margin-top:4px">Today +8.3% vs yesterday</span><span class="f11" style="opacity:.75">Estimated earnings (your cut)</span>
+          </div>
+          <span class="bookpill"><svg class="i sm"><use href="#i-plus"/></svg>New Job</span>
+        </div>
+      </div>
+    </div>
+    <div class="grid2" style="gap:10px">
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px"><div class="ic" style="margin:0"><svg class="i"><use href="#i-doc"/></svg></div><div class="col"><span class="f20 b lh1">128</span><span class="l">Submitted Jobs</span></div></div>
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px"><div class="ic" style="margin:0;background:var(--green-bg);color:var(--green)"><svg class="i"><use href="#i-check-circle"/></svg></div><div class="col"><span class="f20 b lh1">96 <span class="trend">+12.5%</span></span><span class="l">Completed Jobs</span></div></div>
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px"><div class="ic" style="margin:0;background:var(--blue-bg);color:var(--blue)"><svg class="i"><use href="#i-progress"/></svg></div><div class="col"><span class="f20 b lh1">3</span><span class="l">On Going Jobs</span></div></div>
+      <div class="tile row" style="flex-direction:row;align-items:center;gap:10px;padding:12px;border-color:#F7B27A"><div class="ic" style="margin:0;background:var(--amber-bg);color:var(--amber)"><svg class="i"><use href="#i-info"/></svg></div><div class="col"><span class="f20 b lh1">2</span><span class="l">Pending Jobs</span></div></div>
+    </div>
+    <div class="secthead" style="margin-top:2px">Pending Jobs <span class="count">2</span></div>
+    <div class="dcard" style="background:#fff;gap:4px;padding:14px">
+      <div class="row between"><span class="sb6 f15">Front left tyre flat</span><span class="pill pending">14:56</span></div>
+      <span class="f13 muted">Ahmed Mohamed, 50000002</span>
+    </div>
+  </div>
+  <div class="cbar">
+    <a class="on"><svg class="i md"><use href="#i-grid"/></svg><span>Dashboard</span></a>
+    <div class="fab"><b><svg class="i"><use href="#i-plus"/></svg></b><span>New Job</span></div>
+    <a><svg class="i md"><use href="#i-case"/></svg><span>Jobs</span></a>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v3" data-screen="jobs">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-logout"/></svg></div></div>
+    <div class="title">Job Management</div>
+  </div>
+  <div class="scroll">
+    <div class="chips"><span class="chip on">All</span><span class="chip">Pending</span><span class="chip">On going</span><span class="chip">Completed</span><span class="chip">Cancelled</span></div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:url(assets/service_tyre.jpg) center/cover;flex:none"></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Ahmed Mohamed</span><span class="pill pending">Pending</span></div><span class="su">Flat Tire</span><span class="su">Job ID: #A8B9C101</span></div>
+      </div>
+      <div class="hair"></div>
+      <div class="row between f13"><span class="row muted" style="gap:6px"><svg class="i sm"><use href="#i-calendar"/></svg>10 Dec 2026 - 2:56 PM</span><span class="b f15">150 QAR</span></div>
+    </div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:url(assets/service_battery.jpg) center/cover;flex:none"></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Sara Al Kuwari</span><span class="pill route">En route</span></div><span class="su">Battery Jump Start</span><span class="su">Job ID: #A8B9C102</span></div>
+      </div>
+      <div class="hair"></div>
+      <div class="row between f13"><span class="row muted" style="gap:6px"><svg class="i sm"><use href="#i-calendar"/></svg>10 Dec 2026 - 1:56 PM</span><span class="b f15">120 QAR</span></div>
+    </div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:url(assets/service_breakdown.jpg) center/cover;flex:none"></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Yousef Darwish</span><span class="pill route">In progress</span></div><span class="su">Towing</span><span class="su">Job ID: #A8B9C103</span></div>
+      </div>
+      <div class="hair"></div>
+      <div class="row between f13"><span class="row muted" style="gap:6px"><svg class="i sm"><use href="#i-calendar"/></svg>10 Dec 2026 - 11:56 AM</span><span class="b f15">300 QAR</span></div>
+    </div>
+    <div class="jc" style="gap:12px">
+      <div class="row top" style="gap:12px">
+        <div style="width:72px;height:72px;border-radius:10px;background:var(--wash);color:var(--red);display:grid;place-items:center;flex:none"><svg class="i lg"><use href="#i-fuel"/></svg></div>
+        <div class="grow col" style="gap:2px"><div class="row between"><span class="ti">Mariam Hassan</span><span class="pill done">Completed</span></div><span class="su">Fuel Delivery</span><span class="su">Job ID: #A8B9C104</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="cbar">
+    <a><svg class="i md"><use href="#i-grid"/></svg><span>Dashboard</span></a>
+    <div class="fab"><b><svg class="i"><use href="#i-plus"/></svg></b><span>New Job</span></div>
+    <a class="on"><svg class="i md"><use href="#i-case"/></svg><span>Jobs</span></a>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v3" data-screen="job">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-refresh"/></svg></div></div>
+    <div class="title">Job details</div>
+  </div>
+  <div class="scroll">
+    <div class="photocard" style="height:150px;background-image:url(assets/service_battery.jpg)">
+      <div class="in">
+        <div class="row" style="gap:6px;margin-bottom:8px"><span class="pill route">En route</span><span class="pill pending">Unpaid</span></div>
+        <span class="f20 b">Battery Jump Start</span>
+        <span class="f13" style="opacity:.85">Job ID: #A8B9C102 · 10 Dec 2026 - 1:56 PM</span>
+      </div>
+    </div>
+    <div class="dcard" style="background:#fff">
+      <div class="h"><svg class="i"><use href="#i-user"/></svg>Client Details</div>
+      <span class="f16 b">Sara Al Kuwari</span>
+      <span class="row f14" style="gap:8px"><svg class="i sm"><use href="#i-phone"/></svg>55001234</span>
+      <span class="row f14 muted" style="gap:8px"><svg class="i sm"><use href="#i-mail"/></svg>sara@example.test</span>
+    </div>
+    <div class="dcard" style="background:#fff">
+      <div class="h"><svg class="i"><use href="#i-car"/></svg>Vehicle Details</div>
+      <div class="kv" style="padding:6px 0"><span>Vehicle</span><span>Lexus LX 600 2022</span></div>
+      <div class="kv" style="padding:6px 0"><span>Plate</span><span>123452</span></div>
+    </div>
+    <div class="dcard" style="background:#fff">
+      <div class="h"><svg class="i"><use href="#i-wrench"/></svg>Job Description</div>
+      <div class="kv" style="padding:6px 0"><span>Issue</span><span>Car will not start</span></div>
+      <div class="kv" style="padding:6px 0"><span>Location</span><span>Lusail Marina</span></div>
+    </div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v3" data-screen="job-lower">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div><div class="grow"></div><div class="hbtn"><svg class="i"><use href="#i-refresh"/></svg></div></div>
+    <div class="title">Job details</div>
+  </div>
+  <div class="scroll">
+    <div class="dcard" style="background:#fff">
+      <div class="h"><svg class="i"><use href="#i-money"/></svg>Price</div>
+      <div class="kv" style="padding:7px 0"><span>Price</span><span>120 QAR</span></div>
+      <div class="kv" style="padding:7px 0"><span>Your cut</span><span>15% (revenue)</span></div>
+      <div class="kv" style="padding:7px 0"><span>When</span><span>10 Dec 2026, 13:56</span></div>
+      <div class="kv" style="padding:7px 0"><span>Partner</span><span>Al Mana Motors</span></div>
+    </div>
+    <div class="dcard" style="background:#fff;gap:14px">
+      <div class="h"><svg class="i"><use href="#i-clock"/></svg>Status timeline</div>
+      <div class="tl">
+        <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Pending</div><div class="w">10 Dec 13:44</div></div></div>
+        <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Assigned</div><div class="w">10 Dec 14:02</div></div></div>
+        <div class="st"><div class="dot"><svg class="i sm"><use href="#i-check"/></svg></div><div><div class="t">Accepted</div><div class="w">10 Dec 14:08</div></div></div>
+        <div class="st cur"><div class="dot"></div><div><div class="t">En route</div><div class="w">10 Dec 14:14</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">Arrived</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">In progress</div></div></div>
+        <div class="st next"><div class="dot"></div><div><div class="t">Completed</div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v3" data-screen="new">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div></div>
+    <div class="title">New Request</div>
+  </div>
+  <div class="scroll">
+    <div class="dcard" style="background:#fff;gap:10px">
+      <div class="h"><svg class="i"><use href="#i-user"/></svg>Client Details</div>
+      <div class="input">Client Name*</div>
+      <div class="row" style="gap:10px"><div class="input code">+974 <span class="muted"><svg class="i sm"><use href="#i-chev-down"/></svg></span></div><div class="input grow">Client Phone Number*</div></div>
+      <div class="input">Client Email Address</div>
+    </div>
+    <div class="dcard" style="background:#fff;gap:10px">
+      <div class="h"><svg class="i"><use href="#i-car"/></svg>Vehicle</div>
+      <div class="row" style="gap:10px"><div class="input grow">Vehicle Make*<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div><div class="input grow" style="opacity:.55">Model*<span class="end"><svg class="i"><use href="#i-chev-down"/></svg></span></div></div>
+      <div class="row" style="gap:10px"><div class="input grow">Vehicle Year</div><div class="input grow">License Plate</div></div>
+      <div class="input">VIN Number</div>
+    </div>
+  </div>
+  <div class="footer"><div class="btn">Submit request</div></div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+<template data-v="v3" data-screen="new-lower">
+<div class="screen">
+  <div class="sb"><span>9:41</span><span class="sig"><i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i><i style="width:24px;height:11px;border-radius:3px;margin-left:5px"></i></span></div>
+  <div class="hdr">
+    <div class="top"><span class="backarrow"><svg class="i md"><use href="#i-back"/></svg></span><div class="logo"></div></div>
+    <div class="title">New Request</div>
+  </div>
+  <div class="scroll">
+    <div class="dcard" style="background:#fff;gap:12px">
+      <div class="h"><svg class="i"><use href="#i-wrench"/></svg>Job Details</div>
+      <div class="sb6 f14">Type of Job<span class="redt">*</span></div>
+      <div class="grid3">
+        <div class="typecard on" style="background-image:url(assets/service_breakdown.jpg)"><span>Towing</span></div>
+        <div class="typecard" style="background-image:url(assets/service_battery.jpg)"><span>Jump Start</span></div>
+        <div class="typecard" style="background-image:url(assets/service_tyre.jpg)"><span>Flat Tire</span></div>
+        <div class="typecard more"><span class="redt"><svg class="i md"><use href="#i-key"/></svg></span><span>Lock Out</span></div>
+        <div class="typecard more"><span class="redt"><svg class="i md"><use href="#i-fuel"/></svg></span><span>Fuel Delivery</span></div>
+        <div class="typecard more"><span class="redt"><svg class="i md"><use href="#i-more"/></svg></span><span>All 19 types</span></div>
+      </div>
+      <div class="sb6 f14" style="margin-top:2px">When do you need it?</div>
+      <div class="grid2"><div class="choice on">Now</div><div class="choice">Schedule</div></div>
+      <div class="input">Location*<span class="end" style="color:var(--red)"><svg class="i"><use href="#i-target"/></svg></span></div>
+      <span class="linkbtn"><svg class="i sm"><use href="#i-target"/></svg> Use current location</span>
+    </div>
+  </div>
+  <div class="footer"><div class="btn">Submit request</div></div>
+  <div class="home-ind"></div>
+</div>
+</template>
+
+
+<script>
+  const versions = [["v1","1  Like the customer app"],["v2","2  Like the technician app"],["v3","3  Both together"]];
+  const screens = [["sign-in","Sign in","1-sign-in.png"],["dashboard","Dashboard","2-dashboard.png"],["jobs","Jobs","3-jobs.png"],["job","Job details","4-job-details.png"],["job-lower","Job details, lower part","4b-job-details-timeline.png"],["new","New request","5-new-job.png"],["new-lower","New request, lower part","5b-new-job-bottom.png"]];
+  const q = new URLSearchParams(location.search);
+  const tpl = (v, s) => document.querySelector(`template[data-v="${v}"][data-screen="${s}"]`);
+  function phone(v, s) {
+    const p = document.createElement("div");
+    p.className = "phone " + v;
+    const t = tpl(v, s);
+    if (t) p.appendChild(t.content.cloneNode(true));
+    else p.innerHTML = '<div style="padding:60px 20px;color:#999">not drawn</div>';
+    return p;
+  }
+  function col(cap, el, cls) {
+    const c = document.createElement("div");
+    c.className = "c";
+    c.innerHTML = `<div class="cap ${cls || ""}">${cap}</div>`;
+    c.appendChild(el);
+    return c;
+  }
+  function section(title) {
+    const w = document.createElement("div");
+    w.className = "wrap";
+    w.innerHTML = `<div class="wtitle">${title}</div><div class="phones"></div>`;
+    document.body.appendChild(w);
+    return w.querySelector(".phones");
+  }
+  const board = q.get("board"), sheet = q.get("sheet");
+  if (board || !sheet) {
+    for (const [s, title, img] of screens) {
+      if (board && board !== s) continue;
+      const row = section(title);
+      const today = document.createElement("div");
+      today.className = "phone";
+      today.innerHTML = `<img class="shot" src="today/${img}">`;
+      row.appendChild(col("Today", today, "today"));
+      for (const [v, name] of versions) row.appendChild(col(name, phone(v, s)));
+    }
+  }
+  if (sheet) {
+    const name = versions.find(x => x[0] === sheet)[1];
+    const row = section("Version " + name.replace(/^\d+\s+/, m => m.trim() + ": "));
+    for (const [s, title] of screens) row.appendChild(col(title, phone(sheet, s)));
+  }
+</script></body></html>

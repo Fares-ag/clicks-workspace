@@ -1,0 +1,144 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-10T17:04:42Z"
+ },
+ "title": "Sanad RSA Business app designs",
+ "launch": {
+  "view": "canvas",
+  "page": "versions"
+ },
+ "pages": [
+  {
+   "id": "versions",
+   "name": "The three versions"
+  },
+  {
+   "id": "screens",
+   "name": "Screen by screen"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 2994,
+   "h": 981,
+   "title": "Version 1: like the customer app",
+   "page": "versions"
+  },
+  "Version2.dc.html": {
+   "x": 0,
+   "y": 1101,
+   "w": 2994,
+   "h": 981,
+   "title": "Version 2: like the technician app",
+   "page": "versions"
+  },
+  "Version3.dc.html": {
+   "x": 0,
+   "y": 2202,
+   "w": 2994,
+   "h": 981,
+   "title": "Version 3: both together",
+   "page": "versions"
+  },
+  "SignIn.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1722,
+   "h": 981,
+   "title": "Sign in: today and the three versions",
+   "page": "screens"
+  },
+  "Dashboard.dc.html": {
+   "x": 1802,
+   "y": 0,
+   "w": 1722,
+   "h": 981,
+   "title": "Dashboard: today and the three versions",
+   "page": "screens"
+  },
+  "Jobs.dc.html": {
+   "x": 0,
+   "y": 1101,
+   "w": 1722,
+   "h": 981,
+   "title": "Jobs: today and the three versions",
+   "page": "screens"
+  },
+  "JobDetails.dc.html": {
+   "x": 1802,
+   "y": 1101,
+   "w": 1722,
+   "h": 981,
+   "title": "Job details: today and the three versions",
+   "page": "screens"
+  },
+  "JobDetailsLower.dc.html": {
+   "x": 0,
+   "y": 2202,
+   "w": 1722,
+   "h": 981,
+   "title": "Job details, lower part: today and the three versions",
+   "page": "screens"
+  },
+  "NewRequest.dc.html": {
+   "x": 1802,
+   "y": 2202,
+   "w": 1722,
+   "h": 981,
+   "title": "New request: today and the three versions",
+   "page": "screens"
+  },
+  "NewRequestLower.dc.html": {
+   "x": 0,
+   "y": 3303,
+   "w": 1722,
+   "h": 981,
+   "title": "New request, lower part: today and the three versions",
+   "page": "screens"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Version2.dc.html",
+  "Version3.dc.html",
+  "SignIn.dc.html",
+  "Dashboard.dc.html",
+  "Jobs.dc.html",
+  "JobDetails.dc.html",
+  "JobDetailsLower.dc.html",
+  "NewRequest.dc.html",
+  "NewRequestLower.dc.html"
+ ],
+ "notes": {
+  "t_versions": {
+   "x": 0,
+   "y": -300,
+   "text": "Business app: three versions to choose from",
+   "kind": "title1",
+   "maxW": 2994,
+   "page": "versions"
+  },
+  "about": {
+   "x": -640,
+   "y": 0,
+   "w": 560,
+   "size": "l",
+   "fill": "orange",
+   "page": "versions",
+   "text": "1 Like the customer app: Helvetica Neue, white header with the red logo, white cards, white bottom bar with a raised red + button for New Job.\n\n2 Like the technician app: Poppins, photo sign-in, red welcome header, light grey cards with a red view details button, dark red bottom bar.\n\n3 Both together: the customer app's frame with the technician app's photos and labelled cards. The job type is picked from pictures, and Now or Schedule replaces the date field.\n\nAll three keep every field, figure and wording. New in all three: status filters on Jobs, and Submit request stays at the bottom of the screen.\n\nToday's app is beside each version on the page Screen by screen. These are drawings: sizes are close to the app, not exact."
+  },
+  "t_screens": {
+   "x": 0,
+   "y": -300,
+   "text": "Screen by screen: today, then versions 1, 2 and 3",
+   "kind": "title1",
+   "maxW": 3524,
+   "page": "screens"
+  }
+ },
+ "designSystems": []
+}
