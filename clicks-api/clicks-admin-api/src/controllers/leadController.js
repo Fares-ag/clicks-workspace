@@ -363,6 +363,18 @@ async function createLead(req, res) {
     const lead = await Lead.create(leadPayload);
     await invalidateLeadListCache();
 
+    await recordAudit({
+      req,
+      action: "lead.create",
+      entityType: "lead",
+      entityId: lead._id,
+      changes: {
+        clientName: leadPayload.clientName,
+        serviceType: leadPayload.serviceType,
+        status: leadPayload.status,
+      },
+    });
+
     const [populated, possibleDuplicate] = await Promise.all([
       Lead.findById(lead._id).populate("source", "mainSourceName"),
       findOpenDuplicate(lead),
@@ -821,6 +833,9 @@ async function convertLead(req, res) {
       status: { from: priorStatus, to: "converted" },
       job_id: { from: null, to: populatedJob._id.toString() },
     };
+    // Who the job went to: a job made from a lead is usually given out here.
+    const convertedTech = populatedJob.assignedTechnician?._id || populatedJob.assignedTechnician;
+    if (convertedTech) changes.assignedTechnician = { from: null, to: String(convertedTech) };
     if (priorStatus === "lost") {
       changes.priorStatus = "lost";
       changes.lost_reason = { from: priorLostReason, to: "" };

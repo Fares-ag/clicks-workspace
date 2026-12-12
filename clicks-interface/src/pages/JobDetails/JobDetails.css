@@ -1646,3 +1646,9 @@
   color: #344054;
   font-size: 14px;
 }
+
+/* A move that took the job from a technician already on the way (12 Dec 2026). */
+.reassignment-on-the-way {
+  color: #b42318;
+  font-weight: 500;
+}

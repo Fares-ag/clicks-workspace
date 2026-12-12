@@ -610,7 +610,7 @@ async function sendAdminDispatchPush(type, payload = {}) {
   return sent > 0;
 }
 
-async function sendJobReassignedPush(technician, { job_id, reason }) {
+async function sendJobReassignedPush(technician, { job_id, reason, title: givenTitle, body: givenBody }) {
   const msg = initFirebase();
   if (!msg) return false;
 
@@ -620,8 +620,8 @@ async function sendJobReassignedPush(technician, { job_id, reason }) {
       : technician?.fcm_token || technician?.fcmToken;
   if (!token) return false;
 
-  const title = "Job reassigned";
-  const body = "This job was moved to another technician.";
+  const title = givenTitle || "Job reassigned";
+  const body = givenBody || "This job was moved to another technician.";
   const data = buildPushData({
     type: "job_reassigned",
     job_id: job_id || "",

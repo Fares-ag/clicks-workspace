@@ -2926,17 +2926,38 @@ function initializeSOSSocket(io) {
       const prevId = String(previousTechnicianId || "").trim();
       if (!prevId) return false;
 
+      // Say which job and why, in words (it used to read "Reason:
+      // technician_unavailable" with no job named).
+      const { JOB_REASSIGN_REASON_LABELS } = require("../../../clicks-shared/constants/jobReassignReasons");
+      let jobText = "this job";
+      try {
+        const job = await Job.findById(jobId).select("jobType clientName job_reference").lean();
+        if (job) {
+          const what = [job.jobType, "job"].filter(Boolean).join(" ");
+          const ref = job.job_reference ? ` (Job ID ${job.job_reference})` : "";
+          const who = job.clientName ? ` for ${String(job.clientName).trim()}` : "";
+          jobText = `the ${what}${who}${ref}`;
+        }
+      } catch {
+        /* the notice still goes out without the job's name */
+      }
+      const reasonLabel = JOB_REASSIGN_REASON_LABELS[reason] || String(reason || "").trim();
+      const noticeTitle = "Job moved by the office";
+      const noticeBody = `The office moved ${jobText} to another technician.${
+        reasonLabel ? ` Reason: ${reasonLabel}.` : ""
+      }`;
+
       const payload = {
         job_id: String(jobId),
         reason: reason || "",
-        message: "This job has been reassigned to another technician",
+        message: noticeBody,
       };
 
       recordTechnicianNotificationFireAndForget({
         technicianId: prevId,
         type: "job.reassigned",
-        title: "Job given to another technician",
-        body: payload.reason ? `Reason: ${payload.reason}` : "",
+        title: noticeTitle,
+        body: noticeBody,
         data: { job_id: payload.job_id },
       });
 
@@ -2954,6 +2975,8 @@ function initializeSOSSocket(io) {
           await sendJobReassignedPush(tech, {
             job_id: payload.job_id,
             reason: payload.reason,
+            title: noticeTitle,
+            body: noticeBody,
           });
         } catch (fcmErr) {
           console.error("[fcm] job_reassigned push error:", fcmErr.message);

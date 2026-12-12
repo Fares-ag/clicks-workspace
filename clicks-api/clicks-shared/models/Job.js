@@ -420,6 +420,12 @@ const JobSchema = new mongoose.Schema(
           ref: "Admin",
           default: null,
         },
+        /** The step the job was at when it was taken from the technician
+         *  (assigned, accepted, en_route, arrived). Empty before 12 Dec 2026. */
+        from_status: { type: String, default: "" },
+        /** The dispatcher confirmed taking it from a technician who was
+         *  already on the way or at the customer. */
+        on_the_way_confirmed: { type: Boolean, default: false },
       },
     ],
   },

@@ -2,6 +2,21 @@ const Admin = require("../models/Admin");
 const PasswordReset = require("../models/PasswordReset");
 const { hashPassword, comparePassword, generateAccessToken, generateRefreshToken } = require("../utils/authUtils");
 const { countryCodeOf } = require("../../../clicks-shared/services/countryRegistry");
+const { recordAudit } = require("../utils/auditLog");
+
+/** Sign-ins go in the staff activity log (Dispatcher Logs). Never holds up a sign-in. */
+function auditSignIn(req, admin, action, detail) {
+  recordAudit({
+    req,
+    adminId: admin._id,
+    adminRole: admin.role,
+    action,
+    entityType: "admin",
+    entityId: admin._id,
+    countryCode: countryCodeOf(admin),
+    changes: detail ? { detail } : null,
+  }).catch(() => {});
+}
 const { sendPasswordResetEmail, sendPasswordResetConfirmationEmail } = require("../utils/emailService");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
@@ -66,11 +81,15 @@ async function login(req, res) {
 
     // Check if admin account is active
     if (!admin.isActive) {
+      auditSignIn(req, admin, "admin.login_failed", "account deactivated");
       return res.status(403).json({ message: "Account is deactivated. Please contact an administrator." });
     }
 
     const valid = comparePassword(password, admin.password);
-    if (!valid) return res.status(401).json({ message: "Invalid credentials" });
+    if (!valid) {
+      auditSignIn(req, admin, "admin.login_failed", "wrong password");
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
 
     // Two more steps, each only for the people it is switched on for. Until
     // a step is passed the answer carries no tokens, only which step is next.
@@ -85,6 +104,7 @@ async function login(req, res) {
         after: admin.twoStep.lastCounter ?? null,
       });
       if (usedCounter === null) {
+        auditSignIn(req, admin, "admin.login_failed", "wrong two-step code");
         return res.status(401).json({ message: "That code is not right. Use the newest code in your app.", step: "two_step" });
       }
     }
@@ -117,6 +137,7 @@ async function login(req, res) {
 
     // For head office's access list. Never holds up or fails a sign-in.
     Admin.updateOne({ _id: admin._id }, { $set: { lastLoginAt: new Date() } }, { timestamps: false }).catch(() => {});
+    auditSignIn(req, admin, "admin.login");
 
     res.json({
       accessToken,

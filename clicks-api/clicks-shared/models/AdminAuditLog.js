@@ -22,6 +22,9 @@ const AdminAuditLogSchema = new mongoose.Schema({
   ip: { type: String, default: "" },
   /** Which app did it, when not the website: "qtree-hq" (head office phone app). */
   source: { type: String, default: undefined },
+  /** The browser or app that sent it (from 12 Dec 2026), so the website and
+   *  the phone apps can be told apart in Dispatcher Logs. */
+  user_agent: { type: String, default: undefined },
   at: { type: Date, default: Date.now, index: true },
 });
 

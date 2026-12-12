@@ -64,6 +64,11 @@ const navSections = [
         icon: "/icons/nav/scroll-text.svg",
         to: "/technician-logs",
       },
+      {
+        label: "Dispatcher Logs",
+        icon: "/icons/nav/headset.svg",
+        to: "/dispatcher-logs",
+      },
     ],
   },
   {

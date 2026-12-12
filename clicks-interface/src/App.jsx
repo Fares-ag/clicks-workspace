@@ -98,6 +98,7 @@ const FailedEvents = lazyPage(() => import("./pages/Payments/FailedEvents.jsx"))
 const Partners = lazyPage(() => import("./pages/PartnerManagement/Partners.jsx"));
 const PartnerDetails = lazyPage(() => import("./pages/PartnerManagement/PartnerDetails.jsx"));
 const TechnicianLogs = lazyPage(() => import("./pages/TechnicianLogs/TechnicianLogs.jsx"));
+const DispatcherLogs = lazyPage(() => import("./pages/DispatcherLogs/DispatcherLogs.jsx"));
 const SupportTickets = lazyPage(() => import("./pages/SupportTickets/SupportTickets.jsx"));
 const TicketDetails = lazyPage(() => import("./pages/SupportTickets/TicketDetails.jsx"));
 const SOSInbox = lazyPage(() => import("./pages/SOSInbox/SOSInbox.jsx"));
@@ -225,6 +226,7 @@ function App() {
         <Route path="/sos" element={<SOSInbox />} />
         <Route path="/service-requests" element={<ServiceRequestsInbox />} />
         <Route path="/technician-logs" element={<TechnicianLogs />} />
+        <Route path="/dispatcher-logs" element={<DispatcherLogs />} />
         <Route path="/support-tickets" element={<SupportTickets />} />
         <Route path="/support-tickets/:id" element={<TicketDetails />} />
       </Route>

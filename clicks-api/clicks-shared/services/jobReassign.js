@@ -28,8 +28,31 @@ async function callInternalNotify(path, body) {
   return sendToTechApi(path, body);
 }
 
+/** Steps where the technician is already on the road or with the customer:
+ *  taking the job from them needs the dispatcher to say so (12 Dec 2026). */
+const ON_THE_WAY_STATUSES = ["en_route", "arrived"];
+
+async function technicianName(id) {
+  if (!id) return "another technician";
+  try {
+    const Technician = require("../models/Technician");
+    const tech = await Technician.findById(id).select("firstName lastName").lean();
+    const name = tech ? `${tech.firstName || ""} ${tech.lastName || ""}`.trim() : "";
+    return name || "another technician";
+  } catch {
+    return "another technician";
+  }
+}
+
 /**
  * Move an active job from one technician to another (admin dispatch).
+ *
+ * expectedTechnicianId: the technician the dispatcher's screen showed. When
+ * the job has moved since (another dispatcher, a stale page), nothing changes
+ * and the answer says who has it now (code JOB_CHANGED).
+ * confirmOnTheWay: required when that technician is already on the way or at
+ * the customer (code TECHNICIAN_ON_THE_WAY), so one click on the wrong job
+ * cannot take it from someone working it.
  */
 async function reassignJob({
   jobId,
@@ -37,6 +60,8 @@ async function reassignJob({
   reason,
   reasonNote,
   adminId,
+  expectedTechnicianId,
+  confirmOnTheWay = false,
 }) {
   const normalizedReason = str(reason, { maxLength: 64 }).trim();
   if (!JOB_REASSIGN_REASONS.includes(normalizedReason)) {
@@ -93,12 +118,36 @@ async function reassignJob({
     );
   }
 
+  const expected = str(expectedTechnicianId, { maxLength: 32 }).trim();
+  if (expected && expected !== fromTechnicianId) {
+    const err = httpError(
+      409,
+      `This job is now with ${await technicianName(fromTechnicianId)}. Close this window and check the job before moving it.`
+    );
+    err.code = "JOB_CHANGED";
+    throw err;
+  }
+
+  const fromStatus = existing.job_status;
+  const onTheWay = ON_THE_WAY_STATUSES.includes(fromStatus);
+  if (onTheWay && confirmOnTheWay !== true) {
+    const where = fromStatus === "arrived" ? "is already at the customer" : "is already on the way to the customer";
+    const err = httpError(
+      409,
+      `${await technicianName(fromTechnicianId)} ${where}. Confirm that you want to take this job from them.`
+    );
+    err.code = "TECHNICIAN_ON_THE_WAY";
+    throw err;
+  }
+
   const note = str(reasonNote, { maxLength: 500 }).trim();
 
   const updated = await Job.findOneAndUpdate(
     {
       _id: jobId,
-      job_status: { $in: JOB_REASSIGN_ALLOWED_STATUSES },
+      // The step it was checked at: a technician who set off meanwhile is
+      // not taken off the road without the confirmation above.
+      job_status: fromStatus,
       assignedTechnician: fromTechnicianId,
     },
     {
@@ -119,6 +168,8 @@ async function reassignJob({
           reason: normalizedReason,
           reason_note: note,
           reassigned_by: adminId || null,
+          from_status: fromStatus,
+          on_the_way_confirmed: onTheWay,
         },
       },
     },
@@ -126,10 +177,12 @@ async function reassignJob({
   );
 
   if (!updated) {
-    throw httpError(
+    const err = httpError(
       409,
-      "Job was updated by someone else or is no longer eligible for reassignment"
+      "This job changed a moment ago (its technician or step). Close this window and check the job before moving it."
     );
+    err.code = "JOB_CHANGED";
+    throw err;
   }
 
   await resetTechnicianPresence(fromTechnicianId, jobId);
@@ -164,6 +217,8 @@ async function reassignJob({
     toTechnicianId,
     reason: normalizedReason,
     reasonNote: note,
+    fromStatus,
+    onTheWayConfirmed: onTheWay,
   };
 }
 
@@ -238,6 +293,7 @@ async function releaseJobForRedispatch({ jobId, technicianId, reason, note }) {
 }
 
 module.exports = {
+  ON_THE_WAY_STATUSES,
   reassignJob,
   releaseJobForRedispatch,
   callInternalNotify,

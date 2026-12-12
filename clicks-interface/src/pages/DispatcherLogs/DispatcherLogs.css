@@ -1,0 +1,236 @@
+/* Dispatcher Logs: shares Technician Logs' frame (TechnicianLogs.css). */
+
+.dl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.dl-periods {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: #f2f4f7;
+  border-radius: 10px;
+}
+
+.dl-period {
+  border: none;
+  background: transparent;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: #475467;
+  cursor: pointer;
+}
+
+.dl-period.active {
+  background: #fff;
+  color: #101828;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.dl-custom,
+.dl-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dl-custom label,
+.dl-selects label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #475467;
+}
+
+.dl-custom input,
+.dl-selects select {
+  height: 38px;
+  min-width: 170px;
+  padding: 0 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: #101828;
+}
+
+.dl-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #eaecf0;
+  border-radius: 12px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dl-card:disabled {
+  cursor: default;
+}
+
+.dl-card:not(:disabled):hover {
+  border-color: #d0d5dd;
+}
+
+.dl-card.active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.dl-card-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  color: #101828;
+  font-variant-numeric: tabular-nums;
+}
+
+.dl-card-label {
+  font-size: 13px;
+  color: #475467;
+}
+
+.dl-card-note {
+  font-size: 12px;
+  color: #667085;
+}
+
+.dl-card--alert .dl-card-note {
+  color: #d92d20;
+  font-weight: 600;
+}
+
+.dl-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.dl-person {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dl-person:hover .tech-log-tech-name {
+  text-decoration: underline;
+}
+
+.dl-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.dl-badge--jobs {
+  background: #eff8ff;
+  color: #175cd3;
+}
+
+.dl-badge--leads {
+  background: #f4f3ff;
+  color: #5925dc;
+}
+
+.dl-badge--sos {
+  background: #fff6ed;
+  color: #c4320a;
+}
+
+.dl-badge--signins {
+  background: #ecfdf3;
+  color: #027a48;
+}
+
+.dl-badge--alert {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.dl-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dl-text {
+  font-size: 14px;
+  line-height: 20px;
+  color: #101828;
+}
+
+.dl-details-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dl-flag {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b42318;
+}
+
+.dl-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+@media (max-width: 1100px) {
+  .dl-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .dl-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dl-custom input,
+  .dl-selects select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dl-selects label,
+  .dl-custom label {
+    flex: 1 1 140px;
+  }
+}
