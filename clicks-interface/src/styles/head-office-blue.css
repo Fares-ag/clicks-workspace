@@ -1,0 +1,294 @@
+/*
+ * Head office (super.clicks.qa) in the blue Sanad look, the same as the
+ * QTree HQ phone app: the Sanad Qatar pitch deck's blue, navy and cream,
+ * Titillium Web, and the QTree logo.
+ *
+ * Everything here hangs on `html.ho-blue`, a class index.jsx sets only when
+ * the page is head office. The country admin (admin.clicks.qa) never gets the
+ * class, so it stays Sanad red. The wall screen keeps its own dark look.
+ *
+ * Status colours (urgent red, warning amber, good green) are not touched.
+ */
+
+@font-face {
+  font-family: "Titillium Web";
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/titillium-web/TitilliumWeb-Light.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Titillium Web";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/titillium-web/TitilliumWeb-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Titillium Web";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/titillium-web/TitilliumWeb-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Titillium Web";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/titillium-web/TitilliumWeb-Bold.woff2") format("woff2");
+}
+
+html.ho-blue {
+  /* type */
+  --font-family: "Titillium Web", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-main: var(--font-family);
+
+  /* the accent: the deck's navy (buttons, active menu, links, charts) */
+  --color-primary: #0e3b50;
+  --color-primary-hover: #052b3e;
+  --color-primary-light: #24495a;
+  --color-primary-lighter: #c9d6dc;
+  --brand: #0e3b50;
+  --brand-hover: #052b3e;
+  --brand-deep: #04334a;
+  --brand-tint: #efe9dd;
+  --brand-line: #ddd3c1;
+  --brand-ring: 0 0 0 3px rgba(14, 59, 80, 0.18);
+
+  /* ink: navy and the deck's slate grey */
+  --brand-ink: #0a3344;
+  --brand-ink-2: #2c4249;
+  --brand-ink-3: #5a7072;
+  --brand-line-strong: #d6cdbd;
+  --color-text-primary: #0a3344;
+  --color-text-secondary: #5a7072;
+  --color-text-muted: #2c4249;
+  --color-text-placeholder: #9aa7a9;
+
+  /* cream page, warm lines, white cards */
+  --color-bg-page: #f6f2eb;
+  --color-bg-nav-highlight: #efe9dd;
+  --color-bg-selection: #f1ece3;
+  --color-bg-hover: #faf7f2;
+  --color-border: #e6e0d4;
+  --color-input-border: #d6cdbd;
+  --polish-card-shadow: 0 1px 2px rgba(10, 51, 68, 0.05), 0 6px 16px -8px rgba(10, 51, 68, 0.12);
+  --polish-lift-shadow: 0 2px 4px rgba(10, 51, 68, 0.06), 0 12px 24px -10px rgba(10, 51, 68, 0.18);
+  --brand-shadow-xs: 0 1px 2px rgba(10, 51, 68, 0.05);
+  --brand-shadow-card: 0 1px 3px rgba(10, 51, 68, 0.07), 0 1px 2px rgba(10, 51, 68, 0.04);
+
+  /* the deck's blue, for the big tiles and the sign-in panel */
+  --ho-deck: linear-gradient(150deg, #1e3f4e 0%, #113a4d 48%, #04334a 100%);
+  --ho-beige: #cfc7b0;
+}
+
+html.ho-blue body {
+  font-family: var(--font-family);
+}
+
+/* The wall screen and the phone page that points it keep their own look,
+   exactly as before: their type and the admin's colours come back here. */
+html.ho-blue :is(.wall, .wall-scope) {
+  --font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-main: var(--font-family);
+  --color-primary: #981f1f;
+  --color-primary-hover: #7a1919;
+  --brand: #981f1f;
+  --brand-hover: #7a1919;
+  --brand-deep: #5e1212;
+  --brand-tint: #fdf1f1;
+  --brand-line: #efc9c9;
+  --brand-ring: 0 0 0 3px rgba(152, 31, 31, 0.16);
+  --brand-ink: #101828;
+  --brand-ink-2: #344054;
+  --brand-ink-3: #667085;
+  --brand-line-strong: #d0d5dd;
+  --color-text-primary: #101828;
+  --color-text-secondary: #667085;
+  --color-border: #eaecf0;
+  --color-bg-page: #f5f6f8;
+  font-family: var(--font-family);
+}
+
+html.ho-blue ::selection {
+  background: rgba(14, 59, 80, 0.16);
+}
+
+/* ---- the side menu: QTree logo and name, navy active item ---- */
+html.ho-blue :is(#root, body) .sidebar-nav-item.active .sidebar-icon {
+  filter: brightness(0) saturate(100%) invert(20%) sepia(18%) saturate(1738%) hue-rotate(154deg) brightness(96%) contrast(99%);
+}
+
+html.ho-blue :is(#root, body) .sidebar-nav-item:hover:not(.active) {
+  background: #faf7f2;
+}
+
+html.ho-blue .super-side-logo {
+  gap: 0;
+}
+
+html.ho-blue .super-side-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--brand-ink);
+}
+
+html.ho-blue .super-side-brand img {
+  height: 50px;
+  width: auto;
+  flex: none;
+}
+
+html.ho-blue .super-side-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--brand-ink);
+  white-space: nowrap;
+}
+
+html.ho-blue .super-side-name small {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-ink-3);
+}
+
+/* ---- the big tile: deck blue with a faint QTree tree ---- */
+html.ho-blue .super-tile--hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--ho-deck);
+  box-shadow: 0 14px 28px -16px rgba(4, 51, 74, 0.65);
+}
+
+html.ho-blue .super-tile--hero::after {
+  content: "";
+  position: absolute;
+  right: -10px;
+  bottom: -16px;
+  width: 64px;
+  height: 96px;
+  background: url("/logo/qtree-white.svg") center / contain no-repeat;
+  opacity: 0.08;
+  pointer-events: none;
+}
+
+/* the map's zone box key */
+html.ho-blue .super-key-box {
+  border-color: #0e3b50;
+  background: rgba(14, 59, 80, 0.08);
+}
+
+/* ---- sign in at head office: the app's blue panel ---- */
+html.ho-blue .login-logo {
+  height: 46px;
+}
+
+html.ho-blue .login-right--ho {
+  position: relative;
+  overflow: hidden;
+  background: var(--ho-deck);
+  flex-direction: column;
+  color: #fff;
+  text-align: center;
+}
+
+html.ho-blue .login-ho-tape {
+  position: absolute;
+  height: 18px;
+  background: url("/logo/hazard-tape.png") left center / auto 100% repeat-x;
+  transform: rotate(35deg);
+  pointer-events: none;
+}
+
+html.ho-blue .login-ho-tape--a {
+  width: 520px;
+  right: -150px;
+  top: 70px;
+}
+
+html.ho-blue .login-ho-tape--b {
+  width: 380px;
+  left: -130px;
+  bottom: 90px;
+}
+
+html.ho-blue .login-ho-mark {
+  height: 190px;
+  width: auto;
+}
+
+html.ho-blue .login-ho-name {
+  margin-top: 28px;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+}
+
+html.ho-blue .login-ho-line {
+  margin-top: 10px;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1.45;
+  color: var(--ho-beige);
+}
+
+/* A narrow screen shows the blue panel as a band on top, as the phone app does. */
+@media (max-width: 1200px) {
+  html.ho-blue .login-root:has(.login-right--ho) {
+    flex-direction: column;
+  }
+
+  html.ho-blue .login-right--ho {
+    display: flex;
+    order: -1;
+    flex: none;
+    height: auto;
+    padding: 40px 24px 36px;
+  }
+
+  html.ho-blue .login-right--ho .login-ho-mark {
+    height: 96px;
+  }
+
+  html.ho-blue .login-right--ho .login-ho-name {
+    margin-top: 14px;
+    font-size: 30px;
+  }
+
+  html.ho-blue .login-right--ho .login-ho-line {
+    font-size: 16px;
+  }
+
+  html.ho-blue .login-right--ho .login-ho-tape--a {
+    width: 300px;
+    right: -90px;
+    top: 30px;
+  }
+
+  html.ho-blue .login-right--ho .login-ho-tape--b {
+    width: 200px;
+    left: -80px;
+    bottom: 20px;
+  }
+
+  html.ho-blue .login-root:has(.login-right--ho) .login-left {
+    min-height: 0;
+    flex: 1;
+  }
+
+  html.ho-blue .login-root:has(.login-right--ho) .login-logo {
+    margin-top: 32px;
+    margin-bottom: 28px;
+  }
+}

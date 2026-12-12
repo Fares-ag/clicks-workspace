@@ -181,10 +181,13 @@ function SuperLayout() {
     <div className="admin-layout super-shell">
       <aside className={`admin-sidebar${menuOpen ? "" : " sidebar-collapsed"}`}>
         <div className="sidebar-logo super-side-logo">
-          <Link to="/" onClick={closeOnNarrow}>
-            <img src="/logo/sanad-rsa.png" alt="Sanad RSA" className="logo-img" />
+          <Link to="/" onClick={closeOnNarrow} className="super-side-brand" aria-label="QTree HQ, Sanad RSA head office">
+            <img src="/logo/qtree-navy.svg" alt="" />
+            <span className="super-side-name">
+              QTree HQ
+              <small>Sanad RSA head office</small>
+            </span>
           </Link>
-          <span className="super-side-tag">Head office</span>
         </div>
         <nav className="sidebar-nav" aria-label="Head office">
           {SECTIONS.map((section) => (

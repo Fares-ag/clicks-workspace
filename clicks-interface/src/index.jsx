@@ -14,17 +14,31 @@ import "./styles/responsive.css";
 import "./styles/fonts.css";
 import "./styles/brand.css";
 import "./styles/consistency.css";
+import "./styles/head-office-blue.css";
+import { detectShell } from "./utils/shell";
 
 
+
+// Head office wears the blue Sanad look of the QTree HQ phone app (see
+// styles/head-office-blue.css); the country admin stays Sanad red.
+const headOffice = detectShell() === "super";
+if (headOffice) {
+  document.documentElement.classList.add("ho-blue");
+  document.title = "QTree HQ";
+  const icon = document.querySelector('link[rel="icon"]');
+  if (icon) icon.href = "/logo/qtree-icon.png";
+}
 
 // Ant Design components (tables, switches, pop-ups) follow the Sanad brand
 // instead of the library's default blue. Colours only; behaviour is untouched.
 const antTheme = {
   token: {
-    colorPrimary: "#981F1F",
-    colorLink: "#981F1F",
+    colorPrimary: headOffice ? "#0E3B50" : "#981F1F",
+    colorLink: headOffice ? "#0E3B50" : "#981F1F",
     borderRadius: 8,
-    fontFamily: '"Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    fontFamily: headOffice
+      ? '"Titillium Web", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      : '"Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   },
 };
 

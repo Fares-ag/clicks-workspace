@@ -96,7 +96,7 @@ export function Tile({ label, value, sub, children, tone }) {
  * its lines and has a table of the numbers, so colour is never the only way
  * to tell countries apart.
  */
-const SLOTS = ["#981f1f", "#2a78d6", "#eda100", "#1baf7a", "#6250d6", "#e87ba4", "#008300", "#3bb2c4"];
+const SLOTS = ["#1f6f8b", "#b59a5b", "#eda100", "#1baf7a", "#6250d6", "#e87ba4", "#008300", "#3bb2c4"];
 const FIXED = { QA: 0, EG: 1, AE: 2, SA: 3, KW: 4, BH: 5, OM: 6, JO: 7 };
 const OTHER = "#667085";
 
@@ -405,7 +405,7 @@ export function UsdStack({ rows, countries, xKey, xLabel, height = 260 }) {
 }
 
 /** Horizontal bars for one measure: a row per item, value written at the end. */
-export function BarRows({ rows, format = num, colour = "#981f1f", max = null }) {
+export function BarRows({ rows, format = num, colour = "#0e3b50", max = null }) {
   const top = max ?? Math.max(1, ...rows.map((r) => Number(r.value) || 0));
   if (!rows.length) return <p className="super-dim">Nothing in this period.</p>;
   return (
@@ -456,7 +456,7 @@ export function ShareBar({ parts, format = percent }) {
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // One hue, light to dark: more jobs, darker.
-const HEAT = ["#f4f5f7", "#fbe6e6", "#f4c4c4", "#e79a9a", "#d36a6a", "#b84040", "#981f1f", "#6e1414"];
+const HEAT = ["#f4f1eb", "#e3ecef", "#c4d6dd", "#9dbac6", "#6f97a8", "#45738a", "#1f4f66", "#0a3344"];
 
 /** Jobs by weekday and hour of the country's own clock. */
 export function BusyGrid({ matrix, busiest }) {
@@ -499,4 +499,7 @@ export function BusyGrid({ matrix, busiest }) {
 }
 
 export const HEAT_RAMP = HEAT;
+
+/** Heat on the maps stays warm, as on the QTree HQ phone app: quiet places pale, busy ones deep red. */
+export const MAP_HEAT_RAMP = ["#f4f5f7", "#fbe6e6", "#f4c4c4", "#e79a9a", "#d36a6a", "#b84040", "#981f1f", "#6e1414"];
 export const INKS = { INK, INK_2, INK_3, GRID };

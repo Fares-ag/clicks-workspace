@@ -67,6 +67,7 @@ function pathAfterSignIn(from, role, enter) {
  *   "new_password"  head office asked for a new password, chosen here.
  */
 function Login() {
+  const headOffice = detectShell() === "super";
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -191,8 +192,8 @@ function Login() {
     <div className="login-root">
       <div className="login-left">
         <img
-          src="/logo/sanad-rsa.png"
-          alt="Sanad RSA"
+          src={headOffice ? "/logo/sanad-qatar-navy.png" : "/logo/sanad-rsa.png"}
+          alt={headOffice ? "Sanad" : "Sanad RSA"}
           className="login-logo"
         />
         <div className="login-title">
@@ -358,7 +359,22 @@ function Login() {
           )}
         </form>
       </div>
-      <div className="login-right" />
+      {headOffice ? (
+        // Head office: the blue panel of the QTree HQ phone app.
+        <div className="login-right login-right--ho">
+          <span className="login-ho-tape login-ho-tape--a" aria-hidden="true" />
+          <span className="login-ho-tape login-ho-tape--b" aria-hidden="true" />
+          <img src="/logo/qtree-white.svg" alt="" className="login-ho-mark" />
+          <div className="login-ho-name">QTree HQ</div>
+          <div className="login-ho-line">
+            Sanad RSA head office.
+            <br />
+            Every country, on one screen.
+          </div>
+        </div>
+      ) : (
+        <div className="login-right" />
+      )}
     </div>
   );
 }

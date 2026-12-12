@@ -21,9 +21,9 @@ import {
  */
 const MAP_STYLE = { width: "100%", height: "520px" };
 const DRAFT_STYLE = {
-  fillColor: "#981f1f",
+  fillColor: "#1f6f8b",
   fillOpacity: 0.18,
-  strokeColor: "#981f1f",
+  strokeColor: "#1f6f8b",
   strokeWeight: 2,
 };
 const PUBLISHED_STYLE = {

@@ -4,7 +4,7 @@ import { googleMapsLoaderOptions, GOOGLE_MAPS_API_KEY } from "../../config/googl
 import JobHeatmapCanvasLayer from "../HeatMap/JobHeatmapCanvasLayer";
 import { heatLegendGradient } from "../HeatMap/heatScale";
 import { useGetSuperHeatMapQuery, useGetSuperLiveMapQuery } from "../../store/superInsightsApi";
-import { HEAT_RAMP, PeriodPicker, colourOf, minutes, num, usePeriod, useOpenCountry } from "./superKit";
+import { MAP_HEAT_RAMP as HEAT_RAMP, PeriodPicker, colourOf, minutes, num, usePeriod, useOpenCountry } from "./superKit";
 
 /**
  * The countries on a map: who is on the road right now, where the work is,
@@ -266,10 +266,10 @@ function LayerMap({ layer, live, heat, height, focus, show = SHOW_ALL }) {
               key={`${c.code}-${zone.id}-${i}`}
               paths={path}
               options={{
-                strokeColor: "#981f1f",
+                strokeColor: "#0e3b50",
                 strokeWeight: 2,
                 strokeOpacity: 0.9,
-                fillColor: "#981f1f",
+                fillColor: "#0e3b50",
                 fillOpacity: layer === "coverage" ? 0.08 : 0,
                 clickable: false,
               }}
