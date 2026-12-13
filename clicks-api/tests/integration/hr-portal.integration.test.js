@@ -411,14 +411,15 @@ describe("staff files and documents", () => {
     const third = qid(backAgain.body);
     expect([third.has_front, third.has_back, third.both_sides]).toEqual([true, true, false]);
 
-    // Added as one file from the start.
+    // Any document but a QID is one file: not marked as both sides of a card, even when asked.
     const passport = await request(app)
       .post(`/api/hr/staff/${id}/documents`)
       .set(as(manager))
       .field("type", "passport")
       .field("both_sides", "1")
       .attach("front", PNG, scan("passport.png"));
-    expect(passport.body.documents.find((d) => d.type === "passport").both_sides).toBe(true);
+    const one = passport.body.documents.find((d) => d.type === "passport");
+    expect([one.has_front, one.has_back, one.both_sides]).toEqual([true, false, false]);
   });
 
   test("an expired document shows as expired until HR allows more time", async () => {

@@ -608,13 +608,17 @@ const listDocuments = handler(async (req, res) => {
  * scan on file goes. A back sent on its own makes the two separate again.
  */
 async function takeScans(req, doc, employee) {
-  const oneFile = ["1", "true"].includes(String(req.body?.both_sides || ""));
-  const front = await storeFile(req, req.files?.front?.[0], { employee: employee._id });
-  const back = oneFile && front ? null : await storeFile(req, req.files?.back?.[0], { employee: employee._id });
+  // Only a QID is kept as a front and a back. Any other document is one file (a PDF holds all its pages),
+  // which replaces whatever was on file, a back from before included.
+  const sides = doc.type === "qid";
+  const oneFile = !sides || yes(req.body?.both_sides);
+  const sent = sides ? req.files?.front?.[0] : req.files?.front?.[0] || req.files?.back?.[0];
+  const front = await storeFile(req, sent, { employee: employee._id });
+  const back = oneFile && (front || !sides) ? null : await storeFile(req, req.files?.back?.[0], { employee: employee._id });
   const replaced = [front && doc.front, back && doc.back].filter(Boolean);
   if (front) {
     doc.front = front;
-    doc.bothSides = oneFile;
+    doc.bothSides = sides && oneFile;
     if (oneFile && doc.back) {
       replaced.push(doc.back);
       doc.back = null;

@@ -68,9 +68,14 @@ class RedisRateLimitStore {
     if (options?.windowMs) this.windowMs = options.windowMs;
   }
 
+  /** The Redis key of a client: express-rate-limit hands the store the bare key (an IP), so each limiter's own prefix keeps its counters apart. */
+  keyFor(key) {
+    return `${this.prefix}${key}`;
+  }
+
   async increment(key) {
     const redisClient = await getRedisClient({ required: true });
-    const result = await redisEval(redisClient, [key], [this.windowMs]);
+    const result = await redisEval(redisClient, [this.keyFor(key)], [this.windowMs]);
     const totalHits = Number(result[0]);
     const pttl = Number(result[1]);
     return {
@@ -82,7 +87,7 @@ class RedisRateLimitStore {
   async decrement(key) {
     const redisClient = await getRedisClient({ required: true });
     await withTimeout(
-      redisClient.decr(key),
+      redisClient.decr(this.keyFor(key)),
       REDIS_OP_TIMEOUT_MS,
       "redis rate-limit timeout"
     );
@@ -91,7 +96,7 @@ class RedisRateLimitStore {
   async resetKey(key) {
     const redisClient = await getRedisClient({ required: true });
     await withTimeout(
-      redisClient.del(key),
+      redisClient.del(this.keyFor(key)),
       REDIS_OP_TIMEOUT_MS,
       "redis rate-limit timeout"
     );
@@ -100,14 +105,14 @@ class RedisRateLimitStore {
   async get(key) {
     const redisClient = await getRedisClient({ required: true });
     const raw = await withTimeout(
-      redisClient.get(key),
+      redisClient.get(this.keyFor(key)),
       REDIS_OP_TIMEOUT_MS,
       "redis rate-limit timeout"
     );
     if (raw == null || raw === "") return undefined;
     const pttl = Number(
       await withTimeout(
-        redisClient.pTTL(key),
+        redisClient.pTTL(this.keyFor(key)),
         REDIS_OP_TIMEOUT_MS,
         "redis rate-limit timeout"
       )
@@ -125,17 +130,14 @@ function createRateLimitStore(name, windowMs) {
 }
 
 /**
- * Merge a Redis store + clicks key prefix into express-rate-limit options
- * when REDIS_URL is set. No-op for soft launch.
+ * Merge a Redis store into express-rate-limit options when REDIS_URL is set.
+ * No-op for soft launch. The key prefix lives on the store: express-rate-limit
+ * has no `prefix` option (it logged ERR_ERL_UNKNOWN_OPTION for each limiter).
  */
 function withRedisStore(name, config) {
   const store = createRateLimitStore(name, config.windowMs);
   if (!store) return config;
-  return {
-    ...config,
-    prefix: store.prefix,
-    store,
-  };
+  return { ...config, store };
 }
 
 module.exports = {

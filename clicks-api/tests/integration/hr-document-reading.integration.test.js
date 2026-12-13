@@ -341,6 +341,7 @@ describe("a reading fills the form and saves nothing", () => {
       .set(as(manager))
       .field("type", "business_visa")
       .attach("front", PDF, { filename: "visa.pdf", contentType: "application/pdf" })
+      // Only a QID keeps a back: a visa is its one file.
       .attach("back", PNG, { filename: "visa-back.png", contentType: "image/png" });
     expect(added.status).toBe(201);
     const doc = added.body.documents.find((d) => d.type === "business_visa");
@@ -354,9 +355,8 @@ describe("a reading fills the form and saves nothing", () => {
     expect(again.body.reading).toMatchObject({ type: "business_visa", type_label: "Business visa", number: "V-000-TEST" });
     expect(asked).toHaveLength(1);
     expect(asked[0].expected).toBe("Business visa");
-    expect(asked[0].files.map((f) => f.mimetype)).toEqual(["application/pdf", "image/png"]);
+    expect(asked[0].files.map((f) => f.mimetype)).toEqual(["application/pdf"]);
     expect(Buffer.compare(asked[0].files[0].buffer, PDF)).toBe(0);
-    expect(Buffer.compare(asked[0].files[1].buffer, PNG)).toBe(0);
 
     // Not through another person's file, and not from another country.
     const wrongFile = await request(app)

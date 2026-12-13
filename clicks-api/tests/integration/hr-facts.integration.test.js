@@ -283,6 +283,43 @@ describe("a reading saved with its document", () => {
   });
 });
 
+describe("only a QID is kept as a front and a back", () => {
+  test("any other document is one file, which replaces a back from before", async () => {
+    const manager = await hrUser("manager");
+    const id = await employee(manager);
+    const upload = (type, files, extra = {}) => {
+      let call = request(app).post(`/api/hr/staff/${id}/documents`).set(as(manager)).field("type", type);
+      for (const [key, value] of Object.entries(extra)) call = call.field(key, value);
+      for (const [side, picture] of Object.entries(files)) call = call.attach(side, picture, { filename: `${side}.png`, contentType: "image/png" });
+      return call;
+    };
+
+    expect((await upload("qid", { front: PNG, back: OTHER_PNG })).status).toBe(201);
+    const qid = await HrDocument.findOne({ type: "qid" }).lean();
+    expect(qid.front).toBeTruthy();
+    expect(qid.back).toBeTruthy();
+
+    // A licence sent with a back keeps only its one file.
+    expect((await upload("driving_licence", { front: PNG, back: OTHER_PNG })).status).toBe(201);
+    let licence = await HrDocument.findOne({ type: "driving_licence" }).lean();
+    expect(licence.front).toBeTruthy();
+    expect(licence.back).toBeNull();
+    expect(licence.bothSides).toBe(false);
+
+    // A file sent as the back alone is the document's file.
+    expect((await upload("passport", { back: PNG })).status).toBe(201);
+    const passport = await HrDocument.findOne({ type: "passport" }).lean();
+    expect(passport.front).toBeTruthy();
+    expect(passport.back).toBeNull();
+
+    // A licence saved before with a back: a new file replaces both.
+    await HrDocument.updateOne({ _id: licence._id }, { $set: { back: qid.back } });
+    expect((await upload("driving_licence", { front: OTHER_PNG })).status).toBe(201);
+    licence = await HrDocument.findOne({ type: "driving_licence" }).lean();
+    expect(licence.back).toBeNull();
+  });
+});
+
 describe("an employment contract's pay becomes the staff file's pay", () => {
   test("for a file with no pay, from the day work starts, and only when an HR manager saves it", async () => {
     const manager = await hrUser("manager");

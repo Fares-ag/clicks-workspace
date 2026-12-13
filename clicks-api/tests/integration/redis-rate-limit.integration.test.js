@@ -103,6 +103,45 @@ describe("redisRateLimitStore", () => {
     expect(b.totalHits).toBe(1);
   });
 
+  test("each limiter counts on its own key in Redis, under its service's prefix", async () => {
+    const redis = createMemoryRedis();
+    setRedisClientForTests(redis);
+    const auth = new RedisRateLimitStore({ name: "auth", windowMs: 60000 });
+    const reading = new RedisRateLimitStore({ name: "hr-document-read", windowMs: 60000 });
+
+    await auth.increment("10.0.0.1");
+    await auth.increment("10.0.0.1");
+    const other = await reading.increment("10.0.0.1");
+
+    expect(other.totalHits).toBe(1);
+    expect([...redis.data.keys()].sort()).toEqual(["clicks:admin:rl:auth:10.0.0.1", "clicks:admin:rl:hr-document-read:10.0.0.1"]);
+    expect(await auth.get("10.0.0.1")).toMatchObject({ totalHits: 2 });
+    await auth.decrement("10.0.0.1");
+    expect(await auth.get("10.0.0.1")).toMatchObject({ totalHits: 1 });
+  });
+
+  test("a limiter built with the Redis store gets no option express-rate-limit does not know", () => {
+    const prevUrl = process.env.REDIS_URL;
+    process.env.REDIS_URL = "redis://127.0.0.1:6399";
+    setRedisClientForTests(createMemoryRedis());
+    const logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    const warned = jest.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const config = withRedisStore("auth", { windowMs: 60000, limit: 10 });
+      expect(config.store).toBeInstanceOf(RedisRateLimitStore);
+      expect(config).not.toHaveProperty("prefix");
+      const rateLimit = require("../../clicks-admin-api/node_modules/express-rate-limit").rateLimit;
+      rateLimit(config);
+      const said = [...logged.mock.calls, ...warned.mock.calls].map((args) => args.map(String).join(" ")).join("\n");
+      expect(said).not.toMatch(/ERR_ERL_UNKNOWN_OPTION|Unexpected configuration option/);
+    } finally {
+      logged.mockRestore();
+      warned.mockRestore();
+      if (prevUrl === undefined) delete process.env.REDIS_URL;
+      else process.env.REDIS_URL = prevUrl;
+    }
+  });
+
   test("resetKey clears the window", async () => {
     const redis = createMemoryRedis();
     setRedisClientForTests(redis);

@@ -516,11 +516,15 @@ function sideFromName(name) {
 
 const ON_FILE = "A scan is on file. A new one replaces it.";
 
+/** Only a QID is kept as a front and a back; any other document is one file. */
+export const hasTwoSides = (type) => type === "qid";
+
 /**
- * The scans of a document: the front and the back as two files, or one file
- * (a picture or PDF page) that shows both sides. Two files dropped on one
- * box fill both sides: a name with "front" or "back" goes to that side,
- * otherwise the first is the front. In one-file mode the file is the front.
+ * The scans of a document. A QID (`sides`): the front and the back as two
+ * files, or one file (a picture or PDF page) that shows both sides. Two
+ * files dropped on one box fill both sides: a name with "front" or "back"
+ * goes to that side, otherwise the first is the front. In one-file mode the
+ * file is the front. Any other document: one file, sent as the front.
  * `footer` sits under the scans.
  */
 export function ScanPicker({
@@ -533,9 +537,52 @@ export function ScanPicker({
   hasFront = false,
   hasBack = false,
   bothOnFile = false,
+  sides = true,
   footer = null,
 }) {
   const [problem, setProblem] = React.useState("");
+  if (!sides) {
+    const chosen = front || back;
+    let note = "";
+    if (hasFront && hasBack && !bothOnFile) note = "A front and a back are on file. A new file replaces both.";
+    else if (hasFront || hasBack) note = ON_FILE;
+    const place = (files) => {
+      if (files.length > 1) {
+        setProblem("Choose one file. A PDF can hold all the pages.");
+        return;
+      }
+      const bad = fileProblem(files[0], SCAN_TYPES);
+      setProblem(bad || "");
+      if (bad) return;
+      onFront(files[0]);
+      if (back) onBack(null);
+    };
+    return (
+      <div className="hr-scanpick" style={{ gridColumn: "1 / -1" }}>
+        <div className="hr-scanpick-head">
+          <span className="hr-input-label">Scan</span>
+        </div>
+        <FileDrop
+          title="Scan"
+          file={chosen}
+          note={note}
+          accept={SCAN_TYPES}
+          onFiles={place}
+          onClear={() => {
+            setProblem("");
+            onFront(null);
+            if (back) onBack(null);
+          }}
+        />
+        {problem ? (
+          <span className="hr-hint hr-hint--bad">{problem}</span>
+        ) : (
+          <span className="hr-hint">One picture, or a PDF with all its pages. JPG, PNG, WEBP or PDF, up to 5 MB.</span>
+        )}
+        {footer ? <div className="hr-scanpick-foot">{footer}</div> : null}
+      </div>
+    );
+  }
   const usable = (files) => {
     const bad = files.map((file) => fileProblem(file, SCAN_TYPES)).find(Boolean);
     setProblem(bad || (files.length > 2 ? "Only two files are used: the front and the back." : ""));
@@ -644,7 +691,7 @@ export function ScanPicker({
         <span className="hr-hint">
           {oneFile
             ? "One picture or PDF page showing both sides, as a copy of a card often does. JPG, PNG, WEBP or PDF, up to 5 MB."
-            : "JPG, PNG, WEBP or PDF, up to 5 MB each. A document with no back needs only the front."}
+            : "JPG, PNG, WEBP or PDF, up to 5 MB each."}
         </span>
       )}
       {footer ? <div className="hr-scanpick-foot">{footer}</div> : null}

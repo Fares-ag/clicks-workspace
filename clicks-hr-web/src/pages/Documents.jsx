@@ -16,6 +16,7 @@ import {
   Confirm,
   Input,
   ScanPicker,
+  hasTwoSides,
   useLoad,
   useAction,
   num,
@@ -92,9 +93,14 @@ function EditDocument({ row, onClose, onSaved }) {
     // Sending the expiry at all ends a permission to keep working, so it goes only when it changed.
     if (expires !== (row.expires || "")) fields.expires = expires;
     if (note.trim() !== (row.note || "")) fields.note = note.trim();
-    if (front) fields.front = front;
-    if (back) fields.back = back;
-    if (oneFile && front) fields.both_sides = "1";
+    if (hasTwoSides(row.type)) {
+      if (front) fields.front = front;
+      if (back) fields.back = back;
+      if (oneFile && front) fields.both_sides = "1";
+    } else if (front || back) {
+      // Any document but a QID is one file.
+      fields.front = front || back;
+    }
     if (!Object.keys(fields).length) {
       onClose();
       return;
@@ -126,6 +132,7 @@ function EditDocument({ row, onClose, onSaved }) {
         hasFront={Boolean(row.has_front)}
         hasBack={Boolean(row.has_back)}
         bothOnFile={Boolean(row.both_sides)}
+        sides={hasTwoSides(row.type)}
       />
       {row.state === "override" ? (
         <p className="hr-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
@@ -335,9 +342,9 @@ function DocTable({ rows, auth, empty, onEdit, onAllow, onRemove, onView }) {
                         <button
                           type="button"
                           className="hr-link"
-                          onClick={() => onView({ id: row.front, title: `${row.label} front · ${name}` })}
+                          onClick={() => onView({ id: row.front, title: `${row.label}${hasTwoSides(row.type) ? " front" : ""} · ${name}` })}
                         >
-                          Front
+                          {hasTwoSides(row.type) ? "Front" : "Scan"}
                         </button>
                       ) : null}
                       {row.back ? (

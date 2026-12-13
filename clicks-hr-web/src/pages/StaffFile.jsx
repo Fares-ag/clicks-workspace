@@ -18,6 +18,7 @@ import {
   Panel,
   Pill,
   ScanPicker,
+  hasTwoSides,
   Select,
   Tabs,
   cap,
@@ -360,6 +361,11 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
         set_pay: read.payOffer && payToo ? "1" : undefined,
       }
     : {};
+  // Only a QID has a front and a back; any other document is one file, sent as the front.
+  const twoSides = hasTwoSides(form.type);
+  const files = twoSides
+    ? { front: form.front, back: form.back, both_sides: form.bothSides && form.front ? "1" : undefined }
+    : { front: form.front || form.back };
   const submit = async () => {
     let result;
     if (doc?.id) {
@@ -372,7 +378,7 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       if (form.note !== (doc.note || "")) changed.note = form.note;
       result = await sendForm(
         `/documents/${doc.id}`,
-        { ...changed, front: form.front, back: form.back, both_sides: form.bothSides && form.front ? "1" : undefined, ...withReading },
+        { ...changed, ...files, ...withReading },
         "PATCH"
       );
     } else {
@@ -383,9 +389,7 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
         issued: form.issued,
         expires: doc && form.expires === (doc.expires || "") ? undefined : form.expires,
         note: form.note,
-        front: form.front,
-        back: form.back,
-        both_sides: form.bothSides && form.front ? "1" : undefined,
+        ...files,
         ...withReading,
       });
     }
@@ -416,11 +420,18 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       hasFront={Boolean(doc?.has_front)}
       hasBack={Boolean(doc?.has_back)}
       bothOnFile={Boolean(doc?.both_sides)}
+      sides={twoSides}
       footer={readBar}
     />
   );
   return (
     <FormModal title={adding ? "Add a document" : `Edit ${doc.label}`} onClose={onClose} onSubmit={submit} wide>
+      {adding ? <Select label="Kind of document" value={form.type} onChange={set("type")} options={DOCUMENT_TYPES} /> : null}
+      {NAMED_TYPES.includes(form.type) ? (
+        <Input label="What it is" value={form.title} onChange={set("title")} placeholder="First aid certificate" maxLength={120} />
+      ) : adding ? (
+        <span />
+      ) : null}
       {canRead ? (
         <>
           {scans}
@@ -431,12 +442,6 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
           ) : null}
           {read ? <ReadResult read={read} fill={fill} onFill={setFill} payToo={payToo} onPayToo={setPayToo} /> : null}
         </>
-      ) : null}
-      {adding ? <Select label="Kind of document" value={form.type} onChange={set("type")} options={DOCUMENT_TYPES} /> : null}
-      {NAMED_TYPES.includes(form.type) ? (
-        <Input label="What it is" value={form.title} onChange={set("title")} placeholder="First aid certificate" maxLength={120} />
-      ) : adding ? (
-        <span />
       ) : null}
       <Input label="Number" value={form.number} onChange={set("number")} maxLength={80} span={2} hint={readHint(read, "number")} />
       <Input label="Issued" type="date" value={form.issued} onChange={set("issued")} hint={readHint(read, "issued")} />
@@ -515,16 +520,20 @@ function Documents({ employeeId, documents, canRead, onChange }) {
               </div>
               <div className="hr-doc-body">
                 <span className="hr-scans">
-                  {[
-                    ["front", "F", "Front"],
-                    ["back", "B", "Back"],
-                  ].map(([side, letter, name]) =>
+                  {(hasTwoSides(d.type)
+                    ? [
+                        ["front", "F", "Front"],
+                        ["back", "B", "Back"],
+                      ]
+                    : // One file; a back saved before only a QID kept one is still shown.
+                      [["front", "S", "Scan"], ...(d.back ? [["back", "B", "Back"]] : [])]
+                  ).map(([side, letter, name]) =>
                     d[side] || (d.both_sides && d.front) ? (
                       <button
                         key={side}
                         type="button"
                         className="hr-scan hr-scan--on"
-                        title={d.both_sides ? "See the scan (front and back in one file)" : `See the ${name.toLowerCase()} scan`}
+                        title={d.both_sides ? "See the scan (front and back in one file)" : name === "Scan" ? "See the scan" : `See the ${name.toLowerCase()} scan`}
                         onClick={() =>
                           setDialog({
                             kind: "scan",
@@ -536,7 +545,7 @@ function Documents({ employeeId, documents, canRead, onChange }) {
                         {letter}
                       </button>
                     ) : (
-                      <span key={side} className="hr-scan" title={`No ${name.toLowerCase()} scan on file`}>
+                      <span key={side} className="hr-scan" title={name === "Scan" ? "No scan on file" : `No ${name.toLowerCase()} scan on file`}>
                         {letter}
                       </span>
                     )
