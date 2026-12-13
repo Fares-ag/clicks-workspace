@@ -298,6 +298,8 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
     note: doc?.note || "",
     front: null,
     back: null,
+    // One picture or page that shows both sides; it is sent as the front.
+    bothSides: Boolean(doc?.both_sides),
   });
   // The scan to read: the files chosen here, or the ones already on file.
   const onFile = Boolean(doc?.id && (doc.has_front || doc.has_back));
@@ -344,7 +346,11 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       if (form.issued !== (doc.issued || "")) changed.issued = form.issued;
       if (form.expires !== (doc.expires || "")) changed.expires = form.expires;
       if (form.note !== (doc.note || "")) changed.note = form.note;
-      result = await sendForm(`/documents/${doc.id}`, { ...changed, front: form.front, back: form.back }, "PATCH");
+      result = await sendForm(
+        `/documents/${doc.id}`,
+        { ...changed, front: form.front, back: form.back, both_sides: form.bothSides && form.front ? "1" : undefined },
+        "PATCH"
+      );
     } else {
       result = await sendForm(`/staff/${employeeId}/documents`, {
         type: form.type,
@@ -355,6 +361,7 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
         note: form.note,
         front: form.front,
         back: form.back,
+        both_sides: form.bothSides && form.front ? "1" : undefined,
       });
     }
     // Details the scan had and the staff file did not, when HR left the box ticked.
@@ -386,8 +393,11 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       back={form.back}
       onFront={set("front")}
       onBack={set("back")}
+      oneFile={form.bothSides}
+      onOneFile={set("bothSides")}
       hasFront={Boolean(doc?.has_front)}
       hasBack={Boolean(doc?.has_back)}
+      bothOnFile={Boolean(doc?.both_sides)}
       footer={readBar}
     />
   );
@@ -491,13 +501,19 @@ function Documents({ employeeId, documents, canRead, onChange }) {
                     ["front", "F", "Front"],
                     ["back", "B", "Back"],
                   ].map(([side, letter, name]) =>
-                    d[side] ? (
+                    d[side] || (d.both_sides && d.front) ? (
                       <button
                         key={side}
                         type="button"
                         className="hr-scan hr-scan--on"
-                        title={`See the ${name.toLowerCase()} scan`}
-                        onClick={() => setDialog({ kind: "scan", id: d[side], title: `${d.label}: ${name.toLowerCase()}` })}
+                        title={d.both_sides ? "See the scan (front and back in one file)" : `See the ${name.toLowerCase()} scan`}
+                        onClick={() =>
+                          setDialog({
+                            kind: "scan",
+                            id: d.both_sides ? d.front : d[side],
+                            title: `${d.label}: ${d.both_sides ? "front and back" : name.toLowerCase()}`,
+                          })
+                        }
                       >
                         {letter}
                       </button>

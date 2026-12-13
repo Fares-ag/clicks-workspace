@@ -408,7 +408,7 @@ function FileThumb({ file }) {
 }
 
 /** One file: a box to click or drop on, then the file with Change and Remove. */
-function FileDrop({ title, file, onFiles, onClear, onFile = false, accept, compact = false }) {
+function FileDrop({ title, file, onFiles, onClear, note = "", accept, compact = false }) {
   const id = useFieldId();
   const [over, setOver] = React.useState(false);
   const pick = (list) => {
@@ -468,7 +468,7 @@ function FileDrop({ title, file, onFiles, onClear, onFile = false, accept, compa
             <span className="hr-drop-cta">
               <span className="hr-drop-link">Choose a file</span> or drop it here
             </span>
-            {onFile ? <span className="hr-drop-meta">A scan is on file. A new one replaces it.</span> : null}
+            {note ? <span className="hr-drop-meta">{note}</span> : null}
           </span>
         </label>
       )}
@@ -514,13 +514,27 @@ function sideFromName(name) {
   return "";
 }
 
+const ON_FILE = "A scan is on file. A new one replaces it.";
+
 /**
- * The front and back of a document: each side on its own, or both at once
- * (pick or drop two files: a name with "front" or "back" goes to that side,
- * otherwise the first is the front). `footer` sits under the two sides.
+ * The scans of a document: the front and the back as two files, or one file
+ * (a picture or PDF page) that shows both sides. Two files dropped on one
+ * box fill both sides: a name with "front" or "back" goes to that side,
+ * otherwise the first is the front. In one-file mode the file is the front.
+ * `footer` sits under the scans.
  */
-export function ScanPicker({ front, back, onFront, onBack, hasFront = false, hasBack = false, footer = null }) {
-  const bothId = useFieldId();
+export function ScanPicker({
+  front,
+  back,
+  onFront,
+  onBack,
+  oneFile = false,
+  onOneFile,
+  hasFront = false,
+  hasBack = false,
+  bothOnFile = false,
+  footer = null,
+}) {
   const [problem, setProblem] = React.useState("");
   const usable = (files) => {
     const bad = files.map((file) => fileProblem(file, SCAN_TYPES)).find(Boolean);
@@ -529,31 +543,51 @@ export function ScanPicker({ front, back, onFront, onBack, hasFront = false, has
   };
   const placeBoth = (files) => {
     const [a, b] = usable(files);
-    if (!a) return;
-    if (!b) {
-      // One file from "both at once": the first empty side.
-      if (!front || back) onFront(a);
-      else onBack(a);
-      return;
-    }
-    const sideA = sideFromName(a.name);
-    const sideB = sideFromName(b.name);
-    const swap = sideA === "back" || sideB === "front";
+    if (!a || !b) return;
+    const swap = sideFromName(a.name) === "back" || sideFromName(b.name) === "front";
     onFront(swap ? b : a);
     onBack(swap ? a : b);
   };
   const placeOne = (side) => (files) => {
-    if (files.length > 1) return placeBoth(files);
+    if (files.length > 1) {
+      placeBoth(files);
+      return;
+    }
     const [file] = usable(files);
     if (file) (side === "front" ? onFront : onBack)(file);
-    return undefined;
   };
+  const placeOneFile = (files) => {
+    if (files.length > 1) {
+      setProblem("Choose one file that shows both sides, or switch to separate files.");
+      return;
+    }
+    const [file] = usable(files);
+    if (file) onFront(file);
+  };
+  const setMode = (next) => {
+    if (next === oneFile) return;
+    setProblem("");
+    if (next) {
+      // One file: a back chosen on its own becomes the file, and the second side goes.
+      if (!front && back) onFront(back);
+      if (back) onBack(null);
+    }
+    onOneFile(next);
+  };
+  const clear = (side) => () => {
+    setProblem("");
+    side(null);
+  };
+  let oneFileNote = "";
+  if (bothOnFile) oneFileNote = ON_FILE;
+  else if (hasFront && hasBack) oneFileNote = "A front and a back are on file. This file replaces both.";
+  else if (hasFront || hasBack) oneFileNote = ON_FILE;
   return (
     <div className="hr-scanpick" style={{ gridColumn: "1 / -1" }}>
       <div className="hr-scanpick-head">
         <span className="hr-input-label">Scans</span>
         <span className="hr-scanpick-tools">
-          {front && back ? (
+          {!oneFile && front && back ? (
             <button
               type="button"
               className="hr-link-btn"
@@ -565,51 +599,52 @@ export function ScanPicker({ front, back, onFront, onBack, hasFront = false, has
               Swap front and back
             </button>
           ) : null}
-          <input
-            id={bothId}
-            className="hr-drop-input"
-            type="file"
-            accept={SCAN_TYPES}
-            multiple
-            onChange={(e) => {
-              placeBoth(Array.from(e.target.files || []));
-              e.target.value = "";
-            }}
-          />
-          <label htmlFor={bothId} className="settlement-secondary-btn hr-btn-sm hr-scanpick-both">
-            Choose both at once
-          </label>
+          <span className="hr-seg" role="group" aria-label="How the scans come">
+            <button type="button" className={`hr-seg-btn${oneFile ? "" : " is-on"}`} aria-pressed={!oneFile} onClick={() => setMode(false)}>
+              Front and back separately
+            </button>
+            <button type="button" className={`hr-seg-btn${oneFile ? " is-on" : ""}`} aria-pressed={oneFile} onClick={() => setMode(true)}>
+              Both sides in one file
+            </button>
+          </span>
         </span>
       </div>
-      <div className="hr-scanpick-sides">
+      {oneFile ? (
         <FileDrop
-          title="Front"
+          title="Front and back"
           file={front}
-          onFile={hasFront}
+          note={oneFileNote}
           accept={SCAN_TYPES}
-          onFiles={placeOne("front")}
-          onClear={() => {
-            setProblem("");
-            onFront(null);
-          }}
+          onFiles={placeOneFile}
+          onClear={clear(onFront)}
         />
-        <FileDrop
-          title="Back"
-          file={back}
-          onFile={hasBack}
-          accept={SCAN_TYPES}
-          onFiles={placeOne("back")}
-          onClear={() => {
-            setProblem("");
-            onBack(null);
-          }}
-        />
-      </div>
+      ) : (
+        <div className="hr-scanpick-sides">
+          <FileDrop
+            title="Front"
+            file={front}
+            note={bothOnFile ? "The scan on file shows both sides. A new one replaces it." : hasFront ? ON_FILE : ""}
+            accept={SCAN_TYPES}
+            onFiles={placeOne("front")}
+            onClear={clear(onFront)}
+          />
+          <FileDrop
+            title="Back"
+            file={back}
+            note={hasBack && !bothOnFile ? ON_FILE : ""}
+            accept={SCAN_TYPES}
+            onFiles={placeOne("back")}
+            onClear={clear(onBack)}
+          />
+        </div>
+      )}
       {problem ? (
         <span className="hr-hint hr-hint--bad">{problem}</span>
       ) : (
         <span className="hr-hint">
-          JPG, PNG, WEBP or PDF, up to 5 MB each. A document with no back needs only the front.
+          {oneFile
+            ? "One picture or PDF page showing both sides, as a copy of a card often does. JPG, PNG, WEBP or PDF, up to 5 MB."
+            : "JPG, PNG, WEBP or PDF, up to 5 MB each. A document with no back needs only the front."}
         </span>
       )}
       {footer ? <div className="hr-scanpick-foot">{footer}</div> : null}

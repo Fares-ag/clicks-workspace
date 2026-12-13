@@ -147,6 +147,7 @@ function documentRow(doc, employee, settings, { expires, fromApp = false } = {})
     from_app: fromApp,
     has_front: Boolean(doc.front),
     has_back: Boolean(doc.back),
+    both_sides: Boolean(doc.bothSides && doc.front),
     front: doc.front ? String(doc.front) : null,
     back: doc.back ? String(doc.back) : null,
     note: doc.note || "",

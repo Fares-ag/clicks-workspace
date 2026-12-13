@@ -40,6 +40,8 @@ const HrDocumentSchema = new mongoose.Schema(
     expiresAt: { type: Date, default: null },
     front: { type: ObjectId, ref: "HrFile", default: null },
     back: { type: ObjectId, ref: "HrFile", default: null },
+    /** The front scan is one picture or page showing both faces (a card copied front above back). */
+    bothSides: { type: Boolean, default: false },
     note: { type: String, default: "" },
     /** HR lets the person keep working past the expiry until this day. */
     override: {

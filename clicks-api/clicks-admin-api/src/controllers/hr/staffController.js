@@ -458,7 +458,32 @@ const listDocuments = handler(async (req, res) => {
   });
 });
 
-/** POST /staff/:id/documents (form: type, title, number, issued, expires, note, front, back) */
+/**
+ * Stores the scans sent with a document and returns the files they replace.
+ * `both_sides=1` with a front: that one file shows both faces, so a back
+ * scan on file goes. A back sent on its own makes the two separate again.
+ */
+async function takeScans(req, doc, employee) {
+  const oneFile = ["1", "true"].includes(String(req.body?.both_sides || ""));
+  const front = await storeFile(req, req.files?.front?.[0], { employee: employee._id });
+  const back = oneFile && front ? null : await storeFile(req, req.files?.back?.[0], { employee: employee._id });
+  const replaced = [front && doc.front, back && doc.back].filter(Boolean);
+  if (front) {
+    doc.front = front;
+    doc.bothSides = oneFile;
+    if (oneFile && doc.back) {
+      replaced.push(doc.back);
+      doc.back = null;
+    }
+  }
+  if (back) {
+    doc.back = back;
+    doc.bothSides = false;
+  }
+  return replaced;
+}
+
+/** POST /staff/:id/documents (form: type, title, number, issued, expires, note, front, back, both_sides) */
 const addDocument = handler(async (req, res) => {
   const employee = await load(req.params.id);
   const type = text(req.body?.type, 30);
@@ -468,11 +493,7 @@ const addDocument = handler(async (req, res) => {
   let doc = MANY_TYPES.includes(type) ? null : await HrDocument.findOne({ employee: employee._id, type });
   if (!doc) doc = new HrDocument({ countryCode: cc(), employee: employee._id, type });
   doc.set(data);
-  const front = await storeFile(req, req.files?.front?.[0], { employee: employee._id });
-  const back = await storeFile(req, req.files?.back?.[0], { employee: employee._id });
-  const replaced = [front && doc.front, back && doc.back].filter(Boolean);
-  if (front) doc.front = front;
-  if (back) doc.back = back;
+  const replaced = await takeScans(req, doc, employee);
   await doc.save();
   if (replaced.length) await HrFile.deleteMany({ _id: { $in: replaced } });
   if (data.expiresAt !== undefined) await staff.writeExpiryToApp(employee, type, dayOf(data.expiresAt));
@@ -488,11 +509,7 @@ const updateDocument = handler(async (req, res) => {
   const employee = await load(doc.employee);
   const data = documentFields(req.body);
   doc.set(data);
-  const front = await storeFile(req, req.files?.front?.[0], { employee: employee._id });
-  const back = await storeFile(req, req.files?.back?.[0], { employee: employee._id });
-  const replaced = [front && doc.front, back && doc.back].filter(Boolean);
-  if (front) doc.front = front;
-  if (back) doc.back = back;
+  const replaced = await takeScans(req, doc, employee);
   // A new expiry date ends an earlier permission to work past the old one.
   if (data.expiresAt !== undefined) {
     doc.override = { until: null, reason: "", by: "", at: null };

@@ -83,6 +83,7 @@ function EditDocument({ row, onClose, onSaved }) {
   const [note, setNote] = useState(row.note || "");
   const [front, setFront] = useState(null);
   const [back, setBack] = useState(null);
+  const [oneFile, setOneFile] = useState(Boolean(row.both_sides));
 
   const submit = async () => {
     const fields = {};
@@ -93,6 +94,7 @@ function EditDocument({ row, onClose, onSaved }) {
     if (note.trim() !== (row.note || "")) fields.note = note.trim();
     if (front) fields.front = front;
     if (back) fields.back = back;
+    if (oneFile && front) fields.both_sides = "1";
     if (!Object.keys(fields).length) {
       onClose();
       return;
@@ -119,8 +121,11 @@ function EditDocument({ row, onClose, onSaved }) {
         back={back}
         onFront={setFront}
         onBack={setBack}
+        oneFile={oneFile}
+        onOneFile={setOneFile}
         hasFront={Boolean(row.has_front)}
         hasBack={Boolean(row.has_back)}
+        bothOnFile={Boolean(row.both_sides)}
       />
       {row.state === "override" ? (
         <p className="hr-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
@@ -318,7 +323,15 @@ function DocTable({ rows, auth, empty, onEdit, onAllow, onRemove, onView }) {
                 <td>
                   {row.front || row.back ? (
                     <span className="hr-docs-scans">
-                      {row.front ? (
+                      {row.front && row.both_sides ? (
+                        <button
+                          type="button"
+                          className="hr-link"
+                          onClick={() => onView({ id: row.front, title: `${row.label} front and back · ${name}` })}
+                        >
+                          Front and back
+                        </button>
+                      ) : row.front ? (
                         <button
                           type="button"
                           className="hr-link"

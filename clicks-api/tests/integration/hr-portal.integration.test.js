@@ -31,6 +31,7 @@ const {
   HrUser,
   HrEmployee,
   HrDocument,
+  HrFile,
   HrAuditLog,
   HrPayItem,
   HrSettings,
@@ -370,6 +371,54 @@ describe("staff files and documents", () => {
       .field("type", "passport")
       .attach("front", Buffer.from("<script>1</script>"), { filename: "x.html", contentType: "text/html" });
     expect(refused.status).toBe(400);
+  });
+
+  test("one file with both sides of a card: kept as the front, marked, and a back on file goes", async () => {
+    const manager = await hrUser("manager");
+    const id = await employee(manager, { name: "Copied Card" });
+    const qid = (body) => body.documents.find((d) => d.type === "qid");
+    const scan = (name) => ({ filename: name, contentType: "image/png" });
+
+    // First the two sides apart.
+    const apart = await request(app)
+      .post(`/api/hr/staff/${id}/documents`)
+      .set(as(manager))
+      .field("type", "qid")
+      .attach("front", PNG, scan("front.png"))
+      .attach("back", PNG, scan("back.png"));
+    expect(apart.status).toBe(201);
+    const first = qid(apart.body);
+    expect([first.has_front, first.has_back, first.both_sides]).toEqual([true, true, false]);
+
+    // Then one copy showing both: it is the front, and the old back goes with the old front.
+    const together = await request(app)
+      .patch(`/api/hr/documents/${first.id}`)
+      .set(as(manager))
+      .field("both_sides", "1")
+      .attach("front", PNG, scan("both.png"))
+      .attach("back", PNG, scan("ignored.png"));
+    expect(together.status).toBe(200);
+    const second = qid(together.body);
+    expect([second.has_front, second.has_back, second.both_sides]).toEqual([true, false, true]);
+    expect(await HrFile.countDocuments({ _id: { $in: [first.front, first.back] } })).toBe(0);
+    expect(await HrFile.countDocuments({ _id: second.front })).toBe(1);
+
+    // A back sent later makes the two separate again.
+    const backAgain = await request(app)
+      .patch(`/api/hr/documents/${first.id}`)
+      .set(as(manager))
+      .attach("back", PNG, scan("back-2.png"));
+    const third = qid(backAgain.body);
+    expect([third.has_front, third.has_back, third.both_sides]).toEqual([true, true, false]);
+
+    // Added as one file from the start.
+    const passport = await request(app)
+      .post(`/api/hr/staff/${id}/documents`)
+      .set(as(manager))
+      .field("type", "passport")
+      .field("both_sides", "1")
+      .attach("front", PNG, scan("passport.png"));
+    expect(passport.body.documents.find((d) => d.type === "passport").both_sides).toBe(true);
   });
 
   test("an expired document shows as expired until HR allows more time", async () => {
