@@ -1470,9 +1470,10 @@ async function settleBalance(req, res) {
  * vehicle's own Edit and Unassign, adding a vehicle), which always change
  * both sides.
  *
- * Two people assigning the same vehicle at once: the vehicle's side is changed
- * with a compare-and-set on the technician it held when read, so the second
- * one is refused rather than both "winning".
+ * Two people assigning the same vehicle at once: the technician's side is
+ * written first, then the vehicle's side is changed with a compare-and-set on
+ * the technician it held when read. The second one is refused rather than
+ * both "winning", whether it arrives before, between or after the two writes.
  *
  * Each answers { ok: true } or { ok: false, status, body }.
  */
@@ -1516,31 +1517,37 @@ async function linkVehicleToTechnician({ vehicleId, technicianId, takeFromHolder
     });
   }
 
+  // The technician's side first, in one step that also says which vehicle they had.
+  // Written before the vehicle is claimed: a request for the same vehicle that
+  // arrives between the two writes then finds a holder and is refused. The other
+  // way round, it found a name on the vehicle with no technician pointing back,
+  // took that for a leftover, and both requests "won".
+  const before = await Technician.findOneAndUpdate(
+    { _id: technician._id },
+    { $set: { assignedVehicle: vehicle._id } },
+    { new: false, projection: { assignedVehicle: 1 } }
+  ).lean();
+  if (!before) return linkRefusal(404, { message: "Technician not found" });
+
   const claimed = await Vehicle.findOneAndUpdate(
     { _id: vehicle._id, assignedTechnician: vehicle.assignedTechnician ?? null },
     { $set: { assignedTechnician: technician._id } },
     { new: true, projection: { _id: 1 } }
   ).lean();
   if (!claimed) {
+    // Someone else took the vehicle first: the technician gets back what they had
+    // (the winner's own tidying may already have cleared this vehicle from them).
+    // If what they had was this same vehicle, it has just gone to someone else.
+    const had = before.assignedVehicle && String(before.assignedVehicle) !== String(vehicle._id) ? before.assignedVehicle : null;
+    await Technician.updateOne(
+      { _id: technician._id, assignedVehicle: { $in: [vehicle._id, null] } },
+      { $set: { assignedVehicle: had } }
+    );
+    clearTechnicianReadMemos();
     return linkRefusal(409, {
       message: "This vehicle was just changed by someone else. Refresh and try again.",
       code: "VEHICLE_CHANGED",
     });
-  }
-
-  // The technician's side, in one step that also says which vehicle they had.
-  const before = await Technician.findOneAndUpdate(
-    { _id: technician._id },
-    { $set: { assignedVehicle: vehicle._id } },
-    { new: false, projection: { assignedVehicle: 1 } }
-  ).lean();
-  if (!before) {
-    await Vehicle.updateOne(
-      { _id: vehicle._id, assignedTechnician: technician._id },
-      { $unset: { assignedTechnician: 1 } }
-    );
-    clearTechnicianReadMemos();
-    return linkRefusal(404, { message: "Technician not found" });
   }
   const previousVehicleId = before.assignedVehicle ? String(before.assignedVehicle) : null;
 

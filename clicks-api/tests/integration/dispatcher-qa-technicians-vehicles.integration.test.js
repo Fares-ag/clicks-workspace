@@ -465,6 +465,77 @@ describe("4, 11. a vehicle has one technician", () => {
     expect(holders).toHaveLength(1);
     expect(String((await Vehicle.findById(van._id).lean()).assignedTechnician)).toBe(String(holders[0]._id));
   });
+
+  /**
+   * An assignment writes two records, one after the other. This stops the
+   * first request just before its first or its second write, so what a
+   * second request does in that gap is tested on purpose, not left to how
+   * busy the machine is.
+   */
+  function heldBeforeWrite(which) {
+    let release;
+    let reached;
+    const gate = new Promise((resolve) => (release = resolve));
+    const halfWay = new Promise((resolve) => (reached = resolve));
+    let writes = 0;
+    const spies = [Vehicle, Technician].map((model) => {
+      const real = model.findOneAndUpdate.bind(model);
+      return jest.spyOn(model, "findOneAndUpdate").mockImplementation((...args) => {
+        writes += 1;
+        if (writes !== which) return real(...args);
+        reached();
+        return { lean: () => gate.then(() => real(...args).lean()) };
+      });
+    });
+    return { halfWay, release, restore: () => spies.forEach((spy) => spy.mockRestore()) };
+  }
+
+  test("a second assignment arriving half-way through the first is refused, and the first stands", async () => {
+    const a = await seedTech();
+    const b = await seedTech();
+    const van = await seedVan();
+    const held = heldBeforeWrite(2);
+    try {
+      const first = api("patch", `/api/technicians/${a._id}/assign-vehicle`, asDispatcher)
+        .send({ vehicleId: String(van._id) })
+        .then((res) => res);
+      await held.halfWay;
+      const second = await api("patch", `/api/technicians/${b._id}/assign-vehicle`, asDispatcher).send({ vehicleId: String(van._id) });
+      held.release();
+      expect(second.status).toBe(409);
+      expect((await first).status).toBe(200);
+    } finally {
+      held.release();
+      held.restore();
+    }
+    expect(await sides(van, a, b)).toEqual({ vehicle: String(a._id), techs: [String(van._id), ""] });
+  });
+
+  test("the one who loses the van keeps the van they had", async () => {
+    const a = await seedTech();
+    const b = await seedTech();
+    const old = await seedVan();
+    const van = await seedVan();
+    await api("patch", `/api/technicians/${a._id}/assign-vehicle`, asDispatcher).send({ vehicleId: String(old._id) }).expect(200);
+    // The first request has looked (the van is free) and is stopped before it writes anything; the second takes the van.
+    const held = heldBeforeWrite(1);
+    try {
+      const first = api("patch", `/api/technicians/${a._id}/assign-vehicle`, asDispatcher)
+        .send({ vehicleId: String(van._id) })
+        .then((res) => res);
+      await held.halfWay;
+      await api("patch", `/api/technicians/${b._id}/assign-vehicle`, asDispatcher).send({ vehicleId: String(van._id) }).expect(200);
+      held.release();
+      const lost = await first;
+      expect(lost.status).toBe(409);
+      expect(lost.body.code).toBe("VEHICLE_CHANGED");
+    } finally {
+      held.release();
+      held.restore();
+    }
+    expect(await sides(van, a, b)).toEqual({ vehicle: String(b._id), techs: [String(old._id), String(van._id)] });
+    expect(await sides(old, a)).toEqual({ vehicle: String(a._id), techs: [String(old._id)] });
+  });
 });
 
 // ---------------------------------------------------------------------------
