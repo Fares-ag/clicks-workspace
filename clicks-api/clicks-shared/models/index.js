@@ -99,4 +99,5 @@ module.exports = {
   HrPayslip: require("./HrPayslip"),
   HrSettings: require("./HrSettings"),
   HrIssuedDocument: require("./HrIssuedDocument"),
+  HrReading: require("./HrReading"),
 };

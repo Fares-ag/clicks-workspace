@@ -19,6 +19,7 @@ import {
   cap,
 } from "../components/ui.jsx";
 import { DocPill, LeavePill, LEAVE_NAMES, days } from "../components/shared.jsx";
+import { deadlineName } from "../components/checks.jsx";
 import "./Home.css";
 
 // The HR home: what needs doing today, each piece a link to the page where
@@ -98,17 +99,98 @@ function waitingRows(home) {
       tone: "blue",
     });
   }
-  for (const person of home.probation_ending || []) {
+  // Days the documents set: the end of probation, a contract ending, a visa's last day, a passport before the QID.
+  for (const item of home.coming_up || []) {
     rows.push({
-      key: `probation-${person.id}`,
-      to: `/staff/${person.id}`,
-      title: `${shownName(person.name)}: probation ends`,
-      sub: fmtDay(person.day),
-      pill: "Probation",
+      key: `coming-${item.employee_id}-${item.key}`,
+      to: `/staff/${item.employee_id}`,
+      title: shownName(item.name),
+      sub: item.text,
+      pill: deadlineName(item.key),
+      tone: item.tone,
+    });
+  }
+  const moreComing = (home.counts?.coming_up || 0) - (home.coming_up || []).length;
+  if (moreComing > 0) {
+    rows.push({
+      key: "coming-more",
+      to: "/checks",
+      title: `${num(moreComing)} more ${moreComing === 1 ? "day" : "days"} coming up`,
+      pill: "Coming up",
       tone: "grey",
+      stands: moreComing,
     });
   }
   return rows;
+}
+
+/** Head office: every country side by side, counts only. A country's name opens it. */
+function EveryCountry() {
+  const auth = useAuth();
+  const state = useLoad(() => get("/overview"), []);
+  const n = (value) => (value ? num(value) : <span className="hr-muted">0</span>);
+  return (
+    <Panel title="Every country" pad={false}>
+      <Loaded state={state}>
+        {({ countries }) =>
+          countries.length ? (
+            <div className="hr-table-wrap">
+              <table className="hr-table">
+                <thead>
+                  <tr>
+                    <th>Country</th>
+                    <th className="num">Staff</th>
+                    <th className="num">Documents expired</th>
+                    <th className="num">Due soon</th>
+                    <th className="num">Contracts ending</th>
+                    <th className="num">Probation ending</th>
+                    <th className="num">Visas running out</th>
+                    <th className="num">To look at</th>
+                    <th>Nationalities</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {countries.map((c) => {
+                    const top = c.nationalities.slice(0, 4).map((x) => `${x.name} ${x.count}`);
+                    const rest = c.nationalities.length - top.length;
+                    return (
+                      <tr key={c.code}>
+                        <td>
+                          {auth.viewing?.code === c.code ? (
+                            <span className="hr-strong">{c.name}</span>
+                          ) : (
+                            <button type="button" className="hr-link" onClick={() => auth.setCountry(c.code)}>
+                              {c.name}
+                            </button>
+                          )}
+                          <span className="hr-sub">
+                            {num(c.technicians)} technicians · {num(c.office)} office
+                          </span>
+                        </td>
+                        <td className="num hr-num">{n(c.staff)}</td>
+                        <td className="num hr-num">{c.documents_expired ? <span className="hr-text-red">{num(c.documents_expired)}</span> : n(0)}</td>
+                        <td className="num hr-num">{n(c.documents_due)}</td>
+                        <td className="num hr-num">{n(c.contracts_ending)}</td>
+                        <td className="num hr-num">{n(c.probation_ending)}</td>
+                        <td className="num hr-num">{n(c.visas_running_out)}</td>
+                        <td className="num hr-num">{n(c.needs_look)}</td>
+                        <td className="hr-sub">
+                          {top.join(" · ") || "None on file"}
+                          {rest > 0 ? ` · ${rest} more` : ""}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>No country is open yet.</Empty>
+          )
+        }
+      </Loaded>
+    </Panel>
+  );
 }
 
 function Expiring({ rows }) {
@@ -241,6 +323,8 @@ function Home() {
 
           return (
             <>
+              {auth.role === "head_office" ? <EveryCountry /> : null}
+
               <div className="hr-sums" style={{ "--cols": home.payroll ? 5 : 4 }}>
                 <CardLink
                   to="/staff"

@@ -6,6 +6,7 @@ import Home from "./pages/Home.jsx";
 import Staff from "./pages/Staff.jsx";
 import StaffFile from "./pages/StaffFile.jsx";
 import Documents from "./pages/Documents.jsx";
+import Checks from "./pages/Checks.jsx";
 import Hiring from "./pages/Hiring.jsx";
 import Leave from "./pages/Leave.jsx";
 import Attendance from "./pages/Attendance.jsx";
@@ -26,6 +27,7 @@ function App() {
         <Route path="/staff" element={<Staff />} />
         <Route path="/staff/:id" element={<StaffFile />} />
         <Route path="/documents" element={<Documents />} />
+        <Route path="/checks" element={<Checks />} />
         <Route path="/hiring" element={<Hiring />} />
         <Route path="/leave" element={<Leave />} />
         <Route path="/attendance" element={<Attendance />} />

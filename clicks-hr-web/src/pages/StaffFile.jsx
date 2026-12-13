@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { del, fileUrl, get, post, put, patch, sendForm } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import Activity from "../components/Activity.jsx";
+import { CheckList } from "../components/checks.jsx";
 import { DocPill, LeavePill, StatusPill, days } from "../components/shared.jsx";
 import {
   Avatar,
@@ -66,6 +67,7 @@ const LETTER_NAMES = {
   salary_certificate: "Salary certificate",
   employment_certificate: "Employment certificate",
   end_of_service: "End of service statement",
+  no_objection: "No objection letter",
 };
 const PAY_LETTERS = ["salary_certificate", "end_of_service"];
 
@@ -268,10 +270,14 @@ function ReadResult({ read, fill, onFill, payToo, onPayToo }) {
             <label className="hr-check-row hr-read-fill">
               <input type="checkbox" checked={payToo} onChange={(e) => onPayToo(e.target.checked)} />
               <span>
-                <span className="hr-strong">Also set this pay on the staff file, from {fmtDay(payOffer.effective_from)}</span>
+                <span className="hr-strong">Make this the pay on the staff file, from {fmtDay(payOffer.effective_from)}</span>
                 <span className="hr-sub">
-                  {payLines(payOffer).join(" · ")}. The staff file has no pay yet.
-                  {payOffer.unsure ? " Some figures were hard to read: check them against the contract first." : ""}
+                  {payLines(payOffer).join(" · ")}.{" "}
+                  {payOffer.replaces
+                    ? `It follows the pay on file now, ${money(payOffer.replaces.total, { currency: payOffer.currency })} a month from ${fmtDay(payOffer.replaces.effective_from)}, which stays in the history.`
+                    : "The staff file has no pay yet."}{" "}
+                  Payslips are worked out from it.
+                  {payOffer.unsure ? " Some figures were hard to read: check them against the contract before you tick this." : ""}
                 </span>
               </span>
             </label>
@@ -286,7 +292,7 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
   const adding = !doc;
   const [read, setRead] = useState(null);
   const [fill, setFill] = useState(true);
-  // Pay is never set from a scan unless HR ticks the box.
+  // A contract's pay is set on the file only with this box ticked: ticked for HR when every figure was read clearly.
   const [payToo, setPayToo] = useState(false);
   const reader = useAction();
   const [form, set, setForm] = useForm({
@@ -301,6 +307,12 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
     // One picture or page that shows both sides; it is sent as the front.
     bothSides: Boolean(doc?.both_sides),
   });
+  // Another scan chosen after reading: what was read is of the old one, so it goes.
+  const newScan = (key) => (value) => {
+    set(key)(value);
+    setRead(null);
+    setPayToo(false);
+  };
   // The scan to read: the files chosen here, or the ones already on file.
   const onFile = Boolean(doc?.id && (doc.has_front || doc.has_back));
   const canReadNow = canRead && Boolean(form.front || form.back || onFile);
@@ -326,8 +338,11 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       setForm((f) => ({ ...f, ...values, ...(noted ? { note: drive } : {}) }));
       // A name that could not be compared with the staff file: the file is left alone unless HR ticks the box.
       setFill(result.name_match !== "unknown" && result.name_match !== "partial");
-      setPayToo(false);
+      // A contract's pay becomes the file's pay unless some figure was hard to read.
+      const offer = reading.readable ? result.pay_offer || null : null;
+      setPayToo(Boolean(offer) && !offer.unsure);
       setRead({
+        readingId: result.reading_id || "",
         reading,
         checks: result.checks || [],
         gaps: result.staff_file || {},
@@ -336,6 +351,15 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
         unsure: reading.unsure || [],
       });
     });
+  // What was read is kept with the document, and the staff file checked against it, when the scan saved is the scan read.
+  // The server fills the file's empty fields from it (fill) and sets the contract's pay (set_pay), when the boxes are ticked.
+  const withReading = read?.readingId
+    ? {
+        reading_id: read.readingId,
+        fill: fill && Object.keys(read.gaps).length ? "1" : undefined,
+        set_pay: read.payOffer && payToo ? "1" : undefined,
+      }
+    : {};
   const submit = async () => {
     let result;
     if (doc?.id) {
@@ -348,7 +372,7 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       if (form.note !== (doc.note || "")) changed.note = form.note;
       result = await sendForm(
         `/documents/${doc.id}`,
-        { ...changed, front: form.front, back: form.back, both_sides: form.bothSides && form.front ? "1" : undefined },
+        { ...changed, front: form.front, back: form.back, both_sides: form.bothSides && form.front ? "1" : undefined, ...withReading },
         "PATCH"
       );
     } else {
@@ -362,14 +386,8 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
         front: form.front,
         back: form.back,
         both_sides: form.bothSides && form.front ? "1" : undefined,
+        ...withReading,
       });
-    }
-    // Details the scan had and the staff file did not, when HR left the box ticked.
-    if (read && fill && Object.keys(read.gaps).length) await patch(`/staff/${employeeId}`, read.gaps);
-    // A contract's pay, when the staff file had none and HR ticked the box.
-    if (read?.payOffer && payToo) {
-      const { effective_from, basic, allowances, note } = read.payOffer;
-      await post(`/staff/${employeeId}/pay`, { effective_from, basic, allowances, note });
     }
     onSaved(result.documents);
   };
@@ -391,10 +409,10 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
     <ScanPicker
       front={form.front}
       back={form.back}
-      onFront={set("front")}
-      onBack={set("back")}
+      onFront={newScan("front")}
+      onBack={newScan("back")}
       oneFile={form.bothSides}
-      onOneFile={set("bothSides")}
+      onOneFile={newScan("bothSides")}
       hasFront={Boolean(doc?.has_front)}
       hasBack={Boolean(doc?.has_back)}
       bothOnFile={Boolean(doc?.both_sides)}
@@ -920,9 +938,9 @@ function Letters({ staff }) {
   const navigate = useNavigate();
   const state = useLoad(() => get(`/letters?employee_id=${staff.id}`), [staff.id]);
   const [kind, setKind] = useState("");
-  const [form, set, reset] = useForm({ transfer_month: "", addressed_to: "" });
+  const [form, set, reset] = useForm({ transfer_month: "", addressed_to: "", purpose: "" });
   const open = (type) => {
-    reset({ transfer_month: "", addressed_to: "" });
+    reset({ transfer_month: "", addressed_to: "", purpose: "" });
     setKind(type);
   };
   const leaving = ["leaving", "left"].includes(staff.record_status);
@@ -941,6 +959,11 @@ function Letters({ staff }) {
             <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => open("employment_certificate")}>
               Employment certificate
             </button>
+            {!leaving ? (
+              <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => open("no_objection")}>
+                No objection letter
+              </button>
+            ) : null}
             {auth.isManager && leaving ? (
               <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => open("end_of_service")}>
                 End of service statement
@@ -1009,6 +1032,18 @@ function Letters({ staff }) {
               span={2}
             />
           ) : null}
+          {kind === "no_objection" ? (
+            <Input
+              label="The company has no objection to"
+              hint="Finishes the sentence on the letter"
+              value={form.purpose}
+              onChange={set("purpose")}
+              placeholder="the employee applying for a family residence visa"
+              required
+              maxLength={300}
+              span={2}
+            />
+          ) : null}
           {kind !== "end_of_service" ? (
             <Input
               label="Addressed to"
@@ -1022,10 +1057,15 @@ function Letters({ staff }) {
           ) : null}
           <p className="hr-confirm-text" style={{ gridColumn: "span 2" }}>
             {kind === "salary_certificate"
-              ? "The certificate shows the person's name, nationality, QID, job title, joining date, total monthly salary and bank account as they are on this file today."
+              ? "The certificate shows the person's name, nationality, QID and passport numbers, job title, joining date, total monthly salary and bank account."
               : kind === "end_of_service"
                 ? "The statement works out the end of service pay and unused annual leave up to the last working day."
-                : "The certificate shows the person's name, nationality, QID, job title and joining date. It does not show pay."}{" "}
+                : kind === "no_objection"
+                  ? "The letter shows the person's name, nationality, QID and passport numbers, job title and joining date. It does not show pay."
+                  : "The certificate shows the person's name, nationality, QID and passport numbers, job title and joining date. It does not show pay."}{" "}
+            {kind !== "end_of_service"
+              ? "The name, nationality and job title are printed as the QID (or the passport) prints them, when its scan was read. "
+              : ""}
             It gets a reference number and is kept here as issued.
           </p>
         </FormModal>
@@ -1175,6 +1215,12 @@ function FromApps({ apps, currency }) {
   );
 }
 
+/** "From the QID read on 13 Dec 2026": where a fact on the file came from, when a document's scan filled it. */
+const fromDocument = (staff, key) => {
+  const source = staff.sources?.[key];
+  return source ? `From the ${source.label}${source.at ? ` read on ${fmtDay(source.at)}` : ""}` : undefined;
+};
+
 function StaffFile() {
   const { id } = useParams();
   const auth = useAuth();
@@ -1192,7 +1238,7 @@ function StaffFile() {
         </Link>
       </div>
       <Loaded state={state}>
-        {({ staff, documents, leave, upcoming_leave: upcoming, from_apps: apps, can_see_pay: seesPay, can_read_documents: canRead }) => {
+        {({ staff, documents, leave, upcoming_leave: upcoming, from_apps: apps, checks, can_see_pay: seesPay, can_read_documents: canRead }) => {
           const tabs = [
             { key: "documents", label: "Documents", count: documents.length, hot: staff.docs?.tone === "red" },
             seesPay ? { key: "pay", label: "Contract and pay" } : null,
@@ -1206,6 +1252,13 @@ function StaffFile() {
           const leavingNow = staff.record_status === "leaving";
           const contact = staff.emergency_contact || {};
           const probationOver = staff.probation_end && staff.probation_end < new Date().toISOString().slice(0, 10);
+          const decision = staff.probation_decision;
+          const probationText = staff.probation_end
+            ? decision?.outcome === "passed" && decision.end === staff.probation_end
+              ? `Passed probation ${fmtDay(staff.probation_end)}`
+              : `Probation ${probationOver ? "ended" : "ends"} ${fmtDay(staff.probation_end)}${decision?.outcome === "extended" ? " (extended)" : ""}`
+            : undefined;
+          const toLook = (checks?.open?.length || 0) + (checks?.deadlines?.length || 0);
           return (
             <>
               <Panel>
@@ -1258,8 +1311,8 @@ function StaffFile() {
                   ) : null}
                 </div>
                 <dl className="hr-fields hr-file-facts">
-                  <Field label="Nationality" value={staff.nationality || "Not set"} />
-                  <Field label="Born" value={fmtDay(staff.date_of_birth) || "Not set"} />
+                  <Field label="Nationality" value={staff.nationality || "Not set"} sub={fromDocument(staff, "nationality")} />
+                  <Field label="Born" value={fmtDay(staff.date_of_birth) || "Not set"} sub={fromDocument(staff, "date_of_birth")} />
                   <Field label="Line manager" value={staff.manager?.name || "Nobody"} sub={staff.manager?.job_title} />
                   <Field
                     label="Contract"
@@ -1270,7 +1323,7 @@ function StaffFile() {
                           ? "Part time"
                           : "No end date"
                     }
-                    sub={staff.probation_end ? `Probation ${probationOver ? "ended" : "ends"} ${fmtDay(staff.probation_end)}` : undefined}
+                    sub={[probationText, fromDocument(staff, "contract_end") || fromDocument(staff, "start_date")].filter(Boolean).join(" · ") || undefined}
                   />
                   <Field
                     label="Emergency contact"
@@ -1295,6 +1348,20 @@ function StaffFile() {
                   ) : null}
                 </div>
                 <div className="hr-stack">
+                  {checks && (toLook || checks.seen?.length) ? (
+                    <Panel
+                      title="Needs a look"
+                      count={toLook}
+                      action={
+                        <Link to="/checks" className="hr-link" style={{ fontSize: 13 }}>
+                          Everyone
+                        </Link>
+                      }
+                    >
+                      {toLook ? null : <p className="hr-muted hr-checks-none">The file agrees with its documents.</p>}
+                      <CheckList employeeId={staff.id} checks={checks} onChange={() => state.reload()} />
+                    </Panel>
+                  ) : null}
                   {apps ? <FromApps apps={apps} currency={auth.currency} /> : null}
                   <Panel title="Leave">
                     {leave?.known ? (

@@ -24,7 +24,19 @@ const PICTURES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"])
 /** What the reading may say each date or value is unsure about. */
 const FIELDS = ["kind", "number", "holder_name", "nationality", "date_of_birth", "issued", "expires", "last_entry_date"];
 // The reader on this server also marks the values shown beside the form; they are answered under the names the answer uses.
-const MARKED = [...FIELDS, "holder_name_ar", "issuing_country", "duration_of_stay", "may_drive", "occupation", "occupation_ar", "sponsor", "sponsor_ar"];
+const MARKED = [
+  ...FIELDS,
+  "holder_name_ar",
+  "issuing_country",
+  "duration_of_stay",
+  "may_drive",
+  "occupation",
+  "occupation_ar",
+  "sponsor",
+  "sponsor_ar",
+  "passport_number",
+  "passport_expires",
+];
 const MARK_NAMES = { holder_name_arabic: "holder_name_ar", occupation_arabic: "occupation_ar", sponsor_arabic: "sponsor_ar", vehicle_classes: "may_drive" };
 
 const SCHEMA = {
@@ -59,6 +71,14 @@ const SCHEMA = {
     occupation_arabic: { type: "string", description: "The occupation exactly as printed in Arabic, or empty." },
     sponsor: { type: "string", description: "The employer or sponsor as printed in Latin letters, or empty." },
     sponsor_arabic: { type: "string", description: "The employer or sponsor exactly as printed in Arabic, or empty." },
+    passport_number: {
+      type: "string",
+      description: "On the back of a Qatar ID: the holder's passport number printed there (not the card's own number), or empty.",
+    },
+    passport_expires: {
+      type: "string",
+      description: "On the back of a Qatar ID: the expiry of that passport, as YYYY-MM-DD, or empty.",
+    },
     unsure: {
       type: "array",
       items: { type: "string", enum: FIELDS },
@@ -87,6 +107,8 @@ const SCHEMA = {
     "occupation_arabic",
     "sponsor",
     "sponsor_arabic",
+    "passport_number",
+    "passport_expires",
     "unsure",
     "remark",
   ],
@@ -119,7 +141,7 @@ Reading the values:
 - Copy numbers and names exactly as printed, character by character. Do not correct spelling, expand initials or reorder names. Where a passport has a machine-readable zone (the two lines of capitals and < signs), use it to confirm the passport number, the dates and the spelling of the name, and say in "remark" if it disagrees with the printed text.
 - Dates come back as YYYY-MM-DD. Documents from this region print dates as day/month/year; some cards print year-month-day (2029-04-14), where the four-digit group comes first. Where a document prints both a Hijri and a Gregorian date, use the Gregorian one. Where it prints only a Hijri date, leave the date empty and say so in "remark": do not convert it yourself.
 - "number" is the number of this document (the visa number on a visa, the licence number on a licence). Other numbers printed on it (an e-visa system's own number such as a Hayya number, an application or entry permit number, the holder's passport number) are not the document's number: name them in "remark".
-- A card can carry dates and numbers that belong to another document. The back of a Qatar ID prints the holder's passport number and the passport's expiry, and a serial number: none of these is the card's own number or expiry, which are the ID number and the "Expiry" (الصلاحية) on the front. Say the passport number and its expiry in "remark", and the residency type when one is printed. The "Employer" (المستقدم) on it is the sponsor.
+- A card can carry dates and numbers that belong to another document. The back of a Qatar ID prints the holder's passport number and the passport's expiry, and a serial number: none of these is the card's own number or expiry, which are the ID number and the "Expiry" (الصلاحية) on the front. Return the passport number and its expiry in "passport_number" and "passport_expires", and say the residency type in "remark" when one is printed. The "Employer" (المستقدم) on it is the sponsor.
 - A Qatar driving licence has no licence number of its own: it prints the holder's personal number (الرقم الشخصي, often with no English label, and again under the barcode). Return that as "number". Its "First issue" date is "issued" and its "Validity" date (ت. الإنتهاء) is "expires".
 - On a driving licence, look at the boxes on the back: "vehicle_classes" lists in English every vehicle class that is ticked (Car, Motorcycle, Bus, Medium truck, Trailer, Forklift, Crane and so on) and then every note that is ticked (Automatic only, Glasses). Only what is clearly ticked: an empty box is not a class. Leave it empty when the back is not shown.
 - "expires" is an expiry or valid-until date only. Many visas print instead a last date to enter ("Last Entry Date", "Enter before") and a length of stay ("Duration of Stay"): put those in "last_entry_date" and "duration_of_stay", and leave "expires" empty unless an expiry date is printed as well.
@@ -357,6 +379,8 @@ function tidy(raw) {
     occupation_ar: clean(answer.occupation_arabic, 120),
     sponsor: clean(answer.sponsor, 160),
     sponsor_ar: clean(answer.sponsor_arabic, 160),
+    passport_number: clean(western(answer.passport_number), 20).toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    passport_expires: day(answer.passport_expires),
     // An employment contract: its start, term, probation and pay. The expiry is then worked out from its term.
     contract: kind === "contract" ? tidyContract(answer.contract) : null,
     expires_from_term: kind === "contract" && answer.expires_from_term === true && Boolean(day(answer.expires)),

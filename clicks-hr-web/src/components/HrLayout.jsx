@@ -41,6 +41,7 @@ function HrLayout() {
         applicants: home.counts.applicants,
         leave: home.counts.leave_waiting,
         leaving: home.counts.leaving,
+        checks: home.counts.needs_look,
       });
     } catch {
       /* the page itself shows what went wrong */

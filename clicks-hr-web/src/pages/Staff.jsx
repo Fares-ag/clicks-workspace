@@ -269,7 +269,7 @@ function Staff() {
               id="hr-staff-search"
               className="hr-staff-search"
               type="search"
-              placeholder="Name, phone, job or staff number"
+              placeholder="Name, phone, job, staff number, or a QID or passport number"
               value={search}
               maxLength={80}
               onChange={(e) => setSearch(e.target.value)}

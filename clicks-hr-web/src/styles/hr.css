@@ -1559,3 +1559,81 @@ button.hr-link {
     grid-column: auto !important;
   }
 }
+
+/* ---- Needs a look: differences and coming days ---------------------------- */
+.hr-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-left-width: 3px;
+  border-radius: 10px;
+  background: #fff;
+}
+.hr-check--red { border-left-color: #d92d20; }
+.hr-check--amber { border-left-color: #f79009; }
+.hr-check--blue { border-left-color: #2e90fa; }
+.hr-check--seen { border-left-color: var(--ui-line); background: #f9fafb; }
+.hr-check-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hr-check-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hr-check-when {
+  color: var(--ui-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+.hr-check-text {
+  color: var(--ui-ink);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.hr-check-act {
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hr-check > .settlement-secondary-btn {
+  flex: none;
+}
+.hr-checks-seen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.hr-checks-none {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.hr-check-person .hr-panel-title {
+  font-size: inherit;
+}
+.hr-text-red {
+  color: #b42318;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .hr-check {
+    flex-direction: column;
+  }
+}

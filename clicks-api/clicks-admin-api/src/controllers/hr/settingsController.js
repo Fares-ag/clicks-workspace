@@ -15,7 +15,12 @@ const {
   HrPayrollRun,
   HrIssuedDocument,
   HrAuditLog,
+  HrSettings,
 } = require("../../../../clicks-shared/models");
+const registry = require("../../../../clicks-shared/services/countryRegistry");
+const { runInCountryScope, runUnscoped } = require("../../../../clicks-shared/utils/countryContext");
+const facts = require("../../services/hr/facts");
+const countries = require("../../services/hr/localReader/countries");
 const { ISSUED_TYPES } = require("../../../../clicks-shared/models/HrIssuedDocument");
 const { nextSequence } = require("../../../../clicks-shared/services/sequence");
 const { str, num, objectId } = require("../../../../clicks-shared/utils/coerce");
@@ -101,6 +106,25 @@ const home = handler(async (req, res) => {
       tasks.push({ key: "company", text: "Company details and signatory are not filled in: letters cannot be issued", to: "/settings" });
     }
   }
+  // What the documents say against the files, and the days they set: probation, contract ends, visas, passports.
+  const checks = await facts.checksFor(employees, { settings, showsPay: seesPay(req) });
+  const comingUp = [];
+  let differences = 0;
+  let differing = 0;
+  for (const employee of employees) {
+    const found = checks.get(String(employee._id));
+    for (const item of found.deadlines) comingUp.push({ ...item, employee_id: String(employee._id), name: employee.name });
+    differences += found.open.length;
+    if (found.open.length) differing += 1;
+  }
+  comingUp.sort((a, b) => a.days_left - b.days_left);
+  if (differences) {
+    tasks.push({
+      key: "needs_look",
+      text: `${differences} ${differences === 1 ? "difference" : "differences"} between ${differing === 1 ? "a staff file and its documents" : `${differing} staff files and their documents`} to look at`,
+      to: "/checks",
+    });
+  }
   const probation = employees.filter((e) => {
     const end = dayOf(e.probationEnd);
     return end && end >= day && end <= soon;
@@ -118,8 +142,11 @@ const home = handler(async (req, res) => {
       leave_waiting: waiting.length,
       applicants: applicants.length,
       leaving: employees.filter((e) => e.status === "leaving").length,
+      needs_look: differences,
+      coming_up: comingUp.length,
     },
     expiring: alerts.slice(0, 9),
+    coming_up: comingUp.slice(0, 12),
     off_today: [...offToday.values()]
       .map((l) => ({ name: employeeOf.get(String(l.employee))?.name || "", type: l.type, to: l.to, employee_id: String(l.employee) }))
       .filter((l) => l.name),
@@ -332,7 +359,7 @@ const saveSettings = handler(async (req, res) => {
 
 // --------------------------------------------------------------- letters --
 
-const PREFIX = { salary_certificate: "SC", employment_certificate: "EC", end_of_service: "ES" };
+const PREFIX = { salary_certificate: "SC", employment_certificate: "EC", end_of_service: "ES", no_objection: "NO" };
 const NEEDS_PAY = ["salary_certificate", "end_of_service"];
 
 const issuedRow = (doc, employee) => ({
@@ -345,7 +372,15 @@ const issuedRow = (doc, employee) => ({
   issued_at: doc.issuedAt,
 });
 
-/** POST /staff/:id/letters { type, transfer_month, addressed_to } */
+/**
+ * POST /staff/:id/letters { type, transfer_month, addressed_to, purpose }
+ *
+ * The person is named on a letter as the government papers name them: the
+ * name, Arabic name, nationality and job title read off the QID (or the
+ * passport), with the QID and passport numbers. What was not read is the
+ * staff file's. A no-objection letter says what the company does not object
+ * to (`purpose`).
+ */
 const issue = handler(async (req, res) => {
   const type = req.body?.type;
   if (!ISSUED_TYPES.includes(type)) throw refuse(400, "BAD_TYPE", "Pick the letter to issue");
@@ -358,10 +393,13 @@ const issue = handler(async (req, res) => {
   if (!settings.company.legalName || !settings.signatory.name) {
     throw refuse(409, "COMPANY_MISSING", "Fill in the company details and the signatory in Settings first");
   }
-  const [qid, payRows] = await Promise.all([
-    HrDocument.findOne({ employee: employee._id, type: "qid" }).select("number").lean(),
+  const purpose = text(req.body?.purpose, 300);
+  if (type === "no_objection" && !purpose) throw refuse(400, "MISSING", "Say what the company does not object to");
+  const [papers, payRows] = await Promise.all([
+    HrDocument.find({ employee: employee._id, type: { $in: ["qid", "passport"] } }).select("type number expiresAt read updatedAt").lean(),
     NEEDS_PAY.includes(type) ? HrCompensation.find({ employee: employee._id }).sort({ effectiveFrom: 1, createdAt: 1 }).lean() : [],
   ]);
+  const official = facts.officialIdentity(employee, papers);
   const day = today();
   const data = {
     company: letterhead(settings),
@@ -369,16 +407,19 @@ const issue = handler(async (req, res) => {
     date: day,
     addressed_to: text(req.body?.addressed_to, 160),
     employee: {
-      name: employee.name,
-      name_ar: employee.nameAr,
+      name: official.name,
+      name_ar: official.name_ar,
       staff_no: employee.staffNo,
-      nationality: employee.nationality,
-      qid: qid?.number || "",
-      job_title: employee.jobTitle,
+      nationality: official.nationality,
+      qid: official.qid,
+      passport: official.passport,
+      job_title: official.job_title,
+      job_title_ar: official.job_title_ar,
       start_date: dayOf(employee.startDate),
       last_working_day: dayOf(employee.lastWorkingDay),
     },
   };
+  if (type === "no_objection") data.purpose = purpose;
 
   if (type === "salary_certificate") {
     const pay = payroll.payOn(payRows, day);
@@ -444,6 +485,53 @@ const readIssued = handler(async (req, res) => {
   res.json({ letter: { ...issuedRow(doc, null), data: doc.data } });
 });
 
+// ----------------------------------------------------------- head office --
+
+/** One country's people and papers at a glance: counts only, no names and no pay. */
+async function countryRow(country) {
+  // A country whose HR has never opened its settings is read with the defaults, and none are written for it.
+  const settings = (await HrSettings.findOne({})) || new HrSettings({ countryCode: country.code });
+  const employees = await HrEmployee.find({ status: { $in: ["active", "leaving"] } }).lean();
+  const [documents, checks] = await Promise.all([
+    staff.documentsOf(employees, settings),
+    facts.checksFor(employees, { settings, showsPay: false }),
+  ]);
+  const found = [...checks.values()];
+  const deadlines = found.flatMap((c) => c.deadlines);
+  const nationalities = new Map();
+  for (const employee of employees) {
+    const known = countries.fromName(employee.nationality) || countries.fromArabic(employee.nationality);
+    const name = known ? known.nationality : String(employee.nationality || "").trim() || "Not on file";
+    nationalities.set(name, (nationalities.get(name) || 0) + 1);
+  }
+  return {
+    code: country.code,
+    name: country.name,
+    staff: employees.length,
+    technicians: employees.filter((e) => e.kind === "technician").length,
+    office: employees.filter((e) => e.kind === "office").length,
+    documents_expired: documents.filter((d) => d.state === "expired").length,
+    documents_due: documents.filter((d) => d.state === "due" || d.state === "override").length,
+    contracts_ending: deadlines.filter((d) => d.key === "contract_end").length,
+    probation_ending: deadlines.filter((d) => d.key === "probation").length,
+    visas_running_out: deadlines.filter((d) => d.key.startsWith("leave_by")).length,
+    needs_look: found.reduce((sum, c) => sum + c.open.length, 0),
+    nationalities: [...nationalities.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  };
+}
+
+/** GET /overview: head office's view of every active country, one row each. */
+const overview = handler(async (req, res) => {
+  const list = (await runUnscoped(() => registry.listActiveCountries())) || [];
+  const rows = [];
+  // One country at a time, each inside its own scope.
+  for (const country of list) rows.push(await runInCountryScope(country, () => countryRow(country)));
+  await audit(req, "overview.viewed", { subject: "Every country" });
+  res.json({ countries: rows });
+});
+
 // ----------------------------------------------------------------- audit --
 
 /** GET /audit?employee_id=&page= */
@@ -471,4 +559,4 @@ const auditLog = handler(async (req, res) => {
   });
 });
 
-module.exports = { home, readSettings, saveSettings, issue, listIssued, readIssued, auditLog };
+module.exports = { home, overview, readSettings, saveSettings, issue, listIssued, readIssued, auditLog };

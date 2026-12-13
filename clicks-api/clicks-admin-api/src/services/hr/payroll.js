@@ -186,7 +186,9 @@ async function calculate(month) {
     HrLeave.find({ employee: { $in: ids }, status: "approved", from: { $lte: last }, to: { $gte: first } }).lean(),
     HrAttendanceDay.find({ employee: { $in: ids }, mark: "absent", day: { $gte: first, $lte: last } }).lean(),
     HrPayItem.find({ employee: { $in: ids }, month }).sort({ createdAt: 1 }).lean(),
-    HrDocument.find({ employee: { $in: ids }, type: "qid" }).select("employee number").lean(),
+    HrDocument.find({ employee: { $in: ids }, type: { $in: ["qid", "passport", "contract"] } })
+      .select("employee type number expiresAt read updatedAt")
+      .lean(),
     commissionJobs(month, employees),
     leaverBalances(employees.filter((e) => dayOf(e.lastWorkingDay) && dayOf(e.lastWorkingDay) <= last), settings.leave),
   ]);
@@ -203,7 +205,8 @@ async function calculate(month) {
   const leavesOf = group(leaves);
   const absencesOf = group(absences);
   const itemsOf = group(items);
-  const qidOf = new Map(qids.map((d) => [String(d.employee), d.number]));
+  const papersOf = group(qids);
+  const qidOf = new Map(qids.filter((d) => d.type === "qid").map((d) => [String(d.employee), d.number]));
 
   const slips = [];
   const runWarnings = [];
@@ -366,6 +369,8 @@ async function calculate(month) {
     const net = r2(totalEarnings - totalDeductions);
     if (!employee.bank?.iban) warnings.push("No bank account on file");
     if (!qidOf.get(key)) warnings.push("No QID number on file");
+    // What the person's papers say against the file: the QID the bank file carries, the sponsor, the contract's pay.
+    warnings.push(...require("./facts").payrollWarnings(employee, papersOf.get(key) || [], { settings, payNow, lastDay: last }));
 
     slips.push({
       countryCode: cc(),

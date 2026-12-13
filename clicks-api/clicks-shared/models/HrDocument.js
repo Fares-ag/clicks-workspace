@@ -43,6 +43,24 @@ const HrDocumentSchema = new mongoose.Schema(
     /** The front scan is one picture or page showing both faces (a card copied front above back). */
     bothSides: { type: Boolean, default: false },
     note: { type: String, default: "" },
+    /**
+     * What was read off this document's scan, when HR read it and saved it:
+     * the reading as the reader gave it (a contract's pay included, answered
+     * only to those who see pay). Cleared when the scan is replaced without
+     * being read again, so it always describes the scan on file. The staff
+     * file is checked against it.
+     */
+    read: {
+      type: new mongoose.Schema(
+        {
+          at: { type: Date, required: true },
+          by: { type: String, default: "" },
+          fields: { type: mongoose.Schema.Types.Mixed, default: {} },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     /** HR lets the person keep working past the expiry until this day. */
     override: {
       until: { type: Date, default: null },

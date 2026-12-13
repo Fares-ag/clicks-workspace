@@ -23,6 +23,7 @@ const office = require("../controllers/hr/settingsController");
 const write = requireHrRole("manager", "officer");
 const manage = requireHrRole("manager");
 const pay = requireHrRole("manager", "head_office");
+const headOffice = requireHrRole("head_office");
 const scans = upload.fields([
   { name: "front", maxCount: 1 },
   { name: "back", maxCount: 1 },
@@ -41,6 +42,10 @@ router.post("/users", manage, auth.createUser);
 router.patch("/users/:id", manage, auth.updateUser);
 
 router.get("/home", office.home);
+// Head office: every country side by side.
+router.get("/overview", headOffice, office.overview);
+// Differences between staff files and their documents, and the days coming up.
+router.get("/checks", staff.listChecks);
 router.get("/settings", office.readSettings);
 router.put("/settings", manage, office.saveSettings);
 router.get("/audit", pay, office.auditLog);
@@ -56,6 +61,8 @@ router.put("/staff/:id/bank", manage, staff.setBank);
 router.post("/staff/:id/documents", write, scans, staff.addDocument);
 router.post("/staff/:id/documents/override", manage, staff.overrideAppDocument);
 router.post("/staff/:id/letters", write, office.issue);
+router.post("/staff/:id/checks", write, staff.lookAtCheck);
+router.post("/staff/:id/probation", write, staff.decideProbation);
 router.post("/staff/:id/leaving", write, staff.startLeaving);
 router.post("/staff/:id/leaving/check", write, staff.tickLeaving);
 router.post("/staff/:id/leaving/cancel", write, staff.cancelLeaving);

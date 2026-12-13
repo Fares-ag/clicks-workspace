@@ -419,6 +419,9 @@ const blank = () => ({
   occupation_arabic: "",
   sponsor: "",
   sponsor_arabic: "",
+  // The back of a Qatar ID prints the holder's passport: the one the state knows of.
+  passport_number: "",
+  passport_expires: "",
   unsure: new Set(),
   notes: [],
 });
@@ -577,6 +580,8 @@ async function qatarId(doc) {
   const expires = await dateFor(doc, passportExpiry);
   const sureNumber = number.sure ? number.value : "";
   const sureExpiry = expires.sure ? expires.value : "";
+  put(out, "passport_number", number);
+  put(out, "passport_expires", expires);
   if (sureNumber && sureExpiry) out.notes.push(`The back prints passport ${sureNumber}, which expires on ${longDay(sureExpiry)}.`);
   else if (sureNumber) out.notes.push(`The back prints passport ${sureNumber}.`);
   else if (sureExpiry) out.notes.push(`The back prints a passport that expires on ${longDay(sureExpiry)}.`);
@@ -756,6 +761,9 @@ function mrzRows(doc) {
 
 // What a scan makes of a digit where only a digit can stand.
 const AS_DIGIT = { O: "0", Q: "0", D: "0", I: "1", L: "1", Z: "2", S: "5", B: "8", G: "6" };
+// And of a letter where only a letter can stand: a country's code (an O read as 0 is the usual one).
+const AS_LETTER = { 0: "O", 1: "I", 2: "Z", 5: "S", 6: "G", 8: "B" };
+const countryCode = (text) => [...String(text || "")].map((c) => AS_LETTER[c] || c).join("");
 
 /**
  * The second machine-readable line, put right where a scan gets it wrong in
@@ -766,7 +774,9 @@ const AS_DIGIT = { O: "0", Q: "0", D: "0", I: "1", L: "1", Z: "2", S: "5", B: "8
 function secondLine(text) {
   const line = mrzText(text);
   if (line.length < 30) return "";
-  const head = [...line.slice(0, 28)].map((c, i) => ((i === 9 || (i >= 13 && i <= 19) || (i >= 21 && i <= 27)) && AS_DIGIT[c]) || c).join("");
+  const head = [...line.slice(0, 28)]
+    .map((c, i) => ((i === 9 || (i >= 13 && i <= 19) || (i >= 21 && i <= 27)) && AS_DIGIT[c]) || (i >= 10 && i <= 12 && AS_LETTER[c]) || c)
+    .join("");
   const tail = line.slice(28);
   const digit = (c) => AS_DIGIT[c] || c;
   if (/^[<KLCE]*$/.test(tail.slice(0, -2))) {
@@ -797,18 +807,43 @@ async function machineReadings(doc) {
 }
 
 /**
+ * The name part of a first machine-readable line, as it may be: the filler
+ * signs at its end are often read as K, L, C or E, so each place where the
+ * filler may begin gives one more way to read it. Longest first.
+ */
+function nameZones(firstLine) {
+  const zone = firstLine.slice(5);
+  const zones = [zone];
+  const tail = zone.match(/<[<KLCE]*$/);
+  if (tail) {
+    for (let i = zone.length - 1; i >= tail.index; i -= 1) if (zone[i] === "<") zones.push(zone.slice(0, i));
+  }
+  return [...new Set(zones.map((text) => text.replace(/<+$/, "")))].filter(Boolean);
+}
+
+/**
  * The holder's names from the first machine-readable line. That line has no
  * check digit, and a scan reads its filler signs as letters, so a name is
- * taken from it only when the page prints the same word above. Returns
- * { surname, given } or null.
+ * taken from it only when the page prints the same: each word read on the
+ * page, or the printed name line, read as one run of capitals, spelling the
+ * same letters (a hologram over a word can spoil the page pass's reading of
+ * it). Returns { surname, given } or null.
  */
-function namesFrom(firstLine, printed) {
+function namesFrom(firstLine, printed, runs = []) {
   const zone = firstLine.slice(5);
   const tokens = (text) => text.split("<").filter(Boolean);
   const all = (text) => tokens(text).length > 0 && tokens(text).every((word) => printed.has(word));
-  if (/^[A-Z]+(<[A-Z]+)*<<[A-Z]+(<[A-Z]+)*<*$/.test(zone)) {
-    const [surname, given] = zone.replace(/<+$/, "").split("<<");
-    if (all(surname) && all(given)) return { surname: tokens(surname).join(" "), given: tokens(given).join(" "), split: true };
+  const inRun = (first, second) => {
+    const joined = [...tokens(first), ...tokens(second)].join("");
+    return joined.length >= 6 && runs.some((run) => run.includes(joined));
+  };
+  for (const text of nameZones(firstLine)) {
+    if (!/^[A-Z]+(<[A-Z]+)*<<[A-Z]+(<[A-Z]+)*$/.test(text)) continue;
+    const [surname, given] = text.split("<<");
+    // A passport prints the given names first or the surname first.
+    if ((all(surname) && all(given)) || inRun(given, surname) || inRun(surname, given)) {
+      return { surname: tokens(surname).join(" "), given: tokens(given).join(" "), split: true };
+    }
   }
   const words = [];
   for (const token of zone.split(/<+/).filter(Boolean)) {
@@ -820,6 +855,39 @@ function namesFrom(firstLine, printed) {
   if (words.length < 2 || words.length > 6) return null;
   // Where the surname ends was not read: the first word is taken as the surname, and HR is asked to check.
   return { surname: words[0], given: words.slice(1).join(" "), split: false };
+}
+
+/** Where the page prints the holder's name: the row with most of its words (two at least), and those words. */
+function nameRow(doc, name) {
+  const wanted = new Set(name.split(" "));
+  let best = null;
+  for (const row of doc.rows) {
+    const words = row.words.filter((w) => wanted.has(strip(w.text).toUpperCase()));
+    if (new Set(words.map((w) => strip(w.text).toUpperCase())).size >= 2 && (!best || words.length > best.words.length)) best = { row, words };
+  }
+  return best;
+}
+
+/**
+ * Readings of the Arabic name a passport prints under the Latin one: the
+ * strip under the name's own words (its row may take in a label above it),
+ * read at two depths. A reading counts only if it spells the Latin name's
+ * sounds (arabicNameFrom); a hologram over the name usually means none does,
+ * and the field is left for HR to type.
+ */
+async function arabicUnder(doc, { row, words }) {
+  const canvas = row.page.canvas;
+  if (!canvas || doc.exact(row)) return [];
+  const heights = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b);
+  const h = heights[Math.floor(heights.length / 2)];
+  const foot = Math.max(...words.map((w) => w.y1));
+  const left = Math.min(...words.map((w) => w.x0));
+  const readings = [];
+  for (const [top, bottom] of [[0.2, 2.6], [0.4, 3]]) {
+    const box = { x0: Math.max(0, left - h * 2), x1: canvas.width, y0: foot + h * top, y1: Math.min(canvas.height, foot + h * bottom) };
+    if (box.y1 - box.y0 > h) readings.push(...(await arabicReadings(doc, row, box, NAME_AR)));
+  }
+  return readings;
 }
 
 async function passport(doc, readings) {
@@ -868,19 +936,23 @@ async function passport(doc, readings) {
   take("date_of_birth", day(f.birthDate, false), passed("birthDate") && passed("birthDateCheckDigit"));
   take("expires", day(f.expirationDate, true), passed("expirationDate") && passed("expirationDateCheckDigit"));
   const whole = passed("compositeCheckDigit");
-  const nationality = countries.fromAlpha3(f.nationality);
+  const nationality = countries.fromAlpha3(countryCode(f.nationality));
   if (nationality) {
     out.nationality = nationality.nationality;
     if (!whole) out.unsure.add("nationality");
   }
-  const issuer = countries.fromAlpha3(bestLines[0].slice(2, 5));
+  const issuer = countries.fromAlpha3(countryCode(bestLines[0].slice(2, 5)));
   if (issuer) out.issuing_country = issuer.country;
 
   const printed = new Set(doc.rows.flatMap((row) => row.words.filter((w) => w.conf >= 80).map((w) => strip(w.text).toUpperCase())));
-  const names = namesFrom(bestLines[0], printed);
+  // The foot of the page read with the machine lines' letters: the printed name line is among them, without its spaces.
+  const runs = (await doc.machineLines()).flat().filter((line) => !line.includes("<"));
+  const names = namesFrom(bestLines[0], printed, runs);
   if (names) {
     out.holder_name = `${names.given} ${names.surname}`.trim();
     if (!names.split) out.unsure.add("holder_name");
+    const printedName = nameRow(doc, out.holder_name);
+    if (printedName) out.holder_name_arabic = arabicNameFrom(await arabicUnder(doc, printedName), out.holder_name);
   }
   if (failed) out.notes.push("Part of the machine-readable lines at the foot of the page did not pass its own check and was left empty: type what is missing.");
 

@@ -4,6 +4,7 @@
  * Pay and bank details are answered only to HR managers and head office,
  * and every answer is written to the audit log first.
  */
+const crypto = require("crypto");
 const {
   HrEmployee,
   HrCompensation,
@@ -12,6 +13,7 @@ const {
   HrLeave,
   HrPayrollRun,
   HrPayslip,
+  HrReading,
   Technician,
   TechnicianEarnings,
   Vehicle,
@@ -44,9 +46,41 @@ const staff = require("../../services/hr/staff");
 const leaveRules = require("../../services/hr/leave");
 const payroll = require("../../services/hr/payroll");
 const reader = require("../../services/hr/documentReader");
+const facts = require("../../services/hr/facts");
 const { dayStartInstant, clock } = require("../../services/hr/attendance");
 
+const { nameMatch, arabicWords } = facts;
 const text = (value, maxLength = 200) => str(value, { maxLength }).trim();
+const yes = (value) => ["1", "true"].includes(String(value ?? "").toLowerCase());
+
+/** Staff file fields a document can fill, as stored and as the API names them. */
+const SOURCE_FIELDS = {
+  nationality: "nationality",
+  dateOfBirth: "date_of_birth",
+  nameAr: "name_ar",
+  startDate: "start_date",
+  contractEnd: "contract_end",
+  contractType: "contract_type",
+  probationEnd: "probation_end",
+  jobTitle: "job_title",
+  jobTitleAr: "job_title_ar",
+};
+
+/** Where each fact on the file came from, by its API name: { nationality: { type, label, document_id, at } }. */
+function sourcesOut(employee) {
+  const raw = employee.sources instanceof Map ? Object.fromEntries(employee.sources) : employee.sources || {};
+  const out = {};
+  for (const [field, source] of Object.entries(raw)) {
+    if (!SOURCE_FIELDS[field] || !source?.type) continue;
+    out[SOURCE_FIELDS[field]] = {
+      type: source.type,
+      label: staff.DOCUMENT_LABELS[source.type] || source.type,
+      document_id: source.document ? String(source.document) : null,
+      at: dayOf(source.at),
+    };
+  }
+  return out;
+}
 
 const APP_NAMES = { technician: "Technician app", admin: "Admin", financeUser: "Finance portal" };
 const appOf = (e) => (e.technician ? APP_NAMES.technician : e.admin ? APP_NAMES.admin : e.financeUser ? APP_NAMES.financeUser : "");
@@ -116,6 +150,16 @@ function profile(employee, manager) {
     leaving_reason: employee.leavingReason,
     notes: employee.notes,
     record_status: employee.status,
+    sources: sourcesOut(employee),
+    probation_decision: employee.probation?.outcome
+      ? {
+          outcome: employee.probation.outcome,
+          end: dayOf(employee.probation.end),
+          note: employee.probation.note,
+          by: employee.probation.by,
+          at: dayOf(employee.probation.at),
+        }
+      : null,
   };
 }
 
@@ -189,6 +233,9 @@ const list = handler(async (req, res) => {
   if (q) {
     const safe = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     filter.$or = ["name", "nameAr", "staffNo", "phone", "jobTitle"].map((f) => ({ [f]: { $regex: safe, $options: "i" } }));
+    // A QID, passport, licence or permit number finds its holder, typed or read off the scan.
+    const holders = await facts.staffWithNumber(q);
+    if (holders.length) filter.$or.push({ _id: { $in: holders.map(objectId) } });
   }
   const [employees, settings, counts, teams] = await Promise.all([
     HrEmployee.find(filter).sort({ name: 1 }).limit(1000).lean(),
@@ -250,6 +297,10 @@ const update = handler(async (req, res) => {
     throw refuse(400, "OWN_MANAGER", "A person cannot be their own manager");
   }
   employee.set(data);
+  // A fact typed over is HR's own, no longer the document's. A field sent back unchanged keeps its source.
+  for (const field of Object.keys(data)) {
+    if (employee.sources?.has(field) && employee.isModified(field)) employee.sources.delete(field);
+  }
   await employee.save();
   await audit(req, "staff.updated", { employee, detail: { fields: Object.keys(data) } });
   const manager = employee.manager ? await HrEmployee.findById(employee.manager).select("name jobTitle").lean() : null;
@@ -304,6 +355,7 @@ const read = handler(async (req, res) => {
       .limit(10)
       .lean(),
   ]);
+  const checks = await checksOut(req, employee, settings);
   res.json({
     staff: {
       ...profile(employee, manager),
@@ -313,9 +365,95 @@ const read = handler(async (req, res) => {
     leave: balances.get(String(employee._id)),
     upcoming_leave: upcoming.map((l) => ({ id: String(l._id), type: l.type, from: l.from, to: l.to, days: l.days, status: l.status })),
     from_apps: apps,
+    checks,
     can_see_pay: seesPay(req),
     can_read_documents: reader.isReady() && reader.isOn(settings),
   });
+});
+
+// ------------------------------------------------------- needs a look --
+
+const issueOut = ({ key, sig, tone, text, pay, looked }) => ({ key, sig, tone, text, pay: Boolean(pay), looked: looked || null });
+
+/** One person's differences and coming days, for their file. Pay ones are shown only to those who see pay, and recorded. */
+async function checksOut(req, employee, settings) {
+  const found = (await facts.checksFor([employee], { settings, showsPay: seesPay(req) })).get(String(employee._id));
+  if ([...found.open, ...found.seen].some((issue) => issue.pay)) await audit(req, "pay.compared_with_contract", { employee });
+  return { open: found.open.map(issueOut), seen: found.seen.map(issueOut), deadlines: found.deadlines };
+}
+
+/** GET /checks: everyone whose file needs a look, and the days coming up. */
+const listChecks = handler(async (req, res) => {
+  const people = await facts.everyone({ showsPay: seesPay(req) });
+  const shown = people.filter((p) => p.open.length || p.deadlines.length || p.seen.length);
+  if (shown.some((p) => [...p.open, ...p.seen].some((issue) => issue.pay))) await audit(req, "pay.compared_with_contract", { subject: "Needs a look" });
+  res.json({
+    people: shown.map((p) => ({
+      ...row(p.employee),
+      open: p.open.map(issueOut),
+      seen: p.seen.map(issueOut),
+      deadlines: p.deadlines,
+    })),
+    counts: {
+      open: shown.reduce((sum, p) => sum + p.open.length, 0),
+      people: shown.filter((p) => p.open.length).length,
+      deadlines: shown.reduce((sum, p) => sum + p.deadlines.length, 0),
+    },
+    can_see_pay: seesPay(req),
+  });
+});
+
+/**
+ * POST /staff/:id/checks { key, sig, note } marks a difference as looked at
+ * and left as it is; { key, undo: true } shows it again. Only a difference
+ * the file has now, with the same values, can be marked.
+ */
+const lookAtCheck = handler(async (req, res) => {
+  const employee = await load(req.params.id);
+  const key = text(req.body?.key, 80);
+  if (!key) throw refuse(400, "MISSING", "Say which difference");
+  const others = (employee.looked || []).filter((l) => l.key !== key);
+  if (yes(req.body?.undo)) {
+    employee.looked = others;
+  } else {
+    const settings = await getSettings();
+    const found = (await facts.checksFor([employee], { settings, showsPay: seesPay(req) })).get(String(employee._id));
+    const issue = [...found.open, ...found.seen].find((i) => i.key === key);
+    if (!issue || issue.sig !== String(req.body?.sig ?? "")) {
+      throw refuse(409, "CHANGED", "That difference has changed since the page was opened. Look at it again.");
+    }
+    employee.looked = [...others, { key, sig: issue.sig, note: text(req.body?.note, 300), by: actorName(req), at: new Date() }];
+  }
+  await employee.save();
+  await audit(req, yes(req.body?.undo) ? "checks.reopened" : "checks.looked", { employee, detail: { key } });
+  res.json({ checks: await checksOut(req, employee, await getSettings()) });
+});
+
+/**
+ * POST /staff/:id/probation { outcome: passed | extended, until, note }:
+ * the decision at the end of probation. Extending moves the probation end
+ * to `until`, and the reminder comes back before the new end.
+ */
+const decideProbation = handler(async (req, res) => {
+  const employee = await load(req.params.id);
+  const end = dayOf(employee.probationEnd);
+  if (!end) throw refuse(409, "NO_PROBATION", "This staff file has no probation end date");
+  const outcome = req.body?.outcome;
+  if (!["passed", "extended"].includes(outcome)) throw refuse(400, "BAD_OUTCOME", "Pick passed or extended");
+  const note = text(req.body?.note, 300);
+  if (outcome === "extended") {
+    const until = req.body?.until;
+    if (!isDay(until) || until <= end) throw refuse(400, "BAD_DATE", "Give the new end of probation, after the current one");
+    const started = dayOf(employee.startDate);
+    if (started && daysBetween(started, until) > 365) throw refuse(400, "TOO_LONG", "Probation cannot run past a year from the start date");
+    employee.probationEnd = fromDay(until);
+    employee.sources?.delete("probationEnd");
+  }
+  employee.probation = { outcome, end: fromDay(end), note, by: actorName(req), at: new Date() };
+  await employee.save();
+  await audit(req, "probation.decided", { employee, detail: { outcome, end, until: outcome === "extended" ? req.body.until : undefined, note } });
+  const manager = employee.manager ? await HrEmployee.findById(employee.manager).select("name jobTitle").lean() : null;
+  res.json({ staff: profile(employee, manager), checks: await checksOut(req, employee, await getSettings()) });
 });
 
 // ------------------------------------------------------------------- pay --
@@ -372,6 +510,12 @@ const setPay = handler(async (req, res) => {
     if (!name || amount === null) throw refuse(400, "BAD_ALLOWANCE", "Each allowance needs a name and an amount");
     if (amount > 0) allowances.push({ name, amount: r2(amount) });
   }
+  const pay = await createPay(req, employee, { effective, basic, allowances, note: text(req.body?.note, 300) });
+  res.status(201).json({ pay: payRow(pay) });
+});
+
+/** Writes a pay row from a day on, and works the draft payrolls of that month and after out again. */
+async function createPay(req, employee, { effective, basic, allowances, note, source = null }) {
   await payroll.assertMonthOpen(monthOf(effective));
   const pay = await HrCompensation.create({
     countryCode: cc(),
@@ -379,17 +523,17 @@ const setPay = handler(async (req, res) => {
     effectiveFrom: fromDay(effective),
     basic: r2(basic),
     allowances,
-    note: text(req.body?.note, 300),
+    note,
     createdBy: actorName(req),
   });
   await audit(req, "pay.changed", {
     employee,
-    detail: { effective_from: effective, basic: pay.basic, allowances: pay.allowances },
+    detail: { effective_from: effective, basic: pay.basic, allowances: pay.allowances, ...(source ? { from: source } : {}) },
   });
   const drafts = await HrPayrollRun.find({ status: "draft", month: { $gte: monthOf(effective) } });
   for (const run of drafts) await payroll.recalculate(run);
-  res.status(201).json({ pay: payRow(pay) });
-});
+  return pay;
+}
 
 /** PUT /staff/:id/bank { name, iban } */
 const setBank = handler(async (req, res) => {
@@ -483,7 +627,74 @@ async function takeScans(req, doc, employee) {
   return replaced;
 }
 
-/** POST /staff/:id/documents (form: type, title, number, issued, expires, note, front, back, both_sides) */
+const sha256 = (buffer) => crypto.createHash("sha256").update(buffer).digest("hex");
+const sentScans = (req) => [req.files?.front?.[0], req.files?.back?.[0]].filter(Boolean);
+
+/**
+ * The reading saved with a document (form field reading_id): the one its
+ * token names, when it was of this person and of the scan being saved: the
+ * same files uploaded again, or, with nothing uploaded, the same files this
+ * document already has. A token is used once.
+ */
+async function takeReading(req, doc, employee) {
+  const token = text(req.body?.reading_id, 64);
+  if (!token) return null;
+  const saved = await HrReading.findOneAndDelete({ token });
+  if (!saved || (saved.employee && String(saved.employee) !== String(employee._id))) return null;
+  const sent = sentScans(req).map((file) => sha256(file.buffer));
+  const same = sent.length
+    ? sent.length === saved.hashes.length && sent.every((hash, i) => hash === saved.hashes[i])
+    : Boolean(saved.document) &&
+      String(saved.document) === String(doc._id) &&
+      String(saved.stored.map(String)) === String([doc.front, doc.back].filter(Boolean).map(String));
+  const kind = saved.reading?.type;
+  // A reading of another kind of document says nothing about this one (one kind of visa for another aside).
+  const fits = !kind || kind === doc.type || MANY_TYPES.includes(doc.type) || (VISAS.has(kind) && VISAS.has(doc.type));
+  return same && fits ? saved : null;
+}
+
+/** Keeps the reading on the document; a scan replaced without being read loses the old one. */
+function keepReading(req, doc, reading) {
+  if (reading) doc.read = { at: reading.createdAt, by: reading.by, fields: reading.reading };
+  else if (sentScans(req).length) doc.read = null;
+}
+
+/** Puts what the reading has and the file lacks on the file, and notes which document each fact came from. */
+async function fillFromReading(req, employee, doc, reading) {
+  const gaps = staffFileGaps(reading, employee);
+  if (!Object.keys(gaps).length) return [];
+  const data = fields(gaps);
+  employee.set(data);
+  if (!employee.sources) employee.sources = new Map();
+  for (const field of Object.keys(data)) employee.sources.set(field, { type: doc.type, document: doc._id, at: new Date() });
+  await employee.save();
+  await audit(req, "staff.filled_from_document", { employee, detail: { type: doc.type, fields: Object.keys(gaps) } });
+  return Object.keys(gaps);
+}
+
+/** The contract's pay set on the file, as payOffer offers it. Null when nothing is offered. */
+async function payFromReading(req, employee, reading) {
+  const offer = await payOffer(req, employee, reading);
+  if (!offer) return null;
+  const pay = await createPay(req, employee, {
+    effective: offer.effective_from,
+    basic: offer.basic,
+    allowances: offer.allowances.map((a) => ({ name: text(a.name, 60), amount: r2(a.amount) })).filter((a) => a.name && a.amount > 0),
+    note: `From the employment contract read on ${longDay(today())}`,
+    source: "employment contract",
+  });
+  return payRow(pay);
+}
+
+/** After a document is saved with its reading: the staff file filled (fill=1) and the contract's pay set (set_pay=1), when asked. */
+async function afterReading(req, employee, doc, reading) {
+  if (!reading) return { filled: [], pay: null };
+  const filled = yes(req.body?.fill) ? await fillFromReading(req, employee, doc, reading.reading) : [];
+  const pay = yes(req.body?.set_pay) ? await payFromReading(req, employee, reading.reading) : null;
+  return { filled, pay };
+}
+
+/** POST /staff/:id/documents (form: type, title, number, issued, expires, note, front, back, both_sides, reading_id, fill, set_pay) */
 const addDocument = handler(async (req, res) => {
   const employee = await load(req.params.id);
   const type = text(req.body?.type, 30);
@@ -493,23 +704,28 @@ const addDocument = handler(async (req, res) => {
   let doc = MANY_TYPES.includes(type) ? null : await HrDocument.findOne({ employee: employee._id, type });
   if (!doc) doc = new HrDocument({ countryCode: cc(), employee: employee._id, type });
   doc.set(data);
+  const reading = await takeReading(req, doc, employee);
   const replaced = await takeScans(req, doc, employee);
+  keepReading(req, doc, reading);
   await doc.save();
   if (replaced.length) await HrFile.deleteMany({ _id: { $in: replaced } });
   if (data.expiresAt !== undefined) await staff.writeExpiryToApp(employee, type, dayOf(data.expiresAt));
-  await audit(req, "document.saved", { employee, detail: { type, expires: dayOf(doc.expiresAt) } });
+  await audit(req, "document.saved", { employee, detail: { type, expires: dayOf(doc.expiresAt), read: Boolean(reading) } });
+  const after = await afterReading(req, employee, doc, reading);
   const settings = await getSettings();
-  res.status(201).json({ documents: await staff.documentsOf([employee], settings) });
+  res.status(201).json({ documents: await staff.documentsOf([employee], settings), ...after });
 });
 
-/** PATCH /documents/:id */
+/** PATCH /documents/:id (form: as when adding) */
 const updateDocument = handler(async (req, res) => {
   const doc = objectId(req.params.id) ? await HrDocument.findById(req.params.id) : null;
   if (!doc) throw refuse(404, "NOT_FOUND", "That document was not found");
   const employee = await load(doc.employee);
   const data = documentFields(req.body);
   doc.set(data);
+  const reading = await takeReading(req, doc, employee);
   const replaced = await takeScans(req, doc, employee);
+  keepReading(req, doc, reading);
   // A new expiry date ends an earlier permission to work past the old one.
   if (data.expiresAt !== undefined) {
     doc.override = { until: null, reason: "", by: "", at: null };
@@ -517,9 +733,10 @@ const updateDocument = handler(async (req, res) => {
   await doc.save();
   if (replaced.length) await HrFile.deleteMany({ _id: { $in: replaced } });
   if (data.expiresAt !== undefined) await staff.writeExpiryToApp(employee, doc.type, dayOf(data.expiresAt));
-  await audit(req, "document.saved", { employee, detail: { type: doc.type, expires: dayOf(doc.expiresAt) } });
+  await audit(req, "document.saved", { employee, detail: { type: doc.type, expires: dayOf(doc.expiresAt), read: Boolean(reading) } });
+  const after = await afterReading(req, employee, doc, reading);
   const settings = await getSettings();
-  res.json({ documents: await staff.documentsOf([employee], settings) });
+  res.json({ documents: await staff.documentsOf([employee], settings), ...after });
 });
 
 /** DELETE /documents/:id */
@@ -570,53 +787,7 @@ const overrideAppDocument = handler(async (req, res) => {
 const longDay = (day) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(fromDay(day));
 
-/** The words of a name, without case, marks or punctuation. */
-const nameWords = (name) =>
-  String(name || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .split(/[^a-z]+/)
-    .filter((word) => word.length > 1);
-
-/** The words of a name in Arabic, with the spellings that vary from one document to the next made one. */
-const arabicWords = (name) =>
-  String(name || "")
-    .normalize("NFKC")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627")
-    .replace(/\u0629/g, "\u0647")
-    .replace(/\u0649/g, "\u064A")
-    .split(/[^\u0621-\u064A]+/)
-    .filter((word) => word.length > 1);
-
-/** True when one name's words are all in the other: "Arjun Nair" and "NAIR ARJUN KUMAR". */
-function sameWords(a, b) {
-  const [short, long] = [a, b].sort((x, y) => x.length - y.length);
-  return short.length > 0 && short.every((word) => long.includes(word));
-}
-
-/** "same", or "partial" when the document prints one name (a first name alone) and the file has more. */
-const matched = (printed, filed) => (printed.length === 1 && filed.length > 1 ? "partial" : "same");
-
-/**
- * Whether the name on a document is the staff file's: "same", "partial"
- * (only one of the names is printed, and it is one of the file's),
- * "different", "unknown" (the document's name is in a script the file has
- * no name in) or "none" (no name was read). The Latin name decides when both
- * have one; a name printed only in Arabic is compared with the file's Arabic name.
- */
-function nameMatch(reading, employee) {
-  if (!employee) return "none";
-  const latin = nameWords(reading.holder_name);
-  const arabic = arabicWords(reading.holder_name_ar);
-  if (!latin.length && !arabic.length) return "none";
-  const fileLatin = nameWords(employee.name);
-  const fileArabic = arabicWords(employee.nameAr || employee.name);
-  if (latin.length && fileLatin.length) return sameWords(latin, fileLatin) ? matched(latin, fileLatin) : "different";
-  if (arabic.length && fileArabic.length) return sameWords(arabic, fileArabic) ? matched(arabic, fileArabic) : "different";
-  return "unknown";
-}
+// Names are compared as facts.nameMatch does: the same words, in any order.
 
 const VISAS = new Set(["business_visa", "work_visa", "visit_visa"]);
 
@@ -777,16 +948,30 @@ function contractChecks(reading, { employee = null, qidNumber = "", payNow = nul
 }
 
 /**
- * The contract's pay, offered for a staff file that has none yet, to an HR
- * manager (who alone may set pay): from the day work starts. Not offered when
- * its lines do not add up, or the month it starts in is with finance or locked.
+ * The contract's pay, offered to an HR manager (who alone may set pay) to
+ * become the staff file's pay, the pay every payslip is worked out from:
+ *  - for a file with no pay yet, from the day the contract's work starts;
+ *  - for a file whose pay is older than the contract (a renewal or a new
+ *    contract on new terms) and not the contract's, from the contract's
+ *    start, after the pay on file now (`replaces`).
+ * A contract that started before the latest pay row is not offered: the pay
+ * was changed since, and any difference is shown under "Needs a look". Not
+ * offered either when its lines do not add up, or the month it starts in is
+ * with finance or locked.
  */
 async function payOffer(req, employee, reading) {
   const pay = reading.contract?.pay;
   if (!employee || !pay || req.hrUser?.role !== "manager" || pay.adds_up === false) return null;
   if (nameMatch(reading, employee) === "different") return null;
   const from = reading.contract.start_date || reading.issued;
-  if (!from || (await HrCompensation.exists({ employee: employee._id }))) return null;
+  if (!from) return null;
+  const total = pay.basic + pay.allowances.reduce((sum, a) => sum + a.amount, 0);
+  const rows = await HrCompensation.find({ employee: employee._id }).sort({ effectiveFrom: 1, createdAt: 1 }).lean();
+  const latest = rows[rows.length - 1] || null;
+  if (latest) {
+    if (from <= dayOf(latest.effectiveFrom)) return null;
+    if (Math.abs(payroll.monthlyTotal(latest) - total) < 0.01 && Math.abs(latest.basic - pay.basic) < 0.01) return null;
+  }
   try {
     await payroll.assertMonthOpen(monthOf(from));
   } catch {
@@ -796,10 +981,11 @@ async function payOffer(req, employee, reading) {
     effective_from: from,
     basic: pay.basic,
     allowances: pay.allowances,
-    total: pay.basic + pay.allowances.reduce((sum, a) => sum + a.amount, 0),
+    total,
     currency: pay.currency || currency(),
     note: "From the employment contract",
     unsure: pay.unsure.length > 0,
+    replaces: latest ? { effective_from: dayOf(latest.effectiveFrom), basic: latest.basic, total: payroll.monthlyTotal(latest) } : null,
   };
 }
 
@@ -817,12 +1003,15 @@ const readScan = handler(async (req, res) => {
   }
   const employee = req.body?.employee_id ? await load(req.body.employee_id) : null;
   const picked = DOCUMENT_TYPES.includes(req.body?.type) ? req.body.type : "";
-  let files = [req.files?.front?.[0], req.files?.back?.[0]].filter(Boolean);
+  const uploaded = sentScans(req);
+  let files = uploaded;
+  let storedDoc = null;
   if (!files.length && req.body?.document_id) {
     const doc = objectId(String(req.body.document_id)) ? await HrDocument.findById(req.body.document_id) : null;
     if (!doc || (employee && String(doc.employee) !== String(employee._id))) {
       throw refuse(404, "NOT_FOUND", "That document was not found");
     }
+    storedDoc = doc;
     const stored = await HrFile.find({ _id: { $in: [doc.front, doc.back].filter(Boolean) } }).select("+data");
     files = [doc.front, doc.back]
       .map((id) => stored.find((file) => String(file._id) === String(id)))
@@ -840,6 +1029,21 @@ const readScan = handler(async (req, res) => {
   });
   const expected = picked && !MANY_TYPES.includes(picked) ? staff.DOCUMENT_LABELS[picked] : "";
   const reading = await reader.readDocument({ files, expected, expectedKind: picked && !MANY_TYPES.includes(picked) ? picked : "" });
+  // Kept for a day, whole, so that saving the document with this scan keeps what was read (readingId).
+  let readingId = "";
+  if (reading.readable) {
+    readingId = crypto.randomBytes(18).toString("hex");
+    await HrReading.create({
+      countryCode: cc(),
+      token: readingId,
+      employee: employee?._id || null,
+      document: storedDoc?._id || null,
+      stored: storedDoc ? [storedDoc.front, storedDoc.back].filter(Boolean) : [],
+      hashes: uploaded.map((file) => sha256(file.buffer)),
+      reading: JSON.parse(JSON.stringify(reading)),
+      by: actorName(req),
+    });
+  }
   // A contract's pay is answered only to those who see pay, and, like every answer about pay, written to the audit log first.
   const showsPay = seesPay(req);
   if (reading.contract?.pay && !showsPay) reading.contract.pay = null;
@@ -853,6 +1057,7 @@ const readScan = handler(async (req, res) => {
     contractContext = { qidNumber: String(qid?.number || "").replace(/\D/g, ""), payNow: payroll.payOn(payRows, today()) || null, showsPay };
   }
   res.json({
+    reading_id: readingId,
     reading: { ...reading, type_label: reading.type ? staff.DOCUMENT_LABELS[reading.type] : "" },
     checks: [
       ...readingChecks(reading, { employee, picked, kept: Boolean(req.body?.keep_kind) }),
@@ -1078,6 +1283,9 @@ module.exports = {
   overrideAppDocument,
   readScan,
   readFile,
+  listChecks,
+  lookAtCheck,
+  decideProbation,
   listLeaving,
   startLeaving,
   tickLeaving,

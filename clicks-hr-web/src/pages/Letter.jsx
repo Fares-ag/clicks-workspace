@@ -11,6 +11,9 @@ const stop = (name) => (/\.\s*$/.test(String(name || "")) ? "" : ".");
 // issued: everything on it comes from the copy kept with its reference
 // number, not from the staff file as it is today.
 
+// The name, nationality and job title are as the QID (or the passport) prints
+// them, when its scan was read; letters issued before that show the staff
+// file's, and no passport row.
 function EmployeeRows({ employee, extra = [] }) {
   return (
     <>
@@ -18,6 +21,14 @@ function EmployeeRows({ employee, extra = [] }) {
         <td className="doc-label">Full Name</td>
         <td>{employee.name}</td>
       </tr>
+      {employee.name_ar ? (
+        <tr>
+          <td className="doc-label">Name in Arabic</td>
+          <td dir="rtl" lang="ar">
+            {employee.name_ar}
+          </td>
+        </tr>
+      ) : null}
       <tr>
         <td className="doc-label">Nationality</td>
         <td>{employee.nationality}</td>
@@ -26,9 +37,25 @@ function EmployeeRows({ employee, extra = [] }) {
         <td className="doc-label">Qatari ID (QID)</td>
         <td>{employee.qid}</td>
       </tr>
+      {employee.passport ? (
+        <tr>
+          <td className="doc-label">Passport Number</td>
+          <td>{employee.passport}</td>
+        </tr>
+      ) : null}
       <tr>
         <td className="doc-label">Position / Job Title</td>
-        <td>{employee.job_title}</td>
+        <td>
+          {employee.job_title}
+          {employee.job_title_ar ? (
+            <>
+              {employee.job_title ? " · " : ""}
+              <bdi dir="rtl" lang="ar">
+                {employee.job_title_ar}
+              </bdi>
+            </>
+          ) : null}
+        </td>
       </tr>
       <tr>
         <td className="doc-label">Date of Joining</td>
@@ -138,6 +165,44 @@ function EmploymentCertificate({ letter }) {
   );
 }
 
+function NoObjection({ letter }) {
+  const { data } = letter;
+  const { company } = data;
+  const since = data.employee.start_date ? (
+    <>
+      {" "}
+      since <strong>{slashDate(data.employee.start_date)}</strong>
+    </>
+  ) : null;
+  return (
+    <Sheet company={company}>
+      <Addressee to={data.addressed_to || undefined} date={data.date} refNo={letter.ref_no} />
+      <h1 className="doc-title">No Objection Certificate</h1>
+      <p>
+        This is to certify that the employee specified below is employed by <strong>{company.legal_name}</strong>
+        {since} and continues to be an active staff member to date.
+      </p>
+      <p>
+        <strong>{company.legal_name}</strong> has no objection to {String(data.purpose || "").replace(/\.\s*$/, "")}.
+      </p>
+
+      <h2 className="doc-section">Employee Profile</h2>
+      <table className="doc-table doc-table--striped">
+        <TableHead />
+        <tbody>
+          <EmployeeRows employee={data.employee} />
+        </tbody>
+      </table>
+
+      <p className="doc-closing">
+        This letter is issued upon the employee&rsquo;s request, without any obligation or liability whatsoever on{" "}
+        <strong>{company.legal_name}</strong>{stop(company.legal_name)}
+      </p>
+      <Signature company={company} />
+    </Sheet>
+  );
+}
+
 function EndOfService({ letter }) {
   const { data } = letter;
   const { company, end_of_service: eos } = data;
@@ -224,6 +289,7 @@ const KINDS = {
   salary_certificate: SalaryCertificate,
   employment_certificate: EmploymentCertificate,
   end_of_service: EndOfService,
+  no_objection: NoObjection,
 };
 
 function Letter() {

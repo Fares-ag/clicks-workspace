@@ -68,6 +68,52 @@ const HrEmployeeSchema = new mongoose.Schema(
       asOf: { type: Date, default: null },
     },
 
+    /**
+     * Where a fact on the file came from, when it was taken from a document
+     * read off its scan: field name (nationality, dateOfBirth...) to the
+     * document. Typing the field again removes its entry.
+     */
+    sources: {
+      type: Map,
+      of: new mongoose.Schema(
+        {
+          type: { type: String, default: "" },
+          document: { type: ObjectId, ref: "HrDocument", default: null },
+          at: { type: Date, default: null },
+        },
+        { _id: false }
+      ),
+      default: () => new Map(),
+    },
+    /**
+     * Differences between the file and its documents that HR has looked at
+     * and left as they are. `sig` is the values compared: a difference that
+     * changes shows again.
+     */
+    looked: {
+      type: [
+        new mongoose.Schema(
+          {
+            key: { type: String, required: true },
+            sig: { type: String, default: "" },
+            note: { type: String, default: "" },
+            by: { type: String, default: "" },
+            at: { type: Date, default: Date.now },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    /** The decision on the probation that ended on `end`: passed, or extended (to the new probationEnd). */
+    probation: {
+      outcome: { type: String, enum: ["", "passed", "extended"], default: "" },
+      end: { type: Date, default: null },
+      note: { type: String, default: "" },
+      by: { type: String, default: "" },
+      at: { type: Date, default: null },
+    },
+
     /** Where the salary is paid. Manager only; never read by default. */
     bank: {
       name: { type: String, default: "", select: false },

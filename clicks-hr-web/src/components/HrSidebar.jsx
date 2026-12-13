@@ -10,6 +10,7 @@ function HrSidebar({ isOpen = true, onNavigate, counts = {} }) {
     { label: "Home", icon: "/icons/nav/layout-dashboard.svg", to: "/home" },
     { label: "Staff", icon: "/icons/nav/users.svg", to: "/staff" },
     { label: "Documents", icon: "/icons/nav/id-card.svg", to: "/documents", badge: counts.documents },
+    { label: "Needs a look", icon: "/icons/nav/scan-search.svg", to: "/checks", badge: counts.checks },
     { label: "Hiring", icon: "/icons/nav/user-plus.svg", to: "/hiring", badge: counts.applicants },
     { label: "Leave", icon: "/icons/nav/calendar-days.svg", to: "/leave", badge: counts.leave },
     { label: "Attendance", icon: "/icons/nav/history.svg", to: "/attendance" },

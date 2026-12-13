@@ -183,7 +183,9 @@ async function load(files, { expectedKind = "", quarters = 0 } = {}) {
    * of a passport's machine-readable lines: the lines of text found there,
    * read two ways. The page pass, looking for words, makes little of these lines.
    */
-  const machineLines = async () => {
+  let machine = null;
+  const machineLines = () => (machine = machine || readMachineLines());
+  const readMachineLines = async () => {
     const found = [];
     for (const page of pages) {
       if (!page.canvas) continue;
@@ -288,6 +290,8 @@ async function readOnce(files, options = {}) {
     occupation_arabic: out.occupation_arabic,
     sponsor: out.sponsor,
     sponsor_arabic: out.sponsor_arabic,
+    passport_number: out.passport_number || "",
+    passport_expires: out.passport_expires || "",
     // An employment contract's own details (start, term, probation, pay), and an end date worked out from its term.
     contract: out.contract || null,
     expires_from_term: Boolean(out.expires_from_term && out.expires),
