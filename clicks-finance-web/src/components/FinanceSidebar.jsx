@@ -5,6 +5,7 @@ import { logout } from "../store/authSlice";
 import { useMoneyRequestAlerts } from "./useMoneyRequestAlerts";
 import { useGetRepzoStatusQuery } from "../store/repzoApi";
 import { useGetPackageSaleCountsQuery } from "../store/packageSalesApi";
+import { useMeQuery } from "../store/portalApi";
 import "./AdminSidebar.css";
 
 const navItems = [
@@ -18,6 +19,9 @@ const navItems = [
   { label: "Settlements", icon: "/icons/nav/clipboard-check.svg", to: "/settlements" },
   { label: "Cash box", icon: "/icons/nav/vault.svg", to: "/cash-box" },
   { label: "Refunds", icon: "/icons/nav/banknote-arrow-down.svg", to: "/refunds" },
+  // The monthly pay HR sends for approval. Salaries are for finance admins
+  // only; the server refuses everyone else.
+  { label: "Payroll", icon: "/icons/nav/circle-dollar-sign.svg", to: "/payroll", adminOnly: true },
   { label: "Monthly report", icon: "/icons/nav/file-chart-column.svg", to: "/reports" },
 ];
 // Shown only where the market's books are kept in Repzo.
@@ -31,7 +35,13 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
   const token = useSelector((state) => state.auth.token);
   const { data: repzo } = useGetRepzoStatusQuery(undefined, { skip: !token, pollingInterval: 120000 });
   const { data: saleCounts } = useGetPackageSaleCountsQuery(undefined, { skip: !token, pollingInterval: 60000 });
-  const items = repzo?.available ? [...navItems, repzoItem] : navItems;
+  // The role as the server has it now; the one from sign-in until it answers.
+  const signedInRole = useSelector((state) => state.auth.user?.role);
+  const { data: me } = useMeQuery(undefined, { skip: !token });
+  const isAdmin = (me?.user?.role || signedInRole) === "admin";
+  const items = (repzo?.available ? [...navItems, repzoItem] : navItems).filter(
+    (item) => !item.adminOnly || isAdmin
+  );
   // What needs finance: items that failed, and jobs changed after they were sent.
   const badges = {
     ...requestCounts,

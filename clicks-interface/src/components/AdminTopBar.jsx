@@ -4,6 +4,7 @@ import { getEffectiveRole } from "../utils/authRole";
 import { isOpsRole } from "../utils/adminRoles";
 import AdminNotificationBell from "./AdminNotificationBell.jsx";
 import MarketChip from "./MarketChip.jsx";
+import OfficeCheckIn from "./OfficeCheckIn.jsx";
 import "./AdminTopBar.css";
 
 const AdminTopBar = ({ onToggleSidebar }) => {
@@ -35,6 +36,8 @@ const AdminTopBar = ({ onToggleSidebar }) => {
         </button>
       </div>
       <div className="topbar-right">
+        {/* Draws nothing unless HR has switched office check-in on. */}
+        <OfficeCheckIn />
         <MarketChip />
         {isOpsRole(role) && <AdminNotificationBell />}
         <img

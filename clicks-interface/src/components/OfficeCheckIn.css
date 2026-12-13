@@ -1,0 +1,50 @@
+/* Office check-in in the top bar: quiet, beside the person's name. */
+.office-checkin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 16px;
+  font-family: var(--font-family);
+  white-space: nowrap;
+}
+
+.office-checkin-text {
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary, #667085);
+  font-variant-numeric: tabular-nums;
+}
+
+.office-checkin-btn {
+  height: 28px;
+  padding: 0 12px;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-white);
+  font-family: var(--font-family);
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.office-checkin-btn:hover:not(:disabled),
+.office-checkin-btn:focus-visible {
+  background: var(--color-secondary-light);
+  border-color: var(--color-secondary-hover);
+}
+
+.office-checkin-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .office-checkin {
+    margin-right: 8px;
+  }
+  .office-checkin-text {
+    display: none;
+  }
+}

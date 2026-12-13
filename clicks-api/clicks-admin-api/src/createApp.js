@@ -155,7 +155,12 @@ function createAdminApp() {
   app.use("/api/service-requests", require("./routes/serviceRequests"));
   app.use("/api/business", require("./routes/businessPortal"));
   app.use("/api/businesses", require("./routes/businesses"));
+  // Before /api/finance: the finance portal's payroll approval has its own role check.
+  app.use("/api/finance/payroll", require("./routes/financePayroll"));
+  app.use("/api/finance/office-attendance", require("./routes/officeAttendance").finance);
+  app.use("/api/office-attendance", require("./routes/officeAttendance").admin);
   app.use("/api/finance", require("./routes/financePortal"));
+  app.use("/api/hr", require("./routes/hr"));
   app.use("/api/finance-users", require("./routes/financeUsers"));
   app.use("/api/finance-overview", require("./routes/financeOverview"));
   app.use("/api/technician-activity", require("./routes/technicianActivity"));

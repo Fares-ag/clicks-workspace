@@ -115,6 +115,13 @@ async function recordTechnicianNotification({
     // 11000: this notification is already recorded.
     if (err?.code !== 11000) {
       console.error("[notification] failed to record technician notification:", err.message);
+      return null;
+    }
+    // The same thing reported twice (a cancel by both APIs) can be saved in
+    // either order. When the report without the text won, add the text, so
+    // the technician still reads the reason.
+    if (dedupeKey && body) {
+      await Notification.updateOne({ dedupe_key: String(dedupeKey), body: "" }, { $set: { body } }).catch(() => {});
     }
     return null;
   }

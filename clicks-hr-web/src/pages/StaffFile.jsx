@@ -1,0 +1,1249 @@
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { del, fileUrl, get, post, put, patch, sendForm } from "../api.js";
+import { useAuth } from "../auth.jsx";
+import Activity from "../components/Activity.jsx";
+import { DocPill, LeavePill, StatusPill, days } from "../components/shared.jsx";
+import {
+  Avatar,
+  Confirm,
+  Empty,
+  Field,
+  FileInput,
+  FormModal,
+  Input,
+  Loaded,
+  Modal,
+  Notice,
+  Panel,
+  Pill,
+  Select,
+  Tabs,
+  cap,
+  fmtDay,
+  fmtMonth,
+  money,
+  useAction,
+  useLoad,
+} from "../components/ui.jsx";
+import "./StaffFile.css";
+
+// One person's HR file: who they are, their documents and scans, their pay
+// and bank account (HR managers and head office only), their leave, and the
+// letters issued to them.
+
+const DOCUMENT_TYPES = [
+  { value: "qid", label: "QID" },
+  { value: "passport", label: "Passport" },
+  { value: "work_permit", label: "Work permit" },
+  { value: "driving_licence", label: "Driving licence" },
+  { value: "business_visa", label: "Business visa" },
+  { value: "work_visa", label: "Work visa" },
+  { value: "visit_visa", label: "Visit visa" },
+  { value: "residence_permit", label: "Residence permit (outside Qatar)" },
+  { value: "national_id", label: "National ID" },
+  { value: "health_card", label: "Health card" },
+  { value: "contract", label: "Employment contract" },
+  { value: "medical", label: "Medical fitness" },
+  { value: "certificate", label: "Certificate" },
+  { value: "other", label: "Other" },
+];
+const NAMED_TYPES = ["certificate", "other"];
+const LEAVE_TYPES = [
+  { value: "annual", label: "Annual" },
+  { value: "sick", label: "Sick" },
+  { value: "emergency", label: "Emergency (comes out of annual leave)" },
+  { value: "unpaid", label: "Unpaid" },
+];
+const LEAVE_STATUS = {
+  requested: ["amber", "Waiting for the line manager"],
+  manager_approved: ["amber", "Waiting for HR"],
+  approved: ["green", "Approved"],
+  refused: ["red", "Refused"],
+  cancelled: ["grey", "Cancelled"],
+};
+const LETTER_NAMES = {
+  salary_certificate: "Salary certificate",
+  employment_certificate: "Employment certificate",
+  end_of_service: "End of service statement",
+};
+const PAY_LETTERS = ["salary_certificate", "end_of_service"];
+
+function useForm(initial) {
+  const [form, setForm] = useState(initial);
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+  return [form, set, setForm];
+}
+
+// ---------------------------------------------------------------- scans --
+
+/** A scan, fetched with the sign-in and shown from memory. */
+function ScanViewer({ id, title, onClose }) {
+  const [state, setState] = useState({ url: "", type: "", error: "" });
+  useEffect(() => {
+    let made = "";
+    let gone = false;
+    fileUrl(id)
+      .then(({ url, type }) => {
+        made = url;
+        if (gone) URL.revokeObjectURL(url);
+        else setState({ url, type, error: "" });
+      })
+      .catch((err) => !gone && setState({ url: "", type: "", error: err.message }));
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [id]);
+  return (
+    <Modal title={title} onClose={onClose} wide>
+      {state.error ? <Notice tone="red">{state.error}</Notice> : null}
+      {!state.url && !state.error ? <div className="hr-loading">Loading…</div> : null}
+      {state.url && state.type === "application/pdf" ? <iframe className="hr-scan-frame" src={state.url} title={title} /> : null}
+      {state.url && state.type !== "application/pdf" ? <img className="hr-scan-image" src={state.url} alt={title} /> : null}
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------ documents --
+
+const READ_FIELDS = ["number", "issued", "expires"];
+const GAP_NAMES = { nationality: "Nationality", date_of_birth: "Date of birth", name_ar: "Name in Arabic" };
+
+/** Under a field the scan filled: a reminder to check it, stronger when it was hard to read. */
+function readHint(read, key) {
+  if (!read?.filled.includes(key)) return undefined;
+  return read.unsure.includes(key) ? (
+    <span className="hr-read-flag hr-read-flag--amber">Hard to read on the scan: check it</span>
+  ) : (
+    <span className="hr-read-flag">Read from the scan: check it</span>
+  );
+}
+
+/** What the scan said besides the fields of the form, and anything HR should look at. */
+function ReadResult({ read, fill, onFill }) {
+  const { reading, checks, gaps } = read;
+  // Documents are printed in English, in Arabic or in both: each value shows as it was read in each.
+  const facts = [
+    ["Name on the document", [reading.holder_name, reading.holder_name_ar]],
+    ["Nationality", [reading.nationality]],
+    ["Date of birth", [reading.date_of_birth ? fmtDay(reading.date_of_birth) : ""]],
+    ["Issued in", [reading.issuing_country]],
+    ["Last date to enter", [reading.last_entry_date ? fmtDay(reading.last_entry_date) : ""]],
+    ["Length of stay", [reading.duration_of_stay]],
+    ["May drive", [reading.may_drive]],
+    ["Occupation", [reading.occupation, reading.occupation_ar]],
+    ["Sponsor or employer", [reading.sponsor, reading.sponsor_ar]],
+  ]
+    .map(([label, values]) => [label, values.filter(Boolean)])
+    .filter(([, values]) => values.length);
+  const gapKeys = Object.keys(gaps);
+  return (
+    <div className="hr-read" style={{ gridColumn: "1 / -1" }}>
+      {checks.map((check) => (
+        <Notice key={check.code} tone={check.tone}>
+          {check.text}
+        </Notice>
+      ))}
+      {reading.remark ? <Notice tone="grey">{reading.remark}</Notice> : null}
+      {reading.readable ? (
+        <div className="hr-read-box">
+          <p className="hr-read-title">
+            {read.filled.length
+              ? "The details were read from the scan. Check each one against the scan before you save."
+              : "Nothing for this form could be read from the scan. Type the details."}
+          </p>
+          {facts.length ? (
+            <dl className="hr-read-facts">
+              {facts.map(([label, values]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  {values.map((value) => (
+                    <dd key={value} dir="auto">
+                      {value}
+                    </dd>
+                  ))}
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          {gapKeys.length ? (
+            <label className="hr-check-row hr-read-fill">
+              <input type="checkbox" checked={fill} onChange={(e) => onFill(e.target.checked)} />
+              <span>
+                <span className="hr-strong">Also put on the staff file, where it is empty</span>
+                <span className="hr-sub">
+                  {gapKeys.map((key, index) => (
+                    <React.Fragment key={key}>
+                      {index ? " · " : ""}
+                      {GAP_NAMES[key]}: <bdi>{key === "date_of_birth" ? fmtDay(gaps[key]) : gaps[key]}</bdi>
+                    </React.Fragment>
+                  ))}
+                </span>
+              </span>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
+  const adding = !doc;
+  const [read, setRead] = useState(null);
+  const [fill, setFill] = useState(true);
+  const reader = useAction();
+  const [form, set, setForm] = useForm({
+    type: doc?.type || "qid",
+    title: doc && NAMED_TYPES.includes(doc.type) ? doc.label : "",
+    number: doc?.number || "",
+    issued: doc?.issued || "",
+    expires: doc?.expires || "",
+    note: doc?.note || "",
+    front: null,
+    back: null,
+  });
+  // The scan to read: the files chosen here, or the ones already on file.
+  const onFile = Boolean(doc?.id && (doc.has_front || doc.has_back));
+  const canReadNow = canRead && Boolean(form.front || form.back || onFile);
+  const readScan = () =>
+    reader.run(async () => {
+      const chosen = form.front || form.back;
+      const result = await sendForm("/documents/read", {
+        type: form.type,
+        employee_id: employeeId,
+        front: form.front,
+        back: form.back,
+        document_id: chosen ? undefined : doc?.id,
+        keep_kind: adding ? undefined : "1",
+      });
+      const { reading } = result;
+      const values = {};
+      for (const key of READ_FIELDS) if (reading.readable && reading[key]) values[key] = reading[key];
+      // A new document takes the kind the scan shows; an existing one keeps its kind.
+      if (adding && reading.readable && reading.type) values.type = reading.type;
+      // What a licence allows is kept in the note, so it stays on the file; a note already typed is left alone.
+      const drive = reading.readable && reading.may_drive ? `May drive: ${reading.may_drive}` : "";
+      const noted = Boolean(drive) && !form.note.trim();
+      setForm((f) => ({ ...f, ...values, ...(noted ? { note: drive } : {}) }));
+      // A name that could not be compared with the staff file: the file is left alone unless HR ticks the box.
+      setFill(result.name_match !== "unknown" && result.name_match !== "partial");
+      setRead({
+        reading,
+        checks: result.checks || [],
+        gaps: result.staff_file || {},
+        filled: [...READ_FIELDS.filter((key) => values[key]), ...(noted ? ["note"] : [])],
+        unsure: reading.unsure || [],
+      });
+    });
+  const submit = async () => {
+    let result;
+    if (doc?.id) {
+      // Only what changed: a new expiry date ends an earlier "allow until".
+      const changed = {};
+      if (NAMED_TYPES.includes(doc.type) && form.title !== doc.label) changed.title = form.title;
+      if (form.number !== (doc.number || "")) changed.number = form.number;
+      if (form.issued !== (doc.issued || "")) changed.issued = form.issued;
+      if (form.expires !== (doc.expires || "")) changed.expires = form.expires;
+      if (form.note !== (doc.note || "")) changed.note = form.note;
+      result = await sendForm(`/documents/${doc.id}`, { ...changed, front: form.front, back: form.back }, "PATCH");
+    } else {
+      result = await sendForm(`/staff/${employeeId}/documents`, {
+        type: form.type,
+        title: NAMED_TYPES.includes(form.type) ? form.title : undefined,
+        number: form.number,
+        issued: form.issued,
+        expires: doc && form.expires === (doc.expires || "") ? undefined : form.expires,
+        note: form.note,
+        front: form.front,
+        back: form.back,
+      });
+    }
+    // Details the scan had and the staff file did not, when HR left the box ticked.
+    if (read && fill && Object.keys(read.gaps).length) await patch(`/staff/${employeeId}`, read.gaps);
+    onSaved(result.documents);
+  };
+  const scans = (
+    <>
+      <FileInput
+        label="Scan of the front"
+        hint={doc?.has_front ? "Choosing a file replaces the one on file" : "JPG, PNG or PDF, up to 5 MB"}
+        onChange={set("front")}
+      />
+      <FileInput label="Scan of the back" hint={doc?.has_back ? "Choosing a file replaces the one on file" : undefined} onChange={set("back")} />
+    </>
+  );
+  return (
+    <FormModal title={adding ? "Add a document" : `Edit ${doc.label}`} onClose={onClose} onSubmit={submit} wide>
+      {canRead ? (
+        <>
+          {scans}
+          <div className="hr-read-bar" style={{ gridColumn: "1 / -1" }}>
+            <button type="button" className="settlement-secondary-btn" onClick={readScan} disabled={!canReadNow || reader.busy}>
+              {reader.busy ? "Reading the scan…" : read ? "Read the scan again" : "Read the details from the scan"}
+            </button>
+            <span className="hr-hint">
+              {reader.busy
+                ? "This takes up to half a minute."
+                : canReadNow
+                ? "Fills in the kind, number and dates for you to check. Nothing is saved until you press Save."
+                : "Choose the scan first, and its details can be read for you."}
+            </span>
+          </div>
+          {reader.error ? (
+            <div style={{ gridColumn: "1 / -1" }}>
+              <Notice tone="red">{reader.error}</Notice>
+            </div>
+          ) : null}
+          {read ? <ReadResult read={read} fill={fill} onFill={setFill} /> : null}
+        </>
+      ) : null}
+      {adding ? <Select label="Kind of document" value={form.type} onChange={set("type")} options={DOCUMENT_TYPES} /> : null}
+      {NAMED_TYPES.includes(form.type) ? (
+        <Input label="What it is" value={form.title} onChange={set("title")} placeholder="First aid certificate" maxLength={120} />
+      ) : adding ? (
+        <span />
+      ) : null}
+      <Input label="Number" value={form.number} onChange={set("number")} maxLength={80} span={2} hint={readHint(read, "number")} />
+      <Input label="Issued" type="date" value={form.issued} onChange={set("issued")} hint={readHint(read, "issued")} />
+      <Input
+        label="Expires"
+        type="date"
+        value={form.expires}
+        onChange={set("expires")}
+        hint={
+          readHint(read, "expires") ||
+          (doc?.from_app ? "This date is shared with the technician app: changing it here changes it there" : undefined)
+        }
+      />
+      {canRead ? null : scans}
+      <Input label="Note" type="textarea" value={form.note} onChange={set("note")} maxLength={500} span={2} hint={readHint(read, "note")} />
+    </FormModal>
+  );
+}
+
+function AllowForm({ employeeId, doc, onClose, onSaved }) {
+  const [form, set] = useForm({ until: "", reason: "" });
+  const submit = async () => {
+    const result = doc.id
+      ? await post(`/documents/${doc.id}/override`, form)
+      : await post(`/staff/${employeeId}/documents/override`, { ...form, type: doc.type });
+    onSaved(result.documents);
+  };
+  return (
+    <FormModal title={`Allow work past the ${doc.label.toLowerCase()} expiry`} submitLabel="Allow" onClose={onClose} onSubmit={submit}>
+      <Input label="Allow until" hint="60 days at most" type="date" value={form.until} onChange={set("until")} required />
+      <span />
+      <Input
+        label="Why"
+        hint="Kept on the file with your name"
+        type="textarea"
+        value={form.reason}
+        onChange={set("reason")}
+        required
+        maxLength={300}
+        span={2}
+      />
+    </FormModal>
+  );
+}
+
+function Documents({ employeeId, documents, canRead, onChange }) {
+  const auth = useAuth();
+  const [dialog, setDialog] = useState(null);
+  const close = () => setDialog(null);
+  const saved = (list) => {
+    onChange(list);
+    close();
+  };
+  return (
+    <Panel
+      title="Documents"
+      count={documents.length}
+      action={
+        auth.canWrite ? (
+          <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => setDialog({ kind: "add" })}>
+            Add a document
+          </button>
+        ) : null
+      }
+    >
+      {documents.length ? (
+        <div className="hr-doc-grid">
+          {documents.map((d) => (
+            <div key={d.id || d.type} className={`hr-doc${["due", "expired"].includes(d.state) ? " hr-doc--warn" : ""}`}>
+              <div className="hr-doc-head">
+                <span>
+                  <span className="hr-strong">{d.label}</span>
+                  <span className="hr-sub">{d.number || "No number on file"}</span>
+                </span>
+                <DocPill doc={d} />
+              </div>
+              <div className="hr-doc-body">
+                <span className="hr-scans">
+                  {[
+                    ["front", "F", "Front"],
+                    ["back", "B", "Back"],
+                  ].map(([side, letter, name]) =>
+                    d[side] ? (
+                      <button
+                        key={side}
+                        type="button"
+                        className="hr-scan hr-scan--on"
+                        title={`See the ${name.toLowerCase()} scan`}
+                        onClick={() => setDialog({ kind: "scan", id: d[side], title: `${d.label}: ${name.toLowerCase()}` })}
+                      >
+                        {letter}
+                      </button>
+                    ) : (
+                      <span key={side} className="hr-scan" title={`No ${name.toLowerCase()} scan on file`}>
+                        {letter}
+                      </span>
+                    )
+                  )}
+                </span>
+                <div className="hr-doc-dates">
+                  <span>Issued</span>
+                  <span>Expires</span>
+                  <strong className="hr-num">{fmtDay(d.issued) || "Not set"}</strong>
+                  <strong className="hr-num">{fmtDay(d.expires) || "Not set"}</strong>
+                </div>
+              </div>
+              {d.from_app ? <p className="hr-doc-from">The expiry date is the one in the technician app.</p> : null}
+              {d.state === "override" ? (
+                <p className="hr-doc-note">
+                  Allowed to keep working until {fmtDay(d.override_until)}: {d.override_reason}
+                </p>
+              ) : null}
+              {d.note ? <p className="hr-doc-note">{d.note}</p> : null}
+              {auth.canWrite ? (
+                <div className="hr-row-actions">
+                  <button type="button" className="hr-link" onClick={() => setDialog({ kind: "edit", doc: d })}>
+                    Edit
+                  </button>
+                  {auth.isManager && d.state === "expired" ? (
+                    <button type="button" className="hr-link" onClick={() => setDialog({ kind: "allow", doc: d })}>
+                      Allow work past the expiry
+                    </button>
+                  ) : null}
+                  {auth.isManager && d.state === "override" && d.id ? (
+                    <button type="button" className="hr-link" onClick={() => setDialog({ kind: "end", doc: d })}>
+                      End the permission
+                    </button>
+                  ) : null}
+                  {d.id && !d.from_app ? (
+                    <button type="button" className="hr-link" onClick={() => setDialog({ kind: "remove", doc: d })}>
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty>No documents on this file yet.</Empty>
+      )}
+
+      {dialog?.kind === "add" ? <DocumentForm employeeId={employeeId} canRead={canRead} onClose={close} onSaved={saved} /> : null}
+      {dialog?.kind === "edit" ? (
+        <DocumentForm employeeId={employeeId} doc={dialog.doc} canRead={canRead} onClose={close} onSaved={saved} />
+      ) : null}
+      {dialog?.kind === "allow" ? <AllowForm employeeId={employeeId} doc={dialog.doc} onClose={close} onSaved={saved} /> : null}
+      {dialog?.kind === "scan" ? <ScanViewer id={dialog.id} title={dialog.title} onClose={close} /> : null}
+      {dialog?.kind === "end" ? (
+        <Confirm
+          title="End the permission"
+          confirmLabel="End it"
+          onClose={close}
+          onConfirm={async () => saved((await post(`/documents/${dialog.doc.id}/override`, { until: "" })).documents)}
+        >
+          The {dialog.doc.label.toLowerCase()} will count as expired again from now.
+        </Confirm>
+      ) : null}
+      {dialog?.kind === "remove" ? (
+        <Confirm
+          title={`Remove ${dialog.doc.label}`}
+          confirmLabel="Remove"
+          danger
+          onClose={close}
+          onConfirm={async () => {
+            await del(`/documents/${dialog.doc.id}`);
+            saved(documents.filter((x) => x.id !== dialog.doc.id));
+          }}
+        >
+          The document and its scans are deleted from this file. This cannot be undone.
+        </Confirm>
+      ) : null}
+    </Panel>
+  );
+}
+
+// ------------------------------------------------------------------ pay --
+
+function PayForm({ employeeId, current, currency, onClose, onSaved }) {
+  const [form, set] = useForm({ effective_from: "", basic: current?.basic ?? "", note: "" });
+  const [allowances, setAllowances] = useState(
+    current?.allowances?.length ? current.allowances.map((a) => ({ ...a })) : [{ name: "Housing", amount: "" }, { name: "Transport", amount: "" }]
+  );
+  const change = (i, key) => (value) => setAllowances((list) => list.map((a, n) => (n === i ? { ...a, [key]: value } : a)));
+  const total = (Number(form.basic) || 0) + allowances.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+  return (
+    <FormModal
+      title={current ? "Change pay" : "Set pay"}
+      submitLabel="Save pay"
+      onClose={onClose}
+      onSubmit={async () => {
+        // A named allowance left without an amount is simply not given.
+        await post(`/staff/${employeeId}/pay`, { ...form, allowances: allowances.filter((x) => String(x.amount).trim() !== "") });
+        onSaved();
+      }}
+      wide
+    >
+      <Input
+        label="Starts on"
+        hint="The pay before this day stays as it was. A month finance has approved cannot be changed."
+        type="date"
+        value={form.effective_from}
+        onChange={set("effective_from")}
+        required
+      />
+      <Input label={`Basic salary a month (${currency})`} type="number" min="0" step="0.01" value={form.basic} onChange={set("basic")} required />
+      {allowances.map((a, i) => (
+        <React.Fragment key={i}>
+          <Input label={`Allowance ${i + 1}`} value={a.name} onChange={change(i, "name")} placeholder="Housing" maxLength={60} />
+          <Input label={`Amount a month (${currency})`} type="number" min="0" step="0.01" value={a.amount} onChange={change(i, "amount")} />
+        </React.Fragment>
+      ))}
+      <div style={{ gridColumn: "span 2" }}>
+        {allowances.length < 12 ? (
+          <button type="button" className="hr-link" onClick={() => setAllowances((list) => [...list, { name: "", amount: "" }])}>
+            Add another allowance
+          </button>
+        ) : null}
+      </div>
+      <Input label="Why" hint="Such as: yearly raise, promotion" value={form.note} onChange={set("note")} maxLength={300} span={2} />
+      <p className="hr-confirm-text" style={{ gridColumn: "span 2" }}>
+        Fixed pay a month: <strong>{money(total, { currency, decimals: 2 })}</strong>
+      </p>
+    </FormModal>
+  );
+}
+
+function BankForm({ employeeId, bank, onClose, onSaved }) {
+  const [form, set] = useForm({ name: bank.name || "", iban: bank.iban || "" });
+  return (
+    <FormModal
+      title="Bank account"
+      onClose={onClose}
+      onSubmit={async () => {
+        await put(`/staff/${employeeId}/bank`, form);
+        onSaved();
+      }}
+    >
+      <Input label="Bank name" value={form.name} onChange={set("name")} maxLength={120} span={2} />
+      <Input label="IBAN" hint="Salaries and the bank salary file use this account" value={form.iban} onChange={set("iban")} maxLength={60} span={2} />
+    </FormModal>
+  );
+}
+
+function Pay({ employeeId }) {
+  const auth = useAuth();
+  const state = useLoad(() => get(`/staff/${employeeId}/pay`), [employeeId]);
+  const [dialog, setDialog] = useState("");
+  const [showIban, setShowIban] = useState(false);
+  const m = (value) => money(value, { currency: auth.currency, decimals: 2 });
+  const saved = async () => {
+    setDialog("");
+    await state.reload();
+  };
+  return (
+    <Loaded state={state}>
+      {({ current, history, bank, payslips }) => (
+        <div className="hr-stack">
+          <Panel
+            title="Monthly pay"
+            pad={false}
+            action={
+              <span className="hr-row-actions">
+                <span className="hr-lock" title="Only HR managers and head office see this">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect width="18" height="11" x="3" y="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  HR managers only
+                </span>
+                {auth.isManager ? (
+                  <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => setDialog("pay")}>
+                    {current ? "Change pay" : "Set pay"}
+                  </button>
+                ) : null}
+              </span>
+            }
+          >
+            {current ? (
+              <table className="hr-table">
+                <thead>
+                  <tr>
+                    <th>Part</th>
+                    <th>Since</th>
+                    <th className="num">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="hr-strong">Basic salary</td>
+                    <td className="hr-num">{fmtDay(current.effective_from)}</td>
+                    <td className="num">{m(current.basic)}</td>
+                  </tr>
+                  {current.allowances.map((a) => (
+                    <tr key={a.name}>
+                      <td className="hr-strong">{a.name}</td>
+                      <td className="hr-num">{fmtDay(current.effective_from)}</td>
+                      <td className="num">{m(a.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Fixed pay a month</td>
+                    <td />
+                    <td className="num">{m(current.total)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
+              <Empty>No salary on this file yet. Payroll leaves this person out until one is set.</Empty>
+            )}
+          </Panel>
+
+          <div className="hr-grid hr-grid--two">
+            <Panel
+              title="Paid into"
+              action={
+                auth.isManager ? (
+                  <button type="button" className="hr-link" onClick={() => setDialog("bank")}>
+                    {bank.iban ? "Change" : "Add"}
+                  </button>
+                ) : null
+              }
+            >
+              {bank.iban ? (
+                <dl className="hr-fields" style={{ "--cols": 1 }}>
+                  <Field label="Bank" value={bank.name || "Not set"} />
+                  <Field
+                    label="IBAN"
+                    value={
+                      <span className="hr-num">
+                        {showIban ? bank.iban : bank.iban_masked}{" "}
+                        <button type="button" className="hr-link" onClick={() => setShowIban(!showIban)}>
+                          {showIban ? "Hide" : "Show"}
+                        </button>
+                      </span>
+                    }
+                  />
+                </dl>
+              ) : (
+                <Empty>No bank account on file. Salary certificates and the bank salary file need one.</Empty>
+              )}
+            </Panel>
+            <Panel title="Changes to pay">
+              {history.length ? (
+                <ul className="hr-list">
+                  {history.map((h) => (
+                    <li key={h.id} style={{ alignItems: "flex-start" }}>
+                      <span>
+                        <span className="hr-strong">
+                          {m(h.total)} a month{h.note ? ` · ${h.note}` : ""}
+                        </span>
+                        <span className="hr-sub">
+                          From {fmtDay(h.effective_from)} · basic {m(h.basic)} · entered by {h.by}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>Nothing yet.</Empty>
+              )}
+            </Panel>
+          </div>
+
+          <Panel title="Payslips" count={payslips.length} pad={false}>
+            {payslips.length ? (
+              <table className="hr-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th className="num">Earnings</th>
+                    <th className="num">Deductions</th>
+                    <th className="num">Net pay</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {payslips.map((p) => (
+                    <tr key={p.id}>
+                      <td className="hr-strong">{fmtMonth(p.month)}</td>
+                      <td className="num">{m(p.earnings)}</td>
+                      <td className="num">{m(p.deductions)}</td>
+                      <td className="num hr-strong">{m(p.net)}</td>
+                      <td className="num">
+                        <Link className="hr-link" to={`/payroll/payslip/${p.id}`}>
+                          Open payslip
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <Empty>Payslips show here once finance has approved a month.</Empty>
+            )}
+          </Panel>
+
+          {dialog === "pay" ? (
+            <PayForm employeeId={employeeId} current={current} currency={auth.currency} onClose={() => setDialog("")} onSaved={saved} />
+          ) : null}
+          {dialog === "bank" ? <BankForm employeeId={employeeId} bank={bank} onClose={() => setDialog("")} onSaved={saved} /> : null}
+        </div>
+      )}
+    </Loaded>
+  );
+}
+
+// ---------------------------------------------------------------- leave --
+
+function LeaveForm({ employeeId, name, onClose, onSaved }) {
+  const [form, set] = useForm({ type: "annual", from: "", to: "", reason: "" });
+  return (
+    <FormModal
+      title={`Enter leave for ${name}`}
+      submitLabel="Enter request"
+      onClose={onClose}
+      onSubmit={async () => {
+        await post("/leave", { ...form, employee_id: employeeId });
+        onSaved();
+      }}
+    >
+      <Select label="Kind of leave" value={form.type} onChange={set("type")} options={LEAVE_TYPES} span={2} />
+      <Input label="First day" type="date" value={form.from} onChange={(v) => { set("from")(v); if (!form.to || form.to < v) set("to")(v); }} required />
+      <Input label="Last day" type="date" value={form.to} min={form.from || undefined} onChange={set("to")} required />
+      <Input label="Reason" type="textarea" value={form.reason} onChange={set("reason")} span={2} />
+      <p className="hr-hint" style={{ gridColumn: "span 2" }}>
+        The request then waits for the line manager and HR on the Leave page.
+      </p>
+    </FormModal>
+  );
+}
+
+function PersonLeave({ employeeId, version }) {
+  const state = useLoad(() => get(`/leave/person/${employeeId}`), [employeeId, version]);
+  return (
+    <Panel title="Leave" pad={false}>
+      <Loaded state={state}>
+        {({ leave }) =>
+          leave.length ? (
+            <div className="hr-table-wrap">
+              <table className="hr-table">
+                <thead>
+                  <tr>
+                    <th>Kind</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th className="num">Days</th>
+                    <th>Pay</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leave.map((l) => {
+                    const [tone, text] = LEAVE_STATUS[l.status] || ["grey", cap(l.status)];
+                    const pay = [
+                      l.paid_days ? `${l.paid_days} paid` : "",
+                      l.half_paid_days ? `${l.half_paid_days} half pay` : "",
+                      l.unpaid_days ? `${l.unpaid_days} unpaid` : "",
+                    ].filter(Boolean);
+                    return (
+                      <tr key={l.id}>
+                        <td>
+                          <LeavePill type={l.type} />
+                        </td>
+                        <td className="hr-num">{fmtDay(l.from)}</td>
+                        <td className="hr-num">{fmtDay(l.to)}</td>
+                        <td className="num">{l.days}</td>
+                        <td>{l.status === "approved" ? pay.join(" · ") : ""}</td>
+                        <td>
+                          <Pill tone={tone}>{text}</Pill>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>No leave on this file.</Empty>
+          )
+        }
+      </Loaded>
+    </Panel>
+  );
+}
+
+// -------------------------------------------------------------- letters --
+
+function Letters({ staff }) {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const state = useLoad(() => get(`/letters?employee_id=${staff.id}`), [staff.id]);
+  const [kind, setKind] = useState("");
+  const [form, set, reset] = useForm({ transfer_month: "", addressed_to: "" });
+  const open = (type) => {
+    reset({ transfer_month: "", addressed_to: "" });
+    setKind(type);
+  };
+  const leaving = ["leaving", "left"].includes(staff.record_status);
+  return (
+    <Panel
+      title="Letters"
+      pad={false}
+      action={
+        auth.canWrite ? (
+          <span className="hr-row-actions">
+            {auth.isManager ? (
+              <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => open("salary_certificate")}>
+                Salary certificate
+              </button>
+            ) : null}
+            <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => open("employment_certificate")}>
+              Employment certificate
+            </button>
+            {auth.isManager && leaving ? (
+              <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => open("end_of_service")}>
+                End of service statement
+              </button>
+            ) : null}
+          </span>
+        ) : null
+      }
+    >
+      <Loaded state={state}>
+        {({ letters }) =>
+          letters.length ? (
+            <table className="hr-table">
+              <thead>
+                <tr>
+                  <th>Letter</th>
+                  <th>Reference</th>
+                  <th>Issued</th>
+                  <th>By</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {letters.map((l) => (
+                  <tr key={l.id}>
+                    <td className="hr-strong">{LETTER_NAMES[l.type] || l.type}</td>
+                    <td className="hr-num">{l.ref_no}</td>
+                    <td className="hr-num">{fmtDay(String(l.issued_at).slice(0, 10))}</td>
+                    <td>{l.issued_by}</td>
+                    <td className="num">
+                      {PAY_LETTERS.includes(l.type) && !auth.canSeePay ? (
+                        <span className="hr-muted">HR managers only</span>
+                      ) : (
+                        <Link className="hr-link" to={`/letters/${l.id}`}>
+                          Open and print
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <Empty>No letters issued yet. Every letter prints on the company letterhead and keeps its reference number here.</Empty>
+          )
+        }
+      </Loaded>
+
+      {kind ? (
+        <FormModal
+          title={`Issue ${LETTER_NAMES[kind].toLowerCase()}`}
+          submitLabel="Issue"
+          onClose={() => setKind("")}
+          onSubmit={async () => {
+            const result = await post(`/staff/${staff.id}/letters`, { type: kind, ...form });
+            navigate(`/letters/${result.letter.id}`);
+          }}
+        >
+          {kind === "salary_certificate" ? (
+            <Input
+              label="Salary goes to this account from"
+              hint="The month named in the certificate. Empty means this month."
+              type="month"
+              value={form.transfer_month}
+              onChange={set("transfer_month")}
+              span={2}
+            />
+          ) : null}
+          {kind !== "end_of_service" ? (
+            <Input
+              label="Addressed to"
+              hint="Empty prints “To Whom It May Concern”"
+              value={form.addressed_to}
+              onChange={set("addressed_to")}
+              placeholder="The Manager, Example Bank"
+              maxLength={160}
+              span={2}
+            />
+          ) : null}
+          <p className="hr-confirm-text" style={{ gridColumn: "span 2" }}>
+            {kind === "salary_certificate"
+              ? "The certificate shows the person's name, nationality, QID, job title, joining date, total monthly salary and bank account as they are on this file today."
+              : kind === "end_of_service"
+                ? "The statement works out the end of service pay and unused annual leave up to the last working day."
+                : "The certificate shows the person's name, nationality, QID, job title and joining date. It does not show pay."}{" "}
+            It gets a reference number and is kept here as issued.
+          </p>
+        </FormModal>
+      ) : null}
+    </Panel>
+  );
+}
+
+// ------------------------------------------------------------- the file --
+
+function EditFile({ staff, onClose, onSaved }) {
+  const people = useLoad(() => get("/staff"), []);
+  const [form, set] = useForm({
+    name: staff.name || "",
+    name_ar: staff.name_ar || "",
+    job_title: staff.job_title || "",
+    job_title_ar: staff.job_title_ar || "",
+    team: staff.team || "",
+    shift: staff.shift || "",
+    phone: staff.phone || "",
+    email: staff.email || "",
+    nationality: staff.nationality || "",
+    date_of_birth: staff.date_of_birth || "",
+    start_date: staff.start_date || "",
+    probation_end: staff.probation_end || "",
+    contract_type: staff.contract_type || "unlimited",
+    contract_end: staff.contract_end || "",
+    manager_id: staff.manager?.id || "",
+    notes: staff.notes || "",
+  });
+  const [contact, setContact] = useForm({ name: "", phone: "", relation: "", ...staff.emergency_contact });
+  const [opening, setOpening] = useForm({ days: staff.leave_opening?.days || "", as_of: staff.leave_opening?.as_of || "" });
+  const managers = [
+    { value: "", label: "Nobody" },
+    ...(people.data?.staff || []).filter((p) => p.id !== staff.id).map((p) => ({ value: p.id, label: `${p.name}${p.job_title ? ` · ${p.job_title}` : ""}` })),
+  ];
+  if (form.manager_id && !managers.some((m) => m.value === form.manager_id) && staff.manager) {
+    managers.push({ value: staff.manager.id, label: staff.manager.name });
+  }
+  return (
+    <FormModal
+      title="Edit file"
+      onClose={onClose}
+      onSubmit={async () => {
+        const result = await patch(`/staff/${staff.id}`, {
+          ...form,
+          contract_end: form.contract_type === "fixed" ? form.contract_end : "",
+          emergency_contact: contact,
+          leave_opening: { days: opening.days === "" ? 0 : opening.days, as_of: opening.as_of },
+        });
+        onSaved(result.staff);
+      }}
+      wide
+    >
+      <Input label="Name" value={form.name} onChange={set("name")} required maxLength={120} />
+      <Input label="Name in Arabic" value={form.name_ar} onChange={set("name_ar")} dir="rtl" lang="ar" maxLength={120} />
+      <Input label="Job title" value={form.job_title} onChange={set("job_title")} maxLength={120} />
+      <Input label="Job title in Arabic" value={form.job_title_ar} onChange={set("job_title_ar")} dir="rtl" lang="ar" maxLength={120} />
+      <Input label="Team" value={form.team} onChange={set("team")} maxLength={80} />
+      <Input label="Shift" value={form.shift} onChange={set("shift")} placeholder="08:00 to 17:00" maxLength={80} hint="A start time here is what “late” is measured from" />
+      <Input label="Phone" value={form.phone} onChange={set("phone")} maxLength={40} />
+      <Input label="Email" type="email" value={form.email} onChange={set("email")} maxLength={254} />
+      <Input label="Nationality" value={form.nationality} onChange={set("nationality")} maxLength={80} />
+      <Input label="Date of birth" type="date" value={form.date_of_birth} onChange={set("date_of_birth")} />
+      <Input label="Date of joining" type="date" value={form.start_date} onChange={set("start_date")} hint="Leave, sick pay and end of service count from this day" />
+      <Input label="Probation ends" type="date" value={form.probation_end} onChange={set("probation_end")} />
+      <Select
+        label="Contract"
+        value={form.contract_type}
+        onChange={set("contract_type")}
+        options={[
+          { value: "unlimited", label: "No end date" },
+          { value: "fixed", label: "Fixed term" },
+          { value: "part_time", label: "Part time" },
+        ]}
+      />
+      {form.contract_type === "fixed" ? (
+        <Input label="Contract ends" type="date" value={form.contract_end} onChange={set("contract_end")} />
+      ) : (
+        <span />
+      )}
+      <Select label="Line manager" value={form.manager_id} onChange={set("manager_id")} options={managers} span={2} />
+      <Input label="Emergency contact" value={contact.name} onChange={setContact("name")} maxLength={120} />
+      <Input label="Their phone" value={contact.phone} onChange={setContact("phone")} maxLength={40} />
+      <Input label="Who they are to the person" value={contact.relation} onChange={setContact("relation")} placeholder="Brother" maxLength={60} span={2} />
+      <Input
+        label="Annual leave carried in, days"
+        hint="For people who joined before the HR portal: the balance on the day below"
+        type="number"
+        step="0.5"
+        value={opening.days}
+        onChange={setOpening("days")}
+      />
+      <Input label="Balance as of" type="date" value={opening.as_of} onChange={setOpening("as_of")} />
+      <Input label="Notes" type="textarea" value={form.notes} onChange={set("notes")} maxLength={2000} span={2} />
+    </FormModal>
+  );
+}
+
+function LeavingForm({ staff, onClose, onSaved }) {
+  const [form, set] = useForm({ last_working_day: "", reason: "" });
+  return (
+    <FormModal
+      title={`${staff.name} is leaving`}
+      submitLabel="Start the checklist"
+      onClose={onClose}
+      onSubmit={async () => {
+        await post(`/staff/${staff.id}/leaving`, form);
+        onSaved();
+      }}
+    >
+      <Input label="Last working day" type="date" value={form.last_working_day} onChange={set("last_working_day")} required />
+      <span />
+      <Input label="Reason" hint="Such as: resigned, contract ended" type="textarea" value={form.reason} onChange={set("reason")} maxLength={300} span={2} />
+      <p className="hr-hint" style={{ gridColumn: "span 2" }}>
+        Payroll pays this person up to the last working day and adds end of service and unused leave to the last payslip.
+      </p>
+    </FormModal>
+  );
+}
+
+function FromApps({ apps, currency }) {
+  const m = (value) => money(value, { currency, decimals: 2 });
+  const rows = [
+    ["App login", apps.account_active ? "Active" : "Switched off", ""],
+    ["Right now", apps.status, apps.online_since ? `Online since ${apps.online_since}` : ""],
+    ["Van", apps.van ? apps.van.plate : "None assigned", apps.van?.istimara_expires ? `Istimara to ${fmtDay(apps.van.istimara_expires)}` : ""],
+    ["Jobs this month", String(apps.jobs_this_month), `${apps.audited_jobs_this_month} audited by finance`],
+    ["Audited profit", m(apps.audited_profit_this_month), "This month, on audited jobs"],
+    ["Cash held", m(apps.cash_held), apps.cash_held > 0 ? "Not yet handed to finance" : "Nothing to hand in"],
+    ["Money requests", String(apps.open_money_requests), "Still open"],
+  ];
+  return (
+    <Panel title="From the Sanad system">
+      <ul className="hr-sys">
+        {rows.map(([label, value, sub]) => (
+          <li key={label}>
+            <span className="hr-sys-label">{label}</span>
+            <span>
+              <span className="hr-strong">{value}</span>
+              {sub ? <span className="hr-sub">{sub}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function StaffFile() {
+  const { id } = useParams();
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const state = useLoad(() => get(`/staff/${id}`), [id, auth.viewing?.code]);
+  const [dialog, setDialog] = useState("");
+  const [leaveVersion, setLeaveVersion] = useState(0);
+
+  return (
+    <div className="hr-page">
+      <div>
+        <Link to="/staff" className="hr-link" style={{ fontSize: 14 }}>
+          ← Staff
+        </Link>
+      </div>
+      <Loaded state={state}>
+        {({ staff, documents, leave, upcoming_leave: upcoming, from_apps: apps, can_see_pay: seesPay, can_read_documents: canRead }) => {
+          const tabs = [
+            { key: "documents", label: "Documents", count: documents.length, hot: staff.docs?.tone === "red" },
+            seesPay ? { key: "pay", label: "Contract and pay" } : null,
+            { key: "leave", label: "Leave" },
+            { key: "letters", label: "Letters" },
+            seesPay ? { key: "history", label: "History" } : null,
+          ].filter(Boolean);
+          const wanted = params.get("tab");
+          const tab = tabs.some((t) => t.key === wanted) ? wanted : "documents";
+          const gone = staff.record_status === "left";
+          const leavingNow = staff.record_status === "leaving";
+          const contact = staff.emergency_contact || {};
+          const probationOver = staff.probation_end && staff.probation_end < new Date().toISOString().slice(0, 10);
+          return (
+            <>
+              <Panel>
+                <div className="hr-header" style={{ alignItems: "center" }}>
+                  <div className="hr-profile">
+                    <Avatar name={staff.name} size={72} />
+                    <div>
+                      <h1 className="hr-profile-name">
+                        {staff.name}
+                        {staff.name_ar ? (
+                          <span className="hr-ar" dir="rtl" lang="ar">
+                            {staff.name_ar}
+                          </span>
+                        ) : null}
+                      </h1>
+                      <div className="hr-profile-meta">
+                        <StatusPill row={staff} />
+                        <span>{[staff.job_title, staff.team].filter(Boolean).join(" · ") || cap(staff.kind)}</span>
+                        <span className="hr-dot-sep hr-num">{staff.staff_no}</span>
+                        {staff.start_date ? (
+                          <span className="hr-dot-sep">
+                            Started {fmtDay(staff.start_date)} ({staff.service})
+                          </span>
+                        ) : null}
+                        {staff.phone ? <span className="hr-dot-sep hr-num">{staff.phone}</span> : null}
+                      </div>
+                    </div>
+                  </div>
+                  {auth.canWrite ? (
+                    <div className="hr-actions">
+                      {!gone ? (
+                        <button type="button" className="settlement-secondary-btn" onClick={() => setDialog("leave")}>
+                          Enter leave
+                        </button>
+                      ) : null}
+                      {leavingNow ? (
+                        <Link className="settlement-secondary-btn" to="/leaving">
+                          Leaving checklist
+                        </Link>
+                      ) : null}
+                      {!gone && !leavingNow ? (
+                        <button type="button" className="settlement-secondary-btn" onClick={() => setDialog("leaving")}>
+                          Start leaving checklist
+                        </button>
+                      ) : null}
+                      <button type="button" className="primary-btn" onClick={() => setDialog("edit")}>
+                        Edit file
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                <dl className="hr-fields hr-file-facts">
+                  <Field label="Nationality" value={staff.nationality || "Not set"} />
+                  <Field label="Born" value={fmtDay(staff.date_of_birth) || "Not set"} />
+                  <Field label="Line manager" value={staff.manager?.name || "Nobody"} sub={staff.manager?.job_title} />
+                  <Field
+                    label="Contract"
+                    value={
+                      staff.contract_type === "fixed"
+                        ? `Fixed term${staff.contract_end ? ` to ${fmtDay(staff.contract_end)}` : ""}`
+                        : staff.contract_type === "part_time"
+                          ? "Part time"
+                          : "No end date"
+                    }
+                    sub={staff.probation_end ? `Probation ${probationOver ? "ended" : "ends"} ${fmtDay(staff.probation_end)}` : undefined}
+                  />
+                  <Field
+                    label="Emergency contact"
+                    value={contact.name ? `${contact.name}${contact.relation ? ` (${contact.relation})` : ""}` : "Not set"}
+                    sub={contact.phone}
+                  />
+                </dl>
+              </Panel>
+
+              <Tabs active={tab} tabs={tabs.map((t) => ({ ...t, onClick: () => setParams({ tab: t.key }, { replace: true }) }))} />
+
+              <div className="hr-grid hr-grid--main-side">
+                <div className="hr-stack">
+                  {tab === "documents" ? (
+                    <Documents employeeId={staff.id} documents={documents} canRead={Boolean(canRead)} onChange={() => state.reload()} />
+                  ) : null}
+                  {tab === "pay" && seesPay ? <Pay employeeId={staff.id} /> : null}
+                  {tab === "leave" ? <PersonLeave employeeId={staff.id} version={leaveVersion} /> : null}
+                  {tab === "letters" ? <Letters staff={staff} /> : null}
+                  {tab === "history" && seesPay ? (
+                    <Activity employeeId={staff.id} timezone={auth.viewing?.timezone} title="What happened on this file" />
+                  ) : null}
+                </div>
+                <div className="hr-stack">
+                  {apps ? <FromApps apps={apps} currency={auth.currency} /> : null}
+                  <Panel title="Leave">
+                    {leave?.known ? (
+                      <dl className="hr-fields" style={{ "--cols": 2 }}>
+                        <Field
+                          label="Annual leave left"
+                          value={days(leave.left)}
+                          sub={`${leave.yearly} a year${leave.waiting ? ` · ${days(leave.waiting)} waiting` : ""}`}
+                        />
+                        <Field label="Sick leave this year" value={days(leave.sick_this_year)} />
+                      </dl>
+                    ) : (
+                      <p className="hr-muted" style={{ margin: 0, fontSize: 13 }}>
+                        Add the date of joining to work out the leave balance.
+                      </p>
+                    )}
+                    {upcoming.length ? (
+                      <ul className="hr-list" style={{ marginTop: 14 }}>
+                        {upcoming.map((l) => (
+                          <li key={l.id}>
+                            <span>
+                              <LeavePill type={l.type} />{" "}
+                              <span className="hr-num">
+                                {fmtDay(l.from, { year: false })} to {fmtDay(l.to)}
+                              </span>
+                            </span>
+                            <span className="hr-muted">{l.status === "approved" ? days(l.days) : "Waiting"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </Panel>
+                  {staff.notes ? (
+                    <Panel title="Notes">
+                      <p className="hr-file-notes">{staff.notes}</p>
+                    </Panel>
+                  ) : null}
+                </div>
+              </div>
+
+              {dialog === "edit" ? (
+                <EditFile
+                  staff={staff}
+                  onClose={() => setDialog("")}
+                  onSaved={() => {
+                    setDialog("");
+                    state.reload();
+                  }}
+                />
+              ) : null}
+              {dialog === "leave" ? (
+                <LeaveForm
+                  employeeId={staff.id}
+                  name={staff.name}
+                  onClose={() => setDialog("")}
+                  onSaved={() => {
+                    setDialog("");
+                    setLeaveVersion((v) => v + 1);
+                    state.reload();
+                    setParams({ tab: "leave" }, { replace: true });
+                  }}
+                />
+              ) : null}
+              {dialog === "leaving" ? <LeavingForm staff={staff} onClose={() => setDialog("")} onSaved={() => navigate("/leaving")} /> : null}
+            </>
+          );
+        }}
+      </Loaded>
+    </div>
+  );
+}
+
+export default StaffFile;

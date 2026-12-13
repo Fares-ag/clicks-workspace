@@ -1,5 +1,6 @@
 import React from "react";
 import { useSelector } from "react-redux";
+import OfficeCheckIn from "./OfficeCheckIn.jsx";
 import "./AdminTopBar.css";
 
 function FinanceTopBar({ onToggleSidebar }) {
@@ -29,6 +30,8 @@ function FinanceTopBar({ onToggleSidebar }) {
         </button>
       </div>
       <div className="topbar-right">
+        {/* Draws nothing unless HR has switched office check-in on. */}
+        <OfficeCheckIn />
         <span className="admin-avatar" aria-hidden="true">
           {initials}
         </span>

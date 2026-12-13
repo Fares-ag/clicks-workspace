@@ -1,0 +1,54 @@
+/* Home: every card and row is a link to the page where the work is done. */
+.hr-home-card {
+  display: flex;
+  min-width: 0;
+  border-radius: var(--ui-radius-card);
+  color: inherit;
+  text-decoration: none;
+}
+.hr-home-card > .hr-sum {
+  flex: 1;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.hr-home-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.hr-home-row > span:first-child {
+  min-width: 0;
+}
+.hr-home-row .hr-strong {
+  display: block;
+  transition: color 150ms ease;
+}
+.hr-home-row .hr-pill {
+  flex-shrink: 0;
+}
+.hr-home-person {
+  color: inherit;
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hr-home-card:hover > .hr-sum {
+    border-color: var(--ui-line-strong);
+    box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08);
+  }
+  .hr-home-row:hover .hr-strong,
+  .hr-home-person:hover .hr-strong {
+    color: var(--ui-brand);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hr-home-card > .hr-sum,
+  .hr-home-row .hr-strong {
+    transition: none;
+  }
+}

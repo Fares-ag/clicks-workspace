@@ -38,4 +38,23 @@ const publicContactLimiter = rateLimit(
   })
 );
 
-module.exports = { authLimiter, publicContactLimiter };
+/**
+ * Reading a scan in the HR portal calls a paid outside service.
+ * 60 readings per HR person per 15 minutes is far above real use.
+ */
+const documentReadLimiter = rateLimit(
+  withRedisStore("hr-document-read", {
+    windowMs: WINDOW_MS,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => `hr:${req.hrUser?._id || "unknown"}`,
+    message: {
+      code: "TOO_MANY",
+      message: "Too many documents read in a short time. Try again in a few minutes, or type the details.",
+    },
+    skip: () => process.env.NODE_ENV === "test",
+  })
+);
+
+module.exports = { authLimiter, publicContactLimiter, documentReadLimiter };

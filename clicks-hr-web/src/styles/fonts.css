@@ -1,0 +1,13 @@
+/*
+ * No web fonts are loaded.
+ *
+ * This file used to declare 17 Helvetica Neue faces from src/assets/fonts,
+ * but those font files were never in the project. Every weight a page used
+ * made the browser request a file that was not there (the server answered
+ * with the app's HTML), fail to read it and fall back to the system font.
+ * The portal therefore always rendered in the fallback fonts of
+ * --font-family (theme.css); now it does so without the wasted requests.
+ *
+ * To use a brand font, add .woff2 files and declare only the weights in use
+ * (400, 500, 600, 700), each with `font-display: swap`.
+ */

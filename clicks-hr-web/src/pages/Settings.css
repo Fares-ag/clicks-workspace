@@ -1,0 +1,73 @@
+/* Settings: forms sit in panels no wider than a comfortable line of fields. */
+.hr-set .hr-panel:not(.hr-panel--flush) {
+  max-width: 860px;
+}
+.hr-set-note {
+  margin: 0 0 16px;
+  color: var(--ui-ink-3);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.hr-set-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hr-set-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding-top: 4px;
+}
+.hr-set-saved {
+  color: #027a48;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hr-set-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.hr-set-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ui-ink-2);
+  font-size: 14px;
+  font-weight: 400 !important;
+  cursor: pointer;
+}
+.hr-set-day input,
+.hr-set .hr-check-row input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--color-primary);
+}
+.hr-set .hr-check-row {
+  cursor: pointer;
+}
+.hr-set-indent {
+  margin: 0 0 4px 28px;
+  padding: 4px 0 12px;
+}
+.hr-set-add {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+@media (max-width: 640px) {
+  .hr-set-add {
+    grid-template-columns: 1fr;
+  }
+  .hr-set-indent {
+    margin-left: 0;
+  }
+}

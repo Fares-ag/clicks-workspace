@@ -1,0 +1,108 @@
+/* Leave page: what the month picker, the calendar bars and the dialogs need
+   on top of hr.css. */
+
+.leave-month {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.leave-month-name {
+  min-width: 132px;
+  color: var(--ui-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+#root .leave-month .settlement-secondary-btn {
+  min-width: 0;
+}
+
+/* The calendar keeps its day columns readable on a narrow screen: it scrolls
+   sideways inside its panel. */
+.hr-cal.leave-cal {
+  min-width: 940px;
+}
+.leave-cal-month {
+  padding-left: 20px;
+  text-align: left;
+}
+.leave-busy {
+  opacity: 0.6;
+  transition: opacity 150ms ease;
+}
+
+/* A bar opens the leave, so it is a button. */
+#root button.hr-cal-bar {
+  appearance: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+#root button.hr-cal-bar:not(.hr-cal-bar--requested) {
+  border: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  #root button.hr-cal-bar:hover {
+    filter: brightness(0.96);
+  }
+}
+
+.hr-table-foot.leave-foot {
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.leave-request .hr-request-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.leave-line {
+  display: block;
+}
+@media (max-width: 900px) {
+  .hr-request.leave-request {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .leave-request .hr-request-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* Dialogs. */
+.leave-wide {
+  grid-column: 1 / -1;
+}
+.leave-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+#root .leave-section h3 {
+  margin: 0 0 12px;
+  color: var(--ui-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.leave-dialog .hr-empty {
+  padding: 4px 0;
+  text-align: start;
+}
+.leave-dialog .hr-field dd {
+  overflow-wrap: anywhere;
+}
+.leave-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+@media (max-width: 640px) {
+  .leave-dialog .hr-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

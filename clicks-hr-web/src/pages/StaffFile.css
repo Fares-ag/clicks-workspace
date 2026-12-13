@@ -1,0 +1,140 @@
+/* The staff file: facts under the name, document cards with scans. */
+.hr-file-facts {
+  --cols: 5;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ui-line);
+}
+.hr-file-notes {
+  margin: 0;
+  color: var(--ui-ink-2);
+  font-size: 14px;
+  line-height: 21px;
+  white-space: pre-wrap;
+}
+#root .hr-scans button.hr-scan {
+  padding: 0;
+  font-family: inherit;
+}
+#root .hr-scans .hr-scan--on {
+  border-style: solid;
+  border-color: var(--color-primary);
+  background: #fdf1f1;
+  color: var(--color-primary);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+#root .hr-scans .hr-scan--on:hover {
+  background: #fbe4e4;
+}
+.hr-doc-from {
+  margin: 0;
+  color: var(--ui-ink-4);
+  font-size: 12px;
+  line-height: 17px;
+}
+.hr-doc .hr-row-actions {
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.hr-scan-image {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  margin: 0 auto;
+  border-radius: 6px;
+}
+.hr-scan-frame {
+  display: block;
+  width: 100%;
+  height: 72vh;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+}
+/* Reading a scan: the button, what was read, and what to check. */
+.hr-read-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+#root .hr-read-bar .settlement-secondary-btn {
+  flex-shrink: 0;
+}
+.hr-read {
+  display: grid;
+  gap: 10px;
+}
+.hr-read-box {
+  padding: 14px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: #f9fafb;
+}
+.hr-read-title {
+  margin: 0;
+  color: var(--ui-ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.hr-read-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 12px 0 0;
+}
+.hr-read-facts dt {
+  color: var(--ui-ink-4);
+  font-size: 12px;
+  line-height: 17px;
+}
+.hr-read-facts dd {
+  margin: 0;
+  text-align: left;
+  color: var(--ui-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.hr-read-fill {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 0;
+  cursor: pointer;
+}
+.hr-read-fill input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--color-primary);
+}
+.hr-read-fill .hr-strong,
+.hr-read-fill .hr-sub {
+  display: block;
+}
+.hr-read-flag {
+  color: #175cd3;
+}
+.hr-read-flag--amber {
+  color: #93370d;
+  font-weight: 500;
+}
+@media (max-width: 1100px) {
+  .hr-file-facts {
+    --cols: 3;
+  }
+}
+@media (max-width: 640px) {
+  .hr-read-facts {
+    grid-template-columns: 1fr;
+  }
+  .hr-file-facts {
+    --cols: 1;
+  }
+}

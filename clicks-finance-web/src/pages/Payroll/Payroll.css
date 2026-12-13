@@ -1,0 +1,241 @@
+/* Payroll: the list of months and one month. Tiles, cards and tables come
+   from Money.css; the dialogs from Settlements.css. */
+
+.payroll-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.payroll-pill {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.payroll-pill.review {
+  background: #fef0c7;
+  color: #b54708;
+}
+.payroll-pill.approved {
+  background: #d1fadf;
+  color: #027a48;
+}
+.payroll-pill.paid {
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.payroll-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.payroll-quiet {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: #667085;
+}
+
+/* A line of its own between the header and the tiles. */
+.money-page > .payroll-line {
+  margin: -8px 0 0;
+}
+
+.payroll-notice {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: #027a48;
+}
+
+.payroll-refused {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #344054;
+}
+.payroll-refused:last-child {
+  margin-bottom: 0;
+}
+
+.payroll-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 1.3fr;
+}
+
+.payroll-warnings {
+  background: #fffaeb;
+  border-color: #fedf89;
+  box-shadow: none;
+}
+.payroll-warnings .money-card-head h2 {
+  color: #93370d;
+}
+.payroll-warning-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #344054;
+}
+.payroll-warning-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.payroll-warning-list strong {
+  font-weight: 600;
+  color: #101828;
+}
+
+.payroll-warn-count {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fef0c7;
+  color: #b54708;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.payroll-people td {
+  vertical-align: top;
+}
+.payroll-people tfoot td {
+  border-top: 1px solid #eaecf0;
+  font-weight: 600;
+  color: #101828;
+}
+.payroll-total-label {
+  margin-inline-end: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #667085;
+}
+
+.payroll-name {
+  font-weight: 600;
+  color: #101828;
+}
+.payroll-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 400;
+  color: #667085;
+  white-space: normal;
+}
+.payroll-sub.warn {
+  color: #b54708;
+}
+
+.payroll-tag {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f2f4f7;
+  font-size: 11px;
+  font-weight: 500;
+  color: #667085;
+}
+.payroll-people .num .payroll-tag {
+  margin-inline-start: 0;
+}
+.payroll-tag.final {
+  background: #fef0c7;
+  color: #b54708;
+}
+
+.payroll-change {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.payroll-change.up {
+  color: #027a48;
+}
+.payroll-change.down {
+  color: #b42318;
+}
+.payroll-change.same {
+  font-weight: 400;
+  color: #98a2b3;
+}
+
+/* History: newest first, one dot per step. */
+.payroll-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.payroll-timeline li {
+  position: relative;
+  padding: 0 0 14px 20px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.payroll-timeline li:last-child {
+  padding-bottom: 0;
+}
+.payroll-timeline li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d0d5dd;
+}
+.payroll-timeline li:first-child::before {
+  background: var(--color-primary);
+}
+.payroll-timeline li::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 17px;
+  bottom: -1px;
+  width: 1px;
+  background: #eaecf0;
+}
+.payroll-timeline li:last-child::after {
+  display: none;
+}
+.payroll-timeline-what {
+  font-weight: 500;
+  color: #101828;
+}
+.payroll-timeline-at {
+  color: #667085;
+}
+.payroll-timeline-note {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f9fafb;
+  color: #344054;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 1100px) {
+  .payroll-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payroll-actions {
+    align-items: flex-start;
+  }
+}

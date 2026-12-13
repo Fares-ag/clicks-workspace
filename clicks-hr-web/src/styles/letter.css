@@ -1,0 +1,378 @@
+/* The company letterhead every HR document is printed on: salary
+   certificates, payslips, employment certificates, end-of-service statements.
+
+   It follows the owner's salary certificate template (Dec 2026): A4, Titillium
+   Web, navy and slate ink on cream and beige, the logo top left, the company's
+   legal details top right over a navy rule, a hazard-tape strip and one footer
+   line at the bottom. Sizes are in millimetres and points so the printed page
+   matches the template, whatever the screen. */
+
+@font-face {
+  font-family: "Titillium Web";
+  src: url("/fonts/titillium-web/TitilliumWeb-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Titillium Web";
+  src: url("/fonts/titillium-web/TitilliumWeb-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Titillium Web";
+  src: url("/fonts/titillium-web/TitilliumWeb-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Titillium Web";
+  src: url("/fonts/titillium-web/TitilliumWeb-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.doc-page {
+  --doc-navy: #0a3344;
+  --doc-slate: #5a7072;
+  --doc-ink: #2b3f48;
+  --doc-cream: #f6f2eb;
+  --doc-beige: #e6e0d3;
+  --doc-line: #e3ddd0;
+  padding: 20px 24px 48px;
+}
+.doc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: 210mm;
+  margin: 0 auto 16px;
+}
+.doc-toolbar-note {
+  color: var(--ui-ink-4);
+  font-size: 13px;
+}
+
+.doc-sheet {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 11mm 21mm 9mm;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1), 0 12px 32px -12px rgba(16, 24, 40, 0.18);
+  color: var(--doc-ink);
+  /* The site sets every element's font from --font-family (theme.css). */
+  --font-family: "Titillium Web", "Segoe UI", Tahoma, sans-serif;
+  font-size: 10pt;
+  font-weight: 400;
+  line-height: 1.77;
+  -webkit-font-smoothing: antialiased;
+}
+.doc-sheet strong,
+.doc-sheet b {
+  color: var(--doc-navy);
+  font-weight: 700;
+}
+
+/* ---- Letterhead ------------------------------------------------------------ */
+.doc-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10mm;
+}
+.doc-logo {
+  width: 46.5mm;
+  height: auto;
+  margin-bottom: 0.5mm;
+}
+.doc-company {
+  text-align: right;
+  color: var(--doc-slate);
+  font-size: 8.5pt;
+  line-height: 1.58;
+}
+.doc-company-name {
+  margin-bottom: 2.6mm;
+  color: var(--doc-navy);
+  font-size: 14pt;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
+}
+.doc-rule {
+  height: 0;
+  margin: 3.4mm 0 0;
+  border: 0;
+  border-top: 1.5pt solid var(--doc-navy);
+}
+
+/* ---- Body ------------------------------------------------------------------ */
+.doc-body {
+  flex: 1;
+  padding-top: 0.2mm;
+}
+.doc-to {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8mm;
+}
+.doc-to-whom {
+  color: var(--doc-navy);
+  font-size: 12pt;
+  font-weight: 700;
+}
+.doc-date {
+  position: relative;
+  text-align: right;
+}
+/* The reference sits under the date without moving anything else. */
+.doc-ref {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  color: var(--doc-slate);
+  font-size: 8pt;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.doc-title {
+  margin: 4.2mm 0 3.6mm;
+  color: var(--doc-navy);
+  font-size: 18.5pt;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.doc-sheet p {
+  margin: 0 0 1.4mm;
+}
+.doc-section {
+  margin: 5mm 0 1.6mm;
+  color: var(--doc-navy);
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+/* Tables sit a cell's padding outside the text, as in the template. */
+.doc-table {
+  width: 100%;
+  margin: 0 0 0 -2.6mm;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 10pt;
+  line-height: 1.5;
+}
+.doc-table th,
+.doc-table td {
+  padding: 0.9mm 2.6mm;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.doc-table .doc-label {
+  width: 35%;
+  color: var(--doc-navy);
+  font-weight: 700;
+}
+.doc-table--boxed td {
+  border: 0.75pt solid var(--doc-line);
+}
+.doc-table--boxed .doc-label {
+  background: var(--doc-cream);
+}
+.doc-table thead th {
+  background: var(--doc-navy);
+  color: #fff;
+  font-weight: 700;
+}
+.doc-table thead th + th {
+  border-left: 1pt solid #fff;
+}
+.doc-table--striped tbody tr:nth-child(even) td {
+  background: var(--doc-cream);
+}
+.doc-table tbody tr.doc-total td {
+  background: var(--doc-beige);
+  color: var(--doc-navy);
+  font-weight: 700;
+}
+.doc-table .doc-amount {
+  width: 24%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.doc-table .doc-ar {
+  width: 27%;
+  text-align: right;
+  direction: rtl;
+  font-size: 9.5pt;
+}
+.doc-table thead .doc-ar {
+  font-weight: 700;
+}
+.doc-sheet p.doc-closing {
+  margin-top: 13mm;
+}
+.doc-sheet p.doc-for {
+  margin-top: 3.5mm;
+}
+.doc-sign {
+  margin-top: 14.5mm;
+}
+.doc-sign-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16mm;
+}
+.doc-sign-line {
+  width: 71mm;
+  border-top: 1.25pt solid var(--doc-beige);
+  margin-bottom: 1.6mm;
+}
+.doc-sign-name {
+  color: var(--doc-navy);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.doc-sign-title {
+  color: var(--doc-slate);
+  line-height: 1.5;
+}
+.doc-small {
+  color: var(--doc-slate);
+  font-size: 8.5pt;
+  line-height: 1.55;
+}
+.doc-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 8mm;
+}
+
+/* ---- Footer ---------------------------------------------------------------- */
+.doc-foot {
+  margin-top: 8mm;
+}
+.doc-tape {
+  display: block;
+  width: 100%;
+  height: 1.7mm;
+  object-fit: cover;
+}
+.doc-foot-text {
+  margin-top: 2.6mm;
+  color: var(--doc-slate);
+  font-size: 8pt;
+  line-height: 1.4;
+  text-align: center;
+}
+.doc-foot-text strong {
+  font-weight: 700;
+}
+.doc-foot-text .doc-dot {
+  margin: 0 1.8mm;
+}
+
+/* Several sheets on one screen (a month's payslips) sit apart like pages. */
+@media screen {
+  .doc-sheet + .doc-sheet {
+    margin-top: 20px;
+  }
+}
+
+/* ---- Printing: the sheet alone, edge to edge ------------------------------- */
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .admin-sidebar,
+  .admin-topbar,
+  .admin-sidebar-backdrop,
+  .doc-toolbar {
+    display: none !important;
+  }
+  .admin-layout,
+  .admin-layout-content,
+  .admin-layout-main {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .doc-page {
+    padding: 0;
+  }
+  .doc-sheet {
+    margin: 0;
+    box-shadow: none;
+    page-break-after: always;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .doc-sheet:last-child {
+    page-break-after: auto;
+  }
+}
+@media screen and (max-width: 900px) {
+  /* A4 does not fit a phone: the sheet scrolls sideways instead of reflowing,
+     so what is on screen is what prints. */
+  .doc-page {
+    overflow-x: auto;
+    padding: 12px;
+  }
+}
+
+/* ---- Sign-in: authenticator set-up ------------------------------------------ */
+.hr-setup {
+  margin-bottom: 14px;
+  color: var(--ui-ink-2);
+  font-size: 13.5px;
+}
+.hr-setup ol {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+.hr-setup-qr {
+  display: flex;
+  justify-content: center;
+  min-height: 168px;
+  margin-bottom: 10px;
+}
+.hr-setup-key {
+  display: block;
+  padding: 8px 10px;
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: 8px;
+  background: #f9fafb;
+  --font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  text-align: center;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+#root .hr-country-pick {
+  height: 32px;
+  min-width: 120px;
+  padding: 0 28px 0 10px;
+  font-size: 13px;
+}

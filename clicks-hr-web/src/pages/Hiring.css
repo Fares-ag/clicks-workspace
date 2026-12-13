@@ -1,0 +1,146 @@
+/* Hiring page: what the board and the applicant dialog need on top of hr.css. */
+
+/* One column per hiring stage, however many the server names. */
+.hr-board.hiring-board {
+  grid-template-columns: repeat(var(--stages, 4), minmax(190px, 1fr));
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+@media (max-width: 1200px) {
+  .hr-board.hiring-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .hr-board.hiring-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A card opens the applicant, so it is a button. */
+#root button.hr-card.hiring-card {
+  appearance: none;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  #root button.hr-card.hiring-card:hover {
+    border-color: var(--ui-line-strong);
+    box-shadow: var(--ui-shadow-card);
+  }
+}
+.hiring-card .hr-person-text {
+  overflow: hidden;
+}
+.hiring-card .hr-person-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hr-sub.hiring-card-note {
+  display: -webkit-box;
+  margin-top: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.hiring-col .hr-empty {
+  padding: 20px 8px;
+  font-size: 13px;
+}
+
+.hiring-opening-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The applicant dialog. */
+.hiring-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-line);
+}
+.hiring-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#root .hiring-section-head h3 {
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.hiring-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.hiring-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.hiring-inline .hr-input {
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+.hiring-inline-note {
+  margin: 8px 0 0;
+  color: var(--ui-ink-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+.hiring-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.hiring-notes li {
+  color: var(--ui-ink-2);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.hiring-note-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hiring-note-form .hr-input {
+  width: 100%;
+}
+.hiring-dialog .hr-empty {
+  padding: 8px 0 14px;
+  text-align: start;
+}
+.hiring-dialog .hr-field dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .hiring-dialog .hr-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

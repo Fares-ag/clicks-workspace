@@ -601,6 +601,25 @@ const toggleStatus = async (req, res) => {
         });
       }
     }
+    if (status === "Online") {
+      // HR's rules (approved leave, expired papers). Both are switches in the
+      // HR portal and off by default: see clicks-shared/services/hrOnlineGate.
+      const hrBlock = await require("../../../clicks-shared/services/hrOnlineGate").onlineBlock(
+        await Technician.findById(id).select("countryCode workPermitExpiration drivingLicenseExpiration").lean()
+      );
+      if (hrBlock) {
+        recordTechnicianActivity({
+          req,
+          technicianId: id,
+          event: "session.online_blocked",
+          outcome: "blocked",
+          message: hrBlock.message,
+          statusCode: 403,
+          metadata: { reason: hrBlock.code },
+        });
+        return res.status(403).json({ error: hrBlock.message, code: hrBlock.code });
+      }
+    }
     const technician = await setTechnicianStatus(id, status);
     if (!technician) {
       return res.status(404).json({ error: "Technician not found" });

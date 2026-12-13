@@ -1,0 +1,23 @@
+/* Staff list: the banner for people with no HR file, and rows that open a file. */
+.hr-staff-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.hr-staff-row {
+  cursor: pointer;
+}
+.hr-staff-name {
+  color: inherit;
+  text-decoration: none;
+}
+#root .hr-filters .hr-staff-search {
+  min-width: 260px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hr-table tr.hr-staff-row:hover td {
+    background: #f9fafb;
+  }
+}

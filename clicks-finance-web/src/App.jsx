@@ -21,6 +21,8 @@ const pages = {
   repzo: () => import("./pages/Repzo/Repzo"),
   cashBox: () => import("./pages/Money/CashBox"),
   reports: () => import("./pages/Money/Reports"),
+  payroll: () => import("./pages/Payroll/Payroll"),
+  payrollMonth: () => import("./pages/Payroll/PayrollMonth"),
 };
 const Login = lazy(pages.login);
 const Dashboard = lazy(pages.dashboard);
@@ -36,6 +38,8 @@ const PackageSales = lazy(pages.packageSales);
 const Repzo = lazy(pages.repzo);
 const CashBox = lazy(pages.cashBox);
 const Reports = lazy(pages.reports);
+const Payroll = lazy(pages.payroll);
+const PayrollMonth = lazy(pages.payrollMonth);
 
 // The screens used all day: fetched quietly once the first page is up, so
 // opening them later is instant.
@@ -82,6 +86,8 @@ function App() {
         <Route path="/refunds" element={<Refunds />} />
         <Route path="/cash-box" element={<CashBox />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/payroll" element={<Payroll />} />
+        <Route path="/payroll/:id" element={<PayrollMonth />} />
         <Route path="/repzo" element={<Repzo />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
