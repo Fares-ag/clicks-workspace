@@ -15,7 +15,7 @@ import {
   FormModal,
   Confirm,
   Input,
-  FileInput,
+  ScanPicker,
   useLoad,
   useAction,
   num,
@@ -101,7 +101,6 @@ function EditDocument({ row, onClose, onSaved }) {
     await onSaved();
   };
 
-  const scanHint = (has) => (has ? "Replaces the scan on file" : "JPG, PNG, WEBP or PDF, up to 5 MB");
   return (
     <FormModal title="Update document" onClose={onClose} onSubmit={submit}>
       <About row={row} />
@@ -115,8 +114,14 @@ function EditDocument({ row, onClose, onSaved }) {
         hint={row.from_app ? "Also changes the date in the technician app" : undefined}
       />
       <Input label="Note" value={note} onChange={setNote} maxLength={500} />
-      <FileInput label="Front scan" hint={scanHint(row.has_front)} onChange={setFront} />
-      <FileInput label="Back scan" hint={scanHint(row.has_back)} onChange={setBack} />
+      <ScanPicker
+        front={front}
+        back={back}
+        onFront={setFront}
+        onBack={setBack}
+        hasFront={Boolean(row.has_front)}
+        hasBack={Boolean(row.has_back)}
+      />
       {row.state === "override" ? (
         <p className="hr-hint" style={{ gridColumn: "1 / -1", margin: 0 }}>
           A new expiry date ends the permission to keep working until {fmtDay(row.override_until)}.

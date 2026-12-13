@@ -9,7 +9,6 @@ import {
   Confirm,
   Empty,
   Field,
-  FileInput,
   FormModal,
   Input,
   Loaded,
@@ -17,6 +16,7 @@ import {
   Notice,
   Panel,
   Pill,
+  ScanPicker,
   Select,
   Tabs,
   cap,
@@ -366,33 +366,36 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
     }
     onSaved(result.documents);
   };
+  const readBar = canRead ? (
+    <div className="hr-read-bar">
+      <button type="button" className="settlement-secondary-btn" onClick={readScan} disabled={!canReadNow || reader.busy}>
+        {reader.busy ? "Reading the scan…" : read ? "Read the scan again" : "Read the details from the scan"}
+      </button>
+      <span className="hr-hint">
+        {reader.busy
+          ? "This takes up to half a minute."
+          : canReadNow
+          ? "Fills in the kind, number and dates for you to check. Nothing is saved until you press Save."
+          : "Choose a scan first, and its details can be read for you."}
+      </span>
+    </div>
+  ) : null;
   const scans = (
-    <>
-      <FileInput
-        label="Scan of the front"
-        hint={doc?.has_front ? "Choosing a file replaces the one on file" : "JPG, PNG or PDF, up to 5 MB"}
-        onChange={set("front")}
-      />
-      <FileInput label="Scan of the back" hint={doc?.has_back ? "Choosing a file replaces the one on file" : undefined} onChange={set("back")} />
-    </>
+    <ScanPicker
+      front={form.front}
+      back={form.back}
+      onFront={set("front")}
+      onBack={set("back")}
+      hasFront={Boolean(doc?.has_front)}
+      hasBack={Boolean(doc?.has_back)}
+      footer={readBar}
+    />
   );
   return (
     <FormModal title={adding ? "Add a document" : `Edit ${doc.label}`} onClose={onClose} onSubmit={submit} wide>
       {canRead ? (
         <>
           {scans}
-          <div className="hr-read-bar" style={{ gridColumn: "1 / -1" }}>
-            <button type="button" className="settlement-secondary-btn" onClick={readScan} disabled={!canReadNow || reader.busy}>
-              {reader.busy ? "Reading the scan…" : read ? "Read the scan again" : "Read the details from the scan"}
-            </button>
-            <span className="hr-hint">
-              {reader.busy
-                ? "This takes up to half a minute."
-                : canReadNow
-                ? "Fills in the kind, number and dates for you to check. Nothing is saved until you press Save."
-                : "Choose the scan first, and its details can be read for you."}
-            </span>
-          </div>
           {reader.error ? (
             <div style={{ gridColumn: "1 / -1" }}>
               <Notice tone="red">{reader.error}</Notice>

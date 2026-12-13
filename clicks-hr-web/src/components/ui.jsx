@@ -267,7 +267,7 @@ export function Modal({ title, onClose, children, footer, wide = false }) {
       if (e.key === "Escape") close.current();
     };
     document.addEventListener("keydown", onKey);
-    const first = ref.current?.querySelector("input, select, textarea, button.primary-btn");
+    const first = ref.current?.querySelector('input:not([type="file"]), select, textarea, button.primary-btn');
     first?.focus();
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -353,13 +353,266 @@ export function Select({ label, hint, value, onChange, options, span, ...rest })
   );
 }
 
-export function FileInput({ label, hint, onChange, span, accept = "image/jpeg,image/png,image/webp,application/pdf" }) {
+// ----------------------------------------------------------------- files --
+
+const SCAN_TYPES = "image/jpeg,image/png,image/webp,application/pdf";
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+const sizeText = (bytes) =>
+  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Why a file cannot be used, or "" when it can. */
+function fileProblem(file, accept) {
+  if (!file) return "";
+  const types = accept.split(",");
+  if (file.type && !types.includes(file.type)) return `${file.name} is not a JPG, PNG, WEBP or PDF file.`;
+  if (file.size > MAX_FILE_BYTES) return `${file.name} is ${sizeText(file.size)}. Files can be up to 5 MB.`;
+  return "";
+}
+
+function FileGlyph({ pdf = false }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      {pdf ? (
+        <>
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" strokeLinejoin="round" />
+          <path d="M14 3v5h5" strokeLinejoin="round" />
+        </>
+      ) : (
+        <>
+          <path d="M12 16V4m0 0-4 4m4-4 4 4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** A picture of the chosen file, or a PDF badge. */
+function FileThumb({ file }) {
+  const [url, setUrl] = React.useState("");
+  const isPicture = Boolean(file?.type?.startsWith("image/"));
+  React.useEffect(() => {
+    if (!isPicture) return undefined;
+    const made = URL.createObjectURL(file);
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [file, isPicture]);
+  if (isPicture && url) return <img className="hr-drop-thumb" src={url} alt="" />;
+  return (
+    <span className="hr-drop-thumb hr-drop-thumb--doc">
+      <FileGlyph pdf />
+      <span>{isPicture ? "IMG" : "PDF"}</span>
+    </span>
+  );
+}
+
+/** One file: a box to click or drop on, then the file with Change and Remove. */
+function FileDrop({ title, file, onFiles, onClear, onFile = false, accept, compact = false }) {
   const id = useFieldId();
+  const [over, setOver] = React.useState(false);
+  const pick = (list) => {
+    const files = Array.from(list || []);
+    if (files.length) onFiles(files);
+  };
+  const drop = {
+    onDragOver: (e) => {
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e) => {
+      e.preventDefault();
+      setOver(false);
+      pick(e.dataTransfer?.files);
+    },
+  };
+  return (
+    <div className={`hr-drop${over ? " is-over" : ""}${file ? " is-chosen" : ""}${compact ? " hr-drop--compact" : ""}`} {...drop}>
+      <input
+        id={id}
+        className="hr-drop-input"
+        type="file"
+        accept={accept}
+        onChange={(e) => {
+          pick(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {file ? (
+        <div className="hr-drop-row">
+          <FileThumb file={file} />
+          <span className="hr-drop-text">
+            {title ? <span className="hr-drop-title">{title}</span> : null}
+            <span className="hr-drop-name" title={file.name}>
+              {file.name}
+            </span>
+            <span className="hr-drop-actions">
+              <span className="hr-drop-meta">{sizeText(file.size)}</span>
+              <label htmlFor={id} className="hr-link-btn">
+                Change
+              </label>
+              <button type="button" className="hr-link-btn" onClick={onClear}>
+                Remove
+              </button>
+            </span>
+          </span>
+        </div>
+      ) : (
+        <label htmlFor={id} className="hr-drop-empty">
+          <span className="hr-drop-icon">
+            <FileGlyph />
+          </span>
+          <span className="hr-drop-text">
+            {title ? <span className="hr-drop-title">{title}</span> : null}
+            <span className="hr-drop-cta">
+              <span className="hr-drop-link">Choose a file</span> or drop it here
+            </span>
+            {onFile ? <span className="hr-drop-meta">A scan is on file. A new one replaces it.</span> : null}
+          </span>
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** A single file (a CV, a letter). Same look as the scans. */
+export function FileInput({ label, hint, onChange, span, accept = SCAN_TYPES }) {
+  const [file, setFile] = React.useState(null);
+  const [problem, setProblem] = React.useState("");
+  const choose = (next) => {
+    setFile(next);
+    onChange(next);
+  };
   return (
     <div className="hr-input" style={span ? { gridColumn: `span ${span}` } : undefined}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="file" accept={accept} onChange={(e) => onChange(e.target.files?.[0] || null)} />
-      {hint ? <span className="hr-hint">{hint}</span> : null}
+      <span className="hr-input-label">{label}</span>
+      <FileDrop
+        compact
+        file={file}
+        accept={accept}
+        onFiles={([first]) => {
+          const bad = fileProblem(first, accept);
+          setProblem(bad);
+          if (!bad) choose(first);
+        }}
+        onClear={() => {
+          setProblem("");
+          choose(null);
+        }}
+      />
+      {problem ? <span className="hr-hint hr-hint--bad">{problem}</span> : hint ? <span className="hr-hint">{hint}</span> : null}
+    </div>
+  );
+}
+
+/** Which side a file is, from its name: "front", "back" or "". */
+function sideFromName(name) {
+  const text = String(name || "").toLowerCase();
+  if (/(^|[^a-z])(back|rear|reverse)(side)?([^a-z]|$)|خلف|الخلفي/.test(text)) return "back";
+  if (/(^|[^a-z])front(side)?([^a-z]|$)|امام|أمام|الأمامي/.test(text)) return "front";
+  return "";
+}
+
+/**
+ * The front and back of a document: each side on its own, or both at once
+ * (pick or drop two files: a name with "front" or "back" goes to that side,
+ * otherwise the first is the front). `footer` sits under the two sides.
+ */
+export function ScanPicker({ front, back, onFront, onBack, hasFront = false, hasBack = false, footer = null }) {
+  const bothId = useFieldId();
+  const [problem, setProblem] = React.useState("");
+  const usable = (files) => {
+    const bad = files.map((file) => fileProblem(file, SCAN_TYPES)).find(Boolean);
+    setProblem(bad || (files.length > 2 ? "Only two files are used: the front and the back." : ""));
+    return bad ? [] : files.slice(0, 2);
+  };
+  const placeBoth = (files) => {
+    const [a, b] = usable(files);
+    if (!a) return;
+    if (!b) {
+      // One file from "both at once": the first empty side.
+      if (!front || back) onFront(a);
+      else onBack(a);
+      return;
+    }
+    const sideA = sideFromName(a.name);
+    const sideB = sideFromName(b.name);
+    const swap = sideA === "back" || sideB === "front";
+    onFront(swap ? b : a);
+    onBack(swap ? a : b);
+  };
+  const placeOne = (side) => (files) => {
+    if (files.length > 1) return placeBoth(files);
+    const [file] = usable(files);
+    if (file) (side === "front" ? onFront : onBack)(file);
+    return undefined;
+  };
+  return (
+    <div className="hr-scanpick" style={{ gridColumn: "1 / -1" }}>
+      <div className="hr-scanpick-head">
+        <span className="hr-input-label">Scans</span>
+        <span className="hr-scanpick-tools">
+          {front && back ? (
+            <button
+              type="button"
+              className="hr-link-btn"
+              onClick={() => {
+                onFront(back);
+                onBack(front);
+              }}
+            >
+              Swap front and back
+            </button>
+          ) : null}
+          <input
+            id={bothId}
+            className="hr-drop-input"
+            type="file"
+            accept={SCAN_TYPES}
+            multiple
+            onChange={(e) => {
+              placeBoth(Array.from(e.target.files || []));
+              e.target.value = "";
+            }}
+          />
+          <label htmlFor={bothId} className="settlement-secondary-btn hr-btn-sm hr-scanpick-both">
+            Choose both at once
+          </label>
+        </span>
+      </div>
+      <div className="hr-scanpick-sides">
+        <FileDrop
+          title="Front"
+          file={front}
+          onFile={hasFront}
+          accept={SCAN_TYPES}
+          onFiles={placeOne("front")}
+          onClear={() => {
+            setProblem("");
+            onFront(null);
+          }}
+        />
+        <FileDrop
+          title="Back"
+          file={back}
+          onFile={hasBack}
+          accept={SCAN_TYPES}
+          onFiles={placeOne("back")}
+          onClear={() => {
+            setProblem("");
+            onBack(null);
+          }}
+        />
+      </div>
+      {problem ? (
+        <span className="hr-hint hr-hint--bad">{problem}</span>
+      ) : (
+        <span className="hr-hint">
+          JPG, PNG, WEBP or PDF, up to 5 MB each. A document with no back needs only the front.
+        </span>
+      )}
+      {footer ? <div className="hr-scanpick-foot">{footer}</div> : null}
     </div>
   );
 }

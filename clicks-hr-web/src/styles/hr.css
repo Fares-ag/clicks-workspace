@@ -1238,6 +1238,229 @@ button.hr-link {
   font-size: 12px;
   color: var(--ui-ink-4);
 }
+.hr-hint--bad {
+  color: var(--ui-danger);
+}
+.hr-input-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-ink-2);
+}
+
+/* ---- File pickers: a scan's front and back, a CV ------------------------- */
+#root input.hr-drop-input {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+.hr-scanpick {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-surface-2);
+}
+.hr-scanpick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.hr-scanpick-tools {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+#root .hr-scanpick-both {
+  cursor: pointer;
+  background: var(--ui-surface);
+}
+#root input.hr-drop-input:focus-visible + .hr-scanpick-both {
+  box-shadow: var(--ui-ring);
+}
+.hr-scanpick-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.hr-scanpick-foot {
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+.hr-drop {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+  border: 1.5px dashed var(--ui-line-strong);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  transition: border-color 160ms var(--ui-ease), background-color 160ms var(--ui-ease), box-shadow 160ms var(--ui-ease);
+}
+.hr-drop:focus-within {
+  border-color: var(--ui-brand);
+  box-shadow: var(--ui-ring);
+}
+.hr-drop.is-over {
+  border-color: var(--ui-brand);
+  background: var(--ui-brand-tint);
+}
+.hr-drop.is-chosen {
+  border-style: solid;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hr-drop:not(.is-chosen):hover {
+    border-color: var(--ui-ink-4);
+  }
+}
+.hr-drop-empty,
+.hr-drop-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+}
+.hr-drop-empty {
+  cursor: pointer;
+}
+.hr-drop--compact .hr-drop-empty,
+.hr-drop--compact .hr-drop-row {
+  min-height: 56px;
+  padding: 8px 12px;
+}
+.hr-drop-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--ui-surface-3);
+  color: var(--ui-ink-3);
+  transition: background-color 160ms var(--ui-ease), color 160ms var(--ui-ease);
+}
+.hr-drop.is-over .hr-drop-icon {
+  background: var(--ui-surface);
+  color: var(--ui-brand);
+}
+.hr-drop-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hr-drop-title {
+  color: var(--ui-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.hr-drop-cta {
+  color: var(--ui-ink-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.hr-drop-link {
+  color: var(--ui-brand);
+  font-weight: 600;
+}
+.hr-drop-meta {
+  color: var(--ui-ink-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.hr-drop-name {
+  overflow: hidden;
+  color: var(--ui-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hr-drop-thumb {
+  flex-shrink: 0;
+  width: 56px;
+  height: 42px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-surface-3);
+  object-fit: cover;
+}
+.hr-drop-thumb--doc {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-sizing: border-box;
+  color: var(--ui-brand);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.hr-drop-thumb--doc svg {
+  width: 16px;
+  height: 16px;
+}
+.hr-drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  margin-top: 2px;
+}
+#root .hr-link-btn {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+}
+#root .hr-link-btn:hover {
+  text-decoration: underline;
+}
+#root .hr-link-btn:focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* A narrow box keeps Change and Remove on one line by leaving out the size. */
+@container (max-width: 250px) {
+  .hr-drop-actions .hr-drop-meta {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .hr-scanpick-sides {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hr-drop,
+  .hr-drop-icon {
+    transition: none;
+  }
+}
 .hr-confirm-text {
   margin: 0;
   color: var(--ui-ink-2);
