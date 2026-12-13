@@ -79,6 +79,18 @@ function wordsRead(words) {
   return words.filter((w) => w.conf >= 75 && w.text.replace(/[^\p{L}\p{N}]/gu, "").length >= 3).length;
 }
 
+const ARABIC_WORD = /[ء-غف-يٮ-ۓۺ-ۿ]/;
+
+/** The words read from a picture that hold Arabic and do not lie over a word the PDF gave. */
+function arabicWordsBeside(read, own) {
+  const over = (a, b) => {
+    const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+    const h = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return w > 0 && h > 0 && w * h > (a.x1 - a.x0) * (a.y1 - a.y0) * 0.3;
+  };
+  return read.filter((w) => ARABIC_WORD.test(w.text) && !own.some((o) => over(w, o)));
+}
+
 async function pagesOf(file) {
   if (file.mimetype === "application/pdf") return engine.pdfPages(file.buffer, 2);
   if (!PICTURES.has(file.mimetype)) {
@@ -96,17 +108,33 @@ async function pagesOf(file) {
  */
 async function load(files, { expectedKind = "", quarters = 0 } = {}) {
   const pages = [];
-  for (const file of files.slice(0, 2)) pages.push(...(await pagesOf(file)));
+  const textPdfs = [];
+  for (const file of files.slice(0, 2)) {
+    const found = await pagesOf(file);
+    pages.push(...found);
+    if (found.some((page) => page.exact)) textPdfs.push(file.buffer);
+  }
   // Asked to read the scans another way up: each scanned page is turned first.
   if (quarters) {
     for (const page of pages) {
-      if (page.canvas && !page.exact) page.canvas = engine.turned(page.canvas, quarters);
+      if (page.canvas && !page.exact && !page.arabicFromPicture) page.canvas = engine.turned(page.canvas, quarters);
     }
   }
 
   const codes = [];
   for (const page of pages) {
     if (!page.canvas) continue;
+    if (page.arabicFromPicture) {
+      // A PDF whose own Arabic came out broken: its other words are its own, its Arabic words are read from its picture.
+      const read = await engine.pageWords(page.canvas.toBuffer("image/png"));
+      page.words = [...page.words, ...arabicWordsBeside(read, page.words)];
+      try {
+        codes.push(...(await engine.barcodes(page.canvas)).map((code) => code.text));
+      } catch {
+        // A page with no barcode that can be read is an ordinary page.
+      }
+      continue;
+    }
     page.words = await engine.pageWords(page.canvas.toBuffer("image/png"));
     // A photo taken sideways or upside down reads as almost nothing: each other way up is tried, and the best kept.
     if (!quarters && wordsRead(page.words) < 8) {
@@ -122,9 +150,23 @@ async function load(files, { expectedKind = "", quarters = 0 } = {}) {
         }
       }
     }
+    // Each barcode of a page once, however many times the page is looked at.
+    const onPage = new Set();
+    const lookForCodes = async (canvas) => {
+      try {
+        for (const code of await engine.barcodes(canvas)) {
+          if (!onPage.has(code.text)) codes.push(code.text);
+          onPage.add(code.text);
+        }
+      } catch {
+        // A page with no barcode that can be read is an ordinary page.
+      }
+    };
     // A photo taken at a slant is set level and read again: rows of a slanted page run into each other.
     const slant = slantOf(page.words);
     if (Math.abs(slant) >= 0.7 && Math.abs(slant) <= 15) {
+      // Its barcodes are read as they are first: turning a small picture blurs the thinnest bars.
+      await lookForCodes(page.canvas);
       const level = engine.straighten(page.canvas, -slant);
       const words = await engine.pageWords(level.toBuffer("image/png"));
       if (words.length >= page.words.length * 0.8) {
@@ -132,11 +174,7 @@ async function load(files, { expectedKind = "", quarters = 0 } = {}) {
         page.words = words;
       }
     }
-    try {
-      for (const code of await engine.barcodes(page.canvas)) codes.push(code.text);
-    } catch {
-      // A page with no barcode that can be read is an ordinary page.
-    }
+    await lookForCodes(page.canvas);
   }
 
   const rows = pages.flatMap((page) => rowsOf(page));
@@ -158,14 +196,34 @@ async function load(files, { expectedKind = "", quarters = 0 } = {}) {
     }
     return found;
   };
+  /**
+   * The barcodes of a PDF that carries its own text: its pages are drawn
+   * and looked at only when a layout asks (a contract's number is in one).
+   */
+  let drawn = null;
+  const moreCodes = async () => {
+    if (!drawn) {
+      drawn = [];
+      for (const buffer of textPdfs) {
+        try {
+          drawn.push(...(await engine.pdfCodes(buffer, 2)).map((code) => code.text));
+        } catch {
+          // A page that cannot be drawn has no barcode to read.
+        }
+      }
+    }
+    return drawn;
+  };
   return {
     machineLines,
+    moreCodes,
     rows,
     codes,
     expectedKind,
     flat: rows.map((row) => row.text).join("\n"),
     allExact: pages.length > 0 && pages.every((page) => page.exact),
-    exact: (row) => row.page.exact,
+    // A row is exact when its page is the PDF's own text; given words, when each of them is (a page whose Arabic was read from its picture keeps its other words).
+    exact: (row, words = null) => row.page.exact || Boolean(words && words.length && words.every((w) => w.fromText)),
     reread: async (row, box, charset, options = {}) => {
       if (!row.page.canvas) return "";
       const png = engine.cutOut(row.page.canvas, { ...box, x0: Math.max(0, box.x0), x1: Math.min(row.page.canvas.width, box.x1) }, options);
@@ -230,6 +288,9 @@ async function readOnce(files, options = {}) {
     occupation_arabic: out.occupation_arabic,
     sponsor: out.sponsor,
     sponsor_arabic: out.sponsor_arabic,
+    // An employment contract's own details (start, term, probation, pay), and an end date worked out from its term.
+    contract: out.contract || null,
+    expires_from_term: Boolean(out.expires_from_term && out.expires),
     unsure: [...out.unsure],
     remark: out.notes.join(" "),
   };

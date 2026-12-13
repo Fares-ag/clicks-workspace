@@ -23,6 +23,9 @@ const PICTURES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"])
 
 /** What the reading may say each date or value is unsure about. */
 const FIELDS = ["kind", "number", "holder_name", "nationality", "date_of_birth", "issued", "expires", "last_entry_date"];
+// The reader on this server also marks the values shown beside the form; they are answered under the names the answer uses.
+const MARKED = [...FIELDS, "holder_name_ar", "issuing_country", "duration_of_stay", "may_drive", "occupation", "occupation_ar", "sponsor", "sponsor_ar"];
+const MARK_NAMES = { holder_name_arabic: "holder_name_ar", occupation_arabic: "occupation_ar", sponsor_arabic: "sponsor_ar", vehicle_classes: "may_drive" };
 
 const SCHEMA = {
   type: "object",
@@ -271,11 +274,66 @@ const day = (value) => (isDay(western(value)) ? western(value) : "");
  * The reading as the HR site gets it: every value trimmed and checked, so
  * nothing the service returns is trusted as it is.
  */
+const CONTRACT_MARKS = ["start_date", "term", "probation", "id_number"];
+const PAY_MARKS = ["basic", "total", "Food", "Transport", "Housing", "Phone", "Other"];
+
+/** A figure of money, or null. */
+const money = (value) => (typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 10_000_000 ? Math.round(value * 100) / 100 : null);
+/** A whole count up to a most, or null. */
+const count = (value, most) => (Number.isInteger(value) && value >= 0 && value <= most ? value : null);
+
+/** The ministry's own page for checking a contract: kept only when it is one (https, a mol.gov.qa address). */
+function ministryLink(value) {
+  try {
+    const link = new URL(String(value || ""));
+    return link.protocol === "https:" && /(^|\.)mol\.gov\.qa$/i.test(link.hostname) && link.href.length <= 500 ? link.href : "";
+  } catch {
+    return "";
+  }
+}
+
+/** An employment contract's own details, checked one by one: start, term, probation, the personal number on it and the pay. */
+function tidyContract(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw.pay && typeof raw.pay === "object" ? raw.pay : null;
+  const pay =
+    p && money(p.basic) !== null
+      ? {
+          currency: /^[A-Z]{3}$/.test(String(p.currency || "")) ? p.currency : "",
+          basic: money(p.basic),
+          allowances: (Array.isArray(p.allowances) ? p.allowances : [])
+            .slice(0, 12)
+            .map((a) => ({ name: clean(a?.name, 60), amount: money(a?.amount) }))
+            .filter((a) => a.name && a.amount),
+          housing: p.housing === "provided" ? "provided" : "",
+          housing_kind: clean(p.housing_kind, 40),
+          total: money(p.total),
+          adds_up: typeof p.adds_up === "boolean" ? p.adds_up : null,
+          unsure: (Array.isArray(p.unsure) ? p.unsure : []).filter((key) => PAY_MARKS.includes(key)),
+        }
+      : null;
+  return {
+    start_date: day(raw.start_date),
+    term_months: count(raw.term_months, 600),
+    unlimited: raw.unlimited === true,
+    end_date: day(raw.end_date),
+    probation_months: count(raw.probation_months, 24),
+    probation_days: count(raw.probation_days, 730),
+    probation_end: day(raw.probation_end),
+    id_number: western(String(raw.id_number || "")).replace(/\D/g, "").slice(0, 20),
+    check_link: ministryLink(raw.check_link),
+    pay,
+    unsure: (Array.isArray(raw.unsure) ? raw.unsure : []).filter((key) => CONTRACT_MARKS.includes(key)),
+  };
+}
+
 function tidy(raw) {
   const answer = raw && typeof raw === "object" ? raw : {};
   const kind = String(answer.kind || "").toLowerCase();
   const dropped = ["date_of_birth", "issued", "expires", "last_entry_date"].filter((key) => answer[key] && !day(answer[key]));
-  const unsure = new Set((Array.isArray(answer.unsure) ? answer.unsure : []).filter((key) => FIELDS.includes(key)));
+  const unsure = new Set(
+    (Array.isArray(answer.unsure) ? answer.unsure : []).map((key) => MARK_NAMES[key] || key).filter((key) => MARKED.includes(key))
+  );
   for (const key of dropped) unsure.add(key);
   // The expiry stands in for a last date to enter that was hard to read: it is as unsure.
   if (!day(answer.expires) && unsure.has("last_entry_date")) unsure.add("expires");
@@ -299,6 +357,9 @@ function tidy(raw) {
     occupation_ar: clean(answer.occupation_arabic, 120),
     sponsor: clean(answer.sponsor, 160),
     sponsor_ar: clean(answer.sponsor_arabic, 160),
+    // An employment contract: its start, term, probation and pay. The expiry is then worked out from its term.
+    contract: kind === "contract" ? tidyContract(answer.contract) : null,
+    expires_from_term: kind === "contract" && answer.expires_from_term === true && Boolean(day(answer.expires)),
     unsure: [...unsure],
     remark: clean(answer.remark, 300),
   };

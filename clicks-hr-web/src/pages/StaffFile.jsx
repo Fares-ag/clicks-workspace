@@ -108,7 +108,70 @@ function ScanViewer({ id, title, onClose }) {
 // ------------------------------------------------------------ documents --
 
 const READ_FIELDS = ["number", "issued", "expires"];
-const GAP_NAMES = { nationality: "Nationality", date_of_birth: "Date of birth", name_ar: "Name in Arabic" };
+const GAP_NAMES = {
+  nationality: "Nationality",
+  date_of_birth: "Date of birth",
+  name_ar: "Name in Arabic",
+  start_date: "Start date",
+  contract_end: "Contract ends",
+  contract_type: "Contract type",
+  probation_end: "Probation ends",
+  job_title: "Job title",
+  job_title_ar: "Job title in Arabic",
+};
+const GAP_DAYS = ["date_of_birth", "start_date", "contract_end", "probation_end"];
+// The readings each staff file value comes from: when one was hard to read, so is the value ("contract." for a contract's own).
+const GAP_FROM = {
+  nationality: ["nationality"],
+  date_of_birth: ["date_of_birth"],
+  name_ar: ["holder_name_ar"],
+  job_title: ["occupation"],
+  job_title_ar: ["occupation_ar"],
+  start_date: ["contract.start_date"],
+  contract_end: ["contract.start_date", "contract.term"],
+  contract_type: ["contract.term"],
+  probation_end: ["contract.start_date", "contract.probation"],
+};
+const hardToRead = (reading, key) =>
+  key.startsWith("contract.") ? Boolean(reading.contract?.unsure?.includes(key.slice(9))) : Boolean(reading.unsure?.includes(key));
+/** A value as read, with a reminder beside it when it was hard to read. */
+const asRead = (text, hard) => (text && hard ? { text, hard: true } : text);
+const HARD_FLAG = <span className="hr-read-flag hr-read-flag--amber">Hard to read: check it</span>;
+const gapText = (key, value) => (GAP_DAYS.includes(key) ? fmtDay(value) : key === "contract_type" && value === "fixed" ? "Fixed term" : value);
+
+const lengthText = (months) =>
+  months % 12 === 0 ? `${months / 12} year${months === 12 ? "" : "s"}` : `${months} month${months === 1 ? "" : "s"}`;
+
+/** The pay lines of a contract, one per line: basic, each allowance, and the monthly total. */
+const payLines = (pay) => {
+  const m = (value) => money(value, { currency: pay.currency, decimals: Number.isInteger(value) ? 0 : 2 });
+  const total = pay.total ?? pay.basic + pay.allowances.reduce((sum, a) => sum + a.amount, 0);
+  return [`Basic ${m(pay.basic)}`, ...pay.allowances.map((a) => `${a.name} ${m(a.amount)}`), `Total ${m(total)} a month`];
+};
+
+/** What an employment contract says besides the form's fields: when work starts, the term, the probation, the number on it and the pay. */
+function contractFacts(contract) {
+  if (!contract) return [];
+  const marked = (key, text) => asRead(text, contract.unsure.includes(key));
+  const term = contract.unlimited
+    ? "Unlimited"
+    : contract.term_months
+    ? `${lengthText(contract.term_months)}${contract.end_date ? `, to ${fmtDay(contract.end_date)}` : ""}`
+    : "";
+  const none = contract.probation_months === 0 || contract.probation_days === 0;
+  const length = contract.probation_months ? lengthText(contract.probation_months) : contract.probation_days ? `${contract.probation_days} days` : "";
+  const probation = none ? "None" : length ? `${length}${contract.probation_end ? `, to ${fmtDay(contract.probation_end)}` : ""}` : "";
+  const pay = contract.pay;
+  const housing = pay?.housing === "provided" ? `Given by the employer${pay.housing_kind ? ` (${pay.housing_kind.toLowerCase()})` : ""}` : "";
+  return [
+    ["Work starts", [marked("start_date", contract.start_date ? fmtDay(contract.start_date) : "")]],
+    ["Term", [marked("term", term)]],
+    ["Probation", [marked("probation", probation)]],
+    ["Personal number on it", [marked("id_number", contract.id_number)]],
+    ["Pay", pay ? [...payLines(pay), ...(pay.unsure.length ? ["Some figures were hard to read: check them"] : [])] : []],
+    ["Housing", [housing]],
+  ];
+}
 
 /** Under a field the scan filled: a reminder to check it, stronger when it was hard to read. */
 function readHint(read, key) {
@@ -121,19 +184,22 @@ function readHint(read, key) {
 }
 
 /** What the scan said besides the fields of the form, and anything HR should look at. */
-function ReadResult({ read, fill, onFill }) {
-  const { reading, checks, gaps } = read;
+function ReadResult({ read, fill, onFill, payToo, onPayToo }) {
+  const { reading, checks, gaps, payOffer } = read;
+  const contract = reading.contract;
+  const value = (key, text = reading[key]) => asRead(text, hardToRead(reading, key));
   // Documents are printed in English, in Arabic or in both: each value shows as it was read in each.
   const facts = [
-    ["Name on the document", [reading.holder_name, reading.holder_name_ar]],
-    ["Nationality", [reading.nationality]],
-    ["Date of birth", [reading.date_of_birth ? fmtDay(reading.date_of_birth) : ""]],
-    ["Issued in", [reading.issuing_country]],
-    ["Last date to enter", [reading.last_entry_date ? fmtDay(reading.last_entry_date) : ""]],
-    ["Length of stay", [reading.duration_of_stay]],
-    ["May drive", [reading.may_drive]],
-    ["Occupation", [reading.occupation, reading.occupation_ar]],
-    ["Sponsor or employer", [reading.sponsor, reading.sponsor_ar]],
+    ["Name on the document", [value("holder_name"), value("holder_name_ar")]],
+    ["Nationality", [value("nationality")]],
+    ["Date of birth", [value("date_of_birth", reading.date_of_birth ? fmtDay(reading.date_of_birth) : "")]],
+    [contract ? "Signed in" : "Issued in", [value("issuing_country")]],
+    ["Last date to enter", [value("last_entry_date", reading.last_entry_date ? fmtDay(reading.last_entry_date) : "")]],
+    ["Length of stay", [value("duration_of_stay")]],
+    ["May drive", [value("may_drive")]],
+    [contract ? "Profession" : "Occupation", [value("occupation"), value("occupation_ar")]],
+    [contract ? "Employer" : "Sponsor or employer", [value("sponsor"), value("sponsor_ar")]],
+    ...contractFacts(contract),
   ]
     .map(([label, values]) => [label, values.filter(Boolean)])
     .filter(([, values]) => values.length);
@@ -158,14 +224,28 @@ function ReadResult({ read, fill, onFill }) {
               {facts.map(([label, values]) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  {values.map((value) => (
-                    <dd key={value} dir="auto">
-                      {value}
-                    </dd>
-                  ))}
+                  {values.map((value, index) =>
+                    value.hard ? (
+                      <dd key={index}>
+                        <bdi>{value.text}</bdi> {HARD_FLAG}
+                      </dd>
+                    ) : (
+                      <dd key={index} dir="auto">
+                        {value}
+                      </dd>
+                    )
+                  )}
                 </div>
               ))}
             </dl>
+          ) : null}
+          {contract?.check_link ? (
+            <p className="hr-read-link">
+              The QR code on the contract leads to the Ministry of Labour's own record of it.{" "}
+              <a href={contract.check_link} target="_blank" rel="noopener noreferrer">
+                Check it on the ministry's site
+              </a>
+            </p>
           ) : null}
           {gapKeys.length ? (
             <label className="hr-check-row hr-read-fill">
@@ -176,9 +256,22 @@ function ReadResult({ read, fill, onFill }) {
                   {gapKeys.map((key, index) => (
                     <React.Fragment key={key}>
                       {index ? " · " : ""}
-                      {GAP_NAMES[key]}: <bdi>{key === "date_of_birth" ? fmtDay(gaps[key]) : gaps[key]}</bdi>
+                      {GAP_NAMES[key] || key}: <bdi>{gapText(key, gaps[key])}</bdi>
+                      {(GAP_FROM[key] || []).some((from) => hardToRead(reading, from)) ? <> {HARD_FLAG}</> : null}
                     </React.Fragment>
                   ))}
+                </span>
+              </span>
+            </label>
+          ) : null}
+          {payOffer ? (
+            <label className="hr-check-row hr-read-fill">
+              <input type="checkbox" checked={payToo} onChange={(e) => onPayToo(e.target.checked)} />
+              <span>
+                <span className="hr-strong">Also set this pay on the staff file, from {fmtDay(payOffer.effective_from)}</span>
+                <span className="hr-sub">
+                  {payLines(payOffer).join(" · ")}. The staff file has no pay yet.
+                  {payOffer.unsure ? " Some figures were hard to read: check them against the contract first." : ""}
                 </span>
               </span>
             </label>
@@ -193,6 +286,8 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
   const adding = !doc;
   const [read, setRead] = useState(null);
   const [fill, setFill] = useState(true);
+  // Pay is never set from a scan unless HR ticks the box.
+  const [payToo, setPayToo] = useState(false);
   const reader = useAction();
   const [form, set, setForm] = useForm({
     type: doc?.type || "qid",
@@ -229,10 +324,12 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
       setForm((f) => ({ ...f, ...values, ...(noted ? { note: drive } : {}) }));
       // A name that could not be compared with the staff file: the file is left alone unless HR ticks the box.
       setFill(result.name_match !== "unknown" && result.name_match !== "partial");
+      setPayToo(false);
       setRead({
         reading,
         checks: result.checks || [],
         gaps: result.staff_file || {},
+        payOffer: reading.readable ? result.pay_offer || null : null,
         filled: [...READ_FIELDS.filter((key) => values[key]), ...(noted ? ["note"] : [])],
         unsure: reading.unsure || [],
       });
@@ -262,6 +359,11 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
     }
     // Details the scan had and the staff file did not, when HR left the box ticked.
     if (read && fill && Object.keys(read.gaps).length) await patch(`/staff/${employeeId}`, read.gaps);
+    // A contract's pay, when the staff file had none and HR ticked the box.
+    if (read?.payOffer && payToo) {
+      const { effective_from, basic, allowances, note } = read.payOffer;
+      await post(`/staff/${employeeId}/pay`, { effective_from, basic, allowances, note });
+    }
     onSaved(result.documents);
   };
   const scans = (
@@ -296,7 +398,7 @@ function DocumentForm({ employeeId, doc, canRead = false, onClose, onSaved }) {
               <Notice tone="red">{reader.error}</Notice>
             </div>
           ) : null}
-          {read ? <ReadResult read={read} fill={fill} onFill={setFill} /> : null}
+          {read ? <ReadResult read={read} fill={fill} onFill={setFill} payToo={payToo} onPayToo={setPayToo} /> : null}
         </>
       ) : null}
       {adding ? <Select label="Kind of document" value={form.type} onChange={set("type")} options={DOCUMENT_TYPES} /> : null}

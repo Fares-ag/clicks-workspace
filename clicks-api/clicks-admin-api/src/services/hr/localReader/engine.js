@@ -47,9 +47,9 @@ async function worker(langs) {
   return workers.get(langs);
 }
 
-/** Every word on a page with where it is, read in English and Arabic together. */
-async function pageWords(png, mode = PAGE_MODE) {
-  const w = await worker("eng+ara");
+/** Every word on a page with where it is, read in English and Arabic together (or in the languages given). */
+async function pageWords(png, mode = PAGE_MODE, langs = "eng+ara") {
+  const w = await worker(langs);
   await w.setParameters({ tessedit_pageseg_mode: mode });
   const { data } = await w.recognize(png, {}, { text: false, blocks: true });
   const words = [];
@@ -214,6 +214,94 @@ function joinArabicLetters(words) {
   return out;
 }
 
+const ARABIC_LETTER = /[؀-ۿ]/;
+const LATIN_LETTER = /[A-Za-z]/;
+
+/** [first, last] indexes of each stretch of two or more words that pass a test; a stretch may hold marks between them. */
+function stretches(placed, test, between) {
+  const runs = [];
+  let start = -1;
+  for (let i = 0; i <= placed.length; i += 1) {
+    const inside = i < placed.length && (test(placed[i]) || (start !== -1 && between(placed[i])));
+    if (inside && start === -1) start = i;
+    if (!inside && start !== -1) {
+      // A stretch ends on its last word that passes, not on a mark after it.
+      let end = i - 1;
+      while (end > start && !test(placed[end])) end -= 1;
+      if (end > start) runs.push([start, end]);
+      start = -1;
+    }
+  }
+  return runs;
+}
+
+/**
+ * A PDF gives the words of one piece of text in reading order. For Arabic
+ * that order runs from the right, so the words' places are mirrored, in
+ * turn, across each stretch returned: the whole piece when it is Arabic, and
+ * then each stretch of English words inside it, put back; or, in a piece
+ * that is English, each stretch of Arabic words.
+ */
+function mirrored(placed, dir) {
+  if (placed.length < 2) return [];
+  const arabic = (p) => ARABIC_LETTER.test(p.text) && !LATIN_LETTER.test(p.text);
+  const latin = (p) => LATIN_LETTER.test(p.text) && !ARABIC_LETTER.test(p.text);
+  const mark = (p) => !ARABIC_LETTER.test(p.text) && !LATIN_LETTER.test(p.text) && !/\d/.test(p.text);
+  const count = (pattern) => placed.reduce((n, p) => n + (p.text.match(pattern) || []).length, 0);
+  const arabicLetters = count(/[؀-ۿ]/g);
+  const latinLetters = count(/[A-Za-z]/g);
+  if (dir === "rtl" || (dir !== "ltr" && arabicLetters > latinLetters)) return [[0, placed.length - 1], ...stretches(placed, latin, mark)];
+  return stretches(placed, arabic, mark);
+}
+
+/** A PDF page drawn on white at reading size. */
+async function drawn(page) {
+  const { createCanvas } = require("@napi-rs/canvas");
+  const viewport = page.getViewport({ scale: PAGE_WIDTH / page.getViewport({ scale: 1 }).width });
+  const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+  return canvas;
+}
+
+/** A letter of Arabic words, not a digit or a mark. */
+const ARABIC_WORD = /[\u0621-\u063A\u0641-\u064A\u066E-\u06D3\u06FA-\u06FF]/;
+
+/**
+ * Whether a PDF's own Arabic text came out broken. Some PDF makers (a web
+ * browser's "save as PDF" among them) give a joined letter's shape back as
+ * the wrong character, the Persian ye or heh for the Arabic one, leave a
+ * letter out of its word, and drop the spaces between words, so that a
+ * letter that only ends a word (ة or ى) sits inside one. Such text cannot be
+ * put right; the page is read from its picture instead.
+ */
+function arabicBroken(words) {
+  const arabic = words.filter((w) => ARABIC_WORD.test(w.text));
+  const signs = arabic.filter((w) => /[\u06A9\u06BE\u06CC]/.test(w.text) || /[\u0629\u0649][\u0621-\u064A]/.test(w.text)).length;
+  return signs >= 3 && signs >= arabic.length * 0.05;
+}
+
+/**
+ * Every barcode on the first pages of a PDF, drawn at reading size: a PDF's
+ * own text holds the words but not what its barcodes say.
+ */
+async function pdfCodes(buffer, limit = 2) {
+  const pdfjs = await import(pathToFileURL(require.resolve("pdfjs-dist/legacy/build/pdf.mjs")).href);
+  const task = pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, useSystemFonts: false, disableFontFace: true, verbosity: 0 });
+  const codes = [];
+  try {
+    const doc = await task.promise;
+    for (let n = 1; n <= Math.min(doc.numPages, limit); n += 1) {
+      codes.push(...(await barcodes(await drawn(await doc.getPage(n)))));
+    }
+  } finally {
+    await task.destroy().catch(() => {});
+  }
+  return codes;
+}
+
 /**
  * The first pages of a PDF. A PDF made by a computer carries its own text,
  * which is exact and needs no reading: { words }. A scanned PDF is a picture
@@ -246,26 +334,42 @@ async function pdfPages(buffer, limit = 2) {
         // One item can hold several words: each gets its share of the item's width.
         const pieces = text.split(/(\s+)/);
         const per = (item.width || text.length * height * 0.5) / Math.max(1, text.length);
+        const placed = [];
         let at = 0;
         for (const piece of pieces) {
-          if (piece.trim()) {
-            words.push({ text: piece, x0: x + at * per, y0: top, x1: x + (at + piece.length) * per, y1: top + height, conf: 100 });
-          }
+          if (piece.trim()) placed.push({ text: piece, from: at, to: at + piece.length });
           at += piece.length;
         }
+        for (const [start, end] of mirrored(placed, item.dir)) {
+          // Arabic runs from the right: the first word of a run in reading order is its rightmost.
+          const run = placed.slice(start, end + 1);
+          const left = Math.min(...run.map((p) => p.from));
+          const right = Math.max(...run.map((p) => p.to));
+          for (let i = start; i <= end; i += 1) {
+            const { from, to } = placed[i];
+            placed[i] = { ...placed[i], from: left + right - to, to: left + right - from };
+          }
+        }
+        for (const { text: piece, from, to } of placed) {
+          words.push({ text: piece, x0: x + from * per, y0: top, x1: x + to * per, y1: top + height, conf: 100 });
+        }
       }
-      if (words.reduce((sum, w) => sum + w.text.length, 0) >= 40) {
-        pages.push({ words: joinArabicLetters(words), width: view.width, height: view.height, exact: true });
-      } else {
-        const { createCanvas } = require("@napi-rs/canvas");
+      if (words.reduce((sum, w) => sum + w.text.length, 0) < 40) {
+        pages.push({ canvas: grey(await drawn(page)), exact: false });
+      } else if (arabicBroken(words)) {
+        // Its other words are kept, placed on the drawn page: its Arabic is read from the picture (see pipeline.js).
         const scale = PAGE_WIDTH / view.width;
-        const viewport = page.getViewport({ scale });
-        const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
-        pages.push({ canvas: grey(canvas), exact: false });
+        const kept = words
+          .filter((w) => !ARABIC_WORD.test(w.text))
+          .map((w) => {
+            // A word's box runs from the top of its letters to the foot of its tails, as a picture's words do.
+            const size = (w.y1 - w.y0) * scale;
+            const foot = w.y1 * scale;
+            return { ...w, x0: w.x0 * scale, x1: w.x1 * scale, y0: foot - size * 0.75, y1: foot + size * 0.2, fromText: true };
+          });
+        pages.push({ canvas: grey(await drawn(page)), words: kept, exact: false, arabicFromPicture: true });
+      } else {
+        pages.push({ words: joinArabicLetters(words), width: view.width, height: view.height, exact: true });
       }
     }
   } finally {
@@ -274,4 +378,4 @@ async function pdfPages(buffer, limit = 2) {
   return pages;
 }
 
-module.exports = { pageWords, lineText, close, pictureCanvas, straighten, turned, cutOut, barcodes, pdfPages, DATA };
+module.exports = { pageWords, lineText, close, pictureCanvas, straighten, turned, cutOut, barcodes, pdfPages, pdfCodes, arabicBroken, DATA };

@@ -35,10 +35,10 @@ function labelled(doc, test, not) {
   return null;
 }
 
-/** The first word of a row (or run of up to three words) that matches a pattern. */
-function latinLabel(row, pattern) {
+/** The first word of a row (or run of up to `most` words, three unless said) that matches a pattern. */
+function latinLabel(row, pattern, most = 3) {
   for (let i = 0; i < row.words.length; i += 1) {
-    for (let span = 1; span <= 3 && i + span <= row.words.length; span += 1) {
+    for (let span = 1; span <= most && i + span <= row.words.length; span += 1) {
       const run = row.words.slice(i, i + span);
       if (pattern.test(run.map((w) => w.text).join(" "))) return { ...union(run), first: i, last: i + span - 1, arabic: false };
     }
@@ -58,7 +58,7 @@ function arabicLabel(row, ...labels) {
   return null;
 }
 
-const says = (pattern) => (row) => latinLabel(row, pattern);
+const says = (pattern, most = 3) => (row) => latinLabel(row, pattern, most);
 const saysArabic = (...labels) => (row) => arabicLabel(row, ...labels);
 const either = (...tests) => (row) => {
   for (const test of tests) {
@@ -120,7 +120,7 @@ function under(doc, hit) {
 async function twice(doc, row, words, charset, clean) {
   if (!words.length) return { value: "", sure: false };
   const first = clean(words.map((w) => w.text).join(" "));
-  if (doc.exact(row)) return { value: first, sure: Boolean(first) };
+  if (doc.exact(row, words)) return { value: first, sure: Boolean(first) };
   const seen = first ? [first] : [];
   for (const tall of [96, 64, 128]) {
     const again = clean(await doc.reread(row, union(words), charset, { tall }));
@@ -271,6 +271,11 @@ function agreed(readings, least) {
   const spellings = new Map();
   for (const words of best) spellings.set(words.join(" "), (spellings.get(words.join(" ")) || 0) + 1);
   const ranked = [...spellings.entries()].sort((a, b) => b[1] - a[1]);
+  // A scan loses a hamza far more often than it makes one up: a spelling with more of them than the most read is
+  // taken when two readings show it, and when only one does, the letter in doubt cannot be settled.
+  const hamzas = (spelling) => (spelling.match(/[ءؤئ]/g) || []).length;
+  const fuller = ranked.filter(([spelling]) => hamzas(spelling) > hamzas(ranked[0][0]));
+  if (fuller.length) return fuller[0][1] >= 2 ? fuller[0][0].split(" ") : null;
   // Two spellings with nothing to choose between them: the letter in doubt cannot be settled, so no reading.
   if (ranked.length > 1 && (ranked[0][1] < 3 || ranked[0][1] < ranked[1][1] * 2)) return null;
   return ranked[0][0].split(" ");
@@ -682,7 +687,7 @@ async function visa(doc) {
         .replace(/\b(Single|Multiple)\s+Entry\b.*$/i, "")
         .trim();
       // From a scan, a company's name has nothing to be checked against: HR checks it.
-      if (out.sponsor && !doc.exact(sponsor.row)) out.unsure.add("sponsor");
+      if (out.sponsor && !doc.exact(sponsor.row, words)) out.unsure.add("sponsor");
     }
   }
 
@@ -945,14 +950,528 @@ async function other(doc, kind) {
   return out;
 }
 
+// ------------------------------------------------------------- contract --
+
+/**
+ * Two Arabic words read as one label: one of `firsts`, and next to it, on its
+ * left, one of `seconds`. A line read from a picture can lose the alef it
+ * starts with ("سم" for "اسم"), so the word at the right end of a row is also
+ * tried with it put back.
+ */
+function arabicPair(row, firsts, seconds) {
+  for (let i = 1; i < row.words.length; i += 1) {
+    const a = strip(row.words[i].text);
+    const b = strip(row.words[i - 1].text);
+    const ways = i === row.words.length - 1 && !row.page.exact ? [a, `ا${a}`] : [a];
+    if (ARABIC.test(a) && ARABIC.test(b) && firsts.some((label) => ways.some((way) => isArabic(way, label))) && seconds.some((label) => isArabic(b, label))) {
+      return { ...union([row.words[i - 1], row.words[i]]), first: i - 1, last: i, arabic: true };
+    }
+  }
+  return null;
+}
+const saysPair = (firsts, seconds) => (row) => arabicPair(row, firsts, seconds);
+
+/** A label that starts its line: an English one at the left (a speck before it allowed), an Arabic one at the right. */
+const opens = (test) => (row) => {
+  const hit = test(row);
+  if (!hit) return null;
+  return (hit.arabic ? row.words.length - 1 - hit.last : hit.first) <= 1 ? hit : null;
+};
+
+/**
+ * The words beside a label on its own side of the page, in reading order:
+ * an English label's stop at Arabic, an Arabic label's at English. Taken by
+ * their order on the line, not their places: a scan can give a word a box
+ * that runs over its neighbours.
+ */
+function sideOf(row, label) {
+  const words = label.arabic ? row.words.slice(0, label.first).reverse() : row.words.slice(label.last + 1);
+  const stop = words.findIndex((w) => (label.arabic ? /[A-Za-z]{2}/.test(w.text) : ARABIC.test(w.text)));
+  return stop === -1 ? words : words.slice(0, stop);
+}
+
+const NUMBER_WORDS = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30,
+  forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+
+/** A number written in English words at the start of a text ("three thousand five hundred Qatari Riyal"), or null. */
+function englishNumber(text) {
+  const words = String(text || "").toLowerCase().replace(/-/g, " ").split(/[^a-z]+/).filter(Boolean);
+  let total = 0;
+  let part = 0;
+  let any = false;
+  for (const word of words) {
+    if (word in NUMBER_WORDS) part += NUMBER_WORDS[word];
+    else if (word === "hundred") part = (part || 1) * 100;
+    else if (word === "thousand" || word === "million") {
+      total += (part || 1) * (word === "thousand" ? 1000 : 1000000);
+      part = 0;
+    } else if (word === "and" && any) continue;
+    else break;
+    any = true;
+  }
+  return any ? total + part : null;
+}
+
+// Arabic counting words and lengths of time, written the way arabicKey writes them.
+const ARABIC_COUNTS = {
+  واحد: 1, واحده: 1, اثنان: 2, اثنين: 2, اثنتان: 2, اثنتين: 2, ثلاث: 3, ثلاثه: 3, اربع: 4, اربعه: 4, خمس: 5, خمسه: 5,
+  ست: 6, سته: 6, سبع: 7, سبعه: 7, ثمان: 8, ثماني: 8, ثمانيه: 8, تسع: 9, تسعه: 9, عشر: 10, عشره: 10,
+};
+const ARABIC_UNITS = [
+  [["سنه", "سنوات", "سنين", "عام", "اعوام"], "years", 1],
+  [["سنتين", "سنتان", "عامين", "عامان"], "years", 2],
+  [["شهر", "اشهر", "شهور"], "months", 1],
+  [["شهرين", "شهران"], "months", 2],
+  [["اسبوع", "اسابيع"], "weeks", 1],
+  [["يوم", "ايام"], "days", 1],
+];
+
+const sameSpan = (a, b) => Boolean(a.unlimited) === Boolean(b.unlimited) && a.months === b.months && a.days === b.days;
+
+/** A length as months or days: { months } or { days }. */
+const spanOf = (count, unit) =>
+  unit === "years" ? { months: count * 12 } : unit === "months" ? { months: count } : unit === "weeks" ? { days: count * 7 } : { days: count };
+
+/**
+ * A length of time in English: "Five Years", "(0) month", "two (2) years",
+ * "two years and six months", "Unlimited". { months } or { days } or
+ * { unlimited: true }, with `clash` when the words and the figure beside
+ * them say different things, or a length put again in brackets ("5 years
+ * (60 months)") says another; or null.
+ */
+function englishSpan(text) {
+  const t = String(text || "").toLowerCase();
+  if (/\b(unlimited|indefinite|open[\s-]?ended|not\s+limited|unspecified|no\s+fixed\s+term)\b/.test(t)) return { unlimited: true };
+  const parts = [];
+  let from = 0;
+  for (const m of t.matchAll(/\b(years?|months?|weeks?|days?)\b/g)) {
+    const tokens = t.slice(from, m.index).split(/\s+/).filter(Boolean);
+    let figure = null;
+    const words = [];
+    let i = tokens.length - 1;
+    for (; i >= 0; i -= 1) {
+      const bare = tokens[i].replace(/^\(|\)?[,.]?$/g, "");
+      if (/^\d{1,3}$/.test(bare) && figure === null) figure = Number(bare);
+      else if (/^[a-z]+$/.test(bare) && (bare in NUMBER_WORDS || bare === "hundred")) words.unshift(bare);
+      else if (bare === "a" && !words.length && figure === null) words.unshift("one");
+      else break;
+    }
+    // A later part follows the one before it with only "and" or a comma between: anything else is another matter ("extendable by 3 months").
+    if (parts.length && tokens.slice(0, i + 1).join(" ").replace(/[(),]/g, " ").trim().replace(/^and$/, "")) break;
+    const said = words.length ? englishNumber(words.join(" ")) : null;
+    if (figure === null && said === null) break;
+    parts.push({
+      span: spanOf(figure ?? said, `${m[1].replace(/s$/, "")}s`),
+      clash: figure !== null && said !== null && figure !== said,
+      again: parts.length > 0 && t.slice(m.index + m[0].length).trimStart().startsWith(")"),
+    });
+    from = m.index + m[0].length;
+  }
+  const sum = (list) => {
+    if (!list.length) return null;
+    if (list.every((p) => p.span.months !== undefined)) return { months: list.reduce((n, p) => n + p.span.months, 0) };
+    if (list.every((p) => p.span.days !== undefined)) return { days: list.reduce((n, p) => n + p.span.days, 0) };
+    return undefined;
+  };
+  const span = sum(parts.filter((p) => !p.again));
+  if (!span) return null;
+  const again = sum(parts.filter((p) => p.again));
+  return { ...span, clash: parts.some((p) => p.clash) || again === undefined || Boolean(again && !sameSpan(span, again)) };
+}
+
+/** The same in Arabic, from the words in reading order: "خمس سنوات", "0 أشهر", "سنتين", "غير محددة". */
+function arabicSpan(words) {
+  const keys = words.map((word) => (/\d/.test(western(word)) ? digitsOf(word) : arabicKey(word))).filter(Boolean);
+  for (let i = 0; i < keys.length; i += 1) {
+    if (keys[i] === "غير" && /^محدد/.test(keys[i + 1] || "")) return { unlimited: true };
+    const unit = ARABIC_UNITS.find(([names]) => names.includes(keys[i]));
+    if (!unit) continue;
+    const before = keys[i - 1];
+    const count = before && /^\d+$/.test(before) ? Number(before) : before in ARABIC_COUNTS ? ARABIC_COUNTS[before] : unit[2];
+    return spanOf(count, unit[1]);
+  }
+  return null;
+}
+
+/**
+ * A length of time a contract prints beside an English label and an Arabic
+ * one: { span, sure }. Sure when both say the same, or when it is the PDF's
+ * own text and says one thing.
+ */
+function spanBothWays(doc, en, ar) {
+  const a = en ? englishSpan(valueText(sideOf(en.row, en.label))) : null;
+  const b = ar ? arabicSpan(sideOf(ar.row, ar.label).map((w) => w.text)) : null;
+  const span = a || b;
+  if (!span) return { span: null, sure: false };
+  if (a && b) return { span, sure: !a.clash && sameSpan(a, b) };
+  const found = en || ar;
+  return { span, sure: !span.clash && doc.exact(found.row, sideOf(found.row, found.label)) };
+}
+
+/** The last day of a length of time that starts on a day: a five-year contract from 1 Jan 2026 runs to 31 Dec 2030. */
+function lastDayOf(start, span) {
+  const [y, m, d] = start.split("-").map(Number);
+  let end;
+  if (span.months !== undefined) {
+    const months = m - 1 + span.months;
+    const year = y + Math.floor(months / 12);
+    const month = months % 12;
+    const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    // The day before the same date that many months on; a month without that date ends on its last day (a month from 31 January runs to the end of February).
+    if (d > days) return new Date(Date.UTC(year, month, days)).toISOString().slice(0, 10);
+    end = new Date(Date.UTC(year, month, d));
+  } else end = new Date(Date.UTC(y, m - 1, d + span.days));
+  end.setUTCDate(end.getUTCDate() - 1);
+  return end.toISOString().slice(0, 10);
+}
+
+const amountText = (text) => {
+  const t = western(String(text || "")).replace(/[,٬\s]/g, "").replace(/[^\d.]/g, "");
+  return /^\d{1,7}(\.\d{1,2})?$/.test(t) ? String(Math.round(Number(t) * 100) / 100) : "";
+};
+
+/** An amount beside a label: the first of the next few words that is a figure. { value (a number or null), sure, row } */
+async function amountFor(doc, hit) {
+  if (!hit) return { value: null, sure: false };
+  for (const word of sideOf(hit.row, hit.label).slice(0, 4)) {
+    if (!amountText(strip(word.text))) continue;
+    const read = await twice(doc, hit.row, [word], "digits", amountText);
+    const value = read.value || read.second || read.first;
+    // The page pass's own reading of the figure, which the close-up readings may not share.
+    const page = amountText(strip(word.text));
+    return value ? { value: Number(value), sure: read.sure, page: page ? Number(page) : null, row: hit.row } : { value: null, sure: false };
+  }
+  return { value: null, sure: false };
+}
+
+/** The amount a contract spells out in words on the line under a figure: "three thousand Qatari Riyal". */
+function amountInWords(doc, row) {
+  const at = doc.rows.indexOf(row);
+  for (const next of doc.rows.slice(at + 1, at + 4)) {
+    if (next.page !== row.page || next.cy - row.cy > row.h * 3) break;
+    const latin = next.words.filter((w) => /^[A-Za-z-]+$/.test(strip(w.text)) && w.x0 < row.x0 + (row.x1 - row.x0) / 2);
+    const value = englishNumber(latin.map((w) => strip(w.text)).join(" "));
+    if (value !== null) return value;
+  }
+  return null;
+}
+
+/**
+ * An amount a bilingual contract prints three times: in figures in English,
+ * in figures in Arabic, and in English words. Each reading is a vote (the
+ * page pass's and the close-up's of a figure count apart when they differ):
+ * the amount most of them give is sure when two or more give it and no
+ * other amount has as many. Readings that disagree leave it marked.
+ */
+async function amountOf(doc, latin, arabic) {
+  const en = await amountFor(doc, labelled(doc, latin));
+  const ar = arabic ? await amountFor(doc, labelled(doc, arabic)) : { value: null, sure: false };
+  const votes = new Map();
+  const vote = (value) => {
+    if (value !== null && value !== undefined) votes.set(value, (votes.get(value) || 0) + 1);
+  };
+  for (const read of [en, ar]) {
+    vote(read.value);
+    if (read.page !== null && read.page !== undefined && read.page !== read.value) vote(read.page);
+  }
+  vote(en.row ? amountInWords(doc, en.row) : null);
+  if (!votes.size) return { value: null, sure: false };
+  const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
+  const [value, count] = ranked[0];
+  if (ranked.length === 1) return { value, sure: count >= 2 || [en, ar].some((read) => read.value === value && read.sure) };
+  if (count >= 2 && ranked[1][1] < count) return { value, sure: true };
+  return { value: en.value ?? ar.value ?? value, sure: false };
+}
+
+/** A value read in English and in Arabic: sure when both say the same, the English kept but marked when they differ. */
+function bothWays(en, ar) {
+  if (en.value && ar.value) return en.value === ar.value ? { value: en.value, sure: true } : { value: en.value, sure: false, clash: true };
+  return en.value ? en : ar;
+}
+
+/** A run of digits beside a label, among its next few words. */
+async function figuresBeside(doc, hit, least = 6, most = 15) {
+  if (!hit) return { value: "", sure: false };
+  const word = sideOf(hit.row, hit.label)
+    .slice(0, 6)
+    .find((w) => digitsOf(w.text).length >= least && digitsOf(w.text).length <= most && !/[A-Za-z]{2}/.test(w.text));
+  return word ? digitsOn(doc, hit.row, [digitsOf(word.text).length], [word]) : { value: "", sure: false };
+}
+
+const CURRENCIES = [
+  [/\bQAR\b|Qatari\s+Riyals?|ريال\s+قطري/i, "QAR"], [/\bSAR\b|Saudi\s+Riyals?|ريال\s+سعودي/i, "SAR"],
+  [/\bAED\b|Dirhams?|درهم/i, "AED"], [/\bKWD\b|Kuwaiti\s+Dinars?|دينار\s+كويتي/i, "KWD"], [/\bBHD\b|Bahraini\s+Dinars?/i, "BHD"],
+  [/\bOMR\b|Omani\s+Ria[ls]s?|ريال\s+عماني/i, "OMR"], [/\bUSD\b|US\s+Dollars?/i, "USD"], [/\bEUR\b|Euros?\b/i, "EUR"],
+];
+
+// The pay lines of a contract: the name an allowance is filed under, its English label and its Arabic one.
+const ALLOWANCES = [
+  ["Food", /^(Food|Living|Subsistence)\s+allowance:?$/i, saysPair(["بدل"], ["معيشة", "المعيشة", "طعام", "الطعام", "غذاء", "تغذية"])],
+  ["Transport", /^Transport(ation)?\s+allowance:?$/i, saysPair(["بدل"], ["التنقل", "تنقل", "النقل", "نقل", "مواصلات", "المواصلات"])],
+  ["Housing", /^(Accommodation|Housing)\s+allowance:?$/i, saysPair(["بدل"], ["سكن", "السكن"])],
+  ["Phone", /^(Phone|Mobile|Telephone)\s+allowance:?$/i, saysPair(["بدل"], ["هاتف", "الهاتف", "اتصال", "اتصالات"])],
+  ["Other", /^Others?:?$/i, saysArabic("أخرى", "اخرى", "أخري")],
+];
+const PROVIDED = /^(available|provided|free|included|furnished)$/i;
+const PROVIDED_AR = ["متوفر", "متوفرة", "مؤمن", "مؤمنة", "مجاني", "مجانا"];
+
+/** Arabic words in a row from a place rightwards, up to a wide gap: the first may sit some way off. */
+function arabicRunFrom(row, x, firstGap) {
+  const run = [];
+  let edge = x;
+  for (const word of row.words.filter((w) => w.x0 >= x - 2).sort((a, b) => a.x0 - b.x0)) {
+    if (word.x0 - edge > row.h * (run.length ? 2.5 : firstGap)) break;
+    if (!ARABIC.test(word.text)) break;
+    run.push(word);
+    edge = word.x1;
+  }
+  return run;
+}
+
+/** The page pass's own reading of some Arabic words, in reading order: one more reading, made another way. */
+const pageWords = (words) =>
+  [...words]
+    .sort((a, b) => b.x1 - a.x1)
+    .map((w) => arabicText(w.text))
+    .filter((word) => arabicKey(word).length > 1);
+
+/**
+ * The employer's name in Arabic. The ministry's contract prints it twice on
+ * one line: in the Arabic column before "بصفته صاحب العمل", to its right; and
+ * in the English column after "in his capacity as the Employer". From a scan,
+ * the readings of both copies count together.
+ */
+async function employerArabic(doc) {
+  const hit = labelled(doc, saysArabic("بصفته", "بصفتها"));
+  if (!hit) return "";
+  const { row, label } = hit;
+  // The name is set against the right edge of its column, some way from the label.
+  const run = arabicRunFrom(row, label.x1, 30);
+  if (doc.exact(row)) return run.length ? pageWords(run).join(" ") : "";
+  const english = latinLabel(row, /^Employer:?$/i);
+  const copy = english && english.x1 < label.x0 ? arabicRunFrom(row, english.x1, 4).filter((w) => w.x1 < label.x0) : [];
+  const readings = [];
+  for (const words of [run, copy]) {
+    if (!words.length) continue;
+    const box = union(words);
+    readings.push(...(await arabicReadings(doc, row, { ...box, x0: box.x0 - row.h * 0.6, x1: box.x1 + row.h * 0.6 }, ["بصفته"])));
+    readings.push(pageWords(words));
+  }
+  return arabicCompanyFrom(readings.filter((words) => words.length), row);
+}
+
+/** The words of a value beside its label, as text: Latin words joined, or Arabic words in reading order. */
+const valueText = (words) => words.map((w) => strip(w.text)).filter(Boolean).join(" ");
+
+/**
+ * An employment contract, as Qatar's Ministry of Labour prints the attested
+ * electronic one (English on the left, Arabic on the right, both saying the
+ * same) and as most bilingual contracts label their lines. The values HR
+ * keeps on the staff file: who, from when, for how long, doing what, and for
+ * how much. A value printed both ways is sure when both say the same.
+ */
+async function contract(doc) {
+  const out = blank();
+  out.kind = "contract";
+  const c = { start_date: "", term_months: null, unlimited: false, end_date: "", probation_months: null, probation_days: null, probation_end: "", id_number: "", check_link: "", pay: null, unsure: new Set() };
+
+  // The contract's number: the ministry prints it only in the barcode at the top (WP-yymmdd-nnnnnnn).
+  const codes = [...doc.codes, ...(await doc.moreCodes())];
+  const ministry = codes.find((code) => /^WP-\d{6}-\d{4,}$/.test(code));
+  if (ministry) put(out, "number", { value: ministry, sure: true });
+  else {
+    const printed = labelled(doc, either(says(/^(Contract|Agreement)\s+(No|Number|Ref(erence)?)\.?:?$/i), saysPair(["رقم"], ["العقد"])));
+    if (printed) put(out, "number", await codeAmong(doc, printed.row, sideOf(printed.row, printed.label)));
+  }
+  for (const code of codes) {
+    try {
+      const link = new URL(code);
+      if (link.protocol === "https:" && /(^|\.)mol\.gov\.qa$/i.test(link.hostname) && code.length <= 500) c.check_link = code;
+    } catch {
+      // Not a link.
+    }
+  }
+
+  // The day it was signed, and the day work starts.
+  const signed = bothWays(
+    await dateFor(doc, labelled(doc, says(/^(corresponding\s+to|Date\s+of\s+(the\s+)?contract|Contract\s+date):?$/i, 4))),
+    await dateFor(doc, labelled(doc, either(saysArabic("الموافق"), saysPair(["تاريخ"], ["العقد", "التعاقد"]))))
+  );
+  // The ministry's number holds the day too.
+  const coded = ministry ? parseDate(`20${ministry.slice(3, 5)}-${ministry.slice(5, 7)}-${ministry.slice(7, 9)}`) : "";
+  put(out, "issued", signed.value && coded === signed.value ? { value: signed.value, sure: true } : signed);
+  const start = bothWays(
+    await dateFor(doc, labelled(doc, says(/^(Working\s+start\s+date|Start(ing)?\s+date|Date\s+of\s+(joining|commencement)|Joining\s+date|Commencement\s+date):?$/i, 4)), { wrap: true }),
+    await dateFor(doc, labelled(doc, saysPair(["تاريخ"], ["مباشرة", "بدء", "بداية", "الالتحاق"])), { wrap: true })
+  );
+  c.start_date = start.value || "";
+  if (start.value && !start.sure) c.unsure.add("start_date");
+
+  // Who: the employee's name in both scripts, nationality and personal number.
+  const name = labelled(doc, says(/^(Name\s+of\s+(the\s+)?(Employee|Worker)|(Employee|Worker)('?s)?\s+Name):?$/i, 4));
+  if (name) put(out, "holder_name", await latinName(doc, name.row, sideOf(name.row, name.label)));
+  const NAME_LABELS = [...NAME_AR, "اسم", "إسم", "العامل", "الموظف"];
+  const nameAr = labelled(doc, saysPair(["اسم", "إسم", "الاسم"], ["العامل", "الموظف"]));
+  if (nameAr) {
+    const readings = await arabicBeside(doc, nameAr.row, nameAr.label, NAME_LABELS);
+    // The page pass's own reading of the name, beside the label: one more reading, made another way.
+    if (!doc.exact(nameAr.row)) {
+      const page = sideOf(nameAr.row, nameAr.label)
+        .filter((w) => ARABIC.test(w.text) && arabicKey(w.text).length > 1)
+        .map((w) => arabicText(w.text))
+        .filter(Boolean);
+      if (page.length) readings.push(page);
+    }
+    out.holder_name_arabic = arabicNameFrom(readings, out.holder_name, nameAr.row);
+    // The PDF's own text with no English name to check it against is still the PDF's own text.
+    if (!out.holder_name_arabic && !out.holder_name && doc.exact(nameAr.row) && readings.length) out.holder_name_arabic = readings[0].join(" ");
+  }
+  out.nationality = nationalityOf(doc);
+  const idEn = await figuresBeside(doc, labelled(doc, says(/^(Personal\s+ID|QID|Qatar\s+ID|ID\s+No|Civil\s+ID)\b/i, 2)));
+  const idAr = await figuresBeside(doc, labelled(doc, saysPair(["الرقم"], ["الشخصي"])));
+  let id = bothWays(idEn, idAr);
+  // The two sides read differently: one built as a Qatar ID is built is taken over one that is not, still for HR to check.
+  if (id.clash && !insideQatarId(idEn.value) && insideQatarId(idAr.value)) id = { value: idAr.value, sure: false };
+  c.id_number = id.value || "";
+  if (id.value && !id.sure) c.unsure.add("id_number");
+  const inside = insideQatarId(c.id_number);
+  if (inside?.country) {
+    if (!out.nationality) out.nationality = inside.country.nationality;
+    else if (out.nationality !== inside.country.nationality) out.unsure.add("nationality");
+  }
+  const place = labelled(doc, says(/^Place\s+of\s+(the\s+)?contract:?$/i, 4));
+  const country = place ? countryAmong(sideOf(place.row, place.label)) : null;
+  if (country) out.issuing_country = country.country;
+
+  // The employer: in Arabic before "in his capacity as the Employer"; in English where the contract prints it.
+  out.sponsor_arabic = await employerArabic(doc);
+  // A label that starts its line, with its colon: "The First Party shall …" is a sentence, not where the employer is named.
+  const employer = labelled(doc, opens(says(/^(First\s+Party|Employer|Company)(\s+Name)?:$/i, 2)));
+  // Or before "in his capacity as the Employer", on the line under "First Party:".
+  const capacity = labelled(doc, says(/^in\s+(his|its|her)\s+capacity$/i, 3));
+  const named = [
+    employer ? { row: employer.row, words: sideOf(employer.row, employer.label) } : null,
+    capacity ? { row: capacity.row, words: capacity.row.words.slice(0, capacity.label.first) } : null,
+  ].find((found) => found && found.words.some((w) => /[A-Za-z]{2}/.test(w.text)));
+  if (named) {
+    const words = named.words.filter((w) => /^[A-Za-z0-9&.,'()-]+$/.test(w.text));
+    if (words.length && words.length <= 10 && words.every((w) => w.conf >= 80)) {
+      out.sponsor = words.map((w) => w.text).join(" ").replace(/^[\s,;:]+|[\s,;:]+$/g, "");
+      if (!doc.exact(named.row, words)) out.unsure.add("sponsor");
+    }
+  }
+
+  // What: the profession, in both languages.
+  // "in his profession as …", or a labelled line: a word like "position" in a sentence is not a label.
+  const job = labelled(doc, says(/^((profession|occupation|designation|position)\s+as|(profession|occupation|designation|position|job\s+title):)$/i, 3));
+  if (job) {
+    const words = sideOf(job.row, job.label);
+    if (words.length && words.length <= 6 && !words.some((w) => /\d/.test(w.text)) && words.every((w) => w.conf >= 80)) {
+      out.occupation = words.map((w) => w.text).join(" ").replace(/^[\s:]+|[\s,;:.]+$/g, "");
+    }
+  }
+  const jobAr = labelled(doc, saysArabic("بمهنة", "بمهنه", "المهنة", "المهنه"));
+  if (jobAr) {
+    const readings = await arabicBeside(doc, jobAr.row, jobAr.label, ["بمهنة", "المهنة"]);
+    if (doc.exact(jobAr.row)) out.occupation_arabic = readings.length ? readings[0].join(" ") : "";
+    else {
+      // A known occupation; or, from the scan, one that three readings (the page pass's among them) read the same.
+      const page = pageWords(runBeside(jobAr.row, jobAr.label).filter((w) => ARABIC.test(w.text)));
+      const all = page.length ? [...readings, page] : readings;
+      const known = occupationFrom(all);
+      out.occupation_arabic = known ? known.arabic : arabicCompanyFrom(all, jobAr.row);
+    }
+  }
+
+  // How long: the term and the probation, in both languages.
+  const term = spanBothWays(
+    doc,
+    labelled(doc, says(/^(Contract\s+(term|period|duration)|(Term|Duration|Period)\s+of\s+(the\s+)?contract):?$/i, 4)),
+    labelled(doc, saysPair(["مدة", "مده"], ["العقد"]))
+  );
+  if (term.span) {
+    c.unlimited = Boolean(term.span.unlimited);
+    if (term.span.months) c.term_months = term.span.months;
+    if (!term.sure) c.unsure.add("term");
+  }
+  if (c.start_date && c.term_months) {
+    c.end_date = lastDayOf(c.start_date, { months: c.term_months });
+    out.expires = c.end_date;
+    out.expires_from_term = true;
+  }
+  const probation = spanBothWays(
+    doc,
+    labelled(doc, says(/^Probation(ary)?(\s+period)?:?$/i, 2)),
+    labelled(doc, either(saysPair(["فترة", "فتره"], ["الاختبار", "التجربة", "التجربه"]), saysArabic("الاختبار")))
+  );
+  if (probation.span && !probation.span.unlimited) {
+    if (probation.span.months !== undefined) c.probation_months = probation.span.months;
+    else c.probation_days = probation.span.days;
+    if (c.start_date && (probation.span.months || probation.span.days)) c.probation_end = lastDayOf(c.start_date, probation.span);
+    if (!probation.sure) c.unsure.add("probation");
+  }
+
+  // For how much: basic pay, each allowance and the monthly total, checked against each other.
+  const basic = await amountOf(doc, says(/^basic\s+(salary|wage|pay)(\s+of)?:?$/i, 3), saysArabic("أساسي", "اساسي"));
+  if (basic.value !== null) {
+    const pay = { currency: "", basic: basic.value, allowances: [], housing: "", housing_kind: "", total: null, adds_up: null };
+    const unsure = new Set(basic.sure ? [] : ["basic"]);
+    for (const [allowance, latin, arabic] of ALLOWANCES) {
+      const amount = await amountOf(doc, opens(says(latin, 2)), opens(arabic));
+      if (amount.value) {
+        pay.allowances.push({ name: allowance, amount: amount.value });
+        if (!amount.sure) unsure.add(allowance);
+      } else if (allowance === "Housing") {
+        // Housing the employer gives in kind, not in money.
+        const hit = labelled(doc, opens(says(latin, 2)));
+        const hitAr = labelled(doc, opens(arabic));
+        const given = (hit && sideOf(hit.row, hit.label).some((w) => PROVIDED.test(strip(w.text)))) || (hitAr && sideOf(hitAr.row, hitAr.label).some((w) => PROVIDED_AR.some((word) => isArabic(strip(w.text), word))));
+        if (given) pay.housing = "provided";
+      }
+    }
+    const kind = labelled(doc, opens(says(/^Acc?om+[eo]dation\s+from\s+(the\s+)?employer:?$/i, 4)));
+    if (kind) {
+      const words = sideOf(kind.row, kind.label).filter((w) => /^[A-Za-z]+$/.test(strip(w.text)));
+      if (words.length && words.length <= 3 && words.every((w) => w.conf >= 80)) pay.housing_kind = valueText(words);
+    }
+    const total = await amountOf(doc, says(/^Total(\s+monthly)?\s+(payment|salary|wage|pay|remuneration)s?:?$/i, 3), saysPair(["اجمالي", "إجمالي", "مجموع"], ["الأجر", "الاجر", "الراتب"]));
+    if (total.value !== null) {
+      pay.total = total.value;
+      if (!total.sure) unsure.add("total");
+      pay.adds_up = Math.abs(pay.basic + pay.allowances.reduce((sum, a) => sum + a.amount, 0) - pay.total) < 0.01;
+      // Lines that do not add up to the total: one of them, or a line missed, is wrong.
+      if (!pay.adds_up) unsure.add("total");
+    }
+    const money = labelled(doc, says(/^basic\s+(salary|wage|pay)/i, 2));
+    const said = [money ? money.row.text : "", doc.flat].find((text) => CURRENCIES.some(([pattern]) => pattern.test(text)));
+    if (said) pay.currency = CURRENCIES.find(([pattern]) => pattern.test(said))[1];
+    pay.unsure = [...unsure];
+    c.pay = pay;
+  }
+
+  out.contract = { ...c, unsure: [...c.unsure] };
+  if (/[٠-٩]/.test(doc.flat) && !out.issued && !c.start_date) {
+    out.notes.push("Numbers on this contract are printed in Arabic numerals, which were not read: type the dates.");
+  }
+  return out;
+}
+
 // ------------------------------------------------------------- which one --
 
 const arabicRow = (doc, ...sets) => doc.rows.some((row) => sets.every((labels) => arabicLabel(row, ...labels)));
+const CONTRACT = /\b(Employment|Work|Labou?r|Service)\s+(Contract|Agreement)\b|\bContract\s+of\s+Employment\b|\bElectronic\s+Contract\b/i;
 
 function kindOf(doc) {
   // A title set with a space between its letters (D R I V I N G) is put back together.
   const flat = doc.flat.replace(/\b([A-Z]) (?=[A-Z]\b)/g, "$1");
   if (mrzRows(doc)) return "passport";
+  // A contract names the employer and the employee as its two parties. It mentions visas and residence permits, so it is known first.
+  if (CONTRACT.test(flat) || (/\bFirst\s+Party\b/i.test(flat) && /\bSecond\s+Party\b/i.test(flat) && /\bEmploy(er|ee)\b/i.test(flat)) || arabicRow(doc, ["عقد"], ["العمل", "عمل"])) {
+    return "contract";
+  }
   if (/DRIVING\s*LICEN[SC]E/i.test(flat) || arabicRow(doc, ["رخصة"], ["سوق", "قيادة"]) || (/FIRST\s+ISSUE/i.test(flat) && /VALIDITY/i.test(flat))) return "driving_licence";
   if (/Residency\s+Permit/i.test(flat) || arabicRow(doc, ["رخصة"], ["إقامة"]) || (/State\s+Of\s+Qatar/i.test(flat) && /\bID\.?\s*No\b/i.test(flat))) return "qid";
   if (/\bE-?\s?Visa\b|\bVisa\s+(No|Number|Type)\b|Hayya|Entry\s+Visa/i.test(flat) || arabicRow(doc, ["تأشيرة", "تاشيرة"])) return "visa";
@@ -965,6 +1484,7 @@ function kindOf(doc) {
 async function read(doc) {
   const kind = kindOf(doc);
   if (kind === "qid") return qatarId(doc);
+  if (kind === "contract") return contract(doc);
   if (kind === "visa") return visa(doc);
   if (kind === "driving_licence") {
     const qatari = /Traffic\s+Department|State\s+of\s+Qatar|FIRST\s+ISSUE/i.test(doc.flat) || arabicRow(doc, ["الشخصي", "الشخصى"]);
@@ -978,4 +1498,4 @@ async function read(doc) {
   return other(doc, kind === "passport" ? "unknown" : kind);
 }
 
-module.exports = { read, kindOf, insideQatarId, blank };
+module.exports = { read, kindOf, insideQatarId, blank, englishNumber, englishSpan, arabicSpan, lastDayOf };

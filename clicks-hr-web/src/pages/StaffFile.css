@@ -97,6 +97,16 @@
   line-height: 20px;
   overflow-wrap: anywhere;
 }
+.hr-read-link {
+  margin: 12px 0 0;
+  color: var(--ui-ink-3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.hr-read-link a {
+  color: var(--color-primary);
+  font-weight: 500;
+}
 .hr-read-fill {
   display: flex;
   align-items: flex-start;

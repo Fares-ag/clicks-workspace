@@ -689,7 +689,101 @@ function staffFileGaps(reading, employee) {
   if (reading.date_of_birth && !employee.dateOfBirth) gaps.date_of_birth = reading.date_of_birth;
   // A single word (a first name alone) is not the person's name in Arabic.
   if (arabicWords(reading.holder_name_ar).length > 1 && !employee.nameAr) gaps.name_ar = reading.holder_name_ar;
+  // An employment contract: when work started, when the contract ends, the probation and the job.
+  const contract = reading.contract;
+  if (contract) {
+    if (contract.start_date && !employee.startDate) gaps.start_date = contract.start_date;
+    if (contract.end_date && !employee.contractEnd) {
+      gaps.contract_end = contract.end_date;
+      if (employee.contractType === "unlimited") gaps.contract_type = "fixed";
+    }
+    if (contract.probation_end && !employee.probationEnd) gaps.probation_end = contract.probation_end;
+    if (reading.occupation && !employee.jobTitle) gaps.job_title = reading.occupation;
+    if (reading.occupation_ar && !employee.jobTitleAr) gaps.job_title_ar = reading.occupation_ar;
+  }
   return gaps;
+}
+
+const lengthText = (months) =>
+  months % 12 === 0 ? `${months / 12} year${months === 12 ? "" : "s"}` : `${months} month${months === 1 ? "" : "s"}`;
+const moneyText = (amount, code) => `${Number(amount).toLocaleString("en-GB", { maximumFractionDigits: 2 })} ${code}`;
+
+/**
+ * What HR should look at in an employment contract against the staff file:
+ * an end date worked out from the term, a start date, an end date or a
+ * personal number that is not the file's, and, for those who see pay, pay
+ * lines that do not add up or a total that is not the pay on file.
+ */
+function contractChecks(reading, { employee = null, qidNumber = "", payNow = null, showsPay = false } = {}) {
+  const checks = [];
+  const contract = reading.contract;
+  if (!contract || !reading.readable) return checks;
+  const add = (code, tone, text) => checks.push({ code, tone, text });
+  if (reading.expires_from_term && contract.term_months && contract.start_date) {
+    add(
+      "end_from_term",
+      "blue",
+      `The contract does not print its end date. Expires was worked out from its term: ${lengthText(contract.term_months)} from ${longDay(contract.start_date)}, ending on ${longDay(reading.expires)}. Check it against the contract.`
+    );
+  } else if (contract.unlimited) {
+    add("unlimited", "blue", "The contract is unlimited: it has no end date, so Expires is left empty.");
+  }
+  if (employee) {
+    const started = dayOf(employee.startDate);
+    if (contract.start_date && started && contract.start_date !== started) {
+      add("other_start", "amber", `The contract says work starts on ${longDay(contract.start_date)}. The staff file says ${longDay(started)}.`);
+    }
+    const ends = dayOf(employee.contractEnd);
+    if (contract.end_date && ends && contract.end_date !== ends) {
+      add("other_end", "amber", `The contract runs to ${longDay(contract.end_date)}. The staff file says it ends on ${longDay(ends)}.`);
+    }
+    if (contract.unlimited && employee.contractType === "fixed") {
+      add("other_contract_type", "amber", "The contract is unlimited. The staff file says it is for a fixed term.");
+    }
+  }
+  if (contract.id_number && qidNumber && contract.id_number.length === qidNumber.length && contract.id_number !== qidNumber) {
+    add("other_id", "amber", `The personal number on the contract is ${contract.id_number}. The Qatar ID on file is ${qidNumber}. Check it is this person's contract.`);
+  }
+  const pay = contract.pay;
+  if (showsPay && pay) {
+    const code = pay.currency || currency();
+    if (pay.adds_up === false && pay.total !== null) {
+      add("pay_not_adding", "amber", `The pay lines read from the contract do not add up to its monthly total of ${moneyText(pay.total, code)}. Check each against the contract.`);
+    }
+    const total = pay.total ?? pay.basic + pay.allowances.reduce((sum, a) => sum + a.amount, 0);
+    const filed = payNow ? payroll.monthlyTotal(payNow) : null;
+    if (filed !== null && Math.abs(filed - total) >= 0.01) {
+      add("other_pay", "amber", `The contract's monthly total is ${moneyText(total, code)}. The pay on the staff file is ${moneyText(filed, currency())} a month. Check which is current.`);
+    }
+  }
+  return checks;
+}
+
+/**
+ * The contract's pay, offered for a staff file that has none yet, to an HR
+ * manager (who alone may set pay): from the day work starts. Not offered when
+ * its lines do not add up, or the month it starts in is with finance or locked.
+ */
+async function payOffer(req, employee, reading) {
+  const pay = reading.contract?.pay;
+  if (!employee || !pay || req.hrUser?.role !== "manager" || pay.adds_up === false) return null;
+  if (nameMatch(reading, employee) === "different") return null;
+  const from = reading.contract.start_date || reading.issued;
+  if (!from || (await HrCompensation.exists({ employee: employee._id }))) return null;
+  try {
+    await payroll.assertMonthOpen(monthOf(from));
+  } catch {
+    return null;
+  }
+  return {
+    effective_from: from,
+    basic: pay.basic,
+    allowances: pay.allowances,
+    total: pay.basic + pay.allowances.reduce((sum, a) => sum + a.amount, 0),
+    currency: pay.currency || currency(),
+    note: "From the employment contract",
+    unsure: pay.unsure.length > 0,
+  };
 }
 
 /**
@@ -729,12 +823,28 @@ const readScan = handler(async (req, res) => {
   });
   const expected = picked && !MANY_TYPES.includes(picked) ? staff.DOCUMENT_LABELS[picked] : "";
   const reading = await reader.readDocument({ files, expected, expectedKind: picked && !MANY_TYPES.includes(picked) ? picked : "" });
+  // A contract's pay is answered only to those who see pay, and, like every answer about pay, written to the audit log first.
+  const showsPay = seesPay(req);
+  if (reading.contract?.pay && !showsPay) reading.contract.pay = null;
+  let contractContext = {};
+  if (reading.contract) {
+    const [qid, payRows] = await Promise.all([
+      employee ? HrDocument.findOne({ employee: employee._id, type: "qid" }).select("number").lean() : null,
+      employee && showsPay ? HrCompensation.find({ employee: employee._id }).sort({ effectiveFrom: 1, createdAt: 1 }).lean() : [],
+    ]);
+    if (reading.contract.pay) await audit(req, "pay.read_from_contract", { employee, subject: employee ? "" : "A contract, before it was put on a file" });
+    contractContext = { qidNumber: String(qid?.number || "").replace(/\D/g, ""), payNow: payroll.payOn(payRows, today()) || null, showsPay };
+  }
   res.json({
     reading: { ...reading, type_label: reading.type ? staff.DOCUMENT_LABELS[reading.type] : "" },
-    checks: readingChecks(reading, { employee, picked, kept: Boolean(req.body?.keep_kind) }),
+    checks: [
+      ...readingChecks(reading, { employee, picked, kept: Boolean(req.body?.keep_kind) }),
+      ...contractChecks(reading, { employee, ...contractContext }),
+    ],
     staff_file: staffFileGaps(reading, employee),
     // "unknown" or "partial": the name could not be fully compared, so the site leaves the staff file alone unless HR ticks the box.
     name_match: reading.readable ? nameMatch(reading, employee) : "none",
+    pay_offer: reading.contract ? await payOffer(req, employee, reading) : null,
   });
 });
 

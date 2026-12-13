@@ -4,8 +4,11 @@
  * sent outside the HR system and nothing is paid for.
  *  - it is the reader unless the server is set otherwise, and it is on for a
  *    country until an HR manager switches it off;
- *  - a Qatar ID, a Qatar driving licence, a passport and an e-visa are read
- *    from drawn, made-up samples (tests/fixtures/hr-documents);
+ *  - a Qatar ID, a Qatar driving licence, a passport, an e-visa and an
+ *    employment contract (as a PDF and as a scan) are read from drawn,
+ *    made-up samples (tests/fixtures/hr-documents);
+ *  - a contract's term gives the date it ends, its probation the date that
+ *    ends, and its pay is shown only to those who see pay;
  *  - what cannot be read surely is left empty or marked for HR to check;
  *  - each reading is logged as read on this server, without the values.
  * The readings themselves need the reader's packages (tesseract.js and the
@@ -25,6 +28,7 @@ const hrAuth = require("../../clicks-admin-api/src/controllers/hr/authController
 const reader = require("../../clicks-admin-api/src/services/hr/documentReader");
 const localReader = require("../../clicks-admin-api/src/services/hr/localReader");
 const layouts = require("../../clicks-admin-api/src/services/hr/localReader/layouts");
+const engine = require("../../clicks-admin-api/src/services/hr/localReader/engine");
 const words = require("../../clicks-admin-api/src/services/hr/localReader/text");
 const countries = require("../../clicks-admin-api/src/services/hr/localReader/countries");
 
@@ -32,6 +36,7 @@ const { HrUser, HrDocument, HrAuditLog } = models;
 
 const SAMPLES = path.join(__dirname, "..", "fixtures", "hr-documents");
 const sample = (name) => fs.readFileSync(path.join(SAMPLES, `${name}.png`));
+const sampleFile = (name) => fs.readFileSync(path.join(SAMPLES, name));
 const installed = localReader.available();
 const whenInstalled = installed ? describe : describe.skip;
 
@@ -60,10 +65,10 @@ async function employee(manager, body = {}) {
   return made.body.staff.id;
 }
 
-const read = (user, fields, picture) => {
+const read = (user, fields, picture, { filename = "front.png", contentType = "image/png" } = {}) => {
   let call = request(app).post("/api/hr/documents/read").set(as(user));
   for (const [key, value] of Object.entries(fields)) call = call.field(key, value);
-  return call.attach("front", picture, { filename: "front.png", contentType: "image/png" });
+  return call.attach("front", picture, { filename, contentType });
 };
 
 beforeAll(async () => {
@@ -110,6 +115,50 @@ describe("the rules the reader checks its own readings with", () => {
     expect(words.parseDate("17-09-2028")).toBe("2028-09-17");
     expect(words.parseDate("2028-09-17")).toBe("2028-09-17");
     expect(words.parseDate("31/02/2028")).toBe("");
+  });
+
+  test("a contract's term, in English words or figures and in Arabic, and the day it ends", () => {
+    expect(layouts.englishNumber("Two")).toBe(2);
+    expect(layouts.englishNumber("four thousand five hundred")).toBe(4500);
+    expect(layouts.englishSpan("Two Years")).toEqual({ months: 24, clash: false });
+    expect(layouts.englishSpan("(3) months, starting from the date of proceeding")).toEqual({ months: 3, clash: false });
+    expect(layouts.englishSpan("two years and six months")).toEqual({ months: 30, clash: false });
+    expect(layouts.englishSpan("90 days")).toEqual({ days: 90, clash: false });
+    expect(layouts.englishSpan("Unlimited")).toEqual({ unlimited: true });
+    // Another matter after the length is not added to it.
+    expect(layouts.englishSpan("3 months, extendable by 3 months")).toEqual({ months: 3, clash: false });
+    // The words and the figure, or a length put again in brackets, saying different things.
+    expect(layouts.englishSpan("three (2) years").clash).toBe(true);
+    expect(layouts.englishSpan("5 years (48 months)").clash).toBe(true);
+    expect(layouts.englishSpan("5 years (60 months)")).toEqual({ months: 60, clash: false });
+    expect(layouts.arabicSpan(["سنتان"])).toEqual({ months: 24 });
+    expect(layouts.arabicSpan(["3", "أشهر"])).toEqual({ months: 3 });
+    expect(layouts.arabicSpan(["خمس", "سنوات"])).toEqual({ months: 60 });
+    expect(layouts.arabicSpan(["غير", "محددة"])).toEqual({ unlimited: true });
+    // The day before the same date that many months on; a month without that date ends on its last day.
+    expect(layouts.lastDayOf("2026-03-15", { months: 24 })).toBe("2028-03-14");
+    expect(layouts.lastDayOf("2026-01-01", { months: 60 })).toBe("2030-12-31");
+    expect(layouts.lastDayOf("2026-01-31", { months: 1 })).toBe("2026-02-28");
+    expect(layouts.lastDayOf("2024-02-29", { months: 12 })).toBe("2025-02-28");
+    expect(layouts.lastDayOf("2026-03-15", { days: 90 })).toBe("2026-06-12");
+  });
+
+  test("a contract's check link is kept only when it is the labour ministry's own", () => {
+    const link = (check_link) => reader.tidy({ kind: "contract", contract: { check_link } }).contract.check_link;
+    expect(link("https://www.mol.gov.qa/sample-check?c=000")).toBe("https://www.mol.gov.qa/sample-check?c=000");
+    expect(link("http://www.mol.gov.qa/sample-check")).toBe("");
+    expect(link("https://example.com/mol.gov.qa")).toBe("");
+    expect(link("https://mol.gov.qa.example.com/")).toBe("");
+    expect(link("javascript:alert(1)")).toBe("");
+    // Only a contract carries contract details.
+    expect(reader.tidy({ kind: "qid", contract: { start_date: "2026-03-15" } }).contract).toBeNull();
+  });
+
+  test("a PDF's own Arabic that came out broken is told from Arabic as written", () => {
+    const at = (texts) => texts.map((text) => ({ text }));
+    // Persian ye and heh for the Arabic letters, and words run together.
+    expect(engine.arabicBroken(at(["ریال", "ھ", "شركةالنم", "سمرخللح", "ی", "طري"]))).toBe(true);
+    expect(engine.arabicBroken(at(["اسم", "العامل", "شركة", "النموذج", "للتجارة", "ريال", "قطري"]))).toBe(false);
   });
 
   test("countries by their passport code, their ID code and their Arabic name", () => {
@@ -227,6 +276,97 @@ whenInstalled("documents read on our own server", () => {
       issued: "2026-11-05",
       last_entry_date: "2027-02-03",
     });
+  });
+
+  test("an employment contract PDF: the person, the term and probation, and the pay for an HR manager to set", async () => {
+    const manager = await hrUser("manager");
+    const id = await employee(manager, { name: "Samir Khalil Haddad", start_date: "2026-03-15" });
+    const answer = await read(manager, { employee_id: id, type: "contract" }, sampleFile("sample-employment-contract.pdf"), {
+      filename: "contract.pdf",
+      contentType: "application/pdf",
+    });
+    expect(answer.status).toBe(200);
+    const reading = answer.body.reading;
+    expect(reading).toMatchObject({
+      readable: true,
+      type: "contract",
+      // The contract's number is in its barcode, not in its text.
+      number: "WP-260310-0000001",
+      holder_name: "SAMIR KHALIL HADDAD",
+      holder_name_ar: "سمير خليل حداد",
+      nationality: "Jordanian",
+      issued: "2026-03-10",
+      // Not printed: worked out from a two-year term from the day work starts.
+      expires: "2028-03-14",
+      expires_from_term: true,
+      occupation: "Driver",
+      occupation_ar: "سائق",
+      sponsor: "Sample Trading W.L.L.",
+    });
+    expect(reading.contract).toMatchObject({
+      start_date: "2026-03-15",
+      term_months: 24,
+      unlimited: false,
+      end_date: "2028-03-14",
+      probation_months: 3,
+      probation_end: "2026-06-14",
+      id_number: "29840012345",
+      pay: {
+        currency: "QAR",
+        basic: 4500,
+        allowances: [
+          { name: "Food", amount: 700 },
+          { name: "Transport", amount: 300 },
+        ],
+        housing: "provided",
+        housing_kind: "Shared",
+        total: 5500,
+        adds_up: true,
+      },
+    });
+    // The browser that made this PDF broke its Arabic text: the Arabic was read from the page's picture,
+    // and an Arabic value that could not be read surely is left empty, never put in wrong.
+    expect(["", "شركة النموذج للتجارة"]).toContain(reading.sponsor_ar);
+
+    expect(answer.body.checks.map((check) => check.code)).toContain("end_from_term");
+    expect(answer.body.checks.map((check) => check.code)).not.toContain("other_start");
+    expect(answer.body.staff_file).toMatchObject({
+      contract_end: "2028-03-14",
+      probation_end: "2026-06-14",
+      job_title: "Driver",
+      job_title_ar: "سائق",
+      nationality: "Jordanian",
+    });
+    // The pay is offered for a file that has none yet, from the day work starts; nothing is saved by reading.
+    expect(answer.body.pay_offer).toMatchObject({ effective_from: "2026-03-15", basic: 4500, total: 5500, currency: "QAR", unsure: false });
+    expect(await HrDocument.countDocuments({})).toBe(0);
+    expect(await HrAuditLog.countDocuments({ action: "pay.read_from_contract" })).toBe(1);
+  });
+
+  test("a scanned contract read by an officer: the same details, and no pay", async () => {
+    const manager = await hrUser("manager");
+    const officer = await hrUser("officer");
+    const id = await employee(manager, { name: "Samir Khalil Haddad", start_date: "2026-03-01" });
+    const answer = await read(officer, { employee_id: id, type: "contract" }, sampleFile("sample-employment-contract-scan.jpg"), {
+      filename: "contract.jpg",
+      contentType: "image/jpeg",
+    });
+    expect(answer.status).toBe(200);
+    expect(answer.body.reading).toMatchObject({
+      type: "contract",
+      number: "WP-260310-0000001",
+      holder_name: "SAMIR KHALIL HADDAD",
+      nationality: "Jordanian",
+      expires: "2028-03-14",
+      occupation: "Driver",
+    });
+    expect(answer.body.reading.contract).toMatchObject({ start_date: "2026-03-15", term_months: 24, probation_end: "2026-06-14", pay: null });
+    // A company's name read from a picture is for HR to check.
+    expect(answer.body.reading.unsure).toContain("sponsor");
+    // The staff file says work started on another day.
+    expect(answer.body.checks.map((check) => check.code)).toContain("other_start");
+    expect(answer.body.pay_offer).toBeNull();
+    expect(await HrAuditLog.countDocuments({ action: "pay.read_from_contract" })).toBe(0);
   });
 
   test("a picture with nothing on it is not read, and the form still works by hand", async () => {
