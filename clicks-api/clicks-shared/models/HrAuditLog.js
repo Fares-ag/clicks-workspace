@@ -12,7 +12,7 @@ const HrAuditLogSchema = new mongoose.Schema(
       id: { type: String, default: "" },
       name: { type: String, default: "" },
       role: { type: String, default: "" },
-      /** hr | finance | system */
+      /** hr | finance | admin (an HR login changed from the admin portal) | system */
       kind: { type: String, default: "hr" },
     },
     action: { type: String, required: true },

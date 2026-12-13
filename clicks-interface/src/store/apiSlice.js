@@ -203,6 +203,7 @@ export const apiSlice = createApi({
     "DataAnalysis",
     "FinanceOverview",
     "FinanceUser",
+    "HrUser",
     "Job",
     "Lead",
     "LiveMapTechnician",

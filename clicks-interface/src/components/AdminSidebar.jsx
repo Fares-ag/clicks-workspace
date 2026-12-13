@@ -69,6 +69,7 @@ const navSections = [
         icon: "/icons/nav/headset.svg",
         to: "/dispatcher-logs",
       },
+      { label: "HR Users", icon: "/icons/nav/users.svg", to: "/hr-users" },
     ],
   },
   {

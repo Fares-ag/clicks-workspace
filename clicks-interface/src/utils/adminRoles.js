@@ -27,6 +27,7 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/sources",
   "/businesses",
   "/finance-users",
+  "/hr-users",
   "/partners",
   "/vehicle-makes",
   "/vehicle-models",

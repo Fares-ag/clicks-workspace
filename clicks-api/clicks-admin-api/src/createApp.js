@@ -162,6 +162,7 @@ function createAdminApp() {
   app.use("/api/finance", require("./routes/financePortal"));
   app.use("/api/hr", require("./routes/hr"));
   app.use("/api/finance-users", require("./routes/financeUsers"));
+  app.use("/api/hr-users", require("./routes/hrUsers"));
   app.use("/api/finance-overview", require("./routes/financeOverview"));
   app.use("/api/technician-activity", require("./routes/technicianActivity"));
   app.use("/api/partners", require("./routes/partners"));

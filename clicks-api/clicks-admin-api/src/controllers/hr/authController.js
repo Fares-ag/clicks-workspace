@@ -273,4 +273,7 @@ module.exports = {
   updateUser,
   tokenFor,
   twoStepRequired,
+  // For the admin portal's HR Users page.
+  listed,
+  MIN_PASSWORD,
 };
