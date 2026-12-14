@@ -13,6 +13,27 @@ const maskIban = (iban) => {
   return clean.length > 8 ? `${clean.slice(0, 4)} •••• •••• ${clean.slice(-4)}` : clean;
 };
 
+
+/**
+ * What did not come off this month's pay and why: the law's limits, a
+ * salary advance paid back a part each month, or an advance still owed
+ * after the final pay.
+ */
+function carriedText(carried = [], currency) {
+  const list = (rows) => rows.map((c) => `${c.label} ${amount(c.amount, currency, { decimals: 2 })}`).join(", ");
+  const limited = carried.filter((c) => !["instalment", "advance", "final_pay"].includes(c.why));
+  const advances = carried.filter((c) => c.why === "instalment" || c.why === "advance");
+  const owed = carried.filter((c) => c.why === "final_pay");
+  const lines = [];
+  if (limited.length) {
+    lines.push(
+      `Moved to next month, because deductions are limited by law to half of the month’s pay (advances to a tenth): ${list(limited)}.`
+    );
+  }
+  if (advances.length) lines.push(`Still to be paid back from the next months’ pay: ${list(advances)}.`);
+  if (owed.length) lines.push(`Still owed after the final pay: ${list(owed)}.`);
+  return lines;
+}
 function Lines({ title, titleAr, lines, total, totalLabel, totalLabelAr, currency }) {
   return (
     <table className="doc-table doc-table--striped" style={{ marginBottom: "4mm" }}>
@@ -135,12 +156,11 @@ export function PayslipSheet({ payslip, run, company }) {
         </thead>
       </table>
 
-      {payslip.carried.length ? (
-        <p className="doc-small" style={{ marginTop: "4mm" }}>
-          Moved to next month, because deductions are limited by law to half of the month&rsquo;s pay (advances
-          to a tenth): {payslip.carried.map((c) => `${c.label} ${amount(c.amount, currency, { decimals: 2 })}`).join(", ")}.
+      {carriedText(payslip.carried, currency).map((line) => (
+        <p key={line} className="doc-small" style={{ marginTop: "4mm" }}>
+          {line}
         </p>
-      ) : null}
+      ))}
       {payslip.commission.percent > 0 && payslip.commission.jobs > 0 ? (
         <p className="doc-small" style={{ marginTop: "3mm" }}>
           Commission is {payslip.commission.percent}% of {amount(payslip.commission.profit, currency, { decimals: 2 })}{" "}

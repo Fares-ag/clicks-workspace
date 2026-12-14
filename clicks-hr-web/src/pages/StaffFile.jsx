@@ -25,6 +25,7 @@ import {
   fmtDay,
   fmtMonth,
   money,
+  num,
   useAction,
   useLoad,
 } from "../components/ui.jsx";
@@ -69,8 +70,17 @@ const LETTER_NAMES = {
   employment_certificate: "Employment certificate",
   end_of_service: "End of service statement",
   no_objection: "No objection letter",
+  salary_advance: "Salary advance request form",
 };
 const PAY_LETTERS = ["salary_certificate", "end_of_service"];
+const ADVANCE_STATE = {
+  requested: ["amber", "Waiting for approval"],
+  repaying: ["blue", "Being paid back"],
+  repaid: ["green", "Paid back"],
+  settled: ["green", "Settled"],
+  refused: ["red", "Refused"],
+  cancelled: ["grey", "Cancelled"],
+};
 
 function useForm(initial) {
   const [form, setForm] = useState(initial);
@@ -1083,6 +1093,365 @@ function Letters({ staff }) {
   );
 }
 
+// ------------------------------------------------------------- advances --
+
+/** The salary advance form's terms against the person: a tick or a reason each. */
+function AdvanceTerms({ terms, basic = null, amount = null, currency }) {
+  const asked = Number(amount) || 0;
+  return (
+    <ul className="hr-terms">
+      {terms.map((term) => {
+        // Term 2 follows the amount as it is typed.
+        const ok = term.key === "amount" && basic !== null && asked > 0 ? asked <= basic : term.ok;
+        const words =
+          term.key === "amount" && basic !== null && asked > basic
+            ? `More than one month's basic salary (${money(basic, { currency })})`
+            : term.text;
+        return (
+          <li key={term.key} className={ok ? "hr-term--ok" : "hr-term--no"}>
+            <span className="hr-term-mark" aria-hidden="true">
+              {ok ? "✓" : "!"}
+            </span>
+            <span>{words}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function AskAdvance({ staff, data, onClose }) {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: auth.viewing?.timezone || "Asia/Qatar" });
+  const [form, set] = useForm({ amount: "", requested_on: today });
+  return (
+    <FormModal
+      title="New salary advance request"
+      submitLabel="Record and print the form"
+      onClose={onClose}
+      onSubmit={async () => {
+        const made = await post(`/staff/${staff.id}/advances`, form);
+        navigate(`/letters/${made.form_id}`);
+      }}
+    >
+      <Input
+        label={`Amount asked for (${data.currency})`}
+        type="number"
+        min="1"
+        step="0.01"
+        value={form.amount}
+        onChange={set("amount")}
+        required
+      />
+      <Input label="Date of request" type="date" max={today} value={form.requested_on} onChange={set("requested_on")} required />
+      <div style={{ gridColumn: "span 2" }}>
+        <div className="hr-terms-title">The form&rsquo;s terms today</div>
+        <AdvanceTerms terms={data.terms} basic={data.basic ?? null} amount={form.amount} currency={data.currency} />
+      </div>
+      <p className="hr-confirm-text" style={{ gridColumn: "span 2" }}>
+        This records the request and prints the salary advance request form in English and Arabic, with its five terms, for{" "}
+        {staff.name} to sign. {auth.isManager ? "You" : "An HR manager"} then approve{auth.isManager ? "" : "s"} or refuse
+        {auth.isManager ? "" : "s"} it here. Once approved, it comes off the monthly salary in payroll until it is paid back.
+      </p>
+    </FormModal>
+  );
+}
+
+function ApproveAdvance({ staff, advance, data, onClose, onSaved }) {
+  // The terms for this request: it does not count against itself.
+  const state = useLoad(() => get(`/staff/${staff.id}/advances?exclude=${advance.id}&amount=${advance.amount}`), [advance.id]);
+  const [form, set] = useForm({ amount: String(advance.amount), first_month: data.first_month || "", per_month: "", exception: false, note: "" });
+  return (
+    <FormModal
+      title={`Approve ${advance.ref_no}`}
+      submitLabel="Approve"
+      wide
+      onClose={onClose}
+      onSubmit={async () => {
+        await post(`/advances/${advance.id}/decision`, { action: "approve", ...form });
+        onSaved();
+      }}
+    >
+      <Loaded state={state}>
+        {(now) => {
+          const outstanding = now.terms.some((t) => t.key === "one_at_a_time" && !t.ok);
+          const total = Number(form.amount) || 0;
+          const instalment = Number(form.per_month) || 0;
+          const perMonth = now.monthly_limit ? (instalment > 0 ? Math.min(instalment, now.monthly_limit) : now.monthly_limit) : instalment;
+          const months = perMonth > 0 && total > 0 ? Math.ceil(total / perMonth) : null;
+          return (
+            <>
+              <div style={{ gridColumn: "span 2" }}>
+                <div className="hr-terms-title">
+                  The form&rsquo;s terms ({staff.name} asked for {money(advance.amount, { currency: now.currency })} on{" "}
+                  {fmtDay(advance.requested_on)})
+                </div>
+                <AdvanceTerms terms={now.terms} basic={now.basic ?? null} amount={form.amount} currency={now.currency} />
+              </div>
+              <Input
+                label={`Amount approved (${now.currency})`}
+                hint="Up to the amount asked for"
+                type="number"
+                min="1"
+                max={advance.amount}
+                step="0.01"
+                value={form.amount}
+                onChange={set("amount")}
+                required
+              />
+              <Input
+                label="First month it comes off pay"
+                hint="A month whose payroll is not yet with finance"
+                type="month"
+                value={form.first_month}
+                onChange={set("first_month")}
+                required
+              />
+              <Input
+                label={`Monthly instalment (${now.currency})`}
+                hint={`Empty: as much as the law allows each month, ${now.limit_percent}% of the month's pay${
+                  now.monthly_limit ? ` (about ${money(now.monthly_limit, { currency: now.currency })} now)` : ""
+                }`}
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.per_month}
+                onChange={set("per_month")}
+                placeholder="As much as allowed"
+                span={2}
+              />
+              {months ? (
+                <p className="hr-hint" style={{ gridColumn: "span 2" }}>
+                  About {months} {months === 1 ? "month" : "months"} at up to {money(perMonth, { currency: now.currency })} a month,
+                  from {fmtMonth(form.first_month)}. If the person leaves first, what is still owed comes off the final pay.
+                </p>
+              ) : null}
+              {outstanding ? (
+                <label className="hr-check-row" style={{ gridColumn: "span 2" }}>
+                  <input type="checkbox" checked={form.exception} onChange={(e) => set("exception")(e.target.checked)} />
+                  <span>
+                    <span className="hr-strong">Approve as an exception</span>
+                    <span className="hr-sub">Term 4: another advance is still being paid back. The company may decide otherwise; say why below.</span>
+                  </span>
+                </label>
+              ) : null}
+              <Input
+                label={form.exception ? "Why the exception" : "Note"}
+                value={form.note}
+                onChange={set("note")}
+                required={Boolean(form.exception)}
+                maxLength={300}
+                span={2}
+              />
+            </>
+          );
+        }}
+      </Loaded>
+    </FormModal>
+  );
+}
+
+function Advances({ staff }) {
+  const auth = useAuth();
+  const state = useLoad(() => get(`/staff/${staff.id}/advances`), [staff.id]);
+  const [asking, setAsking] = useState(false);
+  const [approving, setApproving] = useState(null);
+  const [refusing, setRefusing] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
+  const [settling, setSettling] = useState(null);
+  const [note, setNote] = useState("");
+  const gone = staff.record_status === "left";
+  const done = () => {
+    setApproving(null);
+    setRefusing(null);
+    setCancelling(null);
+    setSettling(null);
+    setNote("");
+    state.reload();
+  };
+  return (
+    <Loaded state={state}>
+      {(data) => {
+        const m = (value) => money(value, { currency: data.currency });
+        return (
+          <>
+            <Panel
+              title="Salary advances"
+              pad={false}
+              action={
+                auth.canWrite && !gone ? (
+                  <button type="button" className="settlement-secondary-btn hr-btn-sm" onClick={() => setAsking(true)}>
+                    New request
+                  </button>
+                ) : null
+              }
+            >
+              {data.advances.length ? (
+                <div className="hr-table-wrap">
+                  <table className="hr-table">
+                    <thead>
+                      <tr>
+                        <th>Request</th>
+                        <th className="num">Amount</th>
+                        <th>Status</th>
+                        {auth.canSeePay ? <th>Paid back</th> : null}
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.advances.map((a) => {
+                        const [tone, words] = ADVANCE_STATE[a.state] || ["grey", cap(a.state)];
+                        const why = a.settled?.note
+                          ? `Settled: ${a.settled.note}`
+                          : a.decision_note
+                            ? `${a.exception ? "Exception" : a.status === "refused" ? "Why" : "Note"}: ${a.decision_note}`
+                            : "";
+                        return (
+                          <tr key={a.id}>
+                            <td className="hr-num">
+                              {a.form_id ? (
+                                <Link className="hr-link" to={`/letters/${a.form_id}`} title="Open and print the form">
+                                  {a.ref_no}
+                                </Link>
+                              ) : (
+                                a.ref_no
+                              )}
+                              <span className="hr-sub">Asked {fmtDay(a.requested_on)}</span>
+                            </td>
+                            <td className="num">
+                              {a.approved_amount !== null && a.approved_amount !== a.amount ? (
+                                <>
+                                  {m(a.approved_amount)}
+                                  <span className="hr-sub">asked {m(a.amount)}</span>
+                                </>
+                              ) : (
+                                m(a.amount)
+                              )}
+                            </td>
+                            <td>
+                              <Pill tone={tone}>{words}</Pill>
+                              {why ? <span className="hr-sub">{why}</span> : null}
+                            </td>
+                            {auth.canSeePay ? (
+                              <td>
+                                {a.status === "approved" ? (
+                                  <>
+                                    <span className="hr-nowrap">
+                                      {m(a.deducted)} of {num(a.approved_amount)}
+                                    </span>
+                                    <span className="hr-sub">
+                                      {a.next
+                                        ? `From ${fmtMonth(a.next.month)} pay${a.per_month ? `, ${m(a.per_month)} a month` : ""}`
+                                        : a.state === "settled"
+                                          ? `${m(a.settled.amount)} settled`
+                                          : a.remaining > 0
+                                            ? `${m(a.remaining)} still owed`
+                                            : "Nothing owed"}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="hr-muted">—</span>
+                                )}
+                              </td>
+                            ) : null}
+                            <td className="num">
+                              <span className="hr-row-actions">
+                                {a.status === "requested" && auth.isManager ? (
+                                  <>
+                                    <button type="button" className="hr-link" onClick={() => setApproving(a)}>
+                                      Approve
+                                    </button>
+                                    <button type="button" className="hr-link" onClick={() => setRefusing(a)}>
+                                      Refuse
+                                    </button>
+                                  </>
+                                ) : null}
+                                {a.status === "requested" && auth.canWrite ? (
+                                  <button type="button" className="hr-link" onClick={() => setCancelling(a)}>
+                                    Cancel
+                                  </button>
+                                ) : null}
+                                {a.state === "repaying" && auth.isManager ? (
+                                  <button type="button" className="hr-link" onClick={() => setSettling(a)}>
+                                    Settle the rest
+                                  </button>
+                                ) : null}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty>
+                  No salary advances. A request prints the salary advance request form for the person to sign; once a
+                  manager approves it, it comes off the monthly salary in payroll until it is paid back.
+                </Empty>
+              )}
+            </Panel>
+
+            <Panel title="The form's terms today">
+              <AdvanceTerms terms={data.terms} />
+            </Panel>
+
+            {asking ? <AskAdvance staff={staff} data={data} onClose={() => setAsking(false)} /> : null}
+            {approving ? <ApproveAdvance staff={staff} advance={approving} data={data} onClose={() => setApproving(null)} onSaved={done} /> : null}
+            {refusing ? (
+              <FormModal
+                title={`Refuse ${refusing.ref_no}`}
+                submitLabel="Refuse"
+                danger
+                onClose={() => setRefusing(null)}
+                onSubmit={async () => {
+                  await post(`/advances/${refusing.id}/decision`, { action: "refuse", note });
+                  done();
+                }}
+              >
+                <Input label="Why it is refused" value={note} onChange={setNote} required maxLength={300} span={2} />
+              </FormModal>
+            ) : null}
+            {cancelling ? (
+              <FormModal
+                title={`Cancel ${cancelling.ref_no}?`}
+                submitLabel="Cancel the request"
+                danger
+                onClose={() => setCancelling(null)}
+                onSubmit={async () => {
+                  await post(`/advances/${cancelling.id}/decision`, { action: "cancel", note });
+                  done();
+                }}
+              >
+                <Input label="Note" hint="For example: the person withdrew it" value={note} onChange={setNote} maxLength={300} span={2} />
+              </FormModal>
+            ) : null}
+            {settling ? (
+              <FormModal
+                title={`Settle the rest of ${settling.ref_no}`}
+                submitLabel="Settle"
+                danger
+                onClose={() => setSettling(null)}
+                onSubmit={async () => {
+                  await post(`/advances/${settling.id}/settle`, { note });
+                  done();
+                }}
+              >
+                <p className="hr-confirm-text" style={{ gridColumn: "span 2" }}>
+                  {m(settling.remaining)} is still owed. Settling it stops the deductions in payroll: use it when the rest was
+                  paid back in cash, or written off.
+                </p>
+                <Input label="How it was settled" value={note} onChange={setNote} required maxLength={300} span={2} placeholder="Paid back in cash on …" />
+              </FormModal>
+            ) : null}
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
+
 // ------------------------------------------------------------- the file --
 
 function EditFile({ staff, onClose, onSaved }) {
@@ -1253,6 +1622,7 @@ function StaffFile() {
             seesPay ? { key: "pay", label: "Contract and pay" } : null,
             { key: "leave", label: "Leave" },
             { key: "letters", label: "Letters" },
+            { key: "advances", label: "Advances" },
             seesPay ? { key: "history", label: "History" } : null,
           ].filter(Boolean);
           const wanted = params.get("tab");
@@ -1352,6 +1722,7 @@ function StaffFile() {
                   {tab === "pay" && seesPay ? <Pay employeeId={staff.id} /> : null}
                   {tab === "leave" ? <PersonLeave employeeId={staff.id} version={leaveVersion} /> : null}
                   {tab === "letters" ? <Letters staff={staff} /> : null}
+                  {tab === "advances" ? <Advances staff={staff} /> : null}
                   {tab === "history" && seesPay ? (
                     <Activity employeeId={staff.id} timezone={auth.viewing?.timezone} title="What happened on this file" />
                   ) : null}

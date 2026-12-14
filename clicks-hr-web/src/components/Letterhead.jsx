@@ -39,10 +39,10 @@ export function amount(value, currency, { decimals = 0 } = {}) {
   return `${n < 0 ? "-" : ""}${currency ? `${currency} ` : ""}${text}`;
 }
 
-export function Sheet({ company, children }) {
+export function Sheet({ company, children, className = "" }) {
   const footer = [company.website, company.email].filter(Boolean);
   return (
-    <article className="doc-sheet">
+    <article className={`doc-sheet${className ? ` ${className}` : ""}`}>
       <header className="doc-head">
         <img className="doc-logo" src="/letterhead/logo.png" alt="" />
         <div className="doc-company">

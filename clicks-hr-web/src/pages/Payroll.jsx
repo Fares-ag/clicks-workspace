@@ -441,7 +441,15 @@ function Items({ run, people, onChanged }) {
                       <td>{item.by || <span className="hr-muted">—</span>}</td>
                       {canChange ? (
                         <td className="num">
-                          {item.locked ? null : (
+                          {item.locked ? null : item.advance_id ? (
+                            <Link
+                              to={`/staff/${item.employee_id}?tab=advances`}
+                              className="hr-link"
+                              title="It pays back a salary advance: settle it there"
+                            >
+                              Advances
+                            </Link>
+                          ) : (
                             <button type="button" className="hr-link" onClick={() => setRemoving(item)}>
                               Remove
                             </button>

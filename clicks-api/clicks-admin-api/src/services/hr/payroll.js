@@ -18,7 +18,10 @@
  *   - one-off deductions HR entered, each with the bank's reason code. The
  *     law's limits hold: advances (code 04) take at most 10% of the month's
  *     pay and all deductions together at most 50%. What does not fit is
- *     carried into next month when the payroll is locked.
+ *     carried into next month when the payroll is locked. A salary advance
+ *     HR approved is such a deduction; it takes at most its instalment a
+ *     month when HR set one, and what is still owed on it comes off a
+ *     leaver's final pay in full.
  *
  * A run is worked out again as often as HR likes while it is a draft. Once
  * finance approves it nothing in it changes.
@@ -332,38 +335,60 @@ async function calculate(month) {
     if (halfDays) takeOff("HALF_PAY", `Sick leave on half pay (${halfDays} days)`, "إجازة مرضية بنصف راتب", dayRate * 0.5 * halfDays);
     if (absentDays) takeOff("ABSENCE", `Absence (${absentDays} days)`, "غياب", dayRate * absentDays);
 
-    // HR's deductions, inside the limits.
+    // HR's deductions, inside the limits. A salary advance comes off at most
+    // its instalment a month, when HR set one. In the person's last month
+    // what is still owed on an advance comes off the final pay in full, as
+    // they agreed when they signed the request form (term 5).
     const totalEarnings = r2(earnings.reduce((sum, line) => sum + line.amount, 0));
     const base = Math.max(0, r2(totalEarnings - notEarned));
     let room = r2((base * (rules.maxDeductionPercent || 50)) / 100);
     let loanRoom = r2((base * (rules.maxLoanPercent || 10)) / 100);
+    let payLeft = base;
+    const finalPay = Boolean(ended && ended >= first && ended <= last);
     const carried = [];
     for (const item of mine.filter((i) => i.kind === "deduction")) {
       const isLoan = item.reasonCode === "04";
-      const fits = Math.max(0, r2(Math.min(item.amount, room, isLoan ? loanRoom : Infinity)));
+      const settling = finalPay && Boolean(item.advance);
+      const instalment = item.perMonth > 0 ? item.perMonth : Infinity;
+      const limit = Math.min(room, isLoan ? loanRoom : Infinity);
+      const cap = settling ? payLeft : Math.min(limit, instalment);
+      const fits = Math.max(0, r2(Math.min(item.amount, cap, payLeft)));
       if (fits > 0) {
-        room = r2(room - fits);
-        if (isLoan) loanRoom = r2(loanRoom - fits);
+        room = Math.max(0, r2(room - fits));
+        if (isLoan) loanRoom = Math.max(0, r2(loanRoom - fits));
+        payLeft = r2(payLeft - fits);
         deductions.push({
           code: "DEDUCTION",
           label: item.label,
-          labelAr: "",
+          labelAr: item.advance ? "سداد سلفة" : "",
           amount: fits,
           reasonCode: item.reasonCode || "99",
           note: item.note,
+          ...(item.advance ? { advance: item.advance } : {}),
         });
       }
       if (fits < item.amount) {
+        let why = isLoan && loanRoom <= 0 && room > 0 ? "loan_limit" : "deduction_limit";
+        // An advance paid back a little each month is the plan, not a problem to point out.
+        if (settling) why = "final_pay";
+        else if (item.advance) why = instalment <= limit ? "instalment" : "advance";
         carried.push({
           label: item.label,
           reasonCode: item.reasonCode || "99",
           note: item.note,
           amount: r2(item.amount - fits),
-          why: isLoan && loanRoom <= 0 && room > 0 ? "loan_limit" : "deduction_limit",
+          why,
+          ...(item.advance ? { advance: item.advance, perMonth: item.perMonth || 0 } : {}),
         });
       }
     }
-    if (carried.length) warnings.push("A deduction is over the legal limit: the rest moves to next month");
+    if (carried.some((c) => c.why === "loan_limit" || c.why === "deduction_limit")) {
+      warnings.push("A deduction is over the legal limit: the rest moves to next month");
+    }
+    const owedAfter = r2(carried.filter((c) => c.why === "final_pay").reduce((sum, c) => sum + c.amount, 0));
+    if (owedAfter > 0) {
+      warnings.push(`${owedAfter.toFixed(2)} of a salary advance is still owed after the final pay: collect it another way`);
+    }
 
     const totalDeductions = r2(deductions.reduce((sum, line) => sum + line.amount, 0));
     const net = r2(totalEarnings - totalDeductions);
@@ -472,6 +497,8 @@ async function lock(run, by) {
         reasonCode: item.reasonCode,
         note: item.note || "",
         carriedFrom: run.month,
+        advance: item.advance || null,
+        perMonth: item.perMonth || 0,
         createdBy: "Payroll",
       });
     }

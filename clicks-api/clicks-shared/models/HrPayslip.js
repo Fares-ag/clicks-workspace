@@ -17,6 +17,8 @@ const LineSchema = new mongoose.Schema(
     amount: { type: Number, required: true },
     reasonCode: { type: String, default: "" },
     note: { type: String, default: "" },
+    /** The salary advance a deduction pays back. */
+    advance: { type: ObjectId, ref: "HrAdvance", default: undefined },
   },
   { _id: false }
 );

@@ -270,6 +270,7 @@ const itemRow = (item, employee) => ({
   reason: payroll.REASON_LABELS[item.reasonCode] || "",
   note: item.note,
   carried_from: item.carriedFrom,
+  advance_id: item.advance ? String(item.advance) : null,
   locked: Boolean(item.lockedIn),
   by: item.createdBy,
 });
@@ -321,6 +322,9 @@ const addItem = handler(async (req, res) => {
 const removeItem = handler(async (req, res) => {
   const item = objectId(req.params.id) ? await HrPayItem.findById(req.params.id) : null;
   if (!item) throw refuse(404, "NOT_FOUND", "That item was not found");
+  if (item.advance) {
+    throw refuse(409, "ADVANCE", "This pays back a salary advance: settle it on the staff file, under Advances");
+  }
   await payroll.assertMonthOpen(item.month);
   await item.deleteOne();
   await audit(req, "pay_item.removed", { employee: item.employee, detail: { month: item.month, label: item.label, amount: item.amount } });

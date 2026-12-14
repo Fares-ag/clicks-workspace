@@ -100,4 +100,5 @@ module.exports = {
   HrSettings: require("./HrSettings"),
   HrIssuedDocument: require("./HrIssuedDocument"),
   HrReading: require("./HrReading"),
+  HrAdvance: require("./HrAdvance"),
 };

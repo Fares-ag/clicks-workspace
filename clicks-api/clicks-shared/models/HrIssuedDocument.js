@@ -1,12 +1,14 @@
 /**
  * A letter HR issued: a salary certificate, an employment certificate, an
- * end-of-service statement, a no-objection letter. Everything printed on it is copied into `data`
- * the moment it is issued, with its reference number, so the same letter can
- * be printed again later and checked against the number on it.
+ * end-of-service statement, a no-objection letter, or a salary advance
+ * request form for the employee to sign (made with its HrAdvance). Everything
+ * printed on it is copied into `data` the moment it is issued, with its
+ * reference number, so the same letter can be printed again later and
+ * checked against the number on it.
  */
 const mongoose = require("mongoose");
 
-const ISSUED_TYPES = ["salary_certificate", "employment_certificate", "end_of_service", "no_objection"];
+const ISSUED_TYPES = ["salary_certificate", "employment_certificate", "end_of_service", "no_objection", "salary_advance"];
 
 const HrIssuedDocumentSchema = new mongoose.Schema(
   {

@@ -19,6 +19,7 @@ const hiring = require("../controllers/hr/hiringController");
 const leave = require("../controllers/hr/leaveController");
 const payroll = require("../controllers/hr/payrollController");
 const office = require("../controllers/hr/settingsController");
+const advances = require("../controllers/hr/advanceController");
 
 const write = requireHrRole("manager", "officer");
 const manage = requireHrRole("manager");
@@ -61,6 +62,11 @@ router.put("/staff/:id/bank", manage, staff.setBank);
 router.post("/staff/:id/documents", write, scans, staff.addDocument);
 router.post("/staff/:id/documents/override", manage, staff.overrideAppDocument);
 router.post("/staff/:id/letters", write, office.issue);
+// Salary advances: the request prints its form; a manager approves or refuses it (checked inside).
+router.get("/staff/:id/advances", advances.list);
+router.post("/staff/:id/advances", write, advances.create);
+router.post("/advances/:id/decision", write, advances.decide);
+router.post("/advances/:id/settle", manage, advances.settle);
 router.post("/staff/:id/checks", write, staff.lookAtCheck);
 router.post("/staff/:id/probation", write, staff.decideProbation);
 router.post("/staff/:id/leaving", write, staff.startLeaving);

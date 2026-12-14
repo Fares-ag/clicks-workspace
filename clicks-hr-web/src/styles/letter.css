@@ -257,6 +257,174 @@
   gap: 0 8mm;
 }
 
+/* ---- Forms to sign: the salary advance request ------------------------------
+   English on the left, Arabic on the right, each section under a navy bar, as
+   on the owner's paper form (Dec 2026). Set tighter than a letter so it fits
+   one A4 page. */
+.doc-sheet--form {
+  padding-top: 9mm;
+  padding-bottom: 7mm;
+}
+.doc-sheet--form .doc-foot {
+  margin-top: 4mm;
+}
+.doc-form-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  margin-top: 1.2mm;
+  color: var(--doc-slate);
+  font-size: 7.8pt;
+  line-height: 1.35;
+}
+.doc-form-meta strong {
+  font-weight: 600;
+}
+.doc-form-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  margin: 2.6mm 0 0;
+  padding: 1.6mm 2.6mm;
+  border: 1pt solid var(--doc-navy);
+  color: var(--doc-navy);
+  font-size: 10.5pt;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.doc-form-title-sub {
+  font-size: 9.5pt;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.doc-form-title [lang="ar"],
+.doc-form-bar [lang="ar"] {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.doc-form-section {
+  margin-top: 2.4mm;
+}
+.doc-form-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 0.8mm 2.6mm;
+  background: var(--doc-navy);
+  color: #fff;
+  font-size: 8.8pt;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.doc-form-bar [lang="ar"] {
+  font-size: 9.2pt;
+}
+/* Under a bar the tables sit flush with it. */
+.doc-sheet .doc-form-section .doc-table {
+  margin: 0;
+}
+.doc-form-table td {
+  padding: 0.5mm 2.6mm;
+  font-size: 9.2pt;
+  line-height: 1.38;
+}
+.doc-form-table .doc-label {
+  width: 30%;
+}
+.doc-form-table .doc-ar {
+  width: 27%;
+  background: var(--doc-cream);
+  color: var(--doc-navy);
+  font-weight: 700;
+}
+.doc-form-value-ar {
+  font-size: 8.6pt;
+  line-height: 1.3;
+}
+.doc-terms td {
+  width: 50%;
+  padding: 0.9mm 2.4mm;
+  vertical-align: top;
+  font-size: 8pt;
+  line-height: 1.36;
+}
+.doc-terms td strong {
+  display: block;
+}
+.doc-terms tr:nth-child(even) td {
+  background: var(--doc-cream);
+}
+.doc-sheet .doc-terms .doc-terms-ar {
+  direction: rtl;
+  text-align: right;
+  font-size: 8.4pt;
+}
+.doc-form-ack {
+  padding: 1.1mm 2.4mm;
+  border: 0.75pt solid var(--doc-line);
+  border-top: 0;
+  font-size: 8.3pt;
+  line-height: 1.4;
+}
+.doc-sheet .doc-form-ack p {
+  margin: 0;
+}
+.doc-sheet .doc-form-ack p + p {
+  margin-top: 0.8mm;
+  direction: rtl;
+  text-align: right;
+}
+.doc-form-sign {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14mm;
+  margin-top: 4mm;
+}
+.doc-form-sign-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  color: var(--doc-navy);
+  font-size: 9pt;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.doc-form-sign-space {
+  height: 13mm;
+}
+.doc-form-sign .doc-sign-line {
+  width: 100%;
+}
+.doc-form-sign-name {
+  color: var(--doc-slate);
+  font-size: 8.3pt;
+  line-height: 1.35;
+}
+.doc-form-date {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  margin-top: 3.4mm;
+  color: var(--doc-navy);
+  font-size: 9pt;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.doc-form-date-line {
+  flex: 1;
+  border-bottom: 1pt solid var(--doc-beige);
+}
+
 /* ---- Footer ---------------------------------------------------------------- */
 .doc-foot {
   margin-top: 8mm;

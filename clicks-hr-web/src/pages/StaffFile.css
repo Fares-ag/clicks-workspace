@@ -148,3 +148,52 @@
     --cols: 1;
   }
 }
+
+/* ---- Salary advances: the form's terms, ticked or not ---------------------- */
+.hr-terms-title {
+  margin-bottom: 6px;
+  color: var(--ui-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.hr-terms {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.hr-terms li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.hr-term-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+}
+.hr-term--ok .hr-term-mark {
+  background: #e7f6ec;
+  color: #1a7f43;
+}
+.hr-term--no .hr-term-mark {
+  background: #fff3e0;
+  color: #b25e00;
+}
+.hr-term--no {
+  color: var(--ui-ink-1, #1f2937);
+}
+
+.hr-nowrap {
+  white-space: nowrap;
+}
