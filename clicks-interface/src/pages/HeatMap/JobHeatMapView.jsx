@@ -13,7 +13,6 @@ import DatePicker from "../../components/DatePicker";
 import { getJobStatusCssClass, getJobStatusLabel } from "../../utils/jobStatusLabels";
 import JobHeatmapCanvasLayer from "./JobHeatmapCanvasLayer";
 import {
-  MAP_CENTER,
   MAP_ZOOM,
   JOB_STATUSES,
   JOB_TYPES,
@@ -39,6 +38,7 @@ import {
   GOOGLE_MAPS_API_KEY,
   googleMapsLoaderOptions,
 } from "../../config/googleMapsLoader";
+import { marketMapCenter } from "../../utils/market";
 
 const mapContainerStyle = { width: "100%", height: "100%" };
 const HEAT_LEGEND_STYLE = { background: heatLegendGradient() };
@@ -69,6 +69,8 @@ function viewportQueryKey(viewport) {
 
 function JobHeatMapView() {
   const mapRef = useRef(null);
+  // The country being worked in; read once so the map is not pulled back.
+  const [mapCenter] = useState(marketMapCenter);
   const [datePreset, setDatePreset] = useState("all");
   const [customFrom, setCustomFrom] = useState(null);
   const [customTo, setCustomTo] = useState(null);
@@ -434,7 +436,7 @@ function JobHeatMapView() {
           ) : (
             <GoogleMap
               mapContainerStyle={mapContainerStyle}
-              center={MAP_CENTER}
+              center={mapCenter}
               zoom={MAP_ZOOM}
               options={mapOptions}
               onLoad={onMapLoad}

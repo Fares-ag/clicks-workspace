@@ -24,6 +24,7 @@ import {
   GOOGLE_MAPS_API_KEY,
   googleMapsLoaderOptions,
 } from "../../config/googleMapsLoader";
+import { marketMapCenter } from "../../utils/market";
 import "./LiveMap.css";
 import TechnicianAvatar from "../../components/TechnicianAvatar.jsx";
 
@@ -119,8 +120,8 @@ const TechMapMarker = React.memo(function TechMapMarker({ tech, onSelect }) {
   );
 });
 
-// Qatar center
-const MAP_CENTER = { lat: 25.276987, lng: 51.520008 };
+// The map opens on the country being worked in (utils/market.js), not on
+// Doha for everyone: an Egypt admin used to land on Qatar.
 const MAP_ZOOM = 11;
 
 const mapContainerStyle = { width: "100%", height: "100%" };
@@ -197,6 +198,8 @@ function LiveMap() {
   const [socketDownSince, setSocketDownSince] = useState(null);
 
   // ==================== STATE ====================
+  // Read once: a new centre object would pull the map back on every draw.
+  const [mapCenter] = useState(marketMapCenter);
   const [technicians, setTechnicians] = useState([]);
   const [selectedTechId, setSelectedTechId] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -772,7 +775,7 @@ function LiveMap() {
         )}
         <GoogleMap
           mapContainerStyle={mapContainerStyle}
-          center={MAP_CENTER}
+          center={mapCenter}
           zoom={MAP_ZOOM}
           options={mapOptions}
           onLoad={onMapLoad}

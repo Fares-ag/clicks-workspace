@@ -1,9 +1,7 @@
 import { HEATMAP_JOB_TYPES } from "../../constants/jobTypes";
 import { getJobStatusHeatmapOptions } from "../../utils/jobStatusLabels";
 
-/** Qatar map defaults — same as Live Map */
-
-export const MAP_CENTER = { lat: 25.276987, lng: 51.520008 };
+/** Same zoom as Live Map. The centre is the country's (utils/market.js). */
 
 export const MAP_ZOOM = 11;
 
