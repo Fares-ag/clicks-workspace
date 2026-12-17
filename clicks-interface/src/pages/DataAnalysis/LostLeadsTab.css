@@ -89,3 +89,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.lost-more {
+  margin-top: 10px;
+}

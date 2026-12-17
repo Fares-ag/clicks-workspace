@@ -90,10 +90,10 @@ describe("Data Analysis > Lost leads", () => {
       leadsRead: 5,
       findings: [{ title: "A third were never customers", text: "Made-up finding." }],
       leads: [
-        reading(a, 3, { want: "battery", why: "quoted_no_reply", price: 350, winnable: "yes", fix: "Follow up after quote", summary: "Quoted 350, no reply." }),
-        reading(b, 4, { want: "battery", why: "price_too_high", price: 400, winnable: "yes", fix: "follow up after quote ", summary: "Said too much." }),
-        reading(c, 5, { want: "not_a_customer", why: "wrong_number", winnable: "no", summary: "Wrong number." }),
-        reading(d, 6, { want: "tyre_new", why: "item_not_available", vehicle: "truck", winnable: "maybe", fix: "Truck tyre stock", summary: "Truck tyre not in stock." }),
+        reading(a, 3, { want: "battery", topic: "AGM battery", make: "Toyota", model: "Land Cruiser", why: "quoted_no_reply", price: 350, winnable: "yes", fix: "Follow up after quote", summary: "Quoted 350, no reply." }),
+        reading(b, 4, { want: "battery", topic: "AGM battery", make: "Toyota", why: "price_too_high", price: 400, winnable: "yes", fix: "follow up after quote ", summary: "Said too much." }),
+        reading(c, 5, { want: "other_company", topic: "Car dealer", company: "Tayseer", why: "looking_for_other_company", winnable: "no", summary: "Wrong number." }),
+        reading(d, 6, { want: "tyre_new", topic: "Truck tyres", why: "service_not_offered", vehicle: "truck", winnable: "maybe", fix: "Truck tyre stock", summary: "Truck tyre not in stock." }),
         reading(old, 90, { want: "towing", why: "too_far", winnable: "maybe", summary: "Too far." }),
       ],
     });
@@ -123,6 +123,21 @@ describe("Data Analysis > Lost leads", () => {
     // Wrong numbers are left out of "why real customers were lost".
     expect(body.realWhy.map((w) => w.key)).not.toContain("wrong_number");
     expect(body.bands.find((b) => b.key === "morning").count).toBe(3);
+
+    // What exactly they asked about, including what is not for us.
+    expect(body.topics[0]).toMatchObject({ key: "AGM battery", count: 2, group: "Battery", realCustomers: 2 });
+    expect(body.unrelated.map((t) => t.key).sort()).toEqual(["Car dealer", "Truck tyres"]);
+    expect(body.companies).toEqual([expect.objectContaining({ key: "Tayseer", count: 1 })]);
+    expect(body.makes).toEqual([expect.objectContaining({ key: "Toyota", count: 2 })]);
+    expect(body.models).toEqual([expect.objectContaining({ key: "Toyota Land Cruiser", count: 1 })]);
+    expect(body.totals).toMatchObject({ topics: 3, unrelated: 2, withCompany: 1, withCar: 2 });
+
+    const agm = await get({ ...LAST_30, topic: "AGM battery" });
+    expect(agm.body.list.total).toBe(2);
+    expect(agm.body.list.rows[0]).toMatchObject({ topic: "AGM battery", car: "Toyota Land Cruiser" });
+    expect((await get({ ...LAST_30, company: "Tayseer" })).body.list.total).toBe(1);
+    expect((await get({ ...LAST_30, unrelated: "true" })).body.list.total).toBe(2);
+    expect((await get({ ...LAST_30, make: "Toyota" })).body.list.total).toBe(2);
 
     const battery = await get({ ...LAST_30, want: "battery" });
     expect(battery.body.list.total).toBe(2);

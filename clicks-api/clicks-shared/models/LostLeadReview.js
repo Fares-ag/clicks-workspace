@@ -33,6 +33,13 @@ const ReadingSchema = new mongoose.Schema(
     line: { type: String, default: "" },
     service: { type: String, default: "" },
     want: { type: String, enum: WANTS, required: true },
+    /** What exactly they asked about, even when it is nothing we do ("Truck tyres", "Home AC repair"). */
+    topic: { type: String, default: "", maxlength: 60 },
+    /** The other company, dealer or brand they were looking for, if any. */
+    company: { type: String, default: "", maxlength: 60 },
+    /** The car as the lead recorded it. */
+    make: { type: String, default: "", maxlength: 40 },
+    model: { type: String, default: "", maxlength: 60 },
     why: { type: String, enum: WHYS, required: true },
     vehicle: { type: String, enum: VEHICLES, default: "car" },
     /** What we quoted, in the country's currency, when the notes say. */

@@ -26,6 +26,22 @@ function readDate(value) {
   return new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A bar list that shows the top rows and can open to show every row. */
+function LongBarList({ rows, shown = 20, ...props }) {
+  const [open, setOpen] = useState(false);
+  const all = rows || [];
+  return (
+    <>
+      <BarList rows={all} limit={open ? all.length : shown} {...props} />
+      {all.length > shown && (
+        <button type="button" className="data-analysis-chip lost-more" onClick={() => setOpen(!open)}>
+          {open ? `Show the top ${shown}` : `Show all ${formatNumber(all.length)}`}
+        </button>
+      )}
+    </>
+  );
+}
+
 function LostLeadsTab({ range }) {
   const [pick, setPick] = useState(null);
   const [page, setPage] = useState(1);
@@ -106,6 +122,59 @@ function LostLeadsTab({ range }) {
           value={formatNumber(totals.cameBack)}
           note="Booked a job with us after being lost"
         />
+      </div>
+
+      <ChartCard
+        title="Everything they asked about"
+        subtitle={`${formatNumber(totals.topics)} different things, as specific as the notes allow, with the kind of inquiry and the usual reason it was lost. Click one for the leads.`}
+      >
+        <LongBarList
+          rows={data.topics}
+          labelKey="label"
+          labelTitle="Asked about"
+          subKey="note"
+          valueTitle="Leads"
+          columns={[
+            shareColumn,
+            { key: "realCustomers", title: "Real customers", render: (row) => formatNumber(row.realCustomers) },
+            { key: "winnable", title: "Could be won", render: (row) => formatNumber(row.winnable) },
+          ]}
+          shown={25}
+          onRowClick={(row) => choose(`Asked about: ${row.label}`, { topic: row.key })}
+        />
+      </ChartCard>
+
+      <div className="data-analysis-grid-2">
+        <ChartCard
+          title="Asked for things that aren't us"
+          subtitle={`${formatNumber(totals.unrelated)} leads: wrong numbers, other companies and services we don't offer`}
+        >
+          <LongBarList
+            rows={data.unrelated}
+            labelKey="label"
+            labelTitle="Asked about"
+            subKey="topWhy"
+            valueTitle="Leads"
+            columns={[shareColumn]}
+            shown={20}
+            onRowClick={(row) => choose(`Not for us: ${row.label}`, { topic: row.key, unrelated: "true" })}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Other companies they were looking for"
+          subtitle={`${formatNumber(totals.withCompany)} leads named a dealer, brand or other business`}
+        >
+          <LongBarList
+            rows={data.companies}
+            labelKey="label"
+            labelTitle="Company"
+            subKey="topWhy"
+            valueTitle="Leads"
+            columns={[shareColumn]}
+            shown={20}
+            onRowClick={(row) => choose(`Looking for: ${row.label}`, { company: row.key })}
+          />
+        </ChartCard>
       </div>
 
       <div className="data-analysis-grid-2">
@@ -246,6 +315,26 @@ function LostLeadsTab({ range }) {
         </ChartCard>
       </div>
 
+      <div className="data-analysis-grid-2">
+        <ChartCard
+          title="Car makes"
+          subtitle={`The ${formatNumber(totals.withCar)} lost leads where the car was written down. Click one for the leads.`}
+        >
+          <LongBarList
+            rows={data.makes}
+            labelKey="label"
+            labelTitle="Make"
+            valueTitle="Leads"
+            columns={[shareColumn]}
+            shown={15}
+            onRowClick={(row) => choose(`Car: ${row.label}`, { make: row.key })}
+          />
+        </ChartCard>
+        <ChartCard title="Car models" subtitle="The 30 models that come up most">
+          <LongBarList rows={data.models} labelKey="label" labelTitle="Model" valueTitle="Leads" shown={15} />
+        </ChartCard>
+      </div>
+
       <section className="data-analysis-card" id="lost-leads-list">
         <div className="data-analysis-card-head">
           <div>
@@ -266,7 +355,8 @@ function LostLeadsTab({ range }) {
               <tr>
                 <th>Came in</th>
                 <th>Line</th>
-                <th>Wanted</th>
+                <th>Asked about</th>
+                <th>Car</th>
                 <th>Why lost</th>
                 <th>What happened</th>
                 <th>Could be won</th>
@@ -278,7 +368,14 @@ function LostLeadsTab({ range }) {
                 <tr key={row.lead}>
                   <td className="lost-nowrap">{readDate(row.created)}</td>
                   <td>{row.line}</td>
-                  <td>{row.want}</td>
+                  <td>
+                    {row.topic}
+                    <div className="lost-fix">
+                      {row.want}
+                      {row.company ? ` · ${row.company}` : ""}
+                    </div>
+                  </td>
+                  <td>{row.car || "—"}</td>
                   <td>{row.why}</td>
                   <td>
                     {row.summary}

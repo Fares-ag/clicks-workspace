@@ -89,6 +89,51 @@ function inPeriod(row, from, to) {
   return true;
 }
 
+/** Not about anything we do: not a customer, another company, or a service we don't offer. */
+function isUnrelated(row) {
+  return !isRealCustomer(row) || row.why === "service_not_offered";
+}
+
+const topicOf = (row) => String(row.topic || "").trim() || "Not recorded";
+const carOf = (row) => [row.make, row.model].map((v) => String(v || "").trim()).filter(Boolean).join(" ");
+
+function topOf(map) {
+  const [top] = [...map.entries()].sort((a, b) => b[1] - a[1]);
+  return top ? top[0] : "";
+}
+
+/** Every topic asked about, with the kind of inquiry and the usual reason it was lost. */
+function topicList(rows, total) {
+  const map = new Map();
+  for (const row of rows) {
+    const key = topicOf(row);
+    const entry = map.get(key) || { key, count: 0, wants: new Map(), whys: new Map(), real: 0, winnable: 0 };
+    entry.count += 1;
+    entry.wants.set(row.want, (entry.wants.get(row.want) || 0) + 1);
+    entry.whys.set(row.why, (entry.whys.get(row.why) || 0) + 1);
+    if (isRealCustomer(row)) entry.real += 1;
+    if (row.winnable === "yes" || row.winnable === "maybe") entry.winnable += 1;
+    map.set(key, entry);
+  }
+  return [...map.values()]
+    .map((entry) => {
+      const group = WANT_LABELS[topOf(entry.wants)] || "";
+      const topWhy = WHY_LABELS[topOf(entry.whys)] || "";
+      return {
+        key: entry.key,
+        label: entry.key,
+        count: entry.count,
+        share: pct(entry.count, total),
+        group,
+        topWhy,
+        note: [group, topWhy].filter(Boolean).join(" · "),
+        realCustomers: entry.real,
+        winnable: entry.winnable,
+      };
+    })
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
 /** Fixes written slightly differently are counted together. */
 function fixKey(text) {
   return String(text || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -251,6 +296,10 @@ async function getLostLeads(query = {}) {
     line: String(query.line || ""),
     winnable: String(query.winnable || ""),
     realOnly: String(query.realOnly || "") === "true",
+    topic: String(query.topic || ""),
+    company: String(query.company || ""),
+    make: String(query.make || ""),
+    unrelated: String(query.unrelated || "") === "true",
   };
   const picked = rows
     .filter((r) => !pick.want || r.want === pick.want)
@@ -258,9 +307,30 @@ async function getLostLeads(query = {}) {
     .filter((r) => !pick.line || (String(r.line || "").trim() || "Not recorded") === pick.line)
     .filter((r) => !pick.winnable || r.winnable === pick.winnable)
     .filter((r) => !pick.realOnly || isRealCustomer(r))
+    .filter((r) => !pick.unrelated || isUnrelated(r))
+    .filter((r) => !pick.topic || topicOf(r) === pick.topic)
+    .filter((r) => !pick.company || String(r.company || "").trim() === pick.company)
+    .filter((r) => !pick.make || String(r.make || "").trim() === pick.make)
     .sort((a, b) => new Date(b.created || 0) - new Date(a.created || 0));
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
   const page = Math.max(1, Number(query.page) || 1);
+
+  // Everything asked about, and separately what was not for us at all.
+  const topics = topicList(rows, total);
+  const unrelatedRows = rows.filter(isUnrelated);
+  const unrelated = topicList(unrelatedRows, unrelatedRows.length);
+
+  // Other companies, dealers and brands callers were looking for.
+  const withCompany = rows.filter((r) => String(r.company || "").trim());
+  const companies = topicList(
+    withCompany.map((r) => ({ ...r, topic: String(r.company).trim() })),
+    withCompany.length
+  );
+
+  // The cars, where the lead recorded one.
+  const withCar = rows.filter((r) => String(r.make || "").trim());
+  const makes = ranked(countBy(withCar, (r) => String(r.make).trim()), null, withCar.length);
+  const models = ranked(countBy(withCar.filter((r) => carOf(r) !== String(r.make).trim()), carOf), null, withCar.length).slice(0, 30);
 
   const winnable = countBy(rows, (r) => r.winnable);
   return {
@@ -281,7 +351,16 @@ async function getLostLeads(query = {}) {
       maybe: winnable.get("maybe") || 0,
       quoted: priced.length,
       cameBack: rows.filter((r) => (r.cameBack || 0) > 0).length,
+      topics: topics.length,
+      unrelated: unrelatedRows.length,
+      withCompany: withCompany.length,
+      withCar: withCar.length,
     },
+    topics,
+    unrelated,
+    companies,
+    makes,
+    models,
     want,
     why,
     realWhy,
@@ -303,6 +382,9 @@ async function getLostLeads(query = {}) {
         created: r.created,
         line: r.line || "",
         want: WANT_LABELS[r.want] || r.want,
+        topic: topicOf(r),
+        company: r.company || "",
+        car: carOf(r),
         why: WHY_LABELS[r.why] || r.why,
         winnable: WINNABLE_LABELS[r.winnable] || r.winnable,
         price: r.price,
