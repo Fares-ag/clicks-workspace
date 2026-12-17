@@ -45,6 +45,7 @@ import {
   ticketColumn,
 } from "./DataAnalysisCharts";
 import "./DataAnalysis.css";
+import LostLeadsTab from "./LostLeadsTab";
 import { curCode } from "../../utils/market";
 
 const TABS = [
@@ -57,6 +58,7 @@ const TABS = [
   { id: "locations", label: "Locations" },
   { id: "quality", label: "Data quality" },
   { id: "jobs", label: "Jobs" },
+  { id: "lost", label: "Lost leads" },
 ];
 
 const DATE_PRESETS = [
@@ -239,6 +241,7 @@ function DataAnalysis() {
         ],
         locations: [["getAnalysisLocations", filters]],
         jobs: [["getAnalysisJobs", paged]],
+        lost: [["getAnalysisLostLeads", { from: filters.from, to: filters.to, page: 1, limit: 25 }]],
       }[id] || [];
     plan.forEach(([endpoint, args]) =>
       dispatch(dataAnalysisApi.util.prefetch(endpoint, args, { ifOlderThan: 60 }))
@@ -342,6 +345,8 @@ function DataAnalysis() {
             {item.label}
           </button>
         ))}
+        {tab !== "lost" && (
+        <>
         <select value={jobStatus} onChange={(e) => setJobStatus(e.target.value)}>
           <option value="completed">Completed</option>
           <option value="all">All statuses</option>
@@ -373,6 +378,8 @@ function DataAnalysis() {
           />{" "}
           Hide historical import
         </label>
+        </>
+        )}
       </div>
 
       <div className="data-analysis-tabs">
@@ -403,6 +410,7 @@ function DataAnalysis() {
       {activeQuery?.isLoading && (tab === "overview" ? <OverviewSkeleton /> : <TableSkeleton />)}
 
       <div className={`data-analysis-body ${updating ? "is-updating" : ""}`}>
+      {tab === "lost" && <LostLeadsTab range={{ from: filters.from, to: filters.to }} />}
       {tab === "overview" && board && (
         <>
           <div className="data-analysis-kpis">

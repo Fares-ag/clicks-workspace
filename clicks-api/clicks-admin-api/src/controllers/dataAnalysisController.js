@@ -20,6 +20,7 @@ const {
   addAlias,
 } = require("../services/dataAnalysisQuality");
 const { rowsToCsv } = require("../services/dataAnalysisFilters");
+const { getLostLeads } = require("../services/lostLeadsAnalysis");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 function handle(fn) {
@@ -54,6 +55,7 @@ const dashboard = handle((req) => getDashboard(req.query));
 const locations = handle((req) => getLocations(req.query));
 const crosstabs = handle((req) => getCrosstabs(req.query));
 const jobs = handle((req) => getJobs(req.query));
+const lostLeads = handle((req) => getLostLeads(req.query));
 const catalogs = handle(() => getCatalogs());
 const quality = handle((req) => listQuality(req.query));
 const qualityPreview = handle((req) => previewQuality(req.body || {}, req.query));
@@ -129,6 +131,7 @@ module.exports = {
   locations,
   crosstabs,
   jobs,
+  lostLeads,
   catalogs,
   quality,
   qualityPreview,

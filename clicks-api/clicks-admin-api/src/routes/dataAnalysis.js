@@ -18,6 +18,7 @@ router.get("/trends", ctrl.trends);
 router.get("/locations", ctrl.locations);
 router.get("/crosstabs", ctrl.crosstabs);
 router.get("/jobs", ctrl.jobs);
+router.get("/lost-leads", ctrl.lostLeads);
 router.get("/catalogs", ctrl.catalogs);
 router.get("/export", ctrl.exportDataset);
 router.get("/quality", ctrl.quality);

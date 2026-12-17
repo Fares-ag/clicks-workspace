@@ -383,10 +383,10 @@ export const ticketColumn = { key: "avgTicket", title: "Avg ticket", render: (ro
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-function HeatLegend() {
+function HeatLegend({ unit = "jobs" }) {
   return (
     <div className="da-heat-legend" aria-hidden="true">
-      <span>Fewer jobs</span>
+      <span>Fewer {unit}</span>
       <span className="da-heat-legend-ramp">
         {HEAT_STEPS.map((color) => (
           <i key={color} style={{ background: color }} />
@@ -706,7 +706,7 @@ export function TechniciansCard({ technicians }) {
 /* Two-way grid: issue x make                                           */
 /* ------------------------------------------------------------------ */
 
-export function MatrixCard({ title, subtitle, data, rowLimit = 8, colLimit = 8 }) {
+export function MatrixCard({ title, subtitle, data, rowLimit = 8, colLimit = 8, unit = ["job", "jobs"] }) {
   const [hover, setHover] = useState(null);
   const prepared = useMemo(() => {
     const cells = data?.cells || [];
@@ -732,7 +732,7 @@ export function MatrixCard({ title, subtitle, data, rowLimit = 8, colLimit = 8 }
   }, [data, rowLimit, colLimit]);
 
   return (
-    <ChartCard title={title} subtitle={subtitle} action={<HeatLegend />}>
+    <ChartCard title={title} subtitle={subtitle} action={<HeatLegend unit={unit[1]} />}>
       {!prepared.max ? (
         <Empty />
       ) : (
@@ -776,7 +776,7 @@ export function MatrixCard({ title, subtitle, data, rowLimit = 8, colLimit = 8 }
                   {hover.row} × {hover.col}
                 </strong>
                 <span>
-                  {formatNumber(hover.count)} {hover.count === 1 ? "job" : "jobs"}
+                  {formatNumber(hover.count)} {hover.count === 1 ? unit[0] : unit[1]}
                 </span>
               </>
             ) : (

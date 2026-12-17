@@ -17,6 +17,12 @@ const KEEP_SECONDS = 300;
 export const dataAnalysisApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     // Everything the Overview shows, in one request.
+    // The saved reading of the country's lost leads, counted for the period.
+    getAnalysisLostLeads: builder.query({
+      query: (params) => ({ url: `/data-analysis/lost-leads${toQuery(params)}` }),
+      providesTags: ["DataAnalysis"],
+      keepUnusedDataFor: KEEP_SECONDS,
+    }),
     getAnalysisDashboard: builder.query({
       query: (params) => ({ url: `/data-analysis/dashboard${toQuery(params)}` }),
       providesTags: ["DataAnalysis"],
@@ -126,6 +132,7 @@ export const {
   useGetAnalysisLocationsQuery,
   useGetAnalysisCrosstabsQuery,
   useGetAnalysisJobsQuery,
+  useGetAnalysisLostLeadsQuery,
   useGetAnalysisCatalogsQuery,
   useGetAnalysisQualityQuery,
   usePreviewAnalysisQualityMutation,
