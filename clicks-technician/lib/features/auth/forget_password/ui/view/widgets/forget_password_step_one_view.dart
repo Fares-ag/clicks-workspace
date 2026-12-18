@@ -72,7 +72,7 @@ class ForgetPasswordStepOneView extends StatelessWidget {
         Directionality(
           textDirection: TextDirection.ltr,
           child: AppTextFormField(
-            hintText: "+ 974",
+            hintText: t('Mobile number'),
             hintStyle: AuthText.fieldHint,
             inputTextStyle: AuthText.field,
             contentPadding: AuthText.fieldPadding,

@@ -5,7 +5,6 @@ import 'package:clicks_technician/core/helper/account_errors.dart';
 import 'package:clicks_technician/core/helper/password_validator.dart';
 import 'package:clicks_technician/core/helper/phone_input.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
-import 'package:clicks_technician/features/auth/register/logic/services/phone_validation_service.dart';
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/cupertino.dart';
@@ -55,11 +54,8 @@ class RegisterCubit extends Cubit<RegisterState> {
       return;
     }
 
-    final subscriber = PhoneInput.localDigits(phoneNumber);
-    if (subscriber.length == 8) {
-      stepOneValid =
-          PhoneValidationService.validateSubscriberNumber(subscriber);
-    }
+    // A Qatar number or an Egyptian mobile: the number says which.
+    stepOneValid = PhoneInput.isValidMobile(phoneNumber);
     emit(EndValidationsRegisterSteps());
   }
 

@@ -98,9 +98,10 @@ class LoginScreen extends StatelessWidget {
               hintStyle: AuthText.fieldHint,
               inputTextStyle: AuthText.field,
               contentPadding: AuthText.fieldPadding,
-              hintText: "11111111",
-              // The hint is an example, not the field's name: an empty box
-              // was answered with "Please enter 11111111".
+              // A Qatar number or an Egyptian mobile: no example digits that
+              // fit one country only. An empty box was once answered with
+              // "Please enter 11111111", so the field is named on its own.
+              hintText: t('Mobile number'),
               validationName: t('your mobile number'),
               type: AppTextFieldType.phone,
               backgroundColor: Colors.white,

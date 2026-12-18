@@ -262,7 +262,7 @@ class _LiveJobMapState extends State<LiveJobMap> {
         url: EndPoints.mapsGeocode,
         query: {
           'address': label,
-          'region': 'qa',
+          'region': TechMarket.code.toLowerCase(),
         },
       );
       final data = res.data;

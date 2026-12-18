@@ -102,6 +102,7 @@ class SentryConfig {
       r"$1[REDACTED]'",
     );
     s = s.replaceAll(RegExp(r'\+974\d{8}'), '[PHONE_REDACTED]');
+    s = s.replaceAll(RegExp(r'\+201[0125]\d{8}'), '[PHONE_REDACTED]');
     s = s.replaceAll(
       RegExp(
         r'"(latitude|longitude|lat|lng)"\s*:\s*-?\d+(?:\.\d+)?',

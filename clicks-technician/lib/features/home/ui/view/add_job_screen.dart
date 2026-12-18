@@ -3,7 +3,9 @@ import 'package:clicks_technician/core/api/end_points/end_points.dart';
 import 'package:clicks_technician/core/constants/job_types.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
+import 'package:clicks_technician/core/config/tech_market.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
+import 'package:clicks_technician/core/helper/phone_input.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
@@ -18,6 +20,23 @@ import 'package:geolocator/geolocator.dart';
 class AddJobScreen extends StatefulWidget {
   const AddJobScreen({super.key, required this.cubit});
   final HomeCubit cubit;
+
+  /// The customer's number in the technician's country, as the server
+  /// takes it: the local digits and the country code they go with. Null when
+  /// it is not a mobile number of that country.
+  ///
+  /// Egypt: 10 digits after +20, typed with or without the leading 0 or
+  /// with +20. Qatar (and any country without its own rule yet): 8 digits,
+  /// as it has always been.
+  static ({String local, String countryCode})? customerPhone(String typed) {
+    if (TechMarket.code == 'EG') {
+      final local = PhoneInput.egyptMobile(typed);
+      return local == null ? null : (local: local, countryCode: '+20');
+    }
+    // Arabic digits become Western ones first; they used to be stripped out.
+    final phone = PriceInput.normalize(typed).replaceAll(RegExp(r'\D'), '');
+    return phone.length == 8 ? (local: phone, countryCode: '+974') : null;
+  }
 
   @override
   State<AddJobScreen> createState() => _AddJobScreenState();
@@ -71,7 +90,10 @@ class _AddJobScreenState extends State<AddJobScreen> {
       try {
         final res = await DioHelper.getData(
           url: EndPoints.mapsGeocode,
-          query: {'latlng': '$lat,$lng', 'region': 'qa'},
+          query: {
+            'latlng': '$lat,$lng',
+            'region': TechMarket.code.toLowerCase(),
+          },
         );
         final results = res.data is Map ? res.data['results'] : null;
         if (results is List && results.isNotEmpty) {
@@ -113,22 +135,24 @@ class _AddJobScreenState extends State<AddJobScreen> {
   }
 
   Future<void> _submit() async {
-    // Arabic digits become Western ones first; they used to be stripped out.
-    final phone =
-        PriceInput.normalize(_phone.text).replaceAll(RegExp(r'\D'), '');
     final vs = _vehicleKey.currentState;
     final make = _useCatalog && vs != null ? vs.make : _make.text.trim();
     final model = _useCatalog && vs != null ? vs.model : _model.text.trim();
 
     if (_name.text.trim().isEmpty ||
-        phone.length != 8 ||
+        _phone.text.trim().isEmpty ||
         make.isEmpty ||
         model.isEmpty ||
         _issue.text.trim().isEmpty ||
         _location.text.trim().isEmpty ||
         _price.text.trim().isEmpty) {
+      AppSnackBars.errorSnackBar(t('Fill all required fields'));
+      return;
+    }
+    final phone = AddJobScreen.customerPhone(_phone.text);
+    if (phone == null) {
       AppSnackBars.errorSnackBar(
-        t('Fill required fields (phone = 8 digits)'),
+        t("The customer's number is not a valid mobile number."),
       );
       return;
     }
@@ -143,8 +167,8 @@ class _AddJobScreenState extends State<AddJobScreen> {
     setState(() => _saving = true);
     final ok = await widget.cubit.createJobCard({
       'clientName': _name.text.trim(),
-      'clientMobileNumber': phone,
-      'countryCode': '+974',
+      'clientMobileNumber': phone.local,
+      'countryCode': phone.countryCode,
       'vehicleMake': make,
       'vehicleModel': model,
       // Stored with Western digits whatever keyboard they were typed on;
@@ -301,7 +325,7 @@ class _AddJobScreenState extends State<AddJobScreen> {
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
         children: [
           _field(t('Customer name *'), _name),
-          _field(t('Phone (8 digits) *'), _phone,
+          _field(t('Phone *'), _phone,
               type: TextInputType.phone, code: true),
           VehicleMakeModelFields(
             key: _vehicleKey,

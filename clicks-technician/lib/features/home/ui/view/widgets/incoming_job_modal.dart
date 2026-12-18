@@ -1,6 +1,7 @@
 import 'package:clicks_technician/core/config/job_reveal.dart';
 import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/helper/assets_manager.dart';
+import 'package:clicks_technician/core/helper/phone_input.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
@@ -24,18 +25,6 @@ class IncomingJobModal extends StatelessWidget {
   final HomeCubit cubit;
   final Future<void> Function()? onAccept;
 
-  static String _localPhone(String raw) {
-    var digits = raw.replaceAll(RegExp(r'\D'), '');
-    // Only strip the 974 country code when the total is exactly 11 digits
-    // (3 country code + 8 local). Guards against incorrectly stripping
-    // numbers that merely happen to start with 974 in the local part.
-    if (digits.startsWith('974') && digits.length == 11) {
-      digits = digits.substring(3);
-    }
-    if (digits.length > 8) digits = digits.substring(digits.length - 8);
-    return digits;
-  }
-
   static TextStyle _text(double size, FontWeight weight, Color color) =>
       TextStyle(
         fontFamily: 'Poppins',
@@ -47,7 +36,10 @@ class IncomingJobModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final job = cubit.activeJob ?? <String, dynamic>{};
-    final phone = _localPhone(cubit.customerPhone);
+    // As written in the customer's country: 8 digits for Qatar, 0 and 10
+    // digits for an Egyptian mobile. It used to be cut to its last 8 digits
+    // whatever the country.
+    final phone = PhoneInput.localDigits(cubit.customerPhone);
     const iconColor = ColorFilter.mode(SanadColors.ink, BlendMode.srcIn);
 
     return Material(

@@ -171,6 +171,7 @@ const Map<String, String> arCore = {
   // Text boxes (`AppTextFormField`, `ValidationHelper`, `PasswordValidator`).
   'Please enter {field}': 'أدخل {field}',
   'your mobile number': 'رقم جوالك',
+  'Mobile number': 'رقم الجوال',
   'Please enter a valid {field}': 'أدخل {field} بشكل صحيح',
   'Please enter Password': 'أدخل كلمة المرور',
   'Password must contain at least 8 characters,\n one uppercase letter, one lowercase letter,\n one number, and one special character':

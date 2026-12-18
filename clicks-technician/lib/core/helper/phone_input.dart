@@ -23,31 +23,75 @@ class PhoneInput {
   static String digitsOnly(String raw) =>
       westernDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
 
-  /// The 8 local digits of a Qatar number written in any common shape:
-  /// "+974 5512 3456", "0097455123456", "974-5512-3456", "55123456" or
-  /// "٥٥١٢٣٤٥٦". Anything else comes back as its digits, uncut, so the screen
-  /// can say the number is not valid instead of guessing which part was meant.
+  /// A number as it is written inside its own country, from any common
+  /// shape:
+  ///
+  /// * Qatar, the 8 local digits: "+974 5512 3456", "0097455123456",
+  ///   "974-5512-3456", "55123456" or "٥٥١٢٣٤٥٦" are all "55123456".
+  /// * Egypt, a mobile with its leading 0: "+20 101 234 5678",
+  ///   "00201012345678", "201012345678" and "01012345678" are all
+  ///   "01012345678".
+  ///
+  /// Anything else comes back as its digits, uncut, so the screen can say the
+  /// number is not valid instead of guessing which part was meant.
   static String localDigits(String raw) {
     var digits = digitsOnly(raw);
     if (digits.startsWith('00974')) digits = digits.substring(2);
     if (digits.startsWith('974') && digits.length == 11) {
-      digits = digits.substring(3);
+      return digits.substring(3);
+    }
+    // Egypt: 00 20 is the same as +20. A mobile is 10 digits after the 20
+    // (sometimes written with its 0 too); inside Egypt it starts with 0.
+    if (digits.startsWith('0020')) digits = digits.substring(2);
+    if (digits.startsWith('20')) {
+      final rest = digits.substring(2);
+      if (rest.length == 10 && rest.startsWith('1')) return '0$rest';
+      if (rest.length == 11 && rest.startsWith('01')) return rest;
     }
     return digits;
   }
 
-  /// The number as the server stores it: +974 and the 8 local digits for a
-  /// Qatar number, "+" and the digits for any other, empty when nothing was
-  /// typed.
+  /// The 8 local digits of a valid Qatar number, or null. Valid is what
+  /// sign-up has always taken: 8 digits starting with 3, 4, 5, 6 or 7.
+  static String? qatarLocal(String raw) {
+    final digits = localDigits(raw);
+    return RegExp(r'^[3-7]\d{7}$').hasMatch(digits) ? digits : null;
+  }
+
+  /// The 10 digits after +20 of a valid Egyptian mobile (10, 11, 12 or 15
+  /// and 8 more digits), or null. Typed with or without the leading 0, with
+  /// +20 or 0020, in Western or Arabic digits.
+  static String? egyptMobile(String raw) {
+    var digits = localDigits(raw);
+    if (digits.length == 11 && digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    return RegExp(r'^1[0125]\d{8}$').hasMatch(digits) ? digits : null;
+  }
+
+  /// A Qatar number or an Egyptian mobile the server can take. Sign-in,
+  /// sign-up and password reset read the country from the number itself:
+  /// before sign-in the app does not know which country the technician is
+  /// in.
+  static bool isValidMobile(String raw) =>
+      qatarLocal(raw) != null || egyptMobile(raw) != null;
+
+  /// The number as the server stores it: +20 and the 10 digits for an
+  /// Egyptian mobile, +974 and the 8 local digits for a Qatar number, "+"
+  /// and the digits for any other, empty when nothing was typed.
   static String e164(String raw) {
+    final egypt = egyptMobile(raw);
+    if (egypt != null) return '+20$egypt';
     final digits = localDigits(raw);
     if (digits.isEmpty) return '';
     return digits.length == 8 ? '+974$digits' : '+$digits';
   }
 }
 
-/// Keeps a phone box to digits, and turns a Qatar number typed or pasted with
-/// its country code into the 8 local digits the screens work with.
+/// Keeps a phone box to digits, and turns a number typed or pasted with its
+/// country code into the way it is written in its country: the 8 local
+/// digits for Qatar, 0 and the 10 digits for an Egyptian mobile (see
+/// [PhoneInput.localDigits]).
 class PhoneInputFormatter extends TextInputFormatter {
   const PhoneInputFormatter();
 

@@ -16,7 +16,8 @@ class LoginCubit extends Cubit<LoginState> {
   LoginCubit() : super(LoginInitial());
 
   /// What is sent to sign in. A Qatar number in any shape ("55123456",
-  /// "+974 5512 3456", Arabic digits) goes as +974XXXXXXXX.
+  /// "+974 5512 3456", Arabic digits) goes as +974XXXXXXXX, an Egyptian
+  /// mobile ("01012345678", "+20 101 234 5678") as +20XXXXXXXXXX.
   static Map<String, dynamic> loginPayload(String identifier, String password) {
     final raw = identifier.trim();
     if (raw.contains('@')) {

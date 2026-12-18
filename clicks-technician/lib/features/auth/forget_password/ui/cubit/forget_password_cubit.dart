@@ -8,7 +8,6 @@ import '../../../../../core/helper/account_errors.dart';
 import '../../../../../core/helper/password_validator.dart';
 import '../../../../../core/helper/phone_input.dart';
 import '../../../../../core/l10n/tr.dart';
-import '../../../register/logic/services/phone_validation_service.dart';
 
 part 'forget_password_state.dart';
 
@@ -52,11 +51,8 @@ class ForgetPasswordCubit extends Cubit<ForgetPasswordState> {
       emit(EndValidationsForgetPasswordSteps());
       return;
     }
-    final subscriber = PhoneInput.localDigits(phoneNumber);
-    if (subscriber.length == 8) {
-      stepOneValid =
-          PhoneValidationService.validateSubscriberNumber(subscriber);
-    }
+    // A Qatar number or an Egyptian mobile: the number says which.
+    stepOneValid = PhoneInput.isValidMobile(phoneNumber);
     emit(EndValidationsForgetPasswordSteps());
   }
 

@@ -282,7 +282,6 @@ const Map<String, String> arJob = {
 
   // ── Add job ────────────────────────────────────────────────────────────
   'Customer name *': 'اسم العميل *',
-  'Phone (8 digits) *': 'الهاتف (8 أرقام) *',
   'Location *': 'الموقع *',
   'Address, lat/lng, or Google Maps / Waze link':
       'العنوان، أو الإحداثيات، أو رابط من خرائط جوجل أو ويز',
@@ -297,8 +296,8 @@ const Map<String, String> arJob = {
   'Price *': 'السعر *',
   'Job type': 'نوع المهمة',
   'Create job': 'إنشاء المهمة',
-  'Fill required fields (phone = 8 digits)':
-      'املأ الحقول المطلوبة (الهاتف 8 أرقام)',
+  "The customer's number is not a valid mobile number.":
+      'رقم العميل ليس رقم جوال صحيحًا.',
   'Job created — you can start now': 'أُنشئت المهمة — يمكنك البدء الآن',
   'Failed to create job': 'تعذّر إنشاء المهمة',
 
