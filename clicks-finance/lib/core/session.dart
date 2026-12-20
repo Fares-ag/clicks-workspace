@@ -38,32 +38,67 @@ class FinanceUser {
   );
 
   Json toJson() => {'id': id, 'name': name, 'email': email, 'phone': phone, 'role': role};
+
+  /// The same person with their role in another country (a login with
+  /// several countries has a role in each).
+  FinanceUser withRole(String r) =>
+      r.isEmpty || r == role ? this : FinanceUser(id: id, name: name, email: email, phone: phone, role: r);
 }
 
-/// The market whose books the person keeps: its name and currency.
+/// The market whose books the person keeps: its name and currency. In the
+/// list of a login's countries ([Session.markets]) each one also says the
+/// person's role there and which one is their home.
 class Market {
-  const Market({required this.code, required this.nameEn, required this.nameAr, required this.currency});
+  const Market({
+    required this.code,
+    required this.nameEn,
+    required this.nameAr,
+    required this.currency,
+    this.role = '',
+    this.home = false,
+    this.active = true,
+  });
   final String code;
   final String nameEn;
   final String nameAr;
   final String currency;
 
+  /// "admin" or "operator" in this country; empty when the server did not say.
+  final String role;
+  final bool home;
+  final bool active;
+
   static const qatar = Market(code: 'QA', nameEn: 'Qatar', nameAr: 'قطر', currency: 'QAR');
 
   String name(bool arabic) => arabic && nameAr.isNotEmpty ? nameAr : nameEn;
 
-  factory Market.fromJson(Json j) => Market(
-    code: j['code'].str('QA'),
-    nameEn: j['name'].map['en'].str(j['name'] is String ? j['name'].str() : 'Qatar'),
-    nameAr: j['name'].map['ar'].str(),
-    currency: j['currency'].str('QAR'),
-  );
+  factory Market.fromJson(Json j) {
+    final code = j['code'].str('QA').toUpperCase();
+    return Market(
+      code: code,
+      nameEn: j['name'].map['en'].str(j['name'] is String ? j['name'].str() : (code == 'QA' ? 'Qatar' : code)),
+      nameAr: j['name'].map['ar'].str(),
+      currency: j['currency'].str('QAR'),
+      role: j['role'].str(),
+      home: j['home'] == true,
+      active: j['active'] != false,
+    );
+  }
 
   Json toJson() => {
     'code': code,
     'name': {'en': nameEn, 'ar': nameAr},
     'currency': currency,
+    if (role.isNotEmpty) 'role': role,
+    'home': home,
+    'active': active,
   };
+
+  /// The server's `markets` list; anything that is not a country is left out.
+  static List<Market> listOf(Object? raw) => [
+    for (final m in raw.list)
+      if (m.map['code'].str().isNotEmpty) Market.fromJson(m.map),
+  ];
 }
 
 /// Who is signed in, the lock, and the few settings kept on the phone.
@@ -77,6 +112,8 @@ class Session extends ChangeNotifier {
     api.token = () => _access;
     api.refresh = _renew;
     api.onSignedOut = () => signOut(local: true);
+    api.country = () => chosen;
+    api.onCountryRefused = _countryRefused;
   }
 
   final Api api;
@@ -86,7 +123,23 @@ class Session extends ChangeNotifier {
   String? _access;
   String? _refresh;
   FinanceUser? user;
+
+  /// The country whose figures the app shows now: the chosen one, or home.
   Market market = Market.qatar;
+
+  /// Every country this login works in (home first), each with the
+  /// person's role there. Empty from a server that does not list them:
+  /// the login then works in [market] alone.
+  List<Market> markets = const [];
+
+  /// The country chosen on this phone when the login has several. Sent as
+  /// X-Country with every request; kept with the sign-in, wiped at sign-out.
+  String? chosen;
+
+  /// The country the server refused (taken off this login): the picker
+  /// says so when it asks again.
+  Market? refused;
+
   bool ready = false;
 
   bool locked = false;
@@ -98,6 +151,15 @@ class Session extends ChangeNotifier {
   Future<void> Function()? beforeForcedWipe;
 
   bool get signedIn => _access != null && user != null;
+
+  /// The login keeps the books of more than one country.
+  bool get multiCountry => markets.length > 1;
+
+  /// Signed in with several countries and none chosen on this phone (or the
+  /// one chosen is no longer on the login): ask which, before anything else.
+  bool get needsCountry => signedIn && multiCountry && !markets.any((m) => m.code == chosen);
+
+  Market? _onList(String? code) => code == null ? null : markets.where((m) => m.code == code).firstOrNull;
 
   // ---- settings kept on the phone ----
 
@@ -122,12 +184,17 @@ class Session extends ChangeNotifier {
       if (u != null) user = FinanceUser.fromJson(jsonDecode(u) as Json);
       final m = await _secure.read(key: 'market');
       if (m != null) market = Market.fromJson(jsonDecode(m) as Json);
+      final ms = await _secure.read(key: 'markets');
+      if (ms != null) markets = Market.listOf(jsonDecode(ms));
+      chosen = await _secure.read(key: 'country');
       hasPin = (await _secure.read(key: 'pin')) != null;
     } catch (_) {
       // A phone restored from a backup cannot open the old keys: start again.
       await _secure.deleteAll();
       _access = _refresh = null;
       user = null;
+      markets = const [];
+      chosen = null;
     }
     locked = signedIn && hasPin;
     ready = true;
@@ -144,28 +211,87 @@ class Session extends ChangeNotifier {
     _access = access;
     _refresh = res['refreshToken'] as String?;
     user = FinanceUser.fromJson(res['user'].map);
+    // The answer is for the home country (no country is sent with the
+    // sign-in). With several countries the gate asks which one next.
     if (res['market'] is Map) market = Market.fromJson(res['market'].map);
+    markets = Market.listOf(res['markets']);
+    chosen = null;
+    refused = null;
     await _secure.write(key: 'access', value: _access);
     await _secure.write(key: 'refresh', value: _refresh);
     await _secure.write(key: 'user', value: jsonEncode(user!.toJson()));
     await _secure.write(key: 'market', value: jsonEncode(market.toJson()));
+    await _saveMarkets();
+    await _secure.delete(key: 'country');
     locked = false;
     notifyListeners();
   }
 
-  /// The person and their market again (a role or name changed on the website).
+  Future<void> _saveMarkets() => _secure.write(key: 'markets', value: jsonEncode([for (final m in markets) m.toJson()]));
+
+  /// Works on [code] from now on: its figures, its currency, and the
+  /// person's role there. The caller clears what was on screen.
+  Future<void> chooseCountry(String code) async {
+    final m = _onList(code);
+    if (m == null) return;
+    chosen = m.code;
+    market = m;
+    refused = null;
+    user = user?.withRole(m.role);
+    await _secure.write(key: 'country', value: m.code);
+    await _secure.write(key: 'market', value: jsonEncode(market.toJson()));
+    if (user != null) await _secure.write(key: 'user', value: jsonEncode(user!.toJson()));
+    notifyListeners();
+  }
+
+  Future<void>? _asking;
+
+  /// The server refused the chosen country (head office took it off this
+  /// login): forget the choice, read the list again, and ask again when
+  /// there is still more than one. Several reads refused at once ask once.
+  void _countryRefused(String sent) {
+    if (chosen != sent) return;
+    refused = _onList(sent);
+    chosen = null;
+    _secure.delete(key: 'country').catchError((_) {});
+    notifyListeners();
+    _asking ??= refreshMe().whenComplete(() => _asking = null);
+  }
+
+  /// The person and their market again (a role or name changed on the
+  /// website, or head office changed their countries). The server answers
+  /// for the country sent with the request, so the chosen one stays.
   Future<void> refreshMe() async {
     if (!signedIn) return;
+    final asked = chosen;
     try {
       final res = (await api.get('/finance/me')).map;
-      if (res['user'] is Map) {
-        user = FinanceUser.fromJson(res['user'].map);
-        await _secure.write(key: 'user', value: jsonEncode(user!.toJson()));
+      // Chosen again while this was on its way: the answer is for the old one.
+      final stale = asked != chosen;
+      if (res['markets'] is List) {
+        markets = Market.listOf(res['markets']);
+        await _saveMarkets();
       }
-      if (res['market'] is Map) {
+      // The choice is for a login with several countries, and only for one
+      // still on it (the server refuses any other).
+      if (chosen != null && (!multiCountry || _onList(chosen) == null)) {
+        chosen = null;
+        await _secure.delete(key: 'country');
+      }
+      if (stale) {
+        notifyListeners();
+        return;
+      }
+      if (res['user'] is Map) user = FinanceUser.fromJson(res['user'].map);
+      final mine = _onList(chosen);
+      if (mine != null) {
+        market = mine;
+        user = user?.withRole(mine.role);
+      } else if (res['market'] is Map) {
         market = Market.fromJson(res['market'].map);
-        await _secure.write(key: 'market', value: jsonEncode(market.toJson()));
       }
+      if (user != null) await _secure.write(key: 'user', value: jsonEncode(user!.toJson()));
+      await _secure.write(key: 'market', value: jsonEncode(market.toJson()));
       notifyListeners();
     } catch (_) {
       /* the saved copy is good enough until next time */
@@ -214,6 +340,9 @@ class Session extends ChangeNotifier {
       }
       _access = _refresh = null;
       user = null;
+      markets = const [];
+      chosen = null;
+      refused = null;
       locked = false;
       hasPin = false;
       await _secure.deleteAll();
@@ -280,10 +409,12 @@ class Session extends ChangeNotifier {
 
   /// For tests: a signed-in session without the server.
   @visibleForTesting
-  void signedInForTest(FinanceUser who, {Market? at, bool pin = true}) {
+  void signedInForTest(FinanceUser who, {Market? at, bool pin = true, List<Market>? countries, String? choice}) {
     _access = 'test';
     user = who;
     if (at != null) market = at;
+    if (countries != null) markets = countries;
+    chosen = choice;
     hasPin = pin;
     ready = true;
   }

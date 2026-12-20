@@ -39,9 +39,13 @@ bool signInIsOver(int? status, Object? data) {
   return sessionEndedMessages.contains(message);
 }
 
+/// The server's answer when the country sent with a request (X-Country) is
+/// not one the person works in (taken off their login by head office).
+const countryNotAllowed = 'COUNTRY_NOT_ALLOWED';
+
 /// One connection to the admin API. Adds the sign-in, tells the server the
-/// request came from this app, and renews an ended sign-in once before
-/// giving up.
+/// request came from this app and which country it is for, and renews an
+/// ended sign-in once before giving up.
 class Api {
   Api({Dio? dio, String? base})
     : _dio =
@@ -60,6 +64,15 @@ class Api {
   TokenRefresh refresh = () async => false;
   void Function()? onSignedOut;
 
+  /// The country chosen on this phone (a login with several), sent as
+  /// X-Country with every signed-in request. Null: the server uses the
+  /// person's home country.
+  String? Function() country = () => null;
+
+  /// The server refused the country sent ([countryNotAllowed]): the code
+  /// that was sent, so the person is asked again.
+  void Function(String sent)? onCountryRefused;
+
   Future<bool?>? _refreshing;
 
   Future<Object?> get(String path, {Json? query}) => _send('GET', path, query: query);
@@ -70,22 +83,35 @@ class Api {
   /// A request made before any sign-in exists (the sign-in and the renewal).
   Future<Object?> open(String method, String path, Object? body) => _send(method, path, body: body, auth: false);
 
-  Map<String, String> _headers(bool auth) {
+  Map<String, String> _headers(bool auth, String? country) {
     final t = token();
-    return {if (auth && t != null) 'Authorization': 'Bearer $t'};
+    return {
+      if (auth && t != null) 'Authorization': 'Bearer $t',
+      if (auth && country != null && country.isNotEmpty) 'X-Country': country,
+    };
+  }
+
+  /// A refusal of the country sent: tell the session, which asks again.
+  void _countryCheck(DioException e, String? sent) {
+    final data = e.response?.data;
+    if (sent != null && e.response?.statusCode == 403 && data is Map && countryNotAllowed == data['code']) {
+      onCountryRefused?.call(sent);
+    }
   }
 
   Future<Object?> _send(String method, String path, {Json? query, Object? body, bool auth = true}) async {
+    final sentCountry = auth ? country() : null;
     Future<Response<Object?>> call() => _dio.request<Object?>(
       path,
       data: body,
       queryParameters: query == null ? null : (Map.of(query)..removeWhere((_, v) => v == null)),
-      options: Options(method: method, headers: _headers(auth)),
+      options: Options(method: method, headers: _headers(auth, sentCountry)),
     );
     final sentWith = token();
     try {
       return (await call()).data;
     } on DioException catch (e) {
+      _countryCheck(e, sentCountry);
       final current = token();
       if (!auth || sentWith == null || current == null || !signInIsOver(e.response?.statusCode, e.response?.data)) throw explain(e);
       // Renew once, one renewal at a time, then try again once. When
@@ -96,6 +122,7 @@ class Api {
         try {
           return (await call()).data;
         } on DioException catch (again) {
+          _countryCheck(again, sentCountry);
           if (signInIsOver(again.response?.statusCode, again.response?.data)) onSignedOut?.call();
           throw explain(again);
         }

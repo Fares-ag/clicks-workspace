@@ -22,8 +22,12 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.w;
     final desk = context.desk;
-    final user = context.session.user;
+    final session = context.session;
+    final user = session.user;
     final firstName = (user?.name ?? '').trim().split(RegExp(r'\s+')).first;
+    // A login with several countries sees whose figures these are.
+    final day = w.dayLong(DateTime.now());
+    final headerSub = session.multiCountry ? '$day · ${session.market.name(w.ar)}' : day;
     return ListenableBuilder(
       listenable: desk,
       builder: (context, _) {
@@ -43,7 +47,7 @@ class HomeScreen extends StatelessWidget {
           onRefresh: desk.refresh,
           header: RedHeader(
             title: w.welcome(firstName),
-            sub: w.dayLong(DateTime.now()),
+            sub: headerSub,
             action: RoundIconButton(
               icon: Icons.notifications_none_rounded,
               tooltip: w.alerts,

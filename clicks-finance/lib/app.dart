@@ -8,6 +8,7 @@ import 'core/push.dart';
 import 'core/scope.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
+import 'screens/country.dart';
 import 'screens/lock.dart';
 import 'screens/shell.dart';
 import 'screens/sign_in.dart';
@@ -28,6 +29,7 @@ class _SanadFinanceAppState extends State<SanadFinanceApp> with WidgetsBindingOb
   final _nav = GlobalKey<NavigatorState>();
   late bool _wasSignedIn = widget.session.signedIn;
   late bool _wasLocked = widget.session.locked;
+  late bool _wasAsking = widget.session.needsCountry;
 
   @override
   void initState() {
@@ -52,10 +54,16 @@ class _SanadFinanceAppState extends State<SanadFinanceApp> with WidgetsBindingOb
       // Nothing of the last person stays open.
       _nav.currentState?.popUntil((r) => r.isFirst);
       widget.desk.clear();
+    } else if (!_wasAsking && s.needsCountry) {
+      // The chosen country was taken off this login: nothing of it stays
+      // open over the question.
+      _nav.currentState?.popUntil((r) => r.isFirst);
+      widget.desk.clear();
     }
     if (!_wasLocked && s.locked) FocusManager.instance.primaryFocus?.unfocus();
     _wasSignedIn = s.signedIn;
     _wasLocked = s.locked;
+    _wasAsking = s.needsCountry;
     setState(() {});
   }
 
@@ -132,7 +140,8 @@ class _PhoneFrame extends StatelessWidget {
   }
 }
 
-/// Decides what the person sees: sign-in, the first PIN, or the app.
+/// Decides what the person sees: sign-in, which country (a login with
+/// several), the first PIN, or the app.
 class _Gate extends StatelessWidget {
   const _Gate();
 
@@ -144,10 +153,13 @@ class _Gate extends StatelessWidget {
       page = const _Splash(key: ValueKey('splash'));
     } else if (!s.signedIn) {
       page = const SignInScreen(key: ValueKey('signin'));
+    } else if (s.needsCountry) {
+      page = const CountryScreen(key: ValueKey('country'));
     } else if (!s.hasPin) {
       page = const SetPinScreen(key: ValueKey('pin'));
     } else {
-      page = const Shell(key: ValueKey('shell'));
+      // Each country gets fresh tabs: nothing read for the last one stays.
+      page = Shell(key: ValueKey('shell-${s.market.code}'));
     }
     return AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: page);
   }

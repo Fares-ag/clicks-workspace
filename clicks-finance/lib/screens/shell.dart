@@ -9,6 +9,7 @@ import '../core/scope.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 import 'home.dart';
+import 'country.dart';
 import 'more.dart';
 import 'package_sales.dart';
 import 'refunds.dart';
@@ -93,9 +94,18 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _openRefunds() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RefundsScreen()));
 
   /// A tapped alert opens what it is about: the request, the package sales,
-  /// or the refunds.
+  /// or the refunds. A login with several countries gets alerts from each:
+  /// when the alert names another of them, the app moves there first and
+  /// that country's tabs open it.
   Future<void> _openPending() async {
     if (!mounted) return;
+    final session = context.session;
+    final pending = context.push.pending;
+    final there = (pending?['country'] ?? pending?['countryCode']).str().toUpperCase();
+    if (session.multiCountry && there.isNotEmpty && there != session.market.code && session.markets.any((m) => m.code == there)) {
+      await switchCountry(context, there);
+      return;
+    }
     final data = context.push.takePending();
     if (data == null) return;
     final nav = Navigator.of(context);

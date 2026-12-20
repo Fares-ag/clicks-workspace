@@ -186,6 +186,7 @@ class Words {
       'REFUND_REFERENCE_REQUIRED' => tr('Type the reference of the cash or bank refund.', 'اكتب مرجع الاسترداد النقدي أو البنكي.'),
       'REFUND_NOT_PENDING' => tr('This refund was already decided.', 'تم البت في هذا الاسترداد من قبل.'),
       'SESSION_ENDED' => tr('Your password was changed. Sign in again.', 'تم تغيير كلمة المرور. سجّل الدخول من جديد.'),
+      'COUNTRY_NOT_ALLOWED' => tr('You no longer work in that country. Choose another.', 'لم تعد تعمل في هذه الدولة. اختر دولة أخرى.'),
       _ => null,
     };
     if (known != null) return known;
@@ -514,6 +515,21 @@ class Words {
   String get blockShots => tr('Hide the app in recent apps', 'إخفاء التطبيق في التطبيقات الأخيرة');
   String get blockShotsSub => tr('Also blocks screenshots', 'ويمنع لقطات الشاشة');
   String get lockNow => tr('Lock now', 'القفل الآن');
+
+  // ---------------------------------------------------------------- countries
+
+  String get whichCountry => tr('Which country?', 'أي دولة؟');
+  String get whichCountryText => tr(
+    'You keep the books of more than one country. Choose the one to work on now; you can switch under More.',
+    'أنت مسؤول عن حسابات أكثر من دولة. اختر الدولة التي تعمل عليها الآن، ويمكنك التبديل من قائمة المزيد.',
+  );
+  String countryGone(String name) =>
+      tr('You no longer work in $name. Choose one of your countries.', 'لم تعد تعمل في $name. اختر إحدى دولك.');
+  String get switchCountry => tr('Switch country', 'تبديل الدولة');
+  String countriesCount(int c) => ar ? _arCount(c, 'دولة', 'دولتان', 'دول', 'دولة') : '$c countries';
+
+  /// "Finance admin · QAR" under a country's name.
+  String roleThere(String r, String currencyCode) => '${role(r)} · ${currency(currencyCode)}';
 }
 
 /// A server name in the person's language when it has one: {name, name_ar}.

@@ -4,11 +4,13 @@ import '../core/config.dart';
 import '../core/scope.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
+import 'country.dart';
 import 'lock.dart';
 import 'settings.dart';
 
-/// More: who is signed in, package sales and refunds, alerts, language, the
-/// PIN, the finance website and signing out.
+/// More: who is signed in, package sales and refunds, the country (a login
+/// with several), alerts, language, the PIN, the finance website and
+/// signing out.
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key, required this.openSales, required this.openRefunds});
   final VoidCallback openSales;
@@ -60,6 +62,42 @@ class MoreScreen extends StatelessWidget {
     if (picked == null || picked == (w.ar ? 'ar' : 'en')) return;
     await session.setLanguage(picked);
     await push.setLanguage(picked);
+  }
+
+  /// The person's countries, each with their role there; the one picked
+  /// opens fresh tabs with its own figures.
+  Future<void> _country(BuildContext context) async {
+    final session = context.session;
+    final w = context.w;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(w.switchCountry, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              for (final m in session.markets)
+                ListTile(
+                  key: ValueKey('switch-${m.code}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: CountryMark(m.code),
+                  title: Text(m.name(w.ar), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  subtitle: Text(w.roleThere(m.role, m.currency), style: const TextStyle(fontSize: 13, color: Jy.g1)),
+                  trailing: m.code == session.market.code ? const Icon(Icons.check_rounded, color: Jy.red) : null,
+                  onTap: () => Navigator.of(sheet).pop(m.code),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || picked == session.market.code || !context.mounted) return;
+    await switchCountry(context, picked);
   }
 
   @override
@@ -138,6 +176,14 @@ class MoreScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(
                 children: [
+                  if (session.multiCountry)
+                    RowTile(
+                      icon: Icons.public_rounded,
+                      title: w.switchCountry,
+                      sub: w.countriesCount(session.markets.length),
+                      right: session.market.name(w.ar),
+                      onTap: () => _country(context),
+                    ),
                   RowTile(
                     icon: Icons.notifications_none_rounded,
                     title: w.alerts,

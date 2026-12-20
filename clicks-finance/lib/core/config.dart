@@ -28,5 +28,5 @@ class Config {
   /// Wrong PINs in a row before the phone is signed out.
   static const pinTries = 5;
 
-  static const appVersion = '1.0.1';
+  static const appVersion = '1.0.2';
 }
