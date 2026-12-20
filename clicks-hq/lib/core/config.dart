@@ -25,5 +25,5 @@ class Config {
   /// Lock again after this long in the background.
   static const lockAfter = Duration(minutes: 5);
 
-  static const appVersion = '1.0.0';
+  static const appVersion = '1.0.2';
 }

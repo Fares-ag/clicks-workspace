@@ -2,7 +2,7 @@ name: qtree_hq
 description: "QTree HQ: the Sanad RSA head office on the phone, for Super Admins."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.2+3
 
 environment:
   sdk: ^3.12.2

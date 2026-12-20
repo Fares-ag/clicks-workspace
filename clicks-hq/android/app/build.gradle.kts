@@ -6,6 +6,26 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The upload key (13 Dec 2026): android/key.properties names it. Neither file
+// is in git; the key is kept outside the repository (see the owner's notes).
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.reader(Charsets.UTF_8).use { keystoreProperties.load(it) }
+}
+
+// Fail closed: a release must be signed with the upload key, never the debug key.
+if (!keystorePropertiesFile.exists()) {
+    val releaseRequested = gradle.startParameter.taskNames.any { taskName ->
+        taskName.contains("Release", ignoreCase = true)
+    }
+    if (releaseRequested) {
+        throw GradleException(
+            "android/key.properties missing - refusing to build a release artifact without the upload keystore"
+        )
+    }
+}
+
 android {
     namespace = "qa.qtree.hq"
     compileSdk = flutter.compileSdkVersion
@@ -16,6 +36,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // flutter_local_notifications needs newer Java date classes on old phones.
         isCoreLibraryDesugaringEnabled = true
+    }
+
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storePassword = keystoreProperties.getProperty("storePassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile")!!)
+            }
+        }
     }
 
     defaultConfig {
@@ -41,9 +72,13 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                // Debug builds still read this block; a release without the
+                // key never gets here (it stops above).
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
