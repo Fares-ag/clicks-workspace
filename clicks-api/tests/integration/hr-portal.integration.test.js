@@ -238,9 +238,10 @@ describe("countries and roles", () => {
     expect(egyptList.body.staff.map((s) => s.name)).toEqual(["Egypt Person"]);
     expect((await request(app).get(`/api/hr/staff/${inQatar}`).set(as(egypt))).status).toBe(404);
     expect((await request(app).get(`/api/hr/staff/${inQatar}/pay`).set(as(egypt))).status).toBe(404);
-    // A country's manager cannot borrow the head office header.
+    // A country's manager cannot borrow the head office header: a country
+    // that is not on the login's list is refused.
     const borrowed = await request(app).get("/api/hr/staff").set(as(egypt, "QA"));
-    expect(borrowed.body.staff.map((s) => s.name)).toEqual(["Egypt Person"]);
+    expect([borrowed.status, borrowed.body.code]).toEqual([403, "COUNTRY_NOT_ALLOWED"]);
 
     const hoEgypt = await request(app).get("/api/hr/staff").set(as(headOffice, "EG"));
     expect(hoEgypt.body.staff.map((s) => s.name)).toEqual(["Egypt Person"]);

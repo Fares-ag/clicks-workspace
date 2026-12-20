@@ -84,6 +84,8 @@ function PayrollMonth() {
   const { id } = useParams();
   const navigate = useNavigate();
   const token = useSelector((state) => state.auth.token);
+  // The country chosen by someone who keeps several countries' books.
+  const marketCode = useSelector((state) => state.auth.marketCode);
   // Always the month as it stands now: HR may have taken it back since.
   const { data, isFetching, error: loadError } = useGetPayrollRunQuery(id, {
     refetchOnMountOrArgChange: true,
@@ -201,7 +203,9 @@ function PayrollMonth() {
     try {
       const response = await fetch(`${API_BASE_URL}/finance/payroll/${id}/${file.path}`, {
         method: "GET",
-        headers: token ? { authorization: `Bearer ${token}` } : {},
+        headers: token
+          ? { authorization: `Bearer ${token}`, ...(marketCode ? { "X-Country": marketCode } : {}) }
+          : {},
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);

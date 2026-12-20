@@ -103,24 +103,27 @@ async function fullSlotsForDay(day) {
 }
 
 /**
- * "Tue 18 Nov, 10:00 am" in Qatar time, for messages to the customer.
+ * "Tue 18 Nov, 10:00 am" on the market's clock, for messages to the customer.
+ * The clock is `timeZone` when given, else the country being worked in, else
+ * Qatar's (an Egypt booking reads in Cairo time, 18 Dec 2026).
  *
  * The 12-hour clock is worked out here, not left to Intl: on the server's
  * Node 20, en-GB with hour12 counts the hours after noon from 0, so 12:40
  * came out as "0:40 pm" (seen in production, 26 Nov 2026).
  */
-function formatQatarWhen(date, locale = "en-GB") {
+function formatQatarWhen(date, locale = "en-GB", timeZone) {
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return "";
+  const zone = timeZone || require("../utils/countryContext").currentTimezone("Asia/Qatar");
   try {
     const day = new Intl.DateTimeFormat(locale, {
-      timeZone: "Asia/Qatar",
+      timeZone: zone,
       weekday: "short",
       day: "numeric",
       month: "short",
     }).format(d);
     const clock = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Qatar",
+      timeZone: zone,
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",

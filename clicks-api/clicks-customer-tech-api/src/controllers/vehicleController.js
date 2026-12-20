@@ -68,7 +68,19 @@ const getVehicles = async (req, res) => {
       .populate('vehicle_make', 'makeName')
       .populate('vehicle_model', 'modelName')
       .populate('vehicle_type', 'typeName');
-    res.json({ vehicles });
+    // "Covered by" on a car an insurer lists under this customer's own phone
+    // (services/customerInsurerCover.js); any other car is sent as before.
+    const rows = vehicles.map((v) => (typeof v.toJSON === "function" ? v.toJSON() : v));
+    try {
+      const { Customer } = require("../../../clicks-shared/models");
+      const me = await Customer.findById(customer_id).select("phone_number").lean();
+      if (me && me.phone_number) {
+        await require("../../../clicks-shared/services/customerInsurerCover").addVehicleCover(rows, me.phone_number);
+      }
+    } catch (coverErr) {
+      captureHandledError(coverErr, req);
+    }
+    res.json({ vehicles: rows });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ error: "Fetch vehicles failed", code: "VEHICLE_REQUEST_FAILED" });

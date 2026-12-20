@@ -40,8 +40,32 @@ const { applyCanonicalJobFields } = require("../../../clicks-shared/utils/dataCl
 
 // OTP send/verify
 const { sendSMS } = require("../services/smsService");
+
+/**
+ * An Egyptian mobile (10, 11, 12 or 15 and 8 more digits after +20) written
+ * any common way, as E.164, else null: "01012345678", "1012345678",
+ * "201012345678", "+201012345678", "00201012345678", and "+01012345678",
+ * which technician app 1.2.18 and older send for it (18 Dec 2026).
+ */
+const egyptMobileE164 = (raw) => {
+  const cleaned = String(raw || "").trim();
+  let digits = cleaned.replace(/\D/g, "");
+  if (digits.startsWith("0020")) digits = digits.slice(2);
+  if (digits.startsWith("20") && digits.length === 13 && digits[2] === "0") {
+    digits = `20${digits.slice(3)}`;
+  }
+  if (digits.startsWith("20") && digits.length === 12) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  // Ten bare digits are Egypt's only when typed without a plus: "+1..." is
+  // another country's code.
+  else if (!(digits.length === 10 && !cleaned.startsWith("+"))) return null;
+  return /^1[0125]\d{8}$/.test(digits) ? `+20${digits}` : null;
+};
+
 const normalizePhone = (raw) => {
   let phone = String(raw || "").trim().replace(/[\s-]/g, "");
+  const egypt = egyptMobileE164(phone);
+  if (egypt) return egypt;
   if (phone && !phone.startsWith("+") && /^\d+$/.test(phone)) {
     phone = `+${phone}`;
   }
@@ -84,6 +108,8 @@ const normalizePhoneE164 = (raw) => {
   const cleaned = String(raw || "").trim().replace(/[\s-]/g, "");
   const digits = cleaned.replace(/\D/g, "");
   if (/^\d{8}$/.test(digits)) return `+974${digits}`;
+  const egypt = egyptMobileE164(cleaned);
+  if (egypt) return egypt;
   if (cleaned && !cleaned.startsWith("+") && /^\d+$/.test(cleaned)) return `+${cleaned}`;
   return cleaned;
 };
@@ -964,7 +990,7 @@ const sendOTP = async (req, res) => {
       purpose: "registration",
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
     });
-    await sendSMS(phone, `Your OTP is: ${otp}`);
+    await sendSMS(phone, `Your Sanad RSA technician sign-up code is: ${otp}. Valid for 5 minutes.`);
     recordTechnicianActivity({
       req,
       event: "auth.otp.sent",
@@ -1027,6 +1053,22 @@ const verifyOTP = async (req, res) => {
   }
 };
 
+
+/**
+ * The open market whose calling code starts the applicant's number, else the
+ * market of the request (Qatar). The longest code wins.
+ */
+async function applicantMarketCode(e164, req) {
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const fallback = registry.requireCountry(req).code;
+  const phone = String(e164 || "");
+  if (!phone.startsWith("+")) return fallback;
+  const markets = await registry.listActiveCountries().catch(() => []);
+  const match = markets
+    .filter((c) => c.callingCode && phone.startsWith(String(c.callingCode)))
+    .sort((a, b) => String(b.callingCode).length - String(a.callingCode).length)[0];
+  return match?.code || fallback;
+}
 
 const registerTechnician = async (req, res) => {
   try {
@@ -1109,8 +1151,10 @@ const registerTechnician = async (req, res) => {
     const hashedPassword = await bcrypt.hash(applicantPassword, 10);
 
     const technician = new Technician({
-      // The market the application was sent to.
-      countryCode: require("../../../clicks-shared/services/countryRegistry").requireCountry(req).code,
+      // The market the application was sent to. The app does not know it
+      // before sign-in, so the number tells it: an Egyptian number is
+      // Egypt's once Egypt is open (18 Dec 2026), anything else the default.
+      countryCode: await applicantMarketCode(applicantPhone, req),
       phone: applicantPhone,
       email,
       firstName,
@@ -1206,7 +1250,7 @@ const forgotPassword = async (req, res) => {
 
       await sendSMS(
         storedPhone,
-        `Your Clicks technician password reset OTP is: ${otp}. Valid for 10 minutes.`
+        `Your Sanad RSA technician password reset code is: ${otp}. Valid for 10 minutes.`
       );
     }
 
@@ -1554,25 +1598,41 @@ const getVehicle = async (req, res) => {
 };
 
 const DEFAULT_COUNTRY_CODE = "+974";
-const toLocalDigits = (raw, countryCode = DEFAULT_COUNTRY_CODE) => {
+const QATAR_LENGTH = Object.freeze({ min: 8, max: 8 });
+/**
+ * The national digits of a customer's number. Qatar's are 8, cut to 8 as
+ * they always were; another market's are its own length (Egypt's 10, typed
+ * with or without the leading 0 or the country code).
+ */
+const toLocalDigits = (raw, countryCode = DEFAULT_COUNTRY_CODE, length = QATAR_LENGTH) => {
   let digits = String(raw ?? "").replace(/\D/g, "");
   const cc = String(countryCode ?? "").replace(/\D/g, "");
-  if (cc && digits.startsWith(cc) && digits.length > cc.length) {
+  const qatarShape = Number(length?.max) === 8;
+  if (!qatarShape && digits.startsWith("00")) digits = digits.slice(2);
+  if (cc && digits.startsWith(cc) && digits.length > (qatarShape ? cc.length : Number(length.max))) {
     digits = digits.slice(cc.length);
   }
-  if (digits.length > 8 && digits.startsWith("974")) {
-    digits = digits.slice(3);
+  if (qatarShape) {
+    if (digits.length > 8 && digits.startsWith("974")) {
+      digits = digits.slice(3);
+    }
+    return digits.slice(0, 8);
   }
-  return digits.slice(0, 8);
+  // Written the local way, with the 0 that is dropped abroad (Egypt's 010...).
+  if (digits.length === Number(length.max) + 1 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits;
 };
-const toE164 = (localOrRaw, countryCode = DEFAULT_COUNTRY_CODE) => {
-  const local = toLocalDigits(localOrRaw, countryCode);
+const toE164 = (localOrRaw, countryCode = DEFAULT_COUNTRY_CODE, length = QATAR_LENGTH) => {
+  const local = toLocalDigits(localOrRaw, countryCode, length);
   const cc = String(countryCode || DEFAULT_COUNTRY_CODE).startsWith("+")
     ? String(countryCode || DEFAULT_COUNTRY_CODE)
     : `+${String(countryCode || "974").replace(/^\+/, "")}`;
   return `${cc}${local}`;
 };
-const isValidLocalPhone = (localDigits) => /^\d{8}$/.test(String(localDigits ?? ""));
+const isValidLocalPhone = (localDigits, length = QATAR_LENGTH) => {
+  const digits = String(localDigits ?? "");
+  return /^\d+$/.test(digits) && digits.length >= length.min && digits.length <= length.max;
+};
 
 async function resolveTechnicianAppSource() {
   const Source = require("../../../clicks-shared/models/Source");
@@ -1637,11 +1697,21 @@ const createTechnicianJob = async (req, res) => {
       return res.status(400).json({ error: "Invalid price" });
     }
 
-    const cc = countryCode || DEFAULT_COUNTRY_CODE;
-    const local = toLocalDigits(clientMobileNumber, cc);
-    if (!isValidLocalPhone(local)) {
+    // The customer's number is checked by the technician's own market: 10
+    // digits after +20 in Egypt, 8 after +974 in Qatar (18 Dec 2026).
+    const market = req.country || {};
+    const marketCc = market.callingCode || DEFAULT_COUNTRY_CODE;
+    const given = countryCode ? `+${String(countryCode).replace(/\D/g, "")}` : "";
+    const cc = given && given !== "+" ? given : marketCc;
+    const length =
+      cc === marketCc && Number(market.nationalLength?.min) > 0
+        ? { min: Number(market.nationalLength.min), max: Number(market.nationalLength.max) }
+        : QATAR_LENGTH;
+    const local = toLocalDigits(clientMobileNumber, cc, length);
+    if (!isValidLocalPhone(local, length)) {
+      const size = length.min === length.max ? `${length.min}` : `${length.min} to ${length.max}`;
       return res.status(400).json({
-        error: "Phone number must be exactly 8 digits (without country code)",
+        error: `Phone number must be exactly ${size} digits (without country code)`,
       });
     }
 
@@ -1663,7 +1733,7 @@ const createTechnicianJob = async (req, res) => {
 
     const jobPayload = {
       clientName: String(clientName).trim(),
-      clientMobileNumber: toE164(local, cc),
+      clientMobileNumber: toE164(local, cc, length),
       clientEmail: clientEmail ? String(clientEmail).trim() : "",
       vehicleMake: String(vehicleMake).trim(),
       vehicleModel: String(vehicleModel).trim(),

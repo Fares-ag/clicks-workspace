@@ -46,6 +46,23 @@ const AdminSchema = new mongoose.Schema(
       enabledAt: { type: Date, default: null },
       lastCounter: { type: Number, default: null, select: false },
     },
+    /**
+     * Every country this login works in, with its role there
+     * (services/staffAccess.js). The first entry is its home: `countryCode`
+     * and `role` above always equal it. Rows from before have no list and
+     * work in their own country with their own role. Head office sets the
+     * list; a Super Admin has none and reaches every country.
+     */
+    access: {
+      type: [
+        {
+          _id: false,
+          countryCode: { type: String, required: true },
+          role: { type: String, required: true },
+        },
+      ],
+      default: undefined,
+    },
     /** Increment to invalidate all outstanding JWTs for this admin. */
     authTokenVersion: { type: Number, default: 0 },
     fcm_token: { type: String, default: null },

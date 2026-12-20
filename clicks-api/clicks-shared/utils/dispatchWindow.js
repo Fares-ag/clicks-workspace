@@ -20,7 +20,13 @@ function parseScheduledFor(scheduledFor) {
   return when;
 }
 
-function assertDispatchWindow(scheduledFor) {
+/**
+ * A booking time that is in the future, within 60 days, and inside 06:00 to
+ * 22:00 on the clock of the market the booking is in: `timeZone`, else the
+ * market of the work in force (an office's country), else Qatar's.
+ */
+function assertDispatchWindow(scheduledFor, { timeZone } = {}) {
+  const zone = timeZone || require("./countryContext").currentTimezone("Asia/Qatar");
   const when = parseScheduledFor(scheduledFor);
   if (when.getTime() < Date.now() - 60_000) {
     throw dispatchError("scheduled_for must be in the future", "SCHEDULED_FOR_PAST");
@@ -32,9 +38,11 @@ function assertDispatchWindow(scheduledFor) {
       "DISPATCH_WINDOW"
     );
   }
-  if (!isOpenAt(when)) {
+  if (!isOpenAt(when, zone)) {
     throw dispatchError(
-      "Scheduled time is outside dispatch hours (06:00–22:00 Qatar)",
+      zone === "Asia/Qatar"
+        ? "Scheduled time is outside dispatch hours (06:00–22:00 Qatar)"
+        : "Scheduled time is outside dispatch hours (06:00–22:00 local time)",
       "DISPATCH_WINDOW"
     );
   }

@@ -8,7 +8,9 @@ function ProtectedRoute({ children }) {
   const token = useSelector((state) => state.auth.token);
   const user = useSelector((state) => state.auth.user);
   const endedBy = useSelector((state) => state.auth.endedBy);
-  const role = getEffectiveRole(user, token);
+  // The role in the country this tab works in (several countries, several roles).
+  const market = useSelector((state) => state.market?.code || null);
+  const role = getEffectiveRole(user, token, market);
   const location = useLocation();
 
   if (!token) {

@@ -8,6 +8,8 @@
  * if that cannot be loaded, it is Qatar, which is what every screen said
  * before there was more than one country.
  */
+import { COUNTRIES } from "./countryCallingCodes.js";
+
 const QATAR = Object.freeze({
   code: "QA",
   brandName: "Sanad RSA",
@@ -15,7 +17,19 @@ const QATAR = Object.freeze({
   timezone: "Asia/Qatar",
   place: "Qatar",
   mapCenter: Object.freeze({ lat: 25.276987, lng: 51.520008 }),
+  callingCode: "+974",
 });
+
+/**
+ * The country's calling code as head office set it ("+20"), else the one the
+ * phone list knows for its code, else Qatar's.
+ */
+function callingCodeOf(country) {
+  const set = String(country?.callingCode || "").trim();
+  if (/^\+[1-9]\d{0,3}$/.test(set)) return set;
+  const known = COUNTRIES.find((c) => c.iso === country?.code);
+  return known ? known.code : QATAR.callingCode;
+}
 
 let current = QATAR;
 
@@ -45,7 +59,18 @@ export function setCurrentMarket(country) {
     timezone: country.timezone || QATAR.timezone,
     place: country.names?.en || country.brandName || country.code,
     mapCenter: mapCenterOf(country),
+    callingCode: callingCodeOf(country),
   };
+}
+
+/**
+ * The prefix a new phone number box starts on: +20 in Egypt's office, +974
+ * in Qatar's. Egypt's office typed local numbers into a box that started on
+ * +974, and they were saved as Qatar numbers (18 Dec 2026). Read it when the
+ * form opens, not when the file loads: the country is set after that.
+ */
+export function marketCallingCode() {
+  return current.callingCode;
 }
 
 /**

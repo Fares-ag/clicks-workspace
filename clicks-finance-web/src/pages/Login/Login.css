@@ -148,6 +148,57 @@
   background: var(--color-primary-hover);
 }
 
+/* "Which country?" after sign-in (components/CountryPicker.jsx). */
+.login-country-list {
+  width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.login-country-btn {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--color-secondary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-bg-white);
+  color: var(--color-text-primary);
+  font-family: var(--font-family);
+  font-size: 15px;
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.login-country-btn:hover:not(:disabled),
+.login-country-btn:focus-visible {
+  border-color: var(--color-primary);
+}
+
+.login-country-btn:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.login-country-role {
+  font-size: 13px;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.login-country-out {
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: var(--font-family);
+}
+
 .login-right {
   flex: 1;
   min-width: 0;
@@ -175,6 +226,7 @@
   .login-forgot-row,
   .login-signin-row,
   .login-signin-btn,
+  .login-country-list,
   .login-form-group {
     width: min(440px, 100%);
     max-width: 100%;
@@ -195,6 +247,7 @@
   .login-forgot-row,
   .login-signin-row,
   .login-signin-btn,
+  .login-country-list,
   .login-form-group {
     width: 100%;
     min-width: 0;

@@ -96,7 +96,12 @@ async function getCashbox(req, res) {
       techIds.length
         ? Technician.find({ _id: { $in: techIds } }).select("firstName lastName").lean()
         : [],
-      userIds.length ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean() : [],
+      // A finance login's name, whichever countries it works in now.
+      userIds.length
+        ? require("../../../clicks-shared/utils/countryContext").runUnscoped(() =>
+            FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
+          )
+        : [],
     ]);
     const techName = new Map(
       techs.map((tech) => [String(tech._id), `${tech.firstName || ""} ${tech.lastName || ""}`.trim()])

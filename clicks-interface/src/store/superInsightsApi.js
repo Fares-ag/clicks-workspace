@@ -226,6 +226,37 @@ export const superInsightsApi = apiSlice.injectEndpoints({
       query: () => ({ url: "/super/access", method: "GET" }),
       providesTags: ["Country"],
     }),
+    // Staff logins of all three kinds (admin site, finance, HR), each with
+    // the countries it works in and its role in each.
+    getSuperPeople: builder.query({
+      query: (params) => ({ url: withQuery("/super/people", params || {}), method: "GET" }),
+      providesTags: ["Country", "Admin", "FinanceUser", "HrUser"],
+    }),
+    createSuperPerson: builder.mutation({
+      query: (body) => ({ url: "/super/people", method: "POST", body }),
+      invalidatesTags: ["Country", "Admin", "FinanceUser", "HrUser"],
+    }),
+    setPersonAccess: builder.mutation({
+      query: ({ kind, id, ...body }) => ({ url: `/super/people/${kind}/${id}/access`, method: "PUT", body }),
+      invalidatesTags: ["Country", "Admin", "FinanceUser", "HrUser"],
+    }),
+    setPersonActive: builder.mutation({
+      query: ({ kind, id, active }) => ({ url: `/super/people/${kind}/${id}/active`, method: "POST", body: { active } }),
+      invalidatesTags: ["Country", "Admin", "FinanceUser", "HrUser"],
+    }),
+    setPersonPassword: builder.mutation({
+      query: ({ kind, id, password }) => ({ url: `/super/people/${kind}/${id}/password`, method: "POST", body: { password } }),
+      invalidatesTags: ["Country"],
+    }),
+    // A head office person's phones (QTree HQ, the head office app).
+    getPersonDevices: builder.query({
+      query: (id) => ({ url: `/super/people/${id}/devices`, method: "GET" }),
+      providesTags: ["Country"],
+    }),
+    removePersonDevice: builder.mutation({
+      query: ({ id, deviceId }) => ({ url: `/super/people/${id}/devices/${deviceId}`, method: "DELETE" }),
+      invalidatesTags: ["Country"],
+    }),
     getSuperCosts: builder.query({
       query: (params) => ({ url: withQuery("/super/costs", params), method: "GET" }),
       providesTags: ["Comparison"],
@@ -311,6 +342,13 @@ export const {
   useTurnOffTwoStepMutation,
   useGetSuperSearchQuery,
   useGetSuperAccessQuery,
+  useGetSuperPeopleQuery,
+  useCreateSuperPersonMutation,
+  useSetPersonAccessMutation,
+  useSetPersonActiveMutation,
+  useSetPersonPasswordMutation,
+  useGetPersonDevicesQuery,
+  useRemovePersonDeviceMutation,
   useGetSuperCostsQuery,
   useAddSuperCostMutation,
   useRemoveSuperCostMutation,

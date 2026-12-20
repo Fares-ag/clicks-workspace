@@ -6,6 +6,7 @@ import { usePageVisible } from "../../hooks/usePageVisible";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import LeadFilterDropdown, { EMPTY_LEAD_FILTERS } from "../../components/LeadFilterDropdown.jsx";
 import LeadStatsStrip from "../../components/LeadStatsStrip.jsx";
+import { InsurerTag } from "../../components/InsurerCover.jsx";
 import "../SOSInbox/SOSInbox.css";
 
 const LEAD_KPI_WHEN = {
@@ -315,10 +316,20 @@ function Leads() {
       title: "Source",
       key: "source",
       width: "12%",
-      render: (row) =>
-        typeof row.source === "object"
-          ? row.source.mainSourceName
-          : row.source || "—",
+      render: (row) => {
+        const sourceLabel =
+          typeof row.source === "object"
+            ? row.source.mainSourceName
+            : row.source || "—";
+        // An insurer's case carries the insurer and its case number.
+        if (!row.insurer?.insurer_id) return sourceLabel;
+        return (
+          <div className="ins-cell-stack">
+            <span>{sourceLabel}</span>
+            <InsurerTag insurer={row.insurer} />
+          </div>
+        );
+      },
     },
     {
       title: "Status",

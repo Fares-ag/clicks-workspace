@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { useCreateAdminMutation } from "../store/adminApi.js";
 import CustomSelect from "./CustomSelect.jsx";
 import PhoneInput from "./PhoneInput.jsx";
+import { marketCallingCode } from "../utils/market";
 import {
   DEFAULT_COUNTRY_CODE,
   isValidLocalPhone,
   localLengthHint,
   toE164,
 } from "../utils/phone";
+import { adminRoleOptions, useStaffContext } from "../utils/staffRows";
 import "./AddAdminModal.css";
 
 const initialErrors = {
@@ -23,13 +25,16 @@ const initialErrors = {
 
 export default function AddAdminModal({ open, onClose, onSuccess }) {
   const [createAdmin, { isLoading: isCreating }] = useCreateAdminMutation();
-  
+  // New logins are made in the country this admin works in, and only there.
+  const { market, hereName, actorIsSuperAdmin } = useStaffContext();
+  const [submitError, setSubmitError] = useState("");
+
   const [fields, setFields] = useState({
     firstName: "",
     lastName: "",
     email: "",
     phone: "",
-    countryCode: DEFAULT_COUNTRY_CODE,
+    countryCode: marketCallingCode(),
     profileImage: null,
     password: "",
     confirmPassword: "",
@@ -97,11 +102,13 @@ export default function AddAdminModal({ open, onClose, onSuccess }) {
     });
 
     if (!validate()) return;
+    setSubmitError("");
 
     try {
       // Prepare form data
       const formData = new FormData();
       Object.keys(fields).forEach((key) => {
+        // `countryCode` here is the phone's dialling code, not the country.
         if (key === "confirmPassword" || key === "countryCode") return;
         if (key === "phone") {
           formData.append(
@@ -114,6 +121,8 @@ export default function AddAdminModal({ open, onClose, onSuccess }) {
           formData.append(key, fields[key]);
         }
       });
+      // A Country GM is always named with their country: this one.
+      if (fields.role === "Country GM" && market) formData.append("countryCode", market);
 
       await createAdmin(formData).unwrap();
       
@@ -126,7 +135,7 @@ export default function AddAdminModal({ open, onClose, onSuccess }) {
         lastName: "",
         email: "",
         phone: "",
-        countryCode: DEFAULT_COUNTRY_CODE,
+        countryCode: marketCallingCode(),
         profileImage: null,
         password: "",
         confirmPassword: "",
@@ -136,17 +145,25 @@ export default function AddAdminModal({ open, onClose, onSuccess }) {
       setErrors(initialErrors);
     } catch (error) {
       console.error("Error creating admin:", error);
-      // Handle error (show error message, etc.)
+      // Someone who already has an admin login is added to another country
+      // by head office, not here.
+      setSubmitError(
+        error?.data?.code === "EMAIL_TAKEN" || error?.status === 409
+          ? error?.data?.message ||
+              "This email already has an admin login. Adding an existing person to another country is done by head office."
+          : error?.data?.message || "The admin could not be added. Try again."
+      );
     }
   };
 
   const handleClose = () => {
+    setSubmitError("");
     setFields({
       firstName: "",
       lastName: "",
       email: "",
       phone: "",
-      countryCode: DEFAULT_COUNTRY_CODE,
+      countryCode: marketCallingCode(),
       profileImage: null,
       password: "",
       confirmPassword: "",
@@ -167,8 +184,15 @@ export default function AddAdminModal({ open, onClose, onSuccess }) {
           {isCreating && <div className="add-admin-modal-error-text">Submitting...</div>}
           <div className="add-admin-modal-header">
             <div className="add-admin-modal-title">Add New Admin</div>
-            <div className="add-admin-modal-subtitle">Add your admin details</div>
+            <div className="add-admin-modal-subtitle">
+              Add your admin details. They will work in {hereName}.
+            </div>
           </div>
+          {submitError && (
+            <div className="add-admin-modal-error-text" role="alert">
+              {submitError}
+            </div>
+          )}
           <div className="add-admin-modal-section">
             <div className="add-admin-modal-section-title">Personal Information</div>
             <div className="add-admin-modal-fields">
@@ -204,14 +228,7 @@ export default function AddAdminModal({ open, onClose, onSuccess }) {
                   <CustomSelect
                     value={fields.role}
                     onChange={(value) => handleChange("role", value)}
-                    options={[
-                      { value: "Admin", label: "Admin" },
-                      { value: "Super Admin", label: "Super Admin" },
-                      { value: "Job Dispatcher", label: "Job Dispatcher" },
-                      { value: "Coordinator", label: "Coordinator" },
-                      { value: "Call Center Agent", label: "Call Center Agent" },
-                      { value: "Mobile Support Specialist", label: "Mobile Support Specialist" }
-                    ]}
+                    options={adminRoleOptions(actorIsSuperAdmin)}
                     placeholder="Select role"
                     error={errors.role && touched.role}
                   />

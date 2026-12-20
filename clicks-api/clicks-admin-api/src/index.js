@@ -18,6 +18,7 @@ const MONGO_URI = process.env.MONGODB_URI;
 let outboxWorkerHandle;
 let statsRefresherHandle;
 let repzoSyncHandle;
+let insurerAlertsHandle;
 let server;
 
 // Express 4 does not forward async handler rejections to the error middleware,
@@ -48,6 +49,7 @@ async function shutdown(signal) {
     const { stopStatsRefresher } = require("./services/statsRefresher");
     stopStatsRefresher(statsRefresherHandle);
     require("../../clicks-shared/services/repzoSync").stopRepzoSync(repzoSyncHandle);
+    require("../../clicks-shared/services/insurerAlerts").stopInsurerAlertTimers(insurerAlertsHandle);
 
     if (server) {
       await new Promise((resolve, reject) => {
@@ -87,8 +89,13 @@ mongoose
         OUTBOX_TYPES.ADMIN_BUSINESS_JOB_NOTIFY,
         OUTBOX_TYPES.TECH_API_NOTIFY,
         OUTBOX_TYPES.CUSTOMER_NOTIFY,
+        // Insurance portal alerts by email (the tech API sends the texts).
+        OUTBOX_TYPES.INSURER_ALERT_EMAIL,
       ],
     });
+    // Insurance portal alerts: running-late scan every minute and the 08:00
+    // (Qatar) cover/contract reminders. Off in tests; safe on two servers.
+    insurerAlertsHandle = require("../../clicks-shared/services/insurerAlerts").startInsurerAlertTimers();
     // Markets: make the Qatar row on first boot, then leave it alone.
     require("../../clicks-shared/services/countryRegistry")
       .seedQatarCountry()

@@ -58,6 +58,9 @@ async function register(body, user) {
     model: clean(body?.model, 80),
     appVersion: clean(body?.appVersion ?? body?.app_version, 40),
     language,
+    // The owner's home country, for the record. Which alerts the phone gets
+    // follows its owner's countries as they are at the time of the alert
+    // (services/financeAlertWatcher.js), not this.
     countryCode: countryCodeOf(user),
     lastSeenAt: new Date(),
   };

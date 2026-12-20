@@ -3,11 +3,12 @@ import { flushSync } from "react-dom";
 import { useDispatch } from "react-redux";
 import { useLoginMutation } from "../store/authApi";
 import { setCredentials } from "../store/authSlice";
-import { detectShell } from "../utils/shell";
+import { leaveMarket } from "../store/marketSlice";
+import { detectShell, SUPER_ADMIN_ROLE } from "../utils/shell";
 import { useLocation, useNavigate } from "react-router-dom";
 import { prefetchCriticalAdminData } from "../utils/prefetchAdmin";
 import { canAccessPath, homePathForRole } from "../utils/adminRoles";
-import { getEffectiveRole } from "../utils/authRole";
+import { getEffectiveRole, toStaffCountries } from "../utils/authRole";
 import "./Login.css";
 
 const WRONG_PASSWORD = "Invalid email or password. Please try again.";
@@ -146,7 +147,14 @@ function Login() {
       const user = {
         ...res.user,
         role: res.user?.role?.trim?.() ?? res.user?.role,
+        // The countries this login works in, with its role in each (empty
+        // for a Super Admin). Kept with the sign-in; see utils/authRole.js.
+        countries: toStaffCountries(res.countries ?? res.user?.countries),
       };
+      // A country picked in this tab by whoever signed in before does not
+      // carry over: someone with several countries chooses again. A Super
+      // Admin's country comes from head office (?enter=EG).
+      if (user.role !== SUPER_ADMIN_ROLE) dispatch(leaveMarket());
       // Head office opens on the comparison; a country admin goes back to the
       // page the sign-in interrupted, or to their own home page.
       const enter = new URLSearchParams(window.location.search).get("enter");

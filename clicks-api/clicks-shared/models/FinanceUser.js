@@ -19,6 +19,23 @@ const FinanceUserSchema = new mongoose.Schema(
      * password raises it, which ends every sign-in made before.
      */
     sessionVersion: { type: Number, default: 0 },
+    /**
+     * Every country this login works in, with its role there
+     * (services/staffAccess.js). The first entry is its home: `countryCode`
+     * and `role` above always equal it. Rows from before have no list and
+     * work in their own country with their own role. Head office sets the
+     * list; every entry is admin or operator.
+     */
+    access: {
+      type: [
+        {
+          _id: false,
+          countryCode: { type: String, required: true },
+          role: { type: String, enum: ["admin", "operator"], required: true },
+        },
+      ],
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
@@ -30,6 +47,7 @@ FinanceUserSchema.index({ phone: 1 });
 FinanceUserSchema.add({ countryCode: { type: String, index: true } });
 // Inside a market, every query on this model only sees that market's rows,
 // and a new row is given that market.
-FinanceUserSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+// A login that works in several countries is seen in each of them.
+FinanceUserSchema.plugin(require("./plugins/countryScope"), { stamp: true, accessList: true });
 
 module.exports = mongoose.model("FinanceUser", FinanceUserSchema);

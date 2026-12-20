@@ -412,6 +412,38 @@ function DocumentReading({ settings, canSave, onSaved }) {
   );
 }
 
+let regionNames = null;
+
+/** "Egypt and UAE" for ["EG", "AE"], in English; the codes if the browser cannot say. */
+function countryNames(codes) {
+  const names = (codes || []).map((code) => {
+    try {
+      if (!regionNames) regionNames = new window.Intl.DisplayNames(["en"], { type: "region" });
+      return regionNames.of(String(code).toUpperCase()) || code;
+    } catch {
+      return code;
+    }
+  });
+  if (names.length <= 1) return names[0] || "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * What may be done to a login from this country. The server says, for each
+ * row, whether its name, password and on/off may change here (`can`): those
+ * of someone who also works in another country are head office's. A row
+ * without it is handled as it always was.
+ */
+function loginRights(user) {
+  const others = Array.isArray(user?.other_countries) ? user.other_countries : [];
+  return {
+    others,
+    edit: user?.can ? user.can.edit !== false : true,
+    password: user?.can ? user.can.password !== false : true,
+    switchOff: user?.can ? user.can.switch_off !== false : true,
+  };
+}
+
 function Logins({ me }) {
   const state = useLoad(() => get("/users"), []);
   const [dialog, setDialog] = useState(null);
@@ -422,6 +454,7 @@ function Logins({ me }) {
     );
     setDialog({ kind, user });
   };
+  const editRights = dialog?.kind === "edit" ? loginRights(dialog.user) : null;
   const done = async () => {
     setDialog(null);
     await state.reload();
@@ -455,39 +488,55 @@ function Logins({ me }) {
                 </tr>
               </thead>
               <tbody>
-                {users.map((user) => (
-                  <tr key={user.id}>
-                    <td>
-                      <span className="hr-strong">{user.name}</span>
-                      <span className="hr-sub">{user.email}</span>
-                    </td>
-                    <td>
-                      {ROLE_NAMES[user.role] || user.role} {user.active ? null : <Pill tone="grey">Switched off</Pill>}
-                    </td>
-                    <td>{user.two_step ? <Pill tone="green">Set up</Pill> : <Pill tone="amber">Not set up yet</Pill>}</td>
-                    <td className="hr-num">{user.last_login_at ? fmtTime(user.last_login_at) : "Never"}</td>
-                    <td className="num">
-                      <span className="hr-row-actions">
-                        <button type="button" className="hr-link" onClick={() => open("edit", user)}>
-                          Edit
-                        </button>
-                        <button type="button" className="hr-link" onClick={() => open("password", user)}>
-                          New password
-                        </button>
-                        {user.two_step ? (
-                          <button type="button" className="hr-link" onClick={() => open("code", user)}>
-                            Reset code
-                          </button>
+                {users.map((user) => {
+                  const rights = loginRights(user);
+                  return (
+                    <tr key={user.id}>
+                      <td>
+                        <span className="hr-strong">{user.name}</span>
+                        <span className="hr-sub">{user.email}</span>
+                        {rights.others.length ? (
+                          <span className="hr-sub">Also in {countryNames(rights.others)}</span>
                         ) : null}
-                        {user.id !== me.id ? (
-                          <button type="button" className="hr-link" onClick={() => open("active", user)}>
-                            {user.active ? "Switch off" : "Switch on"}
-                          </button>
-                        ) : null}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      {/* The role in this country. */}
+                      <td>
+                        {ROLE_NAMES[user.role] || user.role} {user.active ? null : <Pill tone="grey">Switched off</Pill>}
+                      </td>
+                      <td>{user.two_step ? <Pill tone="green">Set up</Pill> : <Pill tone="amber">Not set up yet</Pill>}</td>
+                      <td className="hr-num">{user.last_login_at ? fmtTime(user.last_login_at) : "Never"}</td>
+                      <td className="num">
+                        <span className="hr-row-actions">
+                          {/* Nothing to change here: the name is head
+                              office's and the role cannot change. */}
+                          {rights.edit || (user.id !== me.id && user.role !== "head_office") ? (
+                            <button type="button" className="hr-link" onClick={() => open("edit", user)}>
+                              Edit
+                            </button>
+                          ) : null}
+                          {/* A password, a sign-in code or switching off of
+                              someone who also works in another country is
+                              head office's to change. */}
+                          {rights.password ? (
+                            <button type="button" className="hr-link" onClick={() => open("password", user)}>
+                              New password
+                            </button>
+                          ) : null}
+                          {user.two_step && rights.password ? (
+                            <button type="button" className="hr-link" onClick={() => open("code", user)}>
+                              Reset code
+                            </button>
+                          ) : null}
+                          {user.id !== me.id && rights.switchOff ? (
+                            <button type="button" className="hr-link" onClick={() => open("active", user)}>
+                              {user.active ? "Switch off" : "Switch on"}
+                            </button>
+                          ) : null}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -525,13 +574,39 @@ function Logins({ me }) {
           title={`Edit ${dialog.user.name}`}
           onClose={() => setDialog(null)}
           onSubmit={async () => {
-            await patch(`/users/${dialog.user.id}`, dialog.user.id === me.id ? { name: form.name } : form);
+            // Someone who also works in another country: only their role
+            // here changes on this page.
+            const body = !editRights?.edit
+              ? { role: form.role }
+              : dialog.user.id === me.id
+                ? { name: form.name }
+                : form;
+            await patch(`/users/${dialog.user.id}`, body);
             await done();
           }}
         >
-          <Input label="Name" value={form.name} onChange={setForm("name")} required maxLength={120} span={2} />
+          {!editRights?.edit && editRights?.others.length ? (
+            <p className="hr-set-note" style={{ gridColumn: "span 2" }}>
+              Also works in {countryNames(editRights.others)}. Head office changes this.
+            </p>
+          ) : null}
+          <Input
+            label="Name"
+            value={form.name}
+            onChange={setForm("name")}
+            required
+            maxLength={120}
+            span={2}
+            disabled={!editRights?.edit}
+          />
           {dialog.user.id !== me.id && dialog.user.role !== "head_office" ? (
-            <Select label="Role" value={form.role} onChange={setForm("role")} options={roles} span={2} />
+            <Select
+              label={editRights?.others.length ? "Role in this country" : "Role"}
+              value={form.role}
+              onChange={setForm("role")}
+              options={roles}
+              span={2}
+            />
           ) : null}
         </FormModal>
       ) : null}

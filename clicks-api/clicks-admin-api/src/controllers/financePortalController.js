@@ -1,6 +1,7 @@
 const { comparePassword } = require("../utils/authUtils");
 const financeSession = require("../services/financeSession");
 const FinanceUser = require("../models/FinanceUser");
+const staffAccess = require("../../../clicks-shared/services/staffAccess");
 const Job = require("../models/Job");
 const Technician = require("../models/Technician");
 const {
@@ -363,13 +364,22 @@ async function loadCompletedJob(id, { allowCancelled = false } = {}) {
   return { job };
 }
 
-/** What the finance website needs to know about its user's market. */
-async function marketOfFinanceUser(user) {
+/**
+ * What the finance website needs to know about the market it is working in:
+ * the request's country when there is one, else its user's home.
+ */
+async function marketOfFinanceUser(user, country = null) {
   const registry = require("../../../clicks-shared/services/countryRegistry");
-  const country =
-    (await registry.getCountry(registry.countryCodeOf(user))) ||
+  const found =
+    country ||
+    (await registry.getCountry(staffAccess.homeCodeOf("finance", user))) ||
     (await registry.getCountry(registry.DEFAULT_COUNTRY_CODE));
-  return country ? registry.marketPayload(country) : null;
+  return found ? registry.marketPayload(found) : null;
+}
+
+/** Every country this finance login keeps the books of, home first, with its role in each. */
+function marketsOfFinanceUser(user) {
+  return staffAccess.countriesPayload("finance", user);
 }
 
 async function login(req, res) {
@@ -417,10 +427,13 @@ async function login(req, res) {
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role,
+        // The role in the home country: a sign-in starts there.
+        role: staffAccess.roleIn("finance", user, staffAccess.homeCodeOf("finance", user)) || user.role,
       },
       // The market whose books this person keeps: its name and currency.
       market: await marketOfFinanceUser(user),
+      // Every market they keep the books of (a picker shows when there are two or more).
+      markets: await marketsOfFinanceUser(user),
     });
   } catch (err) {
     console.error("Finance login error:", err);
@@ -450,10 +463,13 @@ async function me(req, res) {
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role,
+        // The role in the country this request works in.
+        role: req.financeRole || user.role,
       },
-      // The market whose books this person keeps: its name and currency.
-      market: await marketOfFinanceUser(user),
+      // The market whose books this request keeps (X-Country, else home): its name and currency.
+      market: await marketOfFinanceUser(user, req.country),
+      // Every market this person keeps the books of, home first, with the role in each.
+      markets: await marketsOfFinanceUser(user),
     });
   } catch (err) {
     captureHandledError(err, req);
@@ -680,6 +696,38 @@ const JOB_LIST_FIELDS =
 // filtered set, so they share the export's ceiling.
 const SCAN_MAX_ROWS = CSV_MAX_ROWS;
 const MONEY_EPSILON = 0.005;
+
+function sortTime(value) {
+  if (value == null) return -Infinity;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? -Infinity : time;
+}
+
+/** Newest first, as the database sorted them: completed_at, then createdAt; no date last. */
+function newestFirst(a, b) {
+  return (
+    sortTime(b.completed_at) - sortTime(a.completed_at) ||
+    sortTime(b.createdAt) - sortTime(a.createdAt) ||
+    String(b._id).localeCompare(String(a._id))
+  );
+}
+
+/**
+ * The jobs `query` matches, newest first, at most `limit` of them.
+ *
+ * Sorted here, not by the database. MongoDB sorts whole job records within
+ * 32 MB and this cluster refuses to sort on disk; on 19 Dec 2026 the newest
+ * 10,000 Qatar jobs passed 34 MB and every summary of the whole list failed.
+ * Fetched without a sort, only the selected fields travel: a few hundred
+ * bytes a job.
+ */
+async function newestJobs(query, fields, limit, populate = []) {
+  let finder = Job.find(query).select(`${fields} completed_at createdAt`);
+  for (const args of populate) finder = finder.populate(...args);
+  const rows = await finder.lean();
+  rows.sort(newestFirst);
+  return rows.length > limit ? rows.slice(0, limit) : rows;
+}
 // Nothing is expected to be collected for these.
 const NO_COLLECTION_METHODS = ["membership", "waived"];
 
@@ -878,11 +926,7 @@ async function widenVendorFilter(query) {
 }
 
 async function narrowToAttention(query) {
-  const candidates = await Job.find(query)
-    .select(JOB_MONEY_FIELDS)
-    .sort({ completed_at: -1, createdAt: -1 })
-    .limit(SCAN_MAX_ROWS)
-    .lean();
+  const candidates = await newestJobs(query, JOB_MONEY_FIELDS, SCAN_MAX_ROWS);
   const money = await moneyForJobs(candidates);
   const flagged = candidates
     .filter((job) => jobAttentionFlags(job, money.get(String(job._id))).length > 0)
@@ -970,11 +1014,7 @@ async function jobsSummary(req, res) {
 
     const [count, jobs] = await Promise.all([
       Job.countDocuments(built.query),
-      Job.find(built.query)
-        .select(JOB_MONEY_FIELDS)
-        .sort({ completed_at: -1, createdAt: -1 })
-        .limit(SCAN_MAX_ROWS)
-        .lean(),
+      newestJobs(built.query, JOB_MONEY_FIELDS, SCAN_MAX_ROWS),
     ]);
     const money = await moneyForJobs(jobs);
 
@@ -1036,11 +1076,7 @@ async function jobNeighbours(req, res) {
     const built = await resolveJobsQuery(req.query);
     if (built.error) return res.status(400).json({ message: built.error });
 
-    const rows = await Job.find(built.query)
-      .select("_id finance_status")
-      .sort({ completed_at: -1, createdAt: -1 })
-      .limit(SCAN_MAX_ROWS)
-      .lean();
+    const rows = await newestJobs(built.query, "_id finance_status", SCAN_MAX_ROWS);
     const index = rows.findIndex((row) => String(row._id) === String(id));
     const isPending = (row) => row.finance_status !== "audited";
     // After this job, wrapping round to the top, so "audit and next" keeps
@@ -1165,13 +1201,10 @@ async function exportJobsCsv(req, res) {
     if (built.error) return res.status(400).json({ message: built.error });
 
     // page/limit are deliberately ignored — an export covers the whole filter.
-    const jobs = await Job.find(built.query)
-      .select(CSV_JOB_FIELDS)
-      .populate("assignedTechnician", "firstName lastName")
-      .populate("source", "mainSourceName")
-      .sort({ completed_at: -1, createdAt: -1 })
-      .limit(CSV_MAX_ROWS)
-      .lean();
+    const jobs = await newestJobs(built.query, CSV_JOB_FIELDS, CSV_MAX_ROWS, [
+      ["assignedTechnician", "firstName lastName"],
+      ["source", "mainSourceName"],
+    ]);
 
     const jobIds = jobs.map((job) => job._id);
     // Vendors a job bought from, whether on a purchase or an "other cost" row.

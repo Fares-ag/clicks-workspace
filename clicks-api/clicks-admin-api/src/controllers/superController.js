@@ -35,6 +35,7 @@ const {
   runUnscoped,
 } = require("../../../clicks-shared/utils/countryContext");
 const { startOfBusinessDay } = require("../../../clicks-shared/utils/businessClock");
+const { adminsWorkingIn } = require("../services/superStaff");
 const { revenueForDayWindow } = require("../../../clicks-shared/utils/dashboardRevenue");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
@@ -424,6 +425,11 @@ const HEAD_OFFICE_ACTIONS = [
   "zone.publish",
   "zone.restore",
   "zone.unpublish",
+  // Head office's People page (services/superStaff.js).
+  "staff_create",
+  "staff_access_change",
+  "staff_active",
+  "staff_password",
 ];
 
 // GET /api/super/audit?limit=50
@@ -452,6 +458,7 @@ async function audit(req, res) {
           row.changes?.country?.to ||
           (typeof row.changes?.code === "string" ? row.changes.code : row.changes?.code?.to) ||
           codeById.get(String(row.entity_id)) ||
+          row.countryCode ||
           null,
         changes: row.changes || null,
         source: row.source || null,
@@ -469,33 +476,28 @@ async function staff(req, res) {
     const countries = await runUnscoped(() => listCountries());
     const out = [];
     for (const country of countries) {
-      const match = countryMatch(country.code);
       const person = (g) => ({
         id: String(g._id),
         name: (g.name || `${g.firstName || ""} ${g.lastName || ""}`).trim(),
         email: g.email,
       });
-      const [gms, admins, financeUsers, dispatchers, technicians] = await Promise.all([
-        Admin.find({ ...match, role: "Country GM", isActive: { $ne: false } })
-          .select("firstName lastName email")
-          .lean(),
-        // The country's own admins: everything an admin does, inside this country.
-        Admin.find({ ...match, role: "Admin", isActive: { $ne: false } })
-          .select("firstName lastName email")
-          .lean(),
-        // The country's own finance team (the finance portal's users).
+      const [team, financeUsers, technicians] = await Promise.all([
+        // Everyone who works here, with their role here: a person who also
+        // works in another country is counted in both.
+        adminsWorkingIn(country.code, { select: "firstName lastName email" }),
+        // The country's own finance team (the finance portal's users), with
+        // those who work here from another home country.
         runInCountryScope(country, () =>
           require("../../../clicks-shared/models").FinanceUser.find({ isActive: { $ne: false } })
             .select("name email")
             .lean()
         ),
-        Admin.countDocuments({
-          ...match,
-          role: { $nin: ["Country GM", "Super Admin", "Admin"] },
-          isActive: { $ne: false },
-        }),
         runInCountryScope(country, () => Technician.countDocuments({ isActive: { $ne: false } })),
       ]);
+      const gms = team.filter((a) => a.roleHere === "Country GM");
+      // The country's own admins: everything an admin does, inside this country.
+      const admins = team.filter((a) => a.roleHere === "Admin");
+      const dispatchers = team.length - gms.length - admins.length;
       out.push({
         code: country.code,
         name: country.names?.en || country.code,

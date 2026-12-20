@@ -28,6 +28,23 @@ const HrUserSchema = new mongoose.Schema(
       enabledAt: { type: Date, default: null },
       lastCounter: { type: Number, default: null, select: false },
     },
+    /**
+     * Every country this login works in, with its role there
+     * (services/staffAccess.js). The first entry is its home: `countryCode`
+     * and `role` above always equal it. Rows from before have no list and
+     * work in their own country with their own role. Head office sets the
+     * list; a head_office login has none and reaches every country.
+     */
+    access: {
+      type: [
+        {
+          _id: false,
+          countryCode: { type: String, required: true },
+          role: { type: String, enum: ["manager", "officer"], required: true },
+        },
+      ],
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
@@ -35,7 +52,8 @@ const HrUserSchema = new mongoose.Schema(
 // The market this row belongs to. Inside a market every query only sees that
 // market's rows, and a new row is given that market.
 HrUserSchema.add({ countryCode: { type: String, index: true } });
-HrUserSchema.plugin(require("./plugins/countryScope"), { stamp: true });
+// A login that works in several countries is seen in each of them.
+HrUserSchema.plugin(require("./plugins/countryScope"), { stamp: true, accessList: true });
 
 module.exports = mongoose.model("HrUser", HrUserSchema);
 module.exports.HR_ROLES = HR_ROLES;

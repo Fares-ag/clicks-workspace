@@ -23,7 +23,7 @@ const {
 const { DOCUMENT_TYPES, MANY_TYPES } = require("../../../../clicks-shared/models/HrDocument");
 const { str, num, objectId } = require("../../../../clicks-shared/utils/coerce");
 const { auditedProfitOf } = require("../../../../clicks-shared/services/auditedGrossProfit");
-const { seesPay } = require("../../middleware/authenticateHr");
+const { seesPay, hrRoleOf } = require("../../middleware/authenticateHr");
 const {
   handler,
   refuse,
@@ -965,7 +965,7 @@ function contractChecks(reading, { employee = null, qidNumber = "", payNow = nul
  */
 async function payOffer(req, employee, reading) {
   const pay = reading.contract?.pay;
-  if (!employee || !pay || req.hrUser?.role !== "manager" || pay.adds_up === false) return null;
+  if (!employee || !pay || hrRoleOf(req) !== "manager" || pay.adds_up === false) return null;
   if (nameMatch(reading, employee) === "different") return null;
   const from = reading.contract.start_date || reading.issued;
   if (!from) return null;
@@ -1115,8 +1115,11 @@ async function leavingState(employee, req) {
   const [apps, admin, financeUser, run, pay, balances] = await Promise.all([
     fromTheApps(employee),
     employee.admin ? require("../../../../clicks-shared/models").Admin.findById(employee.admin).select("isActive").lean() : null,
+    // The finance login by its id, whichever countries it works in now.
     employee.financeUser
-      ? require("../../../../clicks-shared/models").FinanceUser.findById(employee.financeUser).select("isActive").lean()
+      ? require("../../../../clicks-shared/utils/countryContext").runUnscoped(() =>
+          require("../../../../clicks-shared/models").FinanceUser.findById(employee.financeUser).select("isActive").lean()
+        )
       : null,
     lastDay ? HrPayrollRun.findOne({ month: monthOf(lastDay) }).select("status paidAt").lean() : null,
     seesPay(req) ? HrCompensation.find({ employee: employee._id }).sort({ effectiveFrom: 1, createdAt: 1 }).lean() : [],

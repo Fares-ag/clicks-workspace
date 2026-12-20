@@ -23,8 +23,11 @@ function HrTopBar({ onToggleSidebar }) {
           {initials}
         </span>
         <span className="admin-name">{name}</span>
+        {/* The role in the country looked at: it can differ by country. */}
         <span className="admin-role">{ROLE_NAMES[auth.role] || ""}</span>
-        {/* Each country has its own HR; the bar says whose staff these are. */}
+        {/* Each country has its own HR; the bar says whose staff these are.
+            Head office HR and anyone who works in several countries switch
+            here; the page loads again so nothing of the last one stays. */}
         {auth.countries.length > 1 ? (
           <select
             className="hr-country-pick"
@@ -35,6 +38,7 @@ function HrTopBar({ onToggleSidebar }) {
             {auth.countries.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.name}
+                {c.role ? ` · ${ROLE_NAMES[c.role] || c.role}` : ""}
               </option>
             ))}
           </select>

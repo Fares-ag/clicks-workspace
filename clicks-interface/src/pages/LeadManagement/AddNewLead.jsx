@@ -20,7 +20,7 @@ import {
   toE164,
   toLocalDigits,
 } from "../../utils/phone";
-import { marketPlace } from "../../utils/market";
+import { marketCallingCode, marketPlace } from "../../utils/market";
 import { wallClockInZone, zonedWallClockToDate } from "../../utils/marketTime";
 import "../JobManagement/AddNewJob.css";
 
@@ -177,7 +177,12 @@ function AddNewLead() {
   const isEdit = Boolean(leadId);
   const serviceRequestData = location.state?.serviceRequestData;
 
-  const [formData, setFormData] = useState(EMPTY_FORM);
+  // A new lead's phone box starts on the country being worked in (+20 in
+  // Egypt's office); EMPTY_FORM is made before that country is known.
+  const [formData, setFormData] = useState(() => ({
+    ...EMPTY_FORM,
+    countryCode: marketCallingCode(),
+  }));
   const [createLead, { isLoading: creating }] = useCreateLeadMutation();
   const [updateLead, { isLoading: updating }] = useUpdateLeadMutation();
   const isSaving = creating || updating;

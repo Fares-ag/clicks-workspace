@@ -38,6 +38,8 @@ const { clearOpsSettingsCache } = require("../../clicks-shared/services/opsSetti
 const {
   assertInServiceArea,
   countryFromPoint,
+  ensureServiceAreasSnapshot,
+  isInAnyServiceAreaSync,
   resetServiceAreasSnapshotForTests,
 } = require("../../clicks-shared/utils/serviceAreas");
 const { normalizePhoneForCountry } = require("../../clicks-shared/utils/phone");
@@ -651,9 +653,9 @@ describe("Phase 2: a market's rows stay in the market", () => {
     expect(nowhere.status).toBe(400);
     expect(nowhere.body.code).toBe("COUNTRY_NOT_FOUND");
 
-    // The header means nothing from anyone else.
+    // Anyone else asking for a country their login does not have is refused.
     const sneaky = await listJobs({ ...dispatcher(), "X-Country": "EG" });
-    expect(ids(sneaky.body.jobs)).toEqual([String(qaJob._id)]);
+    expect([sneaky.status, sneaky.body.code]).toEqual([403, "COUNTRY_NOT_ALLOWED"]);
   });
 
   test("a Country GM works in one market and cannot leave it", async () => {
@@ -679,9 +681,9 @@ describe("Phase 2: a market's rows stay in the market", () => {
       .send({ price: 1 });
     expect(edit.status).toBe(403);
     expect((await Job.findById(qaJob._id).lean()).price).toBe(100);
-    // The header does not move them.
+    // Asking for a country their login does not have is refused.
     const sneaky = await listJobs({ ...countryGm(), "X-Country": "QA" });
-    expect(ids(sneaky.body.jobs)).toEqual([String(egJob._id)]);
+    expect([sneaky.status, sneaky.body.code]).toEqual([403, "COUNTRY_NOT_ALLOWED"]);
 
     // Technicians: their own market's only, in the list and by id.
     const techs = await request(adminApp).get("/api/technicians").set(countryGm());
@@ -1464,6 +1466,180 @@ describe("Phase 3: staging markets", () => {
       ids((await request(techApp).get(`/api/jobs/customer/history${q}`).set(asCustomer)).body.jobs);
     expect(await history("?country=EG")).toEqual([String(cairoJob._id)]);
     expect(await history("?country=QA")).toEqual([String(dohaJob._id)]);
+  });
+
+  test("Egypt's office makes jobs anywhere in Egypt, straight after a restart (18 Dec)", async () => {
+    // Egypt is covered by its drawn zone only, as on production: no App
+    // Settings rectangle, and nothing has loaded the zones yet.
+    await stagingMarketsOpen("EG");
+    await seedStaff({ _id: GM_ID, role: "Country GM", countryCode: "EG" });
+    const source = await seedSource();
+    const at = (pin) => `${pin.lat}, ${pin.lng}`;
+    const preview = (pin) =>
+      request(adminApp).post("/api/jobs/resolve-location").set(countryGm()).send({ location: at(pin) });
+    const create = (name, pin) =>
+      request(adminApp)
+        .post("/api/jobs")
+        .set(countryGm())
+        .send({
+          clientName: name,
+          clientMobileNumber: "+201012345678",
+          issue: "Flat tyre",
+          location: at(pin),
+          dateTime: new Date().toISOString(),
+          jobType: "Flat tire",
+          source: String(source._id),
+        });
+
+    // Inside the New Cairo zone, and in Alexandria, outside every zone.
+    expect((await preview(NEW_CAIRO)).status).toBe(200);
+    expect((await create("In the zone", NEW_CAIRO)).status).toBe(201);
+    expect((await preview(ALEXANDRIA)).status).toBe(200);
+    expect((await create("Alexandria", ALEXANDRIA)).status).toBe(201);
+    const made = await Job.find({ clientName: { $in: ["In the zone", "Alexandria"] } }).lean();
+    expect(made.map((j) => j.countryCode)).toEqual(["EG", "EG"]);
+
+    // Not in a country Sanad does not work in.
+    const riyadh = { lat: 24.7136, lng: 46.6753 };
+    expect((await preview(riyadh)).status).toBe(422);
+    const refused = await create("Riyadh", riyadh);
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe("LOCATION_UNRESOLVABLE");
+
+    // The copy the check reads keeps the zone when it is refreshed; it used
+    // to refresh from the App Settings rectangles alone and lose it.
+    resetServiceAreasSnapshotForTests();
+    await ensureServiceAreasSnapshot();
+    expect(isInAnyServiceAreaSync(NEW_CAIRO.lat, NEW_CAIRO.lng)).toBe(true);
+    expect(isInAnyServiceAreaSync(ALEXANDRIA.lat, ALEXANDRIA.lng)).toBe(false);
+  });
+
+  test("an Egypt booking keeps Cairo's hours, and its reminder reads Cairo's clock (18 Dec)", async () => {
+    await stagingMarketsOpen("EG");
+    const customer = await seedCustomer();
+    const asCustomer = bearer(customerToken(customer._id));
+    const { localMinutes } = require("../../clicks-shared/utils/qatarBusinessHours");
+    // The first instant from tomorrow on when Cairo's clock shows hh:mm.
+    const cairoAt = (hour, minute) => {
+      const t = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      t.setUTCSeconds(0, 0);
+      while (localMinutes(t, "Africa/Cairo") !== hour * 60 + minute) {
+        t.setTime(t.getTime() + 60 * 1000);
+      }
+      return t;
+    };
+    const bookAt = (when) =>
+      request(techApp)
+        .post("/api/service-requests")
+        .set(asCustomer)
+        .send({
+          service_type: "Battery Change",
+          timing: "scheduled",
+          scheduled_for: when.toISOString(),
+          latitude: NEW_CAIRO.lat,
+          longitude: NEW_CAIRO.lng,
+          skip_vehicle: true,
+        });
+
+    // 05:30 in Cairo is before opening there (in winter it is 06:30 in Doha).
+    const early = await bookAt(cairoAt(5, 30));
+    expect(early.status).toBe(400);
+    expect(early.body.code).toBe("DISPATCH_WINDOW");
+    expect(early.body.error).toMatch(/local time/);
+
+    // 21:30 in Cairo is open there (in winter it is 22:30 in Doha, once refused).
+    const evening = await bookAt(cairoAt(21, 30));
+    expect(evening.status).toBe(201);
+    const id = evening.body.service_request.id;
+    expect(await ServiceRequest.findById(id).lean()).toMatchObject({ countryCode: "EG" });
+
+    // Moving it follows the same clock.
+    const move = (when) =>
+      request(techApp)
+        .post(`/api/service-requests/${id}/reschedule`)
+        .set(asCustomer)
+        .send({ scheduled_for: when.toISOString() });
+    const tooEarly = await move(cairoAt(5, 45));
+    expect(tooEarly.status).toBe(400);
+    expect(tooEarly.body.code).toBe("DISPATCH_WINDOW");
+    const later = cairoAt(21, 45);
+    const moved = await move(later);
+    expect(moved.status).toBe(200);
+
+    // The reminder names the time on Cairo's clock.
+    const { runServiceBookingSweep } = require("../../clicks-shared/services/serviceBookingSweeper");
+    await ServiceRequest.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      { $set: { rescheduled_at: new Date(later.getTime() - 2 * 24 * 60 * 60 * 1000) } }
+    );
+    const sent = [];
+    const out = await runServiceBookingSweep({
+      now: new Date(later.getTime() - 40 * 60 * 1000),
+      notify: async (_customer, type, data) => sent.push({ type, data }),
+    });
+    expect(out.reminded).toBe(1);
+    expect(sent[0].type).toBe("bookingReminder");
+    expect(sent[0].data.when).toMatch(/, 9:45 pm$/);
+  });
+
+  test("an Egypt technician signs in, signs up and adds a job with an Egyptian number (18 Dec)", async () => {
+    await stagingMarketsOpen("EG");
+    const { OTPVerification } = require("../../clicks-shared/models");
+
+    // Sign in with the number in every shape the apps send, the old one too.
+    await seedTechnician({ countryCode: "EG", email: "eg-phone@test.local", phone: "+201012345678" });
+    const signIn = (phone) =>
+      request(techApp).post("/api/technicians/login").send({ phone, password: "password123" });
+    for (const typed of ["+201012345678", "01012345678", "+01012345678", "1012345678", "00201012345678"]) {
+      const res = await signIn(typed);
+      expect([typed, res.status]).toEqual([typed, 200]);
+    }
+    const asTech = bearer((await signIn("01012345678")).body.token);
+
+    // A new applicant with an Egyptian number is filed under Egypt.
+    const sent = await request(techApp).post("/api/technicians/otp/send").send({ phone: "01112345678" });
+    expect(sent.status).toBe(200);
+    expect(sent.body.phone).toBe("+201112345678");
+    const code = await OTPVerification.findOne({ phone: "+201112345678", purpose: "registration" }).lean();
+    const verified = await request(techApp)
+      .post("/api/technicians/otp/verify")
+      .send({ phone: "+201112345678", otp: code.otp });
+    expect(verified.status).toBe(200);
+    const signedUp = await request(techApp)
+      .post("/api/technicians/register")
+      .field("phone", "+201112345678")
+      .field("email", "eg-applicant@test.local")
+      .field("firstName", "New")
+      .field("lastName", "Applicant")
+      .field("password", "password123");
+    expect(signedUp.status).toBe(200);
+    const applicant = await Technician.findOne({ email: "eg-applicant@test.local" }).lean();
+    expect(applicant).toMatchObject({ countryCode: "EG", phone: "+201112345678" });
+
+    // Add job: the customer's number is Egypt's 10 digits, with or without its 0.
+    const addJob = (clientMobileNumber, countryCode = "+20") =>
+      request(techApp)
+        .post("/api/technicians/jobs")
+        .set(asTech)
+        .send({
+          clientName: "Cairo walk-in",
+          clientMobileNumber,
+          countryCode,
+          vehicleMake: "Hyundai",
+          vehicleModel: "Elantra",
+          issue: "Flat tyre",
+          location: `${NEW_CAIRO.lat}, ${NEW_CAIRO.lng}`,
+          dateTime: new Date().toISOString(),
+          jobType: "Flat Tire",
+          price: 300,
+        });
+    const eight = await addJob("55123456");
+    expect(eight.status).toBe(400);
+    expect(eight.body.error).toMatch(/10 digits/);
+    const made = await addJob("01098765432");
+    expect(made.status).toBe(201);
+    const job = await Job.findOne({ clientName: "Cairo walk-in" }).lean();
+    expect(job).toMatchObject({ countryCode: "EG", clientMobileNumber: "+201098765432" });
   });
 
   test("Egypt sells no packages and takes no card, whatever the customer holds in Qatar", async () => {
@@ -2410,10 +2586,10 @@ describe("Each country runs itself; head office is for all", () => {
     expect(ids((await listJobs(egyptAdmin())).body.jobs)).toEqual([String(jobs.eg._id)]);
     expect(ids((await listJobs(emiratesAdmin())).body.jobs)).toEqual([String(jobs.ae._id)]);
     expect(ids((await listJobs(qatarAdmin())).body.jobs)).toEqual([String(jobs.qa._id)]);
-    // Asking for another country changes nothing, and another country's job
-    // cannot be opened by its address.
+    // Asking for a country the login does not have is refused, and another
+    // country's job cannot be opened by its address.
     const asking = await listJobs({ ...egyptAdmin(), "X-Country": "QA" });
-    expect(ids(asking.body.jobs)).toEqual([String(jobs.eg._id)]);
+    expect([asking.status, asking.body.code]).toEqual([403, "COUNTRY_NOT_ALLOWED"]);
     const peek = await request(adminApp).get(`/api/jobs/${jobs.qa._id}`).set(egyptAdmin());
     expect(peek.status).toBe(403);
     expect(peek.body.code).toBe("COUNTRY_FORBIDDEN");

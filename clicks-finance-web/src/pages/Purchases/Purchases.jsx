@@ -58,6 +58,8 @@ const emptyForm = {
 function Purchases() {
   const [searchParams, setSearchParams] = useSearchParams();
   const token = useSelector((state) => state.auth.token);
+  // The country chosen by someone who keeps several countries' books.
+  const marketCode = useSelector((state) => state.auth.marketCode);
 
   const page = Math.max(Number(searchParams.get("page")) || 1, 1);
   const vendorFilter = searchParams.get("vendor_id") || "";
@@ -140,7 +142,7 @@ function Purchases() {
     if (toFilter) params.set("to", toFilter);
     const res = await fetch(
       `${API_BASE_URL}/finance/purchases/export.csv?${params.toString()}`,
-      { headers: { authorization: `Bearer ${token}` } }
+      { headers: { authorization: `Bearer ${token}`, ...(marketCode ? { "X-Country": marketCode } : {}) } }
     );
     if (!res.ok) {
       setMessage("Export failed.");

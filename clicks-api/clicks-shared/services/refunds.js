@@ -324,6 +324,7 @@ async function applyRefundEffects(refundDoc) {
       subscription_id: refund.subscription_id ? String(refund.subscription_id) : undefined,
       kind: refund.kind,
       amount,
+      currency: refund.currency || "QAR",
       status: "succeeded",
     });
   }

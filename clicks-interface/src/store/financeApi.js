@@ -73,8 +73,8 @@ export const financeApi = apiSlice.injectEndpoints({
     // Technicians' money requests: the list finance sees. Full admins can
     // also approve, refuse and mark them sent (owner, 3 Dec 2026).
     getAdminMoneyRequests: builder.query({
-      // search, purpose, from, to: the Sent tab's filters (from/to = day sent;
-      // askedFrom/askedTo = day asked, 9 Dec 2026).
+      // search, purpose, askedFrom/askedTo (day asked): filters on every tab
+      // (20 Dec 2026); from/to (day sent) are no longer sent by the page.
       // method: how the money went (fawran also finds sent requests saved before 5 Dec 2026).
       query: ({
         status = "waiting",

@@ -100,6 +100,30 @@
   background: var(--color-primary);
 }
 
+/* Someone who also works in another country: head office switches them. */
+.admin-activation-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* "Also in Egypt", under the name. */
+.admin-also-in {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-muted);
+  opacity: 0.85;
+}
+
+.admin-management-error {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 14px;
+}
+
 .admin-activation-toggle-dot {
   position: absolute;
   top: 2px;

@@ -59,10 +59,13 @@ exports.getDirections = async (req, res) => {
 
 exports.geocode = async (req, res) => {
   try {
-    const { address, latlng, region = "qa" } = req.query;
+    const { address, latlng } = req.query;
     if (!address && !latlng) {
       return res.status(400).json({ error: "address or latlng is required" });
     }
+    // Results lean to the caller's market: a technician's is on their token
+    // (Egypt's look up Egyptian places, 18 Dec 2026), else Qatar.
+    const region = req.query.region || String(req.country?.code || "QA").toLowerCase();
     const query = { region: String(region) };
     if (latlng) query.latlng = String(latlng);
     else query.address = String(address);

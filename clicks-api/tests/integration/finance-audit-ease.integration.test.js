@@ -457,6 +457,64 @@ describe("Finance jobs list: money, warnings, totals", () => {
     expect(filtered.body.position).toBeNull();
     expect(filtered.body.total).toBe(1);
   });
+
+  // 19 Dec 2026: the newest 10,000 Qatar jobs passed the 32 MB the database
+  // may use to sort whole job records, and production will not sort on disk,
+  // so the totals, previous / next, "needs attention" and the export failed
+  // for the whole list. The same squeeze, made with a tiny sort allowance.
+  test("the whole list still adds up when the jobs are too big for the database to sort", async () => {
+    const admin = Job.db.db.admin();
+    const before = await admin.command({
+      getParameter: 1,
+      internalQueryMaxBlockingSortMemoryUsageBytes: 1,
+      allowDiskUseByDefault: 1,
+    });
+    const tech = await seedTechnician();
+    const oldest = await paidCashJob(100, new Date("2026-09-30T08:00:00+03:00"), tech);
+    const middle = await paidCashJob(200, new Date("2026-09-30T10:00:00+03:00"), tech);
+    const newest = await paidCashJob(300, new Date("2026-09-30T12:00:00+03:00"), tech);
+    // As heavy as production's records, which carry signatures and history.
+    await Job.collection.updateMany({}, { $set: { heavy_test_padding: "x".repeat(200 * 1024) } });
+    await admin.command({
+      setParameter: 1,
+      internalQueryMaxBlockingSortMemoryUsageBytes: 256 * 1024,
+      allowDiskUseByDefault: false,
+    });
+    try {
+      // What the finance pages used to ask for now fails, as it did on production.
+      await expect(
+        Job.find({}).select("price").sort({ completed_at: -1, createdAt: -1 }).limit(10000).lean()
+      ).rejects.toThrow(/memory limit/i);
+
+      const summary = await get("/api/finance/jobs/summary");
+      expect(summary.status).toBe(200);
+      expect(summary.body).toMatchObject({ count: 3, truncated: false, revenue: 600, pending: 3 });
+
+      const attention = await get("/api/finance/jobs/summary?attention=true");
+      expect(attention.status).toBe(200);
+
+      const neighbours = await get(`/api/finance/jobs/${middle._id}/neighbours`);
+      expect(neighbours.status).toBe(200);
+      expect(neighbours.body).toMatchObject({ position: 2, total: 3 });
+      expect(String(neighbours.body.previous_id)).toBe(String(newest._id));
+      expect(String(neighbours.body.next_id)).toBe(String(oldest._id));
+
+      const csv = await get("/api/finance/jobs/export.csv");
+      expect(csv.status).toBe(200);
+      const rows = csv.text.trim().split("\r\n").slice(1);
+      expect(rows).toHaveLength(3);
+      // Still newest first.
+      expect(rows[0]).toContain(",300.00,");
+      expect(rows[2]).toContain(",100.00,");
+    } finally {
+      await admin.command({
+        setParameter: 1,
+        internalQueryMaxBlockingSortMemoryUsageBytes:
+          before.internalQueryMaxBlockingSortMemoryUsageBytes,
+        allowDiskUseByDefault: before.allowDiskUseByDefault,
+      });
+    }
+  });
 });
 
 describe("Technician settlements: less typing", () => {

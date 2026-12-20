@@ -132,8 +132,10 @@ async function applyJobPayment(
         payment_status: "paid",
         payment_method: updated.payment_method,
         total_amount: pricing.total,
-        // What was actually taken (0 for a waiver), shown in the push copy.
+        // What was actually taken (0 for a waiver), shown in the push copy,
+        // in the job's own currency (pounds in Egypt).
         amount: updated.paid_amount ?? pricing.total,
+        currency: updated.currency || "QAR",
         // notifyCustomer dedupe key: one "paid" notification per payment.
         paid_at: updated.paid_at,
       });

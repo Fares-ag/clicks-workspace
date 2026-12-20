@@ -234,7 +234,8 @@ async function createServiceRequest(req, res) {
 
     if (timingValue === "scheduled") {
       const { assertDispatchWindow } = require("../../../clicks-shared/utils/dispatchWindow");
-      scheduledFor = assertDispatchWindow(scheduledFor);
+      // Hours on the clock of the country the pin is in.
+      scheduledFor = assertDispatchWindow(scheduledFor, { timeZone: req.country?.timezone });
     }
 
     // Timed-out resubmit without a key (older client) — same answer.
@@ -531,13 +532,19 @@ async function rescheduleServiceRequest(req, res) {
     const customer_id = String(req.user.id);
     const { id } = req.params;
     const { assertDispatchWindow } = require("../../../clicks-shared/utils/dispatchWindow");
-    const when = assertDispatchWindow(req.body?.scheduled_for);
 
     const doc = await ServiceRequest.findById(id);
     if (!doc) return res.status(404).json({ error: "Service request not found" });
     if (String(doc.customer_id) !== customer_id) {
       return res.status(403).json({ error: "Forbidden" });
     }
+    // The hours are those of the booking's own market: an Egypt booking
+    // is moved by Cairo's clock, not Doha's.
+    const { getCountry } = require("../../../clicks-shared/services/countryRegistry");
+    const bookingCountry = await getCountry(doc.countryCode || "QA");
+    const when = assertDispatchWindow(req.body?.scheduled_for, {
+      timeZone: bookingCountry?.timezone,
+    });
     if (doc.job_id) {
       return res.status(409).json({
         error: "A technician is already arranged for this booking. Contact us to change the time.",

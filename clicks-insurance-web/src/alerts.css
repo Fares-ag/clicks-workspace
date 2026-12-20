@@ -1,0 +1,77 @@
+/* Alerts: the bell in the top bar, the alerts page and the settings page. */
+.bell { position: relative; display: inline-flex; }
+.bell-btn {
+  position: relative; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line);
+  background: #fff; color: var(--muted); display: flex; align-items: center; justify-content: center;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.bell-btn:hover, .bell-btn[aria-expanded="true"] { color: var(--text); border-color: var(--field); }
+.bell-btn.has { color: var(--red); }
+.bell-n {
+  position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  background: var(--red-bright); color: #fff; font-size: 11px; font-weight: 700; line-height: 19px; text-align: center;
+  box-shadow: 0 0 0 2px #fff;
+}
+.bell-drop {
+  position: absolute; right: 0; top: 48px; width: 380px; max-width: calc(100vw - 24px); background: #fff;
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px rgba(16, 24, 40, 0.16); z-index: 50;
+  text-align: left; overflow: hidden;
+}
+.bell-hd { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; }
+.bell-hd b { font-size: 15px; font-weight: 600; }
+.bell-ask {
+  margin: 0 12px 10px; padding: 10px 12px; border-radius: 10px; background: var(--red-soft); font-size: 12.5px;
+  color: var(--text); display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+}
+.bell-list { max-height: 420px; overflow-y: auto; border-top: 1px solid var(--line-soft); }
+.bell-row {
+  display: flex; gap: 12px; width: 100%; padding: 12px 16px; border: 0; border-bottom: 1px solid var(--line-soft);
+  background: #fff; text-align: left; align-items: flex-start; transition: background 0.15s ease;
+}
+.bell-row:hover { background: var(--bg); }
+.bell-row.new { background: #fffafa; }
+.bell-row.new .bell-tx b:after {
+  content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red-bright);
+  margin-left: 7px; vertical-align: middle;
+}
+.bell-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bell-tx b { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.bell-tx span { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.bell-tx small { font-size: 11.5px; color: var(--faint); margin-top: 2px; }
+.bell-none { padding: 28px 18px; text-align: center; color: var(--muted); font-size: 13px; }
+.bell-ft { display: flex; justify-content: space-between; padding: 11px 16px; font-size: 13px; font-weight: 600; }
+.bell-ft a { color: var(--red); }
+.bell-ft a:hover { text-decoration: underline; }
+
+/* one colour per event */
+.ev {
+  width: 32px; height: 32px; border-radius: 9px; flex: none; display: flex; align-items: center; justify-content: center;
+}
+.ev-case_opened { background: #eff6ff; color: #1d4ed8; }
+.ev-on_the_way { background: #eef4ff; color: #3538cd; }
+.ev-arrived { background: #fff1e8; color: #c2410c; }
+.ev-finished { background: #ecfdf3; color: #067647; }
+.ev-running_late { background: #fef3f2; color: #d92d20; }
+.ev-not_covered { background: #fdf2f2; color: #981f1f; }
+.ev-cancelled { background: #f2f4f7; color: #475467; }
+.ev-cover_ending { background: #fffaeb; color: #b54708; }
+.ev-contract_ending { background: #fef6ee; color: #b93815; }
+
+/* the alerts page */
+.al-row { display: flex; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); align-items: flex-start; }
+.al-row:last-child { border-bottom: 0; }
+.al-row.new { background: #fffafa; }
+.al-row .bell-tx { flex: 1; }
+.al-row .when { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+
+/* the settings page */
+.al-table td.c, .al-table th.c { text-align: center; width: 96px; }
+.al-table input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--red); cursor: pointer; }
+.al-table input[type="checkbox"]:disabled { cursor: not-allowed; opacity: 0.5; }
+.al-table td b { font-weight: 600; display: block; }
+.al-table td small { display: block; }
+.al-ev { display: flex; gap: 12px; align-items: center; }
+
+@media (max-width: 860px) {
+  .bell-drop { position: fixed; right: 12px; left: 12px; top: 70px; width: auto; }
+}

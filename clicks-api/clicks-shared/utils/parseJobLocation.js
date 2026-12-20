@@ -1,5 +1,5 @@
 /**
- * Parse job location strings into Qatar-bounded lat/lng coordinates.
+ * Parse job location strings into lat/lng coordinates inside a market.
  *
  * What dispatch pastes, and where the pin really is:
  *   - plain "lat, lng", "lat lng", "25.28° N, 51.53° E", LatLng(...), and the
@@ -13,9 +13,11 @@
  *     Apple), Waze "to=ll.lat,lng";
  *   - a link inside a longer message ("Here is my location: https://...").
  *
- * The coordinates must be in Qatar or in a service area the admin added.
+ * The coordinates must be in Qatar, in the country the work is for (its rough
+ * box, see COUNTRY_BOXES), or in a service area or published zone.
  * A pair typed the wrong way round (lng, lat) is turned round when only the
- * turned pair is in Qatar: the two ranges do not overlap.
+ * turned pair is in Qatar: the two ranges do not overlap (Egypt's do, so an
+ * Egyptian pair is read as typed).
  */
 
 /** Rough Qatar bounding box to reject garbage / wrong-country points */
@@ -35,6 +37,24 @@ function isWithinQatar(lat, lng) {
   );
 }
 
+function inBox(box, lat, lng) {
+  return Boolean(box) && lat >= box.minLat && lat <= box.maxLat && lng >= box.minLng && lng <= box.maxLng;
+}
+
+/**
+ * Inside the box of the country the work is for: the request's own country
+ * when there is one (an Egypt office: anywhere in Egypt), or any market's
+ * when there is none (socket events and scripts read stored job places of
+ * every country). Egypt's office jobs were all refused before (18 Dec 2026).
+ */
+function isWithinWorkingCountry(lat, lng) {
+  const { COUNTRY_BOXES } = require("./countries");
+  const { currentCountryCode } = require("./countryContext");
+  const code = currentCountryCode();
+  if (code) return inBox(COUNTRY_BOXES[code], lat, lng);
+  return Object.values(COUNTRY_BOXES).some((box) => inBox(box, lat, lng));
+}
+
 /**
  * @param {number} lat
  * @param {number} lng
@@ -42,8 +62,8 @@ function isWithinQatar(lat, lng) {
  */
 function validateCoords(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (!isWithinQatar(lat, lng)) {
-    // Outside Qatar is still valid inside a service area the admin added.
+  if (!isWithinQatar(lat, lng) && !isWithinWorkingCountry(lat, lng)) {
+    // Anywhere else is still valid inside a service area or a published zone.
     const { isInAnyServiceAreaSync } = require("./serviceAreas");
     if (!isInAnyServiceAreaSync(lat, lng)) return null;
   }

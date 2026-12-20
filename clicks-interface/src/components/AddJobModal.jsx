@@ -6,6 +6,7 @@ import { useGetTechniciansQuery } from "../store/technicianApi";
 import { useGetSourcesQuery } from "../store/sourceApi";
 import CustomSelect from "./CustomSelect.jsx";
 import PhoneInput from "./PhoneInput.jsx";
+import { marketCallingCode } from "../utils/market";
 import {
   DEFAULT_COUNTRY_CODE,
   isValidLocalPhone,
@@ -21,7 +22,7 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
     customer_vehicle_id: "",
     clientName: "",
     clientMobileNumber: "",
-    countryCode: DEFAULT_COUNTRY_CODE,
+    countryCode: marketCallingCode(),
     issue: "",
     location: "",
     dateTime: "",
@@ -154,7 +155,7 @@ function AddJobModal({ open, onClose, onSuccess, sosData }) {
       customer_vehicle_id: "",
       clientName: "",
       clientMobileNumber: "",
-      countryCode: DEFAULT_COUNTRY_CODE,
+      countryCode: marketCallingCode(),
       issue: "",
       location: "",
       dateTime: "",

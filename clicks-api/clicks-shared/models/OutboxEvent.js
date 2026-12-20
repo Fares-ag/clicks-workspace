@@ -22,6 +22,8 @@ const OutboxEventSchema = new mongoose.Schema({
   /** Multi-instance claim lock — not part of status enum. */
   claimed_at: { type: Date, default: null },
   sent_at: { type: Date, default: null },
+  /** What a handler that finished without sending noted, e.g. "NO_SENDER" (mail switched off). */
+  outcome: { type: String, default: "" },
   created_at: { type: Date, default: Date.now },
 });
 

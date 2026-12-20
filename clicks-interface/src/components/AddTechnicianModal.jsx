@@ -3,6 +3,7 @@ import "./AddTechnicianModal.css";
 import DatePicker from "./DatePicker";
 import MultiSelectDropdown from "./MultiSelectDropdown";
 import PhoneInput from "./PhoneInput";
+import { marketCallingCode } from "../utils/market";
 import { useCreateTechnicianMutation } from "../store/technicianApi";
 import {
   DEFAULT_COUNTRY_CODE,
@@ -41,7 +42,7 @@ export default function AddTechnicianModal({ open, onClose, onSuccess }) {
     lastName: "",
     email: "",
     phone: "",
-    countryCode: DEFAULT_COUNTRY_CODE,
+    countryCode: marketCallingCode(),
     expertise: [],
     profileImage: null,
     password: "",

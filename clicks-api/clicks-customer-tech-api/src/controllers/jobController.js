@@ -263,8 +263,10 @@ const getJobs = async (req, res) => {
     const { page, limit, skip } = paginateQuery(req.query.page, req.query.limit);
     const sort = req.user.role === "technician" ? { createdAt: -1 } : { dateTime: -1 };
 
+    const forCustomer = req.user.role === "customer";
     const jobsQuery = Job.find(filter)
-      .select(MOBILE_JOB_LIST_SELECT)
+      // The insurer stamp is read for the customer's "Covered by" only, then dropped.
+      .select(forCustomer ? `${MOBILE_JOB_LIST_SELECT} insurer` : MOBILE_JOB_LIST_SELECT)
       .populate(MOBILE_JOB_LIST_POPULATE)
       .sort(sort)
       .skip(skip)
@@ -277,6 +279,9 @@ const getJobs = async (req, res) => {
       page === 1 ? Job.countDocuments(filter) : Promise.resolve(null),
     ]);
     if (page === 1) total = totalCount;
+    if (forCustomer) {
+      await require("../../../clicks-shared/services/customerInsurerCover").addInsurerCover(jobs, { dropStamp: true });
+    }
 
     res.json({
       jobs,
@@ -306,12 +311,14 @@ const getCustomerJobs = async (req, res) => {
 
     const jobs = await Job.find(filter)
       // membership + distance are needed to price the row (see below).
-      .select(`${MOBILE_JOB_LIST_SELECT} membership distance_km price_locked inspection_fee`)
+      .select(`${MOBILE_JOB_LIST_SELECT} membership distance_km price_locked inspection_fee insurer`)
       .populate(MOBILE_JOB_LIST_POPULATE)
       .sort({ dateTime: -1 })
       .skip(skip)
       .limit(limit)
       .lean();
+    // "Covered by" for the app; the insurer stamp itself is not sent.
+    await require("../../../clicks-shared/services/customerInsurerCover").addInsurerCover(jobs, { dropStamp: true });
 
     // What the customer was charged, not the base price: one query for the
     // page's parts, then the same pricing the payment screens use. The app
@@ -413,6 +420,11 @@ const updateJobStatus = async (req, res) => {
     invalidateTechSessionCache(job.assignedTechnician);
 
     notifyAdminJobStatusFromReq(req, job);
+
+    // An insurer's case: its portal hears the technician set off (never throws).
+    if (job_status === "en_route") {
+      await require("../../../clicks-shared/services/insurerAlerts").notifyInsurerCase(job, "on_the_way");
+    }
 
     if (job_status === "en_route" && job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "technicianEnRoute", {
@@ -598,6 +610,8 @@ const getJobById = async (req, res) => {
           .lean();
         if (tech) body.job = { ...body.job, assignedTechnician: tech };
       }
+      // "Covered by" for the app (services/customerInsurerCover.js).
+      await require("../../../clicks-shared/services/customerInsurerCover").addInsurerCover(body.job);
     }
     res.json(body);
   } catch (err) {
@@ -702,6 +716,32 @@ const markCompleted = async (req, res) => {
       return res.status(400).json({
         error: "Customer signature is required before completing the job",
       });
+    }
+    // An insurer's case needs its proof photos when INSURER_PHOTOS_REQUIRED=true (services/jobProof.js).
+    {
+      const jobProof = require("../../../clicks-shared/services/jobProof");
+      if (jobProof.photosRequired() && jobProof.isInsurerCase(job)) {
+        const withPhotos = await Job.findById(job._id).select("job_photos.stage").lean();
+        const missing = jobProof.missingPhotoStages(job, withPhotos?.job_photos || []);
+        if (missing.length) {
+          recordTechnicianActivity({
+            req,
+            technicianId: req.user.id,
+            event: "job.complete_blocked",
+            outcome: "blocked",
+            message: "Complete blocked — insurer case photos missing",
+            statusCode: 400,
+            jobId: job._id,
+            jobReference: job.job_reference,
+            metadata: { reason: "photos_missing", missing },
+          });
+          return res.status(400).json({
+            error: jobProof.missingPhotosMessage(missing),
+            code: "PHOTOS_REQUIRED",
+            missing,
+          });
+        }
+      }
     }
     const jobReference =
       typeof req.body?.job_reference === "string" ? req.body.job_reference.trim() : "";
@@ -930,6 +970,9 @@ const markArrived = async (req, res) => {
     invalidateTechSessionCache(job.assignedTechnician);
 
     notifyAdminJobStatusFromReq(req, job);
+
+    // An insurer's case: its portal hears the technician arrived (never throws).
+    await require("../../../clicks-shared/services/insurerAlerts").notifyInsurerCase(job, "arrived");
 
     if (job.customer_id) {
       await notifyCustomerSafe(job.customer_id, "technicianArrived", {
@@ -1650,8 +1693,12 @@ const getCustomerActiveJob = async (req, res) => {
     .populate('source')
     .sort({ createdAt: -1 });
     
-    res.json({ 
-      active_job: await withPricing(activeJob),
+    const activePriced = await withPricing(activeJob);
+    if (activePriced) {
+      await require("../../../clicks-shared/services/customerInsurerCover").addInsurerCover(activePriced);
+    }
+    res.json({
+      active_job: activePriced,
       has_active_job: !!activeJob
     });
   } catch (err) {
@@ -1697,6 +1744,10 @@ const getCustomerSession = async (req, res) => {
     for (const key of ["live_job", "unpaid_job", "active_job"]) {
       if (session[key]) session[key] = await withPricing(session[key]);
     }
+    // "Covered by" for the app on each job of the session.
+    await require("../../../clicks-shared/services/customerInsurerCover").addInsurerCover(
+      ["live_job", "unpaid_job", "active_job"].map((key) => session[key]).filter(Boolean)
+    );
     res.json(session);
   } catch (err) {
     captureHandledError(err, req);
@@ -1912,6 +1963,8 @@ const updateJobDetails = async (req, res) => {
     }
     await job.save();
     invalidateTechSessionCache(job.assignedTechnician);
+    // A dealership's new car had no plate: the one the technician recorded goes on its cover (never throws).
+    if (licensePlate != null) await require("../../../clicks-shared/services/dealerCover").recordPlateFromJob(job);
 
     recordTechnicianActivity({
       req,

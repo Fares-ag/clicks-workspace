@@ -14,11 +14,13 @@ const jwt = require("jsonwebtoken");
 const { HrUser } = require("../../../../clicks-shared/models");
 const { HR_ROLES } = require("../../../../clicks-shared/models/HrUser");
 const registry = require("../../../../clicks-shared/services/countryRegistry");
+const staffAccess = require("../../../../clicks-shared/services/staffAccess");
 const { str, normaliseEmail } = require("../../../../clicks-shared/utils/coerce");
 const { hashPassword, comparePassword } = require("../../utils/authUtils");
 const twoStep = require("../../utils/twoStep");
 const { runUnscoped } = require("../../../../clicks-shared/utils/countryContext");
 const { handler, refuse, audit, cc } = require("../../services/hr/common");
+const rules = require("../../services/staffLoginRules");
 
 const ACCESS_TTL = "8h";
 const SETUP_TTL = "10m";
@@ -39,18 +41,37 @@ const setupTokenFor = (user) =>
     expiresIn: SETUP_TTL,
   });
 
-async function publicUser(user) {
-  const code = registry.countryCodeOf(user);
-  const country = await registry.getCountry(code);
+/**
+ * The countries the portal may switch between: every active country for head
+ * office (as before), the login's own countries when it works in two or more
+ * (staffAccess.countriesPayload: home first, with the role in each), else none.
+ */
+async function switchableCountries(user) {
+  if (staffAccess.isGlobal("hr", user)) {
+    return (await registry.listActiveCountries()).map((c) => ({ code: c.code, name: c.names?.en || c.code }));
+  }
+  if (staffAccess.isMultiCountry("hr", user)) return staffAccess.countriesPayload("hr", user);
+  return [];
+}
+
+/**
+ * The person as the portal shows them. `role` is the role in `code` (the
+ * country being worked in; the home country when none is given). `country`
+ * is the home country.
+ */
+async function publicUser(user, code = null) {
+  const home = staffAccess.homeCodeOf("hr", user);
+  const country = await registry.getCountry(home);
   return {
     id: String(user._id),
     name: user.name,
     email: user.email,
-    role: user.role,
+    role: staffAccess.roleIn("hr", user, code || home) || user.role,
     two_step: Boolean(user.twoStep?.enabledAt),
     country: country
       ? { code: country.code, name: country.names?.en || country.code, currency: country.currency, timezone: country.timezone }
-      : { code, name: code, currency: "QAR", timezone: "Asia/Qatar" },
+      : { code: home, name: home, currency: "QAR", timezone: "Asia/Qatar" },
+    countries: await switchableCountries(user),
   };
 }
 
@@ -136,7 +157,9 @@ const confirmTwoStep = handler(async (req, res) => {
 
 /** GET /me */
 const me = handler(async (req, res) => {
-  const user = await publicUser(req.hrUser);
+  // The role is the one in the country being looked at.
+  const user = await publicUser(req.hrUser, req.country?.code);
+  if (req.hrRole) user.role = req.hrRole;
   const viewing = req.country
     ? {
         code: req.country.code,
@@ -145,11 +168,7 @@ const me = handler(async (req, res) => {
         timezone: req.country.timezone,
       }
     : user.country;
-  let countries = [];
-  if (req.hrUser.role === "head_office") {
-    countries = (await registry.listActiveCountries()).map((c) => ({ code: c.code, name: c.names?.en || c.code }));
-  }
-  res.json({ user, viewing, countries });
+  res.json({ user, viewing, countries: user.countries });
 });
 
 /** POST /auth/password { current, next } */
@@ -159,7 +178,10 @@ const changePassword = handler(async (req, res) => {
   if (!next || next.length < MIN_PASSWORD) {
     throw refuse(400, "WEAK_PASSWORD", `A password needs at least ${MIN_PASSWORD} characters`);
   }
-  const user = await HrUser.findById(req.hrUser._id).select("+password");
+  // By id, whatever country is being looked at: head office looking at
+  // another country is not "in" it, and must still find their own login.
+  const user = await runUnscoped(() => HrUser.findById(req.hrUser._id).select("+password"));
+  if (!user) throw refuse(401, "SESSION_ENDED", "Sign in again");
   if (!(await comparePassword(current || "", user.password))) {
     throw refuse(401, "BAD_PASSWORD", "Your current password is not right");
   }
@@ -183,15 +205,44 @@ const listed = (user) => ({
   created_at: user.createdAt,
 });
 
+/** The asking person's role in the country of this request. */
+const actorRole = (req) => req.hrRole || req.hrUser?.role || null;
+
 /** A manager hands out manager and officer logins; head office is head office's. */
 function roleAllowed(req, role) {
   if (!HR_ROLES.includes(role)) return false;
-  return role !== "head_office" || req.hrUser.role === "head_office";
+  return role !== "head_office" || actorRole(req) === "head_office";
 }
 
-const listUsers = handler(async (_req, res) => {
+const EMAIL_TAKEN_MESSAGE =
+  "An HR login with that email already exists. Adding an existing person to another country is done by head office.";
+
+/**
+ * What this manager may do to a login, in the country they work in.
+ *
+ * A login may work in several countries with a role in each (head office
+ * sets that). A country's manager changes its role in their own country
+ * only; its name, password, two-step and switching it off are head office's
+ * when it also works in another country, and a head office login is head
+ * office's altogether.
+ */
+function canFor(req, user) {
+  const isSelf = String(user._id) === String(req.hrUser?._id);
+  const headOffice = staffAccess.isGlobal("hr", user);
+  if (headOffice && actorRole(req) !== "head_office") {
+    return { edit: false, password: false, remove: false, switch_off: false };
+  }
+  const sole = headOffice || rules.onlyHere("hr", user, cc());
+  return { edit: true, password: sole, remove: false, switch_off: sole && !isSelf };
+}
+
+/** A login as the logins page shows it: its role is the one in this country. */
+const shownHere = (req, user) => ({ ...listed(user), ...rules.countryFields("hr", user, cc(), canFor(req, user)) });
+
+const listUsers = handler(async (req, res) => {
+  // The logins that work in this country: home here, or with it on their list.
   const users = await HrUser.find({}).sort({ createdAt: 1 });
-  res.json({ users: users.map(listed) });
+  res.json({ users: users.map((user) => shownHere(req, user)) });
 });
 
 const createUser = handler(async (req, res) => {
@@ -206,38 +257,63 @@ const createUser = handler(async (req, res) => {
   }
   // Emails are one list across every country.
   if (await runUnscoped(() => HrUser.exists({ email }))) {
-    throw refuse(409, "EMAIL_TAKEN", "An HR login with that email already exists");
+    throw refuse(409, "EMAIL_TAKEN", EMAIL_TAKEN_MESSAGE);
   }
   let user;
   try {
     user = await HrUser.create({ name, email, role, password: await hashPassword(password), countryCode: cc() });
   } catch (err) {
-    if (err?.code === 11000) throw refuse(409, "EMAIL_TAKEN", "An HR login with that email already exists");
+    if (err?.code === 11000) throw refuse(409, "EMAIL_TAKEN", EMAIL_TAKEN_MESSAGE);
     throw err;
   }
   await audit(req, "user.created", { subject: email, detail: { role } });
-  res.status(201).json({ user: listed(user) });
+  res.status(201).json({ user: shownHere(req, user) });
 });
 
 const updateUser = handler(async (req, res) => {
+  // Found only when the login works in this country.
   const user = await HrUser.findById(req.params.id);
   if (!user) throw refuse(404, "NOT_FOUND", "That HR login was not found");
+  const here = cc();
   const isSelf = String(user._id) === String(req.hrUser._id);
+  const headOffice = staffAccess.isGlobal("hr", user);
+  if (!headOffice && !staffAccess.worksIn("hr", user, here)) throw refuse(404, "NOT_FOUND", "That HR login was not found");
+  // A head office login is head office's to change.
+  if (headOffice && actorRole(req) !== "head_office") {
+    throw refuse(403, "HEAD_OFFICE_ONLY", "Only head office changes a head office login");
+  }
   const changes = {};
 
+  let name = null;
   if (req.body?.name !== undefined) {
-    const name = str(req.body.name, { maxLength: 120 }).trim();
+    name = str(req.body.name, { maxLength: 120 }).trim();
     if (!name) throw refuse(400, "MISSING", "A name is needed");
+  }
+  const renames = name !== null && name !== user.name;
+  const switches = req.body?.active !== undefined && Boolean(req.body.active) !== user.isActive;
+  const resets = req.body?.password !== undefined || req.body?.reset_two_step === true;
+  // Who the person is and how they sign in: head office's when they also work elsewhere.
+  if ((renames || switches || resets) && !headOffice && !rules.onlyHere("hr", user, here)) {
+    throw refuse(403, "HEAD_OFFICE_ONLY", rules.HEAD_OFFICE_ONLY_MESSAGE);
+  }
+
+  if (name !== null) {
     user.name = name;
     changes.name = name;
   }
-  if (req.body?.role !== undefined && req.body.role !== user.role) {
+  const roleHere = staffAccess.roleIn("hr", user, here) || user.role;
+  if (req.body?.role !== undefined && req.body.role !== roleHere) {
     if (isSelf) throw refuse(400, "OWN_ROLE", "You cannot change your own role");
-    if (!roleAllowed(req, req.body.role) || !roleAllowed(req, user.role)) {
+    if (!roleAllowed(req, req.body.role) || !roleAllowed(req, roleHere)) {
       throw refuse(400, "BAD_ROLE", "That role cannot be given here");
     }
-    user.role = req.body.role;
-    changes.role = user.role;
+    if (headOffice) {
+      user.role = req.body.role;
+    } else {
+      // This country's role only; the person's other countries keep theirs.
+      rules.setRoleIn("hr", user, here, req.body.role);
+    }
+    changes.role = req.body.role;
   }
   if (req.body?.active !== undefined && Boolean(req.body.active) !== user.isActive) {
     if (isSelf) throw refuse(400, "OWN_ACCOUNT", "You cannot switch off your own login");
@@ -260,7 +336,7 @@ const updateUser = handler(async (req, res) => {
   }
   await user.save();
   await audit(req, "user.updated", { subject: user.email, detail: changes });
-  res.json({ user: listed(user) });
+  res.json({ user: shownHere(req, user) });
 });
 
 module.exports = {

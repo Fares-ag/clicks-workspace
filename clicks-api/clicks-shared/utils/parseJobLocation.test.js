@@ -293,3 +293,42 @@ describe("isExpandableMapsUrl", () => {
     assert.equal(isExpandableMapsUrl("Al Rayyan"), false);
   });
 });
+
+describe("office jobs anywhere in the office's own country (Egypt, 18 Dec)", () => {
+  const { runInCountryScope } = require("./countryContext");
+  const NEW_CAIRO = "30.0300, 31.4700";
+  const ALEXANDRIA = "31.2001, 29.9187";
+  const ABU_DHABI = "24.4539, 54.3773";
+
+  it("the Egypt office may place a job anywhere in Egypt, zones or not", () => {
+    runInCountryScope("EG", () => {
+      assert.deepEqual(parseJobLocation(NEW_CAIRO), { lat: 30.03, lng: 31.47 });
+      assert.deepEqual(parseJobLocation(ALEXANDRIA), { lat: 31.2001, lng: 29.9187 });
+    });
+  });
+
+  it("the Egypt office still may not place one in another market's country", () => {
+    runInCountryScope("EG", () => {
+      assert.equal(parseJobLocation(ABU_DHABI), null);
+      assert.equal(parseJobLocation("51.5074, -0.1278"), null); // London
+    });
+  });
+
+  it("the Qatar office keeps Qatar, and is not given Egypt", () => {
+    runInCountryScope("QA", () => {
+      assert.deepEqual(parseJobLocation("25.2854, 51.5310"), { lat: 25.2854, lng: 51.531 });
+      assert.equal(parseJobLocation(NEW_CAIRO), null);
+    });
+  });
+
+  it("with no country (sockets, scripts) a stored place in any market reads back", () => {
+    assert.deepEqual(parseJobLocation(NEW_CAIRO), { lat: 30.03, lng: 31.47 });
+    assert.equal(parseJobLocation("40.7128, -74.0060"), null); // NYC
+  });
+
+  it("an Egyptian pair is read as typed, not turned round", () => {
+    runInCountryScope("EG", () => {
+      assert.deepEqual(parseJobLocation("30.0444, 31.2357"), { lat: 30.0444, lng: 31.2357 });
+    });
+  });
+});

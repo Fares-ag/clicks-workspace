@@ -14,7 +14,9 @@ const Job = require("../../../clicks-shared/models/Job");
 const Lead = require("../../../clicks-shared/models/Lead");
 const Technician = require("../../../clicks-shared/models/Technician");
 const { JOB_REASSIGN_REASON_LABELS } = require("../../../clicks-shared/constants/jobReassignReasons");
-const { countryMatch, requireCountry } = require("../../../clicks-shared/services/countryRegistry");
+const { requireCountry } = require("../../../clicks-shared/services/countryRegistry");
+const { inCountryFilter } = require("../../../clicks-shared/services/staffAccess");
+const { adminRoleHere } = require("../../../clicks-shared/services/adminCountryStaff");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 /** What each step is called. Anything not listed reads as its code, spaced. */
@@ -461,15 +463,18 @@ async function listStaffActivity(req, res) {
 // GET /api/admins/staff-activity/filters
 async function staffActivityFilters(req, res) {
   try {
-    const staff = await Admin.find(countryMatch(requireCountry(req).code))
-      .select("firstName lastName name email role isActive")
+    // Everyone who works in this country, those who also work elsewhere
+    // included, each with their role here.
+    const code = requireCountry(req).code;
+    const staff = await Admin.find(inCountryFilter(code))
+      .select("firstName lastName name email role isActive countryCode access")
       .sort({ firstName: 1 })
       .lean();
     res.json({
       staff: staff.map((a) => ({
         id: String(a._id),
         name: personName(a),
-        role: a.role || "",
+        role: adminRoleHere(a, code) || a.role || "",
         active: a.isActive !== false,
       })),
       roles: ROLE_OPTIONS,

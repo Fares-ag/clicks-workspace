@@ -51,6 +51,16 @@ router.post(
   },
   jobController.uploadCustomerSignature
 );
+// Proof of the job: the technician's arrival and end photos (controllers/jobPhotoController.js).
+router.post(
+  "/:id/photos",
+  approvedTechnician,
+  (req, res, next) => {
+    const upload = require("../middleware/upload");
+    return upload.withClearErrors(upload.single("photo"))(req, res, next);
+  },
+  require("../controllers/jobPhotoController").uploadJobPhoto
+);
 router.post("/:id/rate", authenticate(["customer"]), jobController.rateJob);
 router.post(
   "/:id/rating-prompted",
@@ -131,6 +141,8 @@ router.delete(
 // The technician takes their own job off hold; it returns to the stage it
 // was held at.
 router.post("/:id/resume", approvedTechnician, jobController.resumeHeldJob);
+// A dealership's car: the technician advises the owner to visit the workshop (controllers/visitAdvisedController.js).
+router.post("/:id/visit-advised", approvedTechnician, require("../controllers/visitAdvisedController").adviseVisit);
 
 router.get("/technicians/nearby", customerOrApprovedTechnician, jobController.findNearbyTechnicians);
 

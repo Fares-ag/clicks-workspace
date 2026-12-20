@@ -206,7 +206,7 @@ async function sendSMS(to, message) {
 
 const sendOTP = async (phone) => {
   const otp = generateOTP(phone);
-  await sendSMS(phone, `Your Clicks OTP is: ${otp}. Valid for 5 minutes.`);
+  await sendSMS(phone, `Your Sanad RSA code is: ${otp}. Valid for 5 minutes.`);
   return otp;
 };
 

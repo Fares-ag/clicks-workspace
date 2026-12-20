@@ -3,8 +3,8 @@ import { useGetVehicleMakesQuery, useGetVehicleModelsByMakeQuery } from "../stor
 import CustomSelect from "./CustomSelect";
 import DatePicker from "./DatePicker";
 import PhoneInput from "./PhoneInput";
+import { marketCallingCode } from "../utils/market";
 import {
-  DEFAULT_COUNTRY_CODE,
   isValidLocalPhone,
   toLocalDigits,
 } from "../utils/phone";
@@ -25,7 +25,7 @@ export default function AddInsuranceModal({ open, onClose, onSuccess }) {
     plateNumber: "",
     vinNumber: "",
     clientName: "",
-    countryCode: DEFAULT_COUNTRY_CODE,
+    countryCode: marketCallingCode(),
     phoneNumber: "",
     subscriptionType: "",
     startDate: "",
@@ -56,7 +56,7 @@ export default function AddInsuranceModal({ open, onClose, onSuccess }) {
         plateNumber: "",
         vinNumber: "",
         clientName: "",
-        countryCode: DEFAULT_COUNTRY_CODE,
+        countryCode: marketCallingCode(),
         phoneNumber: "",
         subscriptionType: "",
         startDate: "",
@@ -88,7 +88,7 @@ export default function AddInsuranceModal({ open, onClose, onSuccess }) {
       plateNumber: "",
       vinNumber: "",
       clientName: "",
-      countryCode: DEFAULT_COUNTRY_CODE,
+      countryCode: marketCallingCode(),
       phoneNumber: "",
       subscriptionType: "",
       startDate: "",

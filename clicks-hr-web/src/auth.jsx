@@ -5,6 +5,24 @@ const AuthContext = createContext(null);
 
 export const ROLE_NAMES = { manager: "HR Manager", officer: "HR Officer", head_office: "Head office HR" };
 
+/** "Egypt", whichever shape the server sent the name in ("Egypt" or {en, ar}). */
+function nameOf(country) {
+  const name = country?.name;
+  if (name && typeof name === "object") return name.en || country.code || "";
+  return name || country?.names?.en || country?.code || "";
+}
+
+/**
+ * The countries this login may look at: [{code, name, role?, home?}].
+ * Head office HR: every open country. Someone who works in several: theirs,
+ * each with their role there. Anyone else: none (no switcher).
+ */
+function countriesOf(me) {
+  return (me?.countries || [])
+    .filter((c) => c && c.code)
+    .map((c) => ({ ...c, name: nameOf(c), role: c.role || "" }));
+}
+
 /** Who is signed in, which country they are looking at, and what they may do. */
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ loading: Boolean(session.token), user: null, viewing: null, countries: [] });
@@ -15,8 +33,18 @@ export function AuthProvider({ children }) {
       return null;
     }
     try {
-      const me = await get("/me");
-      setState({ loading: false, user: me.user, viewing: me.viewing, countries: me.countries || [] });
+      let me;
+      try {
+        me = await get("/me");
+      } catch (err) {
+        // The country looked at is no longer theirs (head office took it
+        // off): back to their own country, still signed in.
+        if (err?.code !== "COUNTRY_NOT_ALLOWED" || !session.country) throw err;
+        session.country = "";
+        me = await get("/me");
+      }
+      // `user.role` is the role in the country looked at (`viewing`).
+      setState({ loading: false, user: me.user, viewing: me.viewing, countries: countriesOf(me) });
       return me.user;
     } catch {
       session.clear();
@@ -42,6 +70,7 @@ export function AuthProvider({ children }) {
         session.clear();
         setState({ loading: false, user: null, viewing: null, countries: [] });
       },
+      /** Look at another country: head office HR, or someone who works in several. */
       setCountry: async (code) => {
         session.country = code;
         await load();

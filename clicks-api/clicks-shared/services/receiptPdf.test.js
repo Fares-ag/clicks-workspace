@@ -149,3 +149,58 @@ test("labels SkipCash payments and unpaid snapshots", async () => {
   })).toString("latin1");
   assert.match(unpaid, /UNPAID/);
 });
+
+test("an Egypt receipt is in pounds and Cairo's clock, not Qatar's (18 Dec 2026)", async () => {
+  const { formatWhenIn, buildCreditNotePdf } = require("./receiptPdf");
+  // Winter: Cairo is UTC+2, an hour behind Doha.
+  assert.equal(formatWhenIn("2026-12-18T19:40:00.000Z", "Africa/Cairo"), "18 Dec 2026, 9:40 PM Cairo time");
+  assert.equal(formatWhenIn("2026-11-07T07:00:00.000Z", "Asia/Qatar"), "7 Nov 2026, 10:00 AM AST");
+  assert.equal(formatWhenIn("2026-11-07T07:00:00.000Z"), "7 Nov 2026, 10:00 AM AST");
+  assert.equal(moneyWords(150, "EGP"), "One hundred and fifty Egyptian pounds only");
+  assert.equal(moneyWords(1, "EGP"), "One Egyptian pound only");
+  assert.equal(moneyWords(20.5, "EGP"), "Twenty Egyptian pounds and fifty piastres only");
+  assert.equal(moneyWords(150, "AED"), "One hundred and fifty UAE dirhams only");
+  assert.equal(moneyWords(12.05, "XYZ"), "Twelve XYZ and 05/100 only");
+  assert.equal(moneyWords(150), "One hundred and fifty Qatari riyals only");
+
+  const job = {
+    job_reference: "EG-1",
+    countryCode: "EG",
+    currency: "EGP",
+    legalName: "Sanad RSA",
+    clientName: "Test Customer",
+    clientMobileNumber: "+201012345678",
+    jobType: "Flat tire",
+    price: 900,
+    payment_method: "cash",
+  };
+  const receipt = {
+    _id: "507f1f77bcf86cd799439012",
+    countryCode: "EG",
+    currency: "EGP",
+    legalName: "Sanad RSA",
+    total_amount: 900,
+    payment_status: "paid",
+    issued_at: "2026-12-18T19:40:00.000Z",
+    credit_notes: [{ number: "CN-1", amount: 100, issued_at: "2026-12-18T20:00:00.000Z", reason: "Test" }],
+  };
+  const text = (await buildReceiptPdf({ receipt, job, repairs: [], photos: [] })).toString("latin1");
+  assert.match(text, /Nine hundred Egyptian pounds only/);
+  assert.match(text, /18 Dec 2026, 9:40 PM Cairo time/);
+  assert.match(text, /-EGP 100\.00/);
+  assert.doesNotMatch(text, /Qatari|QAR|AST|Qatar/);
+
+  const note = (
+    await buildCreditNotePdf({
+      receipt,
+      job,
+      refund: { amount: 100, reason: "Test", completed_at: "2026-12-18T20:00:00.000Z" },
+      creditNote: { number: "CN-1", amount: 100, issued_at: "2026-12-18T20:00:00.000Z" },
+    })
+  ).toString("latin1");
+  assert.match(note, /-EGP 100\.00/);
+  assert.match(note, /One hundred Egyptian pounds only/);
+  assert.match(note, /Original total EGP 900\.00/);
+  assert.match(note, /10:00 PM Cairo time/);
+  assert.doesNotMatch(note, /Qatari|QAR|AST|Qatar/);
+});

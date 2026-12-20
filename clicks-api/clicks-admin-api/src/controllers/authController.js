@@ -2,6 +2,7 @@ const Admin = require("../models/Admin");
 const PasswordReset = require("../models/PasswordReset");
 const { hashPassword, comparePassword, generateAccessToken, generateRefreshToken } = require("../utils/authUtils");
 const { countryCodeOf } = require("../../../clicks-shared/services/countryRegistry");
+const { countriesPayload } = require("../../../clicks-shared/services/staffAccess");
 const { recordAudit } = require("../utils/auditLog");
 
 /** Sign-ins go in the staff activity log (Dispatcher Logs). Never holds up a sign-in. */
@@ -135,6 +136,10 @@ async function login(req, res) {
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
 
+    // The countries this login works in, home first, with its role in each
+    // ([] for a Super Admin, who works from head office).
+    const countries = await countriesPayload("admin", admin);
+
     // For head office's access list. Never holds up or fails a sign-in.
     Admin.updateOne({ _id: admin._id }, { $set: { lastLoginAt: new Date() } }, { timestamps: false }).catch(() => {});
     auditSignIn(req, admin, "admin.login");
@@ -150,7 +155,8 @@ async function login(req, res) {
         email: admin.email,
         phone: admin.phone,
         profilePicture: admin.profilePicture
-      }
+      },
+      countries,
     });
   } catch (err) {
     console.error("login failed:", err.message);
@@ -481,6 +487,8 @@ async function me(req, res) {
         phone: admin.phone,
         profilePicture: admin.profilePicture,
       },
+      // Home first, with the role in each; [] for a Super Admin.
+      countries: await countriesPayload("admin", admin),
     });
   } catch (err) {
     console.error("me failed:", err.message);

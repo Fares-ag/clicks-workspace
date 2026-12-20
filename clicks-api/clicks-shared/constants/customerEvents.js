@@ -17,6 +17,19 @@ function money(value) {
   return n.toFixed(2);
 }
 
+/**
+ * The currency an amount is in: the job's (or refund's) own, sent with the
+ * event; riyals when none is sent, as every amount was before countries.
+ * Egypt's customers read pounds (18 Dec 2026).
+ */
+const CURRENCY_AR = { QAR: "ر.ق", EGP: "ج.م", AED: "د.إ", SAR: "ر.س" };
+function currencyOf(data = {}) {
+  return String(data.currency || "QAR").trim().toUpperCase() || "QAR";
+}
+function currencyAr(code) {
+  return CURRENCY_AR[code] || code;
+}
+
 function clip(text, max = 140) {
   const s = String(text || "").trim();
   if (!s) return "";
@@ -148,9 +161,9 @@ const CUSTOMER_EVENTS = {
     type: "job_completed",
     copy: () => ({
       title: "Service complete",
-      body: "Your service has been completed. Thank you for using Clicks!",
+      body: "Your service has been completed. Thank you for using Sanad RSA!",
       title_ar: "اكتملت الخدمة",
-      body_ar: "تم إكمال خدمتك. شكراً لاستخدامك كليكس!",
+      body_ar: "تم إكمال خدمتك. شكراً لاستخدامك سند!",
     }),
   },
   jobCancelled: {
@@ -175,14 +188,15 @@ const CUSTOMER_EVENTS = {
     type: "inspection_fee_due",
     copy: (d) => {
       const amount = money(d.amount);
+      const cur = currencyOf(d);
       return {
         title: "Pay to confirm your request",
         body: amount != null
-          ? `Pay the QAR ${amount} inspection fee in the app and we will send your technician.`
+          ? `Pay the ${cur} ${amount} inspection fee in the app and we will send your technician.`
           : "Pay the inspection fee in the app and we will send your technician.",
         title_ar: "ادفع لتأكيد طلبك",
         body_ar: amount != null
-          ? `ادفع رسوم الفحص ${amount} ر.ق في التطبيق وسنرسل الفني إليك.`
+          ? `ادفع رسوم الفحص ${amount} ${currencyAr(cur)} في التطبيق وسنرسل الفني إليك.`
           : "ادفع رسوم الفحص في التطبيق وسنرسل الفني إليك.",
       };
     },
@@ -209,11 +223,12 @@ const CUSTOMER_EVENTS = {
     type: "payment_received",
     copy: (d) => {
       const amount = money(d.amount ?? d.paid_amount ?? d.total_amount);
+      const cur = currencyOf(d);
       return {
         title: "Payment received",
-        body: amount != null ? `Payment of QAR ${amount} confirmed. Thank you!` : "Payment confirmed. Thank you!",
+        body: amount != null ? `Payment of ${cur} ${amount} confirmed. Thank you!` : "Payment confirmed. Thank you!",
         title_ar: "تم استلام الدفع",
-        body_ar: amount != null ? `تم تأكيد دفع ${amount} ر.ق. شكراً لك!` : "تم تأكيد الدفع. شكراً لك!",
+        body_ar: amount != null ? `تم تأكيد دفع ${amount} ${currencyAr(cur)}. شكراً لك!` : "تم تأكيد الدفع. شكراً لك!",
       };
     },
   },
@@ -224,7 +239,7 @@ const CUSTOMER_EVENTS = {
       return {
         title: "Refund processed",
         body: amount != null
-          ? `We refunded QAR ${amount}. It can take a few days to reach your account.`
+          ? `We refunded ${currencyOf(d)} ${amount}. It can take a few days to reach your account.`
           : "Your refund was processed. It can take a few days to reach your account.",
         title_ar: "تم رد المبلغ",
         body_ar: "تمت معالجة استرداد المبلغ وقد يستغرق وصوله بضعة أيام.",
@@ -234,9 +249,9 @@ const CUSTOMER_EVENTS = {
   sosInCall: {
     type: "sos_update",
     copy: () => ({
-      title: "Clicks support",
+      title: "Sanad RSA support",
       body: "An operator is reviewing your request and will call you shortly.",
-      title_ar: "دعم كليكس",
+      title_ar: "دعم سند",
       body_ar: "يراجع أحد موظفينا طلبك وسيتصل بك قريباً.",
     }),
   },
@@ -293,9 +308,9 @@ const CUSTOMER_EVENTS = {
     type: "support_ticket_reply",
     copy: (d) => ({
       title: d.ticket_number ? `Reply on ticket ${d.ticket_number}` : "Support replied",
-      body: clip(d.message, 160) || "Clicks Support replied to your request.",
+      body: clip(d.message, 160) || "Sanad RSA support replied to your request.",
       title_ar: "رد على طلبك",
-      body_ar: "رد فريق دعم كليكس على طلبك.",
+      body_ar: "رد فريق دعم سند على طلبك.",
     }),
   },
   supportTicketStatus: {
@@ -367,9 +382,9 @@ function customerCopyForEvent(event, data = {}) {
   const spec = customerEventSpec(event);
   if (!spec) {
     return {
-      title: "Clicks",
+      title: "Sanad RSA",
       body: "You have a new update on your request.",
-      title_ar: "كليكس",
+      title_ar: "سند",
       body_ar: "لديك تحديث جديد على طلبك.",
     };
   }

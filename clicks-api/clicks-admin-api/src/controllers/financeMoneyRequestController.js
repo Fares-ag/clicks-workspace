@@ -112,7 +112,12 @@ async function serializeForFinance(docs) {
     technicianIds.length
       ? Technician.find({ _id: { $in: technicianIds } }).select("firstName lastName phone").lean()
       : [],
-    userIds.length ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean() : [],
+    // A finance login's name, whichever countries it works in now.
+    userIds.length
+      ? require("../../../clicks-shared/utils/countryContext").runUnscoped(() =>
+          FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
+        )
+      : [],
     adminIds.length ? Admin.find({ _id: { $in: adminIds } }).select("firstName lastName").lean() : [],
     settlementIds.length
       ? TechnicianSettlement.find({ _id: { $in: settlementIds } }).select("number status").lean()

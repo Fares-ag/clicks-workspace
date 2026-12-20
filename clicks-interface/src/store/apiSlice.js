@@ -1,5 +1,6 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { setCredentials, logout } from "./authSlice";
+import { leaveMarket } from "./marketSlice";
 import { getRoleFromToken } from "../utils/authRole";
 
 const rawBase = fetchBaseQuery({
@@ -9,12 +10,16 @@ const rawBase = fetchBaseQuery({
     if (token) {
       headers.set("authorization", `Bearer ${token}`);
     }
-    // A Super Admin works inside the country they entered. The server reads
-    // this from nobody else: for every other role the header is ignored.
+    // The country this tab works in, for everyone who has one chosen: a
+    // Super Admin the country entered from head office, anyone else the one
+    // picked from their own list. The server accepts it only from a login
+    // that works there (403 COUNTRY_NOT_ALLOWED otherwise) and runs the
+    // request with the login's role in that country. No market: the server
+    // uses the login's home country, as it always did.
     // A request that names its own country (head office asking each country
     // in turn) keeps it.
     const market = getState().market?.code;
-    if (market && getState().auth.user?.role === "Super Admin" && !headers.has("x-country")) {
+    if (token && market && !headers.has("x-country")) {
       headers.set("x-country", market);
     }
     return headers;
@@ -182,6 +187,20 @@ async function baseQueryWithReauth(args, api, extraOptions) {
     }
   }
 
+  // Head office took the country this tab works in off this login. Forget it
+  // and start again: the page reloads in their home country, or asks which
+  // country when they still have several. (A Super Admin may open any
+  // country, so this is never about them.)
+  if (
+    result.error?.status === 403 &&
+    result.error?.data?.code === "COUNTRY_NOT_ALLOWED" &&
+    api.getState().market?.code &&
+    api.getState().auth.user?.role !== "Super Admin"
+  ) {
+    api.dispatch(leaveMarket());
+    window.location.reload();
+  }
+
   return result;
 }
 
@@ -204,6 +223,8 @@ export const apiSlice = createApi({
     "FinanceOverview",
     "FinanceUser",
     "HrUser",
+    "Insurer",
+    "InsurerCar",
     "Job",
     "Lead",
     "LiveMapTechnician",
@@ -231,6 +252,7 @@ export const apiSlice = createApi({
     "TechnicianPerformance",
     "TechnicianSettlements",
     "TechnicianStats",
+    "TowPartner",
     "Vehicle",
     "VehicleInsurance",
     "VehicleMake",

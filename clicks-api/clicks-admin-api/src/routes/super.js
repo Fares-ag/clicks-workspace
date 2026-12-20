@@ -46,6 +46,16 @@ router.post("/people/new-password/set-up-accounts", ...hq, people.askSeedAccount
 router.post("/people/:id/new-password", ...hq, people.askNewPassword);
 router.post("/people/:id/two-step/reset", ...hq, people.resetTwoStep);
 
+// Staff logins of all three kinds (admin site, finance, HR): who works in
+// which countries, with which role in each. These carry the kind in the
+// address, so they never meet the admin-only /people/:id/... routes.
+const staffLogins = require("../controllers/superStaffController");
+router.get("/people", ...hq, staffLogins.list);
+router.post("/people", ...hq, staffLogins.create);
+router.put("/people/:kind/:id/access", ...hq, staffLogins.setAccess);
+router.post("/people/:kind/:id/active", ...hq, staffLogins.setActive);
+router.post("/people/:kind/:id/password", ...hq, staffLogins.setPassword);
+
 // Prices, marketing, announcements, the group budget and the daily summary.
 const extras = require("../controllers/superExtrasController");
 router.get("/insights/prices", ...hq, extras.prices);

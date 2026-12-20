@@ -10,6 +10,10 @@ const OUTBOX_TYPES = {
   TECH_API_NOTIFY: "tech_api_notify",
   /** Deliver an already-written customer inbox row (socket + push) via the tech API. */
   CUSTOMER_NOTIFY: "customer_notify",
+  /** Insurance portal alert by email (services/insurerAlerts.js); the admin API sends it. */
+  INSURER_ALERT_EMAIL: "insurer.alert.email",
+  /** Insurance portal alert by text (services/insurerAlerts.js); the tech API sends it. */
+  INSURER_ALERT_SMS: "insurer.alert.sms",
 };
 
 /** Cross-API notify calls fail fast; the outbox retries them (scenario 68). */
@@ -228,6 +232,12 @@ async function dispatchEvent(event) {
       break;
     case OUTBOX_TYPES.TECHNICIAN_CREDIT:
       await dispatchTechnicianCredit(event.payload);
+      break;
+    case OUTBOX_TYPES.INSURER_ALERT_EMAIL:
+      await require("./insurerAlerts").deliverAlertEmail(event.payload, event);
+      break;
+    case OUTBOX_TYPES.INSURER_ALERT_SMS:
+      await require("./insurerAlerts").deliverAlertText(event.payload, event);
       break;
     default:
       throw new Error(`Unknown outbox event type: ${event.type}`);

@@ -1,13 +1,16 @@
 import { createSlice } from "@reduxjs/toolkit";
 
 /**
- * The country a Super Admin has entered, for this browser tab.
+ * The country this browser tab works in.
  *
- * Everyone else works in the country they were hired into and the server
- * knows it from their sign-in; nothing is kept here for them. A Super Admin
- * picks one country at a time: it is sent with every request (X-Country,
- * see apiSlice.js) and kept in sessionStorage, so it lasts for the tab and
- * is gone when the tab closes.
+ * A Super Admin enters one from head office (?enter=EG). Someone who works
+ * in several countries picks one of theirs after signing in (see
+ * components/MarketGate.jsx). Someone with one country has nothing kept
+ * here: the server knows it from their sign-in.
+ *
+ * It is sent with every request (X-Country, see apiSlice.js) and on the
+ * admin socket, and kept in sessionStorage, so it lasts for the tab and is
+ * gone when the tab closes.
  */
 const KEY = "sanad.market";
 

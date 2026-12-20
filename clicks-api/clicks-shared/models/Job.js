@@ -306,6 +306,72 @@ const JobSchema = new mongoose.Schema(
     // Business portal — set when the job was submitted via a business portal
     business_id: { type: mongoose.Schema.Types.ObjectId, ref: "Business" },
     businessName: { type: String },
+    /**
+     * Insurer cover (services/insurerCover.js): set when the car is on an
+     * insurer's covered list at the time the job is made. `covered` says the
+     * insurer pays for this visit; false with a `reason` when the car is the
+     * insurer's but this visit is not covered (limit used, service not in
+     * the contract).
+     */
+    insurer: {
+      insurer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Insurer", default: null },
+      insurerName: { type: String, default: "" },
+      /** The number the insurer and dispatch quote for this case ("SAN-00012"). */
+      caseNumber: { type: String, default: "", trim: true },
+      covered_vehicle_id: { type: mongoose.Schema.Types.ObjectId, ref: "CoveredVehicle", default: null },
+      // The plate as the insurer wrote it on its list (a job's own plate loses its spaces).
+      plate: { type: String, default: "" },
+      covered: { type: Boolean, default: false },
+      reason: { type: String, default: "" },
+      policyNumber: { type: String, default: "", trim: true },
+      claimNumber: { type: String, default: "", trim: true, maxlength: 80 },
+      checked_at: { type: Date, default: null },
+      /** The insurer's staff member who opened the case on their portal. */
+      opened_by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+      /** When the insurer (or its customer) asked: arrival is measured from here. */
+      requested_at: { type: Date, default: null },
+      /**
+       * A dealership's car is towed to the dealership's own service centre
+       * (services/dealerCover.js): which one, and when its After-sales team
+       * received the car, had it ready and gave it back. Only on such jobs.
+       */
+      towDestination: {
+        type: new mongoose.Schema(
+          {
+            branch_id: { type: mongoose.Schema.Types.ObjectId, ref: "DealerBranch", default: null },
+            name: { type: String, default: "", maxlength: 160 },
+            address: { type: String, default: "", maxlength: 400 },
+            location: { lat: { type: Number, default: null }, lng: { type: Number, default: null } },
+            distance_km: { type: Number, default: null },
+            received_at: { type: Date, default: null },
+            ready_at: { type: Date, default: null },
+            returned_at: { type: Date, default: null },
+          },
+          { _id: false }
+        ),
+        default: undefined,
+      },
+    },
+    /**
+     * A technician advised the car's owner to visit the workshop (POST
+     * /api/jobs/:id/visit-advised). Sent back to the dealership whose car it
+     * is; its After-sales team calls the owner and records how it went.
+     */
+    workshopVisitAdvised: {
+      type: new mongoose.Schema(
+        {
+          note: { type: String, default: "", maxlength: 1000 },
+          at: { type: Date, default: null },
+          by_technician: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
+          status: { type: String, enum: ["new", "called", "booked", "not_needed"], default: "new" },
+          status_note: { type: String, default: "", maxlength: 500 },
+          status_at: { type: Date, default: null },
+          status_by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
     created_by_business_user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "BusinessUser",
@@ -324,6 +390,31 @@ const JobSchema = new mongoose.Schema(
     // Soft-launch completion extras (filenames until media upload exists)
     completion_notes: { type: String, maxlength: 2000, default: "" },
     completion_photos: [{ type: String }],
+    /**
+     * Photos the technician takes as proof of the job (services/jobProof.js):
+     * one or more on arrival and at the end. `url` is a blob URL, or an inline
+     * data: URL where there is no blob storage, so the list is left out of
+     * every read unless asked for (`.select("+job_photos")` or its sub-paths).
+     */
+    job_photos: {
+      type: [
+        new mongoose.Schema(
+          {
+            stage: { type: String, enum: ["arrival", "end"], required: true },
+            url: { type: String, required: true },
+            mimetype: { type: String, default: "image/jpeg" },
+            taken_at: { type: Date, default: null },
+            lat: { type: Number, default: null },
+            lng: { type: Number, default: null },
+            uploaded_at: { type: Date, default: Date.now },
+            by_technician: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
+          },
+          { _id: true }
+        ),
+      ],
+      default: undefined,
+      select: false,
+    },
     // Customer e-signature before job close
     customerSignatureUrl: { type: String, default: "" },
     customerSignedAt: { type: Date, default: null },
@@ -453,6 +544,25 @@ JobSchema.index({ customer_id: 1, dateTime: -1 });
 JobSchema.index({ businessName: 1 });
 // business portal conditional polling freshness probe
 JobSchema.index({ business_id: 1, updatedAt: -1 });
+// insurer cover: visits a covered car has used in its cover period
+JobSchema.index(
+  { "insurer.covered_vehicle_id": 1, createdAt: -1 },
+  { partialFilterExpression: { "insurer.covered_vehicle_id": { $type: "objectId" } } }
+);
+// insurer portal: an insurer's cases, newest first, and its open ones
+JobSchema.index(
+  { "insurer.insurer_id": 1, createdAt: -1 },
+  { partialFilterExpression: { "insurer.insurer_id": { $type: "objectId" } } }
+);
+// dealership portal: cars towed to its service centres, and workshop visits advised
+JobSchema.index(
+  { "insurer.insurer_id": 1, "insurer.towDestination.branch_id": 1, createdAt: -1 },
+  { partialFilterExpression: { "insurer.towDestination.branch_id": { $type: "objectId" } } }
+);
+JobSchema.index(
+  { "insurer.insurer_id": 1, "workshopVisitAdvised.at": -1 },
+  { partialFilterExpression: { "workshopVisitAdvised.at": { $type: "date" } } }
+);
 
 JobSchema.index({ job_status: 1, assignedTechnician: 1, createdAt: -1 });
 // tech session + dashboard counts: Job.find({ assignedTechnician, job_status })

@@ -30,7 +30,8 @@ function actorFromReq(req) {
     return {
       type: "finance",
       id: String(req.financeUser._id),
-      role: req.financeUser.role || "",
+      // The role in the country of this request (a login may work in several).
+      role: req.financeRole || req.financeUser.role || "",
       name: req.financeUser.name || "",
     };
   }
@@ -43,7 +44,7 @@ function actorFromReq(req) {
 }
 
 function canApproveRefunds(req) {
-  if (req.financeUser) return req.financeUser.role === FINANCE_REFUND_APPROVER;
+  if (req.financeUser) return (req.financeRole || req.financeUser.role) === FINANCE_REFUND_APPROVER;
   return ADMIN_REFUND_APPROVERS.has(req.user?.role);
 }
 

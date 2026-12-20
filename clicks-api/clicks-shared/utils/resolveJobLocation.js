@@ -83,9 +83,12 @@ async function geocodeQueryDetailed(query) {
   const key = getMapsKey();
   if (!key) return null;
 
+  // Prefer places in the country being worked in: "Nasr City" from the
+  // Egypt office is the one in Cairo. Outside a country scope, Qatar.
+  const { currentCountryCode } = require("./countryContext");
   const params = new URLSearchParams({
     address: String(query).trim(),
-    region: "qa",
+    region: String(currentCountryCode() || "QA").toLowerCase(),
     key,
   });
   const url = `${GOOGLE_MAPS_BASE}/geocode/json?${params.toString()}`;
@@ -152,6 +155,9 @@ async function resolveJobLocationDetailed(raw) {
   const s = String(raw).trim();
   if (!s) return null;
   const label = locationLabelFromInput(s);
+  // The check below reads the zones without waiting; load them first after a
+  // restart, or the first job of the day outside Qatar is refused.
+  await require("./serviceAreas").ensureServiceAreasSnapshot();
 
   const direct = parseJobLocationDetailed(s);
   if (direct) {

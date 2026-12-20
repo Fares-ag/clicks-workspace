@@ -5,17 +5,26 @@ import SuccessModal from "../../components/SuccessModal.jsx";
 import FilterDropdown from "../../components/FilterDropdown.jsx";
 import AddAdminModal from "../../components/AddAdminModal.jsx";
 import EditAdminModal from "../../components/EditAdminModal.jsx";
+import ConfirmationModal from "../../components/ConfirmationModal.jsx";
 import {
+  useDeleteAdminMutation,
   useGetAdminsQuery,
   useToggleAdminStatusMutation
 } from "../../store/adminApi.js";
+import { staffRow, useStaffContext } from "../../utils/staffRows";
 import "./AdminManagement.css";
 
-function AdminStatusToggle({ active, onToggle }) {
+const COUNTRY_GM = "Country GM";
+
+function AdminStatusToggle({ active, onToggle, disabled, title }) {
   return (
     <button
+      type="button"
       className={`admin-activation-toggle${active ? " active" : ""}`}
-      onClick={onToggle}
+      onClick={disabled ? undefined : onToggle}
+      disabled={disabled}
+      title={title}
+      aria-label={active ? "Switch off" : "Switch on"}
     >
       <span
         className="admin-activation-toggle-dot"
@@ -25,15 +34,22 @@ function AdminStatusToggle({ active, onToggle }) {
   );
 }
 
-function AdminActions({ onEdit, onView }) {
+function AdminActions({ onEdit, onView, onRemove, removeLabel }) {
   return (
     <div className="admin-actions">
-      <button className="admin-action-btn" onClick={onEdit}>
-        <img src="/icons/pencil.svg" alt="Edit" />
-      </button>
-      <button className="admin-action-btn" onClick={onView}>
+      {onEdit && (
+        <button type="button" className="admin-action-btn" onClick={onEdit} title="Edit">
+          <img src="/icons/pencil.svg" alt="Edit" />
+        </button>
+      )}
+      <button type="button" className="admin-action-btn" onClick={onView} title="View">
         <img src="/icons/eye.svg" alt="View" />
       </button>
+      {onRemove && (
+        <button type="button" className="admin-action-btn" onClick={onRemove} title={removeLabel}>
+          <img src="/icons/trash.svg" alt={removeLabel} />
+        </button>
+      )}
     </div>
   );
 }
@@ -43,12 +59,16 @@ function AdminManagement() {
   const filterButtonRef = useRef(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState({});
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [success, setSuccess] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editAdminId, setEditAdminId] = useState(null);
+  const [editRow, setEditRow] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const [actionError, setActionError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const { market, hereName, actorIsSuperAdmin } = useStaffContext();
 
   // API Hooks
   const { data, isLoading, refetch } = useGetAdminsQuery({
@@ -59,22 +79,48 @@ function AdminManagement() {
     status: filters.status === "Active" ? true : filters.status === "Inactive" ? false : undefined
   });
   const [toggleAdminStatus] = useToggleAdminStatusMutation();
+  const [deleteAdmin] = useDeleteAdminMutation();
+
+  /** One row as this page sees it: role here, other countries, what may be done. */
+  const view = (row) => staffRow(row, { market, actorIsSuperAdmin });
 
   const handleToggleActive = async (adminId, currentStatus) => {
+    setActionError("");
     try {
-      await toggleAdminStatus({ 
-        id: adminId, 
-        isActive: !currentStatus 
+      await toggleAdminStatus({
+        id: adminId,
+        isActive: !currentStatus
       }).unwrap();
       refetch();
     } catch (err) {
       console.error("Error toggling admin status:", err);
+      setActionError(err?.data?.message || "That could not be changed. Try again.");
     }
   };
 
   const handleEdit = (admin) => {
     setEditAdminId(admin._id);
+    setEditRow(admin);
     setEditModalOpen(true);
+  };
+
+  const handleRemove = async () => {
+    const row = removing;
+    if (!row) return;
+    setActionError("");
+    const name = `${row.firstName || ""} ${row.lastName || ""}`.trim() || "This admin";
+    try {
+      const answer = await deleteAdmin(row._id).unwrap();
+      refetch();
+      setSuccess(
+        answer?.removed_from
+          ? { title: `Removed from ${hereName}`, subtitle: `${name} no longer works in ${hereName}. Their other countries are not changed.` }
+          : { title: "Admin deleted", subtitle: `${name} can no longer sign in.` }
+      );
+    } catch (err) {
+      console.error("Error removing admin:", err);
+      setActionError(err?.data?.message || "That could not be done. Try again.");
+    }
   };
 
   const handleSearch = (value) => {
@@ -109,11 +155,15 @@ function AdminManagement() {
       dataIndex: "name",
       width: "flex",
       mobile: { featured: true, order: 1 },
-      render: (row) => (
-        <span className="admin-name-text">
-          {`${row.firstName} ${row.lastName}`}
-        </span>
-      )
+      render: (row) => {
+        const { alsoIn } = view(row);
+        return (
+          <span className="admin-name-text">
+            {`${row.firstName} ${row.lastName}`}
+            {alsoIn && <span className="admin-also-in">{alsoIn}</span>}
+          </span>
+        );
+      }
     },
     {
       title: "Phone Number",
@@ -142,9 +192,10 @@ function AdminManagement() {
       key: "role",
       dataIndex: "role",
       width: "136px",
+      // The role in this country: someone in several can hold another elsewhere.
       render: (row) => (
         <span className="admin-role-cell">
-          {row.role}
+          {view(row).role}
         </span>
       )
     },
@@ -153,24 +204,38 @@ function AdminManagement() {
       key: "status",
       dataIndex: "status",
       width: "flex",
-      render: (row) => (
-        <AdminStatusToggle
-          active={row.isActive}
-          onToggle={() => handleToggleActive(row._id, row.isActive)}
-        />
-      )
+      render: (row) => {
+        const { can, lockedNote } = view(row);
+        return (
+          <AdminStatusToggle
+            active={row.isActive}
+            disabled={!can.switch_off}
+            title={can.switch_off ? undefined : lockedNote || "Head office changes this."}
+            onToggle={() => handleToggleActive(row._id, row.isActive)}
+          />
+        );
+      }
     },
     {
       title: "Action",
       key: "action",
       dataIndex: "action",
       width: "120px",
-      render: (row) => (
-        <AdminActions
-          onEdit={() => handleEdit(row)}
-          onView={() => navigate(`/admin-management/${row._id}`)}
-        />
-      )
+      render: (row) => {
+        const { can, multi, role } = view(row);
+        // A Country GM is head office's to change; so is a role nobody here
+        // may give. With nothing to change here, there is no Edit.
+        const roleLocked = role === COUNTRY_GM && !actorIsSuperAdmin;
+        const editable = !roleLocked || can.edit;
+        return (
+          <AdminActions
+            onEdit={editable ? () => handleEdit(row) : null}
+            onView={() => navigate(`/admin-management/${row._id}`)}
+            onRemove={can.remove ? () => setRemoving(row) : null}
+            removeLabel={multi ? `Remove from ${hereName}` : "Delete"}
+          />
+        );
+      }
     }
   ];
 
@@ -191,6 +256,11 @@ function AdminManagement() {
           + Add New Admin
         </button>
       </div>
+      {actionError && (
+        <p className="admin-management-error" role="alert">
+          {actionError}
+        </p>
+      )}
       <DataTable
         columns={columns}
         data={data?.admins || []}
@@ -218,7 +288,7 @@ function AdminManagement() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onSuccess={() => {
-          setShowSuccess(true);
+          setSuccess({ title: "Admin Updated", subtitle: "The admin was successfully updated." });
           setModalOpen(false);
           refetch();
         }}
@@ -227,17 +297,31 @@ function AdminManagement() {
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         adminId={editAdminId}
+        row={editRow}
         onSuccess={() => {
-          setShowSuccess(true);
+          setSuccess({ title: "Admin Updated", subtitle: "The admin was successfully updated." });
           setEditModalOpen(false);
           refetch();
         }}
       />
+      <ConfirmationModal
+        open={Boolean(removing)}
+        onClose={() => setRemoving(null)}
+        onConfirm={handleRemove}
+        title={removing && view(removing).multi ? `Remove from ${hereName}?` : "Delete this admin?"}
+        message={
+          removing
+            ? view(removing).multi
+              ? `${removing.firstName} ${removing.lastName} will no longer work in ${hereName}. ${view(removing).alsoIn}: that stays as it is.`
+              : `${removing.firstName} ${removing.lastName} will no longer be able to sign in. This cannot be undone.`
+            : ""
+        }
+      />
       <SuccessModal
-        open={showSuccess}
-        onClose={() => setShowSuccess(false)}
-        title="Admin Updated"
-        subtitle="The admin was successfully updated."
+        open={Boolean(success)}
+        onClose={() => setSuccess(null)}
+        title={success?.title || ""}
+        subtitle={success?.subtitle || ""}
       />
     </div>
   );

@@ -132,7 +132,7 @@ function AdminLayout() {
   const store = useStore();
   const { user, token } = useSelector((state) => state.auth);
   const hasToken = Boolean(token);
-  // The country a Super Admin has entered (null for everyone else).
+  // The country this tab works in (null for someone with one country).
   const marketCode = useSelector((state) => state.market?.code || null);
   const userId = user?._id || user?.id;
   // SOS alerts, bookings and job events belong to dispatch. A role outside it
@@ -349,8 +349,10 @@ function AdminLayout() {
       reconnectionDelayMax: 10000,
       // Read on every (re)connect, so a refreshed sign-in is used at once and
       // a token refresh does not tear down a live connection.
-      // A Super Admin hears the country they entered; for everyone else the
-      // server uses the country they were hired into and ignores this.
+      // `country`: the country this tab works in, for everyone who has one
+      // chosen (a Super Admin's entered country, or the one picked by
+      // someone with several). The server hears only from a login that
+      // works there. None chosen: the login's home country.
       auth: (cb) => {
         const current = store.getState().auth?.token;
         cb(marketCode ? { token: current, country: marketCode } : { token: current });

@@ -21,10 +21,12 @@ const { recordAudit } = require("../utils/auditLog");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const emailService = require("../utils/emailService");
 const { SUPPORT_TICKET_ACCESS } = require("../middleware/rbac");
+const { requireCountry } = require("../../../clicks-shared/services/countryRegistry");
 const {
-  countryMatch,
-  requireCountry,
-} = require("../../../clicks-shared/services/countryRegistry");
+  ADMIN_ACCESS_FIELDS,
+  adminsWithRoleIn,
+  adminRoleHere,
+} = require("../../../clicks-shared/services/adminCountryStaff");
 
 function adminName(admin) {
   return admin ? `${admin.firstName || ""} ${admin.lastName || ""}`.trim() : "";
@@ -337,15 +339,18 @@ async function updateTicket(req, res) {
       if (raw !== null && raw !== "" && !assignee) {
         return res.status(400).json({ message: "Invalid assignee", code: "INVALID_ASSIGNEE" });
       }
-      // Someone who can work tickets: yourself, or active staff of this market.
+      // Someone who can work tickets: yourself, or active staff of this market
+      // (with a ticket role in this market: someone in several countries may
+      // hold another role elsewhere).
       if (assignee) {
         const isMe = String(assignee) === String(req.user.id);
-        const allowed = await Admin.exists({
-          _id: assignee,
-          isActive: true,
-          role: { $in: [...SUPPORT_TICKET_ACCESS] },
-          ...(isMe ? {} : countryMatch(requireCountry(req).code)),
-        });
+        const person = await Admin.findOne({ _id: assignee, isActive: true })
+          .select(ADMIN_ACCESS_FIELDS)
+          .lean();
+        const roleHere = isMe
+          ? req.user.role
+          : adminRoleHere(person, requireCountry(req).code);
+        const allowed = Boolean(person) && SUPPORT_TICKET_ACCESS.has(roleHere);
         if (!allowed) {
           return res.status(400).json({
             message: "That person cannot be given support tickets",
@@ -474,17 +479,18 @@ async function addNote(req, res) {
 // GET /api/contact-us/assignees  The staff of this market who can be given a ticket.
 async function listAssignees(req, res) {
   try {
+    const code = requireCountry(req).code;
     const rows = await Admin.find({
       isActive: true,
-      role: { $in: [...SUPPORT_TICKET_ACCESS] },
-      ...countryMatch(requireCountry(req).code),
+      // Working here with a ticket role here (also those who work elsewhere too).
+      ...adminsWithRoleIn(code, [...SUPPORT_TICKET_ACCESS]),
     })
-      .select("firstName lastName role")
+      .select(`firstName lastName ${ADMIN_ACCESS_FIELDS}`)
       .sort({ firstName: 1, lastName: 1 })
       .limit(200)
       .lean();
     res.json({
-      assignees: rows.map((a) => ({ id: a._id, name: adminName(a), role: a.role })),
+      assignees: rows.map((a) => ({ id: a._id, name: adminName(a), role: adminRoleHere(a, code) })),
     });
   } catch (err) {
     console.error("listAssignees failed:", err.message);

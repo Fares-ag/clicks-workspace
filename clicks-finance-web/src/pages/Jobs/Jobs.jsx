@@ -120,6 +120,8 @@ function Jobs() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const token = useSelector((state) => state.auth.token);
+  // The country chosen by someone who keeps several countries' books.
+  const marketCode = useSelector((state) => state.auth.marketCode);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
@@ -212,7 +214,12 @@ function Jobs() {
       const qs = new URLSearchParams(filters).toString();
       const response = await fetch(
         `${API_BASE_URL}/finance/jobs/export.csv${qs ? `?${qs}` : ""}`,
-        { method: "GET", headers: token ? { authorization: `Bearer ${token}` } : {} }
+        {
+          method: "GET",
+          headers: token
+            ? { authorization: `Bearer ${token}`, ...(marketCode ? { "X-Country": marketCode } : {}) }
+            : {},
+        }
       );
       if (!response.ok) {
         throw new Error(

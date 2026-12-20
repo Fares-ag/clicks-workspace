@@ -17,12 +17,11 @@ const {
   Technician,
   TechnicianEarnings,
   TechnicianSettlement,
-  Admin,
   AdminAuditLog,
   FinanceUser,
 } = require("../../../clicks-shared/models");
 const { DAY_MS } = require("../../../clicks-shared/utils/businessClock");
-const { countryMatch, listCountries } = require("../../../clicks-shared/services/countryRegistry");
+const { listCountries } = require("../../../clicks-shared/services/countryRegistry");
 const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { money, usdRateOf, usdRateSource } = require("../../../clicks-shared/services/currencyUsd");
 const {
@@ -217,13 +216,16 @@ async function launchChecklist(country) {
           .catch(() => "")
       : "";
   const phone = country.supportPhone || fallbackPhone || "";
-  const [gms, admins, finance, technicians, finishedJob] = await Promise.all([
-    Admin.countDocuments({ ...countryMatch(country.code), role: "Country GM", isActive: { $ne: false } }),
-    Admin.countDocuments({ ...countryMatch(country.code), role: "Admin", isActive: { $ne: false } }),
+  const [team, finance, technicians, finishedJob] = await Promise.all([
+    // Everyone who works here, by their role here (some also work elsewhere).
+    require("./superStaff").adminsWorkingIn(country.code),
+    // Inside the country's scope: includes finance people who work here from another home.
     FinanceUser.countDocuments({ isActive: { $ne: false } }),
     Technician.countDocuments({ isActive: { $ne: false } }),
     Job.exists({ job_status: "completed" }),
   ]);
+  const gms = team.filter((a) => a.roleHere === "Country GM").length;
+  const admins = team.filter((a) => a.roleHere === "Admin").length;
   const published = (country.zones || []).filter((z) => z.published).length;
   const rate = usdRateOf(country);
   const isHome = country.code === "QA";

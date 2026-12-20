@@ -11,7 +11,9 @@
  *                   one, so only finance admins' phones are told.
  *
  * Each is pushed once, to the phones of that market's finance team that
- * want that kind of alert, in each phone's language. More than three of one
+ * want that kind of alert, in each phone's language. Someone who keeps the
+ * books of several markets is in each of those teams, and their alerts name
+ * the market in front of the title ("Egypt · New money request"). More than three of one
  * kind in the same look go as one notice ("5 new money requests"). What has
  * been pushed is kept in Mongo (FinancePushState), so a restart or a second
  * instance does not push it again. Only things from the last 30 minutes are
@@ -36,6 +38,7 @@ const {
 } = require("../../../clicks-shared/models");
 const { acquireLease } = require("../../../clicks-shared/services/opsLease");
 const { countryCodeOf, getCountry } = require("../../../clicks-shared/services/countryRegistry");
+const { accessOf } = require("../../../clicks-shared/services/staffAccess");
 const { saleLabel } = require("../../../clicks-shared/services/packageSales");
 
 const WATCH_EVERY_MS = 30 * 1000;
@@ -264,26 +267,55 @@ async function freshEvents(now) {
 
 const PREF_OF = { money_request: "moneyRequests", package_sale: "packageSales", refund: "refunds" };
 
-/** The phones of active finance users, each with its owner's market and role. */
+/**
+ * The phones of active finance users, each with its owner's countries and
+ * role in each. A person who keeps the books of several countries gets the
+ * alerts of all of them on every phone of theirs, whatever country the phone
+ * was registered from.
+ */
 async function financePhones() {
   const devices = await FinanceDevice.find({}).select("token prefs language financeUser").lean();
   if (!devices.length) return [];
   const users = await FinanceUser.find({ _id: { $in: [...new Set(devices.map((d) => String(d.financeUser)))] } })
-    .select("role isActive countryCode")
+    .select("role isActive countryCode access")
     .lean();
   const byId = new Map(users.map((u) => [String(u._id), u]));
   return devices
     .map((d) => ({ ...d, user: byId.get(String(d.financeUser)) }))
     .filter((d) => d.user && d.user.isActive !== false)
-    .map((d) => ({ token: d.token, prefs: d.prefs || {}, language: d.language === "ar" ? "ar" : "en", market: countryCodeOf(d.user), role: d.user.role }));
+    .map((d) => {
+      // (A lean row does not get the schema's default role.)
+      const access = accessOf("finance", { ...d.user, role: d.user.role || "operator" });
+      return {
+        token: d.token,
+        prefs: d.prefs || {},
+        language: d.language === "ar" ? "ar" : "en",
+        // Market -> the owner's role there.
+        roles: new Map(access.map((a) => [a.countryCode, a.role])),
+        // Alerts name their country when the owner keeps more than one's books.
+        named: access.length > 1,
+      };
+    });
 }
 
 function wants(phone, kind, market) {
-  if (phone.market !== market) return false;
+  const role = phone.roles.get(market);
+  if (!role) return false;
   if (phone.prefs[PREF_OF[kind]] === false) return false;
-  if (kind === "refund" && phone.role !== "admin") return false;
+  // Refunds go to the people who may approve them in that country.
+  if (kind === "refund" && role !== "admin") return false;
   return true;
 }
+
+/** The market's name in a language, for alerts to people who work in several. */
+async function marketName(code, lang, cache) {
+  if (!cache.has(code)) cache.set(code, (await getCountry(code))?.names || {});
+  const names = cache.get(code);
+  return (lang === "ar" ? names.ar || names.en : names.en) || code;
+}
+
+/** The title with the country in front: "Egypt · New money request · EGP 200". */
+const namedTitle = (name, title) => `${name} · ${title}`;
 
 // ---------------------------------------------------------------------------
 // Sending
@@ -333,30 +365,55 @@ const markPushed = (events, to, now) =>
     )
   );
 
-/** One kind in one market: one by one, or as one notice when there are many. */
-async function pushGroup(kind, market, events, phones, now, send) {
+/**
+ * One kind in one market: one by one, or as one notice when there are many.
+ * Phones whose owner keeps the books of several countries get the same alert
+ * with the country's name in front of its title.
+ */
+async function pushGroup(kind, market, events, phones, now, send, names = new Map()) {
   const to = phones.filter((p) => wants(p, kind, market));
   if (!to.length) {
     // Nobody in that market wants it: it is not pushed later either.
     await markPushed(events, 0, now);
     return { kind, market, events: events.length, to: 0, sent: 0 };
   }
-  const languages = [...new Set(to.map((p) => p.language))];
+  // Who hears it the same way: one language, with or without the country's name.
+  const audiences = [];
+  for (const p of to) {
+    if (!audiences.some((a) => a.lang === p.language && a.named === p.named)) {
+      audiences.push({ lang: p.language, named: p.named });
+    }
+  }
+  for (const audience of audiences) {
+    audience.prefix = audience.named ? await marketName(market, audience.lang, names) : null;
+  }
+  const said = (audience, text) => (audience.prefix ? { ...text, title: namedTitle(audience.prefix, text.title) } : text);
+  // The app opens the right country's books when an alert names one.
+  const dataFor = (audience, data) => (audience.named ? { ...data, country: market } : data);
   const messages = [];
   if (events.length > ONE_BY_ONE) {
-    for (const lang of languages) {
-      messages.push({ lang, message: fcmMessage({ ...summaryWords(kind, events, lang), data: { type: kind, id: "", count: events.length } }) });
+    for (const audience of audiences) {
+      messages.push({
+        audience,
+        message: fcmMessage({
+          ...said(audience, summaryWords(kind, events, audience.lang)),
+          data: dataFor(audience, { type: kind, id: "", count: events.length }),
+        }),
+      });
     }
   } else {
     for (const event of events) {
-      for (const lang of languages) {
-        messages.push({ lang, message: fcmMessage({ ...words(event, lang), data: { type: kind, id: event.id } }) });
+      for (const audience of audiences) {
+        messages.push({
+          audience,
+          message: fcmMessage({ ...said(audience, words(event, audience.lang)), data: dataFor(audience, { type: kind, id: event.id }) }),
+        });
       }
     }
   }
   let sent = 0;
-  for (const { lang, message } of messages) {
-    const tokens = to.filter((p) => p.language === lang).map((p) => p.token);
+  for (const { audience, message } of messages) {
+    const tokens = to.filter((p) => p.language === audience.lang && p.named === audience.named).map((p) => p.token);
     const result = await pushTo(tokens, message, send);
     if (result.error) return { kind, market, events: events.length, to: to.length, sent, error: result.error };
     sent += result.sent;
@@ -384,9 +441,10 @@ async function watchFinanceAlerts({ now = new Date(), send = null } = {}) {
     groups.get(key).push(event);
   }
   const pushed = [];
+  const names = new Map();
   for (const [key, list] of groups) {
     const [kind, market] = key.split("|");
-    pushed.push(await pushGroup(kind, market, list, phones, now, send || defaultSend));
+    pushed.push(await pushGroup(kind, market, list, phones, now, send || defaultSend, names));
   }
   return { pushed };
 }

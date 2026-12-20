@@ -7,10 +7,22 @@ import { SUPER_ADMIN_ROLE, superUrl } from "../utils/shell";
 import { countryName } from "../utils/market";
 import "../pages/Super/Super.css";
 
+/** "Egypt", whichever shape the server sent the name in. */
+function nameOf(country) {
+  if (country?.name && typeof country.name === "object" && !country.names) {
+    return country.name.en || country.code || "";
+  }
+  return countryName(country);
+}
+
 /**
  * Says which country this admin is working in ("Egypt"), so nobody has
- * to guess. For a dispatcher or a Country GM it is simply a label. A Super
- * Admin can step back out to choose another country or return to head office.
+ * to guess.
+ *   - One country: simply its name.
+ *   - Several countries: the name, the role there ("Egypt · Job
+ *     Dispatcher") and "Switch", which asks again which country.
+ *   - A Super Admin: the name and a link back to head office, where another
+ *     country is opened.
  */
 function MarketChip() {
   const dispatch = useDispatch();
@@ -20,32 +32,35 @@ function MarketChip() {
   const isSuperAdmin = getEffectiveRole(user, token) === SUPER_ADMIN_ROLE;
   const { data: countries = [] } = useGetCountriesQuery();
 
-  // Everyone else is told about their own country only, so it is the first row.
-  const current = isSuperAdmin ? countries.find((c) => c.code === market) : countries[0];
+  // Everyone else is told about their own countries only, home first.
+  const current = isSuperAdmin
+    ? countries.find((c) => c.code === market)
+    : countries.find((c) => c.code === market) || countries[0];
   if (!current) return null;
-  // One country in all: the label would say nothing new.
-  if (isSuperAdmin && countries.length < 2) return null;
+  const several = !isSuperAdmin && countries.length > 1;
 
   return (
     <span className="market-chip" title="The country you are working in">
-      {countryName(current)}
+      {nameOf(current)}
+      {several && current.role ? ` · ${current.role}` : ""}
+      {several && (
+        <button
+          type="button"
+          className="super-link"
+          onClick={() => {
+            // A fresh page that asks which country: nothing of the country
+            // just left stays on screen.
+            dispatch(leaveMarket());
+            window.location.assign("/dashboard");
+          }}
+        >
+          Switch
+        </button>
+      )}
       {isSuperAdmin && (
-        <>
-          <button
-            type="button"
-            className="super-link"
-            onClick={() => {
-              // A fresh page: nothing of the country just left stays on screen.
-              dispatch(leaveMarket());
-              window.location.assign("/dashboard");
-            }}
-          >
-            Change
-          </button>
-          <a className="super-link" href={superUrl("/")}>
-            Head office
-          </a>
-        </>
+        <a className="super-link" href={superUrl("/")}>
+          Head office
+        </a>
       )}
     </span>
   );

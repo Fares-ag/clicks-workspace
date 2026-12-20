@@ -86,6 +86,10 @@ const navSections = [
         icon: "/icons/nav/handshake.svg",
         to: "/partners",
       },
+      // Insurance companies whose covered cars we serve, and the tow partners.
+      { label: "Insurers", icon: "/icons/nav/car.svg", to: "/insurers" },
+      // Car dealerships that cover the cars they sell (insurer accounts of kind "dealer").
+      { label: "Dealerships", icon: "/icons/nav/building-2.svg", to: "/dealerships" },
     ],
   },
   {

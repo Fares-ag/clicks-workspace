@@ -1,11 +1,14 @@
 /**
  * Markets (countries). Head office only for anything that changes one.
  *
- *   GET   /api/countries         Super Admin: every market. Anyone else: their own.
+ *   GET   /api/countries         Super Admin: every market. Anyone else: the ones
+ *                                they work in, home first, each with their `role`.
  *   POST  /api/countries         Super Admin. A new market is always made closed.
  *   PATCH /api/countries/:code   Super Admin. The code never changes.
  */
 const Country = require("../../../clicks-shared/models/Country");
+const Admin = require("../../../clicks-shared/models/Admin");
+const { accessOf } = require("../../../clicks-shared/services/staffAccess");
 const {
   getCountry,
   listCountries,
@@ -218,13 +221,30 @@ function readFields(body, { code }) {
   return { fields: out };
 }
 
+/**
+ * The countries a login that is not head office works in, home first, each
+ * with its role there (services/staffAccess.js). Countries that no longer
+ * exist are left out.
+ */
+async function staffCountries(req) {
+  const admin =
+    req.adminAccount ||
+    (await Admin.findById(req.user?.id).select("role countryCode access").lean());
+  if (!admin) return [];
+  const out = [];
+  for (const entry of accessOf("admin", admin)) {
+    const country = await getCountry(entry.countryCode);
+    if (country) out.push({ ...serialize(country), role: entry.role });
+  }
+  return out;
+}
+
 // GET /api/countries
 async function listAll(req, res) {
   try {
     if (!isSuperAdmin(req)) {
-      // Everyone else sees the market they work in, and only that.
-      const own = await getCountry(req.country?.code);
-      return res.json({ countries: own ? [serialize(own)] : [] });
+      // Everyone else sees the countries they work in, and only those.
+      return res.json({ countries: await staffCountries(req) });
     }
     clearCountryCache();
     const countries = await runUnscoped(() => listCountries());

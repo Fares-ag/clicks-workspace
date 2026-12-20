@@ -85,6 +85,13 @@ const getReceiptByJob = async (req, res) => {
     if (!assertJobAccess(job, req.user)) {
       return res.status(403).json({ error: "Forbidden" });
     }
+    // "Covered by" for the customer app (services/customerInsurerCover.js).
+    const covered = {};
+    if (req.user.role === "customer" && job.insurer && job.insurer.insurer_id) {
+      const holder = { insurer: job.insurer };
+      await require("../../../clicks-shared/services/customerInsurerCover").addInsurerCover(holder);
+      if (holder.insurerCover) covered.insurerCover = holder.insurerCover;
+    }
     const receipt = await Receipt.findOne({ job_id: jobId }).sort({ createdAt: -1 });
     if (receipt) {
       if (!(await canAccessReceipt(receipt, req.user))) {
@@ -93,6 +100,7 @@ const getReceiptByJob = async (req, res) => {
       return res.json({
         receipt: withPdfUrl(receipt, jobId),
         pdf_url: `/api/receipts/job/${jobId}/download`,
+        ...covered,
       });
     }
     if (job.job_status !== "completed") {
@@ -106,6 +114,7 @@ const getReceiptByJob = async (req, res) => {
         pdf_url: `/api/receipts/job/${jobId}/download`,
       },
       pdf_url: `/api/receipts/job/${jobId}/download`,
+      ...covered,
     });
   } catch (err) {
     captureHandledError(err, req);

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PhoneInput from "../../components/PhoneInput.jsx";
-import { DEFAULT_COUNTRY_CODE, isValidLocalPhone, toE164, toLocalDigits } from "../../utils/phone";
+import { isValidLocalPhone, toE164, toLocalDigits } from "../../utils/phone";
+import { marketCallingCode } from "../../utils/market";
 import {
   useCreateOnboardingCustomerMutation,
   useGetOnboardingCatalogQuery,
@@ -105,7 +106,8 @@ function LookupPanel({ lookup, loading, onUseName, onUseCar }) {
 
 function AddOnboardingCustomer() {
   const navigate = useNavigate();
-  const [countryCode, setCountryCode] = useState(DEFAULT_COUNTRY_CODE);
+  // The country being worked in: +20 in Egypt's office.
+  const [countryCode, setCountryCode] = useState(marketCallingCode);
   const [form, setForm] = useState({
     first_name: "",
     last_name: "",

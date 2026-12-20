@@ -342,6 +342,9 @@ async function cancelJob({
     await setTechnicianStatus(technicianId, technicianNextStatus);
   }
 
+  // An insurer's case: its portal hears it was cancelled (never throws).
+  await require("./insurerAlerts").notifyInsurerCase(job, "cancelled", { by: actor });
+
   const payload = {
     job_id: String(job._id),
     status: "cancelled",

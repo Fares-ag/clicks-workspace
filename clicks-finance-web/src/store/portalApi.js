@@ -1,4 +1,5 @@
 import { apiSlice } from "./apiSlice";
+import { refreshFromMe } from "./authSlice";
 
 // `tagTypes` lives on the root apiSlice; enhanceEndpoints is the supported way to
 // register an extra tag from an injecting module (it pushes onto the same array
@@ -31,6 +32,16 @@ export const portalApi = financeApi.injectEndpoints({
     me: builder.query({
       query: () => "/finance/me",
       providesTags: ["Me"],
+      // The country (name, currency, clock), the list of countries and the
+      // role there, as the server has them now, are kept with the sign-in.
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(refreshFromMe(data));
+        } catch {
+          /* the page shows its own error */
+        }
+      },
     }),
     dashboard: builder.query({
       query: () => "/finance/dashboard",

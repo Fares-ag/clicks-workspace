@@ -143,3 +143,28 @@
   background: #fee4e2;
   color: #b42318;
 }
+
+/* Someone who also works in another country ("Also in Egypt"). */
+.staff-also-in {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: #667085;
+}
+
+.staff-form-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f2f4f7;
+  color: #344054;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.finance-users-page .biz-form-group input:disabled,
+.finance-users-page .biz-form-group select:disabled {
+  background: #f9fafb;
+  color: #667085;
+  cursor: not-allowed;
+}

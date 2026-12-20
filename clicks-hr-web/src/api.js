@@ -16,7 +16,10 @@ export const session = {
     if (value) sessionStorage.setItem(TOKEN_KEY, value);
     else sessionStorage.removeItem(TOKEN_KEY);
   },
-  /** Head office only: the country being looked at. */
+  /**
+   * The country being looked at (sent as x-hr-country): head office HR, or
+   * someone who works in several countries. Empty: the login's own country.
+   */
   get country() {
     return sessionStorage.getItem(COUNTRY_KEY) || "";
   },
@@ -75,6 +78,17 @@ export async function api(path, options) {
     data = await response.json();
   } catch {
     data = null;
+  }
+  if (
+    response.status === 403 &&
+    data?.code === "COUNTRY_NOT_ALLOWED" &&
+    session.country &&
+    path !== "/me"
+  ) {
+    // Head office took the country being looked at off this login: back to
+    // their own country. (/me does this itself, see auth.jsx.)
+    session.country = "";
+    window.location.reload();
   }
   if (!response.ok) throw new ApiError(response.status, data);
   return data;

@@ -10,7 +10,9 @@ import "./AdminTopBar.css";
 const AdminTopBar = ({ onToggleSidebar }) => {
   const user = useSelector((state) => state.auth.user);
   const token = useSelector((state) => state.auth.token);
-  const role = getEffectiveRole(user, token);
+  // The role in the country this tab works in.
+  const market = useSelector((state) => state.market?.code || null);
+  const role = getEffectiveRole(user, token, market);
 
   // Compose name from firstName/lastName if available, else fallback
   let adminName = "Admin";

@@ -14,6 +14,7 @@ const { requestRefund } = require("../../clicks-shared/services/refunds");
 
 const REQUESTER_ID = "507f1f77bcf86cd799439011";
 const APPROVER_ID = "507f1f77bcf86cd799439022";
+const DISPATCHER_ID = "507f1f77bcf86cd799439033";
 
 let techApp;
 let adminApp;
@@ -37,7 +38,13 @@ beforeEach(async () => {
   adminApp.set("skipcashFetch", sc.fetch);
   await seedAdmin({ _id: REQUESTER_ID, role: "Admin" });
   await seedAdmin({ _id: APPROVER_ID, role: "Super Admin" });
+  await seedAdmin({ _id: DISPATCHER_ID, role: "Job Dispatcher" });
 });
+
+async function seedAdminRole(id, role) {
+  const { Admin } = require("../../clicks-shared/models");
+  await Admin.updateOne({ _id: id }, { $set: { role } });
+}
 
 async function cardPaidJob(price = 200) {
   const customer = await seedCustomer();
@@ -74,13 +81,16 @@ describe("Refunds (scenario 83)", () => {
     expect(create.body.refund.status).toBe("requested");
     expect(sc.calls.refund).toBe(0);
 
-    // The requester cannot approve their own refund.
+    // The requester cannot approve their own refund, even once they are a
+    // Super Admin (the role is read from their account, not the token).
+    await seedAdminRole(REQUESTER_ID, "Super Admin");
     const self = await request(adminApp)
       .post(`/api/payments/refunds/${refundId}/approve`)
       .set(bearer(adminToken("Super Admin", REQUESTER_ID)))
       .send();
     expect(self.status).toBe(403);
     expect(self.body.code).toBe("REFUND_SAME_APPROVER");
+    await seedAdminRole(REQUESTER_ID, "Admin");
 
     // An "Admin" (not Super Admin) cannot approve at all.
     const role = await request(adminApp)
@@ -362,7 +372,7 @@ describe("Refunds (scenario 83)", () => {
   test("dispatchers cannot touch refunds", async () => {
     const res = await request(adminApp)
       .get("/api/payments/refunds")
-      .set(bearer(adminToken("Job Dispatcher")));
+      .set(bearer(adminToken("Job Dispatcher", DISPATCHER_ID)));
     expect(res.status).toBe(403);
   });
 });

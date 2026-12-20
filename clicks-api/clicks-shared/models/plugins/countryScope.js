@@ -14,6 +14,8 @@
  *   - stamp: a new row saved inside a market is given that market, so the
  *     create sites of a collection that is only ever written from inside one
  *     (the finance portal's tables) do not each have to;
+ *   - accessList: staff logins (finance, HR) that may work in several
+ *     countries: a row is also seen in every country on its `access` list;
  *   - readsOnly: only reads are narrowed. For rows that are always written
  *     by their owner's id (a technician's earnings): a write can then never
  *     miss the row and start a second one.
@@ -60,13 +62,26 @@ function countryScope(schema, options = {}) {
     });
   }
 
-  schema.pre(options.readsOnly ? READ_OPERATIONS : QUERY_OPERATIONS, function narrowQueryToMarket() {
+  // accessList: a staff login that works in several countries keeps them in
+  // `access: [{countryCode, role}]` (services/staffAccess.js). Inside a market
+  // it is seen there when the market is its own or one on its list.
+  const marketMatch = () => {
     const match = currentMatch();
-    if (match) this.where(match);
+    if (!match || !options.accessList) return match;
+    return { $or: [match, { "access.countryCode": currentCode() }] };
+  };
+
+  schema.pre(options.readsOnly ? READ_OPERATIONS : QUERY_OPERATIONS, function narrowQueryToMarket() {
+    const match = marketMatch();
+    if (!match) return;
+    // `and` adds to the query's own conditions; `where` would replace an $or
+    // the query already has.
+    if (match.$or) this.and([match]);
+    else this.where(match);
   });
 
   schema.pre("aggregate", function narrowAggregateToMarket() {
-    const match = currentMatch();
+    const match = marketMatch();
     if (!match) return;
     const pipeline = this.pipeline();
     const first = pipeline[0];

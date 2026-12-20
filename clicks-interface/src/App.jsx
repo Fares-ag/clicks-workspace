@@ -88,6 +88,11 @@ const BusinessDetails = lazyPage(() => import("./pages/BusinessManagement/Busine
 const Finance = lazyPage(() => import("./pages/Finance/Finance.jsx"));
 const FinanceUsers = lazyPage(() => import("./pages/FinanceUsers/FinanceUsers.jsx"));
 const HrUsers = lazyPage(() => import("./pages/HrUsers/HrUsers.jsx"));
+const Insurers = lazyPage(() => import("./pages/Insurers/Insurers.jsx"));
+const InsurerDetails = lazyPage(() => import("./pages/Insurers/InsurerDetails.jsx"));
+// Car dealerships: insurer accounts of kind "dealer", with cover plans and branches.
+const Dealerships = lazyPage(() => import("./pages/Insurers/Dealerships.jsx"));
+const DealershipDetails = lazyPage(() => import("./pages/Insurers/DealershipDetails.jsx"));
 const MoneyRequests = lazyPage(() => import("./pages/MoneyRequests/MoneyRequests.jsx"));
 const PackageSales = lazyPage(() => import("./pages/PackageSales/PackageSales.jsx"));
 const Refunds = lazyPage(() => import("./pages/Payments/Refunds.jsx"));
@@ -204,6 +209,10 @@ function App() {
         <Route path="/finance" element={<Finance />} />
         <Route path="/finance-users" element={<FinanceUsers />} />
         <Route path="/hr-users" element={<HrUsers />} />
+        <Route path="/insurers" element={<Insurers />} />
+        <Route path="/insurers/:id" element={<InsurerDetails />} />
+        <Route path="/dealerships" element={<Dealerships />} />
+        <Route path="/dealerships/:id" element={<DealershipDetails />} />
         <Route path="/money-requests" element={<MoneyRequests />} />
         <Route path="/package-sales" element={<PackageSales />} />
         <Route path="/membership-plans" element={<MembershipPlans />} />

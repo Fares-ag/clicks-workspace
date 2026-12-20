@@ -1,0 +1,608 @@
+/* Insurers: the list, one insurer's screen and the tow partners.
+   The shared parts (title row, table, cards, fields, buttons, pop-ups) are the
+   Business Management ones (biz-*); what is new here starts with ins-. */
+
+.ins-tab {
+  cursor: pointer;
+}
+
+.ins-number {
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.ins-page, .ins-detail) :is(.biz-add-btn, .biz-btn-primary):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Rows that are not links do not look like links. */
+:is(.ins-page, .ins-detail) .ins-table tr {
+  cursor: default;
+}
+
+.ins-notice {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+  background: #ecfdf3;
+  color: #067647;
+  font-size: 14px;
+}
+
+.ins-error {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.ins-warn {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #fec84b;
+  border-radius: 10px;
+  background: #fffaeb;
+  color: #93370d;
+  font-size: 14px;
+}
+
+/* ---- One insurer ------------------------------------------------------- */
+
+.ins-detail {
+  max-width: 1240px;
+}
+
+.ins-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--brand-ink-3, #667085);
+}
+
+.ins-crumbs button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ins-crumbs button:hover {
+  color: var(--brand, #981f1f);
+  text-decoration: underline;
+}
+
+.ins-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.ins-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+.ins-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ins-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ins-card {
+  background: #fff;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-radius: 12px;
+  box-shadow: var(--cx-shadow, 0 1px 2px rgba(16, 24, 40, 0.05));
+  padding: 24px;
+  min-width: 0;
+}
+
+.ins-card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ins-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 20px 24px 16px;
+}
+
+.ins-card-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--brand-ink, #101828);
+}
+
+.ins-section + .ins-section {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--cx-line, #eaecf0);
+}
+
+.ins-section-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--brand-ink, #101828);
+}
+
+.ins-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ins-fields .biz-field input {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+.ins-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--brand-ink-3, #667085);
+}
+
+/* Services covered: chips that are pressed in or out. */
+.ins-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ins-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-ink-2, #344054);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ins-chip:hover {
+  border-color: #98a2b3;
+}
+
+.ins-chip.is-on {
+  border-color: var(--brand, #981f1f);
+  background: var(--brand-tint, #fdf1f1);
+  color: var(--brand, #981f1f);
+}
+
+.ins-chip:focus-visible,
+.ins-link-btn:focus-visible,
+.ins-small-btn:focus-visible {
+  outline: 2px solid var(--brand, #981f1f);
+  outline-offset: 2px;
+}
+
+/* Covered cars card. */
+.ins-big-number {
+  margin-top: 8px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 40px;
+  color: var(--brand-ink, #101828);
+  font-variant-numeric: tabular-nums;
+}
+
+.ins-card-sub {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brand-ink-3, #667085);
+}
+
+.ins-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ins-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--cx-shadow, 0 1px 2px rgba(16, 24, 40, 0.05));
+  color: var(--brand-ink-2, #344054);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ins-outline-btn:hover:not(:disabled) {
+  background: var(--cx-head, #f9fafb);
+  border-color: #98a2b3;
+}
+
+.ins-outline-btn:disabled,
+.ins-small-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ins-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand, #981f1f);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ins-link-btn:hover {
+  text-decoration: underline;
+}
+
+.ins-small-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-ink-2, #344054);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ins-small-btn:hover:not(:disabled) {
+  background: var(--cx-head, #f9fafb);
+}
+
+/* Tables inside a card (logins, cars, tow partners). */
+.ins-table-scroll {
+  overflow-x: auto;
+}
+
+.ins-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ins-table th,
+.ins-table td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--cx-line, #eaecf0);
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brand-ink-2, #344054);
+}
+
+.ins-table th {
+  background: var(--cx-head, #f9fafb);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--brand-ink-3, #667085);
+  white-space: nowrap;
+}
+
+/* Straight under a table card's own edge: no second line. */
+.biz-table-wrap .ins-table thead th {
+  border-top: 0;
+}
+
+.ins-card--flush .ins-table th:first-child,
+.ins-card--flush .ins-table td:first-child {
+  padding-left: 24px;
+}
+
+.ins-card--flush .ins-table th:last-child,
+.ins-card--flush .ins-table td:last-child {
+  padding-right: 24px;
+}
+
+.ins-strong {
+  font-weight: 600;
+  color: var(--brand-ink, #101828);
+}
+
+.ins-sub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--brand-ink-3, #667085);
+  overflow-wrap: anywhere;
+}
+
+.ins-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ins-empty {
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--brand-ink-3, #667085);
+}
+
+/* The covered cars list. */
+.ins-cars {
+  margin-top: 20px;
+}
+
+.ins-cars-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ins-cars-tools input,
+.ins-cars-tools select,
+.ins-inline-input,
+.ins-inline-select {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--brand-ink, #101828);
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.ins-cars-tools input {
+  width: 260px;
+  max-width: 100%;
+}
+
+.ins-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--cx-line, #eaecf0);
+  font-size: 14px;
+  color: var(--brand-ink-3, #667085);
+}
+
+.ins-pager-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.ins-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  background: #f2f4f7;
+  color: #344054;
+}
+
+.ins-status--on { background: #ecfdf3; color: #027a48; }
+.ins-status--ending,
+.ins-status--used,
+.ins-status--soon { background: #fffaeb; color: #93370d; }
+.ins-status--ended,
+.ins-status--off { background: #fef3f2; color: #b42318; }
+
+/* Pop-ups. */
+.ins-modal-wide {
+  max-width: 720px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.ins-modal-text {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--brand-ink-2, #344054);
+}
+
+.ins-modal-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.ins-modal-fields .biz-field input,
+.ins-modal-fields .biz-field select {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+}
+
+.ins-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.ins-columns li {
+  padding: 2px 8px;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-radius: 6px;
+  background: var(--cx-head, #f9fafb);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand-ink-2, #344054);
+}
+
+.ins-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.ins-file input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ins-file input[type="file"]:focus-visible + .ins-outline-btn {
+  outline: 2px solid var(--brand, #981f1f);
+  outline-offset: 2px;
+}
+
+.ins-file-name {
+  font-size: 14px;
+  color: var(--brand-ink-3, #667085);
+  overflow-wrap: anywhere;
+}
+
+.ins-result-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ins-result-count {
+  padding: 12px 14px;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-radius: 10px;
+}
+
+.ins-result-count strong {
+  display: block;
+  font-size: 22px;
+  line-height: 28px;
+  color: var(--brand-ink, #101828);
+  font-variant-numeric: tabular-nums;
+}
+
+.ins-result-count span {
+  font-size: 13px;
+  color: var(--brand-ink-3, #667085);
+}
+
+.ins-rejected {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-radius: 10px;
+}
+
+.ins-rejected .ins-table th,
+.ins-rejected .ins-table td {
+  padding: 8px 12px;
+}
+
+.ins-rejected .ins-table tr:first-child th {
+  border-top: 0;
+}
+
+/* Tow partners. */
+.ins-rate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ins-inline-input {
+  width: 110px;
+}
+
+.ins-inline-select {
+  max-width: 240px;
+}
+
+.ins-drivers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ins-drivers li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+@media (max-width: 1100px) {
+  .ins-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .ins-fields,
+  .ins-result-counts {
+    grid-template-columns: 1fr;
+  }
+
+  .ins-card {
+    padding: 18px;
+  }
+
+  .ins-card--flush {
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ins-chip {
+    transition: none;
+  }
+}

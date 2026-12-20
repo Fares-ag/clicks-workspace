@@ -93,6 +93,39 @@ function isAllowedAdminRole(role) {
   return ADMIN_ROLES.has(String(role));
 }
 
+/**
+ * Every role an admin-site login may sign in with (the Admin model's enum).
+ * Only the first look at a token: someone whose home role has no socket (a
+ * Mobile Support Specialist) may still be a dispatcher in another country.
+ * The role that decides is the one in the socket's country.
+ */
+const ADMIN_LOGIN_ROLES = new Set([...ADMIN_ROLES, "Mobile Support Specialist"]);
+
+/**
+ * The country an admin socket works in and the role it has there, or a
+ * refusal. Same rule as X-Country on the admin API
+ * (clicks-admin-api/src/middleware/auth.js): no country asked = home; a
+ * Super Admin may ask for any country that exists; anyone else only for one
+ * on their list, with their role there (a Super Admin keeps the role it signed
+ * in with). `admin` is the database row (role, countryCode, access).
+ */
+async function adminSocketMarket(admin, decodedRole, askedCountry) {
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const staffAccess = require("../../../clicks-shared/services/staffAccess");
+  const home = registry.countryCodeOf(admin);
+  const asked = registry.normalizeCode(askedCountry);
+  const market = asked ? staffAccess.pickCountry("admin", admin, asked) : home;
+  if (!market) return { refused: "COUNTRY_NOT_ALLOWED" };
+  if (market !== home && !(await registry.getCountry(market))) return { refused: "Unauthorized" };
+  const role = staffAccess.isGlobal("admin", admin)
+    ? decodedRole
+    : staffAccess.roleIn("admin", admin, market);
+  if (!isAllowedAdminRole(role)) {
+    return { refused: role ? "Unauthorized" : "COUNTRY_NOT_ALLOWED" };
+  }
+  return { market, role };
+}
+
 /** The token's sign-in version is the admin's current one (missing = 0). */
 function adminTokenVersionMatches(decoded, admin) {
   return (Number(decoded?.authTokenVersion) || 0) === (Number(admin?.authTokenVersion) || 0);
@@ -105,16 +138,17 @@ function attachNamespaceAuth(namespace, expectedRole) {
     if (!process.env.JWT_SECRET) return next(new Error("Unauthorized"));
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      let adminCountryRole = null;
       if (expectedRole === "admin") {
         // `decoded.id` must be present: mongoose strips undefined filter values,
         // so Admin.exists({_id: undefined, ...}) would match the first active admin.
-        if (!decoded.id || !isAllowedAdminRole(decoded.role)) {
+        if (!decoded.id || !ADMIN_LOGIN_ROLES.has(String(decoded.role))) {
           return next(new Error("Unauthorized"));
         }
         // The role claim alone is forgeable across portals that share JWT_SECRET —
         // confirm the subject really is an active Admin document.
         const admin = await Admin.findOne({ _id: decoded.id, isActive: true })
-          .select("role countryCode authTokenVersion")
+          .select("role countryCode access authTokenVersion")
           .lean();
         if (!admin) return next(new Error("Unauthorized"));
         // A sign-in that was revoked (password change, sign out everywhere,
@@ -123,18 +157,15 @@ function attachNamespaceAuth(namespace, expectedRole) {
         if (!adminTokenVersionMatches(decoded, admin)) {
           return next(new Error("Unauthorized"));
         }
-        // The market this socket is in: the admin's own. Only a Super Admin
-        // may ask for another one (the same rule as X-Country on the REST API).
-        const registry = require("../../../clicks-shared/services/countryRegistry");
-        let market = registry.countryCodeOf(admin);
-        const asked = registry.normalizeCode(
+        // The market this socket is in, and the role it works with there.
+        const chosen = await adminSocketMarket(
+          admin,
+          decoded.role,
           socket.handshake.auth?.country || socket.handshake.query?.country
         );
-        if (asked && asked !== market && admin.role === "Super Admin") {
-          if (!(await registry.getCountry(asked))) return next(new Error("Unauthorized"));
-          market = asked;
-        }
-        socket.countryCode = market;
+        if (chosen.refused) return next(new Error(chosen.refused));
+        socket.countryCode = chosen.market;
+        adminCountryRole = chosen.role;
       } else if (decoded.role !== expectedRole) {
         return next(new Error("Unauthorized"));
       } else if (expectedRole === "customer") {
@@ -175,7 +206,11 @@ function attachNamespaceAuth(namespace, expectedRole) {
         socket.countryCode =
           require("../../../clicks-shared/services/countryRegistry").countryCodeOf(technician);
       }
-      socket.user = decoded;
+      // An admin socket's permission checks (a refund decision...) read the
+      // role in its country; `homeRole` is the one it signed in with.
+      socket.user = adminCountryRole
+        ? { ...decoded, homeRole: decoded.role, role: adminCountryRole }
+        : decoded;
       next();
     } catch {
       next(new Error("Unauthorized"));
@@ -1262,10 +1297,21 @@ function initializeSOSSocket(io) {
       // blip does not lock the map: only a definite "no" refuses.
       try {
         const admin = await Admin.findOne({ _id: socket.user?.id, isActive: true })
-          .select("authTokenVersion")
+          .select("authTokenVersion role countryCode access")
           .lean();
         if (!admin || !adminTokenVersionMatches(socket.user, admin)) {
           socket.emit("error", { message: "Session expired", code: "SESSION_REVOKED" });
+          socket.disconnect(true);
+          return;
+        }
+        // Still works in this socket's country (head office may have taken
+        // it off their list since the socket connected).
+        const staffAccess = require("../../../clicks-shared/services/staffAccess");
+        if (!staffAccess.worksIn("admin", admin, socket.countryCode)) {
+          socket.emit("error", {
+            message: "You do not work in that country",
+            code: "COUNTRY_NOT_ALLOWED",
+          });
           socket.disconnect(true);
           return;
         }
@@ -1855,7 +1901,8 @@ function initializeSOSSocket(io) {
         const {
           stampBusinessHours,
         } = require("../../../clicks-shared/utils/qatarBusinessHours");
-        const hours = stampBusinessHours();
+        // Office hours on the SOS's own market clock (Cairo for Egypt).
+        const hours = stampBusinessHours(new Date(), sosCountry?.timezone);
 
         const sos = new SOSRequest({
           countryCode: sosCountry.code,
@@ -2290,6 +2337,9 @@ function initializeSOSSocket(io) {
           en_route_at: job.en_route_at
         });
 
+        // An insurer's case: its portal hears the technician set off (never throws).
+        await require("../../../clicks-shared/services/insurerAlerts").notifyInsurerCase(job, "on_the_way");
+
         notifyAdminJobStatus({
           job_id: String(job._id),
           status: "en_route",
@@ -2430,6 +2480,9 @@ function initializeSOSSocket(io) {
           arrived_at: job.arrived_at,
           message: "Arrival marked successfully"
         });
+
+        // An insurer's case: its portal hears the technician arrived (never throws).
+        await require("../../../clicks-shared/services/insurerAlerts").notifyInsurerCase(job, "arrived");
 
         notifyAdminJobStatus({
           job_id: String(job._id),

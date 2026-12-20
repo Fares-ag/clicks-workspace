@@ -111,6 +111,20 @@ const LeadSchema = new mongoose.Schema(
     },
     /** Partner-quoted price; used to prefill convert-to-job. */
     proposedPrice: { type: Number, default: null },
+    /** An insurer's case (services/insurerCover.js); copied to the job. */
+    insurer: {
+      insurer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Insurer", default: null },
+      insurerName: { type: String, default: "" },
+      caseNumber: { type: String, default: "", trim: true },
+      opened_by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+      covered_vehicle_id: { type: mongoose.Schema.Types.ObjectId, ref: "CoveredVehicle", default: null },
+      plate: { type: String, default: "" },
+      policyNumber: { type: String, default: "", trim: true },
+      claimNumber: { type: String, default: "", trim: true, maxlength: 80 },
+      /** What the cover check said when the case was opened. */
+      covered: { type: Boolean, default: true },
+      reason: { type: String, default: "" },
+    },
     search_phone: { type: String, default: "", index: true },
     search_name: { type: String, default: "", index: true },
   },

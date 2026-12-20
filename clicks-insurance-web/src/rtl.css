@@ -1,0 +1,56 @@
+/* Arabic: the portal mirrored right-to-left (i18n.js sets dir="rtl" on <html>). */
+[dir="rtl"] body { font-family: "IBM Plex Sans Arabic", Inter, Tahoma, Arial, sans-serif; }
+[dir="rtl"] .tag { letter-spacing: 0; }
+
+[dir="rtl"] .side { left: auto; right: 0; }
+[dir="rtl"] .nav a.active { box-shadow: inset -3px 0 0 var(--red-bright); }
+[dir="rtl"] .top { left: 0; right: var(--side); }
+[dir="rtl"] .who > div { text-align: left; }
+[dir="rtl"] .main { margin-left: 0; margin-right: var(--side); }
+
+[dir="rtl"] th { text-align: right; }
+[dir="rtl"] td.r, [dir="rtl"] th.r { text-align: left; }
+
+[dir="rtl"] .search svg { left: auto; right: 12px; }
+[dir="rtl"] .search .inp { padding-left: 12px; padding-right: 38px; }
+
+[dir="rtl"] .tl { padding-left: 0; padding-right: 26px; }
+[dir="rtl"] .tl .s:before { left: auto; right: -20px; }
+[dir="rtl"] .tl .s:after { left: auto; right: -15px; }
+
+[dir="rtl"] .legend { right: auto; left: 14px; }
+[dir="rtl"] .legend i { margin-right: 0; margin-left: 6px; }
+
+/* Arrows and chevrons point the other way. */
+[dir="rtl"] svg.flip, [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
+
+/* Maps, plates, phone numbers, emails and codes keep left-to-right. */
+[dir="rtl"] .leaflet-container,
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="tel"],
+[dir="rtl"] .plate,
+[dir="rtl"] .ltr { direction: ltr; }
+[dir="rtl"] input[type="email"], [dir="rtl"] input[type="tel"] { text-align: right; }
+
+@media (max-width: 860px) {
+  [dir="rtl"] .side { transform: translateX(100%); }
+  [dir="rtl"] .side.open { transform: none; }
+  [dir="rtl"] .top { right: 0; left: 0; }
+  [dir="rtl"] .main { margin-right: 0; }
+  [dir="rtl"] .burger { margin-right: 0; margin-left: 10px; }
+}
+
+/* The language switch. */
+.lang-switch {
+  border: 1px solid var(--line); background: #fff; color: var(--text); border-radius: 8px;
+  height: 34px; padding: 0 12px; font-weight: 600; font-size: 13px;
+}
+.lang-switch:hover { border-color: var(--field); }
+.lang-switch.on-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.25); }
+
+/* Alerts bell: the list opens towards the page, not off its edge. */
+[dir="rtl"] .bell-drop { right: auto; left: 0; text-align: right; }
+[dir="rtl"] .bell-n { right: auto; left: -6px; }
+@media (max-width: 860px) {
+  [dir="rtl"] .bell-drop { right: 12px; left: 12px; }
+}

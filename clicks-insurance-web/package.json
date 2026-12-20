@@ -1,0 +1,24 @@
+{
+  "name": "clicks-insurance-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sanad RSA insurance portal: an insurer's own staff open and follow their cases",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@sentry/react": "^10.78.1",
+    "leaflet": "^1.9.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.23.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.6.0",
+    "vite": "^6.3.5"
+  }
+}

@@ -52,11 +52,23 @@ function inspectionError(status, code, message, extra = {}) {
   return err;
 }
 
+/**
+ * The clock of a market, by its code: an Egypt offer is read and checked in
+ * Cairo time (18 Dec 2026). No code: the market being worked in, else Qatar.
+ */
+async function zoneOfCode(code) {
+  const { currentTimezone } = require("../utils/countryContext");
+  if (!code) return currentTimezone("Asia/Qatar");
+  const country = await require("./countryRegistry").getCountry(code).catch(() => null);
+  return country?.timezone || currentTimezone("Asia/Qatar");
+}
+
 /** A booking time that passes the same rules as a booking made in the app. */
-function parseWhen(raw, { subject = "Choose the date and time" } = {}) {
+function parseWhen(raw, { subject = "Choose the date and time", timeZone } = {}) {
   if (raw == null || raw === "") throw inspectionError(400, "SCHEDULED_FOR_REQUIRED", subject);
+  const zone = timeZone || require("../utils/countryContext").currentTimezone("Asia/Qatar");
   try {
-    return assertDispatchWindow(raw);
+    return assertDispatchWindow(raw, { timeZone: zone });
   } catch (err) {
     if (err.code === "SCHEDULED_FOR_PAST") {
       throw inspectionError(400, err.code, "Choose a time in the future");
@@ -71,15 +83,17 @@ function parseWhen(raw, { subject = "Choose the date and time" } = {}) {
         err.code,
         tooFar
           ? "That date is too far ahead. Choose a nearer date."
-          : "That time is outside working hours (06:00 to 22:00, Qatar time)"
+          : zone === "Asia/Qatar"
+            ? "That time is outside working hours (06:00 to 22:00, Qatar time)"
+            : "That time is outside working hours (06:00 to 22:00, local time)"
       );
     }
     throw err;
   }
 }
 
-function when(date) {
-  return formatQatarWhen(date, "en-GB");
+function when(date, timeZone) {
+  return formatQatarWhen(date, "en-GB", timeZone);
 }
 
 function vehicleSummary(vehicle) {
@@ -521,11 +535,16 @@ async function customerView(customerId) {
 
 /** The customer cannot make the offered time and says when suits them. */
 async function requestAnotherTime({ customerId, preferredFor, note }) {
-  const time = parseWhen(preferredFor, { subject: "Choose the time that suits you" });
+  if (preferredFor == null || preferredFor === "") {
+    throw inspectionError(400, "SCHEDULED_FOR_REQUIRED", "Choose the time that suits you");
+  }
   const doc = await FreeInspection.findOne({ customer_id: customerId });
   if (!doc || !PENDING_STATUSES.includes(doc.status)) {
     throw inspectionError(409, "INSPECTION_NOT_PENDING", "This offer is no longer open");
   }
+  // The hours are those of the market that made the offer.
+  const zone = await zoneOfCode(doc.countryCode);
+  const time = parseWhen(preferredFor, { subject: "Choose the time that suits you", timeZone: zone });
   const text = cleanText(note, 300);
   const now = new Date();
   const updated = await FreeInspection.findOneAndUpdate(
@@ -551,8 +570,8 @@ async function requestAnotherTime({ customerId, preferredFor, note }) {
     customerId,
     "time_requested",
     text
-      ? `Customer asked for another time for the free inspection: ${when(time)}. "${text}"`
-      : `Customer asked for another time for the free inspection: ${when(time)}.`
+      ? `Customer asked for another time for the free inspection: ${when(time, zone)}. "${text}"`
+      : `Customer asked for another time for the free inspection: ${when(time, zone)}.`
   );
   return updated;
 }
@@ -717,7 +736,7 @@ async function confirm({
   await mirrorToOnboarding(
     customerId,
     "confirmed",
-    `Customer confirmed the free inspection for ${when(time)}. Sent to dispatch as a lead.`
+    `Customer confirmed the free inspection for ${when(time, bookingCountry.timezone)}. Sent to dispatch as a lead.`
   );
   return { inspection: claimed, serviceRequest: populated, created: true };
 }
@@ -763,7 +782,7 @@ async function markConvertedToJob({ lead, job, actor = null }) {
         claimed.customer_id,
         "confirmed",
         `Dispatch made the free inspection into a job${
-          job.dateTime ? ` for ${when(job.dateTime)}` : ""
+          job.dateTime ? ` for ${when(job.dateTime, await zoneOfCode(claimed.countryCode))}` : ""
         } without waiting for the customer to confirm in the app.`,
         actor
       );

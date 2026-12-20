@@ -183,8 +183,10 @@ async function bootstrap() {
     startOutboxWorker,
     OUTBOX_TYPES,
   } = require("../../clicks-shared/services/outboxWorker");
+  // Insurance portal alerts by text: this server holds the SMS provider.
+  require("../../clicks-shared/services/insurerAlerts").useSmsSender(require("./services/smsService").sendSMS);
   outboxWorkerHandle = startOutboxWorker(30000, {
-    types: [OUTBOX_TYPES.PARTNER_ACCRUAL, OUTBOX_TYPES.TECHNICIAN_CREDIT],
+    types: [OUTBOX_TYPES.PARTNER_ACCRUAL, OUTBOX_TYPES.TECHNICIAN_CREDIT, OUTBOX_TYPES.INSURER_ALERT_SMS],
   });
   // Daily, unref'd, idempotent — no stop needed on shutdown.
   require("../../clicks-shared/services/anonymiseDeletedCustomers").startCustomerAnonymiser();

@@ -6,7 +6,10 @@ import {
   useUpdateFinanceUserMutation,
 } from "../../store/financeApi";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
+import { staffRow, useStaffContext } from "../../utils/staffRows";
 import "./FinanceUsers.css";
+
+const FINANCE_ROLES = { admin: "Admin", operator: "Operator" };
 
 const emptyForm = {
   name: "",
@@ -25,28 +28,37 @@ function FinanceUsers() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  // What may be changed on the row being edited (several countries: less).
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [resetId, setResetId] = useState(null);
   const [newPassword, setNewPassword] = useState("");
   const [formError, setFormError] = useState("");
+  const { market, hereName, actorIsSuperAdmin } = useStaffContext();
 
   const users = data?.users || [];
+  /** One row as this page sees it: role here, other countries, what may be done. */
+  const view = (user) => staffRow(user, { market, actorIsSuperAdmin });
 
   const openCreate = () => {
     setEditingId(null);
+    setEditing(null);
     setForm(emptyForm);
     setFormError("");
     setModalOpen(true);
   };
 
   const openEdit = (user) => {
+    const here = view(user);
     setEditingId(user.id || user._id);
+    setEditing(here);
     setForm({
       name: user.name || "",
       email: user.email || "",
       phone: user.phone || "",
       password: "",
-      role: user.role || "operator",
+      // The role in this country.
+      role: here.role || user.role || "operator",
       isActive: user.isActive !== false,
     });
     setFormError("");
@@ -58,12 +70,13 @@ function FinanceUsers() {
     setFormError("");
     try {
       if (editingId) {
+        // Head office changes the name, phone and on/off of someone who also
+        // works in another country: only what may change here is sent.
         await updateUser({
           id: editingId,
-          name: form.name,
-          phone: form.phone,
+          ...(editing?.can.edit === false ? {} : { name: form.name, phone: form.phone }),
           role: form.role,
-          isActive: form.isActive,
+          ...(editing?.can.switch_off === false ? {} : { isActive: form.isActive }),
         }).unwrap();
       } else {
         if (!form.password) {
@@ -129,43 +142,52 @@ function FinanceUsers() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
-                <tr key={user.id || user._id}>
-                  <td data-label="Name">{user.name}</td>
-                  <td data-label="Email">{user.email}</td>
-                  <td data-label="Phone">{user.phone || "—"}</td>
-                  <td data-label="Role">{user.role}</td>
-                  <td data-label="Status">
-                    <span
-                      className={`biz-status-pill ${user.isActive ? "active" : "inactive"}`}
-                    >
-                      {user.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </td>
-                  <td data-label="Actions">
-                    <div className="biz-actions">
-                      <button
-                        type="button"
-                        className="biz-action-btn"
-                        onClick={() => openEdit(user)}
+              {users.map((user) => {
+                const here = view(user);
+                return (
+                  <tr key={user.id || user._id}>
+                    <td data-label="Name">
+                      {user.name}
+                      {here.alsoIn && <span className="staff-also-in">{here.alsoIn}</span>}
+                    </td>
+                    <td data-label="Email">{user.email}</td>
+                    <td data-label="Phone">{user.phone || "—"}</td>
+                    {/* The role in this country. */}
+                    <td data-label="Role">{here.role}</td>
+                    <td data-label="Status">
+                      <span
+                        className={`biz-status-pill ${user.isActive ? "active" : "inactive"}`}
                       >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="biz-action-btn"
-                        onClick={() => {
-                          setResetId(user.id || user._id);
-                          setNewPassword("");
-                          setFormError("");
-                        }}
-                      >
-                        Reset password
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {user.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td data-label="Actions">
+                      <div className="biz-actions">
+                        <button
+                          type="button"
+                          className="biz-action-btn"
+                          onClick={() => openEdit(user)}
+                        >
+                          Edit
+                        </button>
+                        {here.can.password && (
+                          <button
+                            type="button"
+                            className="biz-action-btn"
+                            onClick={() => {
+                              setResetId(user.id || user._id);
+                              setNewPassword("");
+                              setFormError("");
+                            }}
+                          >
+                            Reset password
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -179,12 +201,24 @@ function FinanceUsers() {
             onSubmit={handleSubmit}
           >
             <h2>{editingId ? "Edit finance user" : "Add finance user"}</h2>
+            {!editingId && (
+              <p className="staff-form-note">
+                They will keep the books of {hereName}. Someone who already has a finance login is added to another
+                country by head office.
+              </p>
+            )}
+            {editing?.lockedNote && (!editing.can.edit || !editing.can.switch_off) && (
+              <p className="staff-form-note" role="note">
+                {editing.lockedNote}
+              </p>
+            )}
             <div className="biz-form-group">
               <label htmlFor="fu-name">Name</label>
               <input
                 id="fu-name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+                disabled={editing?.can.edit === false}
                 required
               />
             </div>
@@ -206,6 +240,7 @@ function FinanceUsers() {
                 id="fu-phone"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                disabled={editing?.can.edit === false}
               />
             </div>
             {!editingId && (
@@ -223,14 +258,14 @@ function FinanceUsers() {
               </div>
             )}
             <div className="biz-form-group">
-              <label htmlFor="fu-role">Role</label>
+              <label htmlFor="fu-role">{editing?.multi ? "Role in this country" : "Role"}</label>
               <select
                 id="fu-role"
                 value={form.role}
                 onChange={(e) => setForm({ ...form, role: e.target.value })}
               >
-                <option value="operator">Operator</option>
-                <option value="admin">Admin</option>
+                <option value="operator">{FINANCE_ROLES.operator}</option>
+                <option value="admin">{FINANCE_ROLES.admin}</option>
               </select>
             </div>
             {editingId && (
@@ -242,6 +277,7 @@ function FinanceUsers() {
                   onChange={(e) =>
                     setForm({ ...form, isActive: e.target.value === "true" })
                   }
+                  disabled={editing?.can.switch_off === false}
                 >
                   <option value="true">Active</option>
                   <option value="false">Inactive</option>

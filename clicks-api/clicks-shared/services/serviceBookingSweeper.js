@@ -45,6 +45,18 @@ async function sendDueReminders({ now = new Date(), notify = notifyCustomerSafe 
 
   let reminded = 0;
   let skipped = 0;
+  // The time in the message is on the booking's own market clock: an Egypt
+  // booking is reminded in Cairo time (18 Dec 2026). One lookup per market.
+  const zones = new Map();
+  const zoneOf = async (code) => {
+    const key = String(code || "QA").toUpperCase();
+    if (!zones.has(key)) {
+      const { getCountry } = require("./countryRegistry");
+      const country = await getCountry(key).catch(() => null);
+      zones.set(key, country?.timezone || "Asia/Qatar");
+    }
+    return zones.get(key);
+  };
   for (const sr of due) {
     // Mark first: whoever wins this write is the only one who sends.
     const claim = await ServiceRequest.updateOne(
@@ -60,6 +72,7 @@ async function sendDueReminders({ now = new Date(), notify = notifyCustomerSafe 
       continue;
     }
 
+    const zone = await zoneOf(sr.countryCode);
     await notify(
       sr.customer_id,
       "bookingReminder",
@@ -68,8 +81,8 @@ async function sendDueReminders({ now = new Date(), notify = notifyCustomerSafe 
         job_id: sr.job_id || "",
         service_type: sr.service_type,
         scheduled_for: sr.scheduled_for,
-        when: formatQatarWhen(sr.scheduled_for, "en-GB"),
-        when_ar: formatQatarWhen(sr.scheduled_for, "ar"),
+        when: formatQatarWhen(sr.scheduled_for, "en-GB", zone),
+        when_ar: formatQatarWhen(sr.scheduled_for, "ar", zone),
       },
       { dedupeKey: `bookingReminder:${sr._id}:${new Date(sr.scheduled_for).getTime()}` }
     );

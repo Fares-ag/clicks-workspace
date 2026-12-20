@@ -5,8 +5,7 @@ import {
   useCreateCountryMutation,
   useGetSuperStaffQuery,
 } from "../../store/countryApi";
-import { useCreateAdminMutation } from "../../store/adminApi";
-import { useCreateFinanceUserMutation } from "../../store/financeApi";
+import { useCreateSuperPersonMutation } from "../../store/superInsightsApi";
 import { countryName } from "../../utils/market";
 import { LaunchChecklist } from "./SuperLists";
 import { Link } from "react-router-dom";
@@ -40,8 +39,9 @@ function messageOf(err, fallback) {
 
 function CountryCard({ country, staff }) {
   const [updateCountry, { isLoading }] = useUpdateCountryMutation();
-  const [createAdmin, { isLoading: addingGm }] = useCreateAdminMutation();
-  const [createFinanceUser, { isLoading: addingFinance }] = useCreateFinanceUserMutation();
+  // Head office's own endpoint: the person is placed in this country whatever
+  // country head office happens to be working in.
+  const [createPerson, { isLoading: addingPerson }] = useCreateSuperPersonMutation();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [names, setNames] = useState({
@@ -88,15 +88,24 @@ function CountryCard({ country, staff }) {
     setSaved("");
     try {
       if (adding === "Finance") {
-        await createFinanceUser({
+        await createPerson({
+          kind: "finance",
           name: `${gm.firstName || ""} ${gm.lastName || ""}`.trim(),
           email: gm.email,
           phone: gm.phone,
           password: gm.password,
-          countryCode: country.code,
+          countries: [{ code: country.code, role: "operator" }],
         }).unwrap();
       } else {
-        await createAdmin({ ...gm, role: adding, countryCode: country.code }).unwrap();
+        await createPerson({
+          kind: "admin",
+          firstName: gm.firstName,
+          lastName: gm.lastName,
+          email: gm.email,
+          phone: gm.phone,
+          password: gm.password,
+          countries: [{ code: country.code, role: adding }],
+        }).unwrap();
       }
       setGm(null);
       setSaved(`${PEOPLE[adding].one} added.`);
@@ -393,11 +402,11 @@ function CountryCard({ country, staff }) {
                 value={gm[key] || ""}
                 onChange={(e) => setGm({ ...gm, [key]: e.target.value })}
                 required
-                minLength={key === "password" ? 8 : undefined}
+                minLength={key === "password" ? 10 : undefined}
               />
             </label>
           ))}
-          <button type="submit" className="super-button" disabled={addingGm || addingFinance}>
+          <button type="submit" className="super-button" disabled={addingPerson}>
             Add {PEOPLE[adding].one.toLowerCase()} for {countryName(country)}
           </button>
           <button type="button" className="super-link" onClick={() => setGm(null)}>

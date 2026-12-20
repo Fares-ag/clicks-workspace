@@ -10,10 +10,13 @@ const {
   Customer,
   CountryCost,
   FinanceUser,
+  HrUser,
   Job,
   Technician,
 } = require("../../../clicks-shared/models");
-const { countryMatch, getCountry } = require("../../../clicks-shared/services/countryRegistry");
+const { getCountry } = require("../../../clicks-shared/services/countryRegistry");
+const { accessOf, isGlobal, roleIn } = require("../../../clicks-shared/services/staffAccess");
+const { adminsWorkingIn } = require("./superStaff");
 const { runInCountryScope, runUnscoped } = require("../../../clicks-shared/utils/countryContext");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { money: moneyNow, sumUsd, countryInMonth } = require("../../../clicks-shared/services/currencyUsd");
@@ -103,40 +106,68 @@ async function search(query = {}) {
 // code, so each should be given a password of its own or switched off.
 const isSeedAccount = (email) => /@clicks\.local$/i.test(String(email || ""));
 
-const person = (kind) => (row) => ({
-  id: String(row._id),
-  kind,
-  name: kind === "finance" ? row.name || "" : fullName(row.firstName, row.lastName),
-  role: kind === "finance" ? `Finance ${row.role || "user"}` : row.role,
-  email: row.email || "",
-  active: row.isActive !== false,
-  added: row.createdAt || null,
-  last_sign_in: row.lastLoginAt || null,
-  seed_account: isSeedAccount(row.email),
-  // Admin accounts only: the finance portal has its own sign-in.
-  new_password_asked: kind === "admin" ? row.mustChangePassword === true : null,
-  two_step: kind === "admin" ? Boolean(row.twoStep?.enabledAt) : null,
-});
+const ROLE_WORDS = {
+  finance: { admin: "Finance admin", operator: "Finance operator" },
+  hr: { manager: "HR manager", officer: "HR officer", head_office: "HR head office" },
+};
+
+/**
+ * One login as a country (or head office) lists it. `code` is the country it
+ * is listed under: its role there is shown. `countries` names every country
+ * it works in, with its role in each ([] for a Super Admin or HR head office).
+ */
+const person = (kind, code = null) => (row) => {
+  const global = isGlobal(kind, row);
+  const role = global || !code ? row.role : roleIn(kind, row, code) || row.role;
+  return {
+    id: String(row._id),
+    kind,
+    name: kind === "admin" ? fullName(row.firstName, row.lastName) : row.name || "",
+    role: kind === "admin" ? role : ROLE_WORDS[kind][role] || `${kind === "hr" ? "HR" : "Finance"} ${role || "user"}`,
+    email: row.email || "",
+    active: row.isActive !== false,
+    added: row.createdAt || null,
+    last_sign_in: row.lastLoginAt || null,
+    seed_account: isSeedAccount(row.email),
+    // Admin accounts only: the finance and HR portals have their own sign-in.
+    new_password_asked: kind === "admin" ? row.mustChangePassword === true : null,
+    two_step: kind === "admin" ? Boolean(row.twoStep?.enabledAt) : null,
+    global,
+    countries: global ? [] : accessOf(kind, row).map((a) => ({ code: a.countryCode, role: a.role })),
+  };
+};
+
+const ADMIN_FIELDS = "firstName lastName role email isActive createdAt lastLoginAt mustChangePassword twoStep.enabledAt countryCode access";
+const PORTAL_FIELDS = "name role email isActive createdAt lastLoginAt countryCode access";
+// The order Mongo sorted in before: role, then first name.
+const byRoleThenName = (a, b) =>
+  a.roleHere < b.roleHere ? -1 : a.roleHere > b.roleHere ? 1 : a.firstName < b.firstName ? -1 : a.firstName > b.firstName ? 1 : 0;
 
 async function access() {
-  const headOffice = await runUnscoped(() =>
-    Admin.find({ role: "Super Admin" })
-      .select("firstName lastName role email isActive createdAt lastLoginAt mustChangePassword twoStep.enabledAt")
-      .lean()
-  );
+  const [headOffice, hrHeadOffice] = await Promise.all([
+    runUnscoped(() => Admin.find({ role: "Super Admin" }).select(ADMIN_FIELDS).lean()),
+    runUnscoped(() => HrUser.find({ role: "head_office" }).select(PORTAL_FIELDS).sort({ name: 1 }).lean()),
+  ]);
   const countries = await eachCountry(async (country) => {
-    const [admins, finance] = await Promise.all([
-      Admin.find({ ...countryMatch(country.code), role: { $ne: "Super Admin" } })
-        .select("firstName lastName role email isActive createdAt lastLoginAt mustChangePassword twoStep.enabledAt")
-        .sort({ role: 1, firstName: 1 })
-        .lean(),
-      FinanceUser.find({}).select("name role email isActive createdAt lastLoginAt").sort({ name: 1 }).lean(),
+    // Inside the country's scope the finance and HR lists already include
+    // the logins that work here from another home country.
+    const [admins, finance, hr] = await Promise.all([
+      adminsWorkingIn(country.code, { activeOnly: false, select: ADMIN_FIELDS }),
+      FinanceUser.find({}).select(PORTAL_FIELDS).sort({ name: 1 }).lean(),
+      HrUser.find({ role: { $ne: "head_office" } }).select(PORTAL_FIELDS).sort({ name: 1 }).lean(),
     ]);
-    const people = [...admins.map(person("admin")), ...finance.map(person("finance"))];
+    const people = [
+      ...admins.sort(byRoleThenName).map(person("admin", country.code)),
+      ...finance.map(person("finance", country.code)),
+      ...hr.map(person("hr", country.code)),
+    ];
     return { ...head(country), people, active: people.filter((p) => p.active).length };
   });
-  const top = headOffice.map(person("admin"));
-  const everyone = [...top, ...countries.flatMap((c) => c.people)];
+  const top = [...headOffice.map(person("admin")), ...hrHeadOffice.map(person("hr"))];
+  // A login that works in several countries is listed in each, counted once.
+  const everyone = [
+    ...new Map([...top, ...countries.flatMap((c) => c.people)].map((p) => [`${p.kind}:${p.id}`, p])).values(),
+  ];
   return {
     at: new Date().toISOString(),
     // Sign-ins are recorded from the day this list was added.

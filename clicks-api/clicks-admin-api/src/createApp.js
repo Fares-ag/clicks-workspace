@@ -155,6 +155,9 @@ function createAdminApp() {
   app.use("/api/service-requests", require("./routes/serviceRequests"));
   app.use("/api/business", require("./routes/businessPortal"));
   app.use("/api/businesses", require("./routes/businesses"));
+  // The insurance portal (an insurer's own staff) and its admin side.
+  app.use("/api/insurer", require("./routes/insurerPortal"));
+  app.use("/api/insurers", require("./routes/insurers"));
   // Before /api/finance: the finance portal's payroll approval has its own role check.
   app.use("/api/finance/payroll", require("./routes/financePayroll"));
   app.use("/api/finance/office-attendance", require("./routes/officeAttendance").finance);

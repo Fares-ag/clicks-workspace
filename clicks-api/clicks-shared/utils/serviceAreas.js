@@ -297,10 +297,27 @@ async function activeCountryAtPoint(lat, lng) {
 
 const SNAPSHOT_MAX_AGE_MS = 60 * 1000;
 let snapshot = { at: 0, areas: null };
-let refreshing = false;
+/** The refresh in flight, if any. */
+let refreshing = null;
 
 function rememberAreas(areas) {
   snapshot = { at: Date.now(), areas };
+}
+
+/**
+ * Refresh the copy from coverage(): the published zones of zoned markets and
+ * the App Settings rectangles of the rest. It used to refresh from the
+ * rectangles alone, so drawn zones fell out of the copy a minute after they
+ * were read and office jobs in Egypt were refused (18 Dec 2026).
+ */
+function refreshSnapshot() {
+  if (refreshing) return refreshing;
+  refreshing = coverage()
+    .catch(() => {})
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
 }
 
 /**
@@ -310,17 +327,18 @@ function rememberAreas(areas) {
  */
 function serviceAreasSnapshot() {
   const stale = Date.now() - snapshot.at > SNAPSHOT_MAX_AGE_MS;
-  if (stale && !refreshing && mongoose.connection.readyState === 1) {
-    refreshing = true;
-    const { getServiceAreas } = require("../services/opsSettings");
-    getServiceAreas()
-      .then(rememberAreas)
-      .catch(() => {})
-      .finally(() => {
-        refreshing = false;
-      });
-  }
+  if (stale && mongoose.connection.readyState === 1) refreshSnapshot();
   return snapshot.areas;
+}
+
+/**
+ * Wait for the first load of the copy, so the first job after a restart is
+ * checked against the zones and not against nothing. Returns at once once
+ * there is a copy (stale ones refresh in the background as before).
+ */
+async function ensureServiceAreasSnapshot() {
+  if (snapshot.areas || mongoose.connection.readyState !== 1) return;
+  await refreshSnapshot();
 }
 
 /** True when the point is inside any configured area (switches ignored). */
@@ -332,7 +350,7 @@ function isInAnyServiceAreaSync(lat, lng) {
 
 function resetServiceAreasSnapshotForTests() {
   snapshot = { at: 0, areas: null };
-  refreshing = false;
+  refreshing = null;
 }
 
 module.exports = {
@@ -347,6 +365,7 @@ module.exports = {
   areasOfMarket,
   marketCodeOfArea,
   serviceAreasSnapshot,
+  ensureServiceAreasSnapshot,
   isInAnyServiceAreaSync,
   resetServiceAreasSnapshotForTests,
 };

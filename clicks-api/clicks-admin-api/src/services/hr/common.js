@@ -108,10 +108,18 @@ async function getSettings() {
 
 // ----------------------------------------------------------------- audit --
 
+/** Who did it, with their role in the country of this request (a login may work in several). */
 function actorOf(req) {
-  if (req.hrUser) return { id: String(req.hrUser._id), name: req.hrUser.name, role: req.hrUser.role, kind: "hr" };
+  if (req.hrUser) {
+    return { id: String(req.hrUser._id), name: req.hrUser.name, role: req.hrRole || req.hrUser.role, kind: "hr" };
+  }
   if (req.financeUser) {
-    return { id: String(req.financeUser._id), name: req.financeUser.name, role: req.financeUser.role, kind: "finance" };
+    return {
+      id: String(req.financeUser._id),
+      name: req.financeUser.name,
+      role: req.financeRole || req.financeUser.role,
+      kind: "finance",
+    };
   }
   return { id: "", name: "System", role: "", kind: "system" };
 }

@@ -146,6 +146,11 @@ async function completeJob({
 
   invalidateTechSessionCache(result.updated.assignedTechnician);
 
+  // A tow partner's driver did the job: what the partner is owed (never throws).
+  await require("./insurerCover").recordTowPartnerCost(result.updated);
+  // An insurer's case: its portal hears the work is done (never throws).
+  await require("./insurerAlerts").notifyInsurerCase(result.updated, "finished");
+
   if (notify && result.updated.customer_id) {
     const { notifyCustomer } = require("./notifyCustomer");
     await notifyCustomer(String(result.updated.customer_id), "jobCompleted", {

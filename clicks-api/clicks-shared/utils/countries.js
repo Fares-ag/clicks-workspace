@@ -227,9 +227,24 @@ const SERVICE_AREA_PRESETS = [
   { id: "om", name: "Oman", country: "OM", bounds: { minLat: 16.6, maxLat: 26.5, minLng: 51.9, maxLng: 59.9 } },
 ];
 
+/**
+ * Where a job may be placed when the office (or a technician) of a country
+ * makes it: the country's bounding box, not its border, and not its zones.
+ * Zones limit what customers can ask for themselves; dispatch can send a
+ * technician anywhere in the country, as Qatar's office always could (owner,
+ * 18 Dec 2026). A new market needs its box here, or its office jobs are held
+ * to its zones and the App Settings areas.
+ */
+const COUNTRY_BOXES = Object.freeze({
+  QA: { minLat: 24.0, maxLat: 26.5, minLng: 50.0, maxLng: 52.5 },
+  EG: { minLat: 21.9, maxLat: 31.8, minLng: 24.6, maxLng: 37.0 },
+  AE: { minLat: 22.6, maxLat: 26.1, minLng: 51.5, maxLng: 56.4 },
+});
+
 module.exports = {
   DIAL_CODES,
   countryForPhone,
   isKnownDialCode,
   SERVICE_AREA_PRESETS,
+  COUNTRY_BOXES,
 };

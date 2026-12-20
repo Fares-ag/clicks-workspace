@@ -28,6 +28,10 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/businesses",
   "/finance-users",
   "/hr-users",
+  // Insurers' terms, rates, covered cars and portal logins.
+  "/insurers",
+  // Dealerships: the same, plus their cover plans and branches.
+  "/dealerships",
   "/partners",
   "/vehicle-makes",
   "/vehicle-models",
@@ -116,7 +120,9 @@ export function filterNavSectionsForRole(sections, role) {
 export function useAdminRole() {
   const user = useSelector((state) => state.auth.user);
   const token = useSelector((state) => state.auth.token);
-  const role = getEffectiveRole(user, token);
+  // Someone with several countries has the role of the one this tab is in.
+  const market = useSelector((state) => state.market?.code || null);
+  const role = getEffectiveRole(user, token, market);
   return {
     role,
     isFullAdmin: isFullAdmin(role),

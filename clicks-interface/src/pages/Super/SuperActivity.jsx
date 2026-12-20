@@ -15,6 +15,10 @@ const LABELS = {
   "zone.publish": "Published a zone",
   "zone.restore": "Published an earlier zone version again",
   "zone.unpublish": "Took a zone out of use",
+  staff_create: "Added a person",
+  staff_access_change: "Changed someone's countries or roles",
+  staff_active: "Switched a login on or off",
+  staff_password: "Set a new password for someone",
 };
 
 // A country's settings, as the Countries page calls them.

@@ -15,11 +15,9 @@ const {
   TechnicianSettlement,
   SOSRequest,
   CoverageMiss,
-  Admin,
   FinanceUser,
 } = require("../../../clicks-shared/models");
 const { startOfBusinessMonth, startOfBusinessDay, DAY_MS } = require("../../../clicks-shared/utils/businessClock");
-const { countryMatch } = require("../../../clicks-shared/services/countryRegistry");
 const {
   money,
   sumUsd,
@@ -446,7 +444,11 @@ async function alertsFor(country) {
         },
         { $group: { _id: null, jobs: { $sum: 1 }, amount: { $sum: "$price" } } },
       ]),
-      Admin.countDocuments({ ...countryMatch(country.code), role: "Country GM", isActive: { $ne: false } }),
+      // Everyone who runs this country as its GM, also from another home country.
+      require("./superStaff")
+        .adminsWorkingIn(country.code)
+        .then((team) => team.filter((a) => a.roleHere === "Country GM").length),
+      // Inside the country's scope: includes finance people who work here from another home.
       FinanceUser.countDocuments({ isActive: { $ne: false } }),
       cashPosition(country),
     ]);

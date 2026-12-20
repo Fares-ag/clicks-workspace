@@ -309,7 +309,7 @@ async function getJobs(req, res) {
       const findStarted = Date.now();
       const listQuery = Job.find(query)
         .select(
-          "job_reference clientName clientMobileNumber job_status inspection_fee hold_reason dateTime location location_label customer_note source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
+          "job_reference clientName clientMobileNumber job_status inspection_fee hold_reason dateTime location location_label customer_note source subSource assignedTechnician legacyTechnicianName price jobType vehicleMake vehicleModel vehicleYear licensePlate business_id businessName insurer createdByTechnicianName payment_status createdAt completed_at cancelled_at assigned_at accepted_at en_route_at arrived_at started_at on_hold_at garage"
         )
         .sort(listSort || (hasFilter ? { createdAt: -1 } : { _id: -1 }))
         .skip(skip)
@@ -409,6 +409,15 @@ async function createJob(req, res) {
         source: serializeAuditValue(populatedJob.source),
       },
     });
+    // A job for a covered car is the insurer's case: it shows in its activity history.
+    if (populatedJob.insurer?.insurer_id) {
+      await require("../../../clicks-shared/services/insurerActivity").recordInsurerActivity(req, {
+        insurerId: populatedJob.insurer.insurer_id,
+        action: "case.opened_by_sanad",
+        details: { plate: populatedJob.insurer.plate || "", service: populatedJob.jobType || "", covered: Boolean(populatedJob.insurer.covered) },
+        target: { kind: "case", id: populatedJob._id, name: populatedJob.insurer.caseNumber || "" },
+      });
+    }
 
     res.status(201).json({
       message: "Job created successfully",
@@ -867,6 +876,11 @@ async function updateJob(req, res) {
           code: "JOB_ALREADY_ASSIGNED",
         });
       }
+    }
+
+    // A dealership's new car had no plate: the one the office recorded goes on its cover (never throws).
+    if (job && update.licensePlate != null) {
+      await require("../../../clicks-shared/services/dealerCover").recordPlateFromJob(job);
     }
 
     // A later first assignment of an SOS job: the SOS record names the

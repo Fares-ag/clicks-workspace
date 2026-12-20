@@ -57,10 +57,16 @@ async function missingFromHr() {
       .select("firstName lastName email phone expertise")
       .lean(),
     // Head office accounts are not a country's staff: they are added by hand.
+    // Someone who works in several countries has one staff file (one per
+    // login, HrEmployee's unique `admin` index), opened by their HOME
+    // country's HR: countryMatch is the home only, on purpose. Their other
+    // countries would only see them here as "missing" for ever.
     Admin.find({ isActive: { $ne: false }, role: { $ne: "Super Admin" }, ...registry.countryMatch(cc()) })
       .select("firstName lastName email phone role")
       .lean(),
-    FinanceUser.find({ isActive: { $ne: false } }).select("name email phone").lean(),
+    // A finance login that also keeps another country's books is staff of its
+    // home country only: one staff file per person.
+    FinanceUser.find({ isActive: { $ne: false }, ...registry.countryMatch(cc()) }).select("name email phone").lean(),
     HrEmployee.find({}).select("technician admin financeUser").lean(),
   ]);
   const has = (field) => new Set(linked.filter((e) => e[field]).map((e) => String(e[field])));

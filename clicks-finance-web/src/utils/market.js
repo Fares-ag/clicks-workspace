@@ -1,13 +1,15 @@
 /**
  * The country whose books this finance portal keeps.
  *
- * The server says which at sign-in (`market` in the sign-in answer): each
- * country has its own finance team, and a finance user belongs to one. It
- * decides the currency written beside amounts and the clock dates are read
- * in. Qatar until the server says otherwise, which is what every screen said
- * before there was more than one country; a session from before this build
- * stays on Qatar's values until the next sign-in, which is correct, because
- * every finance user from before countries is Qatar's.
+ * The server says which at sign-in (`market` in the sign-in answer) and again
+ * from GET /finance/me: each country has its own finance team. Someone who
+ * keeps the books of several countries chooses one after signing in (see
+ * components/CountryPicker.jsx); it is then the chosen one. It decides the
+ * currency written beside amounts and the clock dates are read in. Qatar
+ * until the server says otherwise, which is what every screen said before
+ * there was more than one country.
+ *
+ * The store sets it whenever the signed-in user or the country changes.
  */
 const QATAR = Object.freeze({
   code: "QA",

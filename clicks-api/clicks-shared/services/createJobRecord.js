@@ -183,8 +183,17 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
     country
   );
 
+  // Insurer cover: a job for a covered car is the insurer's case.
+  let insurerCover = null;
+  try {
+    insurerCover = await require("./insurerCover").coverForNewJob(body);
+  } catch (err) {
+    console.error("[createJobRecord] insurer cover check failed:", err.message);
+  }
+
   const inspectionFee = require("./inspectionFee");
   const feeDecision = await inspectionFee.decideForNewJob({
+    insurerName: insurerCover?.cover.covered ? insurerCover.cover.insurer.name : "",
     country: jobCountry,
     sosRequestId: sos_request_id,
     customerId: customer_id,
@@ -227,6 +236,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
     businessCutPercent:
       businessCutPercent != null ? Number(businessCutPercent) : undefined,
     created_by_business_user: body.created_by_business_user || null,
+    ...(insurerCover ? insurerCover.fields : {}),
     // Market, currency and legal name are copied onto the job here and never
     // change afterwards: an old job and its receipt keep what they said.
     ...jobCountryFields(jobCountry),
@@ -296,7 +306,13 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
   jobData.location =
     formatGeoPointAsLocationString(jobData.locationCoordinates) ||
     jobData.location;
-  const customerNote = cleanNote(body.customer_note);
+  let customerNote = cleanNote(body.customer_note);
+  if (insurerCover?.cover.covered) {
+    // The technician reads this note: it is how they learn not to charge
+    // the visit.
+    const line = require("./insurerCover").coverNote(insurerCover.cover);
+    customerNote = [line, customerNote].filter(Boolean).join(" ").slice(0, 500);
+  }
   if (customerNote) jobData.customer_note = customerNote;
 
   // SOS jobs link atomically: the SOS is claimed for this job before the job
@@ -337,6 +353,12 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
     } catch (e) {
       console.error("Failed to notify technician:", e.message);
     }
+  }
+
+  // An insurer's case: its portal hears it was opened (once per case number,
+  // so a portal case converted by dispatch is not announced twice). Never throws.
+  if (job.insurer?.insurer_id) {
+    await require("./insurerAlerts").notifyCaseOpened(job);
   }
 
   return { job, populatedJob };

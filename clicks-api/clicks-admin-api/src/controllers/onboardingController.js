@@ -22,6 +22,12 @@ const Job = require("../../../clicks-shared/models/Job");
 const { hashPassword } = require("../utils/authUtils");
 const { recordAudit } = require("../utils/auditLog");
 const { FULL_ACCESS, ONBOARDING_ACCESS } = require("../middleware/rbac");
+const { requireCountry } = require("../../../clicks-shared/services/countryRegistry");
+const {
+  ADMIN_ACCESS_FIELDS,
+  adminsWithRoleIn,
+  adminRoleHere,
+} = require("../../../clicks-shared/services/adminCountryStaff");
 const { str, objectId, normaliseEmail } = require("../../../clicks-shared/utils/coerce");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
@@ -664,12 +670,29 @@ const catalogModels = handle(async (req, res) => {
   res.json({ models: models.map((m) => ({ id: String(m._id), name: m.modelName })) });
 }, "Failed to load the models");
 
-const staff = handle(async (_req, res) => {
-  const admins = await Admin.find({ role: { $in: [...ONBOARDING_ACCESS] }, isActive: true })
-    .select("firstName lastName role")
+/**
+ * Who may be given onboarding customers in this country: staff who work here
+ * with an onboarding role here (their role in this country, which for someone
+ * in several countries may differ from their home one), and head office.
+ */
+const ONBOARDING_TEAM_RULE = { superAdminsEverywhere: true };
+
+const staff = handle(async (req, res) => {
+  const code = requireCountry(req).code;
+  const admins = await Admin.find({
+    isActive: true,
+    ...adminsWithRoleIn(code, [...ONBOARDING_ACCESS], ONBOARDING_TEAM_RULE),
+  })
+    .select(`firstName lastName ${ADMIN_ACCESS_FIELDS}`)
     .sort({ firstName: 1, lastName: 1 })
     .lean();
-  res.json({ staff: admins.map((a) => ({ id: String(a._id), name: adminName(a), role: a.role })) });
+  res.json({
+    staff: admins.map((a) => ({
+      id: String(a._id),
+      name: adminName(a),
+      role: adminRoleHere(a, code, ONBOARDING_TEAM_RULE),
+    })),
+  });
 }, "Failed to load the team");
 
 // ---------------------------------------------------------------------------
@@ -854,13 +877,12 @@ const update = handle(async (req, res) => {
     const nextId = objectId(body.assigned_to);
     if (!nextId) throw new Refusal(400, "ASSIGNEE_INVALID", "Choose who follows up with this customer");
     if (String(record.assigned_to || "") !== nextId) {
-      const assignee = await Admin.findOne({
-        _id: nextId,
-        isActive: true,
-        role: { $in: [...ONBOARDING_ACCESS] },
-      })
-        .select("firstName lastName")
+      // Someone on this country's onboarding team (see `staff` above).
+      const person = await Admin.findOne({ _id: nextId, isActive: true })
+        .select(`firstName lastName ${ADMIN_ACCESS_FIELDS}`)
         .lean();
+      const roleHere = adminRoleHere(person, requireCountry(req).code, ONBOARDING_TEAM_RULE);
+      const assignee = roleHere && ONBOARDING_ACCESS.has(roleHere) ? person : null;
       if (!assignee) {
         throw new Refusal(400, "ASSIGNEE_INVALID", "That person cannot be given onboarding customers");
       }

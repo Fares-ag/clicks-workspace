@@ -1,12 +1,26 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import { logout } from "./authSlice";
+import { forgetMarket, logout } from "./authSlice";
+
+/**
+ * The headers every finance request carries: the sign-in, and the country
+ * chosen by someone who keeps the books of several (X-Country). Without a
+ * chosen country the server answers for the user's own. Also used by the
+ * few downloads that are fetched by hand (CSV exports, payroll files).
+ */
+export function financeHeaders(state, extra = {}) {
+  const out = { ...extra };
+  const token = state?.auth?.token;
+  const market = state?.auth?.marketCode;
+  if (token) out.authorization = `Bearer ${token}`;
+  if (token && market) out["X-Country"] = market;
+  return out;
+}
 
 const rawBase = fetchBaseQuery({
   baseUrl: import.meta.env.VITE_API_BASE_URL || "/api",
   prepareHeaders: (headers, { getState }) => {
-    const token = getState().auth.token;
-    if (token) {
-      headers.set("authorization", `Bearer ${token}`);
+    for (const [name, value] of Object.entries(financeHeaders(getState()))) {
+      if (!headers.has(name)) headers.set(name, value);
     }
     return headers;
   },
@@ -34,6 +48,15 @@ async function baseQueryWithAuth(args, api, extraOptions) {
   const result = await rawBase(args, api, extraOptions);
   if (isSessionDead(result.error)) {
     api.dispatch(logout({ sessionExpired: true }));
+    return result;
+  }
+  // Head office took the chosen country off this login. Forget it and start
+  // again: the page reloads in the user's own country, or asks which
+  // country when there are still several.
+  const chosen = api.getState().auth?.marketCode;
+  if (result.error?.status === 403 && result.error?.data?.code === "COUNTRY_NOT_ALLOWED" && chosen) {
+    api.dispatch(forgetMarket({ dropped: chosen }));
+    window.location.reload();
   }
   return result;
 }

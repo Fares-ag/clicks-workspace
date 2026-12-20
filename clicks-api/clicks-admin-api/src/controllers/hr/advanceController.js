@@ -30,7 +30,7 @@ const {
 } = require("../../../../clicks-shared/models");
 const { nextSequence } = require("../../../../clicks-shared/services/sequence");
 const { num, objectId, str } = require("../../../../clicks-shared/utils/coerce");
-const { seesPay } = require("../../middleware/authenticateHr");
+const { seesPay, hrRoleOf } = require("../../middleware/authenticateHr");
 const {
   handler,
   refuse,
@@ -361,7 +361,7 @@ const decide = handler(async (req, res) => {
   const advance = await loadAdvance(req.params.id);
   const action = req.body?.action;
   if (!["approve", "refuse", "cancel"].includes(action)) throw refuse(400, "BAD_ACTION", "Approve, refuse or cancel");
-  if (action !== "cancel" && req.hrUser.role !== "manager") {
+  if (action !== "cancel" && hrRoleOf(req) !== "manager") {
     throw refuse(403, "NOT_ALLOWED", "Only an HR manager approves or refuses a salary advance");
   }
   if (advance.status !== "requested") throw refuse(409, "DECIDED", "This request has already been decided");

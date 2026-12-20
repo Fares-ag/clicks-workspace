@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useGetAdminByIdQuery } from "../../store/adminApi.js";
 import EditAdminModal from "../../components/EditAdminModal.jsx";
+import { joinNames, staffRow, useStaffContext } from "../../utils/staffRows";
 import "./AdminDetails.css";
 
 function StatusBadge({ isActive }) {
@@ -17,6 +18,7 @@ function AdminDetails() {
   const navigate = useNavigate();
   const { data, isLoading, error } = useGetAdminByIdQuery(id);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const { market, actorIsSuperAdmin } = useStaffContext();
 
   if (isLoading) {
     return (
@@ -35,6 +37,10 @@ function AdminDetails() {
   }
 
   const admin = data.admin;
+  // The role in this country, the person's other countries, and whether
+  // anything here is theirs to change (a Country GM is head office's).
+  const here = staffRow(admin, { market, actorIsSuperAdmin });
+  const editable = here.can.edit || !(here.role === "Country GM" && !actorIsSuperAdmin);
 
   return (
     <div className="admin-details-wrapper">
@@ -65,7 +71,8 @@ function AdminDetails() {
                 <h2 className="admin-details-user-name">
                   {admin.firstName} {admin.lastName}
                 </h2>
-                <p className="admin-details-user-role">{admin.role}</p>
+                <p className="admin-details-user-role">{here.role}</p>
+                {here.alsoIn && <p className="admin-details-user-role">{here.alsoIn}</p>}
               </div>
             </div>
           </div>
@@ -89,9 +96,18 @@ function AdminDetails() {
                   </div>
                   
                   <div className="admin-details-info-group">
-                    <label className="admin-details-info-label">Role</label>
-                    <p className="admin-details-info-value">{admin.role}</p>
+                    <label className="admin-details-info-label">{here.multi ? "Role in this country" : "Role"}</label>
+                    <p className="admin-details-info-value">{here.role}</p>
                   </div>
+
+                  {here.multi && (
+                    <div className="admin-details-info-group">
+                      <label className="admin-details-info-label">Other countries</label>
+                      <p className="admin-details-info-value">
+                        {joinNames(here.others)}. Head office changes their countries.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Right Column */}
@@ -115,13 +131,15 @@ function AdminDetails() {
             </div>
 
             {/* Edit Button */}
-            <button 
-              className="admin-details-edit-btn"
-              onClick={() => setEditModalOpen(true)}
-            >
-              <img src="/icons/pencil.svg" alt="Edit" />
-              Edit
-            </button>
+            {editable && (
+              <button
+                className="admin-details-edit-btn"
+                onClick={() => setEditModalOpen(true)}
+              >
+                <img src="/icons/pencil.svg" alt="Edit" />
+                Edit
+              </button>
+            )}
           </div>
         </div>
       </div>

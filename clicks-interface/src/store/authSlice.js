@@ -24,6 +24,12 @@ const authSlice = createSlice({
       state.refreshToken = refreshToken;
       state.endedBy = null;
     },
+    // The login's countries as the server lists them now (GET /api/countries):
+    // head office may have added or taken away one since sign-in.
+    setStaffCountries: (state, action) => {
+      if (!state.user) return;
+      state.user = { ...state.user, countries: action.payload || [] };
+    },
     logout: (state, action) => {
       state.user = null;
       state.token = null;
@@ -35,7 +41,7 @@ const authSlice = createSlice({
 
 const clearSession = authSlice.actions.logout;
 
-export const { setCredentials } = authSlice.actions;
+export const { setCredentials, setStaffCountries } = authSlice.actions;
 
 /**
  * End the session on this browser: forget the tokens, then empty every

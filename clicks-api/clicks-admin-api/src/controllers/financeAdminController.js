@@ -1,14 +1,53 @@
+/**
+ * Finance logins, managed from the admin site's Finance Users page by full
+ * admins (/api/finance-users).
+ *
+ * A country's admins add, edit and switch off the finance logins of the
+ * country they are working in, and only that country. A login may keep the
+ * books of several countries (head office sets that): here its role is
+ * changed for this country alone, and its name, phone, password and switching
+ * it off are head office's (services/staffLoginRules.js). A Super Admin
+ * working inside a country may do all of it.
+ */
 const FinanceUser = require("../models/FinanceUser");
 const { hashPassword } = require("../utils/authUtils");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const rules = require("../services/staffLoginRules");
+
+const KIND = "finance";
+
+/** What this admin may do to a finance login, in the country they work in. */
+function canFor(req, user) {
+  const boss = rules.isSuperAdmin(req);
+  const sole = rules.onlyHere(KIND, user, rules.hereOf(req));
+  return { edit: true, password: boss || sole, remove: false, switch_off: boss || sole };
+}
+
+/** A finance login as the page shows it: its role is the one in this country. */
+function shown(req, user) {
+  return rules.countryFields(KIND, user, rules.hereOf(req), canFor(req, user));
+}
+
+function answerRefusal(res, err) {
+  return res.status(err.status).json({ code: err.code, message: err.message });
+}
 
 async function listFinanceUsers(req, res) {
   try {
+    // The request is inside its country: the logins that work there, home
+    // there or with the country on their list.
     const users = await FinanceUser.find()
       .select("-password")
       .sort({ createdAt: -1 })
       .lean();
-    res.json({ users });
+    res.json({
+      users: users.map((user) => {
+        const row = { ...user, ...shown(req, user) };
+        // `countries` says the same, in the pages' words.
+        delete row.access;
+        return row;
+      }),
+    });
   } catch (err) {
     captureHandledError(err, req);
     res.status(500).json({ message: "Failed to list finance users", error: err.message });
@@ -27,7 +66,11 @@ async function createFinanceUser(req, res) {
       FinanceUser.findOne({ email: String(email).trim().toLowerCase() })
     );
     if (exists) {
-      return res.status(409).json({ message: "Email already in use" });
+      return res.status(409).json({
+        code: "EMAIL_TAKEN",
+        message:
+          "A finance login with that email already exists. Adding an existing person to another country is done by head office.",
+      });
     }
 
     // The finance user keeps the books of the country they are made in:
@@ -36,7 +79,7 @@ async function createFinanceUser(req, res) {
     if (req.body.countryCode != null && req.body.countryCode !== "") {
       const registry = require("../../../clicks-shared/services/countryRegistry");
       const code = registry.normalizeCode(req.body.countryCode);
-      if (req.user?.role !== "Super Admin" && code !== req.country?.code) {
+      if (!rules.isSuperAdmin(req) && code !== req.country?.code) {
         return res.status(403).json({
           message: "Only a Super Admin can place finance users in another country",
           code: "COUNTRY_FORBIDDEN",
@@ -67,6 +110,7 @@ async function createFinanceUser(req, res) {
         phone: user.phone,
         role: user.role,
         isActive: user.isActive,
+        ...shown(req, user),
       },
     });
   } catch (err) {
@@ -78,15 +122,29 @@ async function createFinanceUser(req, res) {
 async function updateFinanceUser(req, res) {
   try {
     const { name, phone, role, isActive } = req.body;
+    // Found only when the login works in this request's country.
     const user = await FinanceUser.findById(req.params.id);
-    if (!user) {
+    const here = rules.hereOf(req);
+    if (!user || !rules.worksIn(KIND, user, here)) {
       return res.status(404).json({ message: "Finance user not found" });
     }
 
-    if (name != null) user.name = String(name).trim();
-    if (phone != null) user.phone = phone;
-    if (role === "admin" || role === "operator") user.role = role;
-    if (typeof isActive === "boolean") user.isActive = isActive;
+    const nextName = name != null ? String(name).trim() : null;
+    const nextPhone = phone != null ? String(phone).trim() : null;
+    const renames = nextName !== null && nextName !== user.name;
+    const rephones = nextPhone !== null && nextPhone !== (user.phone || "");
+    const switches = typeof isActive === "boolean" && isActive !== user.isActive;
+    // Who the person is, and whether they can sign in at all, is head
+    // office's when they also keep another country's books.
+    if ((renames || rephones || switches) && !rules.isSuperAdmin(req) && !rules.onlyHere(KIND, user, here)) {
+      return answerRefusal(res, rules.headOfficeOnly());
+    }
+
+    if (renames) user.name = nextName;
+    if (rephones) user.phone = nextPhone;
+    // The role in this country only; the person's other countries keep theirs.
+    if (role === "admin" || role === "operator") rules.setRoleIn(KIND, user, here, role);
+    if (switches) user.isActive = isActive;
     await user.save();
 
     res.json({
@@ -98,6 +156,7 @@ async function updateFinanceUser(req, res) {
         phone: user.phone,
         role: user.role,
         isActive: user.isActive,
+        ...shown(req, user),
       },
     });
   } catch (err) {
@@ -114,8 +173,12 @@ async function resetFinanceUserPassword(req, res) {
     }
 
     const user = await FinanceUser.findById(req.params.id);
-    if (!user) {
+    const here = rules.hereOf(req);
+    if (!user || !rules.worksIn(KIND, user, here)) {
       return res.status(404).json({ message: "Finance user not found" });
+    }
+    if (!rules.isSuperAdmin(req) && !rules.onlyHere(KIND, user, here)) {
+      return answerRefusal(res, rules.headOfficeOnly());
     }
 
     user.password = hashPassword(password);

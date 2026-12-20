@@ -173,6 +173,71 @@ function formatQatarWhen(value) {
   return `${parts.day} ${MONTHS[parts.month]} ${parts.year}, ${hour12}:${mm} ${ampm} AST`;
 }
 
+/** Each market's clock, for when its row cannot be read. */
+const MARKET_TIME_ZONES = Object.freeze({
+  QA: "Asia/Qatar",
+  EG: "Africa/Cairo",
+  AE: "Asia/Dubai",
+});
+
+/** The clock a receipt is dated in: its market's. */
+function timeZoneOf(receipt, job, given) {
+  return given || MARKET_TIME_ZONES[countryCodeOfReceipt(receipt, job)] || "Asia/Qatar";
+}
+
+/**
+ * When, on the receipt: Qatar's exactly as always ("7 Nov 2026, 10:00 AM
+ * AST"); another market's in its own clock, named after its city ("7 Nov
+ * 2026, 9:00 AM Cairo time"). Egypt's receipts used to show Qatar's clock,
+ * an hour ahead of Cairo in winter (18 Dec 2026).
+ */
+function formatWhenIn(value, timeZone) {
+  if (!timeZone || timeZone === "Asia/Qatar") return formatQatarWhen(value);
+  const d = value ? new Date(value) : new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  let parts;
+  try {
+    parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone,
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
+        .formatToParts(d)
+        .map((p) => [p.type, p.value])
+    );
+  } catch (_) {
+    return formatQatarWhen(value);
+  }
+  const hour = Number(parts.hour) % 24;
+  const hour12 = hour % 12 || 12;
+  const ampm = hour >= 12 ? "PM" : "AM";
+  const city = timeZone.split("/").pop().replace(/_/g, " ");
+  return `${Number(parts.day)} ${MONTHS[Number(parts.month) - 1]} ${parts.year}, ${hour12}:${parts.minute} ${ampm} ${city} time`;
+}
+
+/**
+ * The market's clock from its row, else the list above. Qatar's receipts
+ * never look it up; nothing is looked up without a database connection
+ * (a query would wait ten seconds for one).
+ */
+async function lookUpTimeZone(receipt, job) {
+  const code = countryCodeOfReceipt(receipt, job);
+  if (code === "QA" || require("mongoose").connection.readyState !== 1) return timeZoneOf(receipt, job);
+  try {
+    const { getCountry } = require("./countryRegistry");
+    const country = await getCountry(code);
+    if (country?.code === code && country.timezone) return country.timezone;
+  } catch (_) {
+    // The list below answers.
+  }
+  return timeZoneOf(receipt, job);
+}
+
 function qatarYmd(value) {
   const parts = qatarParts(value);
   if (!parts) return "00000000";
@@ -312,7 +377,7 @@ function paymentDetail(receipt = {}, job = {}) {
   const paid = isPaid(receipt, job);
   const method = methodLabel(job, receipt) || "-";
   if (refundState(receipt, job)) {
-    return `Refunded QAR ${money(receipt.refunded_amount || job.refunded_amount || 0)}.`;
+    return `Refunded ${currencyOf(receipt, job)} ${money(receipt.refunded_amount || job.refunded_amount || 0)}.`;
   }
   if (receiptMethod(receipt, job) === "membership") return "Covered by membership.";
   if (receiptMethod(receipt, job) === "waived") return "Balance waived.";
@@ -359,15 +424,32 @@ function numberToWords(n) {
   return `${head} ${underThousand(rest)}`;
 }
 
-function moneyWords(value) {
+/** [one, many, one hundredth, many hundredths], per currency. */
+const CURRENCY_WORDS = Object.freeze({
+  QAR: ["Qatari riyal", "Qatari riyals", "dirham", "dirhams"],
+  EGP: ["Egyptian pound", "Egyptian pounds", "piastre", "piastres"],
+  AED: ["UAE dirham", "UAE dirhams", "fils", "fils"],
+  SAR: ["Saudi riyal", "Saudi riyals", "halala", "halalas"],
+});
+
+/**
+ * "One hundred and fifty Qatari riyals only". In the receipt's own currency:
+ * Egypt's said "Qatari riyals" (18 Dec 2026). A currency without words here
+ * is named by its code, its hundredths as a fraction.
+ */
+function moneyWords(value, currency = "QAR") {
   const total = roundMoney(value);
-  const riyals = Math.floor(Math.abs(total));
-  const dirhams = Math.round((Math.abs(total) - riyals) * 100);
-  const riyalWord = riyals === 1 ? "Qatari riyal" : "Qatari riyals";
-  let text = `${numberToWords(riyals)} ${riyalWord}`;
-  if (dirhams > 0) {
-    const dirhamWord = dirhams === 1 ? "dirham" : "dirhams";
-    text += ` and ${numberToWords(dirhams)} ${dirhamWord}`;
+  const whole = Math.floor(Math.abs(total));
+  const cents = Math.round((Math.abs(total) - whole) * 100);
+  const code = String(currency || "QAR").trim().toUpperCase();
+  const words = CURRENCY_WORDS[code];
+  let text;
+  if (words) {
+    text = `${numberToWords(whole)} ${whole === 1 ? words[0] : words[1]}`;
+    if (cents > 0) text += ` and ${numberToWords(cents)} ${cents === 1 ? words[2] : words[3]}`;
+  } else {
+    text = `${numberToWords(whole)} ${code}`;
+    if (cents > 0) text += ` and ${String(cents).padStart(2, "0")}/100`;
   }
   if (total < 0) text = `minus ${text}`;
   return `${text.charAt(0).toUpperCase()}${text.slice(1)} only`;
@@ -556,8 +638,10 @@ function kvPairs(pairs) {
   return pairs.filter(([, value]) => value && String(value).trim());
 }
 
-function buildContentStream({ receipt, job, repairs, photos = [] }) {
+function buildContentStream({ receipt, job, repairs, photos = [], timeZone }) {
   const { items, total } = buildLineItems({ receipt, job, repairs });
+  const zone = timeZoneOf(receipt, job, timeZone);
+  const cur = currencyOf(receipt, job);
   const customer = customerIdentity(job);
   const lines = [];
   const add = (text) => lines.push(text);
@@ -585,7 +669,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   fill(0.35, 0.4, 0.44);
   textRight("F1", 9, LAYOUT.right, 788, receiptNumber(receipt, job));
   const issued = receipt.issued_at || job.completed_at || job.paid_at || job.dateTime;
-  textRight("F1", 9, LAYOUT.right, 774, formatQatarWhen(issued));
+  textRight("F1", 9, LAYOUT.right, 774, formatWhenIn(issued, zone));
 
   fill(0.35, 0.4, 0.44);
   textAt("F1", 8, LAYOUT.left, 756, issuerLine(receipt, job));
@@ -670,7 +754,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
   y -= 36;
 
   fill(0.32, 0.36, 0.4);
-  textAt("F1", 8, LAYOUT.left, y, clip(`Amount in words: ${moneyWords(total)}`, 92));
+  textAt("F1", 8, LAYOUT.left, y, clip(`Amount in words: ${moneyWords(total, cur)}`, 92));
   y -= 32;
 
   const paid = isPaid(receipt, job);
@@ -703,7 +787,7 @@ function buildContentStream({ receipt, job, repairs, photos = [] }) {
       40,
       y,
       clip(
-        `Credit note ${note.number}  |  -QAR ${money(note.amount)}  |  ${formatQatarWhen(note.issued_at)}  |  ${note.reason || ""}`,
+        `Credit note ${note.number}  |  -${cur} ${money(note.amount)}  |  ${formatWhenIn(note.issued_at, zone)}  |  ${note.reason || ""}`,
         110
       )
     );
@@ -823,7 +907,9 @@ function assemblePdf(stream, photos = []) {
   return Buffer.concat(chunks);
 }
 
-function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote = {} }) {
+function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote = {}, timeZone }) {
+  const zone = timeZoneOf(receipt, job, timeZone);
+  const cur = currencyOf(receipt, job);
   const lines = [];
   const add = (text) => lines.push(text);
   const fill = (r, g, b) => add(`${r} ${g} ${b} rg`);
@@ -848,7 +934,7 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   textRight("F2", 14, LAYOUT.right, 806, "CREDIT NOTE");
   fill(0.35, 0.4, 0.44);
   textRight("F1", 9, LAYOUT.right, 788, String(creditNote.number || refund.credit_note_number || ""));
-  textRight("F1", 9, LAYOUT.right, 774, formatQatarWhen(creditNote.issued_at || refund.completed_at));
+  textRight("F1", 9, LAYOUT.right, 774, formatWhenIn(creditNote.issued_at || refund.completed_at, zone));
   textAt("F1", 8, LAYOUT.left, 756, issuerLine(receipt, job));
   navy();
   rect(LAYOUT.left, 748, LAYOUT.width, 1.2);
@@ -874,12 +960,12 @@ function buildCreditNoteStream({ receipt = {}, job = {}, refund = {}, creditNote
   rect(LAYOUT.left, y - 6, LAYOUT.width, 24);
   fill(1, 1, 1);
   textAt("F2", 10, LAYOUT.desc, y + 2, "AMOUNT CREDITED");
-  textRight("F2", 10, LAYOUT.amtRight, y + 2, `-QAR ${money(amount)}`);
+  textRight("F2", 10, LAYOUT.amtRight, y + 2, `-${cur} ${money(amount)}`);
   y -= 30;
   fill(0.32, 0.36, 0.4);
-  textAt("F1", 8, LAYOUT.left, y, clip(`Amount in words: ${moneyWords(amount)}`, 92));
+  textAt("F1", 8, LAYOUT.left, y, clip(`Amount in words: ${moneyWords(amount, cur)}`, 92));
   y -= 14;
-  textAt("F1", 8, LAYOUT.left, y, `Original total QAR ${money(receipt.total_amount)}.`);
+  textAt("F1", 8, LAYOUT.left, y, `Original total ${cur} ${money(receipt.total_amount)}.`);
   navy();
   rect(0, 0, 595, 10);
   return lines.join("\n");
@@ -893,6 +979,7 @@ async function buildCreditNotePdf({ receipt, job, refund, creditNote } = {}) {
       job: job || {},
       refund: refund || {},
       creditNote: creditNote || {},
+      timeZone: await lookUpTimeZone(receipt || {}, job || {}),
     }),
     []
   );
@@ -907,6 +994,7 @@ async function buildReceiptPdf({ receipt, job, repairs, photos } = {}) {
       job: job || {},
       repairs,
       photos: images,
+      timeZone: await lookUpTimeZone(receipt || {}, job || {}),
     }),
     images
   );
@@ -923,5 +1011,6 @@ module.exports = {
   receiptNumber,
   receiptFilename,
   formatQatarWhen,
+  formatWhenIn,
   moneyWords,
 };

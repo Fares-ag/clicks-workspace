@@ -9,7 +9,7 @@
 const { HrOpening, HrApplicant, HrEmployee, HrFile, Technician } = require("../../../../clicks-shared/models");
 const { APPLICANT_STAGES } = require("../../../../clicks-shared/models/HrApplicant");
 const { str, num, objectId } = require("../../../../clicks-shared/utils/coerce");
-const { seesPay } = require("../../middleware/authenticateHr");
+const { seesPay, hrRoleOf } = require("../../middleware/authenticateHr");
 const { handler, refuse, audit, actorName, cc, dayOf, isDay, fromDay } = require("../../services/hr/common");
 const staff = require("../../services/hr/staff");
 
@@ -145,7 +145,7 @@ const board = handler(async (req, res) => {
 function salaryRange(req) {
   const given = req.body?.salary_from !== undefined || req.body?.salary_to !== undefined;
   if (!given) return null;
-  if (req.hrUser.role !== "manager") throw refuse(403, "NOT_ALLOWED", "Only an HR manager sets the salary range");
+  if (hrRoleOf(req) !== "manager") throw refuse(403, "NOT_ALLOWED", "Only an HR manager sets the salary range");
   const from = num(req.body?.salary_from, { min: 0, max: 10_000_000 }) || 0;
   const to = num(req.body?.salary_to, { min: 0, max: 10_000_000 }) || 0;
   if (from && to && to < from) throw refuse(400, "BAD_RANGE", "The top of the salary range is below the bottom");
@@ -242,7 +242,7 @@ const updateApplicant = handler(async (req, res) => {
     applicant.expectedStart = body.expected_start ? fromDay(body.expected_start) : null;
   }
   if (body.offer !== undefined) {
-    if (!seesPay(req) || req.hrUser.role !== "manager") throw refuse(403, "NOT_ALLOWED", "Only an HR manager sets the pay offered");
+    if (!seesPay(req) || hrRoleOf(req) !== "manager") throw refuse(403, "NOT_ALLOWED", "Only an HR manager sets the pay offered");
     applicant.offer = {
       basic: num(body.offer?.basic, { min: 0, max: 10_000_000 }) || 0,
       allowances: num(body.offer?.allowances, { min: 0, max: 10_000_000 }) || 0,

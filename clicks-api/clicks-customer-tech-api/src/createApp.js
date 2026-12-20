@@ -155,6 +155,7 @@ function createTechApp(opts = {}) {
   // Repairs are managed through POST /api/jobs/:id/repairs, which enforces assertJobAccess.
   app.use("/api/notifications", require("./routes/notificationRoutes"));
   app.use("/api/maps", require("./routes/mapsRoutes"));
+  app.use(require("./routes/dealerRoutes")); // a dealership's welcome text (internal)
   app.post(
     "/api/webhooks/skipcash",
     require("./controllers/skipcashController").handleWebhook

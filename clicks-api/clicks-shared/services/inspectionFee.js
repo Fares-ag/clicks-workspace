@@ -101,6 +101,7 @@ async function decideForNewJob({
   waiveReason,
   adminId,
   country,
+  insurerName,
   now = new Date(),
 } = {}) {
   const setting = feeSetting();
@@ -122,6 +123,20 @@ async function decideForNewJob({
         waived_by: adminId || null,
         waived_reason: why.slice(0, 500),
         collect_on_site: true,
+      },
+    };
+  }
+  if (insurerName) {
+    return {
+      hold: false,
+      onSite: false,
+      fee: {
+        status: "waived",
+        amount: 0,
+        requested_at: now,
+        waived_at: now,
+        waived_reason: `Covered by ${insurerName}`.slice(0, 500),
+        collect_on_site: false,
       },
     };
   }
@@ -263,6 +278,7 @@ async function tellCustomer(job, event, extra = {}) {
       job_id: String(job._id),
       sos_id: job.sos_request_id ? String(job.sos_request_id) : undefined,
       amount: Number(job.inspection_fee?.amount || 0),
+      currency: job.currency || "QAR",
       due_until: job.inspection_fee?.due_until || undefined,
       ...extra,
     });

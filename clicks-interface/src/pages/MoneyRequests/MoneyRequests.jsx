@@ -26,11 +26,13 @@ import "./MoneyRequests.css";
  * finance could (owner, 1 Dec 2026).
  */
 
+// `noun` names the tab's requests in the count line; `sum` names the money
+// it adds up: what was asked, what is approved to send, what was sent.
 const TABS = [
-  { key: "waiting", label: "Waiting", counted: true },
-  { key: "approved", label: "Approved, to send", counted: true },
-  { key: "sent", label: "Sent" },
-  { key: "refused", label: "Refused" },
+  { key: "waiting", label: "Waiting", counted: true, noun: "waiting", sum: "asked" },
+  { key: "approved", label: "Approved, to send", counted: true, noun: "approved", sum: "to send" },
+  { key: "sent", label: "Sent", noun: "sent", sum: "sent" },
+  { key: "refused", label: "Refused", noun: "refused or cancelled", sum: "asked" },
 ];
 const TAB_KEYS = TABS.map((tab) => tab.key);
 const PAGE_SIZE = 20;
@@ -45,11 +47,16 @@ const EMPTY = {
 const PURPOSE_LABELS = { job_part: "Parts", battery_stock: "Battery refill" };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 /**
- * The Sent tab's filters, kept in the address so a filtered list can be shared.
- * from/to are the day the request was asked: they were the day sent until
- * 9 Dec 2026, when the owner asked for the request date instead.
+ * Filters on every tab, as on the finance portal (owner, 20 Dec 2026: "the
+ * filters that are there should also be in admin"; they were on the Sent tab
+ * only). Kept in the address so a filtered list can be shared. from/to are the
+ * day the request was asked, on every tab: they were the day sent until
+ * 9 Dec 2026, when the owner asked for the request date instead. method is the
+ * Sent tab's.
  */
 const FILTER_KEYS = ["q", "purpose", "method", "from", "to"];
+/** Kept when changing tab: they mean the same on every tab. */
+const SHARED_FILTER_KEYS = ["q", "purpose", "from", "to"];
 const METHOD_KEYS = TRANSFER_METHODS.map((item) => item.value);
 
 function purposeLabel(request) {
@@ -392,8 +399,13 @@ function RequestRow({ request, onPhoto, onAction, withActions, showMethod, showB
   );
 }
 
-/** The Sent tab's filters (owner, 3 Dec 2026: "in money request in sent add filters"). */
-function SentFilters({
+/**
+ * The list's filters, on every tab (owner, 3 Dec 2026 on the Sent tab; 20 Dec
+ * on all of them, as the finance portal has). The days are the day asked; the
+ * transfer method only means something once sent.
+ */
+function ListFilters({
+  tab,
   searchText,
   onSearchText,
   purpose,
@@ -406,13 +418,22 @@ function SentFilters({
   active,
 }) {
   return (
-    <div className="amr-filters" role="search" aria-label="Filter sent requests">
+    <div
+      className="amr-filters"
+      role="search"
+      aria-label={`Filter ${TABS.find((item) => item.key === tab)?.noun || ""} requests`}
+    >
       <div className="amr-filter amr-filter--search">
         <label htmlFor="amr-filter-search">Search</label>
         <input
           id="amr-filter-search"
           type="search"
-          placeholder="MR number, job, batch, vendor, technician name or phone"
+          placeholder={
+            // Nothing waiting has a batch yet: it is typed when approving.
+            tab === "waiting"
+              ? "MR number, job, vendor, technician name or phone"
+              : "MR number, job, batch, vendor, technician name or phone"
+          }
           value={searchText}
           maxLength={64}
           onChange={(event) => onSearchText(event.target.value)}
@@ -429,17 +450,19 @@ function SentFilters({
           ))}
         </select>
       </div>
-      <div className="amr-filter">
-        <label htmlFor="amr-filter-method">Method</label>
-        <select id="amr-filter-method" value={method} onChange={(event) => onChange({ method: event.target.value })}>
-          <option value="">Any method</option>
-          {TRANSFER_METHODS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      {tab === "sent" ? (
+        <div className="amr-filter">
+          <label htmlFor="amr-filter-method">Method</label>
+          <select id="amr-filter-method" value={method} onChange={(event) => onChange({ method: event.target.value })}>
+            <option value="">Any method</option>
+            {TRANSFER_METHODS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
       <div className="amr-filter">
         <label htmlFor="amr-filter-from">Asked from</label>
         <input
@@ -546,16 +569,17 @@ function MoneyRequests() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("status");
   const tab = TAB_KEYS.includes(asked) ? asked : "waiting";
+  const tabInfo = TABS.find((item) => item.key === tab);
   const onSent = tab === "sent";
-  // Sent tab filters: search is typed (sent after a pause), the rest go at once.
+  // Filters: search is typed (sent after a pause), the rest go at once.
   const q = params.get("q") || "";
   const purpose = PURPOSE_LABELS[params.get("purpose")] ? params.get("purpose") : "";
-  const method = METHOD_KEYS.includes(params.get("method")) ? params.get("method") : "";
+  const method = onSent && METHOD_KEYS.includes(params.get("method")) ? params.get("method") : "";
   const from = DAY_RE.test(params.get("from") || "") ? params.get("from") : "";
   const to = DAY_RE.test(params.get("to") || "") ? params.get("to") : "";
   const [searchText, setSearchText] = useState(q);
   const typedSearch = useDebouncedValue(searchText.trim(), 400);
-  const filtering = onSent && Boolean(q || purpose || method || from || to);
+  const filtering = Boolean(q || purpose || method || from || to);
   const [page, setPage] = useState(1);
   const [photo, setPhoto] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -570,7 +594,11 @@ function MoneyRequests() {
       page,
       limit: PAGE_SIZE,
       // The days are the day asked (the server's asked_from / asked_to).
-      ...(onSent ? { search: q, purpose, method, askedFrom: from, askedTo: to } : {}),
+      search: q,
+      purpose,
+      askedFrom: from,
+      askedTo: to,
+      ...(onSent ? { method } : {}),
     },
     { pollingInterval: pageVisible ? 60000 : 0, refetchOnMountOrArgChange: true }
   );
@@ -591,11 +619,18 @@ function MoneyRequests() {
   const showBatch = tab !== "waiting";
   const columns = 7 + (withActions || onSent ? 1 : 0) + (showBatch ? 1 : 0);
 
+  // The search, "For" and the days asked stay when the tab changes (they mean
+  // the same on every tab); the method does not: it is the Sent tab's.
   const switchTab = (key) => {
     setPage(1);
     setNotice(null);
-    setSearchText("");
-    setParams(key === "waiting" ? {} : { status: key }, { replace: true });
+    const next = new URLSearchParams();
+    if (key !== "waiting") next.set("status", key);
+    for (const name of SHARED_FILTER_KEYS) {
+      const value = params.get(name);
+      if (value) next.set(name, value);
+    }
+    setParams(next, { replace: true });
   };
 
   const changeFilters = (changes) => {
@@ -618,7 +653,7 @@ function MoneyRequests() {
 
   // The search box goes into the address once typing pauses.
   useEffect(() => {
-    if (!onSent || typedSearch === q) return;
+    if (typedSearch === q) return;
     changeFilters({ q: typedSearch });
   }, [typedSearch]);
 
@@ -692,35 +727,32 @@ function MoneyRequests() {
         </p>
       ) : null}
 
-      {onSent ? (
-        <>
-          <SentFilters
-            searchText={searchText}
-            onSearchText={setSearchText}
-            purpose={purpose}
-            method={method}
-            from={from}
-            to={to}
-            today={dayKey(new Date())}
-            onChange={changeFilters}
-            onClear={clearFilters}
-            active={filtering || Boolean(searchText.trim())}
-          />
-          {data && !error ? (
-            <p className="amr-sent-summary" aria-live="polite">
-              <strong>
-                {total} request{total === 1 ? "" : "s"}
-              </strong>
-              {filtering ? (total === 1 ? " matches" : " match") : " sent in all"}
-              {typeof data.sent_total === "number" ? (
-                <>
-                  {" · "}
-                  <strong className="amr-num">{money(data.sent_total, currentMarket().currency)}</strong> sent
-                </>
-              ) : null}
-            </p>
+      <ListFilters
+        tab={tab}
+        searchText={searchText}
+        onSearchText={setSearchText}
+        purpose={purpose}
+        method={method}
+        from={from}
+        to={to}
+        today={dayKey(new Date())}
+        onChange={changeFilters}
+        onClear={clearFilters}
+        active={filtering || Boolean(searchText.trim())}
+      />
+      {data && !error ? (
+        <p className="amr-sent-summary" aria-live="polite">
+          <strong>
+            {total} request{total === 1 ? "" : "s"}
+          </strong>
+          {filtering ? (total === 1 ? " matches" : " match") : ` ${tabInfo.noun}`}
+          {typeof data.amount_total === "number" ? (
+            <>
+              {" · "}
+              <strong className="amr-num">{money(data.amount_total, currentMarket().currency)}</strong> {tabInfo.sum}
+            </>
           ) : null}
-        </>
+        </p>
       ) : null}
 
       <div className={`amr-card${isFetching && !isLoading ? " amr-fetching" : ""}`}>
@@ -754,7 +786,7 @@ function MoneyRequests() {
                       "—"
                     ) : filtering ? (
                       <>
-                        No sent requests match these filters.{" "}
+                        No {tabInfo.noun} requests match these filters.{" "}
                         <button type="button" className="amr-link-btn" onClick={clearFilters}>
                           Clear the filters
                         </button>

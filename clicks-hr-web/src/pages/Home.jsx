@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { get } from "../api.js";
-import { useAuth } from "../auth.jsx";
+import { ROLE_NAMES, useAuth } from "../auth.jsx";
 import {
   PageHeader,
   SummaryCard,
@@ -193,6 +193,49 @@ function EveryCountry() {
   );
 }
 
+/**
+ * Someone who works in several countries (not head office): their countries,
+ * with their role in each. A country's name opens it; the page loads again,
+ * so nothing of the last country stays on screen.
+ */
+function YourCountries() {
+  const auth = useAuth();
+  const open = (code) => auth.setCountry(code).then(() => window.location.reload());
+  return (
+    <Panel title="Your countries" pad={false}>
+      <div className="hr-table-wrap">
+        <table className="hr-table">
+          <thead>
+            <tr>
+              <th>Country</th>
+              <th>Your role there</th>
+            </tr>
+          </thead>
+          <tbody>
+            {auth.countries.map((c) => (
+              <tr key={c.code}>
+                <td>
+                  {auth.viewing?.code === c.code ? (
+                    <>
+                      <span className="hr-strong">{c.name}</span>
+                      <span className="hr-sub">Looking at it now</span>
+                    </>
+                  ) : (
+                    <button type="button" className="hr-link" onClick={() => open(c.code)}>
+                      {c.name}
+                    </button>
+                  )}
+                </td>
+                <td>{ROLE_NAMES[c.role] || c.role || "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
 function Expiring({ rows }) {
   if (!rows.length) return <Empty>No documents are running out.</Empty>;
   return (
@@ -300,7 +343,8 @@ function PayrollPanel({ payroll, currency, timezone }) {
 
 function Home() {
   const auth = useAuth();
-  const state = useLoad(() => get("/home"), []);
+  // Loaded again when another country is opened from this page.
+  const state = useLoad(() => get("/home"), [auth.viewing?.code]);
   const place = auth.viewing?.name || "";
   const today = state.data?.today ? fmtDay(state.data.today) : "";
 
@@ -323,7 +367,11 @@ function Home() {
 
           return (
             <>
-              {auth.role === "head_office" ? <EveryCountry /> : null}
+              {auth.role === "head_office" ? (
+                <EveryCountry />
+              ) : auth.countries.length > 1 ? (
+                <YourCountries />
+              ) : null}
 
               <div className="hr-sums" style={{ "--cols": home.payroll ? 5 : 4 }}>
                 <CardLink

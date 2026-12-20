@@ -8,7 +8,8 @@ const { requireFullAdmin } = require("../middleware/rbac");
 const { guardCountry } = require("../middleware/countryGuard");
 
 // Another market's member of staff named in the address is refused (403).
-router.param("id", guardCountry(require("../../../clicks-shared/models/Admin")));
+// Someone who works in several countries belongs to each of them.
+router.param("id", guardCountry(require("../../../clicks-shared/models/Admin"), { accessList: true }));
 
 router.get("/audit-log", authenticateToken, requireFullAdmin, adminAuditController.listAuditLog);
 

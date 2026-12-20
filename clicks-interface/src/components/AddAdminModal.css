@@ -152,6 +152,23 @@
   white-space: pre-line;
 }
 
+/* Details head office keeps (someone who also works in another country). */
+.add-admin-modal-field input:disabled {
+  background: #f9fafb;
+  color: #667085;
+  cursor: not-allowed;
+}
+
+.add-admin-modal-note {
+  margin: -12px 0 20px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f2f4f7;
+  color: #344054;
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .add-admin-modal-field input[type="file"] {
   display: none;
 }

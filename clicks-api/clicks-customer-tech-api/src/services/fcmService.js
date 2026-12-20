@@ -503,7 +503,11 @@ async function sendPartnerAccrualPush(partner, amountQar) {
   }
 }
 
-/** Ops admin roles that receive dispatch push alerts. */
+/**
+ * Ops admin roles that receive dispatch push alerts: the role a person holds
+ * in the alert's country (someone in several countries may be a dispatcher in
+ * one and not in another).
+ */
 const ADMIN_OPS_ROLES = [
   "Super Admin",
   "Admin",
@@ -511,6 +515,9 @@ const ADMIN_OPS_ROLES = [
   "Coordinator",
   "Call Center Agent",
 ];
+
+/** Super Admins hear every country's alerts, as they always have. */
+const ADMIN_DISPATCH_RULE = { superAdminsEverywhere: true };
 
 const ADMIN_DISPATCH_CHANNEL = "clicks_admin_dispatch_v1";
 
@@ -526,28 +533,81 @@ const ADMIN_DISPATCH_COPY = {
 };
 
 /**
- * Push dispatch alerts to all active ops admins with registered FCM tokens.
+ * Who gets a dispatch alert, and what each of them is shown.
+ *
+ * The alert's country comes from its payload (countryCode, else the SOS, job,
+ * booking or ticket it is about: services/eventMarket.js). It goes to the
+ * active staff with a phone token who work in that country with an ops role
+ * there, and to every Super Admin. Someone who works in two or more
+ * countries (and a Super Admin, once there is more than one country) sees
+ * the country's name in front of the title: "Egypt · New SOS request".
+ *
+ * Returns [{ _id, fcm_token, title, body, data }].
+ */
+async function adminDispatchRecipients(type, payload = {}) {
+  const { Admin } = require("../../../clicks-shared/models");
+  const { marketOfEvent } = require("../../../clicks-shared/services/eventMarket");
+  const registry = require("../../../clicks-shared/services/countryRegistry");
+  const staffAccess = require("../../../clicks-shared/services/staffAccess");
+  const { runUnscoped } = require("../../../clicks-shared/utils/countryContext");
+  const { adminsWithRoleIn } = require("../../../clicks-shared/services/adminCountryStaff");
+
+  const copy = ADMIN_DISPATCH_COPY[type] || {
+    // A caller with its own words (a support ticket) has them used.
+    title: (payload && payload.title) || "Clicks Admin",
+    body: (payload && payload.body) || "You have a new dispatch alert.",
+  };
+  const code = await marketOfEvent(payload || {});
+  const admins = await runUnscoped(() =>
+    Admin.find({
+      isActive: true,
+      fcm_token: { $exists: true, $nin: [null, ""] },
+      ...adminsWithRoleIn(code, ADMIN_OPS_ROLES, ADMIN_DISPATCH_RULE),
+    })
+      .select("_id fcm_token role countryCode access")
+      .lean()
+  );
+  if (!admins.length) return [];
+
+  const country = await registry.getCountry(code);
+  const countryName = country?.names?.en || code;
+  const severalCountries = (await runUnscoped(() => registry.listCountries())).length > 1;
+  return admins.map((admin) => {
+    const marked = staffAccess.isGlobal("admin", admin)
+      ? severalCountries
+      : staffAccess.isMultiCountry("admin", admin);
+    const title = marked ? `${countryName} · ${copy.title}` : copy.title;
+    return {
+      _id: admin._id,
+      fcm_token: admin.fcm_token,
+      title,
+      body: copy.body,
+      data: buildPushData({
+        ...(payload || {}),
+        type,
+        channelId: ADMIN_DISPATCH_CHANNEL,
+        // Which country the alert belongs to (the Sanad Admin app reads `countryCode`).
+        countryCode: code,
+        country_code: code,
+        title,
+        body: copy.body,
+      }),
+    };
+  });
+}
+
+/**
+ * Push dispatch alerts to the ops staff of the alert's country (and head
+ * office) with registered FCM tokens (see adminDispatchRecipients).
  * Fire-and-forget — socket remains the primary realtime path.
  */
 async function sendAdminDispatchPush(type, payload = {}) {
   const msg = initFirebase();
   if (!msg) return false;
 
-  const copy = ADMIN_DISPATCH_COPY[type] || {
-    title: "Clicks Admin",
-    body: "You have a new dispatch alert.",
-  };
-
   let admins;
   try {
-    const { Admin } = require("../../../clicks-shared/models");
-    admins = await Admin.find({
-      isActive: true,
-      role: { $in: ADMIN_OPS_ROLES },
-      fcm_token: { $exists: true, $nin: [null, ""] },
-    })
-      .select("_id fcm_token role")
-      .lean();
+    admins = await adminDispatchRecipients(type, payload);
   } catch (err) {
     console.error("[fcm] admin dispatch query failed:", err.message);
     return false;
@@ -558,23 +618,16 @@ async function sendAdminDispatchPush(type, payload = {}) {
     return false;
   }
 
-  const data = buildPushData({
-    ...(payload || {}),
-    type,
-    channelId: ADMIN_DISPATCH_CHANNEL,
-    title: copy.title,
-    body: copy.body,
-  });
-
   let sent = 0;
   await Promise.all(
     admins.map(async (admin) => {
+      const { data } = admin;
       try {
         await msg.send({
           token: admin.fcm_token,
           notification: {
-            title: copy.title,
-            body: copy.body,
+            title: admin.title,
+            body: admin.body,
           },
           data,
           android: {
@@ -843,6 +896,7 @@ module.exports = {
   sendPartnerAccrualPush,
   sendCustomerPush,
   sendAdminDispatchPush,
+  adminDispatchRecipients,
   customerPushCopyForEvent,
   buildCustomerPushMessage,
   customerPushGroupKey,

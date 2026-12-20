@@ -7,6 +7,7 @@ import {
   useUpdateHrUserMutation,
 } from "../../store/hrUsersApi";
 import { useAdminRole } from "../../utils/adminRoles";
+import { staffRow, useStaffContext } from "../../utils/staffRows";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import "../FinanceUsers/FinanceUsers.css";
 
@@ -36,7 +37,10 @@ function HrUsers() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  // What may be changed on the row being edited (several countries: less).
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const { market, hereName, actorIsSuperAdmin } = useStaffContext();
   const [formError, setFormError] = useState("");
   const [resetFor, setResetFor] = useState(null);
   const [newPassword, setNewPassword] = useState("");
@@ -49,9 +53,12 @@ function HrUsers() {
   // A head office login is a Super Admin's to give and change.
   const canChange = (user) => isSuperAdmin || user.role !== "head_office";
   const roleChoices = Object.keys(ROLES).filter((key) => key !== "head_office" || isSuperAdmin);
+  /** One row as this page sees it: role here, other countries, what may be done. */
+  const view = (user) => staffRow(user, { market, actorIsSuperAdmin });
 
   const openCreate = () => {
     setEditingId(null);
+    setEditing(null);
     setForm(emptyForm);
     setFormError("");
     setNotice("");
@@ -59,8 +66,11 @@ function HrUsers() {
   };
 
   const openEdit = (user) => {
+    const here = view(user);
     setEditingId(user.id);
-    setForm({ name: user.name || "", email: user.email || "", password: "", role: user.role, active: user.active });
+    setEditing(here);
+    // The role in this country.
+    setForm({ name: user.name || "", email: user.email || "", password: "", role: here.role || user.role, active: user.active });
     setFormError("");
     setNotice("");
     setModalOpen(true);
@@ -71,7 +81,14 @@ function HrUsers() {
     setFormError("");
     try {
       if (editingId) {
-        await updateUser({ id: editingId, name: form.name, role: form.role, active: form.active }).unwrap();
+        // Head office changes the name and on/off of someone who also works
+        // in another country: only what may change here is sent.
+        await updateUser({
+          id: editingId,
+          ...(editing?.can.edit === false ? {} : { name: form.name }),
+          role: form.role,
+          ...(editing?.can.switch_off === false ? {} : { active: form.active }),
+        }).unwrap();
         setNotice("Saved.");
       } else {
         if (form.password.length < MIN_PASSWORD) {
@@ -156,11 +173,17 @@ function HrUsers() {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
+              {users.map((user) => {
+                const here = view(user);
+                return (
                 <tr key={user.id}>
-                  <td data-label="Name">{user.name}</td>
+                  <td data-label="Name">
+                    {user.name}
+                    {here.alsoIn && <span className="staff-also-in">{here.alsoIn}</span>}
+                  </td>
                   <td data-label="Email">{user.email}</td>
-                  <td data-label="Role">{ROLES[user.role]?.label || user.role}</td>
+                  {/* The role in this country. */}
+                  <td data-label="Role">{ROLES[here.role]?.label || here.role}</td>
                   <td data-label="Two-step">{user.two_step ? "Set up" : "Not yet"}</td>
                   <td data-label="Last sign-in">{lastSignIn(user.last_login_at)}</td>
                   <td data-label="Status">
@@ -174,19 +197,23 @@ function HrUsers() {
                         <button type="button" className="biz-action-btn" onClick={() => openEdit(user)}>
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          className="biz-action-btn"
-                          onClick={() => {
-                            setResetFor(user);
-                            setNewPassword("");
-                            setResetError("");
-                            setNotice("");
-                          }}
-                        >
-                          Reset password
-                        </button>
-                        {user.two_step && (
+                        {/* Password and two-step resets of someone who also
+                            works in another country are head office's. */}
+                        {here.can.password && (
+                          <button
+                            type="button"
+                            className="biz-action-btn"
+                            onClick={() => {
+                              setResetFor(user);
+                              setNewPassword("");
+                              setResetError("");
+                              setNotice("");
+                            }}
+                          >
+                            Reset password
+                          </button>
+                        )}
+                        {user.two_step && here.can.password && (
                           <button
                             type="button"
                             className="biz-action-btn"
@@ -205,7 +232,8 @@ function HrUsers() {
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -215,12 +243,24 @@ function HrUsers() {
         <div className="biz-modal-backdrop" onClick={() => setModalOpen(false)}>
           <form className="biz-modal" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
             <h2>{editingId ? "Edit HR user" : "Add HR user"}</h2>
+            {!editingId && form.role !== "head_office" && (
+              <p className="staff-form-note">
+                They will look after the staff of {hereName}. Someone who already has an HR login is added to another
+                country by head office.
+              </p>
+            )}
+            {editing?.lockedNote && (!editing.can.edit || !editing.can.switch_off) && (
+              <p className="staff-form-note" role="note">
+                {editing.lockedNote}
+              </p>
+            )}
             <div className="biz-form-group">
               <label htmlFor="hu-name">Name</label>
               <input
                 id="hu-name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
+                disabled={editing?.can.edit === false}
                 required
               />
             </div>
@@ -252,7 +292,7 @@ function HrUsers() {
               </div>
             )}
             <div className="biz-form-group">
-              <label htmlFor="hu-role">Role</label>
+              <label htmlFor="hu-role">{editing?.multi ? "Role in this country" : "Role"}</label>
               <select id="hu-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                 {roleChoices.map((key) => (
                   <option key={key} value={key}>
@@ -269,6 +309,7 @@ function HrUsers() {
                   id="hu-active"
                   value={form.active ? "true" : "false"}
                   onChange={(e) => setForm({ ...form, active: e.target.value === "true" })}
+                  disabled={editing?.can.switch_off === false}
                 >
                   <option value="true">Active</option>
                   <option value="false">Inactive (cannot sign in)</option>

@@ -1,4 +1,5 @@
 import { InspectionFeeTag } from "../../components/InspectionFeePanel.jsx";
+import { InsurerTag } from "../../components/InsurerCover.jsx";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useGetJobsQuery, useGetJobStatsQuery } from "../../store/jobApi";
@@ -492,11 +493,21 @@ function Jobs() {
       key: "source",
       dataIndex: "source",
       width: "14%",
-      render: (row) => (
-        <span className="job-source-cell" title={formatJobSourceLabel(row)}>
-          {formatJobSourceLabel(row)}
-        </span>
-      )
+      render: (row) => {
+        const source = (
+          <span className="job-source-cell" title={formatJobSourceLabel(row)}>
+            {formatJobSourceLabel(row)}
+          </span>
+        );
+        // An insurer's case carries the insurer and its case number.
+        if (!row.insurer?.insurer_id) return source;
+        return (
+          <div className="ins-cell-stack">
+            {source}
+            <InsurerTag insurer={row.insurer} />
+          </div>
+        );
+      }
     },
     {
       title: "Assigned Technician",

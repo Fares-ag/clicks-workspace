@@ -24,7 +24,7 @@ const countries = require("../../services/hr/localReader/countries");
 const { ISSUED_TYPES } = require("../../../../clicks-shared/models/HrIssuedDocument");
 const { nextSequence } = require("../../../../clicks-shared/services/sequence");
 const { str, num, objectId } = require("../../../../clicks-shared/utils/coerce");
-const { seesPay } = require("../../middleware/authenticateHr");
+const { seesPay, hrRoleOf } = require("../../middleware/authenticateHr");
 const {
   handler,
   refuse,
@@ -130,7 +130,7 @@ const home = handler(async (req, res) => {
     return end && end >= day && end <= soon;
   });
   // Salary advance requests for a manager to approve or refuse.
-  if (req.hrUser.role === "manager") {
+  if (hrRoleOf(req) === "manager") {
     for (const advance of await require("./advanceController").waiting()) {
       const employee = employeeOf.get(String(advance.employee));
       if (!employee) continue;
@@ -398,7 +398,7 @@ const issue = handler(async (req, res) => {
   if (!ISSUED_TYPES.includes(type)) throw refuse(400, "BAD_TYPE", "Pick the letter to issue");
   // The salary advance form is printed when the request is recorded, with the request.
   if (type === "salary_advance") throw refuse(400, "BAD_TYPE", "Record a salary advance request under Advances on the staff file");
-  if (NEEDS_PAY.includes(type) && req.hrUser.role !== "manager") {
+  if (NEEDS_PAY.includes(type) && hrRoleOf(req) !== "manager") {
     throw refuse(403, "NOT_ALLOWED", "Only an HR manager issues a letter that shows pay");
   }
   const employee = objectId(req.params.id) ? await HrEmployee.findById(req.params.id).select("+bank.name +bank.iban") : null;

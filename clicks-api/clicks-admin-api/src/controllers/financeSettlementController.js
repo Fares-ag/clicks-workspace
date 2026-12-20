@@ -371,8 +371,11 @@ async function serializeSettlement(doc) {
 
   const [technician, users, linkedJobs, carryForward, moneyRequests] = await Promise.all([
     Technician.findById(doc.technician_id).select("firstName lastName").lean(),
+    // A finance login's name, whichever countries it works in now.
     userIds.length
-      ? FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
+      ? require("../../../clicks-shared/utils/countryContext").runUnscoped(() =>
+          FinanceUser.find({ _id: { $in: userIds } }).select("name").lean()
+        )
       : [],
     linkedJobIds.length
       ? Job.find({ _id: { $in: linkedJobIds } }).select("clientName").lean()
