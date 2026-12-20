@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 
 /// Endpoints and small shared helpers of the two membership pages.
 /// Mirrors store/membershipPlanApi.js and store/customerMembershipApi.js.
@@ -40,11 +41,11 @@ class MembershipApi {
 
 final _money = NumberFormat('#,##0.00', 'en_US');
 
-/// `QAR 1,234.50`.
+/// `QAR 1,234.50`, in the currency of the country the app works in.
 String qar(dynamic amount) {
   final n = amount is num ? amount : num.tryParse('${amount ?? ''}');
-  if (n == null || !n.isFinite) return 'QAR —';
-  return 'QAR ${_money.format(n)}';
+  if (n == null || !n.isFinite) return withCurrency('—');
+  return withCurrency(_money.format(n));
 }
 
 String str(dynamic v) => (v ?? '').toString().trim();

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_empty_state.dart';
@@ -532,19 +533,19 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           LabeledInput(
-            label: 'Investment (QAR)',
+            label: 'Investment (${currentCurrency()})',
             controller: _investment,
             keyboardType: decimalKeyboard,
             onChanged: typed,
           ),
           LabeledInput(
-            label: 'Profit per period (QAR)',
+            label: 'Profit per period (${currentCurrency()})',
             controller: _profit,
             keyboardType: decimalKeyboard,
             onChanged: typed,
           ),
           LabeledInput(
-            label: 'Current period cap (QAR)',
+            label: 'Current period cap (${currentCurrency()})',
             controller: _cap,
             keyboardType: decimalKeyboard,
             onChanged: typed,
@@ -790,7 +791,7 @@ class _NextPeriodSheetState extends State<_NextPeriodSheet> {
     return SheetFrame(
       title: 'Start next period',
       subtitle:
-          'Set the new period cap (QAR). '
+          'Set the new period cap (${currentCurrency()}). '
           'Suggested ladder: ${amount(_suggested)}',
       saveLabel: 'Start next period',
       saving: _saving,
@@ -798,7 +799,7 @@ class _NextPeriodSheetState extends State<_NextPeriodSheet> {
       onSave: _start,
       children: [
         LabeledInput(
-          label: 'New period cap (QAR)',
+          label: 'New period cap (${currentCurrency()})',
           controller: _cap,
           keyboardType: decimalKeyboard,
         ),

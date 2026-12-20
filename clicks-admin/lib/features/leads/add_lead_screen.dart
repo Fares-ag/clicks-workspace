@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_page_content.dart';
@@ -42,7 +43,8 @@ class _AddLeadScreenState extends State<AddLeadScreen> {
   final _plate = TextEditingController();
   final _vin = TextEditingController();
 
-  String _countryCode = defaultCountryCode;
+  // The country the app works in (+974 when not known).
+  String _countryCode = phoneDefaultCode();
   String _localPhone = '';
   String? _phoneError;
   String? _sourceId;

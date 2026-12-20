@@ -11,6 +11,7 @@ import 'core/notifications/admin_notification_service.dart';
 import 'core/routing/routes.dart';
 import 'core/session/alert_center.dart';
 import 'core/session/dispatch_session.dart';
+import 'features/country/country_session.dart';
 import 'features/main/dispatch_notification_overlay.dart';
 
 Future<void> main() async {
@@ -29,6 +30,8 @@ Future<void> main() async {
       (_) => false,
     );
   };
+  // 403 COUNTRY_NOT_ALLOWED: the chosen country was taken off this login.
+  DioHelper.onCountryNotAllowed = CountrySession.instance.countryRefused;
 
   FirebaseMessaging.onBackgroundMessage(adminFirebaseBackgroundHandler);
   await AdminNotificationService.instance.init();

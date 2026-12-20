@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/paginated_list_repository.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/app_list.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/socket/admin_socket_service.dart';
@@ -453,12 +454,13 @@ class FilterButton extends StatelessWidget {
   }
 }
 
-/// `QAR 1,234` or `QAR 1,234.50`.
+/// `QAR 1,234` or `QAR 1,234.50`, in the currency of the country the app
+/// works in (`EGP 1,234` in Egypt).
 String formatQar(dynamic amount) {
   final n = amount is num ? amount : num.tryParse('${amount ?? ''}');
   if (n == null) return '—';
   final whole = n == n.roundToDouble();
-  return 'QAR ${NumberFormat(whole ? '#,##0' : '#,##0.00').format(n)}';
+  return withCurrency(NumberFormat(whole ? '#,##0' : '#,##0.00').format(n));
 }
 
 /// A status badge in the exact colours a website page uses for it.

@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../../core/auth/staff_countries.dart';
+
 /// Pure helpers for the Businesses, Partners and Sources pages (tested in
 /// test/partners_test.dart).
 
@@ -17,8 +19,8 @@ String amount(dynamic v) {
   return n == n.roundToDouble() ? _whole.format(n) : _cents.format(n);
 }
 
-/// `QAR 1,234.50`.
-String money(dynamic v) => 'QAR ${amount(v)}';
+/// `QAR 1,234.50`, in the currency of the country the app works in.
+String money(dynamic v) => withCurrency(amount(v));
 
 /// Text box value for a number: `10000`, `12.5`, or empty.
 String numText(dynamic v) {

@@ -61,7 +61,9 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   Map<String, dynamic>? get _user => CacheHelper.getUserProfileSync();
-  String? get _role => _user?['role']?.toString();
+
+  /// The role in the country the app works in.
+  String? get _role => AdminRoles.currentRole();
   String get _userName {
     final u = _user;
     if (u == null) return '';

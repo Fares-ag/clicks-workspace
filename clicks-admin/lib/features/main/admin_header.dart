@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/navigation/admin_nav_config.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,7 +17,8 @@ String headerRoleLine(String role, {required bool dated, DateTime? now}) =>
         : role;
 
 /// The top of a tab page (the chosen design, version 1): the role in small
-/// grey words, the page name large and bold under it, buttons at the right.
+/// grey words (with the country, for a login in several: "Job Dispatcher ·
+/// Egypt"), the page name large and bold under it, buttons at the right.
 class AdminLargeHeader extends StatelessWidget {
   const AdminLargeHeader({
     super.key,
@@ -49,7 +51,9 @@ class AdminLargeHeader extends StatelessWidget {
               children: [
                 if (showRole)
                   _RoleLine(
-                    role: AdminRoles.displayName(role),
+                    role: StaffCountries.withCountry(
+                      AdminRoles.displayName(role),
+                    ),
                     dated: currentPath == datedPath,
                   ),
                 // The frame keeps the header when the page changes: the old

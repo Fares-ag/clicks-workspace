@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import '../auth/staff_countries.dart';
 import '../helper/cache_helper.dart';
 import 'end_points.dart';
 
@@ -20,9 +21,17 @@ typedef UnauthorizedCallback = void Function();
 /// Network failures never throw: they come back as a [Response] with
 /// status 0 and a readable message, so every screen can show
 /// [errorMessage] instead of failing silently.
+///
+/// Countries: a login that works in several countries sends the chosen one
+/// as `X-Country` on every signed-in request. When the server answers 403
+/// `COUNTRY_NOT_ALLOWED` (the country was taken off the login), the choice
+/// is forgotten and [onCountryNotAllowed] asks again.
 class DioHelper {
   static late Dio dio;
   static UnauthorizedCallback? onUnauthorized;
+
+  /// The chosen country is no longer this login's: ask "Which country?".
+  static UnauthorizedCallback? onCountryNotAllowed;
   static Future<_RefreshOutcome>? _refreshInFlight;
 
   static const offlineMessage =
@@ -54,6 +63,25 @@ class DioHelper {
     return data is Map &&
         data['code'] != null &&
         data['code'].toString().isNotEmpty;
+  }
+
+  /// 403 `COUNTRY_NOT_ALLOWED`: this login does not work in the country it
+  /// asked for (X-Country).
+  static bool isCountryRefusal(Response response) {
+    if (response.statusCode != 403) return false;
+    final data = response.data;
+    return data is Map && data['code']?.toString() == 'COUNTRY_NOT_ALLOWED';
+  }
+
+  /// The server (or the live connection) refused the chosen country:
+  /// forget it and let the app ask again. True when there was a choice to
+  /// forget (several refusals at once ask only once).
+  static bool countryNotAllowed() {
+    if (CacheHelper.getChosenCountry() == null) return false;
+    // The memory value changes at once; the stored one follows.
+    unawaited(StaffCountries.forget());
+    onCountryNotAllowed?.call();
+    return true;
   }
 
   static bool _needsRefresh(Response response) {
@@ -112,12 +140,35 @@ class DioHelper {
   static Options _authOptions(bool auth, {ResponseType? responseType}) {
     final options = Options(responseType: responseType);
     if (auth) {
+      final headers = <String, dynamic>{};
       final token = CacheHelper.getAuthToken();
       if (token != null && token.isNotEmpty) {
-        options.headers = {'Authorization': 'Bearer $token'};
+        headers['Authorization'] = 'Bearer $token';
       }
+      final country = StaffCountries.requestCode();
+      if (country != null) headers['X-Country'] = country;
+      if (headers.isNotEmpty) options.headers = headers;
     }
     return options;
+  }
+
+  /// A refused country: forget it. GET /auth/me is then read again in the
+  /// home country, so its answer lists where this login works now.
+  static Future<Response<T>> _countryRefused<T>(
+    String path,
+    Response<T> res,
+    Future<Response<T>> Function(Options options) call, {
+    ResponseType? responseType,
+  }) async {
+    countryNotAllowed();
+    if (path != EndPoints.me || StaffCountries.requestCode() != null) {
+      return res;
+    }
+    try {
+      return await call(_authOptions(true, responseType: responseType));
+    } on DioException catch (e) {
+      return _offline<T>(path, e);
+    }
   }
 
   static Response<T> _offline<T>(String path, DioException e) {
@@ -151,6 +202,9 @@ class DioHelper {
     } on DioException catch (e) {
       return _offline<T>(path, e);
     }
+    if (auth && isCountryRefusal(res)) {
+      return _countryRefused<T>(path, res, call, responseType: responseType);
+    }
     if (!auth || _isAuthPath(path) || !_needsRefresh(res)) return res;
 
     final outcome = await _refresh();
@@ -160,6 +214,14 @@ class DioHelper {
           _authOptions(auth, responseType: responseType),
         );
         if (retried.statusCode == 401) _signOut();
+        if (isCountryRefusal(retried)) {
+          return _countryRefused<T>(
+            path,
+            retried,
+            call,
+            responseType: responseType,
+          );
+        }
         return retried;
       } on DioException catch (e) {
         return _offline<T>(path, e);
@@ -206,15 +268,19 @@ class DioHelper {
   // --- Read memory --------------------------------------------------------
   // Speed: every successful read is kept for this session, so a screen
   // opened again shows its last data at once and refreshes in place.
-  // Cleared on sign-out (CacheHelper.clear calls clearMemory).
+  // Cleared on sign-out (CacheHelper.clear calls clearMemory) and on a
+  // change of country; each answer is also kept under its country, so one
+  // that arrives after a switch never shows in the other country.
 
   static const _memoryLimit = 150;
   static final _memory = <String, Response>{};
 
   static String _memoryKey(String url, Map<String, dynamic>? query) {
-    if (query == null || query.isEmpty) return url;
+    final country = StaffCountries.requestCode();
+    final base = country == null ? url : '$country:$url';
+    if (query == null || query.isEmpty) return base;
     final keys = query.keys.toList()..sort();
-    return '$url?${keys.map((k) => '$k=${query[k]}').join('&')}';
+    return '$base?${keys.map((k) => '$k=${query[k]}').join('&')}';
   }
 
   /// The last successful answer to this read, if any; never waits.
@@ -243,13 +309,14 @@ class DioHelper {
     Map<String, dynamic>? query,
     bool auth = true,
   }) async {
+    // Taken before the request: the country it was sent for.
+    final key = _memoryKey(url, query);
     final res = await _send(
       url,
       (o) => dio.get(url, queryParameters: query, options: o),
       auth: auth,
     );
     if (auth && isOk(res)) {
-      final key = _memoryKey(url, query);
       _memory.remove(key);
       _memory[key] = res;
       if (_memory.length > _memoryLimit) _memory.remove(_memory.keys.first);

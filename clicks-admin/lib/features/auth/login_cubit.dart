@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/config/app_config.dart';
 import '../../core/helper/cache_helper.dart';
 
@@ -90,7 +91,10 @@ class LoginCubit extends Cubit<LoginState> {
       if (refresh.isNotEmpty) {
         await CacheHelper.secureWrite(CacheHelper.refreshTokenKey, refresh);
       }
-      await CacheHelper.setUserProfile(user);
+      // A new sign-in asks for the country again (2+ countries); the
+      // answer's `countries` list is kept with the profile.
+      await StaffCountries.forget();
+      await CacheHelper.setUserProfile(StaffCountries.profileFrom(user, data));
       if (isClosed) return;
       emit(LoginSuccess());
       return;

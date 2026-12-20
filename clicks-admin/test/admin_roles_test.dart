@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clicks_admin/core/auth/admin_roles.dart';
+import 'package:clicks_admin/core/auth/staff_countries.dart';
+import 'package:clicks_admin/core/helper/cache_helper.dart';
 import 'package:clicks_admin/core/navigation/admin_nav_config.dart';
 
 // The rules must match clicks-interface/src/utils/adminRoles.js.
@@ -83,6 +85,97 @@ void main() {
   test('home pages', () {
     expect(AdminRoles.homePathForRole('Super Admin'), '/dashboard');
     expect(AdminRoles.homePathForRole('Job Dispatcher'), '/sos');
+  });
+
+  group('a login in several countries', () {
+    tearDown(() {
+      CacheHelper.debugUserProfile = null;
+      CacheHelper.debugChosenCountry = null;
+    });
+
+    Map<String, dynamic> profile(List<Map<String, dynamic>> countries) => {
+      'role': 'Admin',
+      StaffCountries.profileKey: countries,
+    };
+
+    const qatar = {
+      'code': 'QA',
+      'name': {'en': 'Qatar', 'ar': 'قطر'},
+      'currency': 'QAR',
+      'active': true,
+      'role': 'Admin',
+      'home': true,
+    };
+    const egypt = {
+      'code': 'EG',
+      'name': {'en': 'Egypt', 'ar': 'مصر'},
+      'currency': 'EGP',
+      'active': true,
+      'role': 'Job Dispatcher',
+      'home': false,
+    };
+
+    test('the role in the chosen country decides the pages', () {
+      CacheHelper.debugUserProfile = profile([qatar, egypt]);
+      CacheHelper.debugChosenCountry = 'EG';
+      expect(AdminRoles.currentRole(), 'Job Dispatcher');
+      expect(AdminRoles.currentIsFullAdmin, isFalse);
+      expect(StaffCountries.requestCode(), 'EG');
+      expect(StaffCountries.currency, 'EGP');
+      expect(
+        StaffCountries.withCountry('Job Dispatcher'),
+        'Job Dispatcher · Egypt',
+      );
+
+      CacheHelper.debugChosenCountry = 'QA';
+      expect(AdminRoles.currentRole(), 'Admin');
+      expect(AdminRoles.currentIsFullAdmin, isTrue);
+    });
+
+    test('2+ countries and no valid choice: ask first', () {
+      CacheHelper.debugUserProfile = profile([qatar, egypt]);
+      expect(StaffCountries.needsPick(), isTrue);
+      expect(StaffCountries.requestCode(), isNull);
+      // A country taken off the login is no choice.
+      CacheHelper.debugChosenCountry = 'SA';
+      expect(StaffCountries.needsPick(), isTrue);
+      expect(StaffCountries.requestCode(), isNull);
+      CacheHelper.debugChosenCountry = 'EG';
+      expect(StaffCountries.needsPick(), isFalse);
+    });
+
+    test('one country: straight in, no header, its role', () {
+      CacheHelper.debugUserProfile = profile([egypt]);
+      expect(StaffCountries.needsPick(), isFalse);
+      expect(StaffCountries.requestCode(), isNull);
+      expect(AdminRoles.currentRole(), 'Job Dispatcher');
+      expect(StaffCountries.withCountry('Job Dispatcher'), 'Job Dispatcher');
+    });
+
+    test('a Super Admin has no list and keeps the profile role', () {
+      CacheHelper.debugUserProfile = {
+        'role': 'Super Admin',
+        StaffCountries.profileKey: const [],
+      };
+      expect(StaffCountries.needsPick(), isFalse);
+      expect(AdminRoles.currentRole(), 'Super Admin');
+      expect(StaffCountries.currency, 'QAR');
+    });
+
+    test('the sign-in answer keeps its countries with the profile', () {
+      final stored = StaffCountries.profileFrom(
+        {'id': 'a1', 'role': 'Admin'},
+        {
+          'user': {'id': 'a1'},
+          'countries': [qatar, egypt],
+        },
+      );
+      expect(stored['role'], 'Admin');
+      expect(stored[StaffCountries.profileKey], hasLength(2));
+      // An older server without `countries`: an empty list.
+      final older = StaffCountries.profileFrom({'role': 'Admin'}, {});
+      expect(older[StaffCountries.profileKey], isEmpty);
+    });
   });
 
   test(

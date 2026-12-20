@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_page_scaffold.dart';
@@ -730,7 +731,7 @@ class _BillingOption extends StatelessWidget {
                     value: row.priceQar,
                     number: true,
                     decimal: true,
-                    prefix: 'QAR ',
+                    prefix: '${currentCurrency()} ',
                     onChanged: (v) {
                       row.priceQar = v;
                       onTyped();

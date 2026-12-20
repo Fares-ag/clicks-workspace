@@ -9,6 +9,7 @@ import '../../core/api/end_points.dart';
 import '../../core/components/app_list.dart';
 import '../../core/components/dispatch_ui.dart';
 import '../../core/config/app_config.dart';
+import '../../core/map/country_map_center.dart';
 import '../../core/socket/admin_socket_service.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
@@ -40,7 +41,8 @@ class LiveMapScreen extends StatefulWidget {
 
 class _LiveMapScreenState extends State<LiveMapScreen>
     with WidgetsBindingObserver {
-  static const _qatarCenter = LatLng(25.276987, 51.520008);
+  /// Where the map opens: the centre of the country the app works in.
+  LatLng _start = CountryMapCenter.now();
 
   final Map<String, Map<String, dynamic>> _techById = {};
 
@@ -90,12 +92,23 @@ class _LiveMapScreenState extends State<LiveMapScreen>
     final focus = widget.focusTechId?.trim() ?? '';
     if (focus.isNotEmpty) _techFilter = focus;
     _loadMarkerIcon();
+    _loadCountryCentre();
     _pollRest();
     AdminSocketService.instance.joinLiveMap();
     _liveSub = AdminSocketService.instance.liveMap.listen(_onLive);
     _connSub = AdminSocketService.instance.connection.listen(_onConnection);
     // "Last seen" ages, the fallback banner appears, ghosts are pruned.
     _tick = Timer.periodic(const Duration(seconds: 10), (_) => _onTick());
+  }
+
+  /// Read once per visit: when the centre arrives after the map opened, the
+  /// map moves there once, unless it was opened on a technician.
+  Future<void> _loadCountryCentre() async {
+    final centre = await CountryMapCenter.load();
+    if (!mounted || centre == _start) return;
+    _start = centre;
+    final onTech = (widget.focusTechId?.trim() ?? '').isNotEmpty;
+    if (!onTech) _mapController?.moveCamera(CameraUpdate.newLatLng(centre));
   }
 
   @override
@@ -802,8 +815,8 @@ class _LiveMapScreenState extends State<LiveMapScreen>
                   Positioned.fill(
                     key: const ValueKey('live-map-map'),
                     child: GoogleMap(
-                      initialCameraPosition: const CameraPosition(
-                        target: _qatarCenter,
+                      initialCameraPosition: CameraPosition(
+                        target: _start,
                         zoom: 11,
                       ),
                       markers: _markers(techs),

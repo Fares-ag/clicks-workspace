@@ -1,10 +1,12 @@
 // Customer Onboarding: endpoints, labels and the pure rules of the pages
 // (a port of clicks-interface/src/pages/Onboarding/onboardingShared.jsx and
-// inviteMessage.js). No Flutter here, so it can be tested on its own.
+// inviteMessage.js). No widgets here, so it can be tested on its own (money
+// reads the country the app works in from StaffCountries).
 library;
 
 import 'package:intl/intl.dart';
 
+import '../../core/auth/staff_countries.dart';
 import '../../core/helper/qatar_date.dart';
 
 /// Endpoints (store/onboardingApi.js).
@@ -209,11 +211,12 @@ bool isDue(dynamic raw, {DateTime? now}) {
   return !dt.isAfter(endOfDay);
 }
 
-/// Money as the website shows it: "QAR 1,234" (cents only when there are some).
+/// Money as the website shows it: "QAR 1,234" (cents only when there are
+/// some), in the currency of the country the app works in.
 String formatMoney(dynamic v) {
   final n = num.tryParse('$v') ?? 0;
   final whole = n == n.roundToDouble();
-  return 'QAR ${NumberFormat(whole ? '#,##0' : '#,##0.00').format(n)}';
+  return withCurrency(NumberFormat(whole ? '#,##0' : '#,##0.00').format(n));
 }
 
 // --- Names and cars ----------------------------------------------------------

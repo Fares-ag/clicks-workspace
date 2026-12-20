@@ -11,6 +11,14 @@ void main() {
     expect(id, 'abc123');
   });
 
+  test('the handshake names the chosen country, and only then', () {
+    expect(AdminSocketService.handshakeAuth('t', 'EG'), {
+      'token': 't',
+      'country': 'EG',
+    });
+    expect(AdminSocketService.handshakeAuth('t', null), {'token': 't'});
+  });
+
   test('notificationId uses service_request_id for service requests', () {
     final id = AdminSocketService.notificationId(
       AdminNotificationType.serviceRequest,

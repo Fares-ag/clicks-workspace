@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_empty_state.dart';
@@ -351,7 +352,7 @@ class _ConvertLeadScreenState extends State<ConvertLeadScreen> {
                     }),
               ),
               AdminLabeledField(
-                label: 'Price (QAR)',
+                label: 'Price (${currentCurrency()})',
                 required: true,
                 child: TextField(
                   controller: _price,

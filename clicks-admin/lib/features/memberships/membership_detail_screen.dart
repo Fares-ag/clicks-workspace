@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_empty_state.dart';
@@ -521,7 +522,7 @@ class _ActionSheetState extends State<_ActionSheet> {
             ],
             if (a == _Action.refund)
               _field(
-                'Amount (QAR) (empty = everything refundable)',
+                'Amount (${currentCurrency()}) (empty = everything refundable)',
                 _amount,
                 decimal: true,
               ),

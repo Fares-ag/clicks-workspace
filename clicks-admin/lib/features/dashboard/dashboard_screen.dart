@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/journey.dart';
 import '../../core/helper/qatar_date.dart';
 import '../../core/socket/admin_socket_service.dart';
@@ -466,7 +467,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   List<Widget> _chartSections() {
-    final currency = _summary?.currency ?? 'QAR';
+    final currency = _summary?.currency ?? currentCurrency();
     return [
       if (_isFullAdmin) ...[
         _inset(

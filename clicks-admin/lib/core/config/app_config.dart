@@ -131,5 +131,5 @@ class AppConfig {
     defaultValue: '',
   );
 
-  static const String appVersion = '2.0.2+4';
+  static const String appVersion = '2.0.3+5';
 }

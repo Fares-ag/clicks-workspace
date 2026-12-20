@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/dispatch_ui.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/routing/routes.dart';
@@ -338,14 +339,14 @@ Future<bool> requestRefund(
     intro:
         '${label == null ? '' : '$label. '}Opens a refund case. A different Super Admin '
         '(or a finance admin) must approve it before any money moves.',
-    fields: const [
+    fields: [
       PayField(
         'amount',
-        'Amount (QAR)',
+        'Amount (${currentCurrency()})',
         number: true,
         hint: 'Leave empty to refund everything still refundable',
       ),
-      PayField('reason', 'Reason', required: true, multiline: true),
+      const PayField('reason', 'Reason', required: true, multiline: true),
     ],
     confirmLabel: 'Request refund',
     validate:

@@ -2,7 +2,7 @@ name: clicks_admin
 description: Sanad Admin — the admin website on the phone (dispatch, customers, team, partners, finance, reports, setup)
 publish_to: "none"
 
-version: 2.0.2+4
+version: 2.0.3+5
 
 environment:
   sdk: ^3.7.2

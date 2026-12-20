@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:socket_io_client/socket_io_client.dart' as sio;
 
+import '../auth/staff_countries.dart';
 import '../config/app_config.dart';
 import '../api/dio_helper.dart';
 import '../api/end_points.dart';
@@ -67,6 +68,9 @@ class AdminSocketService {
 
   sio.Socket? _socket;
   String? _boundToken;
+
+  /// The country the connection was opened for (null: the home country).
+  String? _boundCountry;
   String? _adminId;
   bool _liveMapJoined = false;
   bool _everConnected = false;
@@ -125,24 +129,36 @@ class AdminSocketService {
 
   static String _str(dynamic v) => v?.toString() ?? '';
 
+  /// What the server is told at the handshake: the token, and the chosen
+  /// country for a login in several (the same rule as X-Country on REST).
+  @visibleForTesting
+  static Map<String, dynamic> handshakeAuth(String token, String? country) => {
+    'token': token,
+    if (country != null && country.isNotEmpty) 'country': country,
+  };
+
   void connect({required String adminId}) {
     final token = CacheHelper.getAuthToken() ?? '';
+    final country = StaffCountries.requestCode();
     _adminId = adminId;
     if (token.isEmpty) return;
 
-    if (_socket != null && _boundToken == token) {
+    // Same token and country: keep the connection. A new country always
+    // opens a new one (the server puts the socket in one country's rooms).
+    if (_socket != null && _boundToken == token && _boundCountry == country) {
       if (!isConnected) _socket!.connect();
       return;
     }
     if (_socket != null) _teardown();
 
     _boundToken = token;
+    _boundCountry = country;
     _everConnected = false;
     _socket = sio.io(
       '${AppConfig.socketUrl}/admin',
       sio.OptionBuilder()
           .setTransports(['websocket', 'polling'])
-          .setAuth({'token': token})
+          .setAuth(handshakeAuth(token, country))
           .enableForceNew()
           .enableReconnection()
           .setReconnectionAttempts(double.maxFinite.toInt())
@@ -155,12 +171,17 @@ class AdminSocketService {
     _socket!.connect();
   }
 
-  /// The access token was renewed: reconnect with the new one if it changed.
+  /// The access token was renewed (or the country changed): reconnect if
+  /// either differs from the open connection's.
   void refreshAuth() {
     final id = _adminId;
     if (id == null) return;
     final token = CacheHelper.getAuthToken() ?? '';
-    if (token.isNotEmpty && token != _boundToken) connect(adminId: id);
+    if (token.isEmpty) return;
+    if (token != _boundToken ||
+        StaffCountries.requestCode() != _boundCountry) {
+      connect(adminId: id);
+    }
   }
 
   void _bindListeners(sio.Socket s) {
@@ -182,6 +203,12 @@ class AdminSocketService {
     s.onConnectError((err) {
       _log('connect error: $err');
       _connection.add(false);
+      // The chosen country is no longer this login's: the app asks again
+      // (DioHelper.onCountryNotAllowed) and the session reconnects.
+      if ('$err'.contains('COUNTRY_NOT_ALLOWED')) {
+        Future.microtask(DioHelper.countryNotAllowed);
+        return;
+      }
       // An expired token is refused at the handshake ("Unauthorized"). The
       // socket cannot renew it, so ask the API once (that renews the token
       // through the refresh token) and reconnect with the new one.
@@ -408,6 +435,7 @@ class AdminSocketService {
     _socket?.dispose();
     _socket = null;
     _boundToken = null;
+    _boundCountry = null;
   }
 
   /// Sign-out only.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/helper/cache_helper.dart';
 import '../../core/helper/qatar_date.dart';
@@ -27,11 +28,13 @@ num? moneyNum(dynamic value) {
   return parsed != null && parsed.isFinite ? parsed : null;
 }
 
-/// `QAR 1,234.50`, or `—` when there is no amount.
+/// `QAR 1,234.50`, or `—` when there is no amount. Without a [currency]
+/// from the record: the currency of the country the app works in.
 String formatMoney(dynamic value, {String? currency}) {
   final n = moneyNum(value);
   if (n == null) return '—';
-  final cur = (currency ?? '').trim().isEmpty ? 'QAR' : currency!.trim();
+  final cur =
+      (currency ?? '').trim().isEmpty ? currentCurrency() : currency!.trim();
   return '$cur ${_moneyFormat.format(n)}';
 }
 

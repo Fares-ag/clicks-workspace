@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/app_list.dart';
 import '../../core/components/dispatch_ui.dart';
 import '../../core/constants/job_reassign_reasons.dart';
@@ -825,8 +826,9 @@ Widget _actionRow({
   final status = textOf(fee, 'status');
   if (fee == null || status.isEmpty || status == 'none') return null;
   final n = moneyNum(fee['amount']) ?? 0;
-  final amount =
-      'QAR ${n == n.roundToDouble() ? n.toInt() : n.toStringAsFixed(2)}';
+  final amount = withCurrency(
+    n == n.roundToDouble() ? '${n.toInt()}' : n.toStringAsFixed(2),
+  );
   final unassigned =
       textOf(job, 'job_status') == 'pending' &&
       (job['assignedTechnician'] == null ||

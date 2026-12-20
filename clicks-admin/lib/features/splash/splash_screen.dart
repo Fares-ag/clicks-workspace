@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/api/dio_helper.dart';
 import '../../core/helper/assets_manager.dart';
-import '../../core/api/end_points.dart';
 import '../../core/auth/admin_roles.dart';
-import '../../core/session/dispatch_session.dart';
-import '../main/dispatch_notification_overlay.dart';
+import '../../core/auth/staff_countries.dart';
+import '../country/country_session.dart';
 import '../../core/helper/cache_helper.dart';
-import '../../core/notifications/admin_notification_service.dart';
 import '../../core/routing/routes.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
@@ -36,22 +33,16 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     // DioHelper renews an expired token by itself and signs out (to the login
-    // screen) only when the refresh token is refused.
-    final res = await DioHelper.getData(url: EndPoints.me);
+    // screen) only when the refresh token is refused. A chosen country that
+    // was taken off the login is forgotten there and /auth/me read again,
+    // so the answer below lists where the login works now.
+    final res = await CountrySession.instance.refreshProfile();
     if (!mounted) return;
     if (res.statusCode == 401 || res.statusCode == 403) {
       await CacheHelper.clear();
       if (!mounted) return;
       _go(Routes.login);
       return;
-    }
-    if (DioHelper.isOk(res) && res.data is Map) {
-      final user = (res.data as Map)['user'];
-      if (user is Map) {
-        await CacheHelper.setUserProfile(
-          user.map((k, v) => MapEntry(k.toString(), v)),
-        );
-      }
     }
     // Offline: carry on with the stored profile; the session reconnects.
     final role = AdminRoles.currentRole();
@@ -61,18 +52,14 @@ class _SplashScreenState extends State<SplashScreen> {
       _go(Routes.login);
       return;
     }
-    if (AdminRoles.isOpsRole(role)) await DispatchSession.instance.start();
-    if (!mounted) return;
-    _go(AdminRoles.homePathForRole(role));
-
-    // A notification tapped while the app was closed.
-    final pending = AdminNotificationService.instance.pendingOpen;
-    if (pending != null) {
-      AdminNotificationService.instance.pendingOpen = null;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => openAlertPayload(pending),
-      );
+    // Several countries and no choice still on the list: ask first.
+    if (StaffCountries.needsPick()) {
+      _go(Routes.chooseCountry);
+      return;
     }
+    // The home page of the role in that country (and a notification
+    // tapped while the app was closed).
+    await CountrySession.instance.enterApp();
   }
 
   void _go(String route) {

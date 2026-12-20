@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../../core/auth/staff_countries.dart';
+
 /// Pure logic of the Data Analysis page, the same rules as the website's
 /// `pages/DataAnalysis/DataAnalysis.jsx` and `DataAnalysisCharts.jsx`.
 
@@ -105,11 +107,12 @@ final _num = NumberFormat('#,##0.###', 'en');
 final _whole = NumberFormat('#,##0', 'en');
 final _money = NumberFormat('#,##0.##', 'en');
 
-const currencyCode = 'QAR';
+/// The currency of the country the app works in (QAR when not known).
+String get currencyCode => currentCurrency();
 
 String formatNumber(dynamic v) => _num.format(numOf(v));
 
-/// Chart money: whole riyals, as the website's charts.
+/// Chart money: whole units, as the website's charts.
 String formatMoney(dynamic v) => '$currencyCode ${_whole.format(numOf(v))}';
 
 /// Table money: as stored, as the website's tables.

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/auth/staff_countries.dart';
 import '../jobs/job_list_query.dart';
 
 /// Endpoints of the website's store/dashboardApi.js.
@@ -48,9 +49,10 @@ List<Map<String, dynamic>> _list(dynamic v) =>
 /// `1,234` / `1,234.5`, like the website's toLocaleString().
 String formatCount(num value) => NumberFormat('#,##0.##').format(value);
 
-/// `QAR 1,234.50`.
-String formatMoney(num value, [String currency = 'QAR']) =>
-    '$currency ${NumberFormat('#,##0.00').format(value)}';
+/// `QAR 1,234.50`; without a [currency], the currency of the country the
+/// app works in.
+String formatMoney(num value, [String? currency]) =>
+    '${currency ?? currentCurrency()} ${NumberFormat('#,##0.00').format(value)}';
 
 /// Hidden system sources (website utils/systemSources.js).
 bool isHiddenSourceName(String? name) =>
@@ -83,7 +85,7 @@ class StatusSlice {
 /// GET /dashboard/summary, read once when it arrives (not in build).
 class DashboardSummary {
   DashboardSummary._(Map<String, dynamic> d)
-    : currency = (d['currency'] ?? 'QAR').toString(),
+    : currency = (d['currency'] ?? currentCurrency()).toString(),
       jobs = _map(d['jobs']),
       techs = _map(d['technicians']),
       fleet = _map(d['fleet']),

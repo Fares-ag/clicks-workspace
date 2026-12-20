@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_info_list.dart';
 import '../../core/components/dispatch_ui.dart';
@@ -695,7 +696,7 @@ class _MembershipActionDialogState extends State<_MembershipActionDialog> {
             if (widget.action == 'refund')
               _number(
                 _amount,
-                'Amount (QAR) (empty = everything refundable)',
+                'Amount (${currentCurrency()}) (empty = everything refundable)',
                 decimal: true,
               ),
             TextField(

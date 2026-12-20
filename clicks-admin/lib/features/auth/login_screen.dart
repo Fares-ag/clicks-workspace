@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/helper/assets_manager.dart';
-import '../../core/session/dispatch_session.dart';
+import '../../core/routing/routes.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../country/country_session.dart';
 import 'login_cubit.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -51,16 +52,15 @@ class _LoginScreenState extends State<LoginScreen> {
       child: BlocConsumer<LoginCubit, LoginState>(
         listener: (context, state) async {
           if (state is LoginSuccess) {
-            final role = AdminRoles.currentRole();
-            // The SOS live session is dispatch work; the support role has none.
-            if (AdminRoles.isOpsRole(role)) {
-              await DispatchSession.instance.start();
+            // Several countries: "Which country?" first. One: straight in,
+            // with the role there (and the live session for dispatch roles).
+            if (StaffCountries.needsPick()) {
+              Navigator.of(
+                context,
+              ).pushNamedAndRemoveUntil(Routes.chooseCountry, (_) => false);
+              return;
             }
-            if (!context.mounted) return;
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              AdminRoles.homePathForRole(role),
-              (_) => false,
-            );
+            await CountrySession.instance.enterApp();
           }
         },
         builder: (context, state) {

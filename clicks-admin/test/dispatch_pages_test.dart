@@ -1,3 +1,5 @@
+import 'package:clicks_admin/core/auth/staff_countries.dart';
+import 'package:clicks_admin/core/helper/cache_helper.dart';
 import 'package:clicks_admin/features/jobs/dispatch_list.dart' show formatQar;
 import 'package:clicks_admin/features/jobs/job_list_query.dart';
 import 'package:clicks_admin/features/leads/lead_list_query.dart';
@@ -155,6 +157,27 @@ void main() {
       expect(formatQar(1234), 'QAR 1,234');
       expect(formatQar(1234.5), 'QAR 1,234.50');
       expect(formatQar(null), '—');
+    });
+
+    test('money is in the currency of the chosen country', () {
+      CacheHelper.debugUserProfile = {
+        'role': 'Admin',
+        StaffCountries.profileKey: [
+          {'code': 'QA', 'currency': 'QAR', 'role': 'Admin', 'home': true},
+          {'code': 'EG', 'currency': 'EGP', 'role': 'Job Dispatcher'},
+        ],
+      };
+      addTearDown(() {
+        CacheHelper.debugUserProfile = null;
+        CacheHelper.debugChosenCountry = null;
+      });
+      CacheHelper.debugChosenCountry = 'EG';
+      expect(formatQar(1234), 'EGP 1,234');
+      CacheHelper.debugChosenCountry = 'QA';
+      expect(formatQar(1234.5), 'QAR 1,234.50');
+      // No choice yet among several: QAR, as before.
+      CacheHelper.debugChosenCountry = null;
+      expect(formatQar(10), 'QAR 10');
     });
   });
 

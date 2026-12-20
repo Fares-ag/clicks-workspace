@@ -10,6 +10,9 @@ class CacheHelper {
   static const String refreshTokenKey = 'refresh_token';
   static const String userProfileKey = 'admin_user';
 
+  /// The country a login with several countries chose to work in (QA, EG).
+  static const String chosenCountryKey = 'admin_country';
+
   static const _secureKeys = {authTokenKey, refreshTokenKey};
 
   static SharedPreferences? _prefs;
@@ -18,6 +21,7 @@ class CacheHelper {
   static String? _cachedAuthToken;
   static String? _cachedRefreshToken;
   static Map<String, dynamic>? _cachedUserProfile;
+  static String? _cachedCountry;
 
   static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -28,7 +32,29 @@ class CacheHelper {
     await _migrateLegacyTokens();
     await _loadSecureTokensIntoCache();
     _loadUserProfileIntoCache();
+    _cachedCountry = _prefs!.getString(chosenCountryKey);
   }
+
+  /// The chosen country's code, or null when none was chosen.
+  static String? getChosenCountry() => _cachedCountry;
+
+  /// Keeps (or with null, forgets) the chosen country. The value in memory
+  /// changes at once, so requests sent meanwhile already use it.
+  static Future<void> setChosenCountry(String? code) async {
+    final clean = code?.trim().toUpperCase() ?? '';
+    _cachedCountry = clean.isEmpty ? null : clean;
+    final prefs = _prefs;
+    if (prefs == null) return;
+    if (_cachedCountry == null) {
+      await prefs.remove(chosenCountryKey);
+    } else {
+      await prefs.setString(chosenCountryKey, _cachedCountry!);
+    }
+  }
+
+  /// Tests only: the chosen country, without the phone's storage.
+  @visibleForTesting
+  static set debugChosenCountry(String? code) => _cachedCountry = code;
 
   static Future<void> _migrateLegacyTokens() async {
     for (final key in _secureKeys) {
@@ -137,6 +163,7 @@ class CacheHelper {
     DioHelper.clearMemory();
     await _clearSecureTokens();
     _cachedUserProfile = null;
+    _cachedCountry = null;
     return _prefs!.clear();
   }
 }

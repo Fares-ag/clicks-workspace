@@ -8,6 +8,7 @@ import '../../features/businesses/business_detail_screen.dart';
 import '../../features/businesses/businesses_screen.dart';
 import '../../features/clients/client_detail_screen.dart';
 import '../../features/clients/clients_screen.dart';
+import '../../features/country/choose_country_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/data_analysis/data_analysis_screen.dart';
 import '../../features/finance/finance_screen.dart';
@@ -105,6 +106,13 @@ class AppRouter {
         return _plain(const SplashScreen(), name);
       case Routes.login:
         return _plain(const LoginScreen(), name);
+      case Routes.chooseCountry:
+        return _plain(
+          ChooseCountryScreen(
+            switching: args is Map && args['switching'] == true,
+          ),
+          name,
+        );
       case Routes.jobNew:
         // From an SOS: {'sos': <the SOS record>}.
         final sos =

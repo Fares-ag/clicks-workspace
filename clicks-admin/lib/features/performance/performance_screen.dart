@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_empty_state.dart';
 import '../../core/components/admin_search_field.dart';
 import '../../core/components/dispatch_ui.dart';
@@ -21,7 +22,7 @@ class PerformanceApi {
 
 String _money(dynamic v) {
   final n = v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
-  return 'QAR ${NumberFormat('#,##0.00').format(n)}';
+  return withCurrency(NumberFormat('#,##0.00').format(n));
 }
 
 String _count(dynamic v) {

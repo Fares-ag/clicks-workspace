@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_page_content.dart';
 import '../../core/components/admin_page_scaffold.dart';
@@ -27,7 +28,8 @@ class AddOnboardingScreen extends StatefulWidget {
 }
 
 class _AddOnboardingScreenState extends State<AddOnboardingScreen> {
-  String _countryCode = defaultCountryCode;
+  // The country the app works in (+974 when not known).
+  String _countryCode = phoneDefaultCode();
   String _local = '';
   final _first = TextEditingController();
   final _last = TextEditingController();

@@ -1,5 +1,6 @@
 import '../helper/cache_helper.dart';
 import '../navigation/admin_nav_config.dart';
+import 'staff_countries.dart';
 
 /// Roles: the same rules as clicks-interface/src/utils/adminRoles.js, so a
 /// person sees the same pages in the app as on the admin website.
@@ -61,8 +62,12 @@ class AdminRoles {
     '/support-tickets',
   ];
 
-  /// The signed-in person's role.
+  /// The signed-in person's role in the country the app works in (a login
+  /// may be Admin in one country and Job Dispatcher in another); the
+  /// profile's own role when the country list says nothing (Super Admin,
+  /// an older server).
   static String? currentRole() =>
+      StaffCountries.currentRole() ??
       CacheHelper.getUserProfileSync()?['role']?.toString();
 
   static bool get currentIsFullAdmin => isFullAdmin(currentRole());

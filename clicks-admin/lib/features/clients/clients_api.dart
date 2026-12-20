@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/dispatch_ui.dart';
 
 /// Endpoints of the Clients pages (website: store/customerApi.js and
@@ -59,10 +60,10 @@ String clientStatusLabel(Map<String, dynamic> c) =>
 
 final _money = NumberFormat('#,##0.00', 'en_US');
 
-/// `QAR 1,234.50`
+/// `QAR 1,234.50`, in the currency of the country the app works in.
 String formatQar(dynamic raw) {
   final n = raw is num ? raw : num.tryParse('${raw ?? ''}') ?? 0;
-  return 'QAR ${_money.format(n)}';
+  return withCurrency(_money.format(n));
 }
 
 /// Blocks or unblocks a client after asking, as the website does. Only a

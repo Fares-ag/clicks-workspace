@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/navigation/admin_nav_config.dart';
 import '../../core/session/dispatch_session.dart';
 import '../../core/theme/admin_typography.dart';
@@ -96,7 +97,9 @@ class AdminTopBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                   Text(
-                    AdminRoles.displayName(role),
+                    // "Job Dispatcher · Egypt" for a login in several
+                    // countries.
+                    StaffCountries.withCountry(AdminRoles.displayName(role)),
                     style: AdminTypography.caption.copyWith(
                       color: AppColors.muted,
                     ),

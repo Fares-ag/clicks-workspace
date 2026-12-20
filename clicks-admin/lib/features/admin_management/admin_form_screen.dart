@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_page_content.dart';
@@ -42,7 +43,8 @@ class _AdminFormScreenState extends State<AdminFormScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   String _local = '';
-  String _cc = defaultCountryCode;
+  // The country the app works in (+974 when not known).
+  String _cc = phoneDefaultCode();
   String? _role;
   PlatformFile? _photo;
   bool _showPassword = false;

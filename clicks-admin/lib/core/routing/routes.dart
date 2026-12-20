@@ -5,6 +5,10 @@ class Routes {
   static const splash = '/';
   static const login = '/login';
 
+  /// "Which country?" for a login that works in several countries.
+  /// Arguments `{'switching': true}` when opened from inside the app.
+  static const chooseCountry = '/choose-country';
+
   static const sos = '/sos';
   static const serviceRequests = '/service-requests';
   static const jobs = '/jobs';

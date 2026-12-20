@@ -10,6 +10,7 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/map/country_map_center.dart';
 import 'heat_map_canvas.dart';
 import 'heat_map_logic.dart';
 import 'heat_map_widgets.dart';
@@ -61,6 +62,9 @@ class _HeatMapScreenState extends State<HeatMapScreen> {
 
   // Google Maps only.
   GoogleMapController? _map;
+
+  /// Where the map opens: the centre of the country the app works in.
+  LatLng _start = CountryMapCenter.now();
   Map<String, dynamic>? _viewport;
   double _zoom = heatMapZoom;
   Timer? _debounceTimer;
@@ -78,6 +82,16 @@ class _HeatMapScreenState extends State<HeatMapScreen> {
     // With Google Maps the first load waits for the map to say what is in
     // view; the drawn map loads everything at once.
     if (!_mapsAvailable) _fetch();
+    _loadCountryCentre();
+  }
+
+  /// Read once per visit: when the centre arrives after the map opened, the
+  /// map moves there once (its idle callback then loads what is in view).
+  Future<void> _loadCountryCentre() async {
+    final centre = await CountryMapCenter.load();
+    if (!mounted || centre == _start) return;
+    _start = centre;
+    _map?.moveCamera(CameraUpdate.newLatLng(centre));
   }
 
   @override
@@ -553,8 +567,8 @@ class _HeatMapScreenState extends State<HeatMapScreen> {
     );
     if (_mapsAvailable) {
       return GoogleMap(
-        initialCameraPosition: const CameraPosition(
-          target: LatLng(qatarCenterLat, qatarCenterLng),
+        initialCameraPosition: CameraPosition(
+          target: _start,
           zoom: heatMapZoom,
         ),
         minMaxZoomPreference: const MinMaxZoomPreference(null, 18),

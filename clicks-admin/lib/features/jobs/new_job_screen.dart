@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_page_content.dart';
@@ -52,7 +53,9 @@ class _NewJobScreenState extends State<NewJobScreen> {
   final _price = TextEditingController();
   final _feeReason = TextEditingController();
 
-  String _countryCode = defaultCountryCode;
+  // The phone box starts on the calling code of the country the app works
+  // in (+974 when not known).
+  String _countryCode = phoneDefaultCode();
   String _localPhone = '';
   String? _phoneError;
   String? _make;
@@ -141,7 +144,7 @@ class _NewJobScreenState extends State<NewJobScreen> {
     final s = _feeSetting;
     if (!_fromSos || s == null || s['enabled'] != true) return null;
     final amount = (s['amount'] as num?)?.toStringAsFixed(0) ?? '';
-    return 'The customer is asked to pay QAR $amount in the app first. '
+    return 'The customer is asked to pay ${withCurrency(amount)} in the app first. '
         'The technician you choose is assigned once it is paid '
         '(${s['pay_minutes'] ?? ''} minutes to pay).';
   }
@@ -480,7 +483,7 @@ class _NewJobScreenState extends State<NewJobScreen> {
                     ),
                   ),
                   AdminLabeledField(
-                    label: 'Price (QAR, optional)',
+                    label: 'Price (${currentCurrency()}, optional)',
                     child: TextField(
                       controller: _price,
                       keyboardType: const TextInputType.numberWithOptions(

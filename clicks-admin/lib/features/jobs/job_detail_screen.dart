@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/dio_helper.dart';
 import '../../core/api/end_points.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_card.dart';
 import '../../core/components/admin_empty_state.dart';
 import '../../core/components/app_list.dart';
@@ -337,7 +338,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     final text = await askText(
       context,
       title: 'Job price',
-      label: 'Price in QAR (0 for a free job)',
+      label: 'Price in ${currentCurrency()} (0 for a free job)',
       initial: current?.toString(),
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       maxLines: 1,
@@ -565,9 +566,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                               : 'Waiting for the inspection fee',
                       text:
                           _feeExpired
-                              ? 'QAR ${(job['inspection_fee'] as Map)['amount'] ?? ''} was '
+                              ? '${currentCurrency()} ${(job['inspection_fee'] as Map)['amount'] ?? ''} was '
                                   'not paid in time. The request is still open.'
-                              : 'The customer was asked to pay QAR '
+                              : 'The customer was asked to pay ${currentCurrency()} '
                                   '${(job['inspection_fee'] as Map)['amount'] ?? ''} in the app. '
                                   'The technician is assigned once it is paid'
                                   '${(job['inspection_fee'] as Map)['due_until'] != null ? ' (until ${QatarDate.formatShort((job['inspection_fee'] as Map)['due_until'])})' : ''}.',
@@ -743,7 +744,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         value:
                             job['price'] == null
                                 ? 'Not set'
-                                : 'QAR ${job['price']}',
+                                : withCurrency('${job['price']}'),
                       ),
                       KeyValueRow(
                         label: 'Payment',
@@ -1771,8 +1772,8 @@ class _CancelDialogState extends State<_CancelDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Refund amount (QAR)',
+                    decoration: InputDecoration(
+                      labelText: 'Refund amount (${currentCurrency()})',
                     ),
                   ),
                 TextField(

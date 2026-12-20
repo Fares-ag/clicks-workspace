@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_detail_header.dart';
 import '../../core/components/admin_page_scaffold.dart';
 import '../../core/components/dispatch_ui.dart';
@@ -62,7 +63,8 @@ class _TechnicianFormScreenState extends State<TechnicianFormScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   String _phone = '';
-  String _countryCode = defaultCountryCode;
+  // The country the app works in (+974 when not known).
+  String _countryCode = phoneDefaultCode();
   final Set<String> _expertise = {};
   final Map<String, PickedUpload> _files = {};
   String _workPermitExpiry = '';

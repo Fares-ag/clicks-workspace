@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/auth/admin_roles.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/app_list.dart';
 import '../../core/helper/cache_helper.dart';
+import '../../core/routing/routes.dart';
 import '../../core/session/dispatch_session.dart';
 import '../../core/theme/admin_typography.dart';
 import '../../core/theme/app_colors.dart';
@@ -18,7 +20,9 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = CacheHelper.getUserProfileSync();
-    final role = user?['role']?.toString();
+    // The role in the country the app works in.
+    final role = AdminRoles.currentRole();
+    final country = StaffCountries.current();
     final name =
         '${user?['firstName'] ?? ''} ${user?['lastName'] ?? ''}'.trim();
     final email = user?['email']?.toString() ?? '';
@@ -69,7 +73,9 @@ class MoreScreen extends StatelessWidget {
                                   ),
                                 ),
                               Text(
-                                AdminRoles.displayName(role),
+                                StaffCountries.withCountry(
+                                  AdminRoles.displayName(role),
+                                ),
                                 style: AdminTypography.body.copyWith(
                                   fontSize: 14,
                                   color: AppColors.greyText,
@@ -83,6 +89,25 @@ class MoreScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              // A login in several countries: where the app works now, and
+              // the way to another one.
+              if (StaffCountries.isMultiCountry) ...[
+                const SectionLabel('Country'),
+                ListGroup(
+                  children: [
+                    ListRow(
+                      leading: const IconSquare(icon: Icons.public_rounded),
+                      title: 'Switch country',
+                      value: country?.name,
+                      onTap:
+                          () => Navigator.of(context).pushNamed(
+                            Routes.chooseCountry,
+                            arguments: const {'switching': true},
+                          ),
+                    ),
+                  ],
+                ),
+              ],
               for (final s in sections) ...[
                 SectionLabel(s.label ?? 'Pages'),
                 ListGroup(

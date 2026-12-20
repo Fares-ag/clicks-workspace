@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/dispatch_ui.dart';
 import '../../core/components/primary_button.dart';
 import '../../core/helper/qatar_date.dart';
@@ -267,7 +268,10 @@ class _ActionFormState extends State<_ActionForm> {
   @override
   Widget build(BuildContext context) {
     final value = parseAmount(_amount.text);
-    final cur = textOf(r, 'currency').isEmpty ? 'QAR' : textOf(r, 'currency');
+    final cur =
+        textOf(r, 'currency').isEmpty
+            ? currentCurrency()
+            : textOf(r, 'currency');
     final children = <Widget>[
       Text(
         [

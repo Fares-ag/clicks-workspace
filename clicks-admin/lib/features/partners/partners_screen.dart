@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/dio_helper.dart';
+import '../../core/auth/staff_countries.dart';
 import '../../core/components/admin_list_screen.dart';
 import '../../core/components/dispatch_ui.dart';
 import '../../core/components/filter_chip_bar.dart';
@@ -39,7 +40,7 @@ class _PartnersScreenState extends State<PartnersScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Text(
-            'Acquisition partners · Google source · period caps in QAR',
+            'Acquisition partners · Google source · period caps in ${currentCurrency()}',
             style: AdminTypography.caption.copyWith(color: AppColors.muted),
           ),
         ),
@@ -274,19 +275,19 @@ class _AddPartnerSheetState extends State<AddPartnerSheet> {
           obscure: true,
         ),
         LabeledInput(
-          label: 'Investment (QAR)',
+          label: 'Investment (${currentCurrency()})',
           controller: _investment,
           keyboardType: decimalKeyboard,
           onChanged: _syncCap,
         ),
         LabeledInput(
-          label: 'Profit per period (QAR)',
+          label: 'Profit per period (${currentCurrency()})',
           controller: _profit,
           keyboardType: decimalKeyboard,
           onChanged: _syncCap,
         ),
         LabeledInput(
-          label: 'Period cap (QAR)',
+          label: 'Period cap (${currentCurrency()})',
           controller: _cap,
           keyboardType: decimalKeyboard,
         ),
