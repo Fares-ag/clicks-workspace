@@ -26,15 +26,16 @@ class AddJobScreen extends StatefulWidget {
   /// it is not a mobile number of that country.
   ///
   /// Egypt: 10 digits after +20, typed with or without the leading 0 or
-  /// with +20. Qatar (and any country without its own rule yet): 8 digits,
-  /// as it has always been.
+  /// with +20. Qatar (and any country without its own rule yet): the 8
+  /// local digits, typed alone or with the country code in front ("974 5566
+  /// 0364", "+974…", "00974…"; refused until 19 Dec 2026).
   static ({String local, String countryCode})? customerPhone(String typed) {
     if (TechMarket.code == 'EG') {
       final local = PhoneInput.egyptMobile(typed);
       return local == null ? null : (local: local, countryCode: '+20');
     }
-    // Arabic digits become Western ones first; they used to be stripped out.
-    final phone = PriceInput.normalize(typed).replaceAll(RegExp(r'\D'), '');
+    // Arabic digits become Western ones; 974 or 00974 in front is dropped.
+    final phone = PhoneInput.localDigits(typed);
     return phone.length == 8 ? (local: phone, countryCode: '+974') : null;
   }
 

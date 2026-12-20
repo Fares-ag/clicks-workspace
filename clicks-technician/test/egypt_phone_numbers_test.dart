@@ -275,6 +275,17 @@ void main() {
       expect(AddJobScreen.customerPhone('٥٥١٢ ٣٤٥٦'), (local: '55123456', countryCode: '+974'));
       expect(AddJobScreen.customerPhone('01012345678'), isNull);
       expect(AddJobScreen.customerPhone('5512345'), isNull);
+      // Typed with Qatar's code in front, as on the owner's phone on 19 Dec
+      // 2026 ("Fill required fields (phone = 8 digits)").
+      const qatar = (local: '55660364', countryCode: '+974');
+      expect(AddJobScreen.customerPhone('97455660364'), qatar);
+      expect(AddJobScreen.customerPhone('+974 5566 0364'), qatar);
+      expect(AddJobScreen.customerPhone('0097455660364'), qatar);
+      expect(AddJobScreen.customerPhone('974-5566-0364'), qatar);
+      expect(AddJobScreen.customerPhone('٩٧٤٥٥٦٦٠٣٦٤'), qatar);
+      // Neither 8 local digits nor 974 and 8: still refused.
+      expect(AddJobScreen.customerPhone('9745566036'), isNull);
+      expect(AddJobScreen.customerPhone('974556603641'), isNull);
     });
 
     test('Egypt: the 10 digits after +20, with or without the 0', () {
