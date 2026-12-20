@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /cart
+Disallow: /orders
+
+Sitemap: https://sanadparts.qa/sitemap.xml

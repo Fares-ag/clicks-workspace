@@ -81,6 +81,13 @@ module.exports = {
   SavedCard: require("./SavedCard"),
   Refund: require("./Refund"),
   Counter: require("./Counter"),
+  // Sanad Parts, the parts shop (19 Dec 2026).
+  ShopSettings: require("./ShopSettings"),
+  ShopSeller: require("./ShopSeller"),
+  ShopSellerUser: require("./ShopSellerUser"),
+  ShopProduct: require("./ShopProduct"),
+  ShopOrder: require("./ShopOrder"),
+  ShopSignInCode: require("./ShopSignInCode"),
   OpsLease: require("./OpsLease"),
   LiveActivityToken: require("./LiveActivityToken"),
   LiveActivityStartToken: require("./LiveActivityStartToken"),

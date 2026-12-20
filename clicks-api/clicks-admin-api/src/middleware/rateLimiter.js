@@ -57,4 +57,36 @@ const documentReadLimiter = rateLimit(
   })
 );
 
-module.exports = { authLimiter, publicContactLimiter, documentReadLimiter };
+/**
+ * Sanad Parts store sign-in: asking for a text code and typing it. Each phone
+ * has its own caps (otpSendGuard) and each code five guesses; this one stops a
+ * single network from working through many numbers. Roomier than the staff
+ * login, as many phones on a mobile network share one address.
+ */
+const storeCodeLimiter = rateLimit(
+  withRedisStore("store-code", {
+    windowMs: WINDOW_MS,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      code: "TOO_MANY",
+      message: "Too many tries from this network. Try again in 15 minutes.",
+    },
+    skip: () => process.env.NODE_ENV === "test",
+  })
+);
+
+/** Sanad Parts store browsing: far above a person, below a scraper. */
+const storeBrowseLimiter = rateLimit(
+  withRedisStore("store-browse", {
+    windowMs: 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { code: "TOO_MANY", message: "Too many requests. Wait a minute and try again." },
+    skip: () => process.env.NODE_ENV === "test",
+  })
+);
+
+module.exports = { authLimiter, publicContactLimiter, documentReadLimiter, storeCodeLimiter, storeBrowseLimiter };

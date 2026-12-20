@@ -1,0 +1,20 @@
+{
+  "name": "clicks-store-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sanad Parts store: car parts from trusted sellers, delivered or fitted by Sanad RSA",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.23.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.6.0",
+    "vite": "^6.3.5"
+  }
+}

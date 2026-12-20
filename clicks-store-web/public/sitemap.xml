@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The shop's own pages. Each part's page is added when the shop goes live (step 5): the list comes from the server. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://sanadparts.qa/</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/?lang=ar"/><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://sanadparts.qa/c/battery</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/c/battery?lang=ar"/><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://sanadparts.qa/c/tyre</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/c/tyre?lang=ar"/><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://sanadparts.qa/c/oil</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/c/oil?lang=ar"/><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://sanadparts.qa/c/part</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/c/part?lang=ar"/><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://sanadparts.qa/offers</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/offers?lang=ar"/><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://sanadparts.qa/help</loc><xhtml:link rel="alternate" hreflang="ar" href="https://sanadparts.qa/help?lang=ar"/><changefreq>monthly</changefreq><priority>0.4</priority></url>
+</urlset>

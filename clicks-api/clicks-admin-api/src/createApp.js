@@ -177,6 +177,12 @@ function createAdminApp() {
   app.use("/api/countries", require("./routes/countries"));
   app.use("/api/super", require("./routes/super"));
   app.use("/api/announcements", require("./routes/announcements"));
+  // Sanad Parts, the parts shop, run from the admin portal (19 Dec 2026).
+  app.use("/api/shop", require("./routes/shop"));
+  // Its seller centre: each seller's own staff, signed in with a seller login.
+  app.use("/api/seller", require("./routes/sellerPortal"));
+  // Its public store website: browsing, sign-in by text code, and orders.
+  app.use("/api/store", require("./routes/store"));
 
   app.use(sentryErrorMiddleware());
   app.use(errorHandler);

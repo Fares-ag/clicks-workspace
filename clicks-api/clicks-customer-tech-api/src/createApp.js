@@ -155,6 +155,8 @@ function createTechApp(opts = {}) {
   // Repairs are managed through POST /api/jobs/:id/repairs, which enforces assertJobAccess.
   app.use("/api/notifications", require("./routes/notificationRoutes"));
   app.use("/api/maps", require("./routes/mapsRoutes"));
+  // Sanad Parts sign-in codes, asked for by the admin API (internal secret only).
+  app.use("/api/internal", require("./routes/shopTextRoutes"));
   app.post(
     "/api/webhooks/skipcash",
     require("./controllers/skipcashController").handleWebhook

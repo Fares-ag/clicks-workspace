@@ -48,6 +48,8 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/failed-events",
   "/membership-plans",
   "/customer-memberships",
+  // Sanad Parts: sellers, prices and payouts.
+  "/shop",
 ];
 
 /** Route prefixes allowed for ops roles (Job Dispatcher, etc.). */

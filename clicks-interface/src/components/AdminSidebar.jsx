@@ -89,6 +89,17 @@ const navSections = [
     ],
   },
   {
+    id: "shop",
+    label: "Sanad Parts",
+    items: [
+      // Exact: "Shop" is the overview, not every shop page.
+      { label: "Shop", icon: "/icons/nav/shopping-cart.svg", to: "/shop", end: true },
+      { label: "Orders", icon: "/icons/nav/package-check.svg", to: "/shop/orders" },
+      { label: "Sellers", icon: "/icons/nav/store.svg", to: "/shop/sellers" },
+      { label: "Products", icon: "/icons/nav/wrench.svg", to: "/shop/products" },
+    ],
+  },
+  {
     id: "finance",
     label: "Finance",
     items: [
@@ -204,6 +215,7 @@ function NavItem({ item, counts, prefetchNav, onNavigate }) {
   return (
     <NavLink
       to={item.to}
+      end={Boolean(item.end)}
       onMouseEnter={() => prefetchNav(item.to)}
       onFocus={() => prefetchNav(item.to)}
       onClick={onNavigate}

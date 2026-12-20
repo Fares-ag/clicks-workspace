@@ -80,6 +80,17 @@ const Performance = lazyPage(() => import("./pages/Performance/Performance.jsx")
 const Calls = lazyPage(() => import("./pages/Calls/Calls.jsx"));
 const LiveMap = lazyPage(() => import("./pages/LiveMap/LiveMap.jsx"));
 const HeatMap = lazyPage(() => import("./pages/HeatMap/HeatMap.jsx"));
+// Sanad Parts, the parts shop (19 Dec 2026).
+const ShopOverview = lazyPage(() => import("./pages/Shop/ShopOverview.jsx"));
+const ShopAttention = lazyPage(() => import("./pages/Shop/ShopAttention.jsx"));
+const ShopOrders = lazyPage(() => import("./pages/Shop/ShopOrders.jsx"));
+const ShopOrderDetails = lazyPage(() => import("./pages/Shop/ShopOrderDetails.jsx"));
+const ShopNewOrder = lazyPage(() => import("./pages/Shop/ShopNewOrder.jsx"));
+const ShopSellers = lazyPage(() => import("./pages/Shop/ShopSellers.jsx"));
+const ShopSellerDetails = lazyPage(() => import("./pages/Shop/ShopSellerDetails.jsx"));
+const ShopProducts = lazyPage(() => import("./pages/Shop/ShopProducts.jsx"));
+const ShopSettingsPage = lazyPage(() => import("./pages/Shop/ShopSettings.jsx"));
+const ShopCars = lazyPage(() => import("./pages/Shop/ShopCars.jsx"));
 const DataAnalysis = lazyPage(() => import("./pages/DataAnalysis/DataAnalysis.jsx"));
 const Sources = lazyPage(() => import("./pages/SourceConfigurator/Sources.jsx"));
 const Businesses = lazyPage(() => import("./pages/BusinessManagement/Businesses.jsx"));
@@ -201,6 +212,16 @@ function App() {
         <Route path="/businesses" element={<Businesses />} />
         <Route path="/businesses/new" element={<AddBusiness />} />
         <Route path="/businesses/:id" element={<BusinessDetails />} />
+        <Route path="/shop" element={<ShopOverview />} />
+        <Route path="/shop/attention" element={<ShopAttention />} />
+        <Route path="/shop/orders" element={<ShopOrders />} />
+        <Route path="/shop/orders/new" element={<ShopNewOrder />} />
+        <Route path="/shop/orders/:id" element={<ShopOrderDetails />} />
+        <Route path="/shop/sellers" element={<ShopSellers />} />
+        <Route path="/shop/sellers/:id" element={<ShopSellerDetails />} />
+        <Route path="/shop/products" element={<ShopProducts />} />
+        <Route path="/shop/settings" element={<ShopSettingsPage />} />
+        <Route path="/shop/cars" element={<ShopCars />} />
         <Route path="/finance" element={<Finance />} />
         <Route path="/finance-users" element={<FinanceUsers />} />
         <Route path="/hr-users" element={<HrUsers />} />
