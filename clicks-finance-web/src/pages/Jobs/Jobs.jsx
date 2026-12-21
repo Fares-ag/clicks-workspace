@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DataTable from "../../components/DataTable/DataTable.jsx";
+import VendorPicker from "../../components/VendorPicker.jsx";
 import {
   useJobsSummaryQuery,
   useListJobsQuery,
@@ -649,19 +650,14 @@ function Jobs() {
           <label className="jobs-filter-label" htmlFor="jobs-filter-vendor">
             Vendor
           </label>
-          <select
+          <VendorPicker
             id="jobs-filter-vendor"
-            className="jobs-filter-input"
+            vendors={vendors}
             value={vendorId}
-            onChange={(e) => updateParams({ vendor: e.target.value })}
-          >
-            <option value="">All vendors</option>
-            {vendors.map((vendor) => (
-              <option key={vendor._id} value={vendor._id}>
-                {vendor.isActive === false ? `${vendor.name} (inactive)` : vendor.name}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Vendor"
+            emptyOption="All vendors"
+            onChange={(nextVendor) => updateParams({ vendor: nextVendor })}
+          />
         </div>
 
         <div className="jobs-filter-actions">

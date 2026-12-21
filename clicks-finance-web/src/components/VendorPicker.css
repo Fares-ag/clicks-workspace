@@ -1,0 +1,247 @@
+/* The closed box looks like every other dropdown in the portal. */
+#root .vendor-picker-trigger {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--ui-control-h, 40px);
+  min-height: var(--ui-control-h, 40px);
+  margin: 0;
+  padding: 0 36px 0 12px;
+  background-color: var(--ui-surface, #fff);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%23667085' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+  border: 1px solid var(--ui-line-strong, #d0d5dd);
+  border-radius: var(--ui-radius, 8px);
+  box-shadow: var(--ui-shadow-xs);
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ui-ink, #101828);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+[dir="rtl"] #root .vendor-picker-trigger {
+  padding: 0 12px 0 36px;
+  background-position: left 12px center;
+}
+
+#root .vendor-picker-trigger-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#root .vendor-picker-trigger.is-empty .vendor-picker-trigger-text {
+  color: var(--ui-ink-3, #667085);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #root .vendor-picker-trigger:hover:not(:disabled):not(:focus-visible):not(.is-open) {
+    border-color: var(--ui-ink-4, #98a2b3);
+  }
+}
+
+#root .vendor-picker-trigger:focus-visible,
+#root .vendor-picker-trigger.is-open {
+  border-color: var(--ui-brand, #981f1f);
+  box-shadow: var(--ui-ring);
+}
+
+#root .vendor-picker-trigger:disabled {
+  background-color: var(--ui-surface-2, #f9fafb);
+  border-color: var(--ui-line, #eaecf0);
+  box-shadow: none;
+  color: var(--ui-ink-2, #344054);
+  cursor: default;
+}
+
+/* The open list: fixed to the screen, above dialogs. */
+.vendor-picker-pop {
+  position: fixed;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--ui-surface, #fff);
+  border: 1px solid var(--ui-line, #eaecf0);
+  border-radius: var(--ui-radius-card, 12px);
+  box-shadow: 0 12px 32px -8px rgba(16, 24, 40, 0.22), 0 2px 6px rgba(16, 24, 40, 0.06);
+  overflow: hidden;
+  font-family: var(--font-main);
+  animation: vendor-picker-in 140ms var(--ui-ease, ease-out);
+}
+
+@keyframes vendor-picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vendor-picker-pop {
+    animation: none;
+  }
+}
+
+.vendor-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin: 8px;
+  padding: 0 10px;
+  height: 38px;
+  border: 1px solid var(--ui-brand, #981f1f);
+  border-radius: var(--ui-radius, 8px);
+  box-shadow: var(--ui-ring);
+  background: var(--ui-surface, #fff);
+}
+
+.vendor-picker-search-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ui-ink-4, #98a2b3);
+}
+
+.vendor-picker-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ui-ink, #101828);
+}
+
+.vendor-picker-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.vendor-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--ui-ink, #101828);
+}
+
+.vendor-picker-option.is-active {
+  background: var(--ui-surface-3, #f2f4f7);
+}
+
+.vendor-picker-option.is-selected {
+  color: var(--ui-brand, #981f1f);
+}
+
+.vendor-picker-option-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.vendor-picker-option-name {
+  font-size: 14px;
+  line-height: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vendor-picker-option.is-selected .vendor-picker-option-name {
+  font-weight: 500;
+}
+
+.vendor-picker-option-none {
+  color: var(--ui-ink-3, #667085);
+}
+
+.vendor-picker-option-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ui-ink-3, #667085);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vendor-picker-inactive {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ui-surface-3, #f2f4f7);
+  color: var(--ui-ink-3, #667085);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
+.vendor-picker-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.vendor-picker-note {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--ui-line, #eaecf0);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ui-ink-3, #667085);
+}
+
+/* Where each page puts it. */
+#root .job-detail-table .vendor-picker-trigger {
+  width: 220px;
+  min-width: 170px;
+  max-width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding-inline-start: 10px;
+  box-shadow: none;
+}
+
+#root .purchases-filters .vendor-picker-trigger {
+  width: 220px;
+  min-height: 40px;
+}
+
+#root .jobs-filter-field .vendor-picker-trigger {
+  width: 200px;
+}

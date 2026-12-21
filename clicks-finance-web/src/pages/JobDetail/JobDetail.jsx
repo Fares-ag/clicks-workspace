@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import JobStatusPill from "../../components/JobStatusPill.jsx";
+import VendorPicker from "../../components/VendorPicker.jsx";
 import {
   portalApi,
   useAuditJobMutation,
@@ -857,7 +858,7 @@ function JobDetail() {
                           {" "}
                           <a
                             className="job-detail-receipt-link"
-                            href={row.receipt}
+                            href={/^https?:\/\//i.test(row.receipt || "") ? row.receipt : undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
@@ -945,19 +946,14 @@ function JobDetail() {
                         />
                       </td>
                       <td>
-                        <select
+                        <VendorPicker
+                          vendors={vendorOptions}
                           value={row.vendor_id || ""}
                           disabled={locked}
-                          aria-label="Vendor"
-                          onChange={(e) => updateCost(row.key, { vendor_id: e.target.value })}
-                        >
-                          <option value="">No vendor</option>
-                          {vendorOptions.map((vendor) => (
-                            <option key={vendor._id} value={vendor._id}>
-                              {vendor.isActive === false ? `${vendor.name} (inactive)` : vendor.name}
-                            </option>
-                          ))}
-                        </select>
+                          ariaLabel="Vendor"
+                          emptyOption="No vendor"
+                          onChange={(vendorId) => updateCost(row.key, { vendor_id: vendorId })}
+                        />
                       </td>
                       <td>
                         <input
