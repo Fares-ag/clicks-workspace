@@ -306,6 +306,31 @@ const JobSchema = new mongoose.Schema(
     // Business portal — set when the job was submitted via a business portal
     business_id: { type: mongoose.Schema.Types.ObjectId, ref: "Business" },
     businessName: { type: String },
+    /**
+     * Insurer cover (services/insurerCover.js): set when the car is on an
+     * insurer's covered list at the time the job is made. `covered` says the
+     * insurer pays for this visit; false with a `reason` when the car is the
+     * insurer's but this visit is not covered (limit used, service not in
+     * the contract).
+     */
+    insurer: {
+      insurer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Insurer", default: null },
+      insurerName: { type: String, default: "" },
+      /** The number the insurer and dispatch quote for this case ("SAN-00012"). */
+      caseNumber: { type: String, default: "", trim: true },
+      covered_vehicle_id: { type: mongoose.Schema.Types.ObjectId, ref: "CoveredVehicle", default: null },
+      // The plate as the insurer wrote it on its list (a job's own plate loses its spaces).
+      plate: { type: String, default: "" },
+      covered: { type: Boolean, default: false },
+      reason: { type: String, default: "" },
+      policyNumber: { type: String, default: "", trim: true },
+      claimNumber: { type: String, default: "", trim: true, maxlength: 80 },
+      checked_at: { type: Date, default: null },
+      /** The insurer's staff member who opened the case on their portal. */
+      opened_by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+      /** When the insurer (or its customer) asked: arrival is measured from here. */
+      requested_at: { type: Date, default: null },
+    },
     created_by_business_user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "BusinessUser",
@@ -453,6 +478,16 @@ JobSchema.index({ customer_id: 1, dateTime: -1 });
 JobSchema.index({ businessName: 1 });
 // business portal conditional polling freshness probe
 JobSchema.index({ business_id: 1, updatedAt: -1 });
+// insurer cover: visits a covered car has used in its cover period
+JobSchema.index(
+  { "insurer.covered_vehicle_id": 1, createdAt: -1 },
+  { partialFilterExpression: { "insurer.covered_vehicle_id": { $type: "objectId" } } }
+);
+// insurer portal: an insurer's cases, newest first, and its open ones
+JobSchema.index(
+  { "insurer.insurer_id": 1, createdAt: -1 },
+  { partialFilterExpression: { "insurer.insurer_id": { $type: "objectId" } } }
+);
 
 JobSchema.index({ job_status: 1, assignedTechnician: 1, createdAt: -1 });
 // tech session + dashboard counts: Job.find({ assignedTechnician, job_status })

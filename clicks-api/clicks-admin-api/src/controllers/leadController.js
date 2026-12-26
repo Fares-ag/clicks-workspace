@@ -129,6 +129,17 @@ function mapLead(doc) {
     assigned_to: o.assigned_to?.toString?.() || o.assigned_to || null,
     business_id: o.business_id?.toString?.() || o.business_id || null,
     businessName: o.businessName || null,
+    // An insurer's case: dispatch sees whose it is and its numbers.
+    insurer: o.insurer?.insurer_id
+      ? {
+          insurer_id: String(o.insurer.insurer_id),
+          insurerName: o.insurer.insurerName || "",
+          caseNumber: o.insurer.caseNumber || "",
+          covered_vehicle_id: o.insurer.covered_vehicle_id ? String(o.insurer.covered_vehicle_id) : null,
+          policyNumber: o.insurer.policyNumber || "",
+          claimNumber: o.insurer.claimNumber || "",
+        }
+      : null,
     businessCutType: o.businessCutType || null,
     businessCutPercent:
       o.businessCutPercent != null ? o.businessCutPercent : null,
@@ -781,6 +792,19 @@ async function convertLead(req, res) {
     }
     if (!body.created_by_business_user && lead.created_by_business_user) {
       body.created_by_business_user = lead.created_by_business_user;
+    }
+    // An insurer's case keeps its car, claim number and the time it was asked.
+    if (lead.insurer?.insurer_id) {
+      const asked = body.insurer && typeof body.insurer === "object" ? body.insurer : {};
+      body.insurer = {
+        insurer_id: String(lead.insurer.insurer_id),
+        caseNumber: lead.insurer.caseNumber || "",
+        covered_vehicle_id: lead.insurer.covered_vehicle_id || null,
+        policyNumber: lead.insurer.policyNumber || "",
+        claimNumber: asked.claimNumber || lead.insurer.claimNumber || "",
+        opened_by: lead.insurer.opened_by || null,
+        requested_at: lead.createdAt,
+      };
     }
 
     const priorStatus = lead.status;

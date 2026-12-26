@@ -80,6 +80,15 @@ const TechnicianSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    /**
+     * Set for a driver who works for a tow partner (models/Vendor.js), not
+     * for us: each tow they complete is recorded as a cost from that vendor.
+     */
+    partner_vendor_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Vendor",
+      default: null,
+    },
     lastLocationAt: {
       type: Date,
       default: null,

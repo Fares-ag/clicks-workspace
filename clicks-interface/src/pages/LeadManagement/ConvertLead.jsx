@@ -8,6 +8,11 @@ import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import CustomSelect from "../../components/CustomSelect.jsx";
 import DateTimePicker from "../../components/DateTimePicker.jsx";
 import LocationPreview from "../../components/LocationPreview.jsx";
+import {
+  InsurerCaseBanner,
+  InsurerCoverPanel,
+  useInsurerCover,
+} from "../../components/InsurerCover.jsx";
 import { JOB_TYPE_OPTIONS, matchesJobTypeExpertise } from "../../constants/jobTypes";
 import "../JobManagement/AddNewJob.css";
 
@@ -33,6 +38,13 @@ function ConvertLead() {
   });
   const [dateTimePickerOpen, setDateTimePickerOpen] = useState(false);
   const dateTimeInputRef = useRef(null);
+
+  // The lead's plate is checked against every insurer's covered cars.
+  const insurerCover = useInsurerCover({
+    plate: lead?.licensePlate,
+    jobType: formData.jobType,
+    initialClaimNumber: lead?.insurer?.claimNumber || "",
+  });
 
   const allTechnicians = techniciansData?.technicians || [];
 
@@ -111,6 +123,8 @@ function ConvertLead() {
         issue: formData.issue.trim(),
         location_label: formData.location_label.trim(),
         customer_note: formData.customer_note.trim(),
+        // Insurer cover: the choice not to use it, or the claim number.
+        ...insurerCover.payload,
       }).unwrap();
       const jobId = result?.job?._id || result?.job?.id;
       navigate(jobId ? `/jobs/${jobId}` : "/jobs", {
@@ -155,6 +169,8 @@ function ConvertLead() {
         </button>
         <h1 className="add-new-job-title">Convert Lead to Job</h1>
       </div>
+
+      <InsurerCaseBanner insurer={lead.insurer} />
 
       <div className="add-new-job-card" style={{ marginBottom: 16 }}>
         <p><strong>{lead.clientName}</strong> — {lead.clientMobileNumber}</p>
@@ -203,6 +219,7 @@ function ConvertLead() {
         <div className="add-new-job-card">
           <div className="add-new-job-section">
             <h2 className="add-new-job-section-title">Job Details</h2>
+            <InsurerCoverPanel state={insurerCover} />
             <div className="add-new-job-row">
               <div className="add-new-job-field">
                 <label>Location*</label>

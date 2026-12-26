@@ -6,6 +6,7 @@ import {
   useMarkLeadLostMutation,
 } from "../../store/leadApi";
 import { currentMarket, marketPlace } from "../../utils/market";
+import { InsurerTag } from "../../components/InsurerCover.jsx";
 import "../SOSInbox/SOSInbox.css";
 import "../JobManagement/AddNewJob.css";
 
@@ -128,6 +129,17 @@ function LeadDetails() {
             <p><strong>Internal notes:</strong> {lead.internalNotes}</p>
           )}
           <p><strong>Source:</strong> {sourceName}{lead.subSource ? ` / ${lead.subSource}` : ""}</p>
+          {lead.insurer?.insurer_id && (
+            <p>
+              <strong>Insurer:</strong> <InsurerTag insurer={lead.insurer} />{" "}
+              {[
+                lead.insurer.policyNumber ? `Policy ${lead.insurer.policyNumber}` : null,
+                lead.insurer.claimNumber ? `Claim ${lead.insurer.claimNumber}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
           {lead.location && <p><strong>Location:</strong> {lead.location}</p>}
           {lead.location_label && (
             <p><strong>Address for the technician:</strong> {lead.location_label}</p>

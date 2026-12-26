@@ -17,6 +17,13 @@ const VendorSchema = new mongoose.Schema(
     // or bank details (owner, 9 Dec 2026). Shown beside a money request.
     transferDetails: { type: String, default: "", trim: true, maxlength: 200 },
     notes: { type: String, default: "", maxlength: 1000 },
+    /**
+     * A company that tows for us. Its drivers have technician accounts linked
+     * to it (Technician.partner_vendor_id); each tow they complete is recorded
+     * as a purchase from this vendor at `towRate`.
+     */
+    isTowPartner: { type: Boolean, default: false },
+    towRate: { type: Number, default: 0, min: 0 },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

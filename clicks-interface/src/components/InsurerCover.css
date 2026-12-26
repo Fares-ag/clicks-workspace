@@ -1,0 +1,267 @@
+/* Insurer cover: the check on the job forms, and the tag on jobs and leads. */
+
+.ins-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ins-cover-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.ins-cover-banner--ok {
+  background: #ecfdf3;
+  border-color: #a7f3d0;
+  color: #067647;
+}
+
+.ins-cover-banner--amber,
+.ins-cover-banner--warn {
+  background: #fffaeb;
+  border-color: #fec84b;
+  color: #93370d;
+}
+
+.ins-cover-text {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.ins-cover-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ins-cover-check {
+  flex: 0 0 auto;
+}
+
+.ins-cover-detail {
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ins-cover-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px 24px;
+  align-items: start;
+}
+
+.ins-cover-changes {
+  padding: 12px 14px;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-radius: 10px;
+  background: var(--cx-head, #f9fafb);
+}
+
+.ins-cover-changes-title {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand-ink, #101828);
+}
+
+.ins-cover-changes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ins-cover-changes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--brand-ink-2, #344054);
+}
+
+.ins-cover-changes li .ins-cover-check {
+  margin-top: 2px;
+  color: #12b76a;
+}
+
+.ins-cover-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--brand-ink-3, #667085);
+}
+
+/* A switch: a tick box drawn as a sliding knob. */
+.ins-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.ins-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+
+.ins-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: #d0d5dd;
+  transition: background-color 160ms ease;
+}
+
+.ins-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.2);
+  transition: transform 160ms ease;
+}
+
+.ins-switch input:checked + .ins-switch-track {
+  background: #12b76a;
+}
+
+.ins-switch input:checked + .ins-switch-track::after {
+  transform: translateX(16px);
+}
+
+.ins-switch input:focus-visible + .ins-switch-track {
+  outline: 2px solid var(--brand, #981f1f);
+  outline-offset: 2px;
+}
+
+.ins-switch input:disabled + .ins-switch-track {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ins-switch-track,
+  .ins-switch-track::after {
+    transition: none;
+  }
+}
+
+/* The tag on a job or a lead. */
+.ins-tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+/* A table box with the tag under its own words. */
+.ins-cell-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ins-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--brand-line-strong, #d0d5dd);
+  border-radius: 6px;
+  background: #f2f4f7;
+  color: var(--brand-ink-2, #344054);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ins-tag--off {
+  border-color: #fec84b;
+  background: #fffaeb;
+  color: #93370d;
+}
+
+/* The line at the top of a lead an insurer opened. */
+.ins-case-banner {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-left: 4px solid var(--brand, #981f1f);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--cx-shadow, 0 1px 2px rgba(16, 24, 40, 0.05));
+}
+
+.ins-case-banner-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand-ink, #101828);
+}
+
+.ins-case-banner-detail {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--brand-ink-2, #344054);
+  overflow-wrap: anywhere;
+}
+
+.ins-case-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--cx-line, #eaecf0);
+  border-radius: 10px;
+  background: var(--cx-head, #f9fafb);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--brand-ink-2, #344054);
+  overflow-wrap: anywhere;
+}
+
+.ins-case-line-name {
+  font-weight: 700;
+  color: var(--brand-ink, #101828);
+}
+
+@media (max-width: 768px) {
+  .ins-cover-body {
+    grid-template-columns: 1fr;
+  }
+}

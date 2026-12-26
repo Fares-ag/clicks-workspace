@@ -7,6 +7,7 @@ import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import SuccessModal from "../../components/SuccessModal";
 import ReassignJobModal from "../../components/ReassignJobModal.jsx";
 import InspectionFeePanel from "../../components/InspectionFeePanel.jsx";
+import { InsurerCaseLine, InsurerTag } from "../../components/InsurerCover.jsx";
 import { canReassignJob, jobReassignReasonLabel } from "../../utils/jobReassign.js";
 import "../../components/ConfirmationModal.css";
 import { useAdminSocket } from "../../context/AdminSocketContext.jsx";
@@ -701,9 +702,11 @@ function JobDetails() {
           <span className="job-details-header-jobid" title="Job ID">
             {getJobDisplayId(job)}
           </span>
+          <InsurerTag insurer={job.insurer} />
         </div>
 
         <div className="job-details-content">
+          <InsurerCaseLine insurer={job.insurer} />
           <InspectionFeePanel job={job} />
           {/* Job Information Section */}
           <div className="job-details-section">

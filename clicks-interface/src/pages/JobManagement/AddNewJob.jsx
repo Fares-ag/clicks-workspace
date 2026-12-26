@@ -12,6 +12,7 @@ import { useGetVehicleMakesQuery, useGetVehicleModelsByMakeQuery } from "../../s
 import CustomSelect from "../../components/CustomSelect.jsx";
 import DateTimePicker from "../../components/DateTimePicker.jsx";
 import PhoneInput from "../../components/PhoneInput.jsx";
+import { InsurerCoverPanel, useInsurerCover } from "../../components/InsurerCover.jsx";
 import {
   DEFAULT_COUNTRY_CODE,
   isValidLocalPhone,
@@ -90,6 +91,12 @@ function AddNewJob() {
   const feeNote = sosData ? dispatchFeeNote(feeSetting) : null;
   const [skipFee, setSkipFee] = useState(false);
   const [skipFeeReason, setSkipFeeReason] = useState("");
+
+  // The plate is checked against every insurer's covered cars as it is typed.
+  const insurerCover = useInsurerCover({
+    plate: formData.licensePlate,
+    jobType: formData.jobType,
+  });
 
   const [dateTimePickerOpen, setDateTimePickerOpen] = useState(false);
   const dateTimeInputRef = useRef(null);
@@ -340,6 +347,9 @@ function AddNewJob() {
       if (formData.service_request_id) {
         jobData.service_request_id = formData.service_request_id;
       }
+      // Insurer cover: the dispatcher's choice not to use it, or the claim
+      // number. With neither, the server applies the cover by the plate.
+      Object.assign(jobData, insurerCover.payload);
 
       const created = await createJob(jobData).unwrap();
       const held = created?.job?.inspection_fee?.status === "due";
@@ -522,6 +532,8 @@ function AddNewJob() {
 
               <div className="add-new-job-field"></div>
             </div>
+
+            <InsurerCoverPanel state={insurerCover} />
           </div>
 
           {/* Section 2: Job Details */}

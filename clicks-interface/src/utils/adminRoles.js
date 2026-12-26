@@ -28,6 +28,8 @@ export const FULL_ADMIN_ONLY_PREFIXES = [
   "/businesses",
   "/finance-users",
   "/hr-users",
+  // Insurers' terms, rates, covered cars and portal logins.
+  "/insurers",
   "/partners",
   "/vehicle-makes",
   "/vehicle-models",
