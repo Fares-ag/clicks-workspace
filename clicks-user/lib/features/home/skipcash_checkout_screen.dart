@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clicks_user/core/components/clicks_app_header.dart';
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
@@ -47,6 +48,7 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
   WebViewController? _controller;
   Timer? _pollTimer;
   var _finishing = false;
+  var _closing = false;
   var _loading = true;
 
   @override
@@ -57,7 +59,7 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
       unawaited(_openPaymentTab());
       _pollTimer = Timer.periodic(
         const Duration(seconds: 3),
-        (_) => _finish(silent: true),
+        (_) => _poll(),
       );
       return;
     }
@@ -113,7 +115,7 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _pollTimer != null) {
-      _finish(silent: true);
+      _poll();
     }
   }
 
@@ -129,7 +131,7 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
     if (!opened || !mounted) return;
     _pollTimer ??= Timer.periodic(
       const Duration(seconds: 3),
-      (_) => _finish(silent: true),
+      (_) => _poll(),
     );
   }
 
@@ -148,38 +150,72 @@ class _SkipcashCheckoutScreenState extends State<SkipcashCheckoutScreen>
     }
   }
 
-  Future<void> _finish({bool silent = false}) async {
-    if (_finishing) return;
-    _finishing = true;
-    final paid = widget.args.checkPaid != null
-        ? await widget.args.checkPaid!()
-        : await SkipcashApi.isPaid(widget.args.jobId);
-    if (!mounted) return;
-    if (paid) {
-      Navigator.of(context).pop(true);
-      return;
-    }
-    _finishing = false;
-    if (!silent && mounted) {
-      Navigator.of(context).pop(false);
+  /// How long to wait for "has it been paid?" before letting go.
+  static const _checkTimeout = Duration(seconds: 10);
+  var _left = false;
+
+  /// Whether it has been paid; null when the server could not be asked.
+  Future<bool?> _askPaid() async {
+    try {
+      final ask = widget.args.checkPaid != null
+          ? widget.args.checkPaid!()
+          : SkipcashApi.isPaid(widget.args.jobId);
+      return await ask.timeout(_checkTimeout);
+    } catch (_) {
+      return null;
     }
   }
 
-  Future<void> _confirmPayment() async {
-    if (_finishing) return;
+  void _leave(bool? result) {
+    if (_left || !mounted) return;
+    _left = true;
+    Navigator.of(context).pop(result);
+  }
+
+  /// The quiet check behind the page (it never closes it unless it is paid).
+  Future<void> _poll() async {
+    if (_finishing || _left) return;
     _finishing = true;
+    final paid = await _askPaid();
+    _finishing = false;
+    if (paid == true) _leave(true);
+  }
+
+  /// SkipCash sent the customer back, or they tapped the X. It always
+  /// closes: with no signal the check used to fail and leave the X dead.
+  Future<void> _finish() async {
+    if (_closing || _left) return;
+    _closing = true;
+    if (mounted) setState(() => _loading = true);
+    final paid = await _askPaid();
+    if (paid == null && mounted && !_left) {
+      AppSnackBars.errorSnackBar(
+        'home.payment_check_failed'.tr(),
+        duration: const Duration(seconds: 6),
+      );
+    }
+    _leave(paid);
+  }
+
+  Future<void> _confirmPayment() async {
+    if (_closing || _left) return;
+    _closing = true;
     setState(() => _loading = true);
-    final paid = widget.args.checkPaid != null
-        ? await widget.args.checkPaid!()
-        : await SkipcashApi.isPaid(widget.args.jobId);
+    final paid = await _askPaid();
     if (!mounted) return;
-    setState(() => _loading = false);
-    Navigator.of(context).pop(paid);
+    if (paid == null) {
+      // Stay: they can tap again once the connection is back.
+      _closing = false;
+      setState(() => _loading = false);
+      AppSnackBars.errorSnackBar('home.payment_check_failed'.tr());
+      return;
+    }
+    _leave(paid);
   }
 
   void _close() {
     if (kIsWeb) {
-      Navigator.of(context).pop(null);
+      _leave(null);
     } else {
       _finish();
     }

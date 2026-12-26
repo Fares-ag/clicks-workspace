@@ -16,6 +16,7 @@ import 'package:clicks_user/features/payment_cards/saved_cards.dart';
 import 'package:clicks_user/features/my_cars/models/car_response_model.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:clicks_user/features/home/skipcash_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -57,6 +58,16 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
     return null;
   }
 
+  /// The package was bought: say so. The list alone, one row longer, left
+  /// people wondering whether the payment had worked.
+  void _sayBought(MembershipPlan plan) {
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    AppSnackBars.successSnackBar(
+      'membership.bought'.tr(namedArgs: {'plan': plan.localizedName(arabic)}),
+      duration: const Duration(seconds: 6),
+    );
+  }
+
   Future<void> _pay(MembershipPlan plan) async {
     if (!plan.canCheckout) {
       AppSnackBars.errorSnackBar('membership.checkout_preview_unavailable'.tr());
@@ -81,6 +92,7 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
       if (session.alreadyPaid) {
         await context.read<MembershipCubit>().load();
         if (!mounted) return;
+        _sayBought(plan);
         Navigator.of(context).popUntil(
           (route) => route.settings.name == Routes.membershipHub || route.isFirst,
         );
@@ -103,8 +115,12 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
               returnUrl: session.returnUrl ?? '',
               // Stop polling once the payment is settled either way; a paid
               // duplicate is reported below instead of looking like success.
-              checkPaid: () async =>
-                  (await MembershipApi.status(subId))?.isSettled ?? false,
+              checkPaid: () async {
+                final status = await MembershipApi.status(subId);
+                // No answer is not "not paid".
+                if (status == null) throw StateError('no payment status');
+                return status.isSettled;
+              },
               summaryTitle: 'membership.review_plan'.tr(
                 namedArgs: {'plan': plan.localizedName(arabic)},
               ),
@@ -124,13 +140,16 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
       if (paid == true && mounted) {
         final result = await MembershipApi.status(subId);
         if (!mounted) return;
-        if (result != null && result.isPaidDuplicate) {
-          AppSnackBars.errorSnackBar(
-            result.message ?? 'membership.paid_duplicate'.tr(),
-          );
-        }
         await context.read<MembershipCubit>().load();
         if (!mounted) return;
+        if (result != null && result.isPaidDuplicate) {
+          AppSnackBars.errorSnackBar(
+            'membership.paid_duplicate'.tr(),
+            duration: const Duration(seconds: 8),
+          );
+        } else {
+          _sayBought(plan);
+        }
         Navigator.of(context).popUntil(
           (route) => route.settings.name == Routes.membershipHub || route.isFirst,
         );
@@ -141,11 +160,20 @@ class _MembershipReviewScreenState extends State<MembershipReviewScreen> {
       if (mounted) {
         // A dropped or slow connection gets the app's own wording, never
         // the raw exception text.
-        final msg = bookingThrownMessage(err);
-        if (msg.toUpperCase().contains('SKIPCASH')) {
-          AppSnackBars.errorSnackBar('membership.skipcash_disabled'.tr());
+        if (err is SkipcashException) {
+          AppSnackBars.errorSnackBar(
+            err.cardPaymentOff
+                ? 'membership.skipcash_disabled'.tr()
+                : err.message,
+            duration: const Duration(seconds: 5),
+          );
         } else {
-          AppSnackBars.errorSnackBar(msg);
+          AppSnackBars.errorSnackBar(
+            messageForThrown(
+              err,
+              fallbackKey: 'errors.card_payment_start_failed',
+            ),
+          );
         }
       }
     } finally {

@@ -62,6 +62,10 @@ class SkipcashException implements Exception {
   String toString() => message;
 }
 
+/// How a card payment stands. [refunding]: the money arrived after the job
+/// was cancelled, so it is being given back.
+enum SkipcashCheck { unpaid, paid, refunding }
+
 class SkipcashApi {
   static Future<SkipcashSession> createSession(
     String jobId, {
@@ -104,14 +108,26 @@ class SkipcashApi {
     }
   }
 
-  static Future<bool> isPaid(String jobId) async {
+  static Future<bool> isPaid(String jobId) async =>
+      await check(jobId) == SkipcashCheck.paid;
+
+  /// Asks the server, which asks SkipCash, how the payment stands. Throws
+  /// when there is no answer: that is not the same as "not paid".
+  static Future<SkipcashCheck> check(String jobId) async {
     final response = await DioHelper.getData(
       url: EndPoints.skipcashStatus(jobId),
       auth: true,
     );
-    if (response.statusCode != 200) return false;
     final data = response.data;
-    if (data is! Map) return false;
-    return data['payment_status']?.toString() == 'paid';
+    if (response.statusCode != 200 || data is! Map) {
+      throw SkipcashException(
+        DioHelper.errorCode(response),
+        errorMessageForResponse(response),
+      );
+    }
+    if (data['refund_opened'] == true) return SkipcashCheck.refunding;
+    return data['payment_status']?.toString() == 'paid'
+        ? SkipcashCheck.paid
+        : SkipcashCheck.unpaid;
   }
 }

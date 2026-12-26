@@ -72,24 +72,32 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 8.h),
-                    Text(
-                      "home.welcome".tr(),
-                      style: TextStyles.font14RegularGrey.copyWith(
-                        color: ColorsManager.greyColor,
-                      ),
-                    ),
-                    SizedBox(height: 2.h),
                     BlocBuilder<SettingsCubit, SettingsState>(
                       builder: (context, state) {
                         final p = context.read<SettingsCubit>().profile;
                         final name = p == null
                             ? ''
-                            : '${p.firstName} ${p.lastName}'.trim();
-                        return Text(
-                          name.isEmpty ? 'Sanad RSA' : name,
-                          style: TextStyles.font20Bold.copyWith(
-                            color: ColorsManager.blackColor,
-                          ),
+                            : '${p.firstName ?? ''} ${p.lastName ?? ''}'.trim();
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // With no name to greet, "Welcome, Sanad RSA"
+                            // called the customer by the app's name.
+                            Text(
+                              (name.isEmpty ? 'home.welcome_to' : 'home.welcome')
+                                  .tr(),
+                              style: TextStyles.font14RegularGrey.copyWith(
+                                color: ColorsManager.greyColor,
+                              ),
+                            ),
+                            SizedBox(height: 2.h),
+                            Text(
+                              name.isEmpty ? 'home.brand'.tr() : name,
+                              style: TextStyles.font20Bold.copyWith(
+                                color: ColorsManager.blackColor,
+                              ),
+                            ),
+                          ],
                         );
                       },
                     ),
@@ -620,8 +628,8 @@ Future<void> _showConfirmVehicleSheet(
                       await cubit.submitSOS(
                         latitude: confirmed.latitude,
                         longitude: confirmed.longitude,
-                        accuracyM: state.accuracyM,
-                        fixTime: state.fixTime,
+                        accuracyM: confirmed.accuracyM ?? state.accuracyM,
+                        fixTime: confirmed.fixTime ?? state.fixTime,
                         pinMoved: confirmed.pinMoved,
                       );
                       // The SOS belongs to the country its pin is in. The app
@@ -846,19 +854,36 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
   Map<String, dynamic> _session = const {};
   StreamSubscription<Map<String, dynamic>>? _sessionSub;
 
+  /// Keeps the "help is under way" card honest while Home is in front and
+  /// the live connection is down. Only runs while there is such a card.
+  Timer? _helpPoll;
+
+  void _show(Map<String, dynamic> session) {
+    if (!mounted) return;
+    setState(() => _session = session);
+    if (HomeSessionInfo.activeHelp(session) == null) {
+      _helpPoll?.cancel();
+      _helpPoll = null;
+      return;
+    }
+    _helpPoll ??= Timer.periodic(SessionSync.waitPollEvery, (_) {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _load();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _load();
     // Every resync (app resumed, socket back) carries a fresh session: keep
     // the cards in step with it instead of showing what was true at launch.
-    _sessionSub = SessionSync.instance.updates.listen((session) {
-      if (mounted) setState(() => _session = session);
-    });
+    _sessionSub = SessionSync.instance.updates.listen(_show);
   }
 
   @override
   void dispose() {
+    _helpPoll?.cancel();
     _sessionSub?.cancel();
     super.dispose();
   }
@@ -866,8 +891,7 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
   Future<void> _load() async {
     try {
       final session = await SessionService.getCustomerSession();
-      if (!mounted) return;
-      setState(() => _session = session);
+      _show(session);
     } catch (_) {}
   }
 
@@ -875,13 +899,30 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
   Widget build(BuildContext context) {
     return BlocListener<SosCubit, SosState>(
       listener: (_, state) {
-        if (state is JobAtGarage || state is JobGarageReady) {
+        if (state is JobAtGarage ||
+            state is JobGarageReady ||
+            // Anything that starts, moves or ends an SOS or its job.
+            state is SosCreated ||
+            state is SosInCall ||
+            state is SosCancelled ||
+            state is SosClosed ||
+            state is SosScheduled ||
+            state is TechnicianAssigned ||
+            state is TechnicianAccepted ||
+            state is TechnicianEnRoute ||
+            state is TechnicianArrived ||
+            state is JobStarted ||
+            state is JobCompleted ||
+            state is JobReassigning ||
+            state is JobCancelled) {
           _load();
         }
       },
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // First, because it is what someone waiting for help looks for.
+          ActiveHelpCard(session: _session, onReturn: _load),
           GarageJobCard(session: _session),
           // A paused job, an unpaid one and a service request still with
           // dispatch are shown here and opened from here, over Home. None of
@@ -895,6 +936,8 @@ class _GarageSessionBannerState extends State<_GarageSessionBanner> {
           // A booking outside its active window lives here instead of
           // trapping the customer on the waiting screen (scenario 55).
           UpcomingBookingCard(session: _session),
+          // Not while they are waiting for help: that comes first.
+          if (HomeSessionInfo.activeHelp(_session) == null) const AddNameCard(),
         ],
       ),
     );

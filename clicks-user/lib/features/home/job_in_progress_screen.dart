@@ -234,6 +234,12 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
         AppSnackBars.errorSnackBar('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         AppSnackBars.errorSnackBar('home.payment_failed'.tr());
+      case SkipcashPayResult.refunding:
+        AppSnackBars.successSnackBar(
+          'home.payment_refunding'.tr(),
+          duration: const Duration(seconds: 8),
+        );
+        context.offAllNamed(Routes.home);
       case SkipcashPayResult.cancelled:
         break;
     }
@@ -363,7 +369,17 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                       vehicleCode: args.vehicleCode,
                     ),
 
-                    if (!_paid && !_hasAmount && _free) ...[
+                    // Stays on the screen: the message at the top is gone
+                    // after three seconds, and "did my payment go through?"
+                    // is asked later than that.
+                    if (_paid) ...[
+                      const SizedBox(height: 18),
+                      _PaidRow(
+                        amount: _total != null && _total! > 0
+                            ? '${jobCurrencyLabel(args.jobId)} ${formatQarAmount(_total!)}'
+                            : null,
+                      ),
+                    ] else if (!_hasAmount && _free) ...[
                       const SizedBox(height: 18),
                       Text(
                         'home.free_inspection_title'.tr(),
@@ -382,7 +398,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           color: Color(0xFF6B7280),
                         ),
                       ),
-                    ] else if (!_paid && !_hasAmount) ...[
+                    ] else if (!_hasAmount) ...[
                       const SizedBox(height: 18),
                       Text(
                         'home.price_pending_title'.tr(),
@@ -401,7 +417,7 @@ class _JobInProgressScreenState extends State<JobInProgressScreen> {
                           color: Color(0xFF6B7280),
                         ),
                       ),
-                    ] else if (!_paid) ...[
+                    ] else ...[
                       const SizedBox(height: 18),
                       Text(
                         'home.pay_job_title'.tr(),
@@ -784,6 +800,50 @@ class _JobInfo extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Payment received · QAR 150".
+class _PaidRow extends StatelessWidget {
+  const _PaidRow({this.amount});
+  final String? amount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('job_paid_row'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF3),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFABEFC6)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle, color: Color(0xFF067647), size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'home.job_paid'.tr(),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF067647),
+              ),
+            ),
+          ),
+          if (amount != null)
+            Text(
+              amount!,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF067647),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

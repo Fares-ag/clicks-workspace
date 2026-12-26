@@ -16,6 +16,7 @@ import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/skipcash_api.dart';
 import 'package:clicks_user/features/home/skipcash_pay.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
+import 'package:clicks_user/core/helper/booking_errors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -110,6 +111,12 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
         _showError('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         _showError('home.payment_failed'.tr());
+      case SkipcashPayResult.refunding:
+        AppSnackBars.successSnackBar(
+          'home.payment_refunding'.tr(),
+          duration: const Duration(seconds: 8),
+        );
+        context.offAllNamed(Routes.home);
       case SkipcashPayResult.cancelled:
         break;
     }
@@ -130,7 +137,9 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
         _showError('home.pay_cash_hold_success'.tr());
       } else {
         _showError(
-          DioHelper.errorMessage(response) ?? 'home.pay_cash_failed'.tr(),
+          // By its code, in the customer's language; never the server's
+          // English sentence.
+          errorMessageForResponse(response, fallbackKey: 'home.pay_cash_failed'),
         );
       }
     } catch (_) {

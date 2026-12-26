@@ -62,11 +62,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // ||
   // _phoneCtrl.text.trim() != '+974 3367 7310';
 
+  /// No email on the account yet: the name can be saved without one. Once
+  /// there is an email it can be changed, not emptied.
+  bool _emailOk(String v) => v.trim().isEmpty
+      ? (context.read<SettingsCubit>().profile?.email ?? '').isEmpty
+      : _isValidEmail(v);
+
   bool get _canSave {
     // One rule with register and the API (scenario 17).
     final firstNameOk = ValidationHelper.isName(_firstNameCtrl.text);
     final lastNameOk = ValidationHelper.isName(_lastNameCtrl.text);
-    final emailOk = _isValidEmail(_emailCtrl.text);
+    final emailOk = _emailOk(_emailCtrl.text);
     // final phoneOk = RegExp(
     //   r'^\+974(\s?\d){8,}$',
     // ).hasMatch(_phoneCtrl.text.replaceAll(' ', ''));
@@ -205,6 +211,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 validator: (v) {
                   final t = v?.trim() ?? '';
+                  if (_emailOk(t)) return null;
                   if (t.isEmpty) return 'settings.please_enter_email'.tr();
                   if (!_isValidEmail(t)) return 'settings.enter_valid_email'.tr();
                   return null;

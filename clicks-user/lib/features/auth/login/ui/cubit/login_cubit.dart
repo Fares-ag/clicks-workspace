@@ -9,6 +9,7 @@ import 'package:equatable/equatable.dart';
 import '../../../../../core/api/auth_session.dart';
 import '../../../../../core/api/dio_helper.dart';
 import '../../../../../core/api/end_points.dart';
+import '../../../../../core/config/public_config.dart';
 import '../../../../../core/helper/booking_errors.dart';
 import '../../../../../core/helper/phone_number.dart';
 import '../../../../../core/helper/sent_code.dart';
@@ -17,7 +18,15 @@ import '../../../../../core/services/fcm_notification_service.dart';
 part 'login_state.dart';
 
 class LoginCubit extends Cubit<LoginState> {
-  LoginCubit() : super(LoginInitial());
+  /// [newCustomer]: opened from "Sign up", so the number is most likely new.
+  /// It only decides which of the two codes is asked for first; a number that
+  /// turns out to be the other kind is handled without the customer noticing.
+  LoginCubit({this.newCustomer = false}) : super(LoginInitial());
+
+  final bool newCustomer;
+
+  /// The code on its way makes a new account; otherwise it signs in.
+  bool _signingUp = false;
 
   /// The sign-in code last asked for: which number, and when. Going back to
   /// the number and forward again does not send (and bill) another text.
@@ -79,11 +88,7 @@ class LoginCubit extends Cubit<LoginState> {
     if (state is LoginLoading) return false;
     emit(LoginLoading());
     try {
-      final response = await DioHelper.postData(
-        url: EndPoints.loginCodeSend,
-        auth: false,
-        data: {"phone_number": full},
-      );
+      final response = await _askForCode(full);
       if (response.statusCode == 200) {
         sentCode.sent(full);
         codePhone = full;
@@ -105,7 +110,28 @@ class LoginCubit extends Cubit<LoginState> {
     return false;
   }
 
-  /// Signs in with the code typed into the boxes.
+  /// Asks for the sign-in code, or the sign-up code when the number has no
+  /// account yet. The customer types a number and gets a code either way:
+  /// nobody has to know which of the two tabs was the right one.
+  Future<Response> _askForCode(String full) async {
+    Future<Response> ask(bool signUp) => DioHelper.postData(
+          url: signUp ? EndPoints.sendOtp : EndPoints.loginCodeSend,
+          auth: false,
+          data: {"phone_number": full},
+        );
+    final signUpFirst = PublicConfig.quickSignUp && newCustomer;
+    var response = await ask(signUpFirst);
+    _signingUp = signUpFirst;
+    final otherKind =
+        signUpFirst ? 'PHONE_ALREADY_REGISTERED' : 'ACCOUNT_NOT_FOUND';
+    if (PublicConfig.quickSignUp && _codeOf(response) == otherKind) {
+      _signingUp = !signUpFirst;
+      response = await ask(_signingUp);
+    }
+    return response;
+  }
+
+  /// Signs in (or makes the account) with the code typed into the boxes.
   Future<void> verifyCode(String code) async {
     final phone = codePhone;
     if (phone == null || state is LoginLoading) return;
@@ -115,14 +141,29 @@ class LoginCubit extends Cubit<LoginState> {
     }
     emit(LoginLoading());
     try {
+      final signingUp = _signingUp;
       final response = await DioHelper.postData(
-        url: EndPoints.loginCodeVerify,
+        url: signingUp ? EndPoints.quickRegister : EndPoints.loginCodeVerify,
         auth: false,
-        data: {"phone_number": phone, "otp": code},
+        data: {
+          "phone_number": phone,
+          "otp": code,
+          // The market the app is in when they sign up (see createAccount in
+          // the register cubit).
+          if (signingUp) "country_code": PublicConfig.market.code,
+        },
       );
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         sentCode.forget();
-        await _signedIn(response);
+        await _signedIn(response, newAccount: signingUp);
+        return;
+      }
+      if (signingUp &&
+          (_codeOf(response) == 'QUICK_SIGN_UP_OFF' ||
+              (response.statusCode == 404 && _codeOf(response) == null))) {
+        PublicConfig.quickSignUp = false;
+        sentCode.forget();
+        emit(LoginNeedsDetails(++_nonce));
         return;
       }
       if (_codesUnavailable(response)) {
@@ -156,7 +197,7 @@ class LoginCubit extends Cubit<LoginState> {
     return response.statusCode == 404 && code == null;
   }
 
-  Future<void> _signedIn(Response response) async {
+  Future<void> _signedIn(Response response, {bool newAccount = false}) async {
     await CacheHelper.secureWrite(
       CacheHelper.authTokenKey,
       response.data["token"].toString(),
@@ -168,7 +209,7 @@ class LoginCubit extends Cubit<LoginState> {
     // Google's push service (the splash screen registers again).
     unawaited(_registerFcmToken());
 
-    emit(LoginSuccess());
+    emit(LoginSuccess(newAccount: newAccount));
   }
 
   /// Register FCM token with backend for push notifications

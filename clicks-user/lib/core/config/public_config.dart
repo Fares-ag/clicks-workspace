@@ -18,9 +18,9 @@ class PublicConfig {
   static const String endpoint = '/api/config/public';
 
   /// Fallback when the server has no SUPPORT_PHONE yet (or is unreachable
-  /// on first launch). The support number for all of Sanad, 7009 0118
-  /// (given by the owner on 19 Nov 2026); the receipt PDF prints the same.
-  static const String fallbackSupportPhone = '+97470090118';
+  /// on first launch). The support number for all of Sanad, 7009 0220
+  /// (the owner's decision, 26 Dec 2026); the receipt PDF prints the same.
+  static const String fallbackSupportPhone = '+97470090220';
 
   static const String _supportPhoneCacheKey = 'public_config_support_phone';
 
@@ -63,6 +63,11 @@ class PublicConfig {
   /// server says it is off (the text provider is down, say): the sign-in
   /// screen then opens on the password.
   static bool codeSignIn = true;
+
+  /// Whether a new customer signs up with only a phone number and the code.
+  /// Off until the server says it knows how: an older server still needs the
+  /// name, email and password, and the app then shows those steps.
+  static bool quickSignUp = false;
 
   /// Services that are booked for a chosen time only, until the server says
   /// otherwise (Admin > App Settings). Same defaults as the server.
@@ -390,6 +395,8 @@ class PublicConfig {
       }
       savedCards = flags is Map && flags['saved_cards'] == true;
       codeSignIn = !(flags is Map && flags['code_sign_in'] == false);
+      quickSignUp =
+          codeSignIn && flags is Map && flags['quick_sign_up'] == true;
       loaded = true;
       return true;
     } catch (_) {

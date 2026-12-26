@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/routing/routes.dart';
+import '../../core/theme/colors_manager.dart';
 import '../../core/services/session_sync.dart';
 import '../../core/sos_services/event_scope.dart';
 import '../../core/sos_services/sos_support_contact.dart';
@@ -412,6 +413,31 @@ class _InCallWithDispatcherScreenState extends State<InCallWithDispatcherScreen>
                     ),
 
                     const SizedBox(height: 18),
+
+                    // "In call" with nobody on the line: the customer can
+                    // ring us from here instead of only waiting.
+                    if (!_techAssigned) ...[
+                      SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          key: const Key('in_call_call_us'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: ColorsManager.mainColor,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: SosSupportContact.call,
+                          icon: const Icon(Icons.call, size: 20),
+                          label: Text(
+                            'dispatch.call_us_now'.tr(),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     // Cancel SOS button — hidden once technician is assigned
                     if (!_techAssigned)

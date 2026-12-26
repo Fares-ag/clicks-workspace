@@ -222,6 +222,12 @@ class SosCubit extends Cubit<SosState> {
   /// How long to wait for the server's createSOS acknowledgement.
   static const Duration createAckTimeout = Duration(seconds: 10);
 
+  /// How long the phone may take to say where it is.
+  static const Duration fixTimeout = Duration(seconds: 12);
+
+  /// How long to wait for the answer to an SOS sent over plain HTTP.
+  static const Duration createHttpTimeout = Duration(seconds: 20);
+
   String? sosId;
   DateTime? expiresAt;
   Position? lastKnownPosition;
@@ -574,9 +580,11 @@ class SosCubit extends Cubit<SosState> {
 
     Position? fix;
     try {
-      fix = await WelcomeService.determinePosition().timeout(
-        const Duration(seconds: 12),
-      );
+      // The phone's own "allow location?" question first, with no clock on
+      // it: someone who took a while to answer used up the time for the fix,
+      // and was then told to place the pin by hand.
+      await WelcomeService.ensureLocationAllowed();
+      fix = await WelcomeService.currentPosition().timeout(fixTimeout);
     } catch (e, st) {
       SentryConfig.captureException(
         StateError('SOS GPS read failed'),
@@ -656,29 +664,34 @@ class SosCubit extends Cubit<SosState> {
     confirmedPin = (latitude: latitude, longitude: longitude);
     _clientRequestId ??= _newClientRequestId();
 
-    if (!await _ensureSocket()) {
-      _log('❌ Socket reconnect failed');
-      // The SOS may still exist from an earlier attempt.
-      if (await _recoverFromSession()) return;
-      if (isClosed) return;
-      emit(SosError('dispatch.connection_failed'.tr()));
-      return;
-    }
-
     Map<String, dynamic>? ack;
+    var connected = false;
     _awaitingCreateAck = true;
     try {
-      ack = await socketService.createSOS(
-        customerVehicleId: _pendingVehicleId,
+      connected = await _ensureSocket();
+      if (connected) {
+        ack = await socketService.createSOS(
+          customerVehicleId: _pendingVehicleId,
+          latitude: latitude,
+          longitude: longitude,
+          serviceType: _pendingServiceType,
+          skipVehicle: _pendingSkipVehicle,
+          clientRequestId: _clientRequestId!,
+          accuracyM: pinMoved ? null : accuracyM,
+          fixTime: pinMoved ? null : fixTime,
+          locationSource: pinMoved ? 'manual_pin' : 'gps',
+          timeout: createAckTimeout,
+        );
+      }
+      // No live connection, or no answer on it: send the same request over
+      // plain HTTP. The request id is the same, so an SOS the server already
+      // saved comes back instead of a second one.
+      ack ??= await _createSosOverHttp(
         latitude: latitude,
         longitude: longitude,
-        serviceType: _pendingServiceType,
-        skipVehicle: _pendingSkipVehicle,
-        clientRequestId: _clientRequestId!,
         accuracyM: pinMoved ? null : accuracyM,
         fixTime: pinMoved ? null : fixTime,
         locationSource: pinMoved ? 'manual_pin' : 'gps',
-        timeout: createAckTimeout,
       );
     } catch (e, st) {
       _log('❌ createSOS error: $e');
@@ -708,9 +721,11 @@ class SosCubit extends Cubit<SosState> {
       }
       if (isClosed) return;
       emit(SosError(
-        ack == null
-            ? 'dispatch.sos_no_confirmation'.tr()
-            : sosCreateErrorMessage(code),
+        ack != null
+            ? sosCreateErrorMessage(code)
+            : connected
+                ? 'dispatch.sos_no_confirmation'.tr()
+                : 'dispatch.connection_failed'.tr(),
         code: code,
       ));
       return;
@@ -722,6 +737,48 @@ class SosCubit extends Cubit<SosState> {
     }
     // A refused or failed SOS: say that, never "couldn't cancel".
     emit(SosError(sosCreateErrorMessage(code), code: code));
+  }
+
+  /// The SOS over plain HTTP: the server runs it exactly as it runs the one
+  /// sent on the socket. Null when nothing usable came back (no connection,
+  /// or an older server without this route).
+  Future<Map<String, dynamic>?> _createSosOverHttp({
+    required double latitude,
+    required double longitude,
+    double? accuracyM,
+    DateTime? fixTime,
+    required String locationSource,
+  }) async {
+    final vehicleId = _pendingVehicleId?.trim() ?? '';
+    final serviceType = _pendingServiceType?.trim() ?? '';
+    try {
+      final response = await DioHelper.postData(
+        url: EndPoints.createSos,
+        auth: true,
+        data: {
+          'latitude': latitude,
+          'longitude': longitude,
+          'skip_vehicle': _pendingSkipVehicle,
+          'client_request_id': _clientRequestId,
+          'location_source': locationSource,
+          if (accuracyM != null) 'accuracy_m': accuracyM,
+          if (fixTime != null) 'fix_time': fixTime.toUtc().toIso8601String(),
+          if (!_pendingSkipVehicle && vehicleId.isNotEmpty)
+            'customer_vehicle_id': vehicleId,
+          if (serviceType.isNotEmpty) 'service_type': serviceType,
+        },
+      ).timeout(createHttpTimeout);
+      final data = response.data;
+      if (data is! Map) return null;
+      final answer = Map<String, dynamic>.from(data);
+      if (answer['ok'] == true) return answer;
+      final code = answer['code']?.toString() ?? '';
+      if (code.isEmpty || code == 'SERVICE_UNAVAILABLE') return null;
+      return answer;
+    } catch (e) {
+      _log('❌ SOS over HTTP failed: $e');
+      return null;
+    }
   }
 
   /// Route to whatever SOS the server holds for this customer. True when one

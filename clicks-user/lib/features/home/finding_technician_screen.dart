@@ -229,6 +229,7 @@ class _FindingTechnicianScreenState extends State<FindingTechnicianScreen>
       case SkipcashPayResult.unavailable:
         AppSnackBars.errorSnackBar('dispatch.fee_pay_unavailable'.tr());
       case SkipcashPayResult.cancelled:
+      case SkipcashPayResult.refunding:
         break;
     }
     await _check();

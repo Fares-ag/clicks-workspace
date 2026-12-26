@@ -140,7 +140,7 @@ class MembershipPlan {
   final List<MembershipPlanInterval> intervals;
   /// Admin-controlled: do roadside emergencies (SOS, towing, jump start) count?
   final bool coversEmergency;
-  /// Service types this plan never covers (shown under "What's covered").
+  /// Service types this plan never covers (shown under "What's included").
   final List<String> excludedServiceTypes;
 
   /// The currency the prices are in ("QAR"); null from an older server.

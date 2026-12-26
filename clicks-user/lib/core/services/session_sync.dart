@@ -194,12 +194,16 @@ class SessionSync with WidgetsBindingObserver {
   /// no SOS in it (a request still being saved, a brief server fault) must
   /// not take someone off their emergency screen.
   @visibleForTesting
-  static bool pollMayOpen(SessionTarget target) => const {
+  static bool pollMayOpen(SessionTarget target, {String? from}) =>
+      const {
         Routes.inCall,
         Routes.findingTechnician,
         Routes.technicianTracking,
         Routes.jobInProgress,
-      }.contains(target.route);
+      }.contains(target.route) ||
+      // The one step back: a dispatcher put the SOS back in the queue. The
+      // customer sat on "In call" with nobody on the line.
+      (from == Routes.inCall && target.route == Routes.timerSos);
 
   /// The periodic re-check for the SOS countdown and "in call" screens. A
   /// missed socket event (the fee falling due, a technician assigned) left
@@ -254,7 +258,10 @@ class SessionSync with WidgetsBindingObserver {
               target.route == ActiveSessionScreen.route);
       // From Home, only a CHANGE pulls the customer in: one who closed the
       // tracking screen on purpose is not bounced back on every resume.
-      if (forwardOnly && !pollMayOpen(target)) return;
+      if (forwardOnly &&
+          !pollMayOpen(target, from: ActiveSessionScreen.route)) {
+        return;
+      }
       final previous = _lastTargetKey;
       _lastTargetKey = target.key;
       final fromHomeUnchanged =

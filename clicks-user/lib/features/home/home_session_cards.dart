@@ -1,14 +1,19 @@
+import 'package:clicks_user/core/constants/job_status_labels.dart';
 import 'package:clicks_user/core/helper/extensions.dart';
 import 'package:clicks_user/core/helper/service_labels.dart';
 import 'package:clicks_user/core/routing/routes.dart';
 import 'package:clicks_user/core/services/session_resume.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
+import 'package:clicks_user/features/home/garage_job_card.dart';
 import 'package:clicks_user/features/home/job_price.dart';
 import 'package:clicks_user/features/home/payment_hold_screen.dart';
 import 'package:clicks_user/features/services/service_waiting_screen.dart';
+import 'package:clicks_user/features/settings/ui/cubit/settings_cubit.dart';
+import 'package:clicks_user/features/settings/ui/view/edit_profile_screen.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 /// What Home has to tell the customer about, read from the session.
@@ -43,6 +48,24 @@ class HomeSessionInfo {
     final kind = session['session_kind']?.toString();
     if (kind == 'at_garage' || kind == 'returning') return null;
     return Map<String, dynamic>.from(raw);
+  }
+
+  /// The SOS or job help is on its way for. Its own screen can be left with
+  /// Back, and Home then showed nothing at all about it. Held, garage and
+  /// unpaid jobs have their own cards.
+  static SessionTarget? activeHelp(Map<String, dynamic> session) {
+    final target = SessionResume.resolve(session);
+    final isSos =
+        target.route == Routes.timerSos || target.route == Routes.inCall;
+    if (isSos) return target;
+    if (GarageJobCard.shouldShow(session)) return null;
+    return const {
+      Routes.findingTechnician,
+      Routes.technicianTracking,
+      Routes.jobInProgress,
+    }.contains(target.route)
+        ? target
+        : null;
   }
 
   /// A finished job that has not been paid yet.
@@ -111,6 +134,73 @@ class HomeNoticeCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Your SOS is active" / "Help is under way": back to the live screen.
+class ActiveHelpCard extends StatelessWidget {
+  const ActiveHelpCard({super.key, required this.session, this.onReturn});
+
+  final Map<String, dynamic> session;
+  final VoidCallback? onReturn;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = HomeSessionInfo.activeHelp(session);
+    if (target == null) return const SizedBox.shrink();
+    final (title, body) = switch (target.route) {
+      Routes.timerSos => (
+          'home.active_sos_title'.tr(),
+          'home.active_sos_waiting'.tr(),
+        ),
+      Routes.inCall => (
+          'home.active_sos_title'.tr(),
+          'home.active_sos_in_call'.tr(),
+        ),
+      Routes.findingTechnician => (
+          'home.active_job_title'.tr(),
+          'home.active_job_finding'.tr(),
+        ),
+      _ => (
+          'home.active_job_title'.tr(),
+          'home.active_job_body'.tr(
+            namedArgs: {'status': JobStatusLabels.labelFor(target.status)},
+          ),
+        ),
+    };
+    return HomeNoticeCard(
+      icon: Icons.emergency_share_outlined,
+      title: title,
+      body: body,
+      onTap: () async {
+        await SessionResume.go(context, session, replace: false);
+        onReturn?.call();
+      },
+    );
+  }
+}
+
+/// Signed up with only a number: asks for the name, without getting in the
+/// way of anything.
+class AddNameCard extends StatelessWidget {
+  const AddNameCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SettingsCubit, SettingsState>(
+      builder: (context, state) {
+        final profile = context.read<SettingsCubit>().profile;
+        if (profile == null || !profile.namePending) {
+          return const SizedBox.shrink();
+        }
+        return HomeNoticeCard(
+          icon: Icons.person_outline,
+          title: 'home.add_name_title'.tr(),
+          body: 'home.add_name_body'.tr(),
+          onTap: () => context.pushSmooth(const EditProfileScreen()),
+        );
+      },
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../../../core/components/app_button.dart';
 import '../../../../../core/components/app_text_field.dart';
 import '../../../../../core/components/auth/auth_login_signup_tabs.dart';
@@ -43,8 +45,13 @@ enum _Step {
 /// ("Use password instead") for a text that does not arrive and for store
 /// reviewers, and it is what the screen opens on when the server has codes
 /// switched off.
+///
+/// [signUp]: the same number and code, reached from the "Sign up" tab. The
+/// account is made by the code; the name is asked for later, on Home.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.signUp = false});
+
+  final bool signUp;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -100,8 +107,12 @@ class _LoginScreenState extends State<LoginScreen> {
     } else if (state is LoginUsePassword) {
       AppSnackBars.errorSnackBar('auth.code_unavailable'.tr());
       _show(_Step.password);
+    } else if (state is LoginNeedsDetails) {
+      context.offNamed(Routes.register);
     } else if (state is LoginSuccess) {
-      AppSnackBars.successSnackBar('auth.login_success'.tr());
+      AppSnackBars.successSnackBar(
+        (state.newAccount ? 'auth.account_ready' : 'auth.login_success').tr(),
+      );
 
       // Start this account clean. A sign-out forced by an expired or
       // blocked session only cleared the token, so the next account to
@@ -129,14 +140,21 @@ class _LoginScreenState extends State<LoginScreen> {
         // Dark behind the text, which sits in the lower half on this screen.
         child: DecoratedBox(
           decoration: authScrim(textAtTop: false),
-          child: SingleChildScrollView(
+          // The room that is left above the keyboard, not the whole screen:
+          // "Send code" used to sit behind the keyboard, and closing it was
+          // the only way to find the button.
+          child: LayoutBuilder(
+            builder: (context, room) => SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              height: MediaQuery.sizeOf(context).height - 32,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: math.max(0, room.maxHeight - 32),
+              ),
               child: BlocConsumer<LoginCubit, LoginState>(
                 listener: _onState,
                 builder: (context, state) {
                   final loading = state is LoginLoading;
+                  final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,12 +166,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         _Step.code => _codeStep(loading),
                         _Step.password => _passwordStep(loading),
                       },
-                      SizedBox(height: 55.h),
+                      SizedBox(height: typing ? 8.h : 55.h),
                     ],
                   );
                 },
               ),
             ),
+          ),
           ),
         ),
       ),
@@ -164,11 +183,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   List<Widget> _numberStep(bool loading) {
     return [
-      const AuthLoginSignupTabs(loginActive: true),
+      AuthLoginSignupTabs(loginActive: !widget.signUp),
       SizedBox(height: 24.h),
       Form(key: _formKey, child: _phoneField()),
       SizedBox(height: 10.h),
-      Text('auth.code_hint'.tr(), style: authHeroSubtitleStyle()),
+      Text(
+        (widget.signUp ? 'auth.sign_up_hint' : 'auth.code_hint').tr(),
+        style: authHeroSubtitleStyle(),
+      ),
       SizedBox(height: 24.h),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -181,11 +203,13 @@ class _LoginScreenState extends State<LoginScreen> {
               if (_formKey.currentState?.validate() ?? false) _sendCode();
             },
           ),
-          _link(
-            key: const ValueKey('login-use-password'),
-            label: 'auth.use_password'.tr(),
-            onTap: () => _show(_Step.password),
-          ),
+          // A new customer has no password to use instead.
+          if (!widget.signUp)
+            _link(
+              key: const ValueKey('login-use-password'),
+              label: 'auth.use_password'.tr(),
+              onTap: () => _show(_Step.password),
+            ),
         ],
       ),
     ];
@@ -224,7 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           _primaryButton(
             key: const ValueKey('login-verify-code'),
-            label: 'auth.sign_in'.tr(),
+            label: (widget.signUp ? 'common.continue' : 'auth.sign_in').tr(),
             loading: loading,
             onPressed: () => cubit.verifyCode(_code.text),
           ),
@@ -235,12 +259,14 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ],
       ),
-      SizedBox(height: 18.h),
-      _link(
-        key: const ValueKey('login-use-password'),
-        label: 'auth.use_password'.tr(),
-        onTap: () => _show(_Step.password),
-      ),
+      if (!widget.signUp) ...[
+        SizedBox(height: 18.h),
+        _link(
+          key: const ValueKey('login-use-password'),
+          label: 'auth.use_password'.tr(),
+          onTap: () => _show(_Step.password),
+        ),
+      ],
     ];
   }
 

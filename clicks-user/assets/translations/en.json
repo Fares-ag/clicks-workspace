@@ -1,5 +1,7 @@
 {
   "dispatch": {
+    "use_my_location": "Use my location",
+    "location_not_found": "We couldn't find your location. Place the pin where your car is.",
     "connection_failed": "Connection failed. Please check your internet and try again.",
     "sos_no_confirmation": "We couldn't confirm your SOS. Please try again, or call us now.",
     "sos_throttled": "You've sent several SOS requests in a short time. Please call us if you still need help.",
@@ -50,6 +52,7 @@
     "fee_pay_unavailable": "Card payment is not available right now. Please call us."
   },
   "common": {
+    "continue": "Continue",
     "ok": "OK",
     "cancel": "Cancel",
     "save": "Save",
@@ -78,6 +81,8 @@
     "device_not_supported": "This device is not supported"
   },
   "auth": {
+    "sign_up_hint": "We'll text you a code. That is all you need to start.",
+    "account_ready": "You're ready. You can ask for help any time.",
     "login": "Login",
     "logout": "Log Out",
     "email": "Email",
@@ -151,6 +156,19 @@
     "password_rules": "*Minimum 8 characters.\n*At least one uppercase letter.\n*At least one lowercase letter.\n*At least one number.\n*At least one special character (!@#$%^&*)."
   },
   "home": {
+    "active_sos_title": "Your SOS is active",
+    "active_sos_waiting": "We're contacting you now. Tap to open it.",
+    "active_sos_in_call": "Our team is handling it. Tap to open it.",
+    "active_job_title": "Help is under way",
+    "active_job_finding": "We're finding you a technician. Tap to follow it.",
+    "active_job_body": "{status}. Tap to follow it.",
+    "welcome_to": "Welcome to",
+    "brand": "Sanad RSA",
+    "add_name_title": "Add your name",
+    "add_name_body": "So our team and the technician know who to ask for.",
+    "job_paid": "Payment received",
+    "payment_refunding": "This job was cancelled. Your payment will be refunded.",
+    "payment_check_failed": "We couldn't check your payment. If you paid, it will show here once you're back online.",
     "welcome": "Welcome,",
     "hello": "Hello",
     "sos": "SOS",
@@ -529,7 +547,7 @@
     "profile_updated_success": "Profile Updated",
     "need_assistance": "Need Assistance?",
     "faq_email": "Email: info@clicks.qa",
-    "faq_phone": "Phone: +974 7009 0118",
+    "faq_phone": "Phone: +974 7009 0220",
     "select_issue": "Select Issue",
     "select_option": "Select Option",
     "description": "Description",
@@ -648,6 +666,7 @@
     "not_rated": "Not rated"
   },
   "membership": {
+    "bought": "Payment received. {plan} is now active.",
     "title": "Packages",
     "plans_title": "Choose a package",
     "plans_subtitle": "Regular washes and maintenance for one car at a fixed price. A car can hold one package of each kind.",
@@ -667,9 +686,9 @@
     "cancel_scheduled": "Your package stays active until {date}.",
     "ends_on": "Ends {date}",
     "paid_duplicate": "Payment received. This car already has a package of this kind, so we are refunding you.",
-    "whats_covered": "What's covered",
-    "covers_emergency": "Roadside emergencies (SOS, towing, jump start) are covered",
-    "not_covered": "Not covered: {types}",
+    "whats_covered": "What's included",
+    "covers_emergency": "Roadside emergencies (SOS, towing, jump start) are included",
+    "not_covered": "Not included: {types}",
     "keep": "Keep package",
     "unavailable": "Packages are not available right now",
     "hub_empty_title": "Packages",
@@ -811,6 +830,10 @@
     "failed": "We couldn't send that right now. Please try again or call us."
   },
   "errors": {
+    "CHECKOUT_BUSY": "A payment for this is already being prepared. Please wait a moment and try again.",
+    "MEMBERSHIP_ALREADY_ACTIVE": "This car already has a package of this kind.",
+    "MEMBERSHIP_PLAN_NOT_FOUND": "This package is no longer on sale.",
+    "MEMBERSHIP_INTERVAL_UNAVAILABLE": "This package is no longer sold for that period. Choose another one.",
     "SAVED_CARD_NOT_FOUND": "That card is no longer saved. Choose another way to pay.",
     "SAVED_CARD_EXPIRED": "That card has expired. Choose another way to pay.",
     "SAVED_CARD_REJECTED": "This card can no longer be used. Choose another way to pay.",

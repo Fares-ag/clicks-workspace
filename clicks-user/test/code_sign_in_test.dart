@@ -82,6 +82,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await CacheHelper.init();
     PublicConfig.codeSignIn = true;
+    PublicConfig.quickSignUp = false;
   });
 
   group('asking for a code', () {
