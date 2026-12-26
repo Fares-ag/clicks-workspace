@@ -14,6 +14,7 @@ const {
   CONTACT_US_STATUSES,
   categoryCodeFor,
 } = require("../../../clicks-shared/constants/contactUsCategories");
+const { publicEmail } = require("../../../clicks-shared/utils/staffAccount");
 const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { capAdminLimit } = require("../../../clicks-shared/utils/adminListLimit");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
@@ -59,7 +60,7 @@ function serialize(row) {
           id: customer._id,
           name: `${customer.first_name || ""} ${customer.last_name || ""}`.trim(),
           phone_number: customer.phone_number,
-          email: customer.email,
+          email: publicEmail(customer.email),
           client_id: customer.client_id,
         }
       : row.guest_email

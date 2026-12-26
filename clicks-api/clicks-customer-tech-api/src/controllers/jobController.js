@@ -1467,8 +1467,9 @@ const TECH_PAYMENT_METHODS = ["cash", "card", "wallet", "fawran"];
  *
  * While a SkipCash checkout is open it is asked first: a paid link settles
  * the job by card (409 CARD_PAYMENT_RECEIVED). Cash is blocked until the
- * technician cancels the open link (`cancel_card: true`). In-person card /
- * wallet / Fawran can still be confirmed while a checkout is pending.
+ * technician cancels the open link (`cancel_card: true`), which also works
+ * while SkipCash is not answering. In-person card / wallet / Fawran can still
+ * be confirmed while a checkout is pending.
  */
 const confirmPayment = async (req, res) => {
   try {
@@ -1539,15 +1540,15 @@ const confirmPayment = async (req, res) => {
           payment_method: check.job?.payment_method,
         });
       }
-      if (check.unverified.length) {
-        return res.status(409).json({
-          error:
-            "Could not confirm the customer's card payment with SkipCash. Re-check before taking cash.",
-          code: "CARD_PAYMENT_UNVERIFIED",
-        });
-      }
-      if (check.stillPending.length && method === "cash") {
+      if ((check.stillPending.length || check.unverified.length) && method === "cash") {
         if (!cancelCard) {
+          if (check.unverified.length) {
+            return res.status(409).json({
+              error:
+                "SkipCash is not answering, so the card payment cannot be checked. If the customer has not paid by card, choose \"Cancel card payment, take cash\".",
+              code: "CARD_PAYMENT_UNVERIFIED",
+            });
+          }
           return res.status(409).json({
             error:
               "The customer has a card payment in progress. Cancel it before taking cash.",
@@ -1557,7 +1558,13 @@ const confirmPayment = async (req, res) => {
         const cancelled = await cancelPendingJobAttempts(job._id, {
           fetchImpl: skipcashFetchFor(req),
           notify,
-          note: "cancelled by technician to take cash",
+          note: check.unverified.length
+            ? "closed by technician to take cash; SkipCash was not answering"
+            : "cancelled by technician to take cash",
+          // SkipCash being down must not stop a technician from recording cash
+          // already in hand. If the card did go through, the sweep finds it
+          // and opens a refund case.
+          evenUnverified: true,
         });
         if (cancelled.paid) {
           return res.status(409).json({
@@ -1565,12 +1572,6 @@ const confirmPayment = async (req, res) => {
             code: "CARD_PAYMENT_RECEIVED",
             payment_status: cancelled.job?.payment_status,
             payment_method: cancelled.job?.payment_method,
-          });
-        }
-        if (cancelled.unverified.length) {
-          return res.status(409).json({
-            error: "Could not confirm the card payment with SkipCash. Re-check before taking cash.",
-            code: "CARD_PAYMENT_UNVERIFIED",
           });
         }
       }

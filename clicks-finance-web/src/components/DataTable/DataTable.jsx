@@ -32,7 +32,8 @@ const DataTable = ({
   hasBorders = false,
   filterButtonText = "Filter",
   hideFilterIcon = false,
-  hideSearch = false
+  hideSearch = false,
+  minWidth
 }) => {
   return (
     <div className="data-table-outer">
@@ -58,6 +59,7 @@ const DataTable = ({
           onEdit={onEdit}
           onDelete={onDelete}
           actionIcons={actionIcons}
+          minWidth={minWidth}
         />
       </div>
       <div className="table-pagination-section">

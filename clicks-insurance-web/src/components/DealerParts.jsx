@@ -108,6 +108,45 @@ export function DealerReport({ d }) {
   );
 }
 
+/** Statement: the cars a Sanad driver moved in the month (hire cars taken out, repaired cars taken back). */
+export function DealerStatementMoves({ s }) {
+  if (!s?.moves?.length) return null;
+  return (
+    <div className="card" style={{ overflow: "hidden", marginTop: 16 }}>
+      <div className="card-hd">
+        <span className="ct">Cars moved by a Sanad driver</span>
+        <span className="mut">{`${s.moves.length} ${s.moves.length === 1 ? "car" : "cars"}`}</span>
+      </div>
+      <div className="scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th>Case</th>
+              <th>Delivered</th>
+              <th>What</th>
+              <th>Car</th>
+              <th className="r">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.moves.map((m, i) => (
+              <tr key={m.id || i}>
+                <td>{m.caseNumber}</td>
+                <td>{when(m.delivered_at)}</td>
+                <td>{m.kind_text}</td>
+                <td>
+                  <span className="plate">{m.plate}</span> {m.car}
+                </td>
+                <td className="r">{money(m.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /** Statement: the cars enrolled in the month, one line each at its plan's price. */
 export function DealerStatementCars({ s }) {
   const [all, setAll] = useState(false);

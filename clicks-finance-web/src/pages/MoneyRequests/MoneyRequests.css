@@ -797,3 +797,25 @@ select.mr-filter-input {
     line-height: 26px;
   }
 }
+
+/* Batteries missing from the van, taken off the money to send. */
+.mr-missing {
+  margin-bottom: 14px;
+}
+#root .mr-missing-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#root .mr-missing-tick input {
+  width: 18px !important;
+  min-width: 18px !important;
+  max-width: 18px !important;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--color-primary);
+}

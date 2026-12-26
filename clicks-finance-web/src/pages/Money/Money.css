@@ -335,3 +335,44 @@
     break-inside: avoid;
   }
 }
+
+/* ---- Phone and tablet (phone audit, 21 Dec 2026) ------------------------
+   A card in the one-column report keeps the screen's width; its table
+   swipes sideways inside it instead of being cut off at the edge. */
+.money-grid > * {
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .money-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A figure is never cut short with "…": on a narrow tile it wraps, the
+   currency on one line and the amount on the next. */
+@media (max-width: 640px) {
+  .money-page {
+    padding: 12px;
+    gap: 12px;
+  }
+  .money-card {
+    padding: 16px;
+  }
+  .money-tile {
+    padding: 12px;
+  }
+  .money-tile strong {
+    font-size: 18px;
+    line-height: 24px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* A wide table (Repzo has a 920px one) stays inside its card. Without this
+   a tablet browser measured the whole table and zoomed the page out. */
+.money-table-wrap {
+  contain: paint;
+}

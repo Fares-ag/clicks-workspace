@@ -132,7 +132,7 @@ export default function CaseReport() {
         <h2>Place</h2>
         {c.point ? (
           <div className="mapbox">
-            <MapView pins={pins} height={200} fitKey={`report:${c.id}`} />
+            <MapView still pins={pins} height={200} fitKey={`report:${c.id}`} />
           </div>
         ) : null}
         <div>{c.place || (c.point ? `${c.point.lat.toFixed(5)}, ${c.point.lng.toFixed(5)}` : "—")}</div>

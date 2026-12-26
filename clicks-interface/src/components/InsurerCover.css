@@ -260,6 +260,67 @@
   color: var(--brand-ink, #101828);
 }
 
+/* The reason a late insurer case ran late (job page). */
+.ins-late {
+  margin-top: 10px;
+  padding: 12px 16px;
+  border: 1px solid #fedf89;
+  border-radius: 10px;
+  background: #fffcf5;
+}
+
+.ins-late-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--brand-ink, #101828);
+}
+
+.ins-late-hint {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--brand-ink-2, #475467);
+}
+
+.ins-late-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ins-late-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.ins-late-save {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand-red, #c8102e);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ins-late-save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ins-late-msg {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #067647;
+}
+
+.ins-late-msg--error {
+  color: #b42318;
+}
+
 @media (max-width: 768px) {
   .ins-cover-body {
     grid-template-columns: 1fr;

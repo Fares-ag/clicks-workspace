@@ -9,6 +9,7 @@ import CustomSelect from "../../components/CustomSelect.jsx";
 import DateTimePicker from "../../components/DateTimePicker.jsx";
 import LocationPreview from "../../components/LocationPreview.jsx";
 import {
+  CarMoveBanner,
   InsurerCaseBanner,
   InsurerCoverPanel,
   useInsurerCover,
@@ -40,8 +41,10 @@ function ConvertLead() {
   const dateTimeInputRef = useRef(null);
 
   // The lead's plate is checked against every insurer's covered cars.
+  // A car moved for a dealership is no breakdown: it uses no cover.
+  const carMove = Boolean(lead?.dealerMove);
   const insurerCover = useInsurerCover({
-    plate: lead?.licensePlate,
+    plate: carMove ? "" : lead?.licensePlate,
     jobType: formData.jobType,
     initialClaimNumber: lead?.insurer?.claimNumber || "",
   });
@@ -124,7 +127,7 @@ function ConvertLead() {
         location_label: formData.location_label.trim(),
         customer_note: formData.customer_note.trim(),
         // Insurer cover: the choice not to use it, or the claim number.
-        ...insurerCover.payload,
+        ...(carMove ? {} : insurerCover.payload),
       }).unwrap();
       const jobId = result?.job?._id || result?.job?.id;
       navigate(jobId ? `/jobs/${jobId}` : "/jobs", {
@@ -171,6 +174,7 @@ function ConvertLead() {
       </div>
 
       <InsurerCaseBanner insurer={lead.insurer} />
+      <CarMoveBanner move={lead.dealerMove} />
 
       <div className="add-new-job-card" style={{ marginBottom: 16 }}>
         <p><strong>{lead.clientName}</strong> — {lead.clientMobileNumber}</p>
@@ -219,7 +223,7 @@ function ConvertLead() {
         <div className="add-new-job-card">
           <div className="add-new-job-section">
             <h2 className="add-new-job-section-title">Job Details</h2>
-            <InsurerCoverPanel state={insurerCover} />
+            {!carMove && <InsurerCoverPanel state={insurerCover} />}
             <div className="add-new-job-row">
               <div className="add-new-job-field">
                 <label>Location*</label>

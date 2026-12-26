@@ -160,10 +160,13 @@ describe("A dealership's own words and pages", () => {
     expect(i.body.insurer.kind).toBe("insurer");
     expect((await request(adminApp).get("/api/insurer/me").set(d.auth)).body.insurer.kind).toBe("dealer");
 
-    for (const path of ["/api/insurer/plans", "/api/insurer/branches", "/api/insurer/enrol/options", "/api/insurer/incoming"]) {
+    for (const path of ["/api/insurer/branches", "/api/insurer/enrol/options", "/api/insurer/incoming"]) {
       expect((await request(adminApp).get(path).set(i.auth)).status).toBe(404);
       expect((await request(adminApp).get(path).set(d.auth)).status).toBe(200);
     }
+    // Since 22 Dec 2026 an insurer has plans too (Silver, Gold), and garages instead of branches.
+    expect((await request(adminApp).get("/api/insurer/plans").set(i.auth)).status).toBe(200);
+    expect((await request(adminApp).get("/api/insurer/garages").set(d.auth)).status).toBe(404);
     expect((await enrol(i.auth)).status).toBe(404);
   });
 });

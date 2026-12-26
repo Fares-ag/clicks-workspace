@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useGetCoverCheckQuery } from "../store/insurersApi";
+import { useGetCoverCheckQuery, useGetJobDestinationsQuery, useMoveJobDestinationMutation } from "../store/insurersApi";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import "./InsurerCover.css";
 
@@ -87,7 +87,8 @@ export function useInsurerCover({ plate, jobType, initialClaimNumber = "", vin =
   }, [askFor, askVin, askPhone]);
 
   const askedType = jobType || "";
-  const [dealerCar, setDealerCar] = useState(false);
+  // Once a covered car is found, the place is sent too: a tow's garage or service centre is sorted by distance.
+  const [wantsPlace, setWantsPlace] = useState(false);
   const debouncedLocation = useDebouncedValue(String(location || "").trim(), 800);
   const { currentData, isError } = useGetCoverCheckQuery(
     {
@@ -96,8 +97,8 @@ export function useInsurerCover({ plate, jobType, initialClaimNumber = "", vin =
       vin: askVin,
       phone: askPhone,
       vehicle_id: picked,
-      // Only a dealership's tow needs the place: its nearest service centre.
-      location: dealerCar ? debouncedLocation : "",
+      // A tow needs the place: the nearest garage or service centre.
+      location: wantsPlace ? debouncedLocation : "",
     },
     { skip: !asking, refetchOnMountOrArgChange: true }
   );
@@ -121,9 +122,10 @@ export function useInsurerCover({ plate, jobType, initialClaimNumber = "", vin =
   // Several dealership cars fit the VIN's end or the phone: the dispatcher picks one.
   const matches = answerFits && !cover && answer.result.ambiguous ? answer.result.matches || [] : [];
   const isDealerCar = cover?.insurer?.kind === "dealer";
+  const foundCover = Boolean(cover);
   useEffect(() => {
-    setDealerCar(isDealerCar);
-  }, [isDealerCar]);
+    setWantsPlace(foundCover);
+  }, [foundCover]);
 
   const [useCover, setUseCover] = useState(true);
   const [claimNumber, setClaimNumber] = useState(initialClaimNumber);
@@ -155,7 +157,10 @@ export function useInsurerCover({ plate, jobType, initialClaimNumber = "", vin =
   // is made for exactly that car, and a tow goes to the chosen centre.
   if (isDealerCar && !(covered && !useCover)) {
     payload.insurer = { ...(payload.insurer || {}), covered_vehicle_id: cover.vehicle.id };
-    if (towTo && cover.tow_applies) payload.insurer.tow_destination_branch_id = towTo;
+  }
+  // The dispatcher's own choice of garage or service centre for a tow (else the rules decide).
+  if (covered && useCover && towTo && cover.tow_applies) {
+    payload.insurer = { ...(payload.insurer || {}), tow_destination_branch_id: towTo };
   }
 
   return {
@@ -270,9 +275,11 @@ export function InsurerCoverPanel({ state }) {
       ? `One of the car's ${usage.visitLimit} visits is counted, and the visit goes on the ${who}'s monthly statement.`
       : `The visit is counted for this car, and goes on the ${who}'s monthly statement.`,
   ];
-  const choices = dealer && cover.tow_applies ? cover.tow_choices || [] : [];
+  const choices = cover.tow_applies ? cover.tow_choices || [] : [];
   const suggested = cover.tow_destination;
   const km = (c) => (c.distance_km != null ? ` · ${c.distance_km} km` : "");
+  const kindOf = (c) => (c.kind_text ? ` · ${c.kind_text}` : "");
+  const suggestedWhy = suggested?.rule?.name ? ` (rule: ${suggested.rule.name})` : suggested?.chosen_by === "nearest" ? " (nearest)" : "";
 
   return (
     <div className="ins-cover">
@@ -324,7 +331,7 @@ export function InsurerCoverPanel({ state }) {
               </div>
               {choices.length > 0 && (
                 <div className="add-new-job-field ins-cover-claim">
-                  <label htmlFor="ins-cover-tow-to">Tow to the dealership's service centre</label>
+                  <label htmlFor="ins-cover-tow-to">{dealer ? "Tow to the dealership's service centre" : `Tow to ${name}'s garage`}</label>
                   <select
                     id="ins-cover-tow-to"
                     value={state.towTo}
@@ -332,12 +339,15 @@ export function InsurerCoverPanel({ state }) {
                   >
                     <option value="">
                       {suggested
-                        ? `Nearest: ${suggested.name}${km(suggested)}`
-                        : "The nearest to the car's place (set when the job is made)"}
+                        ? `${dealer ? "Nearest" : "Suggested"}: ${suggested.name}${km(suggested)}${suggestedWhy}`
+                        : dealer
+                          ? "The nearest to the car's place (set when the job is made)"
+                          : "Decided when the job is made (the insurer's rules, else the nearest approved garage)"}
                     </option>
                     {choices.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
+                        {kindOf(c)}
                         {km(c)}
                         {c.address ? ` · ${c.address}` : ""}
                       </option>
@@ -411,6 +421,207 @@ export function InsurerCaseLine({ insurer }) {
     <div className="ins-case-line">
       <span className="ins-case-line-name">{insurer.insurerName || "Insurer"}</span>
       <span>{facts.join(" · ")}</span>
+    </div>
+  );
+}
+
+const CHOSEN_BY = {
+  rule: "picked by the insurer's tow rule",
+  nearest: "the nearest",
+  office: "chosen by dispatch",
+  insurer: "chosen by the insurer",
+  driver: "chosen by the driver",
+};
+const MOVED_BY = { office: "dispatch", insurer: "the insurer", driver: "the driver" };
+
+/**
+ * On a job's page: where a towed car is going (the insurer's garage or the
+ * dealership's service centre), who chose it, every move, and a button to
+ * send it somewhere else with a reason, until the garage has received it.
+ */
+export function TowDestinationPanel({ job }) {
+  const tow = job?.insurer?.towDestination;
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const places = useGetJobDestinationsQuery(job?._id, { skip: !open || !job?._id });
+  const [move, { isLoading: moving }] = useMoveJobDestinationMutation();
+  if (!tow || !tow.branch_id) return null;
+  const closed = tow.received_at || ["cancelled", "completed"].includes(job.job_status);
+  const chosen = tow.rule?.name ? `picked by the rule “${tow.rule.name}”` : CHOSEN_BY[tow.chosen_by] || "";
+  const others = (places.data?.places || []).filter((p) => p.id !== String(tow.branch_id));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await move({ jobId: job._id, branch_id: to, reason: reason.trim() }).unwrap();
+      setOpen(false);
+      setTo("");
+      setReason("");
+    } catch (err) {
+      setError(err?.data?.message || "The car could not be moved.");
+    }
+  };
+
+  return (
+    <div className="ins-case-line" style={{ marginTop: 10, alignItems: "flex-start" }}>
+      <span className="ins-case-line-name">Towed to</span>
+      <span style={{ flex: 1, minWidth: 200 }}>
+        <strong>{tow.name}</strong>
+        {tow.kind ? ` (${{ agency: "brand workshop", approved: "approved garage", salvage: "salvage yard" }[tow.kind] || tow.kind})` : ""}
+        {tow.address ? ` · ${tow.address}` : ""}
+        {chosen ? ` · ${chosen}` : ""}
+        {tow.received_at ? " · received" : ""}
+        {(tow.changes || []).length > 0 && (
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 13 }}>
+            {tow.changes.map((ch, i) => (
+              <li key={i}>
+                {ch.from_name ? `From ${ch.from_name} to ${ch.to_name}` : `To ${ch.to_name}`} by {MOVED_BY[ch.by] || ch.by}
+                {ch.reason ? `: ${ch.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+      {!closed && !open && (
+        <button type="button" className="biz-btn-secondary" onClick={() => setOpen(true)}>
+          Send it somewhere else
+        </button>
+      )}
+      {open && (
+        <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", gap: 8, width: "100%", alignItems: "center" }}>
+          <select value={to} onChange={(e) => setTo(e.target.value)} required style={{ minWidth: 240 }} aria-label="New place">
+            <option value="">{places.isLoading ? "Loading…" : others.length ? "Choose where the car goes" : "No other place is in use"}</option>
+            {others.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {p.kind_text ? ` · ${p.kind_text}` : ""}
+                {p.distance_km != null ? ` · ${p.distance_km} km` : ""}
+              </option>
+            ))}
+          </select>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why (required)" maxLength={300} required style={{ flex: 1, minWidth: 200 }} />
+          <button type="submit" className="biz-btn-primary" disabled={moving || !to || reason.trim().length < 3}>
+            {moving ? "Moving…" : "Move the car"}
+          </button>
+          <button type="button" className="biz-btn-secondary" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+          {error && <span className="biz-error" style={{ width: "100%" }}>{error}</span>}
+        </form>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Minutes from the insurer's request (or the job's creation) to the
+ * technician's arrival, as the insurer's reports measure it
+ * (services/insurerCases.js). null when the technician has not arrived.
+ */
+export function insurerArrivalMinutes(job) {
+  const from = new Date(job?.insurer?.requested_at || job?.createdAt || NaN).getTime();
+  const to = new Date(job?.arrived_at || NaN).getTime();
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return null;
+  return Math.round((to - from) / 60000);
+}
+
+/**
+ * On a job's page, for an insurer's case that arrived after the contract's
+ * promise: the reason it ran late, which the insurer reads on its monthly
+ * report. Shown to full admins and dispatchers only (the server checks too).
+ */
+export function InsurerLateReason({ job, canEdit, onSave }) {
+  const insurer = job?.insurer;
+  const saved = insurer?.late_reason || "";
+  const [text, setText] = useState(saved);
+  const [state, setState] = useState({ busy: false, message: "", error: false });
+  useEffect(() => {
+    setText(saved);
+  }, [saved]);
+
+  if (!canEdit || !insurer?.insurer_id) return null;
+  const promise = Number(insurer.promise_minutes) || 60;
+  const minutes = insurerArrivalMinutes(job);
+  if (minutes == null || minutes <= promise) return null;
+
+  const changed = text.replace(/\s+/g, " ").trim() !== saved;
+  const save = async (e) => {
+    e.preventDefault();
+    setState({ busy: true, message: "", error: false });
+    try {
+      await onSave(text);
+      setState({ busy: false, message: "Saved.", error: false });
+    } catch (err) {
+      setState({
+        busy: false,
+        message: err?.data?.message || "The reason could not be saved. Try again.",
+        error: true,
+      });
+    }
+  };
+
+  return (
+    <form className="ins-late" onSubmit={save}>
+      <label htmlFor="ins-late-reason" className="ins-late-label">
+        Reason it ran late (shown to the insurer)
+      </label>
+      <p className="ins-late-hint">
+        Arrived in {minutes} min; the contract promises {promise} min. Write it for the insurer to
+        read: no names, phone numbers or prices.
+      </p>
+      <div className="ins-late-row">
+        <input
+          id="ins-late-reason"
+          type="text"
+          value={text}
+          maxLength={200}
+          placeholder="For example: heavy traffic on the Corniche after an accident"
+          onChange={(e) => {
+            setText(e.target.value);
+            setState({ busy: false, message: "", error: false });
+          }}
+        />
+        <button type="submit" className="ins-late-save" disabled={state.busy || !changed}>
+          {state.busy ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {state.message && (
+        <p className={state.error ? "ins-late-msg ins-late-msg--error" : "ins-late-msg"} role="status">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** "<dealership> · car move" on a lead a dealership booked: a car to take somewhere, not a breakdown. */
+export function CarMoveTag({ move }) {
+  if (!move) return null;
+  return (
+    <span className="ins-tags">
+      <span className="ins-tag" title="A car to move for a dealership, not a breakdown">
+        {[move.insurerName || "Dealership", "car move", move.caseNumber].filter(Boolean).join(" · ")}
+      </span>
+    </span>
+  );
+}
+
+/** On a lead and on the convert form: what a car move is, and who pays. */
+export function CarMoveBanner({ move }) {
+  if (!move) return null;
+  return (
+    <div className="ins-case-banner" role="status">
+      <div className="ins-case-banner-title">
+        {move.kind === "return" ? "Take a repaired car back to its owner" : "Take a hire car to the owner"}, for{" "}
+        {move.insurerName || "a dealership"}
+      </div>
+      <div className="ins-case-banner-detail">
+        Not a breakdown. {move.insurerName || "The dealership"} pays on its monthly statement, so keep the price at 0. The
+        owner is not charged and no covered visit is used.
+      </div>
     </div>
   );
 }

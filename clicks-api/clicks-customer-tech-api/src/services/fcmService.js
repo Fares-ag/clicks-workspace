@@ -799,6 +799,40 @@ async function sendJobUpdatedPush(technician, { job_id, reason } = {}) {
 }
 
 /**
+ * A message about a technician's job papers or salary advance, already in the
+ * language of their app. Same channel and weight as a money request.
+ */
+async function sendTechnicianNoticePush(technician, { type, title, body, data = {} } = {}) {
+  const msg = initFirebase();
+  const token = technician?.fcm_token;
+  if (!msg || !token || !title) return false;
+  try {
+    await msg.send({
+      token,
+      notification: { title, body: body || "" },
+      data: buildPushData({
+        ...Object.fromEntries(Object.entries(data).map(([key, value]) => [key, String(value ?? "")])),
+        type,
+        title,
+        body: body || "",
+      }),
+      android: {
+        priority: "high",
+        notification: { channelId: TECH_JOB_UPDATES_CHANNEL, priority: "default", tag: `${type}_${data.job_id || data.advance_id || data.number || ""}` },
+      },
+      apns: {
+        headers: { "apns-priority": "10" },
+        payload: { aps: { alert: { title, body: body || "" }, sound: "default" } },
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error(`[fcm] ${type} send failed:`, err.message);
+    return false;
+  }
+}
+
+/**
  * Finance approved, sent or refused a technician's money request. A visible
  * notice on the job-updates channel (never the new-job alarm); an open app
  * also gets the socket event and reloads the request.
@@ -892,6 +926,7 @@ module.exports = {
   sendJobCancelledPush,
   sendJobUpdatedPush,
   sendMoneyRequestPush,
+  sendTechnicianNoticePush,
   jobUpdatedCopy,
   sendPartnerAccrualPush,
   sendCustomerPush,

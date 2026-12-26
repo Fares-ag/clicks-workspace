@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
 import JobStatusPill from "../../components/JobStatusPill.jsx";
+import VendorPicker from "../../components/VendorPicker.jsx";
 import {
   portalApi,
   useAuditJobMutation,
@@ -498,7 +499,8 @@ function JobDetail() {
   // Ctrl+Enter (Cmd+Enter on a Mac) audits this job and opens the next one.
   const auditNextRef = useRef(null);
   auditNextRef.current = () => handleAudit({ thenNext: true });
-  const canAudit = Boolean(job) && !isAudited && !isCancelled && !saving && !auditing;
+  const papersBlock = data?.papers_block || null;
+  const canAudit = Boolean(job) && !isAudited && !isCancelled && !papersBlock && !saving && !auditing;
   useEffect(() => {
     if (!canAudit) return undefined;
     const onKeyDown = (e) => {
@@ -635,6 +637,20 @@ function JobDetail() {
               audited and is not counted in revenue or profit.
               {job.cancellation_reason ? ` Reason given: ${job.cancellation_reason}.` : ""}
               {job.cancel_fee_due ? " A cancellation fee is due on it." : ""}
+            </li>
+          </ul>
+        </div>
+      )}
+
+      {papersBlock && !isCancelled && (
+        <div className="job-detail-attention" role="status">
+          <strong>The papers come first</strong>
+          <ul>
+            <li>
+              {papersBlock.message}{" "}
+              <Link to={`/job-submissions/${id}`} className="money-link">
+                Open the papers
+              </Link>
             </li>
           </ul>
         </div>
@@ -857,7 +873,7 @@ function JobDetail() {
                           {" "}
                           <a
                             className="job-detail-receipt-link"
-                            href={row.receipt}
+                            href={/^https?:\/\//i.test(row.receipt || "") ? row.receipt : undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
@@ -934,7 +950,7 @@ function JobDetail() {
                   const lineTotal = costLineTotal(row);
                   return (
                     <tr key={row.key}>
-                      <td>
+                      <td data-label="What">
                         <input
                           type="text"
                           placeholder="Battery, garage invoice, fuel…"
@@ -944,22 +960,17 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { description: e.target.value })}
                         />
                       </td>
-                      <td>
-                        <select
+                      <td data-label="Vendor">
+                        <VendorPicker
+                          vendors={vendorOptions}
                           value={row.vendor_id || ""}
                           disabled={locked}
-                          aria-label="Vendor"
-                          onChange={(e) => updateCost(row.key, { vendor_id: e.target.value })}
-                        >
-                          <option value="">No vendor</option>
-                          {vendorOptions.map((vendor) => (
-                            <option key={vendor._id} value={vendor._id}>
-                              {vendor.isActive === false ? `${vendor.name} (inactive)` : vendor.name}
-                            </option>
-                          ))}
-                        </select>
+                          ariaLabel="Vendor"
+                          emptyOption="No vendor"
+                          onChange={(vendorId) => updateCost(row.key, { vendor_id: vendorId })}
+                        />
                       </td>
-                      <td>
+                      <td data-label="Qty">
                         <input
                           type="number"
                           min="0.01"
@@ -970,7 +981,7 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { quantity: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td data-label="Cost (each)">
                         <input
                           type="number"
                           min="0"
@@ -982,7 +993,7 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { unit_cost: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td data-label="Discount">
                         <input
                           type="number"
                           min="0"
@@ -995,8 +1006,8 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { discount: e.target.value })}
                         />
                       </td>
-                      <td className="job-detail-purchase-total">{cur()} {formatMoney(lineTotal)}</td>
-                      <td>
+                      <td className="job-detail-purchase-total" data-label="Total">{cur()} {formatMoney(lineTotal)}</td>
+                      <td data-label="Receipt">
                         <input
                           type="text"
                           placeholder="Invoice #"
@@ -1007,7 +1018,7 @@ function JobDetail() {
                         />
                       </td>
                       {!locked ? (
-                        <td>
+                        <td className="job-detail-purchase-remove">
                           <button
                             type="button"
                             className="job-detail-remove"
@@ -1060,7 +1071,7 @@ function JobDetail() {
             <div className="job-detail-actions">
               <PrimaryButton
                 onClick={() => handleAudit({ thenNext: true })}
-                disabled={saving || auditing}
+                disabled={!canAudit}
                 style={{ background: "var(--color-approved)" }}
                 width="190px"
               >
@@ -1070,7 +1081,7 @@ function JobDetail() {
                 type="button"
                 className="job-detail-secondary-btn"
                 onClick={() => handleAudit()}
-                disabled={saving || auditing}
+                disabled={!canAudit}
               >
                 Audit only
               </button>

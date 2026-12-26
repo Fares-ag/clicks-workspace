@@ -6,6 +6,8 @@ export function setMarket(timezone, currencyCode) {
   if (timezone) zone = timezone;
   if (currencyCode) currency = currencyCode;
 }
+/** The time zone of the insurer signed in: says which country a map opens on. */
+export const marketZone = () => zone;
 
 const fmt = (options) => new Intl.DateTimeFormat(LOCALE, { timeZone: zone, ...options });
 

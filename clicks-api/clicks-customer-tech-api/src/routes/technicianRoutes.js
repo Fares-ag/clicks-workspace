@@ -103,6 +103,34 @@ router.post(
   packageSales.notifyPackageSaleUpdated
 );
 
+// Job submissions: photos of a completed job's papers, van receipts, and
+// salary advances (docs/specs/job-papers.md).
+const jobPapers = require("../controllers/jobPapersController");
+const onePhoto = upload.withClearErrors(upload.single("photo"));
+router.get("/papers/summary", approvedTechnician, jobPapers.summary);
+router.get("/papers/jobs", approvedTechnician, jobPapers.listJobs);
+router.get("/papers/jobs/:jobId", approvedTechnician, jobPapers.getJob);
+router.put("/papers/jobs/:jobId", approvedTechnician, jobPapers.saveJob);
+router.post("/papers/photos", approvedTechnician, onePhoto, jobPapers.uploadPhoto);
+router.get("/papers/photos/:clientId", approvedTechnician, jobPapers.getPhoto);
+router.get("/papers/van-receipts", approvedTechnician, jobPapers.listVanReceipts);
+router.post("/papers/van-receipts", approvedTechnician, jobPapers.createVanReceipt);
+router.post("/papers/van-receipts/:id/photo", approvedTechnician, jobPapers.resendVanReceipt);
+router.get("/papers/questions", approvedTechnician, jobPapers.listQuestions);
+router.post("/papers/questions/:number", approvedTechnician, jobPapers.answerQuestion);
+
+const salaryAdvance = require("../controllers/salaryAdvanceController");
+router.get("/salary-advance", approvedTechnician, salaryAdvance.get);
+router.post("/salary-advance", approvedTechnician, salaryAdvance.create);
+router.post("/salary-advance/:id/cancel", approvedTechnician, salaryAdvance.cancel);
+router.get("/salary-advance/:id/form", approvedTechnician, salaryAdvance.form);
+
+router.post(
+  "/internal/notice",
+  authenticateInternal,
+  require("../controllers/technicianNoticeController").notifyTechnicianNotice
+);
+
 router.post(
   "/register",
   authLimiter,

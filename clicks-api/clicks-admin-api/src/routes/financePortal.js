@@ -97,6 +97,45 @@ router.post(
   financePackageSaleController.rejectFawranSale
 );
 
+// Job submissions: the papers technicians send, van receipts, batteries in
+// the vans, skipped job card numbers (docs/specs/job-papers.md).
+const papersPages = require("../controllers/financePapersController");
+router.get("/papers/settings", authenticateFinance, papersPages.getSettings);
+router.put("/papers/settings", authenticateFinance, requireFinanceRole("admin"), papersPages.putSettings);
+router.get("/papers/counts", authenticateFinance, papersPages.counts);
+router.get("/papers/jobs", authenticateFinance, papersPages.listJobs);
+router.get("/papers/jobs/:jobId", authenticateFinance, papersPages.getJob);
+router.post("/papers/jobs/:jobId/accept", authenticateFinance, papersPages.acceptJob);
+router.post("/papers/jobs/:jobId/office", authenticateFinance, papersPages.acceptOffice);
+router.post("/papers/jobs/:jobId/without", authenticateFinance, papersPages.acceptWithout);
+router.post("/papers/jobs/:jobId/send-back", authenticateFinance, papersPages.postSendBack);
+router.post("/papers/jobs/:jobId/reopen", authenticateFinance, papersPages.postReopen);
+router.post("/papers/jobs/:jobId/originals", authenticateFinance, papersPages.postOriginals);
+router.post("/papers/jobs/:jobId/remind", authenticateFinance, papersPages.postRemind);
+router.post("/papers/jobs/:jobId/photo", authenticateFinance, require("../middleware/upload").single("photo"), papersPages.postPhoto);
+router.post("/papers/remind-all", authenticateFinance, papersPages.postRemindAll);
+router.get("/papers/photos/:id", authenticateFinance, papersPages.getPhoto);
+router.get("/papers/van-receipts", authenticateFinance, papersPages.listVanReceipts);
+router.get("/papers/van-receipts/:id", authenticateFinance, papersPages.getVanReceipt);
+router.post("/papers/van-receipts/:id/count", authenticateFinance, papersPages.countVanReceipt);
+router.post("/papers/van-receipts/:id/send-back", authenticateFinance, papersPages.sendBackVanReceipt);
+router.get("/papers/van-batteries", authenticateFinance, papersPages.listVanBatteries);
+router.post("/papers/van-batteries", authenticateFinance, papersPages.addVanBatteries);
+router.post("/papers/van-batteries/count", authenticateFinance, papersPages.countVanBatteries);
+router.post("/papers/van-batteries/missing/:id", authenticateFinance, papersPages.resolveMissingBattery);
+router.get("/papers/skipped", authenticateFinance, papersPages.listSkipped);
+router.post("/papers/skipped/:number/ask", authenticateFinance, papersPages.askSkipped);
+router.post("/papers/skipped/:number/close", authenticateFinance, papersPages.closeSkipped);
+router.get("/papers/settlements/:id", authenticateFinance, papersPages.settlementPapers);
+
+// Salary advances technicians ask for in the app: HR or finance answers.
+const salaryAdvances = require("../controllers/financeSalaryAdvanceController");
+router.get("/salary-advances", authenticateFinance, salaryAdvances.list);
+router.get("/salary-advances/:id", authenticateFinance, salaryAdvances.one);
+router.get("/salary-advances/:id/form", authenticateFinance, requireFinanceRole("admin"), salaryAdvances.form);
+router.post("/salary-advances/:id/decision", authenticateFinance, salaryAdvances.decide);
+router.post("/salary-advances/:id/paid", authenticateFinance, salaryAdvances.markPaid);
+
 // Technician cash settlements. "/settlements/next" is declared before
 // "/settlements/:id" so the param route cannot swallow it.
 router.get("/settlements", authenticateFinance, financeSettlementController.listSettlements);

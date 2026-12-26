@@ -121,12 +121,13 @@ describe("Shift cover also times arrival", () => {
     const at = new Date(Date.now() - 24 * 3600 * 1000);
     at.setUTCHours(15, 0, 0, 0);
     for (let i = 0; i < 3; i += 1) {
-      // Assigned at the moment it was made: nothing to time there.
+      // Assigned at the moment it was made: a wait of 0 minutes.
       await job("QA", { customer, source, technician: tech, at: new Date(at.getTime() + i * 60000), extra: { assigned_at: new Date(at.getTime() + i * 60000) } });
     }
     const qa = (await get("/api/super/insights/shift-cover")).body.countries.find((c) => c.code === "QA");
     const weekday = new Date(at.getTime() + 3 * 3600 * 1000).getUTCDay();
-    expect(qa.timed_jobs).toBe(0);
+    expect(qa.timed_jobs).toBe(3);
+    expect(qa.overall_minutes).toBe(0);
     expect(qa.arrived_jobs).toBe(3);
     expect(qa.arrive_minutes[weekday][18]).toBe(25);
     expect(qa.overall_arrive_minutes).toBe(25);

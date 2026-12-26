@@ -36,6 +36,7 @@ const {
   recordCreatedAttempt,
   ensureAttempt,
   pendingAttempts,
+  linkReusable,
 } = require("../../../clicks-shared/services/paymentAttempts");
 const {
   isEmergencyServiceType,
@@ -325,7 +326,7 @@ async function checkout(req, res) {
 
     // Older pending checkouts are NOT cancelled: their links may still be paid
     // and must activate. Reuse the one for this plan + interval when SkipCash
-    // still considers it payable.
+    // still considers it payable and it is not old (see linkReusable).
     const fetchImpl = fetchImplFor(req);
     const card = await cardForCheckout(customerId, card_id);
     const pendingSubs = await CustomerSubscription.find({
@@ -364,6 +365,7 @@ async function checkout(req, res) {
           sameSku &&
           settled.state === "pending" &&
           isReusableStatus(remote.statusId) &&
+          linkReusable(attempt, remote.statusId) &&
           (remote.payUrl || attempt.pay_url) &&
           amountsMatch(attempt.amount, amount) &&
           sameCard(attempt, card)

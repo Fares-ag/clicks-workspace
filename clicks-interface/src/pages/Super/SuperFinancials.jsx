@@ -52,6 +52,11 @@ const METHOD_COLOUR = {
   "not recorded": "#d0d5dd",
 };
 const people = (n) => `${num(n)} ${n === 1 ? "technician" : "technicians"}`;
+/** "Aug 2026" from a date. */
+const monthYear = (at) =>
+  at ? new Date(at).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "";
+/** Finance has never closed a settlement here: the cash figure only grows. */
+const noSettlements = (c) => c.cash.settlements_recorded === 0 && c.cash.technicians_holding > 0;
 const shortMonth = (month) => monthLabel(month).replace(/ \d{4}$/, "").slice(0, 3) + " " + String(month).slice(2, 4);
 
 function SuperFinancials() {
@@ -142,8 +147,24 @@ function SuperFinancials() {
             <Tile label="Gross profit" value={usd(total.gross_profit_usd)} sub={`${percent(total.margin)} of revenue`} />
             <Tile label="Profit after running costs" value={usd(total.profit_usd)} sub={`${usd(total.running_costs_usd)} running costs`} />
             <Tile label="Completed jobs" value={num(total.jobs)} sub={`${usd(total.revenue_per_job_usd)} a job`} />
-            <Tile label="Finished and unpaid" value={usd(total.unpaid_usd)} sub="Across all countries" />
-            <Tile label="Cash not yet banked" value={usd(total.cash_with_technicians_usd + total.cash_in_boxes_usd)} sub={`${usd(total.cash_with_technicians_usd)} with technicians`} />
+            <Tile
+              label="Finished and unpaid"
+              value={usd(total.unpaid_usd)}
+              sub={
+                total.not_recorded_jobs
+                  ? `Plus ${num(total.not_recorded_jobs)} jobs (${usd(total.not_recorded_usd)}) with no payment recorded`
+                  : "Across all countries"
+              }
+            />
+            <Tile
+              label="Cash not yet banked"
+              value={usd(total.cash_with_technicians_usd + total.cash_in_boxes_usd)}
+              sub={
+                countries.some(noSettlements)
+                  ? `${usd(total.cash_with_technicians_usd)} with technicians: no settlements recorded`
+                  : `${usd(total.cash_with_technicians_usd)} with technicians`
+              }
+            />
           </div>
 
           <BudgetCard budget={data.budget} />
@@ -392,6 +413,13 @@ function SuperFinancials() {
                 <div>
                   <h2>Cash</h2>
                   <p className="super-dim">Cash between the customer's hand and the bank, as it stands now.</p>
+                  {countries.some(noSettlements) && (
+                    <p className="super-dim">
+                      Where finance has never closed a settlement, &ldquo;with technicians&rdquo; is every cash payment since
+                      the first one, not cash in hand today. It only comes down when finance closes settlements in the finance
+                      portal.
+                    </p>
+                  )}
                 </div>
               </header>
               <div className="super-table-wrap">
@@ -411,11 +439,21 @@ function SuperFinancials() {
                         <th scope="row">{c.name}</th>
                         <td>
                           <Money value={c.cash.with_technicians} />
-                          <div className="super-dim">{people(c.cash.technicians_holding)}</div>
+                          <div className="super-dim">
+                            {noSettlements(c)
+                              ? `Cash payments since ${monthYear(c.cash.holding_since)}, no settlements recorded`
+                              : people(c.cash.technicians_holding)}
+                          </div>
                         </td>
                         <td>
-                          <Money value={c.cash.overdue} />
-                          <div className="super-dim">{people(c.cash.overdue_technicians)}</div>
+                          {noSettlements(c) ? (
+                            <span className="super-dim">No settlements recorded</span>
+                          ) : (
+                            <>
+                              <Money value={c.cash.overdue} />
+                              <div className="super-dim">{people(c.cash.overdue_technicians)}</div>
+                            </>
+                          )}
                         </td>
                         <td>
                           <Money value={c.cash.in_cash_box} />
@@ -434,7 +472,10 @@ function SuperFinancials() {
               <header>
                 <div>
                   <h2>Finished and not paid</h2>
-                  <p className="super-dim">By how long ago the job was finished, in US dollars.</p>
+                  <p className="super-dim">
+                    Jobs with a payment method recorded, by how long ago they were finished, in US dollars. Jobs with no
+                    payment recorded, and Pay Later jobs the provider settles later, are listed apart.
+                  </p>
                 </div>
               </header>
               <div className="super-grid-3">
@@ -449,6 +490,17 @@ function SuperFinancials() {
                       format={usd}
                       rows={c.unpaid.buckets.map((b) => ({ label: b.label, value: b.amount.usd ?? 0, note: `(${num(b.jobs)})`, title: `${local(b.amount)}` }))}
                     />
+                    {c.unpaid.not_recorded?.jobs > 0 && (
+                      <p className="super-dim">
+                        No payment recorded: {num(c.unpaid.not_recorded.jobs)} jobs, <Money value={c.unpaid.not_recorded.amount} />
+                        {c.unpaid.not_recorded.not_checked > 0 && ` (finance has not checked ${num(c.unpaid.not_recorded.not_checked)})`}
+                      </p>
+                    )}
+                    {c.unpaid.pay_later?.jobs > 0 && (
+                      <p className="super-dim">
+                        Pay Later, settled by the provider: {num(c.unpaid.pay_later.jobs)} jobs, <Money value={c.unpaid.pay_later.amount} />
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

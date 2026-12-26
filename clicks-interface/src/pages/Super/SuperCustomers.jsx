@@ -19,9 +19,10 @@ import {
 } from "./superKit";
 
 /**
- * Customers and growth, country by country. A customer is one account in
- * every country: they are counted where they signed up, and "active" is
- * anyone a country served in the period.
+ * Customers and growth, country by country. A customer is a phone number on
+ * the country's jobs (most book by phone, with no app account); "new" means
+ * their first job there falls in the period, and "active" is anyone who
+ * booked in it. App sign-ups are counted apart.
  */
 import { MarketingCard } from "./SuperExtras";
 import { BusinessCard, CareCard, WinBackCard } from "./SuperWatch";
@@ -65,7 +66,7 @@ function SuperCustomers() {
 
           <ChartCard
             title="New customers per day"
-            note="Counted in the country they signed up in."
+            note="A customer is a phone number. Counted on the day of their first job in that country."
             table={
               <table className="super-table super-table--plain">
                 <thead>
@@ -107,7 +108,7 @@ function SuperCustomers() {
                     <th scope="col">Country</th>
                     <th scope="col">Customers</th>
                     <th scope="col">New</th>
-                    <th scope="col">New who booked</th>
+                    <th scope="col">App sign-ups (booked a job)</th>
                     <th scope="col">Active</th>
                     <th scope="col">Came back (2 jobs or more)</th>
                     <th scope="col" />
@@ -120,7 +121,7 @@ function SuperCustomers() {
                       <td>{num(c.customers.total)}</td>
                       <td>{num(c.customers.new)}</td>
                       <td>
-                        {num(c.customers.new_who_booked)} ({percent(c.customers.signup_to_first_job)})
+                        {num(c.customers.app_signups ?? 0)} ({num(c.customers.new_who_booked)} booked)
                       </td>
                       <td>{num(c.customers.active)}</td>
                       <td>

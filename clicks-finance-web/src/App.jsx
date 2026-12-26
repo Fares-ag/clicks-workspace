@@ -23,6 +23,15 @@ const pages = {
   reports: () => import("./pages/Money/Reports"),
   payroll: () => import("./pages/Payroll/Payroll"),
   payrollMonth: () => import("./pages/Payroll/PayrollMonth"),
+  submissions: () => import("./pages/JobSubmissions/JobSubmissions"),
+  submission: () => import("./pages/JobSubmissions/JobCheck"),
+  submissionsStart: () => import("./pages/JobSubmissions/StartSubmissions"),
+  vanReceipts: () => import("./pages/JobSubmissions/VanReceipts"),
+  vanReceipt: () => import("./pages/JobSubmissions/VanReceipt"),
+  vanBatteries: () => import("./pages/JobSubmissions/VanBatteries"),
+  skippedCards: () => import("./pages/JobSubmissions/SkippedCards"),
+  salaryAdvances: () => import("./pages/JobSubmissions/SalaryAdvances"),
+  salaryAdvance: () => import("./pages/JobSubmissions/SalaryAdvance"),
 };
 const Login = lazy(pages.login);
 const Dashboard = lazy(pages.dashboard);
@@ -40,6 +49,16 @@ const CashBox = lazy(pages.cashBox);
 const Reports = lazy(pages.reports);
 const Payroll = lazy(pages.payroll);
 const PayrollMonth = lazy(pages.payrollMonth);
+const JobSubmissions = lazy(pages.submissions);
+const JobCheck = lazy(pages.submission);
+const StartSubmissions = lazy(pages.submissionsStart);
+const VanReceipts = lazy(pages.vanReceipts);
+const VanReceipt = lazy(pages.vanReceipt);
+const VanBatteries = lazy(pages.vanBatteries);
+const SkippedCards = lazy(pages.skippedCards);
+const SalaryAdvances = lazy(pages.salaryAdvances);
+const SalaryAdvance = lazy(pages.salaryAdvance);
+const SalaryAdvanceFormPage = lazy(() => pages.salaryAdvance().then((m) => ({ default: m.SalaryAdvanceFormPage })));
 
 // The screens used all day: fetched quietly once the first page is up, so
 // opening them later is instant.
@@ -89,6 +108,16 @@ function App() {
         <Route path="/payroll" element={<Payroll />} />
         <Route path="/payroll/:id" element={<PayrollMonth />} />
         <Route path="/repzo" element={<Repzo />} />
+        <Route path="/job-submissions" element={<JobSubmissions />} />
+        <Route path="/job-submissions/start" element={<StartSubmissions />} />
+        <Route path="/job-submissions/van-receipts" element={<VanReceipts />} />
+        <Route path="/job-submissions/van-receipts/:id" element={<VanReceipt />} />
+        <Route path="/job-submissions/van-batteries" element={<VanBatteries />} />
+        <Route path="/job-submissions/skipped" element={<SkippedCards />} />
+        <Route path="/job-submissions/salary-advances" element={<SalaryAdvances />} />
+        <Route path="/job-submissions/salary-advances/:id" element={<SalaryAdvance />} />
+        <Route path="/job-submissions/salary-advances/:id/form" element={<SalaryAdvanceFormPage />} />
+        <Route path="/job-submissions/:id" element={<JobCheck />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

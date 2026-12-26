@@ -3,6 +3,31 @@ const { captureException } = require("../middleware/sentry");
 
 const { STATUS_RANK } = PaymentAttempt;
 const MAX_EVENTS = 100;
+const DEFAULT_LINK_REUSE_MINUTES = 30;
+
+/**
+ * How long a payment link is handed out again (Back, then Pay again). An
+ * older link may already show an expired page at SkipCash while its status
+ * still says "new", so after this the customer gets a fresh one.
+ */
+function linkReuseMs() {
+  const minutes = Number(process.env.SKIPCASH_LINK_REUSE_MINUTES);
+  return (Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_LINK_REUSE_MINUTES) * 60 * 1000;
+}
+
+function linkTooOld(attempt, now = Date.now()) {
+  const made = attempt?.createdAt ? new Date(attempt.createdAt).getTime() : NaN;
+  return Number.isFinite(made) && now - made > linkReuseMs();
+}
+
+/**
+ * May this open link be given to the customer again? Yes while it is young,
+ * and also while SkipCash says it is being paid right now (12): a second link
+ * at that moment could be paid as well.
+ */
+function linkReusable(attempt, remoteStatusId) {
+  return !linkTooOld(attempt) || Number(remoteStatusId) === 12;
+}
 
 /** SkipCash StatusId → attempt status. Refund-in-progress codes change nothing. */
 function attemptStatusFromProvider(statusId) {
@@ -221,8 +246,11 @@ async function recordProviderResult(
     transitioned = Boolean(updated);
     if (transitioned && target === "paid") {
       // Once per payment: keep the card if the customer asked SkipCash to
-      // save it. Does nothing unless saved cards are switched on.
-      await require("./savedCards").captureFromPaidAttempt(updated);
+      // save it. Does nothing unless saved cards are switched on. Not waited
+      // for: it asks SkipCash twice more, and until this returns the job or
+      // package is not marked paid, so a customer who had just paid was told
+      // the payment was not confirmed.
+      require("./savedCards").captureInBackground(updated);
     }
   }
   if (!updated) {
@@ -267,6 +295,8 @@ async function pendingAttempts({ jobId, subscriptionId, maxAgeMs } = {}) {
 module.exports = {
   attemptStatusFromProvider,
   lowerStatuses,
+  linkTooOld,
+  linkReusable,
   alertOps,
   recordCreatedAttempt,
   ensureAttempt,

@@ -13,6 +13,11 @@ const STALE_REPORT_LEASE = "payments:stale-report";
  * One pass: ask SkipCash about every pending attempt younger than 48h and
  * apply the answer (job or membership). This is what makes a payment register
  * when the customer closed the WebView and the webhook never arrived.
+ *
+ * Links we closed ourselves (cash taken instead, a newer link made) are asked
+ * about too until SkipCash says they are finished: the page may still be open
+ * on the customer's phone, and money taken there must turn into a refund case
+ * even if the webhook is lost.
  */
 async function reconcilePendingAttempts({
   fetchImpl,
@@ -26,7 +31,10 @@ async function reconcilePendingAttempts({
   const { settleMembershipAttempt } = require("./membershipPayment");
 
   const attempts = await PaymentAttempt.find({
-    status: "pending",
+    $or: [
+      { status: "pending" },
+      { status: "cancelled", provider_status_id: { $in: [null, 0, 1, 12] } },
+    ],
     createdAt: { $gte: new Date(now.getTime() - maxAgeMs) },
   })
     .sort({ last_checked_at: 1, createdAt: 1 })

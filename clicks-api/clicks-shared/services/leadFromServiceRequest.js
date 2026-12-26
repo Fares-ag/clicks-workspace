@@ -1,5 +1,6 @@
 const Lead = require("../models/Lead");
 const Source = require("../models/Source");
+const { publicEmail } = require("../utils/staffAccount");
 const { countryCodeOf } = require("./countryRegistry");
 const { jobTypeForService } = require("../constants/bookableServices");
 
@@ -118,7 +119,7 @@ async function ensureLeadFromServiceRequest(populatedSr) {
     const fromBooking = {
       clientName,
       clientMobileNumber: customer.phone_number || "",
-      clientEmail: customer.email || "",
+      clientEmail: publicEmail(customer.email),
       inquiry: populatedSr.service_type || "Service request",
       serviceType: jobTypeForService(populatedSr.service_type),
       timing: populatedSr.timing || undefined,
@@ -291,7 +292,7 @@ async function ensureLeadFromFreeInspectionOffer(doc) {
       clientName:
         `${customer.first_name || ""} ${customer.last_name || ""}`.trim() || "Unknown",
       clientMobileNumber: customer.phone_number || "",
-      clientEmail: customer.email || "",
+      clientEmail: publicEmail(customer.email),
       inquiry: SERVICE_TYPE,
       serviceType: JOB_TYPE,
       timing: "scheduled",

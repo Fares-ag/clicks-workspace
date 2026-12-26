@@ -137,6 +137,7 @@ async function buildPublicConfig(where = {}) {
       membership_auto_renew: flags.membershipAutoRenew,
       saved_cards: flags.savedCards,
       code_sign_in: launch.codeSignIn,
+      quick_sign_up: launch.quickSignUp && launch.publicSignup,
     },
     region: launch.region,
     // The market the app is in (brand, currency, phone format, clock, map)

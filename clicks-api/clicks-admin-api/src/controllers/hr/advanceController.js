@@ -18,17 +18,15 @@
  * advances each month and carries the rest on until it is paid back; how
  * much was paid back is read off the payslips of the months finance approved.
  */
+const { HrEmployee, HrAdvance, HrPayItem, HrPayrollRun } = require("../../../../clicks-shared/models");
 const {
-  HrEmployee,
-  HrCompensation,
-  HrDocument,
-  HrIssuedDocument,
-  HrAdvance,
-  HrPayItem,
-  HrPayslip,
-  HrPayrollRun,
-} = require("../../../../clicks-shared/models");
-const { nextSequence } = require("../../../../clicks-shared/services/sequence");
+  progressOf,
+  termsFor,
+  payRowsOf,
+  longDay,
+  createRequest,
+  stampDecision,
+} = require("../../../../clicks-shared/services/salaryAdvances");
 const { num, objectId, str } = require("../../../../clicks-shared/utils/coerce");
 const { seesPay, hrRoleOf } = require("../../middleware/authenticateHr");
 const {
@@ -47,38 +45,14 @@ const {
   shiftMonth,
   getSettings,
 } = require("../../services/hr/common");
-const facts = require("../../services/hr/facts");
 const payroll = require("../../services/hr/payroll");
-const { letterhead } = require("./payrollController");
+const { tellTechnicianAboutAdvance } = require("../../services/papers/tell");
+const { financeRoleOf } = require("../../middleware/authenticateFinance");
 
 const text = (value, maxLength = 300) => str(value, { maxLength }).trim();
 
-/** Term 1: months of continuous service before an advance. */
-const SERVICE_MONTHS = 3;
-/** The version of the form's wording, kept with each form printed. */
-const FORM_VERSION = 1;
-
-const longDay = (day) =>
-  day ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)) : "";
 const longMonth = (month) =>
   month ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`)) : "";
-const sum = (list, pick) => r2(list.reduce((total, x) => total + (Number(pick(x)) || 0), 0));
-
-/** The same day n calendar months later (the 31st becomes the month's last day). */
-function addMonths(day, n) {
-  const [y, m, d] = day.split("-").map(Number);
-  const first = new Date(Date.UTC(y, m - 1 + n, 1));
-  const lastDay = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  return `${first.getUTCFullYear()}-${String(first.getUTCMonth() + 1).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
-}
-
-/** Confirmed: no probation on the file, probation over, or passed early. */
-function confirmed(employee, day) {
-  const end = dayOf(employee.probationEnd);
-  if (!end || end < day) return true;
-  return employee.probation?.outcome === "passed" && dayOf(employee.probation.end) === end;
-}
-
 /** The first month from `from` whose payroll HR can still change. */
 async function firstOpenMonth(from) {
   let month = from;
@@ -88,44 +62,6 @@ async function firstOpenMonth(from) {
     month = shiftMonth(month, 1);
   }
   return month;
-}
-
-/**
- * Each approved advance's repayment: what came off pay in the months finance
- * approved, what is still owed, and the next deduction waiting in payroll.
- */
-async function progressOf(advances) {
-  const approved = advances.filter((a) => a.status === "approved");
-  const out = new Map();
-  if (!approved.length) return out;
-  const ids = approved.map((a) => a._id);
-  const [slips, open] = await Promise.all([
-    HrPayslip.find({ "deductions.advance": { $in: ids } }).select("run deductions").lean(),
-    HrPayItem.find({ advance: { $in: ids }, lockedIn: null }).sort({ month: 1, createdAt: 1 }).lean(),
-  ]);
-  const lockedRuns = new Set(
-    (await HrPayrollRun.find({ _id: { $in: [...new Set(slips.map((s) => String(s.run)))] }, status: "approved" }).select("_id").lean()).map((r) =>
-      String(r._id)
-    )
-  );
-  for (const advance of approved) {
-    const key = String(advance._id);
-    const lines = slips
-      .filter((s) => lockedRuns.has(String(s.run)))
-      .flatMap((s) => s.deductions)
-      .filter((line) => line.advance && String(line.advance) === key);
-    const deducted = sum(lines, (l) => l.amount);
-    const settled = r2(advance.settled?.amount || 0);
-    const remaining = Math.max(0, r2(advance.approvedAmount - deducted - settled));
-    const next = open.find((item) => String(item.advance) === key);
-    out.set(key, {
-      deducted,
-      remaining,
-      next: remaining > 0 && next ? { month: next.month, amount: r2(next.amount) } : null,
-      state: remaining > 0 ? "repaying" : settled > 0 ? "settled" : "repaid",
-    });
-  }
-  return out;
 }
 
 function advanceRow(advance, progress, showsPay) {
@@ -142,6 +78,12 @@ function advanceRow(advance, progress, showsPay) {
     approved_amount: advance.status === "approved" ? advance.approvedAmount : null,
     first_month: advance.firstMonth || null,
     exception: Boolean(advance.exception),
+    // "app": the technician asked and signed on the phone.
+    source: advance.source || "hr",
+    decided_in: advance.decidedIn || (advance.decidedAt ? "hr" : ""),
+    paid: advance.paid?.at
+      ? { day: advance.paid.day, method: advance.paid.method, reference: advance.paid.reference || "", by: advance.paid.by }
+      : null,
     decision_note: advance.decisionNote,
     decided_by: advance.decidedBy,
     decided_at: advance.decidedAt,
@@ -159,57 +101,27 @@ function advanceRow(advance, progress, showsPay) {
 }
 
 /**
- * The form's terms against the person today: each { key, ok, text }.
- * `others` are the person's other requests and advances, with their progress.
+ * Who answers a request: an HR manager, or finance (its "admin" role: the
+ * answer shows a salary). Whoever is first decides (owner, Dec 2026).
  */
-function termsFor(employee, { day, others, progress, pay, amount = null, showsPay }) {
-  const checks = [];
-  const started = dayOf(employee.startDate);
-  if (!started) {
-    checks.push({ key: "service", ok: false, text: "No start date on the staff file: three months of service cannot be checked" });
-  } else {
-    const from = addMonths(started, SERVICE_MONTHS);
-    checks.push(
-      from <= day
-        ? { key: "service", ok: true, text: `Joined on ${longDay(started)}: more than three months of service` }
-        : { key: "service", ok: false, text: `Joined on ${longDay(started)}: three months of service on ${longDay(from)}` }
-    );
-  }
-  const end = dayOf(employee.probationEnd);
-  checks.push(
-    confirmed(employee, day)
-      ? { key: "confirmed", ok: true, text: end ? "Confirmed: probation is over" : "Confirmed: no probation on the file" }
-      : { key: "confirmed", ok: false, text: `On probation until ${longDay(end)}: only a confirmed employee can have an advance` }
-  );
-  if (showsPay) {
-    if (!pay) {
-      checks.push({ key: "amount", ok: false, text: "No salary on the staff file: an advance is at most one month's basic salary" });
-    } else {
-      const basic = r2(pay.basic);
-      const over = amount !== null && amount > basic;
-      checks.push({
-        key: "amount",
-        ok: !over,
-        text: over
-          ? `More than one month's basic salary (${currency()} ${basic.toLocaleString("en-GB")})`
-          : `At most one month's basic salary: ${currency()} ${basic.toLocaleString("en-GB")}`,
-      });
-    }
-  }
-  const owing = others.filter((a) => a.status === "approved" && (progress.get(String(a._id))?.remaining || 0) > 0);
-  const waiting = others.filter((a) => a.status === "requested");
-  if (owing.length) {
-    checks.push({
-      key: "one_at_a_time",
-      ok: false,
-      text: `${owing.map((a) => a.refNo).join(", ")} ${owing.length === 1 ? "is" : "are"} still being paid back: another advance only at the company's discretion`,
-    });
-  } else if (waiting.length) {
-    checks.push({ key: "one_at_a_time", ok: false, text: `${waiting.map((a) => a.refNo).join(", ")} ${waiting.length === 1 ? "is" : "are"} still waiting for a decision` });
-  } else {
-    checks.push({ key: "one_at_a_time", ok: true, text: "No other advance being paid back" });
-  }
-  return checks;
+const mayDecide = (req) => (req.financeUser ? financeRoleOf(req) === "admin" : hrRoleOf(req) === "manager");
+
+const decidedBy = (req) => ({
+  decidedBy: actorName(req),
+  decidedAt: new Date(),
+  decidedIn: req.financeUser ? "finance" : "hr",
+  decidedRole: req.financeUser ? "Finance" : "HR",
+});
+
+/**
+ * Answers a waiting request, once: HR and finance may press at the same
+ * moment, and the second one is told it is already decided.
+ */
+async function claim(advance, set) {
+  const claimed = await HrAdvance.findOneAndUpdate({ _id: advance._id, status: "requested" }, { $set: set }, { new: true, runValidators: true });
+  if (!claimed) throw refuse(409, "DECIDED", "This request has already been decided");
+  Object.assign(advance, set);
+  return advance;
 }
 
 async function loadEmployee(id) {
@@ -224,15 +136,13 @@ async function loadAdvance(id) {
   return advance;
 }
 
-const payRowsOf = (employee) => HrCompensation.find({ employee: employee._id }).sort({ effectiveFrom: 1, createdAt: 1 }).lean();
-
 /** The person's advances, their repayment and the terms as they stand today. */
 async function situation(req, employee, { exclude = null, amount = null } = {}) {
-  const showsPay = seesPay(req);
+  const showsPay = mayDecide(req) || seesPay(req);
   const day = today();
   const [advances, payRows, settings] = await Promise.all([
     HrAdvance.find({ employee: employee._id }).sort({ requestedOn: -1, createdAt: -1 }).lean(),
-    showsPay ? payRowsOf(employee) : [],
+    showsPay ? payRowsOf(employee._id) : [],
     getSettings(),
   ]);
   const progress = await progressOf(advances);
@@ -299,46 +209,8 @@ const create = handler(async (req, res) => {
     throw refuse(409, "COMPANY_MISSING", "Fill in the company details in Settings first: the form names the employer");
   }
 
-  const papers = await HrDocument.find({ employee: employee._id, type: { $in: ["qid", "passport"] } })
-    .select("type number expiresAt read updatedAt")
-    .lean();
-  const official = facts.officialIdentity(employee, papers);
-  const data = {
-    form: FORM_VERSION,
-    company: letterhead(settings),
-    currency: currency(),
-    date: requestedOn,
-    employee: {
-      name: official.name,
-      name_ar: official.name_ar,
-      staff_no: employee.staffNo,
-      team: employee.team || "",
-      job_title: official.job_title,
-      job_title_ar: official.job_title_ar,
-    },
-    advance: { amount: r2(amount), requested_on: requestedOn },
-  };
-
-  const year = day.slice(0, 4);
-  const seq = await nextSequence(`hr_letter:${cc()}:${year}`);
-  const refNo = `SA-${cc()}-${year}-${String(seq).padStart(4, "0")}`;
-  const form = await HrIssuedDocument.create({
-    countryCode: cc(),
-    refNo,
-    type: "salary_advance",
-    employee: employee._id,
-    data,
-    issuedBy: actorName(req),
-  });
-  const advance = await HrAdvance.create({
-    countryCode: cc(),
-    employee: employee._id,
-    refNo,
-    form: form._id,
-    amount: r2(amount),
-    requestedOn,
-    recordedBy: actorName(req),
-  });
+  const { advance, form } = await createRequest({ employee, settings, amount, requestedOn, by: actorName(req) });
+  const refNo = advance.refNo;
   await audit(req, "advance.requested", { employee, subject: refNo, detail: { amount: advance.amount, requested_on: requestedOn } });
 
   const now = await situation(req, employee, { exclude: advance._id, amount: advance.amount });
@@ -361,8 +233,8 @@ const decide = handler(async (req, res) => {
   const advance = await loadAdvance(req.params.id);
   const action = req.body?.action;
   if (!["approve", "refuse", "cancel"].includes(action)) throw refuse(400, "BAD_ACTION", "Approve, refuse or cancel");
-  if (action !== "cancel" && hrRoleOf(req) !== "manager") {
-    throw refuse(403, "NOT_ALLOWED", "Only an HR manager approves or refuses a salary advance");
+  if (action !== "cancel" && !mayDecide(req)) {
+    throw refuse(403, "NOT_ALLOWED", "Only an HR manager or a finance admin approves or refuses a salary advance");
   }
   if (advance.status !== "requested") throw refuse(409, "DECIDED", "This request has already been decided");
   const employee = await loadEmployee(String(advance.employee));
@@ -370,11 +242,13 @@ const decide = handler(async (req, res) => {
 
   if (action === "cancel" || action === "refuse") {
     if (action === "refuse" && !note) throw refuse(400, "MISSING", "Say why it is refused");
-    advance.status = action === "cancel" ? "cancelled" : "refused";
-    Object.assign(advance, { decisionNote: note, decidedBy: actorName(req), decidedAt: new Date() });
-    await advance.save();
+    await claim(advance, { status: action === "cancel" ? "cancelled" : "refused", decisionNote: note, ...decidedBy(req) });
+    if (action === "refuse") {
+      await stampDecision(advance);
+      await tellTechnicianAboutAdvance(advance, req);
+    }
     await audit(req, action === "cancel" ? "advance.cancelled" : "advance.refused", { employee, subject: advance.refNo, detail: { note } });
-    return res.json({ advance: advanceRow(advance, null, seesPay(req)) });
+    return res.json({ advance: advanceRow(advance, null, mayDecide(req)) });
   }
 
   // Approve: the form's terms hold.
@@ -408,17 +282,15 @@ const decide = handler(async (req, res) => {
     : num(req.body.per_month, { min: 0, max: 1_000_000 });
   if (perMonth === null) throw refuse(400, "BAD_AMOUNT", "Give the monthly instalment, or leave it empty");
 
-  Object.assign(advance, {
+  await claim(advance, {
     status: "approved",
     approvedAmount: r2(amount),
     firstMonth,
     perMonth: r2(perMonth),
     exception: exception && Boolean(failed("one_at_a_time")),
     decisionNote: note,
-    decidedBy: actorName(req),
-    decidedAt: new Date(),
+    ...decidedBy(req),
   });
-  await advance.save();
   await HrPayItem.create({
     countryCode: cc(),
     employee: employee._id,
@@ -438,8 +310,10 @@ const decide = handler(async (req, res) => {
     detail: { amount: advance.approvedAmount, first_month: firstMonth, per_month: advance.perMonth, exception: advance.exception, note },
   });
   await payroll.refreshDraft(firstMonth);
+  await stampDecision(advance);
+  await tellTechnicianAboutAdvance(advance, req);
   const progress = await progressOf([advance]);
-  res.json({ advance: advanceRow(advance, progress.get(String(advance._id)), seesPay(req)) });
+  res.json({ advance: advanceRow(advance, progress.get(String(advance._id)), mayDecide(req)) });
 });
 
 // ---------------------------------------------------------------- settle --
@@ -475,4 +349,4 @@ async function waiting() {
   return rows;
 }
 
-module.exports = { list, create, decide, settle, waiting, progressOf, longMonth };
+module.exports = { list, create, decide, settle, waiting, progressOf, longMonth, advanceRow, situation, loadAdvance, loadEmployee, firstOpenMonth };

@@ -14,6 +14,7 @@ const {
   setTechnicianStatus,
   autoOfflineIfStillOnline,
 } = require("../../../clicks-shared/services/technicianOnlineHours");
+const { publicEmail } = require("../../../clicks-shared/utils/staffAccount");
 const { getPresenceMode, createTechPresence } = require("./techPresence");
 const { runtimeStats, ensureEventLoopMonitor } = require("../utils/runtimeStats");
 const { attachSocketEventGuard, socketEventGuardStats } = require("../utils/socketEventGuard");
@@ -2664,7 +2665,7 @@ function initializeSOSSocket(io) {
             ? {
                 name: `${job.customer_id.first_name} ${job.customer_id.last_name}`,
                 phone: job.customer_id.phone_number,
-                email: job.customer_id.email,
+                email: publicEmail(job.customer_id.email),
               }
             : null,
           technician: job.assignedTechnician

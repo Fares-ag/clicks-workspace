@@ -38,6 +38,12 @@ const SettlementEntrySchema = new mongoose.Schema({
     ref: "CustomerSubscription",
     default: null,
   },
+  // Set on the line a counted receipt puts here (models/PaperMoneyLine.js).
+  paper_line_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "PaperMoneyLine",
+    default: null,
+  },
 });
 
 const SettlementHistorySchema = new mongoose.Schema(

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import PrimaryButton from "../../components/PrimaryButton.jsx";
+import VendorPicker from "../../components/VendorPicker.jsx";
 import {
   useCreateJobPurchaseMutation,
   useListJobsQuery,
@@ -243,7 +244,10 @@ function Purchases() {
     {
       title: "Description",
       key: "description",
-      width: "22%",
+      // The columns add up to 100% (they came to 105%, so the list
+      // scrolled sideways on every screen).
+      width: "17%",
+      mobile: "wide",
       render: (row) => (
         <div className="purchases-desc-cell">
           <span className="purchases-desc">{row.description}</span>
@@ -280,6 +284,7 @@ function Purchases() {
       key: "actions",
       width: "8%",
       align: "center",
+      mobile: "wide",
       render: (row) => (
         <button
           type="button"
@@ -350,18 +355,13 @@ function Purchases() {
             if (e.key === "Enter") updateParams({ search: searchInput.trim(), page: "1" });
           }}
         />
-        <select
+        <VendorPicker
+          vendors={vendors}
           value={vendorFilter}
-          onChange={(e) => updateParams({ vendor_id: e.target.value, page: "1" })}
-          aria-label="Filter by vendor"
-        >
-          <option value="">All vendors</option>
-          {vendors.map((v) => (
-            <option key={v._id} value={v._id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
+          ariaLabel="Filter by vendor"
+          emptyOption="All vendors"
+          onChange={(vendorId) => updateParams({ vendor_id: vendorId, page: "1" })}
+        />
         <input
           type="date"
           value={fromFilter}
@@ -399,6 +399,7 @@ function Purchases() {
 
       <DataTable
         title="Purchase ledger"
+        minWidth={940}
         columns={columns}
         data={purchases}
         loading={isLoading || isFetching}
@@ -468,19 +469,15 @@ function Purchases() {
               </div>
               <div className="purchases-form-group purchases-form-group--full">
                 <label htmlFor="purchase-vendor">Vendor</label>
-                <select
+                <VendorPicker
                   id="purchase-vendor"
+                  vendors={vendors}
                   value={form.vendor_id}
-                  onChange={(e) => setForm({ ...form, vendor_id: e.target.value })}
-                  required
-                >
-                  <option value="">Select vendor…</option>
-                  {vendors.map((v) => (
-                    <option key={v._id} value={v._id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel="Vendor"
+                  emptyOption={null}
+                  placeholder="Select vendor…"
+                  onChange={(vendorId) => setForm((prev) => ({ ...prev, vendor_id: vendorId }))}
+                />
               </div>
               <div className="purchases-form-group purchases-form-group--full">
                 <label htmlFor="purchase-desc">Description</label>

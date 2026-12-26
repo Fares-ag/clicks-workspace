@@ -6,11 +6,15 @@ import { useMoneyRequestAlerts } from "./useMoneyRequestAlerts";
 import { useGetRepzoStatusQuery } from "../store/repzoApi";
 import { useGetPackageSaleCountsQuery } from "../store/packageSalesApi";
 import { useMeQuery } from "../store/portalApi";
+import { useGetPapersCountsQuery, useGetPapersSettingsQuery } from "../store/papersApi";
 import "./AdminSidebar.css";
 
 const navItems = [
   { label: "Dashboard", icon: "/icons/nav/layout-dashboard.svg", to: "/dashboard" },
   { label: "Jobs", icon: "/icons/nav/briefcase.svg", to: "/jobs" },
+  // Shown where technicians send the papers of their jobs, and to the admin
+  // who can start it.
+  { label: "Job submissions", icon: "/icons/nav/file-check.svg", to: "/job-submissions", badge: "papers", papers: true },
   { label: "Vendors", icon: "/icons/nav/store.svg", to: "/vendors" },
   { label: "Purchases", icon: "/icons/nav/shopping-cart.svg", to: "/purchases" },
   { label: "Money requests", icon: "/icons/nav/hand-coins.svg", to: "/money-requests", badge: "waiting" },
@@ -39,14 +43,23 @@ function FinanceSidebar({ isOpen = true, onNavigate }) {
   const signedInRole = useSelector((state) => state.auth.user?.role);
   const { data: me } = useMeQuery(undefined, { skip: !token });
   const isAdmin = (me?.user?.role || signedInRole) === "admin";
+  const { data: papersSettings } = useGetPapersSettingsQuery(undefined, { skip: !token });
+  const papersOn = Boolean(papersSettings?.settings?.enabled || papersSettings?.settings?.salary_advance);
+  const showPapers = papersOn || (isAdmin && Boolean(papersSettings?.settings?.allowed));
+  const { data: papersCounts } = useGetPapersCountsQuery(undefined, { skip: !token || !papersOn, pollingInterval: 60000 });
   const items = (repzo?.available ? [...navItems, repzoItem] : navItems).filter(
-    (item) => !item.adminOnly || isAdmin
+    (item) => (!item.adminOnly || isAdmin) && (!item.papers || showPapers)
   );
   // What needs finance: items that failed, and jobs changed after they were sent.
   const badges = {
     ...requestCounts,
     repzo: (repzo?.counts?.failed || 0) + (repzo?.counts?.changed || 0),
     fawran: Number(saleCounts?.fawran_waiting) || 0,
+    papers:
+      (papersCounts?.jobs || 0) +
+      (papersCounts?.van_receipts || 0) +
+      (papersCounts?.skipped || 0) +
+      (papersCounts?.salary_advances || 0),
   };
 
   const handleLogout = () => {

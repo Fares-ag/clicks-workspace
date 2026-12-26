@@ -80,6 +80,8 @@ const TechnicianSchema = new mongoose.Schema(
       type: Boolean,
       default: true
     },
+    /** The language the technician reads the app in; pushes follow it. */
+    app_language: { type: String, enum: ["", "en", "ar"], default: "" },
     /**
      * Set for a driver who works for a tow partner (models/Vendor.js), not
      * for us: each tow they complete is recorded as a cost from that vendor.

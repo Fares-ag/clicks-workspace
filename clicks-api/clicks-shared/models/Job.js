@@ -330,10 +330,14 @@ const JobSchema = new mongoose.Schema(
       opened_by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
       /** When the insurer (or its customer) asked: arrival is measured from here. */
       requested_at: { type: Date, default: null },
+      /** Why the case arrived after the contract's promise, typed by Sanad's office; on the insurer's monthly report. */
+      late_reason: { type: String, default: "", trim: true, maxlength: 200 },
       /**
        * A dealership's car is towed to the dealership's own service centre
        * (services/dealerCover.js): which one, and when its After-sales team
-       * received the car, had it ready and gave it back. Only on such jobs.
+       * received the car, had it ready and gave it back. An insurer's towed
+       * car goes to one of the insurer's garages, picked by its tow rules
+       * (services/towRules.js). Only on such jobs.
        */
       towDestination: {
         type: new mongoose.Schema(
@@ -346,11 +350,84 @@ const JobSchema = new mongoose.Schema(
             received_at: { type: Date, default: null },
             ready_at: { type: Date, default: null },
             returned_at: { type: Date, default: null },
+            /**
+             * An insurer's garage (services/towRules.js): its kind, how the
+             * place was chosen ("rule", "nearest", "office", "driver") and
+             * the rule that chose it.
+             */
+            kind: { type: String, default: "", maxlength: 20 },
+            chosen_by: { type: String, default: "", maxlength: 20 },
+            rule: {
+              id: { type: String, default: "" },
+              name: { type: String, default: "", maxlength: 120 },
+            },
+            /** Every change of place after the first, with its reason; the insurer sees them. */
+            changes: {
+              type: [
+                new mongoose.Schema(
+                  {
+                    from_name: { type: String, default: "", maxlength: 160 },
+                    to_name: { type: String, default: "", maxlength: 160 },
+                    reason: { type: String, default: "", maxlength: 300 },
+                    by: { type: String, default: "", maxlength: 20 },
+                    by_name: { type: String, default: "", maxlength: 120 },
+                    at: { type: Date, default: null },
+                  },
+                  { _id: false }
+                ),
+              ],
+              default: undefined,
+            },
+            /** The open hire car and the booked return of this car (services/dealerCars.js). */
+            hire_id: { type: mongoose.Schema.Types.ObjectId, ref: "HireCar", default: null },
+            return_id: { type: mongoose.Schema.Types.ObjectId, ref: "DealerCarMove", default: null },
+            /** The owner does not need a hire car. */
+            hireSkipped: {
+              type: new mongoose.Schema(
+                { at: { type: Date, default: null }, by_name: { type: String, default: "", maxlength: 120 } },
+                { _id: false }
+              ),
+              default: undefined,
+            },
+            /** When the dealership's service team was told the car is coming. */
+            advised_at: { type: Date, default: null },
+            /**
+             * The repair order the dealership's service advisor opened for
+             * the car (the Won back report counts these).
+             */
+            repairOrder: {
+              type: new mongoose.Schema(
+                {
+                  number: { type: String, default: "", maxlength: 60 },
+                  value: { type: Number, default: 0, min: 0 },
+                  kind: { type: String, enum: ["paid", "warranty", "goodwill"], default: "paid" },
+                  /** The owner had not visited for a year or more. */
+                  lapsed: { type: Boolean, default: false },
+                  opened_at: { type: Date, default: null },
+                  by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+                  by_name: { type: String, default: "", maxlength: 120 },
+                },
+                { _id: false }
+              ),
+              default: undefined,
+            },
           },
           { _id: false }
         ),
         default: undefined,
       },
+    },
+    /**
+     * A car a Sanad driver moves for a dealership (services/dealerCars.js):
+     * a repaired car back to its owner, or a hire car out. Not a breakdown,
+     * so it is never the dealership's case and never uses a covered visit.
+     */
+    dealerMove: {
+      insurer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Insurer", default: null },
+      insurerName: { type: String, default: "" },
+      move_id: { type: mongoose.Schema.Types.ObjectId, ref: "DealerCarMove", default: null },
+      kind: { type: String, default: "", maxlength: 20 },
+      caseNumber: { type: String, default: "" },
     },
     /**
      * A technician advised the car's owner to visit the workshop (POST
@@ -451,6 +528,13 @@ const JobSchema = new mongoose.Schema(
       },
     ],
     finance_notes: { type: String, default: "", maxlength: 2000 },
+    // Where the job's papers stand (models/JobPapers.js keeps them; this copy
+    // is what the lists filter on). "" while nothing was sent.
+    papers_status: {
+      type: String,
+      enum: ["", "open", "submitted", "sent_back", "accepted"],
+      default: "",
+    },
     finance_audited_by: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "FinanceUser",

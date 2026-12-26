@@ -311,6 +311,21 @@ async function captureFromPaidAttempt(attempt, { fetchImpl, timeoutMs = CAPTURE_
   }
 }
 
+const inBackground = new Set();
+
+/** Keep the card without holding up the payment it came from. */
+function captureInBackground(attempt, options) {
+  const work = captureFromPaidAttempt(attempt, options)
+    .catch((err) => console.warn("[saved-cards] could not keep the card:", err.message))
+    .finally(() => inBackground.delete(work));
+  inBackground.add(work);
+}
+
+/** Resolves when no card is still being kept (tests). */
+async function backgroundIdle() {
+  while (inBackground.size) await Promise.all([...inBackground]);
+}
+
 async function keepCardFrom(attempt, { fetchImpl } = {}) {
   try {
     if (attempt.saved_card_id) {
@@ -367,4 +382,6 @@ module.exports = {
   createCheckoutPayment,
   rememberCard,
   captureFromPaidAttempt,
+  captureInBackground,
+  backgroundIdle,
 };

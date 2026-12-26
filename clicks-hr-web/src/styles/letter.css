@@ -402,6 +402,27 @@
 .doc-form-sign-space {
   height: 13mm;
 }
+/* Signed in the app, and answered in a portal. */
+.doc-form-sign-space {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.doc-form-sign-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.doc-form-stamp {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8pt;
+  width: 100%;
+  padding-bottom: 3pt;
+  font-size: 8.5pt;
+}
+
 .doc-form-sign .doc-sign-line {
   width: 100%;
 }
