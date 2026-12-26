@@ -22,6 +22,15 @@ function isPlaceholderEmail(email) {
   return PLACEHOLDER_RE.test(String(email || ""));
 }
 
+/**
+ * The stand-in name for an account made with only a phone number: the office
+ * sees "Customer 0001" (the last four digits), never a blank.
+ */
+function standInName(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return { first_name: "Customer", last_name: digits.slice(-4) || "Sanad" };
+}
+
 /** The email as a client may see it: "" while it is still a placeholder. */
 function publicEmail(email) {
   return isPlaceholderEmail(email) ? "" : email || "";
@@ -43,4 +52,5 @@ module.exports = {
   isPlaceholderEmail,
   publicEmail,
   isUnclaimedStaffAccount,
+  standInName,
 };

@@ -40,6 +40,7 @@ const EVENTS = [
   "finished",
   "running_late",
   "cancelled",
+  "car_coming",
   "cover_ending",
   "contract_ending",
 ];
@@ -55,11 +56,25 @@ const EVENT_INFO = {
   finished: { label: "Case finished", hint: "The work is done; the case has the report" },
   running_late: { label: "Running late", hint: "No arrival within your response target" },
   cancelled: { label: "Case cancelled", hint: "The case was cancelled or closed without a visit" },
+  car_coming: {
+    label: "Car coming in",
+    hint: "A covered car is being towed to one of your service centres, with the technician's notes",
+    onlyFor: "dealer",
+  },
   cover_ending: { label: "Cover ending", hint: "Each morning at 08:00: your cars whose cover ends within 30 days" },
   contract_ending: { label: "Contract ending", hint: "Each morning at 08:00 while your contract ends within 30 days" },
 };
 
-const EMAIL_ON = ["case_opened", "finished", "running_late", "not_covered", "cancelled", "cover_ending", "contract_ending"];
+const EMAIL_ON = [
+  "case_opened",
+  "finished",
+  "running_late",
+  "not_covered",
+  "cancelled",
+  "car_coming",
+  "cover_ending",
+  "contract_ending",
+];
 const TEXT_ON = ["running_late"];
 
 /** Portal on for everything; email for the important ones; texts only when late. */
@@ -202,6 +217,15 @@ async function describe(event, c, extra) {
       return {
         title: `Running late: ${n}`,
         body: `No arrival yet for ${car}, ${late} min after the request (target ${target} min). Sanad's dispatch is on it.`,
+      };
+    }
+    case "car_coming": {
+      const note = String(extra.note || "").replace(/\s+/g, " ").trim().slice(0, 300);
+      return {
+        title: `Car coming in: ${n}`,
+        body:
+          `${car.charAt(0).toUpperCase()}${car.slice(1)}, ${c.service || "a tow"}, is being towed to ${extra.centre || "your service centre"}.` +
+          (note ? ` Technician's note: ${note}` : ""),
       };
     }
     case "cancelled": {
@@ -377,7 +401,7 @@ async function notifyInsurerCase(job, event, extra = {}) {
       const more = { ...extra };
       if (event === "on_the_way" && more.eta_minutes == null) more.eta_minutes = await etaOf(doc);
       const words = await describe(event, c, more);
-      return writeAlert(insurer, {
+      const written = await writeAlert(insurer, {
         event,
         key: caseKey(c, event),
         caseId: c.id,
@@ -386,10 +410,47 @@ async function notifyInsurerCase(job, event, extra = {}) {
         body: words.body,
         link: `/cases/${c.id}`,
       });
+      // A dealership's tow: its service team hears the car is coming once the technician is with it.
+      if (event === "arrived") await tellServiceCentre(doc, c, insurer);
+      return written;
     });
   } catch (err) {
     console.error(`[insurer-alerts] ${event} not written:`, err && err.message);
     captureHandledError(err);
+    return null;
+  }
+}
+
+/**
+ * "Car coming in" for a dealership's tow, once: where it goes and what the
+ * technician wrote. Marks the tow advised_at. Never throws.
+ */
+async function tellServiceCentre(doc, c, insurer) {
+  try {
+    const tow = doc.insurer && doc.insurer.towDestination;
+    if (!tow || !tow.branch_id || tow.advised_at) return null;
+    const full = await Insurer.findById(insurer._id).select("kind").lean();
+    if (!full || full.kind !== "dealer") return null;
+    const Job = require("../models/Job");
+    const marked = await Job.updateOne(
+      { _id: doc._id, "insurer.towDestination.branch_id": tow.branch_id, "insurer.towDestination.advised_at": null },
+      { $set: { "insurer.towDestination.advised_at": new Date() } }
+    );
+    if (marked.modifiedCount !== 1) return null;
+    const notes = await Job.findById(doc._id).select("completion_notes workshopVisitAdvised issue").lean();
+    const note = (notes && (notes.workshopVisitAdvised?.note || notes.completion_notes || notes.issue)) || "";
+    const words = await describe("car_coming", c, { centre: tow.name, note });
+    return writeAlert(insurer, {
+      event: "car_coming",
+      key: caseKey(c, "car_coming"),
+      caseId: c.id,
+      caseNumber: c.caseNumber,
+      title: words.title,
+      body: words.body,
+      link: "/incoming",
+    });
+  } catch (err) {
+    console.error("[insurer-alerts] car_coming not written:", err && err.message);
     return null;
   }
 }
@@ -420,6 +481,11 @@ function techSmsSender() {
   } catch {
     return null;
   }
+}
+
+/** The text sender in force: the one handed over, else the tech API's (also for services/insurerTrackLinks.js). */
+function smsSenderNow() {
+  return smsSender || techSmsSender();
 }
 
 async function noteOutcome(event, outcome) {
@@ -683,6 +749,8 @@ function startInsurerAlertTimers({ force = false, intervalMs = 60 * 1000 } = {})
       const now = new Date();
       await scanRunningLate({ now });
       await scanMissedSteps({ now });
+      // The driver's tracking-link texts (services/insurerTrackLinks.js); never throws.
+      await require("./insurerTrackLinks").scanTrackTexts({ now });
       const q = qatarClock(now);
       if (q.hour >= MORNING_HOUR && handle.lastMorningDay !== q.day) {
         await runMorning({ now });
@@ -762,8 +830,11 @@ async function markRead(user, insurer, { ids, all } = {}) {
   return res.modifiedCount || 0;
 }
 
-function eventList() {
-  return EVENTS.map((event) => ({ event, ...EVENT_INFO[event] }));
+/** The events a kind of account hears ("Car coming in" is a dealership's). */
+function eventList(kind) {
+  return EVENTS.filter((e) => !EVENT_INFO[e].onlyFor || EVENT_INFO[e].onlyFor === (kind === "dealer" ? "dealer" : "insurer")).map(
+    (event) => ({ event, ...EVENT_INFO[event] })
+  );
 }
 
 module.exports = {
@@ -780,6 +851,7 @@ module.exports = {
   notifyInsurerCase,
   notifyCaseOpened,
   useSmsSender,
+  smsSenderNow,
   deliverAlertEmail,
   deliverAlertText,
   scanRunningLate,

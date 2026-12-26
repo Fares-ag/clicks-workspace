@@ -1,0 +1,9 @@
+/* Hire cars and returns (pages/HireCars.jsx). */
+.hire-due { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.hire-due .card { border-color: #fecf85; box-shadow: inset 0 3px 0 #f5b041; }
+.hire-due-hd { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.hire-car { margin-bottom: 8px; }
+.dialog .hire-car { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; }
+/* On a phone the tables slide sideways, with names and numbers whole. */
+@media (max-width: 760px) { .hire-list table { min-width: 860px; } }
+@media (max-width: 420px) { .hire-due { grid-template-columns: 1fr; } }

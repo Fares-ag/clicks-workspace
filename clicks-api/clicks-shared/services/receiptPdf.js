@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { computeJobPricing } = require("../utils/jobPricing");
+const { publicEmail } = require("../utils/staffAccount");
 
 const BRAND = {
   company: "Sanad RSA",
@@ -9,7 +10,7 @@ const BRAND = {
   legal: "QTree LLC (QFC No. 03245)",
   country: "State of Qatar",
   city: "Doha",
-  support: "7009 0118",
+  support: "7009 0220",
 };
 
 /**
@@ -284,7 +285,7 @@ function accountFromJob(job = {}) {
   return {
     name: `${account.first_name || ""} ${account.last_name || ""}`.trim(),
     mobile: String(account.phone_number || "").trim(),
-    email: String(account.email || "").trim(),
+    email: publicEmail(account.email).trim(),
     clientId: String(account.client_id || "").trim(),
   };
 }
@@ -294,7 +295,7 @@ function customerIdentity(job = {}) {
   return {
     name: String(job.clientName || account.name || "").trim(),
     mobile: String(job.clientMobileNumber || account.mobile || "").trim(),
-    email: String(job.clientEmail || account.email || "").trim(),
+    email: (publicEmail(job.clientEmail) || account.email || "").trim(),
     clientId: account.clientId,
     vehicle: [job.vehicleMake, job.vehicleModel, job.vehicleYear]
       .filter((part) => part != null && String(part).trim())

@@ -155,7 +155,7 @@ async function updateCustomer(req, res) {
     }
 
     const before = await Customer.findById(req.params.id)
-      .select("status first_name last_name")
+      .select("status first_name last_name name_pending")
       .lean();
     if (!before) return res.status(404).json({ message: "Customer not found" });
     // The list's name search reads search_name, which only a save() refreshes.
@@ -163,6 +163,16 @@ async function updateCustomer(req, res) {
       update.search_name = normalizeSearchName(
         `${update.first_name || before.first_name || ""} ${update.last_name || before.last_name || ""}`
       );
+    }
+
+    // The office entered the real name of someone who signed up with only a
+    // number: their app stops asking for it.
+    if (
+      before.name_pending &&
+      ((update.first_name && update.first_name !== before.first_name) ||
+        (update.last_name && update.last_name !== before.last_name))
+    ) {
+      update.name_pending = false;
     }
 
     const customer = await Customer.findByIdAndUpdate(

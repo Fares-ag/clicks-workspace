@@ -26,4 +26,9 @@ The technician's name, phone and photo, what a customer paid, and Sanad's
 costs. While a case is open it sees the technician's position and the
 minutes to arrival.
 
-The map uses OpenStreetMap tiles, which need no key.
+## Maps
+
+The maps are Google Maps in a light grey style (`src/maps.js`), in the page's
+language. A build needs `VITE_GOOGLE_MAPS_API_KEY`, the same browser key as the
+admin site; never commit it. Without a key, or if Google does not load or
+refuses the key, `BackupMap.jsx` shows OpenStreetMap instead.

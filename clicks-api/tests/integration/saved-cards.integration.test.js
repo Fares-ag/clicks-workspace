@@ -79,7 +79,10 @@ const jobWebhook = (job, session, extra = {}) =>
     ...extra,
   });
 
-const listCards = (customer) => request(techApp).get("/api/payment-cards").set(as(customer));
+const listCards = async (customer) => {
+  await savedCards.backgroundIdle();
+  return request(techApp).get("/api/payment-cards").set(as(customer));
+};
 
 /** A customer pays a job on SkipCash's page and ticks "Save Card". */
 async function payAndSave(customer, { tokenId = "tok-visa-1111", card = {}, price = 150 } = {}) {
@@ -88,6 +91,7 @@ async function payAndSave(customer, { tokenId = "tok-visa-1111", card = {}, pric
   sc.saveCardOn(session.payment_id, { tokenId, ...card });
   sc.setStatus(session.payment_id, 2);
   expect((await jobWebhook(job, session)).status).toBe(200);
+  await savedCards.backgroundIdle();
   return { job, session };
 }
 
@@ -135,6 +139,7 @@ describe("Keeping a card", () => {
     sc.setStatus(session.payment_id, 2);
     // The webhook claims a token SkipCash's own record does not have.
     await jobWebhook(job, session, { TokenId: "tok-forged", CardNubmer: "400000******0002" });
+    await savedCards.backgroundIdle();
     expect(await SavedCard.countDocuments()).toBe(0);
   });
 
@@ -170,6 +175,7 @@ describe("Keeping a card", () => {
     payment.cardType = "Apple Pay";
     sc.setStatus(session.payment_id, 2);
     await jobWebhook(job, session);
+    await savedCards.backgroundIdle();
     expect(await SavedCard.countDocuments()).toBe(0);
   });
 
@@ -196,7 +202,34 @@ describe("Keeping a card", () => {
     const hook = await jobWebhook(job, session);
     expect(hook.status).toBe(200);
     expect((await Job.findById(job._id)).payment_status).toBe("paid");
+    await savedCards.backgroundIdle();
     expect(await SavedCard.countDocuments()).toBe(0);
+  });
+
+  test("the job is paid at once, while SkipCash is still being asked about the card", async () => {
+    const customer = await seedCustomer();
+    const job = await seedCustomerJob({ customer, jobStatus: "completed", price: 150 });
+    const session = (await jobSession(customer, job)).body;
+    sc.saveCardOn(session.payment_id, { tokenId: "tok-late" });
+    sc.setStatus(session.payment_id, 2);
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    savedCards.setFetchImpl(async (...args) => {
+      await gate;
+      return sc.fetch(...args);
+    });
+    try {
+      expect((await jobWebhook(job, session)).status).toBe(200);
+      expect((await Job.findById(job._id)).payment_status).toBe("paid");
+      expect(await SavedCard.countDocuments()).toBe(0);
+    } finally {
+      release();
+      await savedCards.backgroundIdle();
+      savedCards.setFetchImpl(sc.fetch);
+    }
+    expect(await SavedCard.countDocuments()).toBe(1);
   });
 
   test("a slow SkipCash does not hold up the payment", async () => {

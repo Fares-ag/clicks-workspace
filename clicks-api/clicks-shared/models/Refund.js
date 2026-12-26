@@ -34,7 +34,7 @@ const RefundSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0.01 },
     currency: { type: String, default: "QAR" },
     reason: { type: String, required: true, trim: true, maxlength: 1000 },
-    /** Where the case came from: admin | finance | duplicate_capture | membership_duplicate | cancellation | provider | system */
+    /** Where the case came from: admin | finance | duplicate_capture | paid_after_cancel | membership_duplicate | cancellation | provider | system */
     source: { type: String, default: "admin" },
     /** Provider refunds go through SkipCash; cash or portal refunds are `manual`. */
     method: { type: String, enum: ["provider", "manual"], default: "provider" },

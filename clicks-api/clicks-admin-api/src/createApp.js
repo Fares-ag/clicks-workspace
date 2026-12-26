@@ -49,8 +49,11 @@ function createAdminApp() {
     );
   }
 
+  // The driver's tracking page (routes/track.js) has no sign-in: the same
+  // origins are allowed there, but never with credentials.
+  const isTrackRequest = (req) => /^\/api\/(track|help)(\/|$)/.test(String(req.path || req.url || ""));
   app.use(
-    cors({
+    cors((req, done) => done(null, {
       origin: (origin, cb) => {
         // No Origin header: same-origin, curl, health checks, native apps.
         if (!origin) return cb(null, true);
@@ -60,7 +63,7 @@ function createAdminApp() {
         // misconfigured front end as HTTP 500 instead of a plain CORS denial.
         return cb(null, false);
       },
-      credentials: true,
+      credentials: !isTrackRequest(req),
       // The finance portal runs on a different origin and reads the CSV export's
       // filename from Content-Disposition; without this the header is invisible
       // to fetch() and the server can never rename the download.
@@ -71,7 +74,7 @@ function createAdminApp() {
       // Now it remembers the answer for 2 hours (Chrome's ceiling; Safari and
       // Firefox keep it for less).
       maxAge: 7200,
-    })
+    }))
   );
   app.use(compression());
   app.use(express.json({ limit: "1mb" }));
@@ -142,6 +145,9 @@ function createAdminApp() {
   app.use("/api/sources", sourceRoutes);
   app.use("/api/jobs", jobRoutes);
   app.use("/api/leads", require("./routes/leads"));
+  // The office phone system: the office computer's side, then the staff side.
+  app.use("/api/phone-link", require("./routes/phoneLink"));
+  app.use("/api/phone-calls", require("./routes/phoneCalls"));
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/notifications", require("./routes/notifications"));
   app.use("/api/faqs", faqRoutes);
@@ -158,6 +164,10 @@ function createAdminApp() {
   // The insurance portal (an insurer's own staff) and its admin side.
   app.use("/api/insurer", require("./routes/insurerPortal"));
   app.use("/api/insurers", require("./routes/insurers"));
+  // The driver's tracking link: public, no sign-in (routes/track.js).
+  app.use("/api/track", require("./routes/track"));
+  // A car's QR sticker: public, no sign-in (routes/help.js).
+  app.use("/api/help", require("./routes/help"));
   // Before /api/finance: the finance portal's payroll approval has its own role check.
   app.use("/api/finance/payroll", require("./routes/financePayroll"));
   app.use("/api/finance/office-attendance", require("./routes/officeAttendance").finance);

@@ -6,6 +6,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { ago } from "../format.js";
 import { BELL, EventIcon, Svg, askDesktop, beep, desktopAsked, desktopState, primeSound, showDesktop } from "./alertKit.jsx";
+import { demoOn } from "../demo/demoMode.js";
 
 const POLL_MS = 20000;
 const SHOWN = 8;
@@ -40,7 +41,8 @@ export default function AlertBell() {
       data.alerts.forEach((a) => seen.current.add(a.id));
       setList(data.alerts);
       setUnread(data.unread);
-      if (fresh.length) {
+      // The demo shows sample alerts only: no sound, no desktop notification.
+      if (fresh.length && !demoOn()) {
         beep();
         fresh.slice(0, 3).forEach((a) => showDesktop(a, openAlert));
       }
@@ -119,7 +121,7 @@ export default function AlertBell() {
               </button>
             ) : null}
           </div>
-          {desktop === "default" && !asked ? (
+          {desktop === "default" && !asked && !demoOn() ? (
             <div className="bell-ask">
               <span>Get a desktop alert when something happens on a case, even in another tab.</span>
               <button type="button" className="btn sm" onClick={turnOn}>

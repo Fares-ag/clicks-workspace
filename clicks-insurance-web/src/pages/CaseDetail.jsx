@@ -5,6 +5,8 @@ import Icon from "../components/Icons.jsx";
 import MapView from "../components/MapView.jsx";
 import { Loading, Note, StatusPill } from "../components/Bits.jsx";
 import ProofCard from "../components/Proof.jsx";
+import TrackLinkCard from "../components/TrackLinkCard.jsx";
+import DestinationCard from "../components/DestinationCard.jsx";
 import { ago, clock, minutes, phone, service, when } from "../format.js";
 import { t } from "../terms.js";
 
@@ -232,8 +234,13 @@ export default function CaseDetail() {
             <div>
               <div className="mut">Visits left for this car</div>
               <b>{u && u.visitLimit != null ? `${u.visitsLeft} of ${u.visitLimit}` : "No limit"}</b>
+              {data.plan ? <div className="mut">{`On the ${data.plan.name} plan`}</div> : null}
+              {data.waiting && !data.waiting.passed ? (
+                <div className="mut">{`Waiting period of ${data.waiting.days} days, until ${when(data.waiting.ends_at)}`}</div>
+              ) : null}
             </div>
           </div>
+          <DestinationCard c={c} onChanged={load} />
           {c.status === "completed" ? <ProofCard c={c} /> : null}
         </div>
 
@@ -269,14 +276,9 @@ export default function CaseDetail() {
                   <b>{c.note}</b>
                 </>
               ) : null}
-              {c.rating ? (
-                <>
-                  <span>Driver's rating</span>
-                  <b>{c.rating} of 5</b>
-                </>
-              ) : null}
             </div>
           </div>
+          <TrackLinkCard c={c} />
         </div>
       </div>
     </>

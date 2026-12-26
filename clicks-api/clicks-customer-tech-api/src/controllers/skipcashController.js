@@ -17,6 +17,7 @@ const {
   settleJobAttempt,
   liveCheckJobAttempts,
   cancelPendingJobAttempts,
+  paidAfterCancelAttempt,
   jobPricingPayload,
 } = require("../../../clicks-shared/services/jobPayment");
 const {
@@ -29,6 +30,8 @@ const {
   findAttemptByProviderId,
   cancelAttemptLocally,
   pendingAttempts,
+  linkTooOld,
+  linkReusable,
   alertOps,
 } = require("../../../clicks-shared/services/paymentAttempts");
 
@@ -150,7 +153,8 @@ function sessionResponse(attempt, { amount, cfg, pricing, reused }) {
  * Open (or reuse) the card checkout for a job. Double taps, a second device
  * and "Back, Pay again" all get the same live SkipCash link: the per-job lock
  * serialises callers and the newest pending attempt is reused when SkipCash
- * says it is still payable for the same amount. A new link freezes the price.
+ * says it is still payable for the same amount and it is not old (see
+ * linkReusable). A new link freezes the price.
  */
 const createSession = async (req, res) => {
   try {
@@ -204,6 +208,7 @@ const createSession = async (req, res) => {
           if (
             attempt === open[0] &&
             attempt.pay_url &&
+            !linkTooOld(attempt) &&
             amountsMatch(attempt.amount, amount) &&
             sameCard(attempt, card)
           ) {
@@ -227,6 +232,7 @@ const createSession = async (req, res) => {
         if (
           settled.state === "pending" &&
           isReusableStatus(remote.statusId) &&
+          linkReusable(attempt, remote.statusId) &&
           (remote.payUrl || attempt.pay_url) &&
           amountsMatch(attempt.amount, amount) &&
           sameCard(attempt, card)
@@ -236,14 +242,14 @@ const createSession = async (req, res) => {
           );
         }
         if (settled.state === "pending") {
-          // Live but for another amount (price changed before the lock
-          // existed), or for another way to pay (a saved card instead of the
+          // Live but too old, for another amount (price changed before the
+          // lock existed), or for another way to pay (a saved card instead of the
           // page, or back): retire it; if it is ever paid it is still recorded.
           if (!sameCard(attempt, card)) assertNotMidPayment(remote.statusId);
           await cancelAttemptLocally(
             attempt._id,
             sameCard(attempt, card)
-              ? "superseded by a new amount"
+              ? "superseded by a new link"
               : "superseded: the customer chose another way to pay"
           );
         }
@@ -326,6 +332,21 @@ const getStatus = async (req, res) => {
       });
     }
 
+    // The job was cancelled before the payment arrived: it is being returned.
+    const returned = async (current) => {
+      const attempt = await paidAfterCancelAttempt(current);
+      if (!attempt) return null;
+      return {
+        payment_status: current.payment_status,
+        job_status: current.job_status,
+        refund_opened: true,
+        amount: formatAmount(attempt.amount) || "0.00",
+        pricing: await jobPricingPayload(current),
+      };
+    };
+    const already = await returned(job);
+    if (already) return res.json(already);
+
     const open = await pendingAttempts({ jobId: job._id });
     if (!open.length) {
       // Pre-ledger jobs: a payment id stored on the job but no attempt row.
@@ -347,6 +368,8 @@ const getStatus = async (req, res) => {
       source: "poll",
     });
     const pricing = await jobPricingPayload(check.job || job);
+    const returning = await returned(check.job || job);
+    if (returning) return res.json(returning);
     if (check.paid) {
       return res.json({
         payment_status: check.job?.payment_status || "paid",

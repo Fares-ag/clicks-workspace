@@ -332,9 +332,10 @@ describe("Head office analytics", () => {
     const res = await get(`/api/super/insights/customers?from=${today()}&to=${today()}`);
     expect(res.status).toBe(200);
     const of = (code) => res.body.countries.find((c) => c.code === code);
-    // Both customers signed up in Qatar; each country counts who it served.
-    expect(of("QA").customers).toMatchObject({ total: 2, new: 2, active: 2 });
-    expect(of("EG").customers).toMatchObject({ total: 0, active: 1 });
+    // A customer is a phone number on the country's jobs (21 Dec 2026: most
+    // book by phone with no app account). Both app accounts signed up in Qatar.
+    expect(of("QA").customers).toMatchObject({ total: 2, new: 2, active: 2, app_accounts: 2, app_signups: 2 });
+    expect(of("EG").customers).toMatchObject({ total: 1, new: 1, active: 1, app_accounts: 0 });
     expect(of("EG").leads).toMatchObject({ total: 2, converted: 1, conversion: 50 });
     expect(of("QA").leads).toMatchObject({ total: 1, lost: 1, conversion: 0 });
     expect(of("AE").leads.total).toBe(0);
@@ -448,8 +449,10 @@ describe("Head office analytics", () => {
       running: true,
     });
     expect(of("EG").target.forecast_revenue.amount).toBeGreaterThanOrEqual(5000);
-    expect(of("EG").unpaid).toMatchObject({ jobs: 1, amount: { amount: 2500, currency: "EGP", usd: 50 } });
-    expect(of("EG").unpaid.buckets.find((b) => b.key === "older")).toMatchObject({ jobs: 1 });
+    // It has no payment method, so the system cannot tell whether it was paid:
+    // it is listed apart, not as money a customer owes.
+    expect(of("EG").unpaid).toMatchObject({ jobs: 0, amount: { amount: 0, currency: "EGP" } });
+    expect(of("EG").unpaid.not_recorded).toMatchObject({ jobs: 1, amount: { amount: 2500, currency: "EGP", usd: 50 }, not_checked: 1 });
     expect(of("QA").unpaid.jobs).toBe(0);
 
     expect(res.body.total).toMatchObject({
@@ -457,7 +460,9 @@ describe("Head office analytics", () => {
       missing_rate: [],
       jobs: 3,
       revenue_usd: 300,
-      unpaid_usd: 50,
+      unpaid_usd: 0,
+      not_recorded_usd: 50,
+      not_recorded_jobs: 1,
       target_revenue_usd: 200,
     });
     expect(res.body.total.share_of_revenue.map((s) => [s.code, s.usd]).sort()).toEqual([

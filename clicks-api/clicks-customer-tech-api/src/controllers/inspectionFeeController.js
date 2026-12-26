@@ -23,6 +23,8 @@ const {
   recordCreatedAttempt,
   ensureAttempt,
   cancelAttemptLocally,
+  linkTooOld,
+  linkReusable,
 } = require("../../../clicks-shared/services/paymentAttempts");
 const {
   FEE_KIND,
@@ -152,6 +154,7 @@ const createSession = async (req, res) => {
         if (
           attempt === open[0] &&
           attempt.pay_url &&
+          !linkTooOld(attempt) &&
           amountsMatch(attempt.amount, amount) &&
           sameCard(attempt, card)
         ) {
@@ -173,6 +176,7 @@ const createSession = async (req, res) => {
       if (
         settled.state === "pending" &&
         isReusableStatus(remote.statusId) &&
+        linkReusable(attempt, remote.statusId) &&
         (remote.payUrl || attempt.pay_url) &&
         amountsMatch(attempt.amount, amount) &&
         sameCard(attempt, card)

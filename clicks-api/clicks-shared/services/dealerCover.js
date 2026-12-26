@@ -152,6 +152,7 @@ function shownPlan(plan, { withPrice = true } = {}) {
     visitLimit: plan.visitLimit == null ? null : Number(plan.visitLimit),
     towLimit: plan.towLimit == null ? null : Number(plan.towLimit),
     partsIncluded: !!plan.partsIncluded,
+    waitingDays: plan.waitingDays == null ? null : Number(plan.waitingDays),
     ...(withPrice ? { pricePerCar: Number(plan.pricePerCar) || 0 } : {}),
     isActive: plan.isActive !== false,
   };
@@ -596,9 +597,24 @@ async function namesFor(insurerId, vehicles) {
  * dealership has: its plan and its limits, its showroom, handover and invoice.
  */
 async function decorateCarRows(insurer, rows, vehicles) {
-  if (!isDealer(insurer) || !rows.length) return rows;
+  if (!rows.length) return rows;
   const { plans, branches } = await namesFor(insurer._id, vehicles);
   const byId = new Map(vehicles.map((v) => [String(v._id), v]));
+  // An insurer's car on one of its plans: the plan's name and limits (services/insurerCover.js).
+  if (!isDealer(insurer)) {
+    return rows.map((row) => {
+      const v = byId.get(row.id) || {};
+      const plan = v.plan_id ? plans.get(String(v.plan_id)) : null;
+      if (!plan) return { ...row, plan: null };
+      const visitLimit = plan.visitLimit == null ? null : Number(plan.visitLimit);
+      // The row's status counted the account's own limit: count the plan's instead.
+      let status = row.status;
+      const onCover = ["on", "ending", "used"].includes(status?.key);
+      if (onCover && visitLimit != null && row.visits >= visitLimit) status = { key: "used", text: "Visits used" };
+      else if (status?.key === "used") status = { key: "on", text: "On cover" };
+      return { ...row, plan: { id: String(plan._id), name: plan.name }, visitLimit, status };
+    });
+  }
   return rows.map((row) => {
     const v = byId.get(row.id) || {};
     const plan = v.plan_id ? plans.get(String(v.plan_id)) : null;

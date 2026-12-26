@@ -43,11 +43,15 @@ function shown(insurer) {
     contractStart: o.contractStart || null,
     contractEnd: o.contractEnd || null,
     responseTargetMinutes: Number(o.responseTargetMinutes) || 60,
+    waitingDays: Number(o.waitingDays) || 0,
     feePerVisit: Number(o.feePerVisit) || 0,
     feePerTow: Number(o.feePerTow) || 0,
     feePerCarPerYear: Number(o.feePerCarPerYear) || 0,
+    feePerCarMove: Number(o.feePerCarMove) || 0,
     hotline: o.hotline || "",
     showNameInApp: o.showNameInApp !== false,
+    // Text the driver a tracking link (services/insurerTrackLinks.js).
+    trackTextsEnabled: Boolean(o.trackTextsEnabled),
     twoStepRequired: Boolean(o.twoStepRequired),
     kind: o.kind === "dealer" ? "dealer" : "insurer",
     createdAt: o.createdAt,
@@ -102,6 +106,7 @@ function termsFrom(body) {
   if (body.email !== undefined) out.email = str(body.email, { maxLength: 200 }).trim().toLowerCase();
   if (body.hotline !== undefined) out.hotline = str(body.hotline, { maxLength: 40 }).trim();
   if (body.showNameInApp !== undefined) out.showNameInApp = body.showNameInApp !== false && body.showNameInApp !== "false";
+  if (body.trackTextsEnabled !== undefined) out.trackTextsEnabled = body.trackTextsEnabled === true || body.trackTextsEnabled === "true";
   if (body.isActive !== undefined) out.isActive = Boolean(body.isActive);
   if (body.coveredServices !== undefined) {
     if (!Array.isArray(body.coveredServices)) throw refuse(400, "BAD_SERVICES", "Choose the services from the list");
@@ -117,6 +122,7 @@ function termsFrom(body) {
     ["feePerVisit", amountOf(body, "feePerVisit")],
     ["feePerTow", amountOf(body, "feePerTow")],
     ["feePerCarPerYear", amountOf(body, "feePerCarPerYear")],
+    ["feePerCarMove", amountOf(body, "feePerCarMove")],
   ]) {
     if (value !== undefined) out[key] = value;
   }
@@ -124,6 +130,11 @@ function termsFrom(body) {
     const n = num(body.responseTargetMinutes, { min: 5, max: 1440, integer: true });
     if (n == null) throw refuse(400, "BAD_NUMBER", "The arrival promise is in whole minutes, 5 or more");
     out.responseTargetMinutes = n;
+  }
+  if (body.waitingDays !== undefined) {
+    const n = body.waitingDays === "" || body.waitingDays === null ? 0 : num(body.waitingDays, { min: 0, max: 365, integer: true });
+    if (n == null) throw refuse(400, "BAD_NUMBER", "The waiting period is in whole days, from 0 to 365");
+    out.waitingDays = n;
   }
   return out;
 }
@@ -185,6 +196,19 @@ const createInsurer = handler(async (req, res) => {
   });
   await recordAudit({ req, action: "insurer.created", entityType: "Insurer", entityId: insurer._id, changes: { name: insurer.name } });
   res.status(201).json({ insurer: shown(insurer) });
+});
+
+/**
+ * GET /:id/driver-scores?quarter=2026-Q4 : what drivers of this account's
+ * cars said. `report` is the quarter's totals, the only part that may be
+ * given to the insurer; `answers` is for Sanad alone.
+ */
+const driverScores = handler(async (req, res) => {
+  const insurer = await own(req);
+  const scores = require("../../../clicks-shared/services/driverScores");
+  const asked = str(req.query?.quarter, { maxLength: 10 }).trim();
+  if (asked && !scores.cleanQuarter(asked)) throw refuse(400, "BAD_QUARTER", "A quarter is written as 2026-Q4");
+  res.json(await scores.quarterOf(insurer, asked || null));
 });
 
 /** GET /:id : the insurer, its logins and its cars in numbers. */
@@ -358,7 +382,11 @@ const importCars = handler(async (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   if (!rows || !rows.length) throw refuse(400, "NO_ROWS", "The list is empty");
   if (rows.length > 2000) throw refuse(400, "TOO_MANY", "Send at most 2000 cars at a time");
-  const result = await cover.importVehicles(insurer, rows, { addedBy: `Sanad (${req.user?.email || "admin"})` });
+  const result = await cover.importVehicles(insurer, rows, {
+    addedBy: `Sanad (${req.user?.email || "admin"})`,
+    via: "office",
+    fileName: str(req.body?.fileName, { maxLength: 200 }),
+  });
   await recordAudit({
     req,
     action: "insurer.cars_imported",
@@ -433,14 +461,64 @@ const coverCheck = handler(async (req, res) => {
     found.open_case = open ? { id: String(open._id), caseNumber: open.insurer?.caseNumber || "" } : null;
     if (found.covered) found.note = cover.coverNote(found);
     // A dealership's car: the service centres a tow may go to, the nearest for its brand first.
-    await dealerCover.addTowChoices(found, {
-      lat: req.query.lat,
-      lng: req.query.lng,
-      location: str(req.query.location, { maxLength: 300 }),
-      jobType,
-    });
+    // An insurer's car: its garages, and the one its tow rules give (services/towRules.js).
+    const place = { lat: req.query.lat, lng: req.query.lng, location: str(req.query.location, { maxLength: 300 }), jobType };
+    await dealerCover.addTowChoices(found, place);
+    await require("../../../clicks-shared/services/towRules").addGarageChoices(found, place);
   }
   res.json(found);
+});
+
+// ---------------------------------------------------------------- where a tow goes
+
+/** GET /jobs/:jobId/destinations : the garages (or service centres) a covered tow may go to. */
+const jobDestinations = handler(async (req, res) => {
+  const towRules = require("../../../clicks-shared/services/towRules");
+  const id = str(req.params.jobId, { maxLength: 40 });
+  if (!mongoose.isValidObjectId(id)) throw refuse(404, "NOT_FOUND", "That job was not found");
+  const job = await Job.findById(id).select("insurer locationCoordinates").lean();
+  if (!job || !job.insurer?.insurer_id) throw refuse(404, "NOT_FOUND", "That job is not an insurer's case");
+  const insurer = await Insurer.findById(job.insurer.insurer_id).select("kind").lean();
+  const c = job.locationCoordinates?.coordinates;
+  const point = Array.isArray(c) && c.length >= 2 ? { lat: Number(c[1]), lng: Number(c[0]) } : null;
+  const places =
+    insurer && insurer.kind === "dealer"
+      ? await require("../../../clicks-shared/services/dealerCover").serviceCentresFor(job.insurer.insurer_id, "", point)
+      : await towRules.garagesFor(job.insurer.insurer_id, { point });
+  res.json({ current: towRules.shownDestination(job.insurer.towDestination), places });
+});
+
+/** POST /jobs/:jobId/destination { branch_id, reason } : dispatch sends the car somewhere else. */
+const moveJobDestination = handler(async (req, res) => {
+  const towRules = require("../../../clicks-shared/services/towRules");
+  const id = str(req.params.jobId, { maxLength: 40 });
+  let moved;
+  try {
+    moved = await towRules.changeDestination(id, {
+      branchId: str(req.body?.branch_id, { maxLength: 40 }),
+      reason: str(req.body?.reason, { maxLength: 300 }),
+      by: "office",
+      byName: req.user?.name || req.user?.email || "Sanad's office",
+    });
+  } catch (err) {
+    if (err instanceof towRules.TowRuleError) throw refuse(err.status, err.code, err.message);
+    throw err;
+  }
+  await recordAudit({
+    req,
+    action: "insurer.case_destination_changed",
+    entityType: "Job",
+    entityId: moved.job._id,
+    changes: { to: moved.destination.name, reason: moved.destination.changes.at(-1).reason },
+  });
+  await recordInsurerActivity(req, {
+    insurerId: moved.job.insurer.insurer_id,
+    action: "cases.destination_changed",
+    target: { kind: "case", id: moved.job._id, name: moved.job.insurer.caseNumber || "" },
+    summary: `Sanad's office sent case ${moved.job.insurer.caseNumber || ""} to ${moved.destination.name}`.replace(/\s+/g, " ").trim(),
+    details: { reason: moved.destination.changes.at(-1).reason },
+  });
+  res.json({ destination: towRules.shownDestination(moved.destination) });
 });
 
 // ---------------------------------------------------------------- tow partners
@@ -522,6 +600,7 @@ module.exports = {
   listInsurers,
   createInsurer,
   getInsurer,
+  driverScores,
   updateInsurer,
   createUser,
   updateUser,
@@ -531,6 +610,8 @@ module.exports = {
   cancelCar: setCarStatus("cancelled"),
   restoreCar: setCarStatus("active"),
   coverCheck,
+  jobDestinations,
+  moveJobDestination,
   listTowPartners,
   updateTowPartner,
   setPartnerDriver,

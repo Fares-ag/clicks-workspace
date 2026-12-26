@@ -8,6 +8,8 @@ const { authLimiter, otpLimiter, refreshLimiter } = require("../middleware/rateL
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 
 router.post("/register", authLimiter, requirePublicSignup, customerController.register);
+// Number + code only; the name, email and password come later, or never.
+router.post("/register/quick", otpLimiter, requirePublicSignup, customerController.quickRegister);
 router.post("/login", authLimiter, customerController.login);
 // Sign in with a code by text message (the password above stays as fallback).
 router.post("/login/otp/send", otpLimiter, customerController.sendLoginOTP);

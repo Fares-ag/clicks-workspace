@@ -8,6 +8,11 @@ const KEY = "sanad-insurance-lang";
 
 function readLang() {
   try {
+    // The driver's pages (/t/<token>, /h/<code>): the link's own ?lang comes first.
+    if (/^\/[th]\//.test(window.location.pathname)) {
+      const linked = new URLSearchParams(window.location.search).get("lang");
+      if (linked === "ar" || linked === "en") return linked;
+    }
     const saved = localStorage.getItem(KEY);
     if (saved === "ar" || saved === "en") return saved;
     const asked = new URLSearchParams(window.location.search).get("lang");

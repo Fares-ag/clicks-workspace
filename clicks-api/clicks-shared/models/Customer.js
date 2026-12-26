@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { normalizeSearchName, digitsOnly } = require("../utils/searchFields");
+const { isPlaceholderEmail } = require("../utils/staffAccount");
 
 const CustomerSchema = new mongoose.Schema(
   {
@@ -42,6 +43,10 @@ const CustomerSchema = new mongoose.Schema(
     // app's sign-up is allowed to claim the number.
     account_origin: { type: String, enum: ["app", "staff"], default: "app" },
     claimed_at: { type: Date, default: null },
+    // Signed up with only a phone number and a code: first_name/last_name
+    // hold a stand-in ("Customer 0001", so dispatch has something to read)
+    // until the customer or the office enters the real name.
+    name_pending: { type: Boolean, default: false },
     created_by_admin: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     // A technician made this account while selling the customer a package.
     created_by_technician: { type: mongoose.Schema.Types.ObjectId, ref: "Technician", default: null },
@@ -123,6 +128,15 @@ CustomerSchema.pre('save', async function(next) {
     }
   }
   next();
+});
+
+// A stand-in email never leaves the server, also when the customer is part of
+// a job or booking that is sent out.
+CustomerSchema.set("toJSON", {
+  transform(_doc, ret) {
+    if (isPlaceholderEmail(ret.email)) ret.email = "";
+    return ret;
+  },
 });
 
 module.exports = mongoose.model("Customer", CustomerSchema);

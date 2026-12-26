@@ -10,6 +10,8 @@ import { useGetVehicleMakesQuery, useGetVehicleModelsByMakeQuery } from "../../s
 import CustomSelect from "../../components/CustomSelect.jsx";
 import PhoneInput from "../../components/PhoneInput.jsx";
 import LocationPreview from "../../components/LocationPreview.jsx";
+import { PhoneIcon } from "../../components/CallerCard.jsx";
+import { phoneSource } from "../../utils/phoneCalls";
 import { JOB_TYPE_OPTIONS } from "../../constants/jobTypes";
 import {
   DEFAULT_COUNTRY_CODE,
@@ -176,6 +178,8 @@ function AddNewLead() {
   const { id: leadId } = useParams();
   const isEdit = Boolean(leadId);
   const serviceRequestData = location.state?.serviceRequestData;
+  // Opened from the caller card or a missed call.
+  const fromCall = isEdit ? null : location.state?.fromCall || null;
 
   // A new lead's phone box starts on the country being worked in (+20 in
   // Egypt's office); EMPTY_FORM is made before that country is known.
@@ -257,6 +261,27 @@ function AddNewLead() {
     setFormData((prev) => (prev.source ? prev : { ...prev, source: appSource._id }));
   }, [serviceRequestData, sources]);
 
+  // A call opened as a new lead: who it is once, and the source when it loads.
+  const prefilledFromCall = useRef("");
+  useEffect(() => {
+    if (!fromCall || prefilledFromCall.current === location.key) return;
+    prefilledFromCall.current = location.key;
+    const countryCode = countryCodeFromPhone(fromCall.phone, marketCallingCode());
+    setFormData((prev) => ({
+      ...prev,
+      clientName: fromCall.name || prev.clientName,
+      customer_id: fromCall.customerId || "",
+      ...(fromCall.phone
+        ? { countryCode, clientMobileNumber: toLocalDigits(fromCall.phone, countryCode) }
+        : {}),
+    }));
+  }, [fromCall, location.key]);
+  const callSource = fromCall ? phoneSource(sources) : null;
+  useEffect(() => {
+    if (!callSource) return;
+    setFormData((prev) => (prev.source ? prev : { ...prev, source: callSource._id }));
+  }, [callSource]);
+
   // Editing: fill the form once per lead. A refetch (another tab, a socket
   // event) must not wipe what is being typed; only changed fields are saved.
   const hydratedFor = useRef(null);
@@ -317,6 +342,7 @@ function AddNewLead() {
         customer_id: formData.customer_id || undefined,
         customer_vehicle_id: formData.customer_vehicle_id || undefined,
         service_request_id: formData.service_request_id || undefined,
+        phone_call_id: fromCall?.callId || undefined,
       }).unwrap();
       const newId = result?.lead?.lead_id || result?.lead?._id;
       if (result?.possible_duplicate && newId) {
@@ -373,6 +399,20 @@ function AddNewLead() {
         </button>
         <h1 className="add-new-job-title">{isEdit ? "Edit Lead" : "Add New Lead"}</h1>
       </div>
+
+      {fromCall && (
+        <div className="from-call-strip" role="status">
+          <span><PhoneIcon /></span>
+          <div>
+            <b>Started from a call.</b>{" "}
+            {fromCall.phone
+              ? callSource
+                ? "The phone number and the source are filled in."
+                : "The phone number is filled in."
+              : "The caller's number is hidden, so ask for it."}
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="add-new-job-form">
         <div className="add-new-job-card">

@@ -6,7 +6,8 @@ import {
   useMarkLeadLostMutation,
 } from "../../store/leadApi";
 import { currentMarket, marketPlace } from "../../utils/market";
-import { InsurerTag } from "../../components/InsurerCover.jsx";
+import { CarMoveTag, InsurerTag } from "../../components/InsurerCover.jsx";
+import { CustomerCalls } from "../../components/PhoneCalls.jsx";
 import "../SOSInbox/SOSInbox.css";
 import "../JobManagement/AddNewJob.css";
 
@@ -129,6 +130,11 @@ function LeadDetails() {
             <p><strong>Internal notes:</strong> {lead.internalNotes}</p>
           )}
           <p><strong>Source:</strong> {sourceName}{lead.subSource ? ` / ${lead.subSource}` : ""}</p>
+          {lead.dealerMove && (
+            <p>
+              <strong>Car move:</strong> <CarMoveTag move={lead.dealerMove} /> not a breakdown, the owner is not charged
+            </p>
+          )}
           {lead.insurer?.insurer_id && (
             <p>
               <strong>Insurer:</strong> <InsurerTag insurer={lead.insurer} />{" "}
@@ -185,6 +191,8 @@ function LeadDetails() {
           )}
         </div>
       </div>
+
+      <CustomerCalls kind="lead" id={id} />
 
       {isOpen && (
         <div className="add-new-job-actions" style={{ marginBottom: 24, gap: 12 }}>

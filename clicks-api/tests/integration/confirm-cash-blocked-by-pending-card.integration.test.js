@@ -118,14 +118,44 @@ describe("Technician cash confirmation (scenarios 80, 85)", () => {
     expect(receipt.provider_payment_id).toBe(session.payment_id);
   });
 
-  test("cash is refused when SkipCash cannot be reached to rule out a card payment", async () => {
+  test("SkipCash down: plain cash is asked about first, then taken when the technician insists", async () => {
+    const customer = await seedCustomer();
+    const job = await seedCustomerJob({ customer, jobStatus: "in_progress", price: 150 });
+    const session = await cardCheckout(customer, job);
+    sc.failLookups(true);
+
+    const asked = await confirmCash(job);
+    expect(asked.status).toBe(409);
+    expect(asked.body.code).toBe("CARD_PAYMENT_UNVERIFIED");
+    expect((await Job.findById(job._id)).payment_status).toBe("unpaid");
+
+    const cash = await confirmCash(job, { payment_method: "cash", cancel_card: true });
+    expect(cash.status).toBe(200);
+    expect(cash.body.payment_method).toBe("cash");
+
+    // The customer had paid by card after all, and the webhook never came:
+    // the sweep finds it once SkipCash answers, and the money goes back.
+    sc.failLookups(false);
+    sc.setStatus(session.payment_id, 2);
+    const { reconcilePendingAttempts } = require("../../clicks-shared/services/paymentReconciler");
+    const sweep = await reconcilePendingAttempts({ fetchImpl: sc.fetch });
+    expect(sweep.paid).toBe(1);
+    expect((await Job.findById(job._id)).payment_method).toBe("cash");
+    const refund = await Refund.findOne({ job_id: job._id });
+    expect(refund.source).toBe("duplicate_capture");
+    expect(refund.amount).toBe(150);
+    // Settled: not asked about again.
+    expect((await reconcilePendingAttempts({ fetchImpl: sc.fetch })).checked).toBe(0);
+  });
+
+  test("SkipCash down does not stop a card machine, wallet or Fawran payment", async () => {
     const customer = await seedCustomer();
     const job = await seedCustomerJob({ customer, jobStatus: "in_progress", price: 150 });
     await cardCheckout(customer, job);
     sc.failLookups(true);
-    const res = await confirmCash(job, { payment_method: "cash", cancel_card: true });
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe("CARD_PAYMENT_UNVERIFIED");
+    const res = await confirmCash(job, { payment_method: "fawran" });
+    expect(res.status).toBe(200);
+    expect((await Job.findById(job._id)).payment_method).toBe("fawran");
   });
 
   test("technician re-check settles a card payment whose webhook was lost", async () => {

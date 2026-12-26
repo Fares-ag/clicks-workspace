@@ -330,7 +330,7 @@ function SuperOperations() {
           {launch.length > 0 && (
             <ChartCard
               title="Launch tracker"
-              note="Jobs per week counted from each country's first job, so a new country can be read against the others at the same age."
+              note="Jobs per week counted from each country's first job, so a new country can be read against the others at the same age. Each job counts on the day it happened, also the ones brought over from the old system."
               table={
                 <table className="super-table super-table--plain">
                   <thead>

@@ -23,6 +23,7 @@ const emptyPlan = {
   towLimit: "",
   partsIncluded: false,
   pricePerCar: "0",
+  waitingDays: "",
   isActive: true,
 };
 
@@ -63,6 +64,7 @@ function PlanForm({ insurerId, plan, jobTypes, onClose }) {
           towLimit: plan.towLimit == null ? "" : String(plan.towLimit),
           partsIncluded: !!plan.partsIncluded,
           pricePerCar: String(plan.pricePerCar ?? 0),
+          waitingDays: plan.waitingDays == null ? "" : String(plan.waitingDays),
           isActive: plan.isActive !== false,
         }
       : emptyPlan
@@ -91,6 +93,7 @@ function PlanForm({ insurerId, plan, jobTypes, onClose }) {
       towLimit: form.towLimit === "" ? null : form.towLimit,
       partsIncluded: form.partsIncluded,
       pricePerCar: form.pricePerCar,
+      waitingDays: form.waitingDays === "" ? null : form.waitingDays,
       isActive: form.isActive,
     };
     try {
@@ -124,6 +127,9 @@ function PlanForm({ insurerId, plan, jobTypes, onClose }) {
           </Field>
           <Field id="plan-price" label={`Price per car (${curShort()})`}>
             <input id="plan-price" type="number" min="0" step="0.01" value={form.pricePerCar} onChange={set("pricePerCar")} />
+          </Field>
+          <Field id="plan-waiting" label="Waiting period, days (empty: the account's own; 0: none)">
+            <input id="plan-waiting" type="number" min="0" max="365" value={form.waitingDays} onChange={set("waitingDays")} placeholder="Account's" />
           </Field>
         </div>
         <div className="ins-section" style={{ padding: "8px 0" }}>
@@ -249,9 +255,10 @@ function BranchForm({ insurerId, branch, onClose }) {
 }
 
 /** A dealership's cover plans and branches, under its terms on its own screen. */
-function DealerSetup({ insurerId }) {
+/** The account's cover plans and, for a dealership, its branches. `plansOnly` for an insurer (its garages are its own, on its portal). */
+function DealerSetup({ insurerId, plansOnly = false }) {
   const plans = useGetDealerPlansQuery(insurerId, { skip: !insurerId });
-  const branches = useGetDealerBranchesQuery(insurerId, { skip: !insurerId });
+  const branches = useGetDealerBranchesQuery(insurerId, { skip: !insurerId || plansOnly });
   const [deletePlan] = useDeleteDealerPlanMutation();
   const [deleteBranch] = useDeleteDealerBranchMutation();
   const [planOpen, setPlanOpen] = useState(null); // null | "new" | plan
@@ -286,8 +293,9 @@ function DealerSetup({ insurerId }) {
             </button>
           </div>
           <p className="ins-hint" style={{ margin: "0 0 10px" }}>
-            A car enrolled on a plan is covered for the plan's months from handover, with the plan's services and
-            yearly limits. Each car enrolled is charged at the plan's price on the dealership's statement.
+            {plansOnly
+              ? "A car named on a plan in the insurer's upload (its Plan column) is checked against the plan's services and limits for its whole cover, instead of the account's terms. A plan's own waiting period replaces the account's."
+              : "A car enrolled on a plan is covered for the plan's months from handover, with the plan's services and yearly limits. Each car enrolled is charged at the plan's price on the dealership's statement."}
           </p>
           {plans.isLoading ? (
             <div className="biz-loading">Loading plans…</div>
@@ -300,7 +308,8 @@ function DealerSetup({ insurerId }) {
                   <th>Name</th>
                   <th>Brands</th>
                   <th>Months</th>
-                  <th>Visits / tows per year</th>
+                  <th>{plansOnly ? "Visits / tows" : "Visits / tows per year"}</th>
+                  <th>Waiting</th>
                   <th>Parts</th>
                   <th>Price per car</th>
                   <th>Cars</th>
@@ -317,9 +326,10 @@ function DealerSetup({ insurerId }) {
                     </td>
                     <td data-label="Brands">{brandsText(p.brands)}</td>
                     <td data-label="Months">{p.months}</td>
-                    <td data-label="Visits / tows per year">
+                    <td data-label="Visits / tows">
                       {limitText(p.visitLimit)} / {limitText(p.towLimit)}
                     </td>
+                    <td data-label="Waiting">{p.waitingDays == null ? "As account" : p.waitingDays === 0 ? "None" : `${p.waitingDays} days`}</td>
                     <td data-label="Parts">{p.partsIncluded ? "Included" : "Paid by the owner"}</td>
                     <td data-label="Price per car">
                       {curShort()} {Number(p.pricePerCar || 0).toLocaleString()}
@@ -331,7 +341,7 @@ function DealerSetup({ insurerId }) {
                     <td>
                       <button
                         type="button"
-                        className="biz-btn-secondary"
+                        className="ins-small-btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           remove(deletePlan, { insurerId, planId: p.id }, "plan");
@@ -348,6 +358,7 @@ function DealerSetup({ insurerId }) {
         </div>
       </div>
 
+      {plansOnly ? null : (
       <div className="ins-card">
         <div className="ins-section">
           <div className="biz-header-row" style={{ marginBottom: 8 }}>
@@ -418,6 +429,7 @@ function DealerSetup({ insurerId }) {
           )}
         </div>
       </div>
+      )}
 
       {planOpen && (
         <PlanForm

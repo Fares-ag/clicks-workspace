@@ -185,8 +185,24 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
 
   // Insurer cover: a job for a covered car is the insurer's case.
   let insurerCover = null;
+  // A car moved for a dealership (services/dealerCars.js) is no breakdown: it
+  // takes no cover. Read from the lead itself, never from the request.
+  let dealerMove = null;
+  if (lead_id) {
+    const lead = await require("../models/Lead").findById(lead_id).select("dealerMove").lean();
+    if (lead?.dealerMove?.insurer_id) {
+      dealerMove = lead.dealerMove;
+      const called = await require("../models/DealerCarMove").exists({ _id: dealerMove.move_id, state: "cancelled", cancelledBy: "dealer" });
+      if (called) {
+        const err = new Error(`${dealerMove.insurerName || "The dealership"} cancelled this car move, so no job can be made from it`);
+        err.status = 409;
+        err.code = "MOVE_CANCELLED";
+        throw err;
+      }
+    }
+  }
   try {
-    insurerCover = await require("./insurerCover").coverForNewJob(body);
+    if (!dealerMove) insurerCover = await require("./insurerCover").coverForNewJob(body);
   } catch (err) {
     console.error("[createJobRecord] insurer cover check failed:", err.message);
   }
@@ -237,6 +253,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
       businessCutPercent != null ? Number(businessCutPercent) : undefined,
     created_by_business_user: body.created_by_business_user || null,
     ...(insurerCover ? insurerCover.fields : {}),
+    ...(dealerMove ? { dealerMove } : {}),
     // Market, currency and legal name are copied onto the job here and never
     // change afterwards: an old job and its receipt keep what they said.
     ...jobCountryFields(jobCountry),

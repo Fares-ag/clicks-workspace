@@ -5,8 +5,10 @@ import Icon from "../components/Icons.jsx";
 import MapView from "../components/MapView.jsx";
 import { Empty, Loading, Note, StatusPill, Tile } from "../components/Bits.jsx";
 import { ago, caseLine, minutes, service } from "../format.js";
+import { demoOn } from "../demo/demoMode.js";
 
-const REFRESH_MS = 10000;
+// The demo's sample vans move in seconds, so the demo looks again more often (nothing goes to the server).
+const refreshMs = () => (demoOn() ? 3000 : 10000);
 const PIN = { received: "#B54708", assigned: "#667085", accepted: "#667085", on_the_way: "#981F1F", on_site: "#C2410C", on_hold: "#B54708" };
 
 export default function LiveCases() {
@@ -29,7 +31,7 @@ export default function LiveCases() {
 
   useEffect(() => {
     load();
-    const poll = setInterval(load, REFRESH_MS);
+    const poll = setInterval(load, refreshMs());
     const tick = setInterval(() => setNow(Date.now()), 5000);
     return () => {
       clearInterval(poll);

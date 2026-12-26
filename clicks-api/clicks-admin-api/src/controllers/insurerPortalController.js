@@ -12,7 +12,7 @@
 const axios = require("axios");
 const mongoose = require("mongoose");
 const { generateAccessToken, comparePassword } = require("../utils/authUtils");
-const { Insurer, InsurerUser, CoveredVehicle, Job, Lead, Source } = require("../../../clicks-shared/models");
+const { Insurer, InsurerUser, CoveredVehicle, CoverPlan, Job, Lead, Source } = require("../../../clicks-shared/models");
 const { JOB_TYPES } = require("../../../clicks-shared/constants/jobTypes");
 const { str, num, normaliseEmail } = require("../../../clicks-shared/utils/coerce");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
@@ -203,7 +203,7 @@ async function alertDispatch(insurer, lead) {
     businessName: insurer.name,
     companyName: insurer.name,
     sourceLabel: "Insurance Portal",
-    caseNumber: lead.insurer?.caseNumber || "",
+    caseNumber: lead.insurer?.caseNumber || lead.dealerMove?.caseNumber || "",
     clientName: lead.clientName,
     clientMobileNumber: lead.clientMobileNumber,
     clientEmail: "",
@@ -243,6 +243,60 @@ async function alertDispatch(insurer, lead) {
 }
 
 /**
+ * A case as dispatch receives it: the lead, the office's alert and the
+ * account's own alerts. Used when its staff open a case, and when a driver
+ * scans the car's QR sticker (carStickersController.js). `asCase` false: an
+ * ordinary request, for a car that is on no cover today.
+ */
+async function makeCaseLead({
+  insurer, found, jobType, driverName, phone, point, place, what = "", note = "", claimNumber = "", openedBy = null, internalNotes = "", asCase = true,
+}) {
+  const source = await sourceOf(insurer);
+  const caseNumber = asCase ? await cover.nextCaseNumber(insurer._id) : "";
+  const lead = await Lead.create({
+    countryCode: insurer.countryCode || "QA",
+    clientName: driverName,
+    clientMobileNumber: phone,
+    inquiry: what || `${jobType}, sent by ${insurer.name}`,
+    internalNotes,
+    serviceType: jobType,
+    timing: "immediate",
+    preferredDateTime: new Date(),
+    location: point ? `${point.lat}, ${point.lng}` : place,
+    location_label: place,
+    customer_note: note,
+    vehicleMake: found.vehicle.vehicleMake,
+    vehicleModel: found.vehicle.vehicleModel,
+    vehicleYear: found.vehicle.vehicleYear,
+    licensePlate: found.vehicle.plate,
+    vinNumber: found.vehicle.vinNumber,
+    source: source._id,
+    subSource: insurer.name,
+    status: "new",
+    ...(asCase
+      ? {
+          insurer: {
+            insurer_id: insurer._id,
+            insurerName: insurer.name,
+            caseNumber,
+            opened_by: openedBy,
+            covered_vehicle_id: found.vehicle.id,
+            plate: found.vehicle.plate,
+            policyNumber: found.vehicle.policyNumber,
+            claimNumber,
+            covered: found.covered,
+            reason: found.covered ? "" : found.reason,
+          },
+        }
+      : {}),
+  });
+  lead.$locals.officeAlerted = await alertDispatch(insurer, lead);
+  // The insurer's own alerts: "case opened" (and "not covered"); never throws.
+  if (asCase) await require("../../../clicks-shared/services/insurerAlerts").notifyCaseOpened(lead);
+  return lead;
+}
+
+/**
  * POST /cases
  * { vehicle_id, jobType, driverName?, driverPhone, claimNumber?, place?, lat?, lng?,
  *   note?, what_happened?, send_uncovered? }
@@ -278,43 +332,21 @@ const openCase = handler(async (req, res) => {
     throw refuse(400, "NO_PLACE", "Say where the car is: mark it on the map or type the place");
   }
 
-  const source = await sourceOf(insurer);
-  const caseNumber = await cover.nextCaseNumber(insurer._id);
-  const lead = await Lead.create({
-    countryCode: insurer.countryCode || "QA",
-    clientName: driverName,
-    clientMobileNumber: phone,
-    inquiry: str(b.what_happened, { maxLength: 500 }).trim() || `${jobType}, sent by ${insurer.name}`,
-    serviceType: jobType,
-    timing: "immediate",
-    preferredDateTime: new Date(),
-    location: hasPin ? `${lat}, ${lng}` : place,
-    location_label: place,
-    customer_note: str(b.note, { maxLength: 500 }).trim(),
-    vehicleMake: found.vehicle.vehicleMake,
-    vehicleModel: found.vehicle.vehicleModel,
-    vehicleYear: found.vehicle.vehicleYear,
-    licensePlate: found.vehicle.plate,
-    vinNumber: found.vehicle.vinNumber,
-    source: source._id,
-    subSource: insurer.name,
-    status: "new",
-    insurer: {
-      insurer_id: insurer._id,
-      insurerName: insurer.name,
-      caseNumber,
-      opened_by: req.insurerUser._id,
-      covered_vehicle_id: found.vehicle.id,
-      plate: found.vehicle.plate,
-      policyNumber: found.vehicle.policyNumber,
-      claimNumber: str(b.claimNumber, { maxLength: 80 }).trim(),
-      covered: found.covered,
-      reason: found.covered ? "" : found.reason,
-    },
+  const lead = await makeCaseLead({
+    insurer,
+    found,
+    jobType,
+    driverName,
+    phone,
+    point: hasPin ? { lat, lng } : null,
+    place,
+    what: str(b.what_happened, { maxLength: 500 }).trim(),
+    note: str(b.note, { maxLength: 500 }).trim(),
+    claimNumber: str(b.claimNumber, { maxLength: 80 }).trim(),
+    openedBy: req.insurerUser._id,
   });
-  const officeAlerted = await alertDispatch(insurer, lead);
-  // The insurer's own alerts: "case opened" (and "not covered"); never throws.
-  await require("../../../clicks-shared/services/insurerAlerts").notifyCaseOpened(lead);
+  const caseNumber = lead.insurer.caseNumber;
+  const officeAlerted = lead.$locals.officeAlerted;
   await recordInsurerActivity(req, {
     action: "case.opened",
     details: { plate: found.vehicle.plate, service: jobType, covered: found.covered },
@@ -484,12 +516,14 @@ const getCase = handler(async (req, res) => {
   const insurer = req.insurer;
   const opts = { reasons: cover.REASONS };
   let found = null;
+  let jobDoc = null;
   const job = await Job.findOne({ _id: id, "insurer.insurer_id": insurer._id })
     .select(cases.JOB_FIELDS)
     .populate("assignedTechnician", TECH_POSITION)
     .lean();
   if (job) {
     found = cases.caseFromJob(job, opts);
+    jobDoc = job;
   } else {
     const lead = await Lead.findOne({ _id: id, "insurer.insurer_id": insurer._id }).select(cases.LEAD_FIELDS).lean();
     if (lead && lead.status === "converted" && lead.job_id) {
@@ -498,7 +532,10 @@ const getCase = handler(async (req, res) => {
         .select(cases.JOB_FIELDS)
         .populate("assignedTechnician", TECH_POSITION)
         .lean();
-      if (moved) found = cases.caseFromJob(moved, opts);
+      if (moved) {
+        found = cases.caseFromJob(moved, opts);
+        jobDoc = moved;
+      }
     } else if (lead) {
       found = cases.caseFromLead(lead, opts);
     }
@@ -508,19 +545,35 @@ const getCase = handler(async (req, res) => {
 
   const vehicleId = (job || {}).insurer?.covered_vehicle_id;
   let usage = null;
+  let plan = null;
+  let waiting = null;
   const carId = vehicleId || (await coveredVehicleOfCase(insurer, id));
   if (carId) {
     const c = await cover.checkVehicleId(carId, { insurerId: insurer._id });
-    if (c.found) usage = c.usage;
+    if (c.found) {
+      usage = c.usage;
+      plan = c.plan ? { id: c.plan.id, name: c.plan.name } : null;
+      waiting = c.waiting || null;
+    }
+  }
+  // Where the car is towed, which rule chose it and every change (services/towRules.js).
+  if (jobDoc) {
+    found.destination = require("../../../clicks-shared/services/towRules").shownDestination(jobDoc.insurer?.towDestination);
   }
   // Proof of the job (signature, photos) of a finished case: shapes in services/jobProof.js.
   if (found.kind === "job" && found.status === "completed") {
     found.proof = await require("../../../clicks-shared/services/jobProof").loadProofForInsurer(found.id, insurer._id);
   }
+  // The driver's tracking link: when it was texted, never the link itself (services/insurerTrackLinks.js).
+  if (found.kind === "job") {
+    found.trackLink = await require("../../../clicks-shared/services/insurerTrackLinks").trackInfoOf(found.id);
+  }
   res.json({
     now: new Date(),
     case: found,
     usage,
+    plan,
+    waiting,
     target_minutes: Number(insurer.responseTargetMinutes) || 60,
   });
 });
@@ -691,7 +744,8 @@ const importCars = handler(async (req, res) => {
   if (rows.length > MAX_IMPORT_PER_REQUEST) {
     throw refuse(400, "TOO_MANY", `Send at most ${MAX_IMPORT_PER_REQUEST} cars at a time`);
   }
-  const result = await cover.importVehicles(req.insurer, rows, { addedBy: req.insurerUser.name });
+  const fileName = str(req.body?.fileName, { maxLength: 200 });
+  const result = await cover.importVehicles(req.insurer, rows, { addedBy: req.insurerUser.name, via: "portal", fileName });
   await recordInsurerActivity(req, {
     action: "cars.imported",
     details: { rows: rows.length, added: result.added, updated: result.updated, rejected: (result.rejected || []).length },
@@ -704,6 +758,7 @@ const addCar = handler(async (req, res) => {
   const cleaned = cover.cleanVehicleRow(req.body || {}, req.insurer);
   if (cleaned.error) throw refuse(400, "BAD_CAR", cleaned.error);
   const result = await cover.importVehicles(req.insurer, [req.body], { addedBy: req.insurerUser.name });
+  if (result.rejected.length) throw refuse(400, "BAD_CAR", result.rejected[0].reason);
   const vehicle = await CoveredVehicle.findOne({ insurer_id: req.insurer._id, plateKey: cleaned.value.plateKey }).lean();
   const used = await usageOfCars(req.insurer, [vehicle]);
   await recordInsurerActivity(req, {
@@ -776,7 +831,7 @@ const timeText = (d) => {
 };
 const slug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "insurer";
 
-const CAR_COLUMNS = ["Plate", "Policy number", "Policyholder", "Phone", "Make", "Model", "Year", "VIN", "Cover starts", "Cover ends"];
+const CAR_COLUMNS = ["Plate", "Policy number", "Policyholder", "Phone", "Make", "Model", "Year", "VIN", "Cover starts", "Cover ends", "Plan"];
 
 /** GET /cars/export : the whole list as an Excel file, in the upload's own columns. */
 const exportCars = handler(async (req, res) => {
@@ -784,18 +839,21 @@ const exportCars = handler(async (req, res) => {
   const now = new Date();
   const vehicles = await CoveredVehicle.find({ insurer_id: insurer._id }).sort({ plateKey: 1 }).limit(50000).lean();
   const used = await usageOfCars(insurer, vehicles);
+  const planRows = await CoverPlan.find({ insurer_id: insurer._id }).select("name").lean();
+  const planNames = new Map(planRows.map((p) => [String(p._id), p.name]));
   const rows = [[...CAR_COLUMNS, "Visits used", "Tows used", "Status"]];
   for (const v of vehicles) {
     const r = carRow(v, used, insurer, now);
     rows.push([
       cell(v.plate), cell(v.policyNumber), cell(v.holderName), cell(v.holderPhone), cell(v.vehicleMake),
       cell(v.vehicleModel), v.vehicleYear || "", cell(v.vinNumber), dayText(v.coverStart), dayText(v.coverEnd),
+      cell(v.plan_id ? planNames.get(String(v.plan_id)) || "" : ""),
       r.visits, r.tows, r.status.text,
     ]);
   }
   await recordInsurerActivity(req, { action: "export.cars", details: { rows: vehicles.length } });
   sendWorkbook(res, `covered-cars-${slug(insurer.name)}-${dayText(now)}.xlsx`, [
-    { name: "Covered cars", rows, widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13, 11, 10, 16] },
+    { name: "Covered cars", rows, widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13, 12, 11, 10, 16] },
   ]);
 });
 
@@ -804,8 +862,8 @@ const carsTemplate = handler(async (_req, res) => {
   sendWorkbook(res, "covered-cars-template.xlsx", [
     {
       name: "Covered cars",
-      rows: [CAR_COLUMNS, ["31 4827", "MP-2026-000001", "Example Name", "+974 5000 0000", "Toyota", "Land Cruiser", 2023, "", "2026-01-15", "2027-01-14"]],
-      widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13],
+      rows: [CAR_COLUMNS, ["31 4827", "MP-2026-000001", "Example Name", "+974 5000 0000", "Toyota", "Land Cruiser", 2023, "", "2026-01-15", "2027-01-14", ""]],
+      widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13, 12],
     },
   ]);
 });
@@ -950,6 +1008,7 @@ const exportStatement = handler(async (req, res) => {
     { name: "Cases", rows, widths: [12, 17, 12, 20, 16, 20, 16, 14] },
     // A dealership's statement: its cars enrolled in the month, one row each.
     ...(s.cars ? [require("../../../clicks-shared/services/dealerReports").carsSheet(s, { cell, dayText })] : []),
+    ...(s.moves?.length ? [require("../../../clicks-shared/services/dealerReports").movesSheet(s, { cell, timeText })] : []),
   ]);
 });
 
@@ -978,6 +1037,11 @@ module.exports = {
   carsFilter,
   handler,
   refuse,
+  // For the QR sticker's request and a dealership's car moves.
+  alertDispatch,
+  makeCaseLead,
+  phoneOf,
+  sourceOf,
   // For the sign-in answer (insurerAccountController.js).
   profile,
 };

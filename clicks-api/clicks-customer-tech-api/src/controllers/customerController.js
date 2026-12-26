@@ -1,4 +1,5 @@
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const {
   Customer,
   OTPVerification,
@@ -32,10 +33,13 @@ const {
   upcomingBookingsForCustomer,
 } = require("../../../clicks-shared/utils/customerBookingGuard");
 const { captureException, captureHandledError } = require("../../../clicks-shared/middleware/sentry");
+const { normalizeSearchName } = require("../../../clicks-shared/utils/searchFields");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const {
   isUnclaimedStaffAccount,
   publicEmail,
+  placeholderEmail,
+  standInName,
 } = require("../../../clicks-shared/utils/staffAccount");
 const {
   markOnboardingSignedIn,
@@ -93,12 +97,21 @@ function isDuplicateKey(err) {
   return err?.code === 11000 || err?.code === 11001;
 }
 
+/** The name as the customer's own app may show it: never the stand-in. */
+function publicNames(customer) {
+  const pending = Boolean(customer.name_pending);
+  return {
+    first_name: pending ? "" : customer.first_name,
+    last_name: pending ? "" : customer.last_name,
+    name_pending: pending,
+  };
+}
+
 function publicCustomer(customer) {
   return {
     id: customer._id,
     phone_number: customer.phone_number,
-    first_name: customer.first_name,
-    last_name: customer.last_name,
+    ...publicNames(customer),
     // "" while a staff-made account still has no real email (staffAccount.js).
     email: publicEmail(customer.email),
   };
@@ -241,6 +254,7 @@ const register = async (req, res) => {
       existing.phone_number = phone_number;
       existing.first_name = first_name;
       existing.last_name = last_name;
+      existing.name_pending = false;
       existing.email = email;
       existing.password = await bcrypt.hash(password, 10);
       existing.token_version = tokenVersionOf(existing) + 1;
@@ -264,6 +278,7 @@ const register = async (req, res) => {
       existing.phone_number = phone_number;
       existing.first_name = first_name;
       existing.last_name = last_name;
+      existing.name_pending = false;
       existing.email = email;
       existing.password = await bcrypt.hash(password, 10);
       existing.claimed_at = new Date();
@@ -302,6 +317,109 @@ const register = async (req, res) => {
     // check and the unique index rejects the second (scenario 2).
     if (isDuplicateKey(err)) return duplicateKeyResponse(res, err);
     console.error("register failed:", err.message);
+    captureHandledError(err, req);
+    fail(res, 500, "REGISTRATION_FAILED", "Registration failed");
+  }
+};
+
+/** A password nobody knows: the owner signs in with a code, or sets one with "Forgot password". */
+function unknownPassword() {
+  return bcrypt.hash(crypto.randomBytes(32).toString("base64url"), 10);
+}
+
+/**
+ * POST /api/customers/register/quick  { phone_number, otp, country_code? }
+ *   -> 201 { token, customer, restored?, claimed? }  (signed in, like /login)
+ *
+ * Sign-up for someone who may be stuck on the road: the number and the code
+ * from /otp/send are enough. The name, email and password wait; the office
+ * sees a stand-in name until the customer adds theirs (name_pending).
+ * The same three cases as `register`: a deleted account comes back, an
+ * account staff prepared is taken over, anything else is a new account.
+ */
+const quickRegister = async (req, res) => {
+  try {
+    if (!getLaunchFlags().quickSignUp) {
+      return fail(res, 403, "QUICK_SIGN_UP_OFF", "Fill in your details to sign up.");
+    }
+    const phone_number = normalizePhoneE164(str(req.body.phone_number, { maxLength: 24 }));
+    if (!phone_number) return fail(res, 400, "PHONE_REQUIRED", "phone_number is required");
+    // Before the code is used up, so nobody ends with an account and no way in.
+    if (!process.env.JWT_SECRET) {
+      return fail(res, 503, "AUTH_NOT_CONFIGURED", "Auth not configured");
+    }
+    const code = await findAndVerifyOtp(OTPVerification, {
+      phones: phoneLookupValues(phone_number),
+      otp: req.body.otp,
+      purpose: "registration",
+    });
+    if (!code.ok) {
+      return fail(
+        res,
+        code.status,
+        code.status === 429 ? "OTP_TOO_MANY_ATTEMPTS" : "OTP_INVALID",
+        code.error
+      );
+    }
+
+    const existing = await findCustomerByPhone(
+      Customer,
+      phone_number,
+      {},
+      "+deleted_at +status +token_version"
+    );
+    const signedIn = async (customer, extra = {}) => {
+      // One use: only now, so a failure above can be tried again.
+      await OTPVerification.deleteMany({
+        phone: { $in: phoneLookupValues(phone_number) },
+        purpose: "registration",
+      });
+      return res
+        .status(201)
+        .json({ token: signCustomerToken(customer), customer: publicCustomer(customer), ...extra });
+    };
+
+    if (existing?.deleted_at && !existing.anonymized_at) {
+      if (await findUnpaidJob(existing._id)) {
+        return fail(
+          res,
+          409,
+          "UNPAID_JOB_HOLD",
+          "This number has unpaid jobs and cannot re-register"
+        );
+      }
+      existing.status = "Active";
+      existing.deleted_at = null;
+      existing.deleted_reason = "";
+      existing.phone_number = phone_number;
+      existing.password = await unknownPassword();
+      existing.token_version = tokenVersionOf(existing) + 1;
+      await existing.save();
+      return signedIn(existing, { restored: true });
+    }
+    if (isUnclaimedStaffAccount(existing)) {
+      existing.claimed_at = new Date();
+      await existing.save();
+      await markOnboardingSignedIn(existing, { via: "sign-up" });
+      return signedIn(existing, { claimed: true });
+    }
+    if (existing) {
+      return fail(res, 409, "PHONE_ALREADY_REGISTERED", "This phone number is already registered");
+    }
+
+    const customer = new Customer({
+      countryCode: (await signUpMarket(req)).code,
+      phone_number,
+      ...standInName(phone_number),
+      name_pending: true,
+      password: await unknownPassword(),
+    });
+    customer.email = placeholderEmail(customer._id);
+    await customer.save();
+    return signedIn(customer);
+  } catch (err) {
+    if (isDuplicateKey(err)) return duplicateKeyResponse(res, err);
+    console.error("quickRegister failed:", err.message);
     captureHandledError(err, req);
     fail(res, 500, "REGISTRATION_FAILED", "Registration failed");
   }
@@ -536,8 +654,7 @@ const getProfile = async (req, res) => {
     res.json({
       id: customer._id,
       phone_number: customer.phone_number,
-      first_name: customer.first_name,
-      last_name: customer.last_name,
+      ...publicNames(customer),
       email: publicEmail(customer.email),
       status: customer.status
     });
@@ -760,6 +877,24 @@ const updateProfile = async (req, res) => {
     if (update.profile_picture !== undefined) {
       update.profile_picture = str(update.profile_picture, { maxLength: 2048 });
     }
+    const before = await Customer.findById(id).select("first_name last_name name_pending").lean();
+    if (!before) {
+      return fail(res, 404, "CUSTOMER_NOT_FOUND", "Customer not found");
+    }
+    if (update.first_name !== undefined || update.last_name !== undefined) {
+      if (before.name_pending) {
+        // Half a name would leave "Ali 0001": the stand-in goes as a whole.
+        if (!update.first_name || !update.last_name) {
+          return fail(res, 400, "NAME_INCOMPLETE", "Enter your first and last name");
+        }
+        update.name_pending = false;
+      }
+      // findByIdAndUpdate skips the model's save hook, which keeps the name
+      // the office searches by.
+      update.search_name = normalizeSearchName(
+        `${update.first_name ?? before.first_name} ${update.last_name ?? before.last_name}`
+      );
+    }
     const customer = await Customer.findByIdAndUpdate(id, update, {
       new: true,
       runValidators: true,
@@ -767,7 +902,10 @@ const updateProfile = async (req, res) => {
     if (!customer) {
       return fail(res, 404, "CUSTOMER_NOT_FOUND", "Customer not found");
     }
-    res.json({ message: "Profile updated", customer });
+    res.json({
+      message: "Profile updated",
+      customer: { ...customer.toObject(), ...publicNames(customer), email: publicEmail(customer.email) },
+    });
   } catch (err) {
     if (isDuplicateKey(err)) return duplicateKeyResponse(res, err);
     if (err?.name === "ValidationError") {
@@ -1069,6 +1207,7 @@ const logoutAll = async (req, res) => {
 
 module.exports = {
   register,
+  quickRegister,
   login,
   refreshToken,
   getProfile,

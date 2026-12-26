@@ -112,7 +112,13 @@ async function applyJobPayment(
   }
 
   const updated = await Job.findOneAndUpdate(
-    { _id: job._id, payment_status: { $nin: PAID_STATUSES } },
+    {
+      _id: job._id,
+      payment_status: { $nin: PAID_STATUSES },
+      // A card payment never settles a job that was cancelled meanwhile: it
+      // goes back to the customer (settleJobAttempt opens the refund case).
+      ...(attempt ? { job_status: { $ne: "cancelled" } } : {}),
+    },
     { $set: set },
     { new: true }
   );
@@ -167,6 +173,7 @@ async function isPriceLocked(job) {
  * Record a SkipCash result (webhook, poll, sweep) for a job attempt and act on it.
  * - captured, job unpaid → apply (flag amount_mismatch if the total moved; never reject)
  * - captured, job already paid by something else → duplicate_capture + refund case + alert
+ * - captured, job cancelled → the same: nothing is owed on it, so the money goes back
  * - refunded (6) → refund service confirms / records it
  * - failed/cancelled → recorded; the job is never downgraded
  */
@@ -217,7 +224,7 @@ async function settleJobAttempt(
   };
 
   let expected = null;
-  if (job && !isJobPaid(job)) {
+  if (job && !isJobPaid(job) && job.job_status !== "cancelled") {
     const pricing = await priceJob(job);
     expected = round2(pricing.total);
     const mismatch = !amountsMatch(captured, expected);
@@ -253,7 +260,9 @@ async function settleJobAttempt(
     return { state: "paid", applied: false, alreadyPaid: true, outcome: "applied", attempt: att, job: fresh };
   }
 
-  // Money taken twice (second device, delayed webhook after cash, stale link).
+  // Money taken twice (second device, delayed webhook after cash, stale link),
+  // or taken for a job that was cancelled before the payment arrived.
+  const paidAfterCancel = Boolean(fresh && fresh.job_status === "cancelled" && !isJobPaid(fresh));
   const claimed = await claimOutcome(att._id, "duplicate_capture", {
     expected_amount: expected,
   });
@@ -268,18 +277,22 @@ async function settleJobAttempt(
         jobId: fresh ? fresh._id : undefined,
         subscriptionId: undefined,
         amount: captured,
-        reason: fresh
+        reason: paidAfterCancel
+          ? "Card payment received after the job was cancelled"
+          : fresh
           ? `Duplicate capture: job already paid by ${fresh.payment_method || "another payment"}`
           : "Captured payment for a job that no longer exists",
         requestedBy: { type: "system", name: "payments" },
-        source: "duplicate_capture",
+        source: paidAfterCancel ? "paid_after_cancel" : "duplicate_capture",
         attemptId: att._id,
       });
       await PaymentAttempt.updateOne({ _id: att._id }, { $set: { refund_case_id: refund._id } });
     } catch (err) {
       console.error("duplicate capture refund case failed:", err.message);
     }
-    alertOps("Duplicate SkipCash capture — refund case opened", {
+    alertOps(paidAfterCancel
+      ? "SkipCash payment for a cancelled job — refund case opened"
+      : "Duplicate SkipCash capture — refund case opened", {
       job_id: att.job_id ? String(att.job_id) : null,
       attempt_id: String(att._id),
       refund_id: refund ? String(refund._id) : null,
@@ -293,7 +306,18 @@ async function settleJobAttempt(
     outcome: claimed ? "duplicate_capture" : att.outcome,
     attempt: att,
     job: fresh,
+    paidAfterCancel: paidAfterCancel || undefined,
   };
+}
+
+/** A card payment that arrived after the job was cancelled and is to be returned. */
+async function paidAfterCancelAttempt(job) {
+  if (!job || job.job_status !== "cancelled" || isJobPaid(job)) return null;
+  return PaymentAttempt.findOne({
+    job_id: job._id,
+    status: { $in: ["paid", "partially_refunded", "refunded"] },
+    outcome: "duplicate_capture",
+  }).sort({ paid_at: -1 });
 }
 
 /**
@@ -331,14 +355,19 @@ async function liveCheckJobAttempts(jobId, { fetchImpl, notify, source = "poll",
 /**
  * Technician cancels the customer's open card checkout(s) so the price can
  * change or cash be taken. Always checks SkipCash first: a paid link settles
- * the job instead of being cancelled.
+ * the job instead of being cancelled. `evenUnverified`: SkipCash did not answer
+ * and the technician is taking cash anyway. The sweep keeps asking about the
+ * link, so a card payment that did go through still comes back as a refund case.
  */
-async function cancelPendingJobAttempts(jobId, { fetchImpl, notify, note } = {}) {
+async function cancelPendingJobAttempts(
+  jobId,
+  { fetchImpl, notify, note, evenUnverified = false } = {}
+) {
   const check = await liveCheckJobAttempts(jobId, { fetchImpl, notify, source: "poll" });
   if (check.paid) return { ...check, cancelled: [] };
-  if (check.unverified.length) return { ...check, cancelled: [] };
+  if (check.unverified.length && !evenUnverified) return { ...check, cancelled: [] };
   const cancelled = [];
-  for (const { attempt } of check.stillPending) {
+  for (const { attempt } of [...check.stillPending, ...check.unverified]) {
     const done = await cancelAttemptLocally(attempt._id, note || "cancelled by technician");
     if (done) cancelled.push(done);
   }
@@ -398,6 +427,7 @@ module.exports = {
   jobPricingPayload,
   applyJobPayment,
   settleJobAttempt,
+  paidAfterCancelAttempt,
   liveCheckJobAttempts,
   cancelPendingJobAttempts,
   refreshPriceLock,

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { readCarsFile } from "../sheet.js";
 import Icon from "../components/Icons.jsx";
@@ -52,7 +52,7 @@ function UploadDialog({ onClose, onDone }) {
     const total = { added: 0, updated: 0, rejected: [] };
     try {
       for (let i = 0; i < read.rows.length; i += CHUNK) {
-        const part = await api.importCars(read.rows.slice(i, i + CHUNK));
+        const part = await api.importCars(read.rows.slice(i, i + CHUNK), name);
         total.added += part.added;
         total.updated += part.updated;
         // Row numbers as the file shows them: its headings are row 1.
@@ -130,7 +130,7 @@ function UploadDialog({ onClose, onDone }) {
         <>
           <div className="drop">
             <b>{name || "Choose an Excel or CSV file"}</b>
-            {read ? `${count(read.rows.length)} ${carsWord(read.rows.length)} found in it` : "One car per row, with a Plate column and the cover dates."}
+            {read ? `${count(read.rows.length)} ${carsWord(read.rows.length)} found in it` : "One car per row, with a Plate column, the cover dates and, if you have plans, a Plan column."}
             <div style={{ marginTop: 14 }}>
               <button type="button" className="btn g sm" onClick={() => input.current.click()}>
                 <Icon name="up" /> {name ? "Choose another file" : "Choose a file"}
@@ -154,7 +154,97 @@ function UploadDialog({ onClose, onDone }) {
   );
 }
 
-const NEW_CAR = { plate: "", policyNumber: "", holderName: "", holderPhone: "", make: "", model: "", year: "", coverStart: "", coverEnd: "" };
+const NEW_CAR = { plate: "", policyNumber: "", holderName: "", holderPhone: "", make: "", model: "", year: "", coverStart: "", coverEnd: "", plan: "" };
+
+/** The uploads of the car list, newest first, each with the rows it refused. */
+function UploadsDialog({ onClose }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [open, setOpen] = useState("");
+  useEffect(() => {
+    api
+      .carUploads()
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, []);
+  const VIA = { portal: "Uploaded here", office: "Uploaded by Sanad RSA", api: "Sent by your system" };
+  return (
+    <Dialog
+      title="Uploads of the list"
+      wide
+      onClose={onClose}
+      footer={
+        <button type="button" className="btn" onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      <Note>{error}</Note>
+      {!data ? (
+        <Loading />
+      ) : data.uploads.length === 0 ? (
+        <Empty title="No upload yet">Each upload of the list is kept here, with the rows it refused.</Empty>
+      ) : (
+        <div className="scroll-x" style={{ maxHeight: 420, overflowY: "auto" }}>
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>How</th>
+                <th>File</th>
+                <th>Rows</th>
+                <th>Added</th>
+                <th>Updated</th>
+                <th>Refused</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.uploads.map((u) => (
+                <Fragment key={u.id}>
+                  <tr>
+                    <td style={{ whiteSpace: "nowrap" }}>{dayShort(u.at)}</td>
+                    <td>
+                      {VIA[u.via] || u.via}
+                      {u.by ? <small className="mut">{` · ${u.by}`}</small> : null}
+                    </td>
+                    <td>{u.fileName || "—"}</td>
+                    <td>{count(u.rows)}</td>
+                    <td>{count(u.added)}</td>
+                    <td>{count(u.updated)}</td>
+                    <td>
+                      {u.rejected ? (
+                        <button type="button" className="link" onClick={() => setOpen(open === u.id ? "" : u.id)}>
+                          {count(u.rejected)} {open === u.id ? "(hide)" : "(show)"}
+                        </button>
+                      ) : (
+                        "0"
+                      )}
+                    </td>
+                  </tr>
+                  {open === u.id ? (
+                    <tr>
+                      <td colSpan={7} style={{ background: "#FCFCFD" }}>
+                        <ul style={{ margin: 0, paddingLeft: 18 }}>
+                          {u.rejectedRows.map((r, i) => (
+                            <li key={i}>
+                              Row {r.row}
+                              {r.plate ? ` (${r.plate})` : ""}: {r.reason}
+                            </li>
+                          ))}
+                          {u.rejected > u.rejectedRows.length ? <li className="mut">and {count(u.rejected - u.rejectedRows.length)} more</li> : null}
+                        </ul>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Dialog>
+  );
+}
 
 function AddDialog({ onClose, onDone }) {
   const [f, setF] = useState(NEW_CAR);
@@ -218,6 +308,9 @@ function AddDialog({ onClose, onDone }) {
           <Field label="Cover ends">
             <input className="inp" type="date" value={f.coverEnd} onChange={set("coverEnd")} />
           </Field>
+          <Field label="Plan (optional)">
+            <input className="inp" value={f.plan} onChange={set("plan")} placeholder="As Sanad RSA named it, e.g. Gold" />
+          </Field>
         </div>
         <div className="mut" style={{ marginTop: 12 }}>
           Leave the dates empty to use your contract's dates. A plate already on the list is updated.
@@ -228,7 +321,8 @@ function AddDialog({ onClose, onDone }) {
   );
 }
 
-export default function Cars() {
+export default function Cars({ session }) {
+  const navigate = useNavigate();
   const [show, setShow] = useState("all");
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
@@ -276,6 +370,22 @@ export default function Cars() {
     }
   };
 
+  // The QR stickers of the cars on this page, of one car, or of every car without one.
+  const print = async (body) => {
+    setWorking("stickers");
+    setError("");
+    try {
+      navigate("/cars/stickers", { state: await api.makeStickers(body) });
+    } catch (err) {
+      setError(err.message);
+      setWorking("");
+    }
+  };
+  const onCover = (c) => ["on", "ending", "used"].includes(c.status.key);
+  const pageCars = (data?.cars || []).filter(onCover);
+  // The demo has no stickers: its cars are made up.
+  const stickers = !session?.demo && (session?.rights || []).includes("cars.manage");
+
   const s = data?.summary;
   const filtered = q || show !== "all";
   return (
@@ -297,6 +407,9 @@ export default function Cars() {
           ) : null}
           <button type="button" className="btn g" onClick={() => api.downloadCars().catch((e) => setError(e.message))}>
             <Icon name="down" /> Download list
+          </button>
+          <button type="button" className="btn g" onClick={() => setDialog("uploads")}>
+            <Icon name="list" /> Uploads
           </button>
           <button type="button" className="btn g" onClick={() => setDialog("add")}>
             <Icon name="plus" /> Add a car
@@ -342,6 +455,20 @@ export default function Cars() {
                 </option>
               ))}
             </select>
+            {stickers ? (
+              <select
+                className="inp"
+                style={{ width: 190 }}
+                value=""
+                disabled={working === "stickers"}
+                onChange={(e) => (e.target.value === "page" ? print({ ids: pageCars.map((c) => c.id) }) : print({ without: true }))}
+                aria-label="Print QR stickers"
+              >
+                <option value="">Print QR stickers</option>
+                {pageCars.length ? <option value="page">The cars on this page</option> : null}
+                <option value="without">Cars without a sticker</option>
+              </select>
+            ) : null}
             <div className="search" style={{ width: 300 }}>
               <Icon name="search" />
               <input className="inp" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t("carsSearch")} />
@@ -363,6 +490,7 @@ export default function Cars() {
                   <th>Plate</th>
                   <th>{t("policy")}</th>
                   <th>{t("holderAndCar")}</th>
+                  <th>Plan</th>
                   <th>Cover dates</th>
                   <th>Visits used</th>
                   <th>Status</th>
@@ -377,8 +505,9 @@ export default function Cars() {
                     <td>
                       {c.holderName || "—"}
                       <br />
-                      <small>{[c.car, c.plan?.name, c.branch?.name].filter(Boolean).join(" · ")}</small>
+                      <small>{[c.car, c.branch?.name].filter(Boolean).join(" · ")}</small>
                     </td>
+                    <td>{c.plan?.name || <span className="mut">Account's cover</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {coverDay(c.coverStart)} – {coverDay(c.coverEnd)}
                     </td>
@@ -388,11 +517,21 @@ export default function Cars() {
                     <td>
                       <Pill kind={STATUS_PILL[c.status.key] || "acc"}>{c.status.text}</Pill>
                     </td>
-                    <td className="r" style={{ whiteSpace: "nowrap" }}>
+                    <td className="r car-acts">
                       {c.status.key === "on" || c.status.key === "ending" ? (
-                        <Link className="link" to={`/open?plate=${encodeURIComponent(c.plate || c.vinNumber || "")}`} style={{ marginRight: 14 }}>
+                        <Link className="link" to={`/open?plate=${encodeURIComponent(c.plate || c.vinNumber || "")}`}>
                           Open a case
                         </Link>
+                      ) : null}
+                      {stickers && onCover(c) ? (
+                        <button
+                          type="button"
+                          className="link"
+                          disabled={working === "stickers"}
+                          onClick={() => print({ ids: [c.id] })}
+                        >
+                          QR sticker
+                        </button>
                       ) : null}
                       <button
                         type="button"
@@ -415,6 +554,7 @@ export default function Cars() {
 
       {dialog === "upload" ? <UploadDialog onClose={() => setDialog("")} onDone={load} /> : null}
       {dialog === "add" ? <AddDialog onClose={() => setDialog("")} onDone={load} /> : null}
+      {dialog === "uploads" ? <UploadsDialog onClose={() => setDialog("")} /> : null}
     </>
   );
 }

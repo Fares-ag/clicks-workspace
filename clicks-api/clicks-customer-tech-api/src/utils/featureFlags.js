@@ -32,6 +32,11 @@ function getLaunchFlags() {
     // (CUSTOMER_CODE_SIGN_IN=false), e.g. while the text provider is down:
     // the app then asks for the password first again.
     codeSignIn: flag("CUSTOMER_CODE_SIGN_IN", true),
+    // Sign up with only a phone number and a code; the name and email can
+    // wait. Needs code sign-in: such an account has no password its owner
+    // knows. Off with CUSTOMER_QUICK_SIGN_UP=false: the app then asks for
+    // the name, email and password again.
+    quickSignUp: flag("CUSTOMER_QUICK_SIGN_UP", true) && flag("CUSTOMER_CODE_SIGN_IN", true),
   };
 }
 

@@ -9,6 +9,7 @@ const {
   recurringSubscriptionIdOf,
 } = require("../utils/skipcash");
 const { normalizePhoneE164 } = require("../utils/phone");
+const { publicEmail } = require("../utils/staffAccount");
 
 class SkipcashError extends Error {
   constructor(message, { status = 502, code = "SKIPCASH_ERROR", details } = {}) {
@@ -46,7 +47,9 @@ function shopperFromCustomer(customer, job) {
   const phone = normalizePhoneE164(
     customer?.phone_number || job?.clientMobileNumber || ""
   );
-  const emailRaw = String(customer?.email || job?.clientEmail || "").trim();
+  const emailRaw = (
+    publicEmail(customer?.email) || publicEmail(job?.clientEmail)
+  ).trim();
   const digits = String(phone || "").replace(/\D/g, "").slice(-8);
   const email = emailRaw || `${digits || "customer"}@clicks.qa`;
   return { first, last, phone, email };
