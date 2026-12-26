@@ -50,7 +50,7 @@ const JOB_STATUS_TO_CASE = {
 const JOB_FIELDS =
   "clientName clientMobileNumber vehicleMake vehicleModel vehicleYear licensePlate issue location location_label " +
   "locationCoordinates jobType job_status assignedTechnician assigned_at accepted_at en_route_at arrived_at " +
-  "started_at completed_at cancelled_at createdAt rating insurer customer_note job_reference countryCode";
+  "started_at completed_at cancelled_at createdAt insurer customer_note job_reference countryCode";
 
 const LEAD_FIELDS =
   "clientName clientMobileNumber vehicleMake vehicleModel vehicleYear licensePlate inquiry location location_label " +
@@ -146,7 +146,7 @@ function caseFromJob(job, { now = new Date(), reasons = {} } = {}) {
     arrival_minutes: minutesBetween(requestedAt, job.arrived_at),
     eta_minutes: eta,
     technician,
-    rating: job.job_status === "completed" && job.rating ? Number(job.rating) : null,
+    // The driver's rating is Sanad's own and is never part of a case (services/driverScores.js).
     opened_by: ins.opened_by ? String(ins.opened_by) : null,
     // A dealership's tow: the service centre the car is taken to (services/dealerCover.js).
     ...(ins.towDestination?.name
@@ -192,7 +192,6 @@ function caseFromLead(lead, { reasons = {} } = {}) {
     arrival_minutes: null,
     eta_minutes: null,
     technician: null,
-    rating: null,
     opened_by: ins.opened_by ? String(ins.opened_by) : null,
   };
 }
@@ -255,7 +254,6 @@ function buildReport(cases, { targetMinutes = 60, timezone = "Asia/Qatar" } = {}
   const arrivals = arrived.map((c) => c.arrival_minutes);
   const within = arrived.filter((c) => c.arrival_minutes <= targetMinutes).length;
   const accepts = kept.map((c) => minutesBetween(c.requested_at, c.accepted_at)).filter((v) => v != null);
-  const ratings = kept.map((c) => c.rating).filter((v) => Number.isFinite(v));
   const slowest = arrived.reduce((worst, c) => (!worst || c.arrival_minutes > worst.arrival_minutes ? c : worst), null);
 
   const byDay = new Map();
@@ -284,8 +282,6 @@ function buildReport(cases, { targetMinutes = 60, timezone = "Asia/Qatar" } = {}
     within_target: within,
     within_target_percent: arrived.length ? Math.round((within / arrived.length) * 100) : null,
     accept_minutes: median(accepts),
-    rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
-    ratings: ratings.length,
     slowest: slowest
       ? { id: slowest.id, caseNumber: slowest.caseNumber, arrival_minutes: slowest.arrival_minutes }
       : null,

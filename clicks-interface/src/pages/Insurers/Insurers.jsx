@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCreateInsurerMutation, useGetInsurersQuery } from "../../store/insurersApi";
 import TowPartners from "./TowPartners.jsx";
+import DemoLinks from "./DemoLinks.jsx";
 import "../BusinessManagement/Businesses.css";
 import "./Insurers.css";
 
@@ -60,7 +61,8 @@ function Insurers() {
         <h1 className="biz-title">
           Insurers
           <span className="page-sub">
-            Insurance companies whose covered cars Sanad RSA serves, and the tow partners.
+            Insurance companies whose covered cars Sanad RSA serves, the tow partners, and private
+            links to the portal's demo.
           </span>
         </h1>
         {tab === "insurers" && (
@@ -91,6 +93,15 @@ function Insurers() {
           onClick={() => setTab("tow")}
         >
           Tow partners
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "demo"}
+          className={`amr-tab ins-tab${tab === "demo" ? " active" : ""}`}
+          onClick={() => setTab("demo")}
+        >
+          Demo links
         </button>
       </div>
 
@@ -144,6 +155,8 @@ function Insurers() {
             </table>
           )}
         </div>
+      ) : tab === "demo" ? (
+        <DemoLinks />
       ) : (
         <TowPartners />
       )}

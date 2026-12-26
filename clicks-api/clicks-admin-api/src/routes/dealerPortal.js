@@ -19,6 +19,9 @@ router.get("/enrol/options", right("cars.enrol"), dealer.enrolOptions);
 router.post("/enrol", right("cars.enrol"), dealer.enrol);
 
 router.get("/incoming", right("incoming.view"), dealer.listIncoming);
+router.post("/incoming/:id/repair-order", right("incoming.view"), dealer.saveRepairOrder);
 router.post("/incoming/:id/:step", right("incoming.view"), dealer.markIncoming);
+// What the month's tows brought into the workshops.
+router.get("/reports/won-back", right("reports.view"), dealer.wonBack);
 
 module.exports = router;

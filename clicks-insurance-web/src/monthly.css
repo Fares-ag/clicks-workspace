@@ -1,0 +1,174 @@
+/* The monthly report: the Reports page's "Monthly report" tab and the A4 report itself. */
+
+/* ---------- tabs on the Reports page ---------- */
+.mr-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.mr-tabs button {
+  height: 40px; padding: 0 14px; border: 0; background: none; color: var(--muted); font-weight: 500;
+  box-shadow: none; transition: color 0.15s ease, box-shadow 0.15s ease;
+}
+.mr-tabs button:hover { color: var(--text); }
+.mr-tabs button[aria-selected="true"] { color: var(--red); font-weight: 600; box-shadow: inset 0 -2px 0 var(--red); }
+
+/* ---------- the tab ---------- */
+.mr-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 18px; align-items: start; }
+.mr-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.mr-latest { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.mr-latest-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; }
+.mr-ready { font-size: 12.5px; font-weight: 600; color: var(--green); }
+.mr-latest-title { font-size: 18px; font-weight: 600; color: var(--ink); }
+.mr-latest-sub { color: #475467; line-height: 1.5; }
+
+.mr-thumb {
+  flex: none; width: 132px; height: 186px; border: 1px solid var(--line); border-radius: 6px; background: #fff;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.08); padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.mr-thumb:hover { box-shadow: 0 8px 22px rgba(16, 24, 40, 0.12); transform: translateY(-1px); }
+.mr-thumb i { display: block; }
+.mr-thumb-head { display: flex; justify-content: space-between; align-items: center; height: 14px; }
+.mr-thumb-head img { max-height: 14px; max-width: 48px; object-fit: contain; }
+.mr-thumb-head .mr-thumb-sanad { height: 9px; }
+.mr-thumb-logo { width: 34px; height: 12px; background: var(--field); border-radius: 2px; }
+.mr-thumb-title { height: 8px; width: 80%; background: var(--ink); border-radius: 2px; }
+.mr-thumb-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.mr-thumb-tiles i { height: 22px; background: #f2f4f7; border-radius: 3px; }
+.mr-thumb-tiles i.on { background: var(--red-soft); }
+.mr-thumb-bars { display: flex; align-items: flex-end; gap: 3px; height: 40px; }
+.mr-thumb-bars i { flex: 1; background: var(--red); }
+.mr-thumb-bars i.grey { background: var(--field); }
+.mr-thumb-line { height: 5px; background: var(--line); border-radius: 2px; }
+.mr-thumb-line.short { width: 70%; }
+
+.mr-send { display: flex; flex-direction: column; gap: 18px; }
+.mr-group { display: flex; flex-direction: column; gap: 8px; }
+.mr-label { font-size: 13px; font-weight: 500; color: #344054; }
+.mr-switch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #475467; cursor: pointer; }
+.mr-switch input { width: 18px; height: 18px; accent-color: var(--red); }
+.mr-person {
+  display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--field); border-radius: 8px;
+  padding: 4px 6px 4px 10px; font-size: 13px; background: #fff; max-width: 100%;
+}
+.mr-person > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-person .x { font-size: 17px; padding: 0 4px; }
+.mr-add {
+  border: 1px dashed var(--field); border-radius: 8px; padding: 6px 10px; font-size: 13px; background: #fff;
+  color: var(--red); font-weight: 600;
+}
+.mr-add:hover { border-color: var(--red); }
+.mr-adder { display: flex; flex-direction: column; gap: 8px; }
+.mr-adder-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; gap: 8px; }
+.mr-saved { color: var(--green); font-weight: 600; font-size: 13px; }
+.mr-logo-box {
+  width: 120px; height: 56px; border: 1px dashed var(--field); border-radius: 8px; background: var(--bg);
+  color: var(--muted); font-size: 12px; display: flex; align-items: center; justify-content: center; padding: 6px;
+}
+.mr-logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.mr-promise { border-top: 1px solid var(--line-soft); padding-top: 16px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+.mr-send select.inp:disabled { background: var(--bg); color: var(--muted); }
+
+/* ---------- the report: one or two A4 pages ---------- */
+.mr-pdf { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mr-pdf .mut { font-size: 11.5px; }
+.mr-sheet {
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; max-width: 794px; padding: 40px 44px 28px;
+  display: flex; flex-direction: column; gap: 18px; font-size: 12px; color: var(--text);
+}
+.mr-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.mr-head-logo { height: 48px; max-width: 200px; display: flex; align-items: center; }
+.mr-head-logo img { max-height: 48px; max-width: 200px; object-fit: contain; }
+.mr-head-logo b { font-size: 16px; font-weight: 700; color: var(--ink); }
+.mr-by { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.mr-by img { height: 20px; }
+.mr-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
+.mr-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red); }
+.mr-title h1 { margin: 4px 0; font-size: 26px; font-weight: 600; color: var(--ink); }
+.mr-sub { color: #475467; }
+.mr-promise-box { text-align: right; color: #475467; font-size: 11.5px; line-height: 1.5; display: flex; flex-direction: column; flex: none; }
+.mr-promise-box b { color: var(--ink); font-size: 13px; }
+
+.mr-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.mr-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mr-tile { background: #f2f4f7; border-radius: 8px; padding: 12px 14px; color: #475467; }
+.mr-tile .l { font-weight: 500; }
+.mr-tile .v { font-size: 26px; font-weight: 700; color: var(--ink); margin: 2px 0; }
+.mr-tile.on { background: var(--red-soft); color: #7f1919; }
+.mr-tile.on .v { color: var(--red); }
+.mr-note, .mr-foot-note { color: var(--muted); font-size: 11px; }
+.mr-note { margin-top: -10px; }
+
+.mr-section { display: flex; flex-direction: column; gap: 10px; }
+.mr-section h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.mr-wait { display: flex; gap: 18px; align-items: stretch; }
+.mr-chart { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mr-bars {
+  position: relative; height: 130px; display: flex; align-items: flex-end; gap: 12px;
+  border-bottom: 1px solid var(--field); padding-top: 16px;
+}
+.mr-bar { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+.mr-bar b { font-size: 12px; }
+.mr-bar i { display: block; width: 100%; background: var(--red); border-radius: 3px 3px 0 0; }
+.mr-bar i.grey { background: var(--faint); }
+.mr-promise-line { position: absolute; top: 0; bottom: 0; width: 0; border-inline-start: 2px dashed var(--ink); }
+.mr-promise-line span {
+  position: absolute; top: -2px; inset-inline-start: 6px; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--ink);
+  background: rgba(255, 255, 255, 0.85); padding: 0 3px;
+}
+.mr-bar-labels { display: flex; gap: 12px; color: #475467; font-size: 11px; text-align: center; }
+.mr-bar-labels span { flex: 1; }
+.mr-aside {
+  width: 200px; flex: none; background: var(--bg); border-radius: 8px; padding: 12px 14px; display: flex;
+  flex-direction: column; gap: 8px; color: #475467; line-height: 1.45;
+}
+.mr-aside b { color: var(--ink); font-size: 12.5px; }
+
+.mr-split { display: flex; gap: 18px; }
+.mr-split .grow { flex: 1; min-width: 0; }
+.mr-where { width: 250px; flex: none; gap: 7px; }
+.mr-area { display: flex; flex-direction: column; gap: 3px; }
+.mr-area > div { display: flex; justify-content: space-between; gap: 8px; }
+.mr-area i { display: block; height: 6px; background: var(--red); border-radius: 3px; }
+.mr-hours { color: #475467; line-height: 1.45; margin-top: 4px; }
+.mr-hours b { color: var(--ink); font-weight: 600; }
+
+.mr-table { width: 100%; font-size: 12px; }
+.mr-table th { background: none; border-top: 0; padding: 6px 8px; font-size: 12px; border-bottom: 1px solid var(--line); }
+.mr-table td { padding: 6px 8px; font-size: 12px; border-bottom: 1px solid var(--line-soft); }
+.mr-table tfoot td { border-top: 1px solid var(--field); border-bottom: 0; font-weight: 600; }
+.mr-table .mr-reason { padding-inline-start: 18px; }
+.mr-footer {
+  margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between;
+  gap: 12px; color: var(--muted); font-size: 11px;
+}
+
+/* Arabic: the report reads right to left; times stay left to right. */
+[dir="rtl"] .mr-promise-box { text-align: left; }
+[dir="rtl"] .mr-kicker { letter-spacing: 0; }
+[dir="rtl"] .ltr-num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+[dir="rtl"] .mr-person { padding: 4px 10px 4px 6px; }
+
+@media (max-width: 1180px) {
+  .mr-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .mr-sheet { padding: 22px 18px; }
+  .mr-tiles, .mr-tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mr-wait, .mr-split, .mr-title { flex-direction: column; align-items: stretch; }
+  .mr-aside, .mr-where { width: auto; }
+  .mr-promise-box { text-align: start; }
+  .mr-adder-row { grid-template-columns: 1fr; }
+}
+
+@page { size: A4; margin: 12mm; }
+@media print {
+  /* The page alone: no side panel, no top bar, no margin kept for them (either side, for Arabic). */
+  .main, [dir="rtl"] .main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .mr-sheet { border: 0; border-radius: 0; padding: 0; max-width: none; width: 100%; gap: 14px; }
+  .mr-sheet, .mr-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mr-section, .mr-tiles, .mr-split, .mr-head, .mr-title { break-inside: avoid; }
+  .mr-table tr { break-inside: avoid; }
+  .mr-section h2 { break-after: avoid; }
+  .mr-wait, .mr-split { flex-direction: row !important; }
+  .mr-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .mr-aside { width: 200px !important; }
+  .mr-where { width: 250px !important; }
+}

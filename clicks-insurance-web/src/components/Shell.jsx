@@ -5,6 +5,9 @@ import { count, initials, phone as phoneText } from "../format.js";
 import { isDealer, roleName, t } from "../terms.js";
 import { isArabic, setLang, switchLabel } from "../i18n.js";
 import AlertBell from "./AlertBell.jsx";
+// The demo (a private link): its banner, tour and side box (demo/DemoFrame.jsx).
+import { DemoBar, DemoHelp, DemoTour } from "../demo/DemoFrame.jsx";
+import { leaveDemo } from "../demo/demoMode.js";
 
 const NAV = [
   { to: "/", icon: "live", text: "Live cases", end: true },
@@ -17,6 +20,8 @@ const NAV = [
   { to: "/incoming", icon: "clock", text: "Incoming", dealer: true, right: "incoming.view" },
   { to: "/visits-advised", icon: "check", text: "Visits advised", dealer: true, right: "visits.view" },
   { to: "/branches", icon: "live", text: "Branches and plans", dealer: true },
+  // Insurers only: the garages a towed car may go to, the rules that pick one, and the plans.
+  { to: "/garages", icon: "live", text: "Garages and tow rules", insurer: true },
   { to: "/reports", icon: "chart", text: "Reports" },
   { to: "/statement", icon: "doc", text: "Statement" },
 ];
@@ -31,6 +36,7 @@ const ACCOUNT_NAV = [
 /** A nav entry this login may see: dealer-only entries for dealerships, and its role's rights when /me gives them. */
 function shownTo(n, session) {
   if (n.dealer && !isDealer()) return false;
+  if (n.insurer && isDealer()) return false;
   const rights = session.rights || session.user?.rights;
   return !n.right || !Array.isArray(rights) || rights.includes(n.right);
 }
@@ -41,9 +47,11 @@ export default function Shell({ session, onSignOut, children }) {
   useEffect(() => setOpen(false), [location.pathname]);
   const { insurer, user } = session;
   const phone = session.dispatch_phone;
+  const demo = !!session.demo;
 
   return (
-    <div className="app">
+    <div className={`app${demo ? " demo-on" : ""}`}>
+      {demo ? <DemoBar /> : null}
       <aside className={`side${open ? " open" : ""}`}>
         <div className="logo">
           <img src="/logo-white.png" alt="Sanad RSA" />
@@ -56,15 +64,15 @@ export default function Shell({ session, onSignOut, children }) {
               {n.word ? t(n.word) : n.text}
             </NavLink>
           ))}
-          <div className="nav-section">Account</div>
-          {ACCOUNT_NAV.filter((n) => !n.right || (session.rights || []).includes(n.right)).map((n) => (
+          {demo ? null : <div className="nav-section">Account</div>}
+          {(demo ? [] : ACCOUNT_NAV).filter((n) => !n.right || (session.rights || []).includes(n.right)).map((n) => (
             <NavLink key={n.to} to={n.to}>
               <Icon name={n.icon} />
               {n.text}
             </NavLink>
           ))}
         </nav>
-        <div className="help">
+        {demo ? <DemoHelp /> : <div className="help">
           <b>Sanad dispatch, 24/7</b>
           Call the desk about any open case.
           {phone ? (
@@ -72,10 +80,16 @@ export default function Shell({ session, onSignOut, children }) {
               <a href={`tel:${phone}`}>{phoneText(phone)}</a>
             </div>
           ) : null}
-        </div>
-        <button type="button" className="out" onClick={onSignOut}>
-          Sign out
-        </button>
+        </div>}
+        {demo ? (
+          <button type="button" className="out" onClick={leaveDemo}>
+            Leave the demo
+          </button>
+        ) : (
+          <button type="button" className="out" onClick={onSignOut}>
+            Sign out
+          </button>
+        )}
       </aside>
 
       <header className="top">
@@ -98,13 +112,14 @@ export default function Shell({ session, onSignOut, children }) {
           <AlertBell />
           <div>
             <b>{user.name}</b>
-            <span>{roleName(user.role)}</span>
+            <span>{demo ? "Can see everything, changes nothing real" : roleName(user.role)}</span>
           </div>
           <i>{initials(user.name)}</i>
         </div>
       </header>
 
       <main className="main">{children}</main>
+      {demo ? <DemoTour /> : null}
     </div>
   );
 }

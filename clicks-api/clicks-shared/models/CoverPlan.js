@@ -8,6 +8,10 @@ const mongoose = require("mongoose");
  *
  * A car on a plan is checked against the plan's services and yearly limits
  * instead of the dealership's own contract terms.
+ *
+ * An insurer has plans too (Silver, Gold): its covered cars name one in
+ * their upload, and are checked against it for their whole cover period.
+ * `months` then only describes the plan.
  */
 const CoverPlanSchema = new mongoose.Schema(
   {
@@ -26,6 +30,8 @@ const CoverPlanSchema = new mongoose.Schema(
     towLimit: { type: Number, default: null, min: 0 },
     /** Parts (a battery, a tyre) are paid by the dealership, not the owner. */
     partsIncluded: { type: Boolean, default: false },
+    /** Days after a car's cover starts before a visit is covered. null: the account's own (Insurer.waitingDays). */
+    waitingDays: { type: Number, default: null, min: 0, max: 365 },
     /** What Sanad charges the dealership for one car enrolled on the plan. */
     pricePerCar: { type: Number, default: 0, min: 0 },
     isActive: { type: Boolean, default: true },

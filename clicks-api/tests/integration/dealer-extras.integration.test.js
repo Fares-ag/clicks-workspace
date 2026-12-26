@@ -341,7 +341,9 @@ describe("Admin site: Dealerships, plans and branches", () => {
     const insurer = await makeAccount("insurer");
     const base = `/api/insurers/${dealer.id}`;
 
-    expect((await request(adminApp).get(`/api/insurers/${insurer.id}/plans`).set(admin())).status).toBe(400);
+    // An insurer has plans too since 22 Dec 2026; branches stay a dealership's.
+    expect((await request(adminApp).get(`/api/insurers/${insurer.id}/plans`).set(admin())).status).toBe(200);
+    expect((await request(adminApp).get(`/api/insurers/${insurer.id}/branches`).set(admin())).status).toBe(400);
     expect((await request(adminApp).get(`${base}/plans`).set(dispatcher())).status).toBe(403);
     expect((await request(adminApp).post(`${base}/plans`).set(admin()).send({ name: "No months" })).status).toBe(400);
     expect((await request(adminApp).post(`${base}/plans`).set(admin()).send({ name: "Bad", months: 12, coveredServices: ["Flying"] })).status).toBe(400);

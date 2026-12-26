@@ -1,6 +1,8 @@
 // Every call the portal makes. The sign-in is kept in this browser: for the
 // tab only, or until sign-out when "Keep me signed in" is ticked.
 import { reportError } from "./sentry.js";
+// The demo (a private link): every call is answered in the browser instead (demo/demoApi.js).
+import { demoOn, demoSession } from "./demo/demoMode.js";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "") + "/insurer";
 const KEY = "sanad-insurance-sign-in";
@@ -11,6 +13,7 @@ export function whenSignedOut(fn) {
 }
 
 export function savedSignIn() {
+  if (demoOn()) return demoSession();
   try {
     return JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "null");
   } catch {
@@ -19,11 +22,14 @@ export function savedSignIn() {
 }
 
 export function keepSignIn(data, remember) {
+  // The demo keeps nothing, and never touches a real sign-in kept in this browser.
+  if (demoOn()) return;
   forgetSignIn();
   (remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(data));
 }
 
 export function forgetSignIn() {
+  if (demoOn()) return;
   sessionStorage.removeItem(KEY);
   localStorage.removeItem(KEY);
 }
@@ -47,7 +53,9 @@ function query(params) {
 }
 
 async function call(method, path, { body, params, raw } = {}) {
-  const token = savedSignIn()?.accessToken;
+  // Nothing goes to the server while the demo is on, except the check of its link.
+  if (demoOn() && path !== "/demo/open") return (await import("./demo/demoApi.js")).demoCall(method, path, { body, params, raw });
+  const token = path === "/demo/open" ? null : savedSignIn()?.accessToken;
   let res;
   try {
     res = await fetch(`${BASE}${path}${query(params)}`, {
@@ -107,14 +115,28 @@ async function picture(path) {
 export const api = {
   picture,
   signIn: (email, password) => call("POST", "/auth/login", { body: { email, password } }),
+  // A private demo link: only says whether it may open the demo.
+  openDemo: (token) => call("POST", "/demo/open", { body: { token } }),
   me: () => call("GET", "/me"),
   cover: (q, jobType) => call("GET", "/cover", { params: { q, jobType } }),
   openCase: (body) => call("POST", "/cases", { body }),
   liveCases: () => call("GET", "/cases/live"),
   cases: (params) => call("GET", "/cases", { params }),
   oneCase: (id) => call("GET", `/cases/${id}`),
+  // A fresh tracking link for the driver; the old one ends.
+  trackLink: (id) => call("POST", `/cases/${id}/track-link`),
+  // Where a towed car is going, the places it may go instead, and the move itself (with a reason).
+  caseDestinations: (id) => call("GET", `/cases/${id}/destinations`),
+  moveCase: (id, body) => call("POST", `/cases/${id}/destination`, { body }),
+  // Insurers: garages (brand workshops, approved garages, salvage yards) and the tow rules that pick one.
+  garages: () => call("GET", "/garages"),
+  addGarage: (body) => call("POST", "/garages", { body }),
+  changeGarage: (id, body) => call("PATCH", `/garages/${id}`, { body }),
+  saveTowRules: (rules) => call("PUT", "/tow-rules", { body: { rules } }),
   cars: (params) => call("GET", "/cars", { params }),
-  importCars: (rows) => call("POST", "/cars/import", { body: { rows } }),
+  importCars: (rows, fileName = "") => call("POST", "/cars/import", { body: { rows, fileName } }),
+  // The history of uploads of the car list, with the rows each one refused.
+  carUploads: () => call("GET", "/cars/uploads"),
   addCar: (body) => call("POST", "/cars", { body }),
   cancelCar: (id) => call("POST", `/cars/${id}/cancel`),
   restoreCar: (id) => call("POST", `/cars/${id}/restore`),
@@ -124,6 +146,13 @@ export const api = {
   downloadTemplate: () => download("/cars/template", null, "covered-cars-template.xlsx"),
   downloadReport: (params) => download("/reports/export", params, "cases.xlsx"),
   downloadStatement: (month) => download("/statement/export", { month }, "statement.xlsx"),
+  // The monthly report: the months, one month, its cases, and the owner's sending settings and logo.
+  monthlyReports: () => call("GET", "/reports/monthly"),
+  monthlyReport: (month) => call("GET", `/reports/monthly/${month}`),
+  downloadMonthlyCases: (month) => download(`/reports/monthly/${month}/cases.xlsx`, null, `cases-${month}.xlsx`),
+  saveReportSettings: (body) => call("PUT", "/reports/settings", { body }),
+  saveReportLogo: (dataUrl) => call("PUT", "/reports/logo", { body: { dataUrl } }),
+  removeReportLogo: () => call("DELETE", "/reports/logo"),
   // Dealerships: workshop visits our technicians advised, and their follow-up.
   visitsAdvised: (params) => call("GET", "/visits-advised", { params }),
   setVisitAdvised: (jobId, body) => call("PATCH", `/visits-advised/${jobId}`, { body }),
@@ -161,4 +190,7 @@ export const api = {
   enrol: (body) => call("POST", "/enrol", { body }),
   incoming: (params) => call("GET", "/incoming", { params }),
   markIncoming: (id, step) => call("POST", `/incoming/${id}/${step}`),
+  // The repair order opened on a towed car, and the month's Won back report.
+  saveRepairOrder: (id, body) => call("POST", `/incoming/${id}/repair-order`, { body }),
+  wonBack: (month) => call("GET", "/reports/won-back", { params: { month } }),
 };

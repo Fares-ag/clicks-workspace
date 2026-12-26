@@ -116,6 +116,7 @@ svg.ic { width: 21px; height: 21px; flex: none; }
 .rule { height: 1px; background: var(--line-soft); margin: 20px 0; }
 
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tile { padding: 16px 18px; }
 .tile .l { color: var(--muted); font-size: 13px; }
 .tile .v { font-size: 28px; font-weight: 600; margin-top: 4px; letter-spacing: -0.01em; }
@@ -207,7 +208,7 @@ textarea.inp { height: 84px; padding: 10px 13px; resize: vertical; }
 .tl small { color: var(--muted); font-size: 12.5px; }
 
 /* ---------- map ---------- */
-.map { width: 100%; background: #f3f1ec; z-index: 0; }
+.map { width: 100%; background: #f3f4f6; position: relative; z-index: 0; }
 .map-card { overflow: hidden; position: relative; }
 .legend {
   position: absolute; right: 14px; top: 14px; z-index: 5; background: #fff; border: 1px solid var(--line);
@@ -215,17 +216,27 @@ textarea.inp { height: 84px; padding: 10px 13px; resize: vertical; }
 }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 .eta {
-  position: absolute; left: 16px; bottom: 16px; z-index: 5; background: #fff; border: 1px solid var(--line);
+  position: absolute; left: 16px; bottom: 34px; z-index: 5; background: #fff; border: 1px solid var(--line);
   border-radius: 12px; padding: 12px 16px; box-shadow: 0 6px 18px rgba(16, 24, 40, 0.08); max-width: 320px;
 }
 .eta .big { font-size: 20px; font-weight: 600; color: var(--blue); margin-top: 2px; }
-.leaflet-container { font-family: inherit; }
-.pin-label {
+.map.leaflet-container { font-family: inherit; background: #f3f4f6; }
+.map .pin-label {
   background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 12.5px;
   font-weight: 600; color: var(--text); white-space: nowrap; box-shadow: none;
 }
-.pin-label:before { display: none; }
-.pin-label.tech { background: var(--blue); border-color: var(--blue); color: #fff; }
+.map .pin-label:before { display: none; }
+/* Pins and dots on the map: the point they mark is at 0,0. */
+.mk { position: absolute; width: 0; height: 0; }
+.mk-icon { position: absolute; }
+.mk-icon svg { display: block; }
+.mk.pin .mk-icon { left: -17px; top: -45px; }
+.mk.tech .mk-icon { left: -18px; top: -18px; }
+.mk .pin-label { position: absolute; left: 0; transform: translateX(-50%); }
+.mk.pin .pin-label { bottom: 50px; }
+.mk.tech .pin-label { top: 18px; }
+.map .gm-style { font-family: inherit; }
+.map .pin-label.tech { background: var(--blue); border-color: var(--blue); color: #fff; }
 
 .case-row { display: block; padding: 13px 18px; border-bottom: 1px solid var(--line-soft); transition: background 0.15s ease; }
 .case-row:last-child { border-bottom: 0; }
@@ -279,7 +290,7 @@ textarea.inp { height: 84px; padding: 10px 13px; resize: vertical; }
 
 @media (max-width: 1180px) {
   .two { grid-template-columns: 1fr; }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles, .tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {

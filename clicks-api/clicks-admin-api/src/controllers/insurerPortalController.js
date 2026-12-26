@@ -12,7 +12,7 @@
 const axios = require("axios");
 const mongoose = require("mongoose");
 const { generateAccessToken, comparePassword } = require("../utils/authUtils");
-const { Insurer, InsurerUser, CoveredVehicle, Job, Lead, Source } = require("../../../clicks-shared/models");
+const { Insurer, InsurerUser, CoveredVehicle, CoverPlan, Job, Lead, Source } = require("../../../clicks-shared/models");
 const { JOB_TYPES } = require("../../../clicks-shared/constants/jobTypes");
 const { str, num, normaliseEmail } = require("../../../clicks-shared/utils/coerce");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
@@ -484,12 +484,14 @@ const getCase = handler(async (req, res) => {
   const insurer = req.insurer;
   const opts = { reasons: cover.REASONS };
   let found = null;
+  let jobDoc = null;
   const job = await Job.findOne({ _id: id, "insurer.insurer_id": insurer._id })
     .select(cases.JOB_FIELDS)
     .populate("assignedTechnician", TECH_POSITION)
     .lean();
   if (job) {
     found = cases.caseFromJob(job, opts);
+    jobDoc = job;
   } else {
     const lead = await Lead.findOne({ _id: id, "insurer.insurer_id": insurer._id }).select(cases.LEAD_FIELDS).lean();
     if (lead && lead.status === "converted" && lead.job_id) {
@@ -498,7 +500,10 @@ const getCase = handler(async (req, res) => {
         .select(cases.JOB_FIELDS)
         .populate("assignedTechnician", TECH_POSITION)
         .lean();
-      if (moved) found = cases.caseFromJob(moved, opts);
+      if (moved) {
+        found = cases.caseFromJob(moved, opts);
+        jobDoc = moved;
+      }
     } else if (lead) {
       found = cases.caseFromLead(lead, opts);
     }
@@ -508,19 +513,35 @@ const getCase = handler(async (req, res) => {
 
   const vehicleId = (job || {}).insurer?.covered_vehicle_id;
   let usage = null;
+  let plan = null;
+  let waiting = null;
   const carId = vehicleId || (await coveredVehicleOfCase(insurer, id));
   if (carId) {
     const c = await cover.checkVehicleId(carId, { insurerId: insurer._id });
-    if (c.found) usage = c.usage;
+    if (c.found) {
+      usage = c.usage;
+      plan = c.plan ? { id: c.plan.id, name: c.plan.name } : null;
+      waiting = c.waiting || null;
+    }
+  }
+  // Where the car is towed, which rule chose it and every change (services/towRules.js).
+  if (jobDoc) {
+    found.destination = require("../../../clicks-shared/services/towRules").shownDestination(jobDoc.insurer?.towDestination);
   }
   // Proof of the job (signature, photos) of a finished case: shapes in services/jobProof.js.
   if (found.kind === "job" && found.status === "completed") {
     found.proof = await require("../../../clicks-shared/services/jobProof").loadProofForInsurer(found.id, insurer._id);
   }
+  // The driver's tracking link: when it was texted, never the link itself (services/insurerTrackLinks.js).
+  if (found.kind === "job") {
+    found.trackLink = await require("../../../clicks-shared/services/insurerTrackLinks").trackInfoOf(found.id);
+  }
   res.json({
     now: new Date(),
     case: found,
     usage,
+    plan,
+    waiting,
     target_minutes: Number(insurer.responseTargetMinutes) || 60,
   });
 });
@@ -691,7 +712,8 @@ const importCars = handler(async (req, res) => {
   if (rows.length > MAX_IMPORT_PER_REQUEST) {
     throw refuse(400, "TOO_MANY", `Send at most ${MAX_IMPORT_PER_REQUEST} cars at a time`);
   }
-  const result = await cover.importVehicles(req.insurer, rows, { addedBy: req.insurerUser.name });
+  const fileName = str(req.body?.fileName, { maxLength: 200 });
+  const result = await cover.importVehicles(req.insurer, rows, { addedBy: req.insurerUser.name, via: "portal", fileName });
   await recordInsurerActivity(req, {
     action: "cars.imported",
     details: { rows: rows.length, added: result.added, updated: result.updated, rejected: (result.rejected || []).length },
@@ -704,6 +726,7 @@ const addCar = handler(async (req, res) => {
   const cleaned = cover.cleanVehicleRow(req.body || {}, req.insurer);
   if (cleaned.error) throw refuse(400, "BAD_CAR", cleaned.error);
   const result = await cover.importVehicles(req.insurer, [req.body], { addedBy: req.insurerUser.name });
+  if (result.rejected.length) throw refuse(400, "BAD_CAR", result.rejected[0].reason);
   const vehicle = await CoveredVehicle.findOne({ insurer_id: req.insurer._id, plateKey: cleaned.value.plateKey }).lean();
   const used = await usageOfCars(req.insurer, [vehicle]);
   await recordInsurerActivity(req, {
@@ -776,7 +799,7 @@ const timeText = (d) => {
 };
 const slug = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "insurer";
 
-const CAR_COLUMNS = ["Plate", "Policy number", "Policyholder", "Phone", "Make", "Model", "Year", "VIN", "Cover starts", "Cover ends"];
+const CAR_COLUMNS = ["Plate", "Policy number", "Policyholder", "Phone", "Make", "Model", "Year", "VIN", "Cover starts", "Cover ends", "Plan"];
 
 /** GET /cars/export : the whole list as an Excel file, in the upload's own columns. */
 const exportCars = handler(async (req, res) => {
@@ -784,18 +807,21 @@ const exportCars = handler(async (req, res) => {
   const now = new Date();
   const vehicles = await CoveredVehicle.find({ insurer_id: insurer._id }).sort({ plateKey: 1 }).limit(50000).lean();
   const used = await usageOfCars(insurer, vehicles);
+  const planRows = await CoverPlan.find({ insurer_id: insurer._id }).select("name").lean();
+  const planNames = new Map(planRows.map((p) => [String(p._id), p.name]));
   const rows = [[...CAR_COLUMNS, "Visits used", "Tows used", "Status"]];
   for (const v of vehicles) {
     const r = carRow(v, used, insurer, now);
     rows.push([
       cell(v.plate), cell(v.policyNumber), cell(v.holderName), cell(v.holderPhone), cell(v.vehicleMake),
       cell(v.vehicleModel), v.vehicleYear || "", cell(v.vinNumber), dayText(v.coverStart), dayText(v.coverEnd),
+      cell(v.plan_id ? planNames.get(String(v.plan_id)) || "" : ""),
       r.visits, r.tows, r.status.text,
     ]);
   }
   await recordInsurerActivity(req, { action: "export.cars", details: { rows: vehicles.length } });
   sendWorkbook(res, `covered-cars-${slug(insurer.name)}-${dayText(now)}.xlsx`, [
-    { name: "Covered cars", rows, widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13, 11, 10, 16] },
+    { name: "Covered cars", rows, widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13, 12, 11, 10, 16] },
   ]);
 });
 
@@ -804,8 +830,8 @@ const carsTemplate = handler(async (_req, res) => {
   sendWorkbook(res, "covered-cars-template.xlsx", [
     {
       name: "Covered cars",
-      rows: [CAR_COLUMNS, ["31 4827", "MP-2026-000001", "Example Name", "+974 5000 0000", "Toyota", "Land Cruiser", 2023, "", "2026-01-15", "2027-01-14"]],
-      widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13],
+      rows: [CAR_COLUMNS, ["31 4827", "MP-2026-000001", "Example Name", "+974 5000 0000", "Toyota", "Land Cruiser", 2023, "", "2026-01-15", "2027-01-14", ""]],
+      widths: [12, 20, 26, 16, 14, 16, 8, 20, 13, 13, 12],
     },
   ]);
 });
