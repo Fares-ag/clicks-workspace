@@ -802,3 +802,140 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---- Phone and tablet (phone audit, 21 Dec 2026) ------------------------ */
+
+/* Job info: the value column may shrink, so the Job ID editor wraps instead
+   of running off the screen. */
+.job-detail-dl {
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+.job-detail-dl dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Tablet: the other-costs table keeps room for its boxes and swipes sideways
+   inside its card; the cards themselves keep the screen's width. */
+.job-detail-grid > * {
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .job-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #root .job-detail-purchase-table {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 640px) {
+  .job-detail-page {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  /* Previous / Next on their own line, the buttons sharing it. */
+  .job-detail-stepper {
+    flex-wrap: wrap;
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  .job-detail-position {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .job-detail-stepper .job-detail-secondary-btn {
+    flex: 1 1 0;
+    height: 44px;
+  }
+
+  .job-detail-dl {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .job-id-input {
+    max-width: none;
+    flex-basis: 100%;
+    height: 44px;
+  }
+  .job-id-edit-btn,
+  .job-id-save-btn {
+    min-height: 44px;
+  }
+
+  /* Other costs: one card per cost, each box under its name. */
+  #root .job-detail-purchase-table {
+    min-width: 0;
+    table-layout: auto;
+  }
+  #root .job-detail-purchase-table thead {
+    display: none;
+  }
+  #root .job-detail-purchase-table,
+  #root .job-detail-purchase-table tbody {
+    display: block;
+    width: 100%;
+  }
+  #root .job-detail-purchase-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  #root .job-detail-purchase-table tr:last-child {
+    border-bottom: none;
+  }
+  #root .job-detail-purchase-table td {
+    display: block;
+    padding: 0;
+    border: none;
+    min-width: 0;
+  }
+  #root .job-detail-purchase-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+  }
+  #root .job-detail-purchase-table td[data-label="What"],
+  #root .job-detail-purchase-table td[data-label="Vendor"] {
+    grid-column: 1 / -1;
+  }
+  #root .job-detail-purchase-table td.job-detail-purchase-total {
+    align-self: end;
+    padding-bottom: 10px;
+  }
+  #root .job-detail-purchase-table input,
+  #root .job-detail-purchase-table select {
+    height: 44px;
+  }
+  #root .job-detail-purchase-table .vendor-picker-trigger {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+  }
+  #root .job-detail-purchase-table td.job-detail-purchase-remove {
+    align-self: end;
+  }
+  #root .job-detail-purchase-table .job-detail-remove {
+    min-height: 44px;
+  }
+
+  /* The audit buttons stop following the screen on a phone: stuck to the
+     bottom they covered the Notes box. */
+  .job-detail-finance .job-detail-actions {
+    position: static;
+  }
+}
+
+/* A short laptop window: the same, so the buttons never cover the form. */
+@media (max-height: 640px) {
+  .job-detail-finance .job-detail-actions {
+    position: static;
+  }
+}

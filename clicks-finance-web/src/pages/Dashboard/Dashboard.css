@@ -857,3 +857,11 @@
     flex-wrap: wrap;
   }
 }
+
+/* Phone (21 Dec 2026): the client's name and number wrap instead of being cut. */
+@media (max-width: 640px) {
+  .dashboard-pending-job-client {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

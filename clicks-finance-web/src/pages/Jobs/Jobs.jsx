@@ -686,6 +686,7 @@ function Jobs() {
       <DataTable
         title={`${total.toLocaleString()} job${total === 1 ? "" : "s"}${isFetching && !isLoading ? " · updating…" : ""}`}
         columns={columns}
+        minWidth={1120}
         data={jobs}
         loading={isLoading}
         onRowClick={openJob}

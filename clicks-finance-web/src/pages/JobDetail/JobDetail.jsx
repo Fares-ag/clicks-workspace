@@ -935,7 +935,7 @@ function JobDetail() {
                   const lineTotal = costLineTotal(row);
                   return (
                     <tr key={row.key}>
-                      <td>
+                      <td data-label="What">
                         <input
                           type="text"
                           placeholder="Battery, garage invoice, fuel…"
@@ -945,7 +945,7 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { description: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td data-label="Vendor">
                         <VendorPicker
                           vendors={vendorOptions}
                           value={row.vendor_id || ""}
@@ -955,7 +955,7 @@ function JobDetail() {
                           onChange={(vendorId) => updateCost(row.key, { vendor_id: vendorId })}
                         />
                       </td>
-                      <td>
+                      <td data-label="Qty">
                         <input
                           type="number"
                           min="0.01"
@@ -966,7 +966,7 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { quantity: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td data-label="Cost (each)">
                         <input
                           type="number"
                           min="0"
@@ -978,7 +978,7 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { unit_cost: e.target.value })}
                         />
                       </td>
-                      <td>
+                      <td data-label="Discount">
                         <input
                           type="number"
                           min="0"
@@ -991,8 +991,8 @@ function JobDetail() {
                           onChange={(e) => updateCost(row.key, { discount: e.target.value })}
                         />
                       </td>
-                      <td className="job-detail-purchase-total">{cur()} {formatMoney(lineTotal)}</td>
-                      <td>
+                      <td className="job-detail-purchase-total" data-label="Total">{cur()} {formatMoney(lineTotal)}</td>
+                      <td data-label="Receipt">
                         <input
                           type="text"
                           placeholder="Invoice #"
@@ -1003,7 +1003,7 @@ function JobDetail() {
                         />
                       </td>
                       {!locked ? (
-                        <td>
+                        <td className="job-detail-purchase-remove">
                           <button
                             type="button"
                             className="job-detail-remove"

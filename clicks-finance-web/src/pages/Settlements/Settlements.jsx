@@ -225,6 +225,7 @@ function Settlements() {
 
       <DataTable
         title="Settlements"
+        minWidth={860}
         columns={columns}
         data={settlements}
         loading={isLoading || isFetching}

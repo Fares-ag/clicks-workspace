@@ -11,10 +11,21 @@ const TableContent = ({
   actionIcons = [
     { type: 'edit', icon: '/icons/user.svg', handler: onEdit },
     { type: 'delete', icon: '/icons/admin.svg', handler: onDelete }
-  ]
+  ],
+  minWidth
 }) => {
+  // On a phone each row shows as a card: the first column is its heading and
+  // every other cell carries its column name (data-label). From tablet width
+  // up the rows keep a minimum width, so the table swipes sideways instead of
+  // squeezing its columns (phone audit, 21 Dec 2026).
+  const labelOf = (col) =>
+    col.mobileLabel ?? (typeof col.title === "string" ? col.title : "");
+  const mobileRole = (col, index) => col.mobile || (index === 0 ? "title" : "");
   return (
-    <div className="table-content">
+    <div
+      className="table-content"
+      style={minWidth ? { "--table-min-width": typeof minWidth === "number" ? `${minWidth}px` : minWidth } : undefined}
+    >
       <div className="table-row table-header-row">
         {columns.map((col) => (
           <div
@@ -48,8 +59,10 @@ const TableContent = ({
             key={row._id || idx}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
           >
-            {columns.map((col) => (
-              <div 
+            {columns.map((col, colIndex) => (
+              <div
+                data-label={labelOf(col)}
+                data-mobile={mobileRole(col, colIndex) || undefined}
                 className={`table-cell ${col.align === "center" ? "table-cell-center" : ""}${col.align === "right" ? " table-cell-right" : ""}`}
                 key={col.key}
                 style={{

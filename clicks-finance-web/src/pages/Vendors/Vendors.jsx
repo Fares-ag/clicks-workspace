@@ -269,6 +269,7 @@ function Vendors() {
       title: "Transfer details",
       key: "transferDetails",
       width: "16%",
+      mobile: "wide",
       render: (row) => (
         <span className="vendor-text vendor-transfer">{row.transferDetails || "—"}</span>
       ),
@@ -292,6 +293,8 @@ function Vendors() {
       key: "actions",
       width: "12%",
       align: "center",
+      mobile: "wide",
+      mobileLabel: "",
       render: (row) => (
         <div className="vendor-actions">
           <button
@@ -401,6 +404,7 @@ function Vendors() {
           isFetching && !isLoading ? "Vendor list · refreshing…" : "Vendor list"
         }
         columns={columns}
+        minWidth={1180}
         data={pageRows}
         loading={isLoading}
         onSearch={(value) => {

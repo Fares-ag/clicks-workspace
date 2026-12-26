@@ -244,7 +244,10 @@ function Purchases() {
     {
       title: "Description",
       key: "description",
-      width: "22%",
+      // The columns add up to 100% (they came to 105%, so the list
+      // scrolled sideways on every screen).
+      width: "17%",
+      mobile: "wide",
       render: (row) => (
         <div className="purchases-desc-cell">
           <span className="purchases-desc">{row.description}</span>
@@ -281,6 +284,7 @@ function Purchases() {
       key: "actions",
       width: "8%",
       align: "center",
+      mobile: "wide",
       render: (row) => (
         <button
           type="button"
@@ -395,6 +399,7 @@ function Purchases() {
 
       <DataTable
         title="Purchase ledger"
+        minWidth={940}
         columns={columns}
         data={purchases}
         loading={isLoading || isFetching}
