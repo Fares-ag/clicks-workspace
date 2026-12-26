@@ -11,7 +11,7 @@ const { handler, refuse } = require("./insurerPortalController");
 
 function settingsOf(user, insurer) {
   return {
-    events: alerts.eventList(),
+    events: alerts.eventList(insurer && insurer.kind),
     channels: alerts.CHANNELS,
     prefs: alerts.effectivePrefs(user, insurer),
     defaults: alerts.accountDefaults(insurer),
@@ -69,7 +69,7 @@ const saveSettings = handler(async (req, res) => {
 
 /** GET /alerts/account-defaults (account owner) */
 const getDefaults = handler(async (req, res) => {
-  res.json({ events: alerts.eventList(), channels: alerts.CHANNELS, defaults: alerts.accountDefaults(req.insurer) });
+  res.json({ events: alerts.eventList(req.insurer && req.insurer.kind), channels: alerts.CHANNELS, defaults: alerts.accountDefaults(req.insurer) });
 });
 
 /** PUT /alerts/account-defaults { defaults: { event: { portal, email, text } } } (account owner) */
@@ -83,7 +83,7 @@ const saveDefaults = handler(async (req, res) => {
     action: "alerts.defaults_changed",
     target: { kind: "account", id: String(req.insurer._id), name: req.insurer.name },
   });
-  res.json({ events: alerts.eventList(), channels: alerts.CHANNELS, defaults: alerts.accountDefaults(req.insurer) });
+  res.json({ events: alerts.eventList(req.insurer && req.insurer.kind), channels: alerts.CHANNELS, defaults: alerts.accountDefaults(req.insurer) });
 });
 
 module.exports = { list, read, getSettings, saveSettings, getDefaults, saveDefaults };

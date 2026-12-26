@@ -1,0 +1,39 @@
+/* The page a car's QR sticker opens (pages/HelpPage.jsx): a phone screen first, on top of track.css. */
+.hlp { background: #f4f5f7; min-height: 100vh; }
+.hlp-top { flex: none; background: var(--red); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hlp-top img { height: 22px; }
+.hlp-top > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hlp-top span { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hlp-top .lang-switch { border-color: rgba(255, 255, 255, 0.4); flex: none; }
+.hlp-body, .hlp-body form { display: flex; flex-direction: column; gap: 14px; }
+.hlp-body { padding: 18px 16px 28px; flex: 1; }
+.hlp-card { background: #fff; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.hlp-card h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+.hlp-car { border-radius: 12px; padding: 13px 15px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.45; border: 1px solid; }
+.hlp-car.good { background: #ecfdf3; border-color: #abefc6; color: #054f31; }
+.hlp-car.warn { background: #fffaeb; border-color: #fedf89; color: #7a2e0e; }
+.hlp-car b { font-weight: 600; }
+.hlp-plate { font-weight: 700; font-size: 16px; }
+.hlp-locate {
+  min-height: 52px; border: 1.5px solid var(--red); border-radius: 12px; background: var(--red-soft); color: var(--red);
+  font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.hlp-locate:disabled { opacity: 0.7; }
+.hlp-link { background: none; border: 0; padding: 6px 0; color: var(--red); font-weight: 600; font-size: 14px; align-self: flex-start; }
+.hlp-map { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); height: 232px; }
+.hlp-field { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; font-weight: 500; color: #344054; }
+/* 16px or more: an iPhone zooms the page into a smaller box. */
+.hlp-field input, .hlp-phone { width: 100%; height: 48px; border: 1px solid var(--field); border-radius: 10px; padding: 0 13px; font-size: 16px; background: #fff; outline: none; }
+.hlp-field input:focus, .hlp-phone:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(152, 31, 31, 0.12); }
+.hlp-problems { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hlp-problems button { min-height: 48px; border: 1px solid var(--field); border-radius: 10px; background: #fff; font-size: 15px; padding: 8px 12px; text-align: start; }
+.hlp-problems button.on { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); background: var(--red-soft); font-weight: 600; }
+.hlp-problems button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hlp-problems button:focus-visible, .hlp-locate:focus-visible, .hlp-send:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.hlp-send { min-height: 54px; height: auto; font-size: 16px; width: 100%; }
+.hlp-call { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; font-size: 14px; width: 100%; }
+.hlp-call b { font-size: 17px; font-weight: 700; color: var(--red); white-space: nowrap; }
+.hlp-call.strong { background: var(--red); border-color: var(--red); color: #fff; }
+.hlp-call.strong b { color: #fff; }
+.hlp .trk-hero { background: #fff; border-radius: 12px; padding: 24px 18px; }
+.hlp .trk-tip { text-align: start; }

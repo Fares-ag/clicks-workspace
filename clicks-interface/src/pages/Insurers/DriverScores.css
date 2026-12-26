@@ -1,0 +1,65 @@
+/* Driver scores on an insurer's page (Sanad only), and the quarterly A4 report. */
+.ds-card { margin-top: 20px; }
+.ds-pad { margin: 0; padding: 0 24px 16px; }
+.ds-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ds-actions select { height: 40px; padding: 0 12px; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; font: inherit; font-size: 14px; }
+.ds-actions a { text-decoration: none; }
+.ds-card .ins-table a, .dsr-bar a { color: var(--brand-primary, #981f1f); font-weight: 500; text-decoration: none; }
+.ds-card .ins-table a:hover, .dsr-bar a:hover { text-decoration: underline; }
+.ds-facts { display: flex; flex-wrap: wrap; gap: 12px 48px; padding: 0 24px 16px; }
+.ds-facts span { display: block; font-size: 13px; color: var(--brand-ink-3, #667085); }
+.ds-facts b { font-size: 24px; font-weight: 600; color: var(--brand-ink, #101828); }
+.ds-facts .ds-bad { color: #b42318; }
+.ds-only { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.ds-score { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 28px; border-radius: 8px; background: #ecfdf3; color: #067647; font-weight: 600; }
+.ds-score.is-bad { background: #fef3f2; color: #b42318; }
+
+.dsr { max-width: 794px; }
+.dsr-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.dsr-warn { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #fedf89; border-radius: 10px; background: #fffaeb; color: #93370d; font-size: 14px; }
+.dsr-sheet { display: flex; flex-direction: column; gap: 24px; padding: 40px 44px 28px; background: #fff; border: 1px solid #eaecf0; border-radius: 12px; color: #344054; font-size: 13px; line-height: 1.5; }
+.dsr-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #101828; }
+.dsr-head > img { max-height: 48px; max-width: 200px; object-fit: contain; }
+.dsr-head b { font-size: 17px; color: #101828; }
+.dsr-head span { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #667085; }
+.dsr-head span img { height: 22px; }
+.dsr-kicker { font-size: 12px; font-weight: 600; color: #981f1f; }
+.dsr-sheet h1 { margin: 4px 0; font-size: 25px; font-weight: 600; line-height: 1.25; color: #101828; }
+.dsr-sheet h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: #101828; }
+.dsr-sheet p { margin: 0; }
+.dsr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dsr-tiles > div { padding: 14px 16px; border-radius: 8px; background: #f2f4f7; }
+.dsr-tiles span, .dsr-tiles b, .dsr-tiles small { display: block; }
+.dsr-tiles b { margin: 2px 0; font-size: 26px; font-weight: 700; color: #101828; }
+.dsr-tiles small { font-size: 12px; }
+.dsr-tiles .on { background: #fbeaea; color: #7f1919; }
+.dsr-tiles .on b { color: #981f1f; }
+.dsr-row { display: grid; grid-template-columns: 150px 1fr 48px; gap: 14px; align-items: center; padding: 6px 0; }
+.dsr-row small { color: #667085; }
+.dsr-row i { display: block; height: 14px; border-radius: 4px; background: #f2f4f7; overflow: hidden; }
+.dsr-row em { display: block; height: 100%; }
+.dsr-row .good { background: #079455; }
+.dsr-row .ok { background: #98a2b3; }
+.dsr-row .bad { background: #981f1f; }
+.dsr-row b { text-align: right; color: #101828; }
+.dsr-split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.dsr-sheet table { width: 100%; border-collapse: collapse; }
+.dsr-sheet th, .dsr-sheet td { padding: 7px 0; border-bottom: 1px solid #eaecf0; text-align: left; font-size: 13px; }
+.dsr-sheet th { font-weight: 500; color: #667085; }
+.dsr-sheet :is(th, td):not(:first-child) { text-align: right; }
+.dsr-sheet footer { padding-top: 12px; border-top: 1px solid #eaecf0; font-size: 12px; color: #667085; }
+
+@media (max-width: 700px) {
+  .dsr-sheet { padding: 22px 18px; }
+  .dsr-tiles, .dsr-split { grid-template-columns: 1fr; }
+  .dsr-row { grid-template-columns: 110px 1fr 40px; }
+}
+
+/* Printing: the sheet alone, without the admin site around it. */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html:has(.dsr-sheet), body:has(.dsr-sheet) { background: #fff !important; }
+  body:has(.dsr-sheet) * { visibility: hidden; }
+  body:has(.dsr-sheet) .dsr-sheet, body:has(.dsr-sheet) .dsr-sheet * { visibility: visible; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body:has(.dsr-sheet) .dsr-sheet { position: absolute; inset: 0 0 auto 0; padding: 0; border: 0; }
+}

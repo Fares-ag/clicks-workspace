@@ -129,18 +129,64 @@ const minutesBetween = (later, earlier) => ({
 //
 // A time is only counted when both ends exist and the second comes after the
 // first: jobs typed in afterwards, or imported, can carry an "assigned" time
-// before they were made, and a job made with its technician already chosen
-// had no wait at all. Anything over six hours is a booking for later, not a
-// wait, and is left out, or one booking made a week ahead would turn a
+// long before they were made. Anything over six hours is a booking for later,
+// not a wait, and is left out, or one booking made a week ahead would turn a
 // 15-minute average into hours.
+//
+// A job made with its technician already chosen had no wait at all and
+// counts as 0 minutes. Its "assigned" time is stamped a moment BEFORE the job
+// is saved, so a minute's leeway keeps it in (it used to be left out, and the
+// few jobs that did wait then made up the whole average: 11.9 minutes on
+// 21 Dec 2026 when the day's 16 jobs averaged about 3).
 const TIMING_CAP_MS = 6 * 60 * 60 * 1000;
+const ASSIGN_LEEWAY_MS = 60 * 1000;
 const assignedAfterMade = {
   $and: [
     { $ifNull: ["$assigned_at", false] },
-    { $gt: ["$assigned_at", "$createdAt"] },
+    { $gte: ["$assigned_at", { $subtract: ["$createdAt", ASSIGN_LEEWAY_MS] }] },
     { $lte: [{ $subtract: ["$assigned_at", "$createdAt"] }, TIMING_CAP_MS] },
   ],
 };
+/** Made to assigned, in ms, never below 0 (see the leeway above). */
+const assignWaitMs = { $max: [0, { $subtract: ["$assigned_at", "$createdAt"] }] };
+const assignMinutes = { $divide: [assignWaitMs, 60000] };
+
+// When a job really happened. The jobs brought over from the old system were
+// saved on 31 Jul 2026 but carry their own, earlier date (dateTime); a booking
+// made for later keeps the day it was made.
+const jobHappened = { $min: ["$createdAt", { $ifNull: ["$dateTime", "$createdAt"] }] };
+
+// A customer is a phone number: most jobs are booked by phone with the office
+// and have no app account. Spaces, dashes and "+" are ignored.
+const phoneKey = {
+  $replaceAll: {
+    input: { $replaceAll: { input: { $replaceAll: { input: { $trim: { input: { $toString: "$clientMobileNumber" } } }, find: " ", replacement: "" } }, find: "-", replacement: "" } },
+    find: "+",
+    replacement: "",
+  },
+};
+
+/**
+ * Every phone number on the country's jobs: when it was first seen, whether
+ * it booked in [start, end), and how many of its jobs were completed.
+ * One row per customer; runs inside the country.
+ */
+function customerRows(start, end) {
+  return Job.aggregate([
+    { $match: { clientMobileNumber: { $nin: ["", null] } } },
+    {
+      $group: {
+        _id: phoneKey,
+        first: { $min: jobHappened },
+        completed: { $sum: { $cond: [{ $eq: ["$job_status", "completed"] }, 1, 0] } },
+        booked: {
+          $max: { $cond: [{ $and: [{ $gte: ["$createdAt", start] }, { $lt: ["$createdAt", end] }] }, 1, 0] },
+        },
+      },
+    },
+    { $match: { _id: { $ne: "" } } },
+  ]).allowDiskUse(true);
+}
 const arrivedAfterAssigned = {
   $and: [
     { $ifNull: ["$arrived_at", false] },
@@ -194,7 +240,7 @@ async function opsTotals(country, period) {
           $avg: {
             $cond: [
               assignedAfterMade,
-              minutesBetween("$assigned_at", "$createdAt"),
+              assignMinutes,
               null,
             ],
           },
@@ -264,7 +310,7 @@ async function dailySeries(country, period) {
             $avg: {
               $cond: [
                 assignedAfterMade,
-                minutesBetween("$assigned_at", "$createdAt"),
+                assignMinutes,
                 null,
               ],
             },
@@ -297,17 +343,14 @@ async function dailySeries(country, period) {
         },
       },
     ]),
-    // Customers are one account everywhere: counted where they signed up.
-    Customer.aggregate([
-      {
-        $match: {
-          ...countryMatch(country.code),
-          deleted_at: null,
-          createdAt: { $gte: start, $lt: end },
-        },
-      },
-      { $group: { _id: day("$createdAt"), customers: { $sum: 1 } } },
-    ]),
+    // A new customer is a phone number whose first job in this country
+    // falls on that day (most customers book by phone, with no app account).
+    Job.aggregate([
+      { $match: { clientMobileNumber: { $nin: ["", null] } } },
+      { $group: { _id: phoneKey, first: { $min: jobHappened } } },
+      { $match: { _id: { $ne: "" }, first: { $gte: start, $lt: end } } },
+      { $group: { _id: day("$first"), customers: { $sum: 1 } } },
+    ]).allowDiskUse(true),
   ]);
   const madeBy = new Map(made.map((r) => [r._id, r]));
   const doneBy = new Map(done.map((r) => [r._id, r]));
@@ -564,15 +607,20 @@ async function technicianProductivity(country, period) {
 
 /** Jobs week by week since the country's first job, to compare launches. */
 async function launchCurve(country, { weeks = 26 } = {}) {
-  const first = await Job.findOne({}).sort({ createdAt: 1 }).select("createdAt").lean();
-  if (!first) return { first_job: null, weeks: [] };
-  const start = startOfBusinessDay(country.timezone, first.createdAt);
+  // Counted on the day each job happened: the old system's jobs were all saved
+  // on 31 Jul 2026 and used to pile up in one week (12,046 in "week 2").
+  const [first] = await Job.aggregate([
+    { $group: { _id: null, at: { $min: jobHappened } } },
+  ]);
+  if (!first?.at) return { first_job: null, weeks: [] };
+  const start = startOfBusinessDay(country.timezone, first.at);
   const end = new Date(start.getTime() + weeks * 7 * DAY_MS);
   const rows = await Job.aggregate([
-    { $match: { createdAt: { $gte: start, $lt: end } } },
+    { $project: { at: jobHappened } },
+    { $match: { at: { $gte: start, $lt: end } } },
     {
       $group: {
-        _id: { $floor: { $divide: [{ $subtract: ["$createdAt", start] }, 7 * DAY_MS] } },
+        _id: { $floor: { $divide: [{ $subtract: ["$at", start] }, 7 * DAY_MS] } },
         jobs: { $sum: 1 },
       },
     },
@@ -580,7 +628,7 @@ async function launchCurve(country, { weeks = 26 } = {}) {
   const by = new Map(rows.map((r) => [r._id, r.jobs]));
   const elapsed = Math.min(weeks, Math.ceil((Date.now() - start.getTime()) / (7 * DAY_MS)));
   return {
-    first_job: localDayOf(country.timezone, first.createdAt),
+    first_job: localDayOf(country.timezone, first.at),
     weeks: Array.from({ length: Math.max(elapsed, 0) }, (_, i) => ({ week: i + 1, jobs: by.get(i) || 0 })),
   };
 }
@@ -593,34 +641,40 @@ async function customers(country, period) {
   const { start, end } = boundsFor(country, period);
   const range = { $gte: start, $lt: end };
   const own = { ...countryMatch(country.code), deleted_at: null };
-  const [total, fresh, activeIds, repeat] = await Promise.all([
+  // Customers are phone numbers on the country's jobs (most book by phone
+  // with the office). App accounts are counted apart, as sign-ups.
+  const [rows, appAccounts, fresh] = await Promise.all([
+    customerRows(start, end),
     Customer.countDocuments(own),
     Customer.find({ ...own, createdAt: range }).select("_id").limit(20000).lean(),
-    Job.distinct("customer_id", { createdAt: range, customer_id: { $ne: null } }),
-    Job.aggregate([
-      { $match: { job_status: "completed", customer_id: { $ne: null } } },
-      { $group: { _id: "$customer_id", jobs: { $sum: 1 } } },
-      {
-        $group: {
-          _id: null,
-          served: { $sum: 1 },
-          repeat: { $sum: { $cond: [{ $gte: ["$jobs", 2] }, 1, 0] } },
-        },
-      },
-    ]),
   ]);
+  let total = 0;
+  let fresher = 0;
+  let active = 0;
+  let served = 0;
+  let repeat = 0;
+  for (const r of rows) {
+    total += 1;
+    if (r.first >= start && r.first < end) fresher += 1;
+    if (r.booked) active += 1;
+    if (r.completed >= 1) served += 1;
+    if (r.completed >= 2) repeat += 1;
+  }
   const freshIds = fresh.map((c) => c._id);
   const booked = freshIds.length
     ? (await Job.distinct("customer_id", { customer_id: { $in: freshIds } })).length
     : 0;
-  const r = repeat[0] || { served: 0, repeat: 0 };
   return {
     total,
-    new: freshIds.length,
-    active: activeIds.length,
-    served_ever: r.served,
-    repeat_customers: r.repeat,
-    repeat_rate: pct(r.repeat, r.served),
+    new: fresher,
+    active,
+    served_ever: served,
+    repeat_customers: repeat,
+    repeat_rate: pct(repeat, served),
+    // The customer app: accounts, sign-ups in the period, and how many of
+    // those sign-ups have booked a job.
+    app_accounts: appAccounts,
+    app_signups: freshIds.length,
     new_who_booked: booked,
     signup_to_first_job: pct(booked, freshIds.length),
   };
@@ -874,7 +928,7 @@ async function heatMap(country, period, { layer = "demand", service = null, hour
   const lat = { $arrayElemAt: ["$locationCoordinates.coordinates", 1] };
   const minutes =
     layer === "response"
-      ? minutesBetween("$assigned_at", "$createdAt")
+      ? assignMinutes
       : layer === "arrival"
         ? minutesBetween("$arrived_at", "$assigned_at")
         : null;
@@ -1314,7 +1368,9 @@ module.exports = {
   // the one rule for timings
   TIMING_CAP_MS,
   assignedAfterMade,
+  assignWaitMs,
   arrivedAfterAssigned,
+  ASSIGN_LEEWAY_MS,
   // helpers shared with the finance side
   eachCountry,
   parseOnly,

@@ -56,6 +56,7 @@
 .ev-cancelled { background: #f2f4f7; color: #475467; }
 .ev-cover_ending { background: #fffaeb; color: #b54708; }
 .ev-contract_ending { background: #fef6ee; color: #b93815; }
+.ev-car_coming { background: #eef4ff; color: #3538cd; }
 
 /* the alerts page */
 .al-row { display: flex; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); align-items: flex-start; }

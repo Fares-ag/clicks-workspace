@@ -14,6 +14,10 @@ const OUTBOX_TYPES = {
   INSURER_ALERT_EMAIL: "insurer.alert.email",
   /** Insurance portal alert by text (services/insurerAlerts.js); the tech API sends it. */
   INSURER_ALERT_SMS: "insurer.alert.sms",
+  /** The driver's tracking-link text (services/insurerTrackLinks.js); the tech API sends it. */
+  INSURER_TRACK_SMS: "insurer.track.sms",
+  /** An insurer's monthly report by email (services/insurerMonthlyReport.js); the admin API sends it. */
+  INSURER_REPORT_EMAIL: "insurer.report.email",
 };
 
 /** Cross-API notify calls fail fast; the outbox retries them (scenario 68). */
@@ -238,6 +242,12 @@ async function dispatchEvent(event) {
       break;
     case OUTBOX_TYPES.INSURER_ALERT_SMS:
       await require("./insurerAlerts").deliverAlertText(event.payload, event);
+      break;
+    case OUTBOX_TYPES.INSURER_REPORT_EMAIL:
+      await require("./insurerMonthlyReport").deliverReportEmail(event.payload, event);
+      break;
+    case OUTBOX_TYPES.INSURER_TRACK_SMS:
+      await require("./insurerTrackLinks").deliverTrackText(event.payload, event);
       break;
     default:
       throw new Error(`Unknown outbox event type: ${event.type}`);

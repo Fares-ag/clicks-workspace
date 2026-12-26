@@ -5,7 +5,7 @@ import Icon from "../components/Icons.jsx";
 import { Empty, Loading, Note } from "../components/Bits.jsx";
 import { coverDay, dayKey, minutes, money, monthName, service, when } from "../format.js";
 import { t, isDealer } from "../terms.js";
-import { DealerStatementCars } from "../components/DealerParts.jsx";
+import { DealerStatementCars, DealerStatementMoves } from "../components/DealerParts.jsx";
 
 const casesWord = (n) => (n === 1 ? "case" : "cases");
 
@@ -128,6 +128,7 @@ export default function Statement() {
 
           {/* A dealership: one line per car enrolled in the month. */}
           {isDealer() ? <DealerStatementCars s={s} /> : null}
+          {isDealer() ? <DealerStatementMoves s={s} /> : null}
 
           <div className="card" style={{ overflow: "hidden", marginTop: 16 }}>
             <div className="card-hd">

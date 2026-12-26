@@ -1,0 +1,71 @@
+/* The demo: its banner, the tour card, the link page and "Not in the demo". */
+.app.demo-on { --demo-bar: 48px; }
+
+.demo-bar {
+  position: fixed; top: 0; left: var(--side); right: 0; height: var(--demo-bar); z-index: 11;
+  background: #fff4e5; border-bottom: 1px solid #f5d9a8; color: #7a4a00;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 28px; font-size: 13.5px;
+}
+.demo-bar .acts { display: flex; gap: 10px; flex: none; }
+.demo-bar button {
+  height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid #e0b866;
+  background: #fff; color: #7a4a00; font-weight: 600; font-size: 13px;
+}
+.demo-bar button:hover { background: #fffaf2; }
+.demo-bar button.leave { background: #7a4a00; border-color: #7a4a00; color: #fff; }
+.demo-bar button.leave:hover { background: #5f3900; }
+.app.demo-on .top { top: var(--demo-bar); }
+.app.demo-on .main { padding-top: calc(90px + var(--demo-bar)); }
+.side .help .talk { color: #fff; font-weight: 600; display: inline-block; margin-top: 8px; }
+
+.demo-tour {
+  position: fixed; left: calc(var(--side) + 24px); bottom: 24px; width: 340px; max-width: calc(100vw - 48px);
+  z-index: 30; background: var(--ink); color: #fff; border-radius: 12px; padding: 18px 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 10px;
+}
+.demo-tour .tt { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #c4c8ce; }
+.demo-tour .skip { background: none; border: 0; color: #c4c8ce; font-size: 12.5px; padding: 0; }
+.demo-tour .skip:hover { color: #fff; text-decoration: underline; }
+.demo-tour h2 { margin: 0; font-weight: 600; font-size: 16px; }
+.demo-tour p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #e4e7ec; }
+.demo-tour .dots { display: flex; gap: 6px; margin-top: 2px; }
+.demo-tour .dots i { flex: 1; height: 4px; border-radius: 2px; background: #3a3c40; }
+.demo-tour .dots i.on { background: var(--red-bright); }
+.demo-tour .go { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.demo-tour .go button {
+  height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent; color: #fff; font-weight: 500;
+}
+.demo-tour .go button.next { border: 0; background: var(--red-bright); font-weight: 600; padding: 0 16px; margin-left: auto; }
+.demo-tour .go button.next:hover { background: #b9352f; }
+.demo-tour .go button:disabled { visibility: hidden; }
+
+.demo-gate {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg);
+}
+.demo-gate .box {
+  max-width: 460px; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 14px;
+  padding: 32px; text-align: center;
+}
+.demo-gate .box img { height: 30px; margin-bottom: 20px; }
+.demo-gate .box p { margin: 0; font-size: 15px; line-height: 1.5; }
+
+@media (max-width: 860px) {
+  .app.demo-on { --demo-bar: 80px; }
+  .demo-bar { left: 0; padding: 8px 16px; flex-wrap: wrap; align-content: center; font-size: 12.5px; gap: 8px; }
+  .app.demo-on .main { padding-top: calc(84px + var(--demo-bar)); }
+  .demo-tour { left: 12px; right: 12px; bottom: 12px; width: auto; max-width: none; }
+}
+@media print {
+  .demo-bar, .demo-tour { display: none !important; }
+  .app.demo-on .main { padding-top: 0; }
+}
+
+[dir="rtl"] .demo-bar { left: 0; right: var(--side); }
+[dir="rtl"] .demo-tour { left: auto; right: calc(var(--side) + 24px); }
+[dir="rtl"] .demo-tour .go button.next { margin-left: 0; margin-right: auto; }
+@media (max-width: 860px) {
+  [dir="rtl"] .demo-bar { right: 0; }
+  [dir="rtl"] .demo-tour { right: 12px; left: 12px; }
+}

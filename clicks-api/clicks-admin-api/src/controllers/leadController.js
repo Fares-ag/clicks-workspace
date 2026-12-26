@@ -140,6 +140,14 @@ function mapLead(doc) {
           claimNumber: o.insurer.claimNumber || "",
         }
       : null,
+    // A car to move for a dealership: not a breakdown, no cover to check.
+    dealerMove: o.dealerMove?.insurer_id
+      ? {
+          insurerName: o.dealerMove.insurerName || "",
+          kind: o.dealerMove.kind || "",
+          caseNumber: o.dealerMove.caseNumber || "",
+        }
+      : null,
     businessCutType: o.businessCutType || null,
     businessCutPercent:
       o.businessCutPercent != null ? o.businessCutPercent : null,
@@ -373,6 +381,12 @@ async function createLead(req, res) {
 
     const lead = await Lead.create(leadPayload);
     await invalidateLeadListCache();
+    // Started from the caller card or a missed call: the call is this lead's.
+    if (req.body.phone_call_id) {
+      await require("../services/phoneLink")
+        .linkLead(req.body.phone_call_id, lead)
+        .catch((err) => captureHandledError(err, req));
+    }
 
     await recordAudit({
       req,

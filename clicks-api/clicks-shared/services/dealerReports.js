@@ -228,8 +228,16 @@ async function dealerStatement(insurer, { month, statement, completedJobs }) {
     { key: "tows", item: "Covered tows outside a plan", number: tows.length, rate: feeTow, amount: money(tows.length * feeTow) }
   );
 
+  // Cars a Sanad driver moved for the dealership (services/dealerCars.js).
+  const moves = await require("./dealerCars").movesOfMonth(insurer, month);
+  const feeMove = Number(insurer.feePerCarMove) || 0;
+  if (moves.length || feeMove) {
+    lines.push({ key: "moves", item: "Cars moved by a Sanad driver", number: moves.length, rate: feeMove, amount: money(moves.length * feeMove) });
+  }
+
   return {
     lines,
+    moves: moves.map((m) => ({ ...m, amount: feeMove })),
     total: money(lines.reduce((sum, l) => sum + l.amount, 0)),
     // Covered cases inside a plan's price, not charged on their own.
     plan_cases: covered.length - charged.length,
@@ -248,6 +256,13 @@ function carsSheet(s, { cell, dayText }) {
     ]);
   }
   return { name: "Cars enrolled", rows: out, widths: [16, 26, 24, 16, 12, 12, 20, 22, 14] };
+}
+
+/** The cars moved in the month as an Excel sheet (exportStatement). */
+function movesSheet(s, { cell, timeText }) {
+  const out = [["Delivered", "What", "Car", "Plate", "Case", `Amount (${s.currency})`]];
+  for (const m of s.moves || []) out.push([timeText(m.delivered_at), m.kind_text, cell(m.car), cell(m.plate), cell(m.caseNumber), m.amount]);
+  return { name: "Cars moved", rows: out, widths: [17, 22, 26, 16, 14, 14] };
 }
 
 // ---------------------------------------------------------------- visits advised
@@ -328,6 +343,7 @@ module.exports = {
   carsSheet,
   dealerStatement,
   lower,
+  movesSheet,
   reportExtras,
   visitRow,
   visitRows,

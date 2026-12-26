@@ -520,6 +520,7 @@ async function getJobById(req, res) {
       jobObj.customerSignatureUrl = addSASTokenIfNeeded(jobObj.customerSignatureUrl);
     }
 
+
     const isPaid = job.payment_status === "paid";
     const financials = {
       currentEstimate: pricing.total,
@@ -535,6 +536,12 @@ async function getJobById(req, res) {
     };
 
     if (archived) jobObj.archived = true;
+    // An insurer's case: the contract's promise, so the page can ask why a late one was late.
+    if (jobObj.insurer?.insurer_id) {
+      const Insurer = require("../../../clicks-shared/models/Insurer");
+      const terms = await Insurer.findById(jobObj.insurer.insurer_id).select("responseTargetMinutes").lean().catch(() => null);
+      jobObj.insurer = { ...jobObj.insurer, promise_minutes: Number(terms?.responseTargetMinutes) || 60 };
+    }
     jobObj.sourceDisplay = formatJobSourceLabel(jobObj);
 
     res.json({ job: jobObj, repairs, financials, archived });
@@ -744,6 +751,28 @@ async function updateJob(req, res) {
           code: "PAYMENT_LOCKED",
         });
       }
+    }
+    // Why an insurer's case arrived after the contract's promise: shown to the
+    // insurer on its monthly report. Admins and dispatchers only, insurer cases only.
+    if (has("insurer_late_reason")) {
+      if (!isFullAdmin && req.user?.role !== "Job Dispatcher") {
+        return res.status(403).json({
+          message: "Only an admin or a dispatcher can give the reason a case ran late",
+          code: "LATE_REASON_FORBIDDEN",
+        });
+      }
+      if (!currentJob.insurer?.insurer_id) {
+        return res.status(400).json({ message: "This job is not an insurer's case", code: "NOT_INSURER_CASE" });
+      }
+      const raw = req.body.insurer_late_reason;
+      if (raw != null && typeof raw !== "string") {
+        return res.status(400).json({ message: "The reason is text", code: "LATE_REASON_INVALID" });
+      }
+      const reason = String(raw || "").replace(/\s+/g, " ").trim();
+      if (reason.length > 200) {
+        return res.status(400).json({ message: "Keep the reason to 200 characters or fewer", code: "LATE_REASON_TOO_LONG" });
+      }
+      update["insurer.late_reason"] = reason;
     }
 
     // Cancellation is rejected above (POST /api/jobs/:id/cancel owns it);

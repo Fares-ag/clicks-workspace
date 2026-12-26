@@ -90,6 +90,8 @@ const FinanceUsers = lazyPage(() => import("./pages/FinanceUsers/FinanceUsers.js
 const HrUsers = lazyPage(() => import("./pages/HrUsers/HrUsers.jsx"));
 const Insurers = lazyPage(() => import("./pages/Insurers/Insurers.jsx"));
 const InsurerDetails = lazyPage(() => import("./pages/Insurers/InsurerDetails.jsx"));
+// The quarter's driver-satisfaction totals on one A4 page, to hand to the insurer or dealership.
+const DriverScoreReport = lazyPage(() => import("./pages/Insurers/DriverScoreReport.jsx"));
 // Car dealerships: insurer accounts of kind "dealer", with cover plans and branches.
 const Dealerships = lazyPage(() => import("./pages/Insurers/Dealerships.jsx"));
 const DealershipDetails = lazyPage(() => import("./pages/Insurers/DealershipDetails.jsx"));
@@ -211,6 +213,7 @@ function App() {
         <Route path="/hr-users" element={<HrUsers />} />
         <Route path="/insurers" element={<Insurers />} />
         <Route path="/insurers/:id" element={<InsurerDetails />} />
+        <Route path="/insurers/:id/driver-scores/:quarter" element={<DriverScoreReport />} />
         <Route path="/dealerships" element={<Dealerships />} />
         <Route path="/dealerships/:id" element={<DealershipDetails />} />
         <Route path="/money-requests" element={<MoneyRequests />} />

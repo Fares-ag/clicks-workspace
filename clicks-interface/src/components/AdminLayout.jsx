@@ -45,6 +45,7 @@ import {
 } from "../utils/notificationUtils";
 import { isSosFormOpen } from "../hooks/useSosClaimKeepAlive";
 import AnnouncementBar from "./AnnouncementBar.jsx";
+import CallerCard from "./CallerCard.jsx";
 import "antd/dist/reset.css";
 import "./AdminLayout.css";
 
@@ -896,6 +897,7 @@ function AdminLayout() {
       </div>
 
       {isOps && soundLocked && <SoundUnlockPrompt />}
+      {isOps && <CallerCard />}
 
       {activeNotification?.type === NOTIFICATION_TYPES.SOS && (
         <SOSNotification

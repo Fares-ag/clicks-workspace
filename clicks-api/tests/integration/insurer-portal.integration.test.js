@@ -680,8 +680,6 @@ describe("Report and statement", () => {
       within_target: 3,
       within_target_percent: 75,
       accept_minutes: 2,
-      rating: 4.5,
-      ratings: 2,
     });
     expect(report.body.slowest).toMatchObject({ id: String(slow), arrival_minutes: 82 });
     expect(report.body.days).toHaveLength(1);

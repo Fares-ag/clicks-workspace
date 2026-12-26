@@ -53,6 +53,23 @@ const CoveredVehicleSchema = new mongoose.Schema(
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
     cancelled_at: { type: Date, default: null },
     added_by: { type: String, default: "" },
+    /**
+     * The car's QR sticker (services/carStickers.js): the code printed on it.
+     * Never read by default, so no list or export carries it by accident.
+     */
+    sticker: {
+      type: new mongoose.Schema(
+        {
+          code: { type: String, default: "" },
+          made_at: { type: Date, default: null },
+          /** A request is being sent right now: a second one waits. */
+          busy_until: { type: Date, default: null },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+      select: false,
+    },
   },
   { timestamps: true }
 );
@@ -66,6 +83,7 @@ CoveredVehicleSchema.index({ vinNumber: 1 }, { partialFilterExpression: { vinNum
 CoveredVehicleSchema.index({ vinKey: 1 }, { partialFilterExpression: { vinKey: { $gt: "" } } });
 CoveredVehicleSchema.index({ vinTail: 1 }, { partialFilterExpression: { vinTail: { $gt: "" } } });
 CoveredVehicleSchema.index({ insurer_id: 1, branch_id: 1, createdAt: -1 });
+CoveredVehicleSchema.index({ "sticker.code": 1 }, { unique: true, partialFilterExpression: { "sticker.code": { $gt: "" } } });
 
 // Inside a market, every query on this model only sees that market's rows.
 CoveredVehicleSchema.plugin(require("./plugins/countryScope"));

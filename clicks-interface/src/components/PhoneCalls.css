@@ -1,0 +1,156 @@
+/* The office phone system: caller card, missed calls, calls on a lead or job. */
+
+.caller-card {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  /* Under the SOS and booking pop-ups, which come first. */
+  z-index: 900;
+  width: 408px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #344054;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 24px 64px rgba(16, 24, 40, 0.28), 0 0 0 1px rgba(16, 24, 40, 0.06);
+}
+.caller-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: #981f1f;
+  color: #ffffff;
+}
+.caller-card-head > div { min-width: 0; flex: 1; }
+.caller-card-head strong {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caller-card-head div > span { display: block; font-size: 13px; }
+.caller-card-icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+.caller-card-close {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #667085;
+  cursor: pointer;
+}
+.caller-card-close:hover { background: #ffffff; }
+.caller-card-body { display: grid; gap: 14px; padding: 16px 18px; overflow-y: auto; }
+.caller-card-body:empty { display: none; }
+.caller-card-body p { margin: 0; }
+.caller-card-body dl { display: grid; grid-template-columns: 104px 1fr; gap: 8px 12px; margin: 0; }
+.caller-card-body dt { color: #667085; font-size: 13px; font-weight: 400; }
+.caller-card-body dd { margin: 0; color: #101828; }
+.caller-card-job { padding: 12px 14px; border: 1px solid #efc9c9; border-radius: 10px; background: #fdf1f1; }
+.caller-card-job b { color: #101828; font-weight: 600; }
+.caller-card-clip { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.caller-card-foot { display: flex; gap: 8px; padding: 0 18px 18px; }
+.caller-card-body:empty + .caller-card-foot { padding-top: 18px; }
+.caller-card-foot button { height: 40px; }
+.caller-card-foot button:first-child { flex: 1; }
+
+.phone-btn,
+.phone-btn-main {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.phone-btn:hover { background: #f9fafb; }
+.phone-btn:disabled { opacity: 0.6; cursor: default; }
+.phone-btn-main { border-color: #981f1f; background: #981f1f; color: #ffffff; }
+.phone-btn-main:hover { background: #7f1a1a; }
+.phone-btn:focus-visible,
+.phone-btn-main:focus-visible,
+.caller-card-close:focus-visible { outline: 2px solid #101828; outline-offset: 2px; }
+
+.missed-calls,
+.customer-calls {
+  flex: none;
+  margin: 0 0 16px;
+  padding: 14px 18px 4px;
+  border: 1px solid #eaecf0;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #344054;
+  font-size: 14px;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+.missed-calls h2,
+.customer-calls h2 { margin: 0 0 4px; color: #101828; font-size: 16px; font-weight: 600; line-height: 24px; }
+.missed-call,
+.customer-call-line { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.missed-call + .missed-call,
+.customer-call + .customer-call { border-top: 1px solid #eaecf0; }
+.missed-call-who { flex: 1; min-width: 0; }
+.missed-call-who b { color: #101828; font-weight: 500; overflow-wrap: anywhere; }
+.missed-call-who small { display: block; margin-top: 2px; color: #667085; font-size: 12px; line-height: 18px; }
+.missed-call-time { margin-right: 16px; color: #667085; white-space: nowrap; }
+.missed-call-actions { display: flex; gap: 8px; }
+.customer-call-line { min-height: 36px; }
+.customer-call audio { display: block; width: 100%; height: 40px; margin: 0 0 12px; }
+.customer-call-problem { margin: 0 0 12px; color: #b42318; font-size: 13px; }
+
+/* On the job page it is one of the card's own sections. */
+.customer-calls--section { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.customer-calls--section h2 { font-size: 18px; }
+
+.from-call-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #a6f4c5;
+  border-radius: 12px;
+  background: #ecfdf5;
+  color: #344054;
+  font-size: 14px;
+}
+.from-call-strip > span { display: flex; color: #067647; }
+.from-call-strip b { color: #101828; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .caller-card { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
+  .missed-call { flex-wrap: wrap; }
+  .missed-call-time { margin-right: 0; }
+  .missed-call-actions { width: 100%; }
+  .missed-call-actions button { height: 44px; flex: 1; }
+  .caller-card-close,
+  .caller-card-foot button,
+  .customer-call-line .phone-btn { min-height: 44px; }
+  .caller-card-close { width: 44px; }
+}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
-import { Empty, Loading, Note, Pill, Tile } from "../components/Bits.jsx";
-import { count, minutes, phone, service, when } from "../format.js";
+import { Dialog, Empty, Field, Loading, Note, Pill, Tile } from "../components/Bits.jsx";
+import { count, minutes, money, phone, service, when } from "../format.js";
 
 // After-sales: the dealership's cars being towed to its service centres, and
 // the buttons that follow each one through the workshop. An After-sales login
@@ -16,11 +16,83 @@ const NEXT = {
   ready: { step: "returned", text: "Returned" },
 };
 
+const RO_KINDS = [
+  ["paid", "Paid by the owner"],
+  ["warranty", "Warranty"],
+  ["goodwill", "Goodwill"],
+];
+
+/** The repair order opened on a towed car: its number, value and kind, and whether the owner's cover had lapsed. */
+function RepairOrderDialog({ row, onClose, onSaved }) {
+  const ro = row.repair_order;
+  const [f, setF] = useState({ number: ro?.number || "", value: ro?.value ?? "", kind: ro?.kind || "paid", lapsed: !!ro?.lapsed });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (key) => (e) => setF((v) => ({ ...v, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.saveRepairOrder(row.id, { number: f.number.trim(), value: f.value === "" ? 0 : Number(f.value), kind: f.kind, lapsed: f.lapsed });
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={ro ? `Repair order on ${row.caseNumber}` : `Open a repair order on ${row.caseNumber}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn g" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" form="repair-order" className="btn" disabled={busy || !f.number.trim()}>
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </>
+      }
+    >
+      <form id="repair-order" onSubmit={save}>
+        <Note>{error}</Note>
+        <div className="grid2">
+          <Field label="Repair order number">
+            <input className="inp" value={f.number} onChange={set("number")} maxLength={60} autoFocus />
+          </Field>
+          <Field label="Value, before tax">
+            <input className="inp" value={f.value} onChange={set("value")} inputMode="decimal" placeholder="0" />
+          </Field>
+          <Field label="Paid how">
+            <select className="inp" value={f.kind} onChange={set("kind")}>
+              {RO_KINDS.map(([key, text]) => (
+                <option key={key} value={key}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <label className="row" style={{ marginTop: 12, gap: 8 }}>
+          <input type="checkbox" checked={f.lapsed} onChange={set("lapsed")} />
+          The owner had stopped servicing with you (won back)
+        </label>
+        <div className="mut" style={{ marginTop: 12 }}>
+          Feeds the Won back report. You can correct it until 30 days after the car goes back.
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 export default function Incoming() {
   const [show, setShow] = useState("active");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState("");
+  const [orderFor, setOrderFor] = useState(null);
 
   const load = useCallback(() => {
     return api
@@ -94,6 +166,7 @@ export default function Incoming() {
                   <th>Car and owner</th>
                   <th>Service centre</th>
                   <th>Where it is</th>
+                  <th>Repair order</th>
                   <th aria-label="Actions" />
                 </tr>
               </thead>
@@ -119,9 +192,25 @@ export default function Incoming() {
                           {r.driver?.phone ? ` · ${phone(r.driver.phone)}` : ""}
                         </small>
                       </td>
-                      <td>{r.centre?.name || "—"}</td>
+                      <td>
+                        {r.centre?.name || "—"}
+                        {r.chosen_by === "driver" ? (
+                          <>
+                            <br />
+                            <small className="mut">Chosen by the owner</small>
+                          </>
+                        ) : null}
+                      </td>
                       <td>
                         <Pill kind={STAGE_PILL[r.stage.key] || "acc"}>{r.stage.text}</Pill>
+                        {r.return_booked ? (
+                          <>
+                            {" "}
+                            <Link to="/hire-cars">
+                              <Pill kind="way">Return booked</Pill>
+                            </Link>
+                          </>
+                        ) : null}
                         <br />
                         <small>
                           {r.stage.key === "on_the_way" && r.eta_minutes != null
@@ -137,8 +226,34 @@ export default function Incoming() {
                                     : ""}
                         </small>
                       </td>
+                      <td>
+                        {r.repair_order ? (
+                          <>
+                            <b>{r.repair_order.number}</b> · {money(r.repair_order.value)}
+                            <br />
+                            <small className="mut">
+                              {r.repair_order.kind_text}
+                              {r.repair_order.lapsed ? " · won back" : ""}
+                            </small>
+                          </>
+                        ) : r.received_at ? (
+                          <button type="button" className="link" onClick={() => setOrderFor(r)}>
+                            Open a repair order
+                          </button>
+                        ) : (
+                          <span className="mut">After it is received</span>
+                        )}
+                        {r.repair_order ? (
+                          <>
+                            {" "}
+                            <button type="button" className="link" style={{ color: "var(--muted)" }} onClick={() => setOrderFor(r)}>
+                              Change
+                            </button>
+                          </>
+                        ) : null}
+                      </td>
                       <td className="r" style={{ whiteSpace: "nowrap" }}>
-                        {next ? (
+                        {next && !(next.step === "returned" && r.return_booked) ? (
                           <button
                             type="button"
                             className="btn sm"
@@ -148,11 +263,16 @@ export default function Incoming() {
                             {working === `${r.id}:${next.step}` ? "Saving…" : next.text}
                           </button>
                         ) : null}
-                        {r.stage.key === "received" ? (
+                        {r.stage.key === "ready" && !r.return_booked ? (
+                          <Link className="btn g sm" style={{ marginInlineStart: 8 }} to={`/hire-cars?return=${r.id}`}>
+                            Send with a Sanad driver
+                          </Link>
+                        ) : null}
+                        {r.stage.key === "received" && !r.return_booked ? (
                           <button
                             type="button"
                             className="btn g sm"
-                            style={{ marginLeft: 8 }}
+                            style={{ marginInlineStart: 8 }}
                             disabled={Boolean(working)}
                             onClick={() => mark(r, "returned")}
                           >
@@ -168,6 +288,16 @@ export default function Incoming() {
           </div>
         )}
       </div>
+      {orderFor ? (
+        <RepairOrderDialog
+          row={orderFor}
+          onClose={() => setOrderFor(null)}
+          onSaved={() => {
+            setOrderFor(null);
+            load();
+          }}
+        />
+      ) : null}
     </>
   );
 }

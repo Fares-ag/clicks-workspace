@@ -476,16 +476,17 @@ describe("What the audit of 27 Nov 2026 found, kept right", () => {
     await job("QA", { customer, source, technician: tech, at, extra: timed(20, 24 * 60) });
 
     const overview = of((await get("/api/super/insights/overview")).body, "QA");
-    // Assign: 10 and 20 minutes (the zero wait and the booking are not waits).
-    expect(overview.minutes_to_assign).toBe(15);
+    // Assign: 10, 0 and 20 minutes. A job made with its technician already
+    // chosen waited 0 minutes and counts (21 Dec 2026); the booking does not.
+    expect(overview.minutes_to_assign).toBe(10);
     // Arrive: 20, 40 and 15 minutes after being assigned (the day-late one is left out).
     expect(overview.minutes_to_arrive).toBe(25);
     const league = (await get("/api/super/insights/league")).body.rows[0];
     expect(league.minutes_to_arrive).toBe(25);
     const cover = of((await get("/api/super/insights/shift-cover")).body, "QA");
-    expect(cover.overall_minutes).toBe(15);
+    expect(cover.overall_minutes).toBe(10);
     expect(cover.overall_arrive_minutes).toBe(25);
-    expect(cover.timed_jobs).toBe(2);
+    expect(cover.timed_jobs).toBe(3);
     expect(cover.arrived_jobs).toBe(3);
   });
 });

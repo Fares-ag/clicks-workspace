@@ -19,6 +19,7 @@ let outboxWorkerHandle;
 let statsRefresherHandle;
 let repzoSyncHandle;
 let insurerAlertsHandle;
+let insurerReportHandle;
 let server;
 
 // Express 4 does not forward async handler rejections to the error middleware,
@@ -50,6 +51,7 @@ async function shutdown(signal) {
     stopStatsRefresher(statsRefresherHandle);
     require("../../clicks-shared/services/repzoSync").stopRepzoSync(repzoSyncHandle);
     require("../../clicks-shared/services/insurerAlerts").stopInsurerAlertTimers(insurerAlertsHandle);
+    require("../../clicks-shared/services/insurerMonthlyReport").stopMonthlyReportTimer(insurerReportHandle);
 
     if (server) {
       await new Promise((resolve, reject) => {
@@ -91,11 +93,15 @@ mongoose
         OUTBOX_TYPES.CUSTOMER_NOTIFY,
         // Insurance portal alerts by email (the tech API sends the texts).
         OUTBOX_TYPES.INSURER_ALERT_EMAIL,
+        // The insurers' monthly report by email (services/insurerMonthlyReport.js).
+        OUTBOX_TYPES.INSURER_REPORT_EMAIL,
       ],
     });
     // Insurance portal alerts: running-late scan every minute and the 08:00
     // (Qatar) cover/contract reminders. Off in tests; safe on two servers.
     insurerAlertsHandle = require("../../clicks-shared/services/insurerAlerts").startInsurerAlertTimers();
+    // Insurers' monthly report: on the 1st from 09:00 (Qatar), once per month and account.
+    insurerReportHandle = require("../../clicks-shared/services/insurerMonthlyReport").startMonthlyReportTimer();
     // Markets: make the Qatar row on first boot, then leave it alone.
     require("../../clicks-shared/services/countryRegistry")
       .seedQatarCountry()

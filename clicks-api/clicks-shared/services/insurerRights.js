@@ -32,6 +32,8 @@ const RIGHTS = {
   "alerts.account": ["owner"],
   "connections.manage": ["owner"],
   "branches.manage": ["owner"],
+  // An insurer's garages and tow rules (services/towRules.js).
+  "garages.manage": ["owner"],
   "incoming.view": ["owner", "staff"],
   // Dealerships (services/dealerCover.js): enrol a car at handover; workshop visits technicians advise.
   "cars.enrol": ["owner", "sales"],
