@@ -9,6 +9,8 @@ class EndPoints {
   static const String loginCodeSend = "/api/customers/login/otp/send";
   static const String loginCodeVerify = "/api/customers/login/otp/verify";
   static const String register = "/api/customers/register";
+  // Sign up with only a phone number and the code.
+  static const String quickRegister = "/api/customers/register/quick";
   static const String getProfile = "/api/customers/profile";
   static const String getMakes = "/api/vehicles/makes";
   static const String getModels = "/api/vehicles/models";
@@ -73,6 +75,9 @@ class EndPoints {
       "/api/free-inspection/request-time";
   static String cancelJobByCustomer(String id) =>
       "/api/jobs/$id/cancel-customer";
+
+  /// The customer sends an SOS over plain HTTP, when the socket is down.
+  static const String createSos = "/api/sos";
 
   /// The customer cancels an SOS over plain HTTP, when the socket is down.
   static String cancelSos(String id) => "/api/sos/$id/cancel";

@@ -111,6 +111,12 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
         _showError('home.payment_unavailable'.tr());
       case SkipcashPayResult.failed:
         _showError('home.payment_failed'.tr());
+      case SkipcashPayResult.refunding:
+        AppSnackBars.successSnackBar(
+          'home.payment_refunding'.tr(),
+          duration: const Duration(seconds: 8),
+        );
+        context.offAllNamed(Routes.home);
       case SkipcashPayResult.cancelled:
         break;
     }
@@ -131,6 +137,8 @@ class _PaymentHoldScreenState extends State<PaymentHoldScreen> {
         _showError('home.pay_cash_hold_success'.tr());
       } else {
         _showError(
+          // By its code, in the customer's language; never the server's
+          // English sentence.
           errorMessageForResponse(response, fallbackKey: 'home.pay_cash_failed'),
         );
       }

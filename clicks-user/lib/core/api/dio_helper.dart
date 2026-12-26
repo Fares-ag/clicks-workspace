@@ -148,6 +148,7 @@ class DioHelper {
   static const Set<String> _credentialPaths = {
     EndPoints.login,
     EndPoints.register,
+    EndPoints.quickRegister,
     EndPoints.changePassword,
     EndPoints.forgetPassword,
     EndPoints.verifyResetOtp,

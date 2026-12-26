@@ -9,7 +9,8 @@ import 'job_price.dart';
 import 'skipcash_api.dart';
 import 'skipcash_checkout_screen.dart';
 
-enum SkipcashPayResult { paid, failed, unavailable, cancelled }
+/// [refunding]: paid after the job was cancelled, so the money goes back.
+enum SkipcashPayResult { paid, failed, unavailable, cancelled, refunding }
 
 class SkipcashPay {
   SkipcashPay._();
@@ -31,6 +32,7 @@ class SkipcashPay {
       if (payUrl == null || payUrl.isEmpty) {
         return SkipcashPayResult.unavailable;
       }
+      var check = SkipcashCheck.unpaid;
       final paid = await Navigator.of(context).push<bool>(
         AppPageRoute(
           page: SkipcashCheckoutScreen(
@@ -38,6 +40,10 @@ class SkipcashPay {
               jobId: jobId,
               payUrl: payUrl,
               returnUrl: session.returnUrl ?? '',
+              checkPaid: () async {
+                check = await SkipcashApi.check(jobId);
+                return check != SkipcashCheck.unpaid;
+              },
               summaryTitle: 'home.pay_job_title'.tr(),
               summarySubtitle: choice.checkoutNote,
               // The amount SkipCash will charge, as priced by the server.
@@ -48,7 +54,11 @@ class SkipcashPay {
           ),
         ),
       );
-      if (paid == true) return SkipcashPayResult.paid;
+      if (paid == true) {
+        return check == SkipcashCheck.refunding
+            ? SkipcashPayResult.refunding
+            : SkipcashPayResult.paid;
+      }
       if (paid == false) return SkipcashPayResult.failed;
       return SkipcashPayResult.cancelled;
     } catch (err) {

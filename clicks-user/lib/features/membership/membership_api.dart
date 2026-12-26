@@ -177,19 +177,17 @@ class MembershipApi {
       },
     );
     if (response.statusCode != 200) {
-      // A saved card that cannot be used is said in the customer's language.
-      final refused = SkipcashException(
+      // By its code, in the customer's language. SkipCash's own words
+      // ("Upstream gateway error 0x5F") used to be shown to the buyer.
+      throw SkipcashException(
         DioHelper.errorCode(response),
         errorMessageForResponse(response, fallbackKey: 'errors.card_payment_start_failed'),
       );
-      if (refused.savedCardProblem) throw refused;
     }
-    if (response.statusCode != 200 || response.data is! Map) {
-      throw Exception(
-        errorMessageForResponse(
-          response,
-          fallbackKey: 'membership.checkout_failed',
-        ),
+    if (response.data is! Map) {
+      throw SkipcashException(
+        null,
+        errorMessageForCode(null, fallbackKey: 'errors.card_payment_start_failed'),
       );
     }
     return SkipcashSession.fromJson(

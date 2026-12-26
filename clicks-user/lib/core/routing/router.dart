@@ -30,6 +30,7 @@ import '../../features/splash/account_inactive_screen.dart';
 import '../../features/splash/force_update_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/welcome/ui/welcome_screen.dart';
+import '../config/public_config.dart';
 import '../theme/text_styles.dart';
 import 'app_page_route.dart';
 import 'live_job_shell.dart';
@@ -79,6 +80,16 @@ class AppRouter {
           ),
         );
       case Routes.register:
+        // A number and a code are enough: the same screen as signing in,
+        // with "Sign up" lit. The long steps are for a server without it.
+        if (PublicConfig.quickSignUp) {
+          return page(
+            BlocProvider(
+              create: (context) => LoginCubit(newCustomer: true),
+              child: const LoginScreen(signUp: true),
+            ),
+          );
+        }
         return page(
           BlocProvider(
             create: (context) => RegisterCubit(),

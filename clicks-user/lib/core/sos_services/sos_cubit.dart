@@ -10,7 +10,9 @@ import 'package:geolocator/geolocator.dart';
 import '../../features/welcome/logic/services/welcome_service.dart';
 import '../helper/booking_errors.dart';
 import '../monitoring/sentry_config.dart';
+import '../routing/routes.dart';
 import '../services/notification_permission.dart';
+import '../services/session_sync.dart';
 import 'customer_socket_service.dart';
 import 'sos_support_contact.dart';
 import '../config/public_config.dart';
@@ -220,6 +222,12 @@ class SosCubit extends Cubit<SosState> {
   /// How long to wait for the server's createSOS acknowledgement.
   static const Duration createAckTimeout = Duration(seconds: 10);
 
+  /// How long the phone may take to say where it is.
+  static const Duration fixTimeout = Duration(seconds: 12);
+
+  /// How long to wait for the answer to an SOS sent over plain HTTP.
+  static const Duration createHttpTimeout = Duration(seconds: 20);
+
   String? sosId;
   DateTime? expiresAt;
   Position? lastKnownPosition;
@@ -245,6 +253,9 @@ class SosCubit extends Cubit<SosState> {
   /// Where the SOS was started when not from inside the app (`control`,
   /// `lock_widget`): sent as `source`.
   String? _pendingSource;
+
+  @visibleForTesting
+  set pendingSource(String? value) => _pendingSource = value;
 
   /// Reset cubit to initial state so a new SOS flow can start cleanly.
   void reset() {
@@ -318,6 +329,20 @@ class SosCubit extends Cubit<SosState> {
     return v == null ? '' : v.toString();
   }
 
+  /// A request this phone did not start (the customer's watch, their car,
+  /// another phone) began or moved on while this phone shows Home. Nothing on
+  /// Home listens for that, so the phone stayed on Home for the whole rescue.
+  /// The session is fetched again and it opens the live screen, as it does
+  /// when the app comes back to the front. A screen that already shows the
+  /// request handles the event itself, so this only acts on Home.
+  @visibleForTesting
+  static void Function(String reason) openStartedElsewhere = _openStartedElsewhere;
+
+  static void _openStartedElsewhere(String reason) {
+    if (ActiveSessionScreen.route != Routes.home) return;
+    SessionSync.instance.resync(reason: reason, force: true);
+  }
+
   void _setupSocketListeners() {
     socketService.onSosCreated = (data) {
       _log('📱 SOS Created: ${data['sos_id']}');
@@ -331,6 +356,7 @@ class SosCubit extends Cubit<SosState> {
       if (map != null) _applyCreated(map);
       if (isClosed) return;
       emit(SosCreated(sosId!, expiresAt: expiresAt));
+      openStartedElsewhere('sosCreated');
     };
 
     socketService.onSosInCall = (data) {
@@ -339,6 +365,7 @@ class SosCubit extends Cubit<SosState> {
       final id = _str(data, 'sos_id');
       if (sosId == null || sosId!.isEmpty) sosId = id;
       emit(SosInCall(id));
+      openStartedElsewhere('sosInCall');
     };
 
     socketService.onTechnicianAssigned = (data) {
@@ -349,6 +376,7 @@ class SosCubit extends Cubit<SosState> {
         _str(data, 'job_id'),
         sosId: _str(data, 'sos_id'),
       ));
+      openStartedElsewhere('technicianAssigned');
     };
 
     socketService.onJobReassigning = (data) {
@@ -579,9 +607,11 @@ class SosCubit extends Cubit<SosState> {
 
     Position? fix;
     try {
-      fix = await WelcomeService.determinePosition().timeout(
-        const Duration(seconds: 12),
-      );
+      // The phone's own "allow location?" question first, with no clock on
+      // it: someone who took a while to answer used up the time for the fix,
+      // and was then told to place the pin by hand.
+      await WelcomeService.ensureLocationAllowed();
+      fix = await WelcomeService.currentPosition().timeout(fixTimeout);
     } catch (e, st) {
       SentryConfig.captureException(
         StateError('SOS GPS read failed'),
@@ -661,30 +691,36 @@ class SosCubit extends Cubit<SosState> {
     confirmedPin = (latitude: latitude, longitude: longitude);
     _clientRequestId ??= _newClientRequestId();
 
-    if (!await _ensureSocket()) {
-      _log('❌ Socket reconnect failed');
-      // The SOS may still exist from an earlier attempt.
-      if (await _recoverFromSession()) return;
-      if (isClosed) return;
-      emit(SosError('dispatch.connection_failed'.tr()));
-      return;
-    }
-
     Map<String, dynamic>? ack;
+    var connected = false;
     _awaitingCreateAck = true;
     try {
-      ack = await socketService.createSOS(
-        customerVehicleId: _pendingVehicleId,
+      connected = await _ensureSocket();
+      if (connected) {
+        ack = await socketService.createSOS(
+          customerVehicleId: _pendingVehicleId,
+          latitude: latitude,
+          longitude: longitude,
+          serviceType: _pendingServiceType,
+          skipVehicle: _pendingSkipVehicle,
+          clientRequestId: _clientRequestId!,
+          accuracyM: pinMoved ? null : accuracyM,
+          fixTime: pinMoved ? null : fixTime,
+          locationSource: pinMoved ? 'manual_pin' : 'gps',
+          source: _pendingSource,
+          timeout: createAckTimeout,
+        );
+      }
+      // No live connection, or no answer on it: send the same request over
+      // plain HTTP. The request id is the same, so an SOS the server already
+      // saved comes back instead of a second one.
+      ack ??= await _createSosOverHttp(
         latitude: latitude,
         longitude: longitude,
-        serviceType: _pendingServiceType,
-        skipVehicle: _pendingSkipVehicle,
-        clientRequestId: _clientRequestId!,
         accuracyM: pinMoved ? null : accuracyM,
         fixTime: pinMoved ? null : fixTime,
         locationSource: pinMoved ? 'manual_pin' : 'gps',
         source: _pendingSource,
-        timeout: createAckTimeout,
       );
     } catch (e, st) {
       _log('❌ createSOS error: $e');
@@ -714,9 +750,11 @@ class SosCubit extends Cubit<SosState> {
       }
       if (isClosed) return;
       emit(SosError(
-        ack == null
-            ? 'dispatch.sos_no_confirmation'.tr()
-            : sosCreateErrorMessage(code),
+        ack != null
+            ? sosCreateErrorMessage(code)
+            : connected
+                ? 'dispatch.sos_no_confirmation'.tr()
+                : 'dispatch.connection_failed'.tr(),
         code: code,
       ));
       return;
@@ -728,6 +766,52 @@ class SosCubit extends Cubit<SosState> {
     }
     // A refused or failed SOS: say that, never "couldn't cancel".
     emit(SosError(sosCreateErrorMessage(code), code: code));
+  }
+
+  /// The SOS over plain HTTP: the server runs it exactly as it runs the one
+  /// sent on the socket. Null when nothing usable came back (no connection,
+  /// or an older server without this route).
+  Future<Map<String, dynamic>?> _createSosOverHttp({
+    required double latitude,
+    required double longitude,
+    double? accuracyM,
+    DateTime? fixTime,
+    required String locationSource,
+    String? source,
+  }) async {
+    final vehicleId = _pendingVehicleId?.trim() ?? '';
+    final serviceType = _pendingServiceType?.trim() ?? '';
+    try {
+      final response = await DioHelper.postData(
+        url: EndPoints.createSos,
+        auth: true,
+        data: {
+          'latitude': latitude,
+          'longitude': longitude,
+          'skip_vehicle': _pendingSkipVehicle,
+          'client_request_id': _clientRequestId,
+          'location_source': locationSource,
+          if (accuracyM != null) 'accuracy_m': accuracyM,
+          if (fixTime != null) 'fix_time': fixTime.toUtc().toIso8601String(),
+          if (!_pendingSkipVehicle && vehicleId.isNotEmpty)
+            'customer_vehicle_id': vehicleId,
+          if (serviceType.isNotEmpty) 'service_type': serviceType,
+          // Where it was started (the Control Center button, the Lock
+          // Screen widget), as the socket sends it.
+          if (source != null) 'source': source,
+        },
+      ).timeout(createHttpTimeout);
+      final data = response.data;
+      if (data is! Map) return null;
+      final answer = Map<String, dynamic>.from(data);
+      if (answer['ok'] == true) return answer;
+      final code = answer['code']?.toString() ?? '';
+      if (code.isEmpty || code == 'SERVICE_UNAVAILABLE') return null;
+      return answer;
+    } catch (e) {
+      _log('❌ SOS over HTTP failed: $e');
+      return null;
+    }
   }
 
   /// Route to whatever SOS the server holds for this customer. True when one

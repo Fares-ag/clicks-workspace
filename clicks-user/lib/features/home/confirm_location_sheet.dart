@@ -1,8 +1,10 @@
 import 'package:clicks_user/core/components/center_drop_map.dart';
 import 'package:clicks_user/core/routing/app_motion.dart';
+import 'package:clicks_user/core/helper/app_snack_bars.dart';
 import 'package:clicks_user/core/sos_services/sos_cubit.dart';
 import 'package:clicks_user/core/theme/colors_manager.dart';
 import 'package:clicks_user/core/theme/text_styles.dart';
+import 'package:clicks_user/features/welcome/logic/services/welcome_service.dart';
 import 'package:clicks_user/core/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -14,12 +16,33 @@ class ConfirmedSosLocation {
   final double latitude;
   final double longitude;
   final bool pinMoved;
+
+  /// Of a fix read while the sheet was open; null when it is the one the
+  /// sheet opened with.
+  final double? accuracyM;
+  final DateTime? fixTime;
   const ConfirmedSosLocation({
     required this.latitude,
     required this.longitude,
     required this.pinMoved,
+    this.accuracyM,
+    this.fixTime,
   });
 }
+
+/// True when the map stopped where "Use my location" sent it: that move is
+/// the app's, not the customer placing the pin. The map reports its middle a
+/// little off the point it was sent to, so a few metres still count.
+@visibleForTesting
+bool isOwnMapMove(LatLng? sentTo, LatLng stoppedAt) =>
+    sentTo != null &&
+    Geolocator.distanceBetween(
+          sentTo.latitude,
+          sentTo.longitude,
+          stoppedAt.latitude,
+          stoppedAt.longitude,
+        ) <
+        3;
 
 /// Shows the fix on a map before an SOS is sent (scenario 31). The pin sits
 /// in the middle; the customer pans the map under it. When the fix is
@@ -94,18 +117,85 @@ class _ConfirmLocationSheet extends StatefulWidget {
   State<_ConfirmLocationSheet> createState() => _ConfirmLocationSheetState();
 }
 
-class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
+class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet>
+    with WidgetsBindingObserver {
   late LatLng _pin;
   bool _moved = false;
+
+  /// A good fix read while this sheet was open: the customer switched
+  /// location on, or tapped "Use my location". It counts like the fix the
+  /// sheet opens with, so Send unlocks without placing the pin by hand.
+  Position? _found;
+  bool _finding = false;
+  GoogleMapController? _map;
+
+  /// Where "Use my location" sent the map. The pin is the map's middle, so
+  /// the map reports the end of that move like a pan; it is not the customer
+  /// placing the pin by hand.
+  LatLng? _flyingTo;
 
   @override
   void initState() {
     super.initState();
     _pin = LatLng(widget.fix.latitude, widget.fix.longitude);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from the phone's settings, where location may now be on.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        widget.fix.locationProblem != null &&
+        _found == null &&
+        !_moved) {
+      _useMyLocation(ask: false);
+    }
+  }
+
+  Future<void> _useMyLocation({bool ask = true}) async {
+    if (_finding) return;
+    setState(() => _finding = true);
+    Position? position;
+    try {
+      if (ask) {
+        await WelcomeService.ensureLocationAllowed();
+      } else if (await SosCubit.locationProblem() != null) {
+        return;
+      }
+      position = await WelcomeService.currentPosition().timeout(
+        SosCubit.fixTimeout,
+      );
+    } catch (_) {
+      // Said below: the pin still works.
+    } finally {
+      if (mounted) setState(() => _finding = false);
+    }
+    if (!mounted) return;
+    if (position == null || !SosCubit.isReliableFix(position)) {
+      if (ask) AppSnackBars.errorSnackBar('dispatch.location_not_found'.tr());
+      return;
+    }
+    final here = LatLng(position.latitude, position.longitude);
+    setState(() {
+      _found = position;
+      _pin = here;
+      _moved = false;
+    });
+    _flyingTo = here;
+    _map?.animateCamera(CameraUpdate.newLatLngZoom(here, 17));
   }
 
   void _movePin(LatLng next) {
     if (_pin == next) return;
+    final flying = _flyingTo;
+    _flyingTo = null;
+    if (isOwnMapMove(flying, next)) return;
     setState(() {
       _pin = next;
       _moved = true;
@@ -114,9 +204,9 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final reliable = widget.fix.reliable;
+    final reliable = widget.fix.reliable || _found != null;
     final canSend = reliable || _moved;
-    final accuracy = widget.fix.accuracyM;
+    final accuracy = _found?.accuracy ?? widget.fix.accuracyM;
 
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.78,
@@ -151,7 +241,7 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
                 fontWeight: reliable ? null : FontWeight.w600,
               ),
             ),
-            if (widget.fix.locationProblem != null) ...[
+            if (widget.fix.locationProblem != null && _found == null) ...[
               SizedBox(height: 8.h),
               _LocationOffNotice(problem: widget.fix.locationProblem!),
             ],
@@ -169,6 +259,7 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12.r),
                 child: CenterDropMap(
+                  onMapCreated: (controller) => _map = controller,
                   initialCamera: CameraPosition(
                     target: _pin,
                     zoom: reliable ? 17 : 13,
@@ -177,7 +268,27 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
                 ),
               ),
             ),
-            SizedBox(height: 12.h),
+            if (!reliable) ...[
+              SizedBox(height: 8.h),
+              TextButton.icon(
+                key: const Key('sos_use_my_location'),
+                onPressed: _finding ? null : _useMyLocation,
+                style: TextButton.styleFrom(
+                  foregroundColor: ColorsManager.mainColor,
+                  minimumSize: Size(0, 44.h),
+                ),
+                icon: _finding
+                    ? SizedBox(
+                        width: 16.w,
+                        height: 16.w,
+                        child: const CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.my_location),
+                label: Text('dispatch.use_my_location'.tr()),
+              ),
+              SizedBox(height: 4.h),
+            ] else
+              SizedBox(height: 12.h),
             SizedBox(
               height: 50.h,
               child: FilledButton(
@@ -195,6 +306,8 @@ class _ConfirmLocationSheetState extends State<_ConfirmLocationSheet> {
                             latitude: _pin.latitude,
                             longitude: _pin.longitude,
                             pinMoved: _moved,
+                            accuracyM: _found?.accuracy,
+                            fixTime: _found?.timestamp,
                           ),
                         )
                     : null,

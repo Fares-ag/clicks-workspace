@@ -118,7 +118,9 @@ class SettingsCubit extends Cubit<SettingsState> {
         data: {
           "first_name": firstName.trim(),
           "last_name": lastName.trim(),
-          "email": email.trim().toLowerCase(),
+          // Left empty by someone who signed up with only a number: sending
+          // it empty would be refused as a wrong address.
+          if (email.trim().isNotEmpty) "email": email.trim().toLowerCase(),
         },
       );
       if (response.statusCode == 200) {

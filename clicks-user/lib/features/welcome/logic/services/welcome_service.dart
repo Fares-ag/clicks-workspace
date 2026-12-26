@@ -43,6 +43,9 @@ class WelcomeService {
 
     // When we reach here, permissions are granted and we can
     // continue accessing the position of the device.
-    return await Geolocator.getCurrentPosition();
+    return await currentPosition();
   }
+
+  /// Reads the position. The caller has already made sure it is allowed.
+  static Future<Position> currentPosition() => Geolocator.getCurrentPosition();
 }

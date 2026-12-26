@@ -96,6 +96,7 @@ class FollowService : Service() {
         store.stopListening()
         api.stopListening()
         running = false
+        latest = null
         super.onDestroy()
     }
 
@@ -110,6 +111,7 @@ class FollowService : Service() {
             val state = WatchState.parse(json)
             SosTileService.remember(this, state)
             if (state.phase.live) {
+                latest = state
                 val text = words(this).status(state.phase, state.technician?.firstName, state.etaMinutes)
                 NotificationManagerCompat.from(this).takeIf { notificationsAllowed() }?.notify(ONGOING_ID, ongoing(text))
                 if (state.phase != lastPhase) {
@@ -228,6 +230,10 @@ class FollowService : Service() {
         @Volatile var visible = false
 
         @Volatile private var running = false
+
+        /** What the server last said about the running request: the app shows it at once when it is opened again. */
+        @Volatile var latest: WatchState? = null
+            private set
 
         /** Starts following [state]. Called while the app is on the screen (a service cannot start from the background). */
         fun start(context: Context, state: WatchState) {

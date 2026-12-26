@@ -119,13 +119,19 @@ class InspectionFeeApi {
     return SkipcashSession.fromJson(Map<String, dynamic>.from(data));
   }
 
-  /// Asks the server, which asks SkipCash: has the fee been paid?
+  /// Asks the server, which asks SkipCash: has the fee been paid? Throws
+  /// when there is no answer.
   static Future<bool> isPaid(String jobId) async {
     final response = await DioHelper.getData(
       url: EndPoints.inspectionFeeStatus(jobId),
       auth: true,
     );
-    if (response.statusCode != 200 || response.data is! Map) return false;
+    if (response.statusCode != 200 || response.data is! Map) {
+      throw SkipcashException(
+        DioHelper.errorCode(response),
+        errorMessageForResponse(response),
+      );
+    }
     return (response.data as Map)['paid'] == true;
   }
 

@@ -42,8 +42,8 @@ android {
         targetSdk = 35 // Google Play requires 35 for Wear OS since 31 Aug 2026
         // Google Play wants a number no other upload of this app has used,
         // phone or watch. Watch builds count up from one million.
-        versionCode = 1_000_002
-        versionName = "1.0.1"
+        versionCode = 1_000_003
+        versionName = "1.0.2"
 
         manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = mapsApiKey
         // Without a key the confirm screen keeps its drawn map.
@@ -62,6 +62,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            // -PshrunkDebug: the test build, shrunk the way the store build
+            // is, so the whole flow can be tried on it against a test server.
+            if (providers.gradleProperty("shrunkDebug").isPresent) {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
