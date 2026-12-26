@@ -301,6 +301,29 @@ const Map<String, String> arJob = {
   'Job created — you can start now': 'أُنشئت المهمة — يمكنك البدء الآن',
   'Failed to create job': 'تعذّر إنشاء المهمة',
 
+  // Add job, 1.2.21: each box says what is wrong with it.
+  "Add the customer's name": 'أضف اسم العميل',
+  "Enter the customer's number": 'أدخل رقم العميل',
+  "Enter the customer's 8-digit number, for example 55123456":
+      'أدخل رقم العميل المكوّن من 8 أرقام، مثل 55123456',
+  "Enter the customer's Egyptian mobile, for example 010 1234 5678":
+      'أدخل رقم جوال العميل المصري، مثل 010 1234 5678',
+  'Choose or type the car make': 'اختر الشركة المصنّعة من القائمة أو اكتبها',
+  'Choose or type the car model': 'اختر الموديل من القائمة أو اكتبه',
+  'Add the location or press Use current location':
+      'أضف الموقع أو اضغط زر استخدام الموقع الحالي',
+  'Describe the problem': 'اكتب وصف المشكلة',
+  'Enter the price': 'أدخل السعر',
+  'customer name': 'اسم العميل',
+  'phone number': 'رقم الهاتف',
+  'car make': 'الشركة المصنّعة',
+  'car model': 'الموديل',
+  'location': 'الموقع',
+  'issue': 'المشكلة',
+  'price': 'السعر',
+  ', ': '، ',
+  'Check: {fields}': 'راجِع: {fields}',
+
   // ── Add subscription ───────────────────────────────────────────────────
   'Add subscription': 'إضافة اشتراك',
   'Phone *': 'الهاتف *',
