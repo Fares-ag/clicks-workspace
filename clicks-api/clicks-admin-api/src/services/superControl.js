@@ -15,8 +15,6 @@
 const {
   Job,
   Technician,
-  TechnicianEarnings,
-  TechnicianSettlement,
   AdminAuditLog,
   FinanceUser,
 } = require("../../../clicks-shared/models");
@@ -32,6 +30,7 @@ const {
   boundsFor,
   TIMING_CAP_MS,
   assignedAfterMade,
+  assignWaitMs,
   arrivedAfterAssigned,
 } = require("./superInsights");
 const { sumUsd } = require("../../../clicks-shared/services/currencyUsd");
@@ -130,52 +129,68 @@ async function staleJobsAnswer(query = {}) {
 /** Who holds cash and since when, and the oldest finished jobs not paid. */
 async function cashChase(country, { limit = 50 } = {}) {
   const now = Date.now();
-  const [held, lastClosed, unpaid] = await Promise.all([
-    TechnicianEarnings.find({ cash_balance: { $gt: 0 } }).select("technician_id cash_balance").lean(),
-    TechnicianSettlement.aggregate([
-      { $match: { status: "closed" } },
-      { $group: { _id: "$technician_id", last: { $max: "$closed_at" } } },
-    ]),
-    Job.find({ job_status: "completed", payment_status: "unpaid", price: { $gt: 0 } })
+  // The same rules as the Financials page and the alerts (superFinance).
+  const finance = require("./superFinance");
+  const notRecorded = { payment_method: { $in: [null, "", "not recorded"] } };
+  const [held, unpaid, unrecorded] = await Promise.all([
+    finance.cashHolders(now),
+    // Money a customer still owes: a payment method is recorded (Pay Later is
+    // a provider that settles later; no method at all is for finance to check).
+    Job.find({
+      job_status: "completed",
+      payment_status: "unpaid",
+      price: { $gt: 0 },
+      payment_method: { $nin: [null, "", "not recorded", "pay_later"] },
+    })
       .sort({ completed_at: 1 })
       .limit(limit)
       .select("job_reference clientName jobType price completed_at createdAt assignedTechnician")
       .populate("assignedTechnician", "firstName lastName")
       .lean(),
+    Job.aggregate([
+      { $match: { job_status: "completed", payment_status: "unpaid", price: { $gt: 0 }, ...notRecorded } },
+      { $group: { _id: null, jobs: { $sum: 1 }, amount: { $sum: "$price" } } },
+    ]),
   ]);
-  const people = held.length
-    ? await Technician.find({ _id: { $in: held.map((h) => h.technician_id) } })
+  const people = held.holders.length
+    ? await Technician.find({ _id: { $in: held.holders.map((h) => h.technician_id) } })
         .select("firstName lastName isActive")
         .lean()
     : [];
   const personBy = new Map(people.map((t) => [String(t._id), t]));
-  const lastBy = new Map(lastClosed.map((r) => [String(r._id), r.last]));
-  const technicians = held
+  const technicians = held.holders
     .map((h) => {
       const person = personBy.get(String(h.technician_id));
-      const last = lastBy.get(String(h.technician_id)) || null;
+      const last = h.last_settled;
       return {
         id: String(h.technician_id),
         name: technicianName(person) || "Technician",
         active: person ? person.isActive !== false : false,
-        cash: money(Number(h.cash_balance) || 0, country),
+        cash: money(h.cash, country),
         last_settled: last,
         days_since: last ? wholeDays(last, now) : null,
-        overdue: !last || now - new Date(last).getTime() > 14 * DAY_MS,
+        // Last settlement, or for someone who never settled, their oldest cash job.
+        holding_since: h.since,
+        days_holding: h.since ? wholeDays(h.since, now) : null,
+        overdue: h.overdue,
       };
     })
-    // Never settled first, then the longest wait, then the most cash.
+    // Overdue first, then the longest wait, then the most cash.
     .sort(
       (a, b) =>
-        (a.days_since === null ? -1 : 0) - (b.days_since === null ? -1 : 0) ||
-        (b.days_since || 0) - (a.days_since || 0) ||
+        (b.overdue ? 1 : 0) - (a.overdue ? 1 : 0) ||
+        (b.days_holding ?? Infinity) - (a.days_holding ?? Infinity) ||
         b.cash.amount - a.cash.amount
     );
+  const r = unrecorded[0] || { jobs: 0, amount: 0 };
   return {
     ...head(country),
     with_technicians: money(technicians.reduce((n, t) => n + t.cash.amount, 0), country),
     technicians: technicians.slice(0, limit),
     technicians_holding: technicians.length,
+    settlements_recorded: held.settlements_recorded,
+    holding_since: held.holding_since,
+    payment_not_recorded: { jobs: r.jobs, amount: money(r.amount, country) },
     unpaid_jobs: unpaid.map((j) => {
       const finished = j.completed_at || j.createdAt;
       return {
@@ -540,7 +555,7 @@ const ASSIGN_CAP_MS = TIMING_CAP_MS;
 /** By weekday and hour of the country's own clock: jobs, minutes to assign, technicians used. */
 async function shiftCover(country, period) {
   const { start, end } = boundsFor(country, period);
-  const waited = { $subtract: ["$assigned_at", "$createdAt"] };
+  const waited = assignWaitMs;
   const timed = assignedAfterMade;
   // From assigned to arrived: nearly every job has both times, also the
   // ones dispatch makes with a technician already chosen.
