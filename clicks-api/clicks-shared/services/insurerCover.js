@@ -18,6 +18,11 @@
  *     them separately.
  *   - A visit counts from the moment its job exists, unless the job is
  *     cancelled.
+ *   - A car may be on one of the insurer's plans (models/CoverPlan.js): the
+ *     plan's services and limits then stand in for the insurer's own, for
+ *     the whole cover period (a dealership's plans count per year).
+ *   - A waiting period (the plan's, else the insurer's waitingDays) leaves
+ *     the first days of a car's cover uncovered.
  */
 const mongoose = require("mongoose");
 
@@ -47,6 +52,7 @@ const REASONS = {
   limit_used: "Every covered visit has been used",
   tow_limit_used: "Every covered tow has been used",
   set_aside: "Sanad's dispatch made this a paid visit",
+  waiting_period: "Cover started too recently: the waiting period has not passed",
 };
 
 const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
@@ -125,15 +131,19 @@ async function describeCover(vehicle, insurer, { jobType, at = new Date(), exclu
   const terms = insurer || {};
   // A dealership's car on a cover plan has the plan's services and yearly limits (services/dealerCover.js).
   const dealer = require("./dealerCover");
+  // An insurer's car may be on one of its plans too; only a dealership counts a plan's limits per year.
   const plan = await dealer.planOf(vehicle);
   const limits = plan ? dealer.planTerms(plan) : terms;
   const problem = coverProblem(vehicle, insurer, at);
-  const used = await usageOf(vehicle, { excludeJobId, window: plan ? dealer.planWindow(vehicle, at) : null });
+  const perYear = plan && dealer.isDealer(insurer);
+  const used = await usageOf(vehicle, { excludeJobId, window: perYear ? dealer.planWindow(vehicle, at) : null });
   const visitsLeft = leftOf(limits.visitLimit, used.visits);
   const towsLeft = leftOf(limits.towLimit, used.tows);
   const services = Array.isArray(limits.coveredServices) ? limits.coveredServices : [];
+  const waiting = waitingOf(vehicle, plan, insurer, at);
 
   let reason = problem;
+  if (!reason && waiting && !waiting.passed) reason = "waiting_period";
   if (!reason && visitsLeft === 0) reason = "limit_used";
   let visitReason = reason;
   if (!visitReason && jobType) {
@@ -169,6 +179,7 @@ async function describeCover(vehicle, insurer, { jobType, at = new Date(), exclu
       status: vehicle.status,
     },
     services,
+    ...(waiting ? { waiting } : {}),
     usage: {
       visits: used.visits,
       tows: used.tows,
@@ -178,6 +189,18 @@ async function describeCover(vehicle, insurer, { jobType, at = new Date(), exclu
       towsLeft,
     },
   };
+}
+
+/**
+ * The car's waiting period: its plan's days, else the insurer's. Null when
+ * there is none. `passed` is false during the first `days` days of cover.
+ */
+function waitingOf(vehicle, plan, insurer, at = new Date()) {
+  const own = plan && plan.waitingDays != null ? Number(plan.waitingDays) : null;
+  const days = own != null ? own : Number(insurer && insurer.waitingDays) || 0;
+  if (!(days > 0) || !vehicle || !vehicle.coverStart) return null;
+  const ends = new Date(new Date(vehicle.coverStart).getTime() + days * 24 * 60 * 60 * 1000);
+  return { days, ends_at: ends, passed: at >= ends };
 }
 
 /** Rows paired with their insurers; rows of a removed insurer are dropped. */
@@ -349,6 +372,9 @@ async function coverForNewJob(body, { at = new Date() } = {}) {
   // A dealership's car: its plate saved if it had none, and a tow's service centre.
   if (cover.insurer.kind === "dealer") {
     await require("./dealerCover").addToNewJob(result.fields.insurer, { body, cover, plate, asked });
+  } else {
+    // An insurer's tow: the garage its tow rules give (services/towRules.js).
+    await require("./towRules").addToNewInsurerJob(result.fields.insurer, { body, cover, asked, at });
   }
   return result;
 }
@@ -416,8 +442,8 @@ function parseDate(value) {
 
 const text = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 
-/** One uploaded row made ready to save, or the reason it cannot be. */
-function cleanVehicleRow(row, insurer) {
+/** One uploaded row made ready to save, or the reason it cannot be. `plans`: the account's plans by lower-case name. */
+function cleanVehicleRow(row, insurer, plans = null) {
   const terms = insurer || {};
   let plate = text(row.plate ?? row.plateNumber ?? row.licensePlate, 40);
   let plateKey = normalizePlate(plate);
@@ -433,8 +459,17 @@ function cleanVehicleRow(row, insurer) {
   if (!coverStart || !coverEnd) return { error: "The cover dates are missing or not dates" };
   if (coverEnd < coverStart) return { error: "Cover ends before it starts" };
   const yearNum = Number(row.vehicleYear ?? row.year);
+  // A plan named in the upload ("Gold"): the car is checked against it. No plan column: the car keeps its own.
+  const planName = text(row.plan ?? row.planName, 120);
+  let planField = {};
+  if (planName && plans) {
+    const plan = plans.get(planName.toLowerCase());
+    if (!plan) return { error: `No plan is named "${planName}"` };
+    planField = { plan_id: plan._id };
+  }
   return {
     value: {
+      ...planField,
       plate,
       plateKey,
       policyNumber: text(row.policyNumber ?? row.policy, 80),
@@ -458,7 +493,7 @@ const MAX_IMPORT_ROWS = 5000;
  * Add or update an insurer's covered cars. A plate already on the list is
  * updated (and put back on cover if it had been cancelled).
  */
-async function importVehicles(insurer, rows, { addedBy = "" } = {}) {
+async function importVehicles(insurer, rows, { addedBy = "", via = "", fileName = "" } = {}) {
   const { CoveredVehicle } = models();
   const list = Array.isArray(rows) ? rows : [];
   if (list.length > MAX_IMPORT_ROWS) {
@@ -466,10 +501,13 @@ async function importVehicles(insurer, rows, { addedBy = "" } = {}) {
     err.status = 400;
     throw err;
   }
+  const CoverPlan = require("../models/CoverPlan");
+  const planRows = await CoverPlan.find({ insurer_id: insurer._id, isActive: true }).select("name").lean();
+  const plans = new Map(planRows.map((p) => [String(p.name).trim().toLowerCase(), p]));
   const rejected = [];
   const byKey = new Map();
   list.forEach((row, index) => {
-    const cleaned = cleanVehicleRow(row || {}, insurer);
+    const cleaned = cleanVehicleRow(row || {}, insurer, plans);
     if (cleaned.error) {
       rejected.push({ row: index + 1, plate: text(row?.plate, 40), reason: cleaned.error });
       return;
@@ -478,7 +516,10 @@ async function importVehicles(insurer, rows, { addedBy = "" } = {}) {
     byKey.set(cleaned.value.plateKey, cleaned.value);
   });
   const values = [...byKey.values()];
-  if (!values.length) return { added: 0, updated: 0, rejected };
+  if (!values.length) {
+    await recordUpload(insurer, { via, addedBy, fileName, rows: list.length, added: 0, updated: 0, rejected });
+    return { added: 0, updated: 0, rejected };
+  }
 
   const existing = await CoveredVehicle.find({
     insurer_id: insurer._id,
@@ -502,7 +543,32 @@ async function importVehicles(insurer, rows, { addedBy = "" } = {}) {
     { ordered: false }
   );
   const updated = values.filter((v) => known.has(v.plateKey)).length;
-  return { added: values.length - updated, updated, rejected };
+  const added = values.length - updated;
+  await recordUpload(insurer, { via, addedBy, fileName, rows: list.length, added, updated, rejected });
+  return { added, updated, rejected };
+}
+
+/** The upload's line on the Covered cars page; only for a whole list ("via" given). Never throws. */
+async function recordUpload(insurer, { via, addedBy, fileName, rows, added, updated, rejected }) {
+  if (!via) return null;
+  try {
+    const CoverUpload = require("../models/CoverUpload");
+    return await CoverUpload.create({
+      insurer_id: insurer._id,
+      countryCode: insurer.countryCode || "QA",
+      via,
+      by_name: text(addedBy, 120),
+      fileName: text(fileName, 200),
+      rows,
+      added,
+      updated,
+      rejected: rejected.length,
+      rejectedRows: rejected.slice(0, 50).map((r) => ({ row: r.row, plate: text(r.plate, 40), reason: text(r.reason, 200) })),
+    });
+  } catch (err) {
+    console.error("[insurerCover] upload not recorded:", err.message);
+    return null;
+  }
 }
 
 module.exports = {
@@ -526,4 +592,5 @@ module.exports = {
   parseDate,
   recordTowPartnerCost,
   usageOf,
+  waitingOf,
 };

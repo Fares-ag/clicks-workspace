@@ -6,7 +6,8 @@ import { usePageVisible } from "../../hooks/usePageVisible";
 import DataTable from "../../components/DataTable/DataTable.jsx";
 import LeadFilterDropdown, { EMPTY_LEAD_FILTERS } from "../../components/LeadFilterDropdown.jsx";
 import LeadStatsStrip from "../../components/LeadStatsStrip.jsx";
-import { InsurerTag } from "../../components/InsurerCover.jsx";
+import { MissedCalls } from "../../components/PhoneCalls.jsx";
+import { CarMoveTag, InsurerTag } from "../../components/InsurerCover.jsx";
 import "../SOSInbox/SOSInbox.css";
 
 const LEAD_KPI_WHEN = {
@@ -322,6 +323,14 @@ function Leads() {
             ? row.source.mainSourceName
             : row.source || "—";
         // An insurer's case carries the insurer and its case number.
+        if (row.dealerMove) {
+          return (
+            <div className="ins-cell-stack">
+              <span>{sourceLabel}</span>
+              <CarMoveTag move={row.dealerMove} />
+            </div>
+          );
+        }
         if (!row.insurer?.insurer_id) return sourceLabel;
         return (
           <div className="ins-cell-stack">
@@ -387,6 +396,8 @@ function Leads() {
           </button>
         </div>
       </div>
+
+      <MissedCalls />
 
       <LeadStatsStrip
         summary={summary}

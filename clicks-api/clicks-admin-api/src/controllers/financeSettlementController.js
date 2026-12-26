@@ -15,6 +15,9 @@ const {
   attachWaitingCashSales,
   releaseSalesFromSettlement,
 } = require("../../../clicks-shared/services/packageSales");
+const { attachWaitingPaperLines, releasePaperLines } = require("../services/papers/money");
+const jobPapers = require("../../../clicks-shared/services/jobPapers");
+const { JobPapers } = require("../../../clicks-shared/models");
 const {
   SETTLEMENT_PAYMENT_METHODS,
   SETTLEMENT_ENTRY_TYPES,
@@ -175,6 +178,8 @@ function parseEntries(rows) {
     const moneyRequestId = objectId(src.money_request_id);
     // The same for the line a technician's cash package sale put here.
     const packageSaleId = objectId(src.package_sale_id);
+    // And for the line a counted receipt put here.
+    const paperLineId = objectId(src.paper_line_id);
     entries.push({
       type,
       amount,
@@ -182,6 +187,7 @@ function parseEntries(rows) {
       note,
       money_request_id: moneyRequestId || null,
       package_sale_id: packageSaleId || null,
+      paper_line_id: paperLineId || null,
     });
   }
   return { entries };
@@ -426,6 +432,7 @@ async function serializeSettlement(doc) {
       note: entry.note || "",
       money_request_id: entry.money_request_id ? String(entry.money_request_id) : null,
       package_sale_id: entry.package_sale_id ? String(entry.package_sale_id) : null,
+      paper_line_id: entry.paper_line_id ? String(entry.paper_line_id) : null,
       money_request_label: entry.money_request_id
         ? requestLabelById.get(String(entry.money_request_id)) || ""
         : "",
@@ -812,6 +819,13 @@ async function createSettlement(req, res) {
       captureHandledError(attachErr, req);
     }
 
+    // Receipts finance counted while there was no settlement open.
+    try {
+      settlement = await attachWaitingPaperLines(settlement);
+    } catch (attachErr) {
+      captureHandledError(attachErr, req);
+    }
+
     res.status(201).json({ settlement: await serializeSettlement(settlement) });
   } catch (err) {
     captureHandledError(err, req);
@@ -879,6 +893,23 @@ async function closeSettlement(req, res) {
       return res.status(prepared.status).json({ message: prepared.message });
     }
     await ensureIndexes();
+
+    // Every job's papers have to be in first: sent in the app, handed in at
+    // the office, or accepted without (owner, Dec 2026). Nothing to do where
+    // job submissions are not switched on.
+    const papers = await jobPapers.readinessForSettlement(prepared.current, {
+      jobs: prepared.set.jobs ?? prepared.current.jobs,
+      periodTo: prepared.set.period_to ?? prepared.current.period_to,
+    });
+    if (papers.not_ready.length) {
+      const n = papers.not_ready.length;
+      const names = papers.not_ready.slice(0, 5).map((row) => row.job.reference).join(", ");
+      return res.status(409).json({
+        code: "PAPERS_MISSING",
+        message: `${n} ${n === 1 ? "job is" : "jobs are"} not ready, so this settlement can't be closed yet. The papers are not in for ${names}${n > 5 ? " and more" : ""}.`,
+        jobs: papers.not_ready.map((row) => ({ id: row.job.id, reference: row.job.reference, state: row.job.state })),
+      });
+    }
 
     const now = new Date();
     const collectedAmount = roundMoney(collected);
@@ -1035,6 +1066,7 @@ async function deleteSettlement(req, res) {
     // settlement instead.
     await releaseFromSettlement(id);
     await releaseSalesFromSettlement(id);
+    await releasePaperLines(id);
     res.json({ message: "Settlement deleted" });
   } catch (err) {
     captureHandledError(err, req);
@@ -1134,6 +1166,13 @@ async function listJobCandidates(req, res) {
       if (!repairsByJob.has(key)) repairsByJob.set(key, []);
       repairsByJob.get(key).push(repair);
     }
+    // What finance found on the job's papers: the tip, and what the battery
+    // cost when the bill has no battery line to hold it.
+    const papersByJob = new Map(
+      (ids.length ? await JobPapers.find({ job_id: { $in: ids }, status: "accepted" }).select("job_id tip battery_cost").lean() : []).map(
+        (doc) => [String(doc.job_id), doc]
+      )
+    );
     const settledIn = new Map();
     for (const other of otherSettlements) {
       for (const jobId of other.job_ids) {
@@ -1161,8 +1200,11 @@ async function listJobCandidates(req, res) {
         battery_cost: roundMoney(
           (repairsByJob.get(String(job._id)) || [])
             .filter((repair) => BATTERY_RE.test(`${repair.name || ""} ${repair.description || ""}`))
-            .reduce((sum, repair) => sum + (Number(repair.cost) || 0) * (repair.quantity || 1), 0)
+            .reduce((sum, repair) => sum + (Number(repair.cost) || 0) * (repair.quantity || 1), 0) ||
+            papersByJob.get(String(job._id))?.battery_cost ||
+            0
         ),
+        tip: roundMoney(papersByJob.get(String(job._id))?.tip || 0),
         settlement: settledIn.get(String(job._id)) || null,
       })),
     });

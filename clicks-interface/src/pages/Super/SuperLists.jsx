@@ -127,7 +127,10 @@ export function StaleJobsCard() {
 function CashCountry({ country, open }) {
   const people = useShowAll(country.technicians);
   const jobs = useShowAll(country.unpaid_jobs);
-  if (!country.technicians.length && !country.unpaid_jobs.length) {
+  const unrecorded = country.payment_not_recorded || { jobs: 0 };
+  // Finance has never closed a settlement here, so the balances only grow.
+  const noSettlements = country.settlements_recorded === 0 && country.technicians.length > 0;
+  if (!country.technicians.length && !country.unpaid_jobs.length && !unrecorded.jobs) {
     return (
       <div>
         <h3>{country.name}</h3>
@@ -147,8 +150,14 @@ function CashCountry({ country, open }) {
         <div>
           <p className="super-dim">
             {num(country.technicians_holding)} {country.technicians_holding === 1 ? "technician holds" : "technicians hold"} cash.
-            The longest wait first.
+            Late first, then the longest wait. Someone who has never settled is late two weeks after their oldest cash job.
           </p>
+          {noSettlements && (
+            <p className="super-dim">
+              No settlement has been closed in the finance portal here, so each amount is every cash payment since the
+              first one, not cash in hand today.
+            </p>
+          )}
           {country.technicians.length > 0 && (
             <div className="super-table-wrap">
               <table className="super-table super-table--plain super-table--tight">
@@ -172,6 +181,9 @@ function CashCountry({ country, open }) {
                       <td>
                         {t.last_settled ? dateOf(t.last_settled) : "Never"}
                         {t.last_settled && <span className="super-dim"> ({daysWords(t.days_since)})</span>}
+                        {!t.last_settled && t.holding_since && (
+                          <span className="super-dim"> (cash since {dateOf(t.holding_since)})</span>
+                        )}
                         {t.overdue && <span className="super-pill super-pill--paused">Overdue</span>}
                       </td>
                     </tr>
@@ -187,7 +199,16 @@ function CashCountry({ country, open }) {
           )}
         </div>
         <div>
-          <p className="super-dim">Finished jobs nobody has paid for. The oldest first.</p>
+          <p className="super-dim">
+            Finished jobs not paid, with a payment method recorded. The oldest first. Pay Later jobs are settled by the
+            provider and are not listed.
+          </p>
+          {unrecorded.jobs > 0 && (
+            <p className="super-dim">
+              Also {num(unrecorded.jobs)} finished {unrecorded.jobs === 1 ? "job" : "jobs"} (<Money value={unrecorded.amount} />)
+              with no payment recorded: the system cannot tell if they were paid. Finance checks them.
+            </p>
+          )}
           {country.unpaid_jobs.length > 0 && (
             <div className="super-table-wrap">
               <table className="super-table super-table--plain super-table--tight">

@@ -125,6 +125,18 @@ const LeadSchema = new mongoose.Schema(
       covered: { type: Boolean, default: true },
       reason: { type: String, default: "" },
     },
+    /**
+     * A car a Sanad driver moves for a dealership (services/dealerCars.js):
+     * a repaired car back to its owner, or a hire car out. Not a breakdown,
+     * so it is never the dealership's case and never uses a covered visit.
+     */
+    dealerMove: {
+      insurer_id: { type: mongoose.Schema.Types.ObjectId, ref: "Insurer", default: null },
+      insurerName: { type: String, default: "" },
+      move_id: { type: mongoose.Schema.Types.ObjectId, ref: "DealerCarMove", default: null },
+      kind: { type: String, default: "", maxlength: 20 },
+      caseNumber: { type: String, default: "" },
+    },
     search_phone: { type: String, default: "", index: true },
     search_name: { type: String, default: "", index: true },
   },

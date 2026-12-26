@@ -20,6 +20,7 @@ import {
   settlementTitle,
 } from "./settlementMath";
 import JobPicker from "./JobPicker.jsx";
+import SettlementPapers, { usePapersMissing } from "../JobSubmissions/SettlementPapers.jsx";
 import "./Settlements.css";
 import { cur, tz } from "../../utils/market";
 
@@ -61,6 +62,8 @@ const lineFromCandidate = (job) => ({
   payment_method: job.payment_method,
   amount: moneyField(job.amount),
   battery_cost: moneyField(job.battery_cost),
+  // Found on the job card when finance checked the papers.
+  tip: moneyField(job.tip),
 });
 
 const addedMessage = (count) =>
@@ -112,6 +115,9 @@ function formFromSettlement(settlement) {
       // save sends it back and the request stays tied to this settlement.
       money_request_id: entry.money_request_id ? String(entry.money_request_id) : "",
       money_request_label: entry.money_request_label || "",
+      // The same for a package sale's line and a counted receipt's.
+      package_sale_id: entry.package_sale_id ? String(entry.package_sale_id) : "",
+      paper_line_id: entry.paper_line_id ? String(entry.paper_line_id) : "",
     })),
   };
 }
@@ -137,6 +143,8 @@ function buildPayload(form, revision) {
       date: row.date,
       note: row.note.trim(),
       ...(row.money_request_id ? { money_request_id: row.money_request_id } : {}),
+      ...(row.package_sale_id ? { package_sale_id: row.package_sale_id } : {}),
+      ...(row.paper_line_id ? { paper_line_id: row.paper_line_id } : {}),
     })),
   };
 }
@@ -296,6 +304,7 @@ function SettlementDetail() {
   const [fetchCandidates, { isFetching: importing }] = useLazyGetSettlementJobCandidatesQuery();
 
   const settlement = data?.settlement;
+  const papersMissing = usePapersMissing(id, settlement?.status === "draft");
   const [form, setForm] = useState(null);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState("");
@@ -581,6 +590,8 @@ function SettlementDetail() {
           Print
         </button>
       </div>
+
+      {!locked ? <SettlementPapers id={id} technician={settlement.technician?.name || "the technician"} /> : null}
 
       {!locked && carry && !carryAdded && (
         <div className="settlement-carry" role="status">
@@ -952,7 +963,7 @@ function SettlementDetail() {
                 </PrimaryButton>
                 <PrimaryButton
                   onClick={openClose}
-                  disabled={busy}
+                  disabled={busy || papersMissing > 0}
                   style={{ background: "var(--color-approved)" }}
                 >
                   Close settlement

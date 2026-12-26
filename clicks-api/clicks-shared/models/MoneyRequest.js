@@ -50,6 +50,11 @@ const MoneyRequestSchema = new mongoose.Schema(
     amount_requested: { type: Number, required: true, min: 0 },
     amount_approved: { type: Number, default: null, min: 0 },
     amount_sent: { type: Number, default: null, min: 0 },
+    // Taken off what was sent, for batteries missing from the technician's
+    // van (models/VanBatteryMissing.js). The purchase itself still cost
+    // amount_sent + deduction.
+    deduction: { type: Number, default: 0, min: 0 },
+    deduction_note: { type: String, default: "", maxlength: 300 },
 
     // Where the money is spent. Since 9 Dec 2026 the technician picks a
     // vendor from finance's list (owner: "choose the vendor from a mandatory

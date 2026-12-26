@@ -27,6 +27,10 @@ const HrAdvanceSchema = new mongoose.Schema(
     /** The date on the form, YYYY-MM-DD. */
     requestedOn: { type: String, required: true },
     recordedBy: { type: String, default: "" },
+    /** "hr": recorded in the HR portal. "app": the technician asked in the app. */
+    source: { type: String, enum: ["hr", "app"], default: "hr" },
+    technician: { type: ObjectId, ref: "Technician", default: null },
+    signedAt: { type: Date, default: null },
 
     status: { type: String, enum: ADVANCE_STATUSES, default: "requested" },
     approvedAmount: { type: Number, default: 0 },
@@ -39,6 +43,18 @@ const HrAdvanceSchema = new mongoose.Schema(
     decisionNote: { type: String, default: "" },
     decidedBy: { type: String, default: "" },
     decidedAt: { type: Date, default: null },
+    /** Whoever answered first: an HR manager or finance. "" before Dec 2026: HR. */
+    decidedIn: { type: String, enum: ["", "hr", "finance"], default: "" },
+    decidedRole: { type: String, default: "" },
+
+    /** The money given to the person. */
+    paid: {
+      day: { type: String, default: "" },
+      method: { type: String, enum: ["", "fawran", "bank_transfer", "cash"], default: "" },
+      reference: { type: String, default: "", maxlength: 60 },
+      by: { type: String, default: "" },
+      at: { type: Date, default: null },
+    },
 
     /** What was still owed when HR closed it some other way: paid back in cash, or written off. */
     settled: {
@@ -49,6 +65,14 @@ const HrAdvanceSchema = new mongoose.Schema(
     },
   },
   { timestamps: true }
+);
+
+HrAdvanceSchema.index({ status: 1, requestedOn: 1 });
+HrAdvanceSchema.index({ technician: 1, createdAt: -1 });
+// One request waiting per person who asks in the app, whatever the phone resends.
+HrAdvanceSchema.index(
+  { employee: 1, source: 1, status: 1 },
+  { unique: true, name: "one_app_request_waiting", partialFilterExpression: { source: "app", status: "requested" } }
 );
 
 // The market this row belongs to. Inside a market every query only sees that

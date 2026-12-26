@@ -73,6 +73,8 @@ const LETTER_NAMES = {
   salary_advance: "Salary advance request form",
 };
 const PAY_LETTERS = ["salary_certificate", "end_of_service"];
+/** How finance sent an approved advance. */
+const PAID_BY = { fawran: "Fawran", bank_transfer: "bank transfer", cash: "cash" };
 const ADVANCE_STATE = {
   requested: ["amber", "Waiting for approval"],
   repaying: ["blue", "Being paid back"],
@@ -1318,6 +1320,7 @@ function Advances({ staff }) {
                                 a.ref_no
                               )}
                               <span className="hr-sub">Asked {fmtDay(a.requested_on)}</span>
+                              {a.source === "app" ? <span className="hr-sub">In the app, signed</span> : null}
                             </td>
                             <td className="num">
                               {a.approved_amount !== null && a.approved_amount !== a.amount ? (
@@ -1331,6 +1334,20 @@ function Advances({ staff }) {
                             </td>
                             <td>
                               <Pill tone={tone}>{words}</Pill>
+                              {["approved", "refused"].includes(a.status) && a.decided_by ? (
+                                <span className="hr-sub">
+                                  {a.status === "approved" ? "Approved" : "Refused"} by {a.decided_by}
+                                  {a.decided_in === "finance" ? ", finance" : ""}, {fmtDay(String(a.decided_at).slice(0, 10))}
+                                </span>
+                              ) : null}
+                              {a.paid ? (
+                                <span className="hr-sub">
+                                  Money sent {fmtDay(a.paid.day)} by {PAID_BY[a.paid.method] || a.paid.method}
+                                  {a.paid.reference ? `, ${a.paid.reference}` : ""}
+                                </span>
+                              ) : a.source === "app" && a.status === "approved" ? (
+                                <span className="hr-sub">Finance has not sent the money yet</span>
+                              ) : null}
                               {why ? <span className="hr-sub">{why}</span> : null}
                             </td>
                             {auth.canSeePay ? (
@@ -1373,7 +1390,7 @@ function Advances({ staff }) {
                                   </button>
                                 ) : null}
                                 {a.state === "repaying" && auth.isManager ? (
-                                  <button type="button" className="hr-link" onClick={() => setSettling(a)}>
+                                  <button type="button" className="hr-link hr-link--wrap" onClick={() => setSettling(a)}>
                                     Settle the rest
                                   </button>
                                 ) : null}

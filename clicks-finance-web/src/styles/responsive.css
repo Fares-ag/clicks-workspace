@@ -1,5 +1,20 @@
 /* Shared responsive utilities for admin UI */
 
+/* ---- Phone audit, 21 Dec 2026 -------------------------------------------
+   Every pop-up form fits the visible screen and scrolls inside itself, so
+   its buttons can always be reached, also on a short laptop window. dvh is
+   the height the phone actually shows (address bar included); vh is the
+   fallback for older browsers. */
+.purchases-modal,
+.vendors-modal,
+.job-detail-modal,
+.settlement-modal {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 @media (max-width: 900px) {
   /* Fluid modals — covers Add/Edit *Modal patterns */
   [class$="-modal-backdrop"],
@@ -198,5 +213,54 @@
   .sos-location-row {
     flex-direction: column;
     gap: 16px !important;
+  }
+}
+
+/* ---- Phone audit, 21 Dec 2026 --------------------------------------------
+   Text boxes at 16px: below that, iPhone Safari zooms the page in every
+   time a box is tapped. */
+@media (max-width: 640px) {
+  #root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  #root select,
+  #root textarea {
+    font-size: 16px !important;
+  }
+
+  /* The search box fills its whole bar, so the bar is what is tapped. */
+  #root .search-input {
+    align-self: stretch;
+    min-width: 0;
+  }
+
+}
+
+/* Buttons and links a finger can hit: at least 44px tall, on a phone and on
+   any touch screen (tablets). */
+@media (max-width: 640px), (pointer: coarse) {
+  #root .job-id-link,
+  #root .job-detail-back,
+  #root .settlement-back,
+  #root .job-detail-add-row,
+  #root .settlement-link-btn,
+  #root .job-detail-change-price,
+  #root .job-detail-remove,
+  #root .refund-chip,
+  #root .purchases-void-btn,
+  #root .vendor-action-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  #root .settlement-remove {
+    width: 44px;
+    height: 44px;
+  }
+  #root .money-link,
+  #root .settlement-job-cell a,
+  #root .settlement-link,
+  #root .purchases-job-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

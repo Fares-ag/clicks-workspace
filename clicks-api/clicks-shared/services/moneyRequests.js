@@ -141,6 +141,9 @@ function serializeForTechnician(doc) {
     amount_requested: money(doc.amount_requested),
     amount_approved: money(doc.amount_approved),
     amount_sent: money(doc.amount_sent),
+    // Taken off for batteries missing from the van, when finance said so.
+    deduction: money(doc.deduction || 0),
+    deduction_note: doc.deduction_note || "",
     job: doc.job_id ? { id: String(doc.job_id), reference: doc.job_reference || "" } : null,
     shop: doc.shop || "",
     // The vendor picked from finance's list, by the names it had then.
@@ -295,7 +298,9 @@ async function addJobCost(request) {
     label: `${what} (money request ${requestLabel(request.number)})${
       request.shop && !request.vendor_id ? `: ${request.shop}` : ""
     }`.slice(0, 200),
-    amount: roundMoney(request.amount_sent),
+    // What the purchase cost: what was sent, and what was taken off it for
+    // batteries missing from the van.
+    amount: roundMoney(request.amount_sent + (request.deduction || 0)),
     vendor_id: request.vendor_id || null,
     receipt_ref: request.fawran_reference ? transferText(request) : "",
     discount: 0,

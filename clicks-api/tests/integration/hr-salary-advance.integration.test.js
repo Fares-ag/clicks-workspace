@@ -129,7 +129,7 @@ describe("the salary advance request form", () => {
     expect(form.status).toBe(200);
     expect(form.body.letter).toMatchObject({ type: "salary_advance", ref_no: made.body.advance.ref_no });
     expect(form.body.letter.data).toMatchObject({
-      form: 1,
+      form: 2,
       currency: "QAR",
       date: TODAY,
       company: { legal_name: COMPANY },

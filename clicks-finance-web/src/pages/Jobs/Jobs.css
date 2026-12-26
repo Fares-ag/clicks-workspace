@@ -880,3 +880,63 @@ select.jobs-filter-input {
   color: #b54708;
   white-space: nowrap;
 }
+
+/* ---- Phone (phone audit, 21 Dec 2026) ----------------------------------- */
+@media (max-width: 640px) {
+  .jobs-container {
+    padding: 12px;
+  }
+  /* Totals two to a line, never cut short with "…". */
+  .jobs-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .jobs-summary-tile {
+    padding: 10px 12px;
+  }
+  .jobs-summary-value {
+    font-size: 18px;
+    line-height: 24px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  /* Filters: two to a line, each box filling its half. */
+  .jobs-filter-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 12px;
+  }
+  .jobs-filter-bar > * {
+    min-width: 0;
+  }
+  .jobs-filter-field {
+    min-width: 0;
+  }
+  .jobs-filter-bar > .jobs-presets,
+  .jobs-filter-actions {
+    grid-column: 1 / -1;
+  }
+  .jobs-filter-actions {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+  .jobs-preset {
+    height: 36px;
+  }
+  /* Inside a job card the "audited by" name may use the card's width. */
+  .job-audit-by {
+    max-width: none;
+    white-space: normal;
+  }
+}
+
+/* A job's warning tags wrap inside a narrow column instead of being cut,
+   and read at 12px (phone audit, 21 Dec 2026). */
+.job-flag {
+  font-size: 12px;
+  white-space: normal;
+  max-width: 100%;
+}

@@ -25,7 +25,7 @@
 [dir="rtl"] svg.flip, [dir="rtl"] .flip-rtl { transform: scaleX(-1); }
 
 /* Maps, plates, phone numbers, emails and codes keep left-to-right. */
-[dir="rtl"] .leaflet-container,
+[dir="rtl"] .map,
 [dir="rtl"] input[type="email"],
 [dir="rtl"] input[type="tel"],
 [dir="rtl"] .plate,

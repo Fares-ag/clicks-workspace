@@ -1,0 +1,33 @@
+/* The QR sticker (pages/Stickers.jsx): A6, 105 x 148 mm, four to an A4 sheet. */
+.stk-sheets { display: flex; flex-direction: column; gap: 24px; align-items: center; overflow-x: auto; padding-bottom: 12px; }
+.stk-sheet { display: grid; grid-template-columns: repeat(2, 105mm); background: #fff; box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(16, 24, 40, 0.08); }
+.stk-sheets.one .stk-sheet { grid-template-columns: 105mm; }
+.stk {
+  width: 105mm; height: 148mm; box-sizing: border-box; padding: 5mm; background: #fff; color: #17181a;
+  display: flex; flex-direction: column; outline: 0.2mm dashed #c9ced6; outline-offset: -0.1mm; overflow: hidden;
+  font-family: Inter, "IBM Plex Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.stk header { flex: none; background: #981f1f; color: #fff; border-radius: 3mm 3mm 0 0; padding: 3.4mm 5mm; display: flex; justify-content: space-between; align-items: center; gap: 3mm; }
+.stk header img { height: 6mm; }
+.stk header span { font-size: 3.2mm; font-weight: 600; text-align: right; }
+.stk-body { flex: 1; min-height: 0; border: 0.3mm solid #e4e7ec; border-width: 0 0.3mm; padding: 4mm 5mm 3mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.stk h2 { margin: 0; text-wrap: balance; font-size: 5.6mm; font-weight: 700; line-height: 1.2; }
+.stk h2[lang="ar"] { font-family: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif; margin-top: 1mm; font-size: 5.2mm; }
+.stk-qr { width: 52mm; height: 52mm; margin: 2.5mm 0 2mm; border: 0.5mm solid #17181a; border-radius: 3mm; flex: none; }
+.stk p { margin: 0; text-wrap: balance; font-size: 3.1mm; line-height: 1.4; color: #475467; }
+.stk p[lang="ar"], .stk small [lang="ar"] { font-family: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif; }
+.stk footer { margin-top: auto; width: 100%; border-top: 0.3mm dashed #d0d5dd; padding-top: 2.5mm; display: flex; justify-content: space-between; align-items: flex-end; gap: 3mm; text-align: left; }
+.stk footer small { display: block; font-size: 2.6mm; color: #667085; }
+.stk footer b { font-size: 5mm; font-weight: 700; white-space: nowrap; }
+.stk-car { text-align: right; }
+.stk-car b { font-size: 4mm !important; }
+.stk-tape { flex: none; height: 3mm; border-radius: 0 0 3mm 3mm; background: repeating-linear-gradient(135deg, #17181a 0 4mm, #f5c400 4mm 8mm); }
+
+@media print {
+  .stk-sheets { display: block; overflow: visible; padding: 0; }
+  .stk-sheet { box-shadow: none; break-after: page; width: 210mm; height: 296mm; align-content: start; }
+  .stk-sheets.one .stk-sheet { width: 105mm; height: 147mm; }
+  .stk-sheets.one .stk { height: 147mm; outline: 0; }
+  .stk-sheet:last-child { break-after: auto; }
+}

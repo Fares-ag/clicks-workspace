@@ -3,7 +3,7 @@ import { apiSlice } from "./apiSlice";
 // Technician money requests: a technician asks from the app, finance approves,
 // then marks the Fawran transfer as sent (which also adds two lines to the
 // technician's open settlement and, for a job part, a cost on the job).
-const withTags = apiSlice.enhanceEndpoints({ addTagTypes: ["MoneyRequests", "Settlements"] });
+const withTags = apiSlice.enhanceEndpoints({ addTagTypes: ["MoneyRequests", "Settlements", "Papers"] });
 
 const listTag = { type: "MoneyRequests", id: "LIST" };
 const countsTag = { type: "MoneyRequests", id: "COUNTS" };
@@ -71,13 +71,20 @@ export const moneyRequestsApi = withTags.injectEndpoints({
     }),
     // Sent adds settlement lines and may add a job cost: those pages refresh too.
     markMoneyRequestSent: builder.mutation({
-      query: ({ id, amount, method, reference, date }) => ({
+      query: ({ id, amount, method, reference, date, missingBatteryIds }) => ({
         url: `/finance/money-requests/${id}/sent`,
         method: "POST",
         // The reference is optional (owner, 1 Dec): sent only when typed.
-        body: { amount, date, method, ...(reference ? { reference } : {}) },
+        body: {
+          amount,
+          date,
+          method,
+          ...(reference ? { reference } : {}),
+          // Missing van batteries taken off this request.
+          ...(missingBatteryIds?.length ? { missing_battery_ids: missingBatteryIds } : {}),
+        },
       }),
-      invalidatesTags: [listTag, countsTag, "Settlements", "Jobs", "Job", "Dashboard"],
+      invalidatesTags: [listTag, countsTag, "Papers", "Settlements", "Jobs", "Job", "Dashboard"],
     }),
   }),
 });

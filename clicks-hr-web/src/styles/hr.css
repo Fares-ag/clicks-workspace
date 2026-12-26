@@ -1500,6 +1500,12 @@ button.hr-link {
   background: #b42318;
   border-color: #b42318;
 }
+/* A longer action in a narrow table goes on two lines. */
+.hr-row-actions .hr-link--wrap {
+  white-space: normal;
+  text-align: end;
+}
+
 .hr-row-actions {
   display: inline-flex;
   gap: 8px;

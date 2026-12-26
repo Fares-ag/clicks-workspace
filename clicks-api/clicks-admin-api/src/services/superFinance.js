@@ -13,6 +13,7 @@ const {
   Technician,
   TechnicianEarnings,
   TechnicianSettlement,
+  TechnicianEarningEntry,
   SOSRequest,
   CoverageMiss,
   FinanceUser,
@@ -122,35 +123,105 @@ async function settlementsIn(start, end) {
   return out;
 }
 
-/** Cash that is somewhere between a customer's hand and the bank. */
-async function cashPosition(country) {
-  const { cashTotals } = require("../controllers/financeCashboxController");
-  const now = new Date();
-  const [box, held, lastClosed] = await Promise.all([
-    cashTotals(),
+const PAID_STATUSES = ["paid", "partially_refunded", "refunded"];
+const OVERDUE_MS = 14 * DAY_MS;
+
+/**
+ * Who holds cash, and since when. Runs inside a country.
+ *
+ * "Since" is the last settlement finance closed with that technician. For
+ * someone who has never settled it is their oldest cash job instead: a
+ * technician who started five days ago is not two weeks late (21 Dec 2026:
+ * Egypt's only technician, cash from 19 Dec, was flagged on day one).
+ * A cash job is what the balance counts as cash: paid, and paid in cash or
+ * with no payment method recorded (technicianCredit.collectedCashForJob).
+ */
+async function cashHolders(now = Date.now()) {
+  const [held, lastClosed, recorded] = await Promise.all([
     TechnicianEarnings.find({ cash_balance: { $gt: 0 } }).select("technician_id cash_balance").lean(),
     TechnicianSettlement.aggregate([
       { $match: { status: "closed" } },
       { $group: { _id: "$technician_id", last: { $max: "$closed_at" } } },
     ]),
+    TechnicianSettlement.countDocuments({ status: "closed" }),
   ]);
   const lastBy = new Map(lastClosed.map((r) => [String(r._id), r.last]));
-  const withTechnicians = held.reduce((n, h) => n + (Number(h.cash_balance) || 0), 0);
-  // Holding cash and not settled for two weeks (or never).
-  const overdue = held.filter((h) => {
-    const last = lastBy.get(String(h.technician_id));
-    return !last || now - new Date(last) > 14 * DAY_MS;
+  const never = held.filter((h) => !lastBy.has(String(h.technician_id))).map((h) => h.technician_id);
+  const firstCash = never.length
+    ? await TechnicianEarningEntry.aggregate([
+        { $match: { technician_id: { $in: never } } },
+        { $lookup: { from: Job.collection.name, localField: "job_id", foreignField: "_id", as: "job" } },
+        { $unwind: "$job" },
+        {
+          $match: {
+            "job.payment_status": { $in: PAID_STATUSES },
+            "job.payment_method": { $in: ["cash", null, ""] },
+          },
+        },
+        { $group: { _id: "$technician_id", first: { $min: { $ifNull: ["$created_at", "$job.completed_at"] } } } },
+      ])
+    : [];
+  const firstBy = new Map(firstCash.map((r) => [String(r._id), r.first]));
+  const holders = held.map((h) => {
+    const id = String(h.technician_id);
+    const lastSettled = lastBy.get(id) || null;
+    const since = lastSettled || firstBy.get(id) || null;
+    return {
+      technician_id: h.technician_id,
+      cash: Number(h.cash_balance) || 0,
+      last_settled: lastSettled,
+      since,
+      // No date at all: the balance is older than the records, so it is late.
+      overdue: !since || now - new Date(since).getTime() > OVERDUE_MS,
+    };
   });
+  const dates = holders.map((h) => h.since).filter(Boolean).map((d) => new Date(d).getTime());
+  return {
+    holders,
+    settlements_recorded: recorded,
+    holding_since: dates.length ? new Date(Math.min(...dates)) : null,
+  };
+}
+
+/** Cash that is somewhere between a customer's hand and the bank. */
+async function cashPosition(country) {
+  const { cashTotals } = require("../controllers/financeCashboxController");
+  const [box, held] = await Promise.all([cashTotals(), cashHolders()]);
+  const withTechnicians = held.holders.reduce((n, h) => n + h.cash, 0);
+  const overdue = held.holders.filter((h) => h.overdue);
   return {
     with_technicians: money(withTechnicians, country),
-    technicians_holding: held.length,
+    technicians_holding: held.holders.length,
     overdue_technicians: overdue.length,
-    overdue: money(overdue.reduce((n, h) => n + (Number(h.cash_balance) || 0), 0), country),
+    overdue: money(overdue.reduce((n, h) => n + h.cash, 0), country),
+    // 0: finance has never closed a settlement in the system, so the figure
+    // above is every cash payment since `holding_since`, not what the
+    // technicians hold today.
+    settlements_recorded: held.settlements_recorded,
+    holding_since: held.holding_since,
     in_cash_box: money(box.in_hand, country),
     received: money(box.received, country),
     deposited: money(box.deposited, country),
   };
 }
+
+/**
+ * Finished jobs with a price that are marked unpaid, sorted into three:
+ *  - unpaid: a payment method is recorded and the money is not in;
+ *  - not_recorded: no payment method at all, so the system cannot tell if
+ *    the customer paid (mostly old office jobs; finance checks them);
+ *  - pay_later: paid through the Pay Later provider, which settles later.
+ * Only the first is money the customer still owes.
+ */
+const unpaidKind = {
+  $switch: {
+    branches: [
+      { case: { $in: [{ $ifNull: ["$payment_method", ""] }, ["", "not recorded"]] }, then: "not_recorded" },
+      { case: { $eq: ["$payment_method", "pay_later"] }, then: "pay_later" },
+    ],
+    default: "unpaid",
+  },
+};
 
 /** Completed jobs nobody has paid for, by how long ago they were finished. */
 async function unpaidJobs(country) {
@@ -160,26 +231,42 @@ async function unpaidJobs(country) {
     {
       $project: {
         price: 1,
+        kind: unpaidKind,
+        checked: { $cond: [{ $eq: ["$finance_status", "audited"] }, 1, 0] },
         age: { $divide: [{ $subtract: [new Date(now), { $ifNull: ["$completed_at", "$createdAt"] }] }, DAY_MS] },
       },
     },
     {
       $group: {
-        _id: { $cond: [{ $lte: ["$age", 7] }, "week", { $cond: [{ $lte: ["$age", 30] }, "month", "older"] }] },
+        _id: {
+          kind: "$kind",
+          age: { $cond: [{ $lte: ["$age", 7] }, "week", { $cond: [{ $lte: ["$age", 30] }, "month", "older"] }] },
+        },
         jobs: { $sum: 1 },
         amount: { $sum: "$price" },
+        checked: { $sum: "$checked" },
       },
     },
   ]);
+  const of = (kind) => rows.filter((r) => r._id.kind === kind);
+  const sum = (list, field) => list.reduce((n, r) => n + (r[field] || 0), 0);
   const bucket = (key, label) => {
-    const row = rows.find((r) => r._id === key) || { jobs: 0, amount: 0 };
+    const row = rows.find((r) => r._id.kind === "unpaid" && r._id.age === key) || { jobs: 0, amount: 0 };
     return { key, label, jobs: row.jobs, amount: money(row.amount, country) };
   };
   const buckets = [bucket("week", "Up to 7 days"), bucket("month", "8 to 30 days"), bucket("older", "Over 30 days")];
+  const notRecorded = of("not_recorded");
+  const payLater = of("pay_later");
   return {
     jobs: buckets.reduce((n, b) => n + b.jobs, 0),
     amount: money(buckets.reduce((n, b) => n + b.amount.amount, 0), country),
     buckets,
+    not_recorded: {
+      jobs: sum(notRecorded, "jobs"),
+      amount: money(sum(notRecorded, "amount"), country),
+      not_checked: sum(notRecorded, "jobs") - sum(notRecorded, "checked"),
+    },
+    pay_later: { jobs: sum(payLater, "jobs"), amount: money(sum(payLater, "amount"), country) },
   };
 }
 
@@ -352,6 +439,9 @@ function groupMoney(rows) {
     revenue_change: change(revenue.usd, before.usd),
     refunded_usd: total((r) => r.refunded).usd,
     unpaid_usd: total((r) => r.unpaid.amount).usd,
+    not_recorded_usd: total((r) => r.unpaid.not_recorded.amount).usd,
+    not_recorded_jobs: rows.reduce((n, r) => n + r.unpaid.not_recorded.jobs, 0),
+    settlements_recorded: rows.reduce((n, r) => n + (r.cash.settlements_recorded || 0), 0),
     cash_with_technicians_usd: total((r) => r.cash.with_technicians).usd,
     cash_in_boxes_usd: total((r) => r.cash.in_cash_box).usd,
     forecast_revenue_usd: total((r) => r.target.forecast_revenue).usd,
@@ -417,6 +507,46 @@ async function financeTrend(query = {}) {
 
 const SEVERITY_ORDER = { urgent: 0, warning: 1, note: 2 };
 
+/**
+ * Today's times to assign and to arrive, as the MIDDLE job's time (median),
+ * with the same rules as every page (superInsights: assignedAfterMade,
+ * arrivedAfterAssigned). The middle, not the average: on 21 Dec 2026 one job
+ * of 243 minutes turned a day of about 30-minute arrivals into "50 minutes,
+ * urgent". Runs inside the country.
+ */
+async function todayTimings(country, day) {
+  const start = insights.localDayStart(country.timezone, day);
+  const rows = await Job.find({ createdAt: { $gte: start, $lt: new Date(start.getTime() + DAY_MS) } })
+    .select("createdAt assigned_at arrived_at")
+    .lean();
+  const cap = insights.TIMING_CAP_MS;
+  const leeway = insights.ASSIGN_LEEWAY_MS;
+  const assign = [];
+  const arrive = [];
+  for (const j of rows) {
+    const made = j.createdAt ? new Date(j.createdAt).getTime() : null;
+    const assigned = j.assigned_at ? new Date(j.assigned_at).getTime() : null;
+    const arrived = j.arrived_at ? new Date(j.arrived_at).getTime() : null;
+    if (made != null && assigned != null && assigned >= made - leeway && assigned - made <= cap) {
+      assign.push(Math.max(0, assigned - made) / 60000);
+    }
+    if (assigned != null && arrived != null && arrived > assigned && arrived - assigned <= cap) {
+      arrive.push((arrived - assigned) / 60000);
+    }
+  }
+  const middle = (list) => {
+    if (!list.length) return null;
+    const sorted = [...list].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const value = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    return round1(value);
+  };
+  return {
+    assign: { minutes: middle(assign), jobs: assign.length },
+    arrive: { minutes: middle(arrive), jobs: arrive.length },
+  };
+}
+
 async function alertsFor(country) {
   const now = new Date();
   const today = startOfBusinessDay(country.timezone, now);
@@ -442,7 +572,14 @@ async function alertsFor(country) {
             completed_at: { $lt: new Date(now.getTime() - 30 * DAY_MS) },
           },
         },
-        { $group: { _id: null, jobs: { $sum: 1 }, amount: { $sum: "$price" } } },
+        {
+          $group: {
+            _id: unpaidKind,
+            jobs: { $sum: 1 },
+            amount: { $sum: "$price" },
+            checked: { $sum: { $cond: [{ $eq: ["$finance_status", "audited"] }, 1, 0] } },
+          },
+        },
       ]),
       // Everyone who runs this country as its GM, also from another home country.
       require("./superStaff")
@@ -459,19 +596,19 @@ async function alertsFor(country) {
   const arriveTarget = Number(country.targets?.arriveMinutes) || 0;
   if (country.active && (assignTarget || arriveTarget)) {
     const day = localDayOf(country.timezone, now);
-    const todays = await insights.opsTotals(country, { from: day, to: day });
+    const todays = await todayTimings(country, day);
     const late = (label, kind, actual, target, counted) => {
       if (!target || actual == null || counted < 3 || actual <= target) return;
       add(
         actual > target * 2 ? "urgent" : "warning",
         kind,
         `Taking ${actual} minutes ${label} today; the target is ${target}`,
-        `The average over today's ${counted} jobs that got that far.`,
+        `The middle time of today's ${counted} jobs that got that far: half took longer, half less.`,
         "/jobs"
       );
     };
-    late("to assign a technician", "slow_assign", todays.minutes_to_assign, assignTarget, todays.assigned);
-    late("to arrive", "slow_arrive", todays.minutes_to_arrive, arriveTarget, todays.arrived);
+    late("to assign a technician", "slow_assign", todays.assign.minutes, assignTarget, todays.assign.jobs);
+    late("to arrive", "slow_arrive", todays.arrive.minutes, arriveTarget, todays.arrive.jobs);
   }
 
   const waited = oldestSos ? Math.round((now - new Date(oldestSos.createdAt)) / 60000) : 0;
@@ -505,7 +642,26 @@ async function alertsFor(country) {
       null
     );
   }
-  const unpaid = oldUnpaid[0];
+  // Only jobs with a payment method recorded are money a customer owes. Pay
+  // Later is a provider that settles later, and a job with no method at all is
+  // one the system cannot judge: finance checks it.
+  const unpaid = oldUnpaid.find((r) => r._id === "unpaid");
+  const unrecorded = oldUnpaid.find((r) => r._id === "not_recorded");
+  if (unrecorded?.jobs) {
+    const amount = money(unrecorded.amount, country);
+    const unchecked = unrecorded.jobs - (unrecorded.checked || 0);
+    add(
+      "note",
+      "payment_not_recorded",
+      unrecorded.jobs === 1
+        ? "1 finished job has no payment recorded"
+        : `${unrecorded.jobs} finished jobs have no payment recorded`,
+      `${amount.currency} ${amount.amount.toLocaleString("en")}${amount.usd != null ? ` ($${amount.usd.toLocaleString("en")})` : ""}. ` +
+        "Finished over 30 days ago with no payment method, so the system cannot tell if they were paid" +
+        (unchecked > 0 ? `; finance has not checked ${unchecked === unrecorded.jobs ? "any of them" : `${unchecked} of them`}.` : "."),
+      "/jobs"
+    );
+  }
   if (unpaid?.jobs) {
     const amount = money(unpaid.amount, country);
     add(
@@ -518,7 +674,23 @@ async function alertsFor(country) {
       "/jobs"
     );
   }
-  if (cash.overdue_technicians > 0) {
+  if (cash.overdue_technicians > 0 && cash.settlements_recorded === 0) {
+    // Finance has never closed a settlement here, so the balance only grows:
+    // it is every cash payment since the first one, not cash in hand today.
+    const all = cash.with_technicians;
+    const since = cash.holding_since
+      ? new Date(cash.holding_since).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: country.timezone || "UTC" })
+      : null;
+    add(
+      "note",
+      "cash_no_settlements",
+      "No cash settlements are recorded",
+      `${all.currency} ${all.amount.toLocaleString("en")}${all.usd != null ? ` ($${all.usd.toLocaleString("en")})` : ""} in cash payments` +
+        `${since ? ` since ${since}` : ""}, with ${cash.technicians_holding} ${cash.technicians_holding === 1 ? "technician" : "technicians"}. ` +
+        "This only comes down when finance closes settlements in the finance portal.",
+      null
+    );
+  } else if (cash.overdue_technicians > 0) {
     add(
       "warning",
       "cash_not_settled",
@@ -590,8 +762,9 @@ async function boardPack(query = {}) {
       ["Profit after running costs", t.profit_usd],
       ["Revenue last month", t.previous_revenue_usd],
       ["Change on last month %", usd(t.revenue_change)],
-      ["Unpaid finished jobs", t.unpaid_usd],
-      ["Cash with technicians", t.cash_with_technicians_usd],
+      ["Unpaid finished jobs (payment method recorded)", t.unpaid_usd],
+      ["Finished jobs with no payment recorded", t.not_recorded_usd],
+      [t.settlements_recorded ? "Cash with technicians" : "Cash payments with technicians (no settlements recorded)", t.cash_with_technicians_usd],
       ["Cash in the cash boxes", t.cash_in_boxes_usd],
       ...(t.complete ? [] : [["Left out of the dollar totals (no rate set)", t.missing_rate.join(", ")]]),
     ],
@@ -607,13 +780,17 @@ async function boardPack(query = {}) {
       ["Group", "USD", "", t.jobs, "", t.revenue_usd, "", t.cost_usd, "", t.gross_profit_usd, usd(t.margin), "", t.running_costs_usd, "", t.profit_usd, "", "", usd(t.revenue_change)],
     ],
     "Cash and unpaid": [
-      ["Country", "Currency", "Cash with technicians", "USD", "Technicians holding cash", "Not settled for 2 weeks", "Cash in the cash box", "USD", "Unpaid finished jobs", "Unpaid amount", "USD", "Unpaid over 30 days"],
+      ["Country", "Currency", "Cash with technicians", "USD", "Technicians holding cash", "Not settled for 2 weeks", "Settlements recorded", "Cash in the cash box", "USD", "Unpaid finished jobs", "Unpaid amount", "USD", "Unpaid over 30 days", "No payment recorded (jobs)", "No payment recorded (amount)", "USD"],
       ...finance.countries.map((c) => [
         c.name, c.currency, c.cash.with_technicians.amount, usd(c.cash.with_technicians.usd),
-        c.cash.technicians_holding, c.cash.overdue_technicians, c.cash.in_cash_box.amount, usd(c.cash.in_cash_box.usd),
+        c.cash.technicians_holding, c.cash.overdue_technicians, c.cash.settlements_recorded, c.cash.in_cash_box.amount, usd(c.cash.in_cash_box.usd),
         c.unpaid.jobs, c.unpaid.amount.amount, usd(c.unpaid.amount.usd),
         c.unpaid.buckets.find((b) => b.key === "older")?.amount.amount || 0,
+        c.unpaid.not_recorded.jobs, c.unpaid.not_recorded.amount.amount, usd(c.unpaid.not_recorded.amount.usd),
       ]),
+      [],
+      ["With no settlements recorded, \"cash with technicians\" is every cash payment since the first one: it only comes down when finance closes settlements in the finance portal."],
+      ["\"No payment recorded\": finished jobs with no payment method, so the system cannot tell if they were paid. Finance checks them."],
     ],
     Targets: [
       ["Country", "Currency", "Revenue target", "Revenue so far", "Reached %", "Forecast for the month", "Forecast against target %", "Jobs target", "Jobs so far", "Forecast jobs"],
@@ -755,7 +932,9 @@ module.exports = {
   monthEnd,
   jobMoney,
   cashPosition,
+  cashHolders,
   unpaidJobs,
+  todayTimings,
   financials,
   groupMoney,
   financialsAnswer,

@@ -238,6 +238,7 @@ export const apiSlice = createApi({
     "Partner",
     "PaymentAttempt",
     "Performance",
+    "PhoneCall",
     "Refund",
     "Repair",
     "ServiceRequest",

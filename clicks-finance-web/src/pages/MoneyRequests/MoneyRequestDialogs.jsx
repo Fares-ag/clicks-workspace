@@ -261,7 +261,13 @@ export function RefuseDialog({ request, onClose }) {
 export function SentDialog({ request, onClose }) {
   const [markSent, { isLoading }] = useMarkMoneyRequestSentMutation();
   const approved = Number(request.amount_approved ?? request.amount_requested) || 0;
-  const [amount, setAmount] = useState(String(approved || ""));
+  // Batteries missing from the van that finance said this technician pays for.
+  // Offered only while they leave something to send.
+  const missing = (request.missing_batteries || []).filter(Boolean);
+  const missingTotal = Math.round(missing.reduce((sum, row) => sum + row.value, 0) * 100) / 100;
+  const canTakeOff = missingTotal > 0 && missingTotal < approved;
+  const [takeOff, setTakeOff] = useState(canTakeOff);
+  const [amount, setAmount] = useState(String((canTakeOff ? Math.round((approved - missingTotal) * 100) / 100 : approved) || ""));
   const [date, setDate] = useState(qatarToday());
   const [method, setMethod] = useState(DEFAULT_TRANSFER_METHOD);
   const [error, setError] = useState("");
@@ -277,7 +283,13 @@ export function SentDialog({ request, onClose }) {
       return;
     }
     try {
-      const result = await markSent({ id: request.id, amount: value, method, date }).unwrap();
+      const result = await markSent({
+        id: request.id,
+        amount: value,
+        method,
+        date,
+        missingBatteryIds: takeOff ? missing.map((row) => row.id) : [],
+      }).unwrap();
       const settlement = result?.settlement;
       onClose({
         message: settlement
@@ -301,6 +313,38 @@ export function SentDialog({ request, onClose }) {
           request.batch_number ? ` · batch ${request.batch_number}` : ""
         }`}
       />
+      {missingTotal > 0 ? (
+        <div className="mr-lines mr-missing">
+          <div className="mr-line">
+            <span>Approved</span>
+            <span className="mr-num">{money(approved, request.currency)}</span>
+          </div>
+          {missing.map((row) => (
+            <div className="mr-line" key={row.id}>
+              <span>
+                Missing battery, {row.size}
+                {row.quantity > 1 ? ` × ${row.quantity}` : ""}
+              </span>
+              <span className="mr-num">− {money(row.value, request.currency)}</span>
+            </div>
+          ))}
+          {canTakeOff ? (
+            <label className="mr-missing-tick">
+              <input
+                type="checkbox"
+                checked={takeOff}
+                onChange={(event) => {
+                  setTakeOff(event.target.checked);
+                  setAmount(String(event.target.checked ? Math.round((approved - missingTotal) * 100) / 100 : approved));
+                }}
+              />
+              Take it off this request
+            </label>
+          ) : (
+            <p className="mr-lines-note">This request is too small to take it off. It stays for the next one.</p>
+          )}
+        </div>
+      ) : null}
       <div className="settlement-form-grid">
         <div className="settlement-form-group">
           <label htmlFor="mr-sent-amount">Amount sent ({request.currency})</label>

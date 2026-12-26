@@ -1377,6 +1377,9 @@ async function getJob(req, res) {
       // to cross-check other pages.
       attention: jobAttentionFlags(job, figures),
       settlement,
+      // Why the job cannot be audited yet: { code, message }, or null.
+      papers_block:
+        job.finance_status === "audited" ? null : await require("../../../clicks-shared/services/jobPapers").auditBlock(job),
       finance: {
         status: job.finance_status || "pending",
         revenue: preview.revenue,
@@ -1568,6 +1571,9 @@ async function auditJob(req, res) {
     if (loaded.error) return res.status(400).json({ message: loaded.error });
 
     const { job } = loaded;
+    // The papers come first, where technicians send them (docs/specs/job-papers.md).
+    const blocked = await require("../../../clicks-shared/services/jobPapers").auditBlock(job);
+    if (blocked) return res.status(409).json(blocked);
     const { repairCosts, extraCosts, purchases, notes } = req.body;
 
     // Same up-front check as updateFinance: the audit claim below commits

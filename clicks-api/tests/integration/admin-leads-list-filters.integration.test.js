@@ -109,7 +109,9 @@ describe("Admin leads list filters", () => {
   test("source and dateFrom/dateTo filter together", async () => {
     const sourceA = await seedSource("Lead filter source A");
     const sourceB = await seedSource("Lead filter source B");
-    const old = new Date("2026-10-01T08:00:00.000Z");
+    // "Old A" is three months back; the window is the week around today, so the test does not age out.
+    const day = (d) => d.toISOString().slice(0, 10);
+    const old = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
     await seedLead(sourceA, { clientName: "Old A", createdAt: old });
     await Lead.collection.updateOne(
       { clientName: "Old A" },
@@ -123,8 +125,8 @@ describe("Admin leads list filters", () => {
       .get("/api/leads")
       .query({
         source: String(sourceA._id),
-        dateFrom: "2026-11-01",
-        dateTo: "2026-11-30",
+        dateFrom: day(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)),
+        dateTo: day(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)),
       })
       .set(bearer(token));
 

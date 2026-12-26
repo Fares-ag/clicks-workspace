@@ -44,6 +44,8 @@ const { str, objectId } = require("../../../clicks-shared/utils/coerce");
 const { escapeRegex } = require("../../../clicks-shared/utils/escapeRegex");
 const { captureHandledError } = require("../../../clicks-shared/middleware/sentry");
 const { postToTechApi } = require("../utils/techApiNotify");
+const vanBatteries = require("../services/papers/vanBatteries");
+const { PapersRefusal } = require("../../../clicks-shared/services/jobPapers");
 const { recordAudit } = require("../utils/auditLog");
 const { technicianSearchFilter } = require("./technicianController");
 
@@ -141,6 +143,10 @@ async function serializeForFinance(docs) {
   };
   const settlementById = new Map(settlements.map((s) => [String(s._id), s]));
 
+  const charges = await vanBatteries.chargesFor(
+    [...new Set(docs.filter((doc) => doc.status === "approved").map((doc) => String(doc.technician_id)))]
+  );
+
   return docs.map((doc) => {
     const tech = techById.get(String(doc.technician_id));
     const settlement = doc.settlement_id ? settlementById.get(String(doc.settlement_id)) : null;
@@ -175,6 +181,9 @@ async function serializeForFinance(docs) {
       batch_number: doc.batch_number || "",
       job_cost_added: doc.job_cost_added ?? null,
       job_cost_note: doc.job_cost_note || "",
+      // Missing batteries finance decided to take off this technician's next
+      // request: offered when marking an approved one as sent.
+      missing_batteries: doc.status === "approved" ? charges.get(String(doc.technician_id)) || [] : [],
     };
   });
 }
@@ -200,6 +209,7 @@ async function tellTechnician(request, req) {
   } else if (request.status === "sent") {
     title = "Money sent";
     body = `Finance sent ${formatAmount(request.amount_sent)} to you ${SENT_HOW[request.transfer_method] || SENT_HOW.fawran} (${label}).`;
+    if (request.deduction > 0) body += ` ${formatAmount(request.deduction)} was taken off: ${request.deduction_note.toLowerCase()}.`;
   } else if (request.status === "refused") {
     title = "Money request refused";
     body = `${label} was refused: ${request.refused_reason}`;
@@ -617,6 +627,27 @@ async function markMoneyRequestSent(req, res) {
 
     const actor = actorOf(req);
     if (!actor) return res.status(401).json({ message: "Sign in again" });
+    // Batteries missing from the technician's van that finance takes off this
+    // request (Van batteries). Only what the page sent: an app or a page that
+    // does not show them takes nothing off without saying so.
+    const chargeIds = (Array.isArray(req.body?.missing_battery_ids) ? req.body.missing_battery_ids : [])
+      .map((value) => objectId(value))
+      .filter(Boolean);
+    let charge = { ids: [], amount: 0, note: "" };
+    if (chargeIds.length) {
+      const approved = await MoneyRequest.findOne({ _id: id, status: "approved" }).select("technician_id").lean();
+      if (!approved) return notFoundOrConflict(res, id, "NOT_APPROVED", "Only an approved request can be marked as sent.");
+      try {
+        charge = await vanBatteries.claimCharges({ technicianId: approved.technician_id, ids: chargeIds, requestId: id });
+      } catch (err) {
+        if (err instanceof PapersRefusal) {
+          if (err.status >= 500) captureHandledError(err, req);
+          return res.status(err.status).json({ code: err.code, message: err.message });
+        }
+        throw err;
+      }
+    }
+
     const now = new Date();
     const sent = await MoneyRequest.findOneAndUpdate(
       { _id: id, status: "approved" },
@@ -624,6 +655,8 @@ async function markMoneyRequestSent(req, res) {
         $set: {
           status: "sent",
           amount_sent: amount,
+          deduction: charge.amount,
+          deduction_note: charge.note,
           transfer_method: method,
           fawran_reference: reference,
           sent_date: date,
@@ -636,13 +669,19 @@ async function markMoneyRequestSent(req, res) {
             at: now,
             ...actor.history,
             amount,
-            note: [TRANSFER_METHOD_LABELS[method], reference].filter(Boolean).join(" "),
+            note: [
+              [TRANSFER_METHOD_LABELS[method], reference].filter(Boolean).join(" "),
+              charge.amount ? `${charge.note}: ${formatAmount(charge.amount)} taken off` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
           },
         },
       },
       { new: true, lean: true }
     );
     if (!sent) {
+      await vanBatteries.releaseCharges(charge.ids);
       return notFoundOrConflict(res, id, "NOT_APPROVED", "Only an approved request can be marked as sent.");
     }
 
