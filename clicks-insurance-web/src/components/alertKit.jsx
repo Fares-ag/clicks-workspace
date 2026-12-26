@@ -12,6 +12,7 @@ const ICONS = {
   cancelled: <><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></>,
   cover_ending: <><path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z" /><path d="M12 8v5M12 16h.01" /></>,
   contract_ending: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16M12 13v3" /></>,
+  car_coming: <><path d="M3 13l2-5h12l3 5v4H3z" /><circle cx="7.5" cy="17" r="1.5" /><circle cx="16.5" cy="17" r="1.5" /><path d="M21 9l-2 2 2 2" /></>,
 };
 
 export const BELL = (

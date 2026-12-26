@@ -13,6 +13,7 @@ import {
   InsurerCoverPanel,
   useInsurerCover,
 } from "../../components/InsurerCover.jsx";
+import { TowPermissionFields, useTowPermission } from "../../components/TowPermission.jsx";
 import { JOB_TYPE_OPTIONS, matchesJobTypeExpertise } from "../../constants/jobTypes";
 import "../JobManagement/AddNewJob.css";
 
@@ -40,6 +41,7 @@ function ConvertLead() {
   const dateTimeInputRef = useRef(null);
 
   // The lead's plate is checked against every insurer's covered cars.
+  const tow = useTowPermission(formData.jobType);
   const insurerCover = useInsurerCover({
     plate: lead?.licensePlate,
     jobType: formData.jobType,
@@ -111,6 +113,10 @@ function ConvertLead() {
       alert("Please complete all required job fields");
       return;
     }
+    if (tow.missing) {
+      alert(tow.missing);
+      return;
+    }
 
     try {
       const result = await convertLead({
@@ -125,6 +131,7 @@ function ConvertLead() {
         customer_note: formData.customer_note.trim(),
         // Insurer cover: the choice not to use it, or the claim number.
         ...insurerCover.payload,
+        ...tow.payload,
       }).unwrap();
       const jobId = result?.job?._id || result?.job?.id;
       navigate(jobId ? `/jobs/${jobId}` : "/jobs", {
@@ -355,6 +362,8 @@ function ConvertLead() {
                 />
               </div>
             </div>
+            {tow.applies && <TowPermissionFields value={tow.value} onChange={tow.setValue} />}
+
             <div className="add-new-job-row">
               <div className="add-new-job-field full-width">
                 <label>Issue*</label>

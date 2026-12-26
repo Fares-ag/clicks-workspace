@@ -330,10 +330,14 @@ const JobSchema = new mongoose.Schema(
       opened_by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
       /** When the insurer (or its customer) asked: arrival is measured from here. */
       requested_at: { type: Date, default: null },
+      /** Why the case arrived after the contract's promise, typed by Sanad's office; on the insurer's monthly report. */
+      late_reason: { type: String, default: "", trim: true, maxlength: 200 },
       /**
        * A dealership's car is towed to the dealership's own service centre
        * (services/dealerCover.js): which one, and when its After-sales team
-       * received the car, had it ready and gave it back. Only on such jobs.
+       * received the car, had it ready and gave it back. An insurer's towed
+       * car goes to one of the insurer's garages, picked by its tow rules
+       * (services/towRules.js). Only on such jobs.
        */
       towDestination: {
         type: new mongoose.Schema(
@@ -346,6 +350,56 @@ const JobSchema = new mongoose.Schema(
             received_at: { type: Date, default: null },
             ready_at: { type: Date, default: null },
             returned_at: { type: Date, default: null },
+            /**
+             * An insurer's garage (services/towRules.js): its kind, how the
+             * place was chosen ("rule", "nearest", "office", "driver") and
+             * the rule that chose it.
+             */
+            kind: { type: String, default: "", maxlength: 20 },
+            chosen_by: { type: String, default: "", maxlength: 20 },
+            rule: {
+              id: { type: String, default: "" },
+              name: { type: String, default: "", maxlength: 120 },
+            },
+            /** Every change of place after the first, with its reason; the insurer sees them. */
+            changes: {
+              type: [
+                new mongoose.Schema(
+                  {
+                    from_name: { type: String, default: "", maxlength: 160 },
+                    to_name: { type: String, default: "", maxlength: 160 },
+                    reason: { type: String, default: "", maxlength: 300 },
+                    by: { type: String, default: "", maxlength: 20 },
+                    by_name: { type: String, default: "", maxlength: 120 },
+                    at: { type: Date, default: null },
+                  },
+                  { _id: false }
+                ),
+              ],
+              default: undefined,
+            },
+            /** When the dealership's service team was told the car is coming. */
+            advised_at: { type: Date, default: null },
+            /**
+             * The repair order the dealership's service advisor opened for
+             * the car (the Won back report counts these).
+             */
+            repairOrder: {
+              type: new mongoose.Schema(
+                {
+                  number: { type: String, default: "", maxlength: 60 },
+                  value: { type: Number, default: 0, min: 0 },
+                  kind: { type: String, enum: ["paid", "warranty", "goodwill"], default: "paid" },
+                  /** The owner had not visited for a year or more. */
+                  lapsed: { type: Boolean, default: false },
+                  opened_at: { type: Date, default: null },
+                  by: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+                  by_name: { type: String, default: "", maxlength: 120 },
+                },
+                { _id: false }
+              ),
+              default: undefined,
+            },
           },
           { _id: false }
         ),
@@ -357,6 +411,29 @@ const JobSchema = new mongoose.Schema(
      * /api/jobs/:id/visit-advised). Sent back to the dealership whose car it
      * is; its After-sales team calls the owner and records how it went.
      */
+    /**
+     * A tow: who allowed it, was anyone hurt, did the police release the car
+     * (services/towPermission.js). Office only: read it with
+     * .select("+towPermission").
+     */
+    towPermission: {
+      type: new mongoose.Schema(
+        {
+          allowed: { type: Boolean, default: false },
+          allowed_by: { type: String, enum: ["", "owner", "driver", "authority"], default: "" },
+          name: { type: String, default: "", maxlength: 80 },
+          allowed_at: { type: Date, default: null },
+          hurt: { type: Boolean, default: false },
+          police_released: { type: Boolean, default: false },
+          police_released_at: { type: Date, default: null },
+          recorded_at: { type: Date, default: null },
+          recorded_by: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+      select: false,
+    },
     workshopVisitAdvised: {
       type: new mongoose.Schema(
         {

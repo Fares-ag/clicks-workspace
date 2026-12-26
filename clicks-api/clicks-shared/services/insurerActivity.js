@@ -21,6 +21,7 @@ const GROUPS = {
   security: "Security",
   cases: "Cases",
   cars: "Covered cars",
+  garages: "Garages and tow rules",
   downloads: "Downloads",
   team: "Team",
   alerts: "Alerts",
@@ -91,6 +92,19 @@ const ACTIONS = {
     group: "account",
     text: (d) => `Sanad changed the account's terms${d?.fields?.length ? `: ${d.fields.join(", ")}` : ""}`,
   },
+  // The monthly report (services/insurerMonthlyReport.js).
+  "account.report_settings": {
+    group: "account",
+    text: (d) =>
+      d?.enabled
+        ? "Changed the monthly report settings: sent by email each month"
+        : "Changed the monthly report settings: not sent by email",
+  },
+  "account.report_logo": {
+    group: "account",
+    text: (d) => (d?.removed ? "Removed the logo from the monthly report" : "Uploaded a logo for the monthly report"),
+  },
+  "export.monthly_cases": { group: "downloads", text: (d) => `Downloaded the cases of the monthly report for ${d?.month || "a month"}` },
 };
 
 function groupOf(action) {

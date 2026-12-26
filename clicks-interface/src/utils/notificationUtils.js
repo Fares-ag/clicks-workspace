@@ -76,6 +76,8 @@ export function notificationTypeLabel(type) {
       return "Needs technician";
     case "job.inspection_fee":
       return "Payment";
+    case "job.unhappy_driver":
+      return "Unhappy driver";
     case "support_ticket.new":
       return "Support";
     default:

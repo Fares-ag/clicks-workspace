@@ -25,6 +25,15 @@ export const insurersApi = apiSlice.injectEndpoints({
       invalidatesTags: ["Insurer"],
     }),
 
+    // What drivers said, one quarter at a time: Sanad's own, with the totals to hand over.
+    getDriverScores: builder.query({
+      query: ({ insurerId, quarter = "" }) => ({
+        url: `/insurers/${insurerId}/driver-scores${quarter ? `?quarter=${encodeURIComponent(quarter)}` : ""}`,
+        method: "GET",
+      }),
+      keepUnusedDataFor: 30,
+    }),
+
     // Portal logins.
     createInsurerUser: builder.mutation({
       query: ({ insurerId, ...body }) => ({
@@ -104,6 +113,20 @@ export const insurersApi = apiSlice.injectEndpoints({
       keepUnusedDataFor: 0,
     }),
 
+    // Where an insurer's or dealership's towed car is going, the other places it may go, and the move (with a reason).
+    getJobDestinations: builder.query({
+      query: (jobId) => ({ url: `/insurers/jobs/${jobId}/destinations`, method: "GET" }),
+      keepUnusedDataFor: 0,
+    }),
+    moveJobDestination: builder.mutation({
+      query: ({ jobId, branch_id, reason }) => ({
+        url: `/insurers/jobs/${jobId}/destination`,
+        method: "POST",
+        body: { branch_id, reason },
+      }),
+      invalidatesTags: ["Job"],
+    }),
+
     // Tow partners: vendors that tow for us, and their drivers' accounts.
     getTowPartners: builder.query({
       query: () => ({ url: "/insurers/tow-partners", method: "GET" }),
@@ -133,6 +156,7 @@ export const {
   useCreateInsurerMutation,
   useGetInsurerQuery,
   useUpdateInsurerMutation,
+  useGetDriverScoresQuery,
   useCreateInsurerUserMutation,
   useUpdateInsurerUserMutation,
   useResetInsurerUserPasswordMutation,
@@ -141,6 +165,8 @@ export const {
   useCancelInsurerCarMutation,
   useRestoreInsurerCarMutation,
   useGetCoverCheckQuery,
+  useGetJobDestinationsQuery,
+  useMoveJobDestinationMutation,
   useGetTowPartnersQuery,
   useUpdateTowPartnerVendorMutation,
   useSetTowPartnerDriverMutation,

@@ -8,7 +8,9 @@
  *   POST   /api/insurers/:id/branches           DELETE /api/insurers/:id/branches/:branchId
  *
  * A plan or branch that cars (or logins) use is not deleted: switch it off
- * instead. Only accounts of kind "dealer" have plans and branches.
+ * instead. Only accounts of kind "dealer" have branches; an insurer has
+ * plans too (Silver, Gold: its upload names a car's plan), and keeps its
+ * garages on its own portal (controllers/insurerGaragesController.js).
  */
 const mongoose = require("mongoose");
 const { Insurer, CoverPlan, DealerBranch, CoveredVehicle, InsurerUser } = require("../../../clicks-shared/models");
@@ -20,15 +22,18 @@ const { handler, refuse } = require("./insurerPortalController");
 
 const validId = (id) => mongoose.isValidObjectId(id);
 
-async function ownDealer(req) {
+async function ownDealer(req, { anyKind = false } = {}) {
   const id = str(req.params.id, { maxLength: 40 });
   if (!validId(id)) throw refuse(404, "NOT_FOUND", "That dealership was not found");
   // Only this market's accounts are found (the request is in its market).
   const insurer = await Insurer.findById(id).lean();
   if (!insurer) throw refuse(404, "NOT_FOUND", "That dealership was not found");
-  if (insurer.kind !== "dealer") throw refuse(400, "NOT_DEALER", "Plans and branches are for dealerships only");
+  if (!anyKind && insurer.kind !== "dealer") throw refuse(400, "NOT_DEALER", "Branches are for dealerships only");
   return insurer;
 }
+
+/** Plans are for insurers and dealerships alike. */
+const ownAccount = (req) => ownDealer(req, { anyKind: true });
 
 function brandsOf(value) {
   if (value === undefined) return undefined;
@@ -78,6 +83,14 @@ function planFields(body, { creating } = {}) {
     if (n == null) throw refuse(400, "BAD_NUMBER", "The price per car is a number, 0 or more");
     out.pricePerCar = n;
   }
+  if (body.waitingDays !== undefined) {
+    if (body.waitingDays === null || body.waitingDays === "") out.waitingDays = null;
+    else {
+      const n = num(body.waitingDays, { min: 0, max: 365, integer: true });
+      if (n == null) throw refuse(400, "BAD_NUMBER", "The waiting period is in whole days, or empty for the account's own");
+      out.waitingDays = n;
+    }
+  }
   if (body.isActive !== undefined) out.isActive = isOn(body.isActive);
   if (out.visitLimit != null && out.towLimit != null && out.towLimit > out.visitLimit) {
     throw refuse(400, "BAD_NUMBER", "Tows cannot be more than the visits they are part of");
@@ -97,14 +110,14 @@ async function planCounts(insurerId, plans) {
 const shownPlan = (plan, cars = 0) => ({ ...dealer.shownPlan(plan), cars, createdAt: plan.createdAt, updatedAt: plan.updatedAt });
 
 const listPlans = handler(async (req, res) => {
-  const insurer = await ownDealer(req);
+  const insurer = await ownAccount(req);
   const plans = await CoverPlan.find({ insurer_id: insurer._id }).sort({ isActive: -1, name: 1 }).lean();
   const counts = await planCounts(insurer._id, plans);
   res.json({ plans: plans.map((p) => shownPlan(p, counts.get(String(p._id)) || 0)), job_types: ALL_JOB_TYPES });
 });
 
 const createPlan = handler(async (req, res) => {
-  const insurer = await ownDealer(req);
+  const insurer = await ownAccount(req);
   const fields = planFields(req.body || {}, { creating: true });
   if (!fields.coveredServices) fields.coveredServices = insurer.coveredServices || [];
   const plan = await CoverPlan.create({ ...fields, insurer_id: insurer._id, countryCode: insurer.countryCode || "QA" });
@@ -121,7 +134,7 @@ async function ownPlan(req, insurer) {
 }
 
 const updatePlan = handler(async (req, res) => {
-  const insurer = await ownDealer(req);
+  const insurer = await ownAccount(req);
   const plan = await ownPlan(req, insurer);
   const fields = planFields(req.body || {});
   const visits = fields.visitLimit !== undefined ? fields.visitLimit : plan.visitLimit;
@@ -135,7 +148,7 @@ const updatePlan = handler(async (req, res) => {
 });
 
 const deletePlan = handler(async (req, res) => {
-  const insurer = await ownDealer(req);
+  const insurer = await ownAccount(req);
   const plan = await ownPlan(req, insurer);
   const cars = await CoveredVehicle.countDocuments({ insurer_id: insurer._id, plan_id: plan._id });
   if (cars) throw refuse(409, "IN_USE", `${cars} ${cars === 1 ? "car is" : "cars are"} on this plan. Switch it off instead.`);

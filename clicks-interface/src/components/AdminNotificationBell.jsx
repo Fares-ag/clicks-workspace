@@ -19,9 +19,10 @@ import "./AdminNotificationBell.css";
  * Rows that reach dispatch through the bell only (no live event): when one
  * arrives the bell rings once and shows it. Today that is the inspection-fee
  * rows ("paid, assign now", "not paid in time", refunds) written by
- * clicks-shared/services/inspectionFee.js.
+ * clicks-shared/services/inspectionFee.js, and a driver's low score
+ * (services/driverScores.js).
  */
-const BELL_ONLY_ALERT_TYPES = new Set(["job.inspection_fee"]);
+const BELL_ONLY_ALERT_TYPES = new Set(["job.inspection_fee", "job.unhappy_driver"]);
 
 function BellIcon() {
   return (

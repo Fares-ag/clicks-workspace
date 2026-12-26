@@ -811,6 +811,7 @@ async function convertLead(req, res) {
     const priorLostReason = lead.lost_reason || "";
     const { populatedJob } = await createJobRecord(body, {
       notifyTechnicianFn: notifyTechnician,
+      towRecordedBy: objectIdOrNull(adminId),
       // The job stays in the lead's market.
       country: await require("../../../clicks-shared/services/countryRegistry").countryOf(lead),
     });

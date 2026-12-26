@@ -2535,6 +2535,13 @@ function initializeSOSSocket(io) {
           return;
         }
 
+        // A tow the owner has not agreed to, or a car the police have not released.
+        const towStop = await require("../../../clicks-shared/services/towPermission").towStopReasonFor(job);
+        if (towStop) {
+          socket.emit("error", { message: towStop, code: "TOW_NOT_ALLOWED" });
+          return;
+        }
+
         // Self-created jobs skip GPS proximity (creator === assignee).
         const isOwnJob = sameId(job.created_by_technician, job.assignedTechnician);
 

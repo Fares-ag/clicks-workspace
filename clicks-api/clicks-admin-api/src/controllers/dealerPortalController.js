@@ -39,9 +39,8 @@ function brandsOf(value) {
 
 // ---------------------------------------------------------------- plans (read only)
 
-/** GET /plans : the dealership's cover plans. Sanad sets them on the admin site. */
+/** GET /plans : the account's cover plans (a dealership's, or an insurer's Silver, Gold). Sanad sets them on the admin site. */
 const listPlans = handler(async (req, res) => {
-  dealerOnly(req);
   const plans = await CoverPlan.find({ insurer_id: req.insurer._id }).sort({ isActive: -1, name: 1 }).lean();
   // The price per car is a commercial term: Head office only.
   const withPrice = can(req.insurerUser && req.insurerUser.role, "branches.manage");
@@ -295,6 +294,24 @@ function incomingRow(job, now) {
     received_at: tow.received_at || null,
     ready_at: tow.ready_at || null,
     returned_at: tow.returned_at || null,
+    advised_at: tow.advised_at || null,
+    chosen_by: tow.chosen_by || "",
+    repair_order: shownRepairOrder(tow.repairOrder),
+  };
+}
+
+const RO_KINDS = { paid: "Paid by the owner", warranty: "Warranty", goodwill: "Goodwill" };
+
+function shownRepairOrder(ro) {
+  if (!ro || !ro.opened_at) return null;
+  return {
+    number: ro.number || "",
+    value: Number(ro.value) || 0,
+    kind: ro.kind || "paid",
+    kind_text: RO_KINDS[ro.kind] || RO_KINDS.paid,
+    lapsed: !!ro.lapsed,
+    opened_at: ro.opened_at,
+    by: ro.by_name || "",
   };
 }
 
@@ -376,6 +393,133 @@ const markIncoming = handler(async (req, res) => {
   res.json({ incoming: incomingRow(fresh, new Date()) });
 });
 
+/**
+ * POST /incoming/:id/repair-order { number, value, kind, lapsed } : the
+ * service advisor opened a repair order for the towed car (the Won back
+ * report counts them). Once the car is received; it can be corrected until
+ * 30 days after the car went back to its owner.
+ */
+const saveRepairOrder = handler(async (req, res) => {
+  dealerOnly(req);
+  const id = str(req.params.id, { maxLength: 40 });
+  if (!validId(id)) throw refuse(404, "NOT_FOUND", "That car was not found");
+  const filter = {
+    _id: id,
+    "insurer.insurer_id": req.insurer._id,
+    "insurer.towDestination.branch_id": { $ne: null },
+    ...incomingScope(req),
+  };
+  const job = await Job.findOne(filter).select("insurer job_status").lean();
+  if (!job) throw refuse(404, "NOT_FOUND", "That car was not found");
+  if (job.job_status === "cancelled") throw refuse(409, "CANCELLED", "This tow was cancelled");
+  const tow = job.insurer.towDestination || {};
+  if (!tow.received_at) throw refuse(409, "NOT_RECEIVED", "Mark the car received first");
+  if (tow.returned_at && Date.now() - new Date(tow.returned_at).getTime() > 30 * DAY_MS) {
+    throw refuse(409, "TOO_LATE", "This car went back to its owner more than 30 days ago");
+  }
+  const b = req.body || {};
+  const number = str(b.number, { maxLength: 60 }).trim();
+  if (!number) throw refuse(400, "MISSING", "Type the repair order number");
+  const value = num(b.value === "" || b.value == null ? 0 : b.value, { min: 0, max: 10000000 });
+  if (value == null) throw refuse(400, "BAD_NUMBER", "The value is a number, 0 or more");
+  const kind = str(b.kind, { maxLength: 12 }) || "paid";
+  if (!RO_KINDS[kind]) throw refuse(400, "BAD_KIND", "Choose paid, warranty or goodwill");
+  const before = tow.repairOrder && tow.repairOrder.opened_at ? tow.repairOrder : null;
+  const ro = {
+    number,
+    value,
+    kind,
+    lapsed: b.lapsed === true || b.lapsed === "true",
+    opened_at: before ? before.opened_at : new Date(),
+    by: req.insurerUser._id,
+    by_name: str(req.insurerUser.name, { maxLength: 120 }),
+  };
+  await Job.updateOne(filter, { $set: { "insurer.towDestination.repairOrder": ro } });
+  await recordInsurerActivity(req, {
+    action: before ? "incoming.repair_order_changed" : "incoming.repair_order",
+    target: { kind: "case", id: job._id, name: job.insurer.caseNumber || "" },
+    summary: `${before ? "Changed the" : "Opened"} repair order ${number} for ${job.insurer.caseNumber || "the car"}`,
+    details: { value, kind },
+  });
+  const fresh = await Job.findById(id).select(`${cases.JOB_FIELDS} insurer`).populate("assignedTechnician", TECH_POSITION).lean();
+  res.json({ incoming: incomingRow(fresh, new Date()) });
+});
+
+// ---------------------------------------------------------------- won back
+
+const QATAR_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+/** "2026-12": the month's first and last moment in Qatar time; null when it is not a month. */
+function monthRange(key) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  if (mo < 1 || mo > 12 || y < 2020 || y > 2100) return null;
+  return {
+    from: new Date(Date.UTC(y, mo - 1, 1) - QATAR_OFFSET_MS),
+    to: new Date(Date.UTC(y, mo, 1) - QATAR_OFFSET_MS - 1),
+  };
+}
+
+function thisMonthKey(now = new Date()) {
+  const q = new Date(now.getTime() + QATAR_OFFSET_MS);
+  return `${q.getUTCFullYear()}-${String(q.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * GET /reports/won-back?month=2026-12 : what the month's tows brought into
+ * the service centres. Counted by the month the tow was asked for; a repair
+ * order counts in its tow's month.
+ */
+const wonBack = handler(async (req, res) => {
+  dealerOnly(req);
+  const month = str(req.query.month, { maxLength: 7 }) || thisMonthKey();
+  const range = monthRange(month);
+  if (!range) throw refuse(400, "BAD_MONTH", "Choose a month");
+  const jobs = await Job.find({
+    "insurer.insurer_id": req.insurer._id,
+    "insurer.towDestination.branch_id": { $ne: null },
+    job_status: { $ne: "cancelled" },
+    createdAt: { $gte: range.from, $lte: range.to },
+    ...incomingScope(req),
+  })
+    .select("insurer createdAt")
+    .limit(5000)
+    .lean();
+  const blank = () => ({ tows: 0, received: 0, orders: 0, value: 0, paid: 0, warranty: 0, goodwill: 0, lapsed: 0 });
+  const total = blank();
+  const byCentre = new Map();
+  for (const j of jobs) {
+    const tow = j.insurer.towDestination || {};
+    const key = String(tow.branch_id);
+    if (!byCentre.has(key)) byCentre.set(key, { id: key, name: tow.name || "", ...blank() });
+    for (const row of [total, byCentre.get(key)]) {
+      row.tows += 1;
+      if (tow.received_at) row.received += 1;
+      const ro = tow.repairOrder;
+      if (ro && ro.opened_at) {
+        row.orders += 1;
+        const v = Number(ro.value) || 0;
+        row.value += v;
+        row[RO_KINDS[ro.kind] ? ro.kind : "paid"] += v;
+        if (ro.lapsed) row.lapsed += 1;
+      }
+    }
+  }
+  const finish = (row) => ({
+    ...row,
+    value: Math.round(row.value * 100) / 100,
+    order_rate: row.tows ? Math.round((row.orders / row.tows) * 1000) / 10 : 0,
+    average_order: row.orders ? Math.round((row.value / row.orders) * 100) / 100 : 0,
+  });
+  res.json({
+    month,
+    total: finish(total),
+    centres: [...byCentre.values()].map(finish).sort((a, b) => b.tows - a.tows || a.name.localeCompare(b.name)),
+  });
+});
+
 module.exports = {
   listPlans,
   listBranches,
@@ -386,4 +530,7 @@ module.exports = {
   enrol,
   listIncoming,
   markIncoming,
+  saveRepairOrder,
+  wonBack,
+  monthRange,
 };

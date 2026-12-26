@@ -14,6 +14,7 @@ import CustomSelect from "../../components/CustomSelect.jsx";
 import DateTimePicker from "../../components/DateTimePicker.jsx";
 import PhoneInput from "../../components/PhoneInput.jsx";
 import { InsurerCoverPanel, useInsurerCover } from "../../components/InsurerCover.jsx";
+import { TowPermissionFields, useTowPermission } from "../../components/TowPermission.jsx";
 import {
   DEFAULT_COUNTRY_CODE,
   isValidLocalPhone,
@@ -95,6 +96,7 @@ function AddNewJob() {
   const [skipFeeReason, setSkipFeeReason] = useState("");
 
   // The plate is checked against every insurer's covered cars as it is typed.
+  const tow = useTowPermission(formData.jobType);
   const insurerCover = useInsurerCover({
     plate: formData.licensePlate,
     jobType: formData.jobType,
@@ -312,6 +314,10 @@ function AddNewJob() {
       alert("Say why this job is confirmed without the inspection fee.");
       return;
     }
+    if (tow.missing) {
+      alert(tow.missing);
+      return;
+    }
 
     try {
       const jobData = {
@@ -355,7 +361,7 @@ function AddNewJob() {
       }
       // Insurer cover: the dispatcher's choice not to use it, or the claim
       // number. With neither, the server applies the cover by the plate.
-      Object.assign(jobData, insurerCover.payload);
+      Object.assign(jobData, insurerCover.payload, tow.payload);
 
       const created = await createJob(jobData).unwrap();
       const held = created?.job?.inspection_fee?.status === "due";
@@ -691,6 +697,8 @@ function AddNewJob() {
                 />
               </div>
             </div>
+
+            {tow.applies && <TowPermissionFields value={tow.value} onChange={tow.setValue} />}
 
             <div className="add-new-job-row">
               <div className="add-new-job-field full-width">

@@ -24,6 +24,37 @@ const InsurerSchema = new mongoose.Schema(
     visitLimit: { type: Number, default: null, min: 0 },
     /** Of those, how many may be tows. null: no separate limit. */
     towLimit: { type: Number, default: null, min: 0 },
+    /**
+     * Days after a car's cover starts before a visit is covered (a waiting
+     * period against cover bought after the breakdown). 0: none. A car's
+     * plan (models/CoverPlan.js) may set its own.
+     */
+    waitingDays: { type: Number, default: 0, min: 0, max: 365 },
+    /**
+     * Where a towed car goes (services/towRules.js), checked in this order;
+     * the first that fits the car picks the kind of garage, and the nearest
+     * active garage of that kind serving the car's brand is the destination.
+     * No rule fits: the nearest approved garage.
+     */
+    towRules: {
+      type: [
+        new mongoose.Schema({
+          name: { type: String, required: true, trim: true, maxlength: 120 },
+          /** The car's age in whole years since its model year: from, to (null: no bound). */
+          minCarAge: { type: Number, default: null, min: 0, max: 60 },
+          maxCarAge: { type: Number, default: null, min: 0, max: 60 },
+          /** Car brands it is for; empty: every brand. */
+          brands: { type: [String], default: [] },
+          /** Plans it is for (models/CoverPlan.js); empty: every plan, and cars on none. */
+          plan_ids: { type: [mongoose.Schema.Types.ObjectId], default: [] },
+          /** Job types it is for ("Accident", "Towing"); empty: every tow. */
+          jobTypes: { type: [String], default: [] },
+          sendTo: { type: String, enum: ["agency", "approved", "salvage"], required: true },
+          isActive: { type: Boolean, default: true },
+        }),
+      ],
+      default: [],
+    },
     contractStart: { type: Date, default: null },
     contractEnd: { type: Date, default: null },
     /** Minutes from request to arrival the contract promises. */
@@ -45,6 +76,12 @@ const InsurerSchema = new mongoose.Schema(
      * by ..."). Off: it says "your insurance" instead.
      */
     showNameInApp: { type: Boolean, default: true },
+    /**
+     * Text the driver a tracking link (services/insurerTrackLinks.js): one
+     * text when the van sets off, one when it arrives. The server's
+     * INSURER_TRACK_TEXTS=off stops them for every insurer.
+     */
+    trackTextsEnabled: { type: Boolean, default: false },
     /** The last case number given out; the next case takes the one after. */
     caseSeq: { type: Number, default: 0 },
     /** Where its cases are counted in our source reports. */
@@ -53,6 +90,31 @@ const InsurerSchema = new mongoose.Schema(
     alertDefaults: { type: mongoose.Schema.Types.Mixed, default: null },
     /** Every login must use two-step sign-in (set by the account owner or by Sanad). */
     twoStepRequired: { type: Boolean, default: false },
+    /**
+     * The monthly report by email, set by the account owner
+     * (services/insurerMonthlyReport.js). `lastSentMonth` ("2026-11") is the
+     * last month sent: set before the emails are queued, so none goes twice.
+     */
+    reportSettings: {
+      enabled: { type: Boolean, default: false },
+      recipients: {
+        type: [
+          new mongoose.Schema(
+            {
+              user_id: { type: mongoose.Schema.Types.ObjectId, ref: "InsurerUser", default: null },
+              email: { type: String, default: "", trim: true, lowercase: true, maxlength: 254 },
+              name: { type: String, default: "", trim: true, maxlength: 120 },
+            },
+            { _id: false }
+          ),
+        ],
+        default: [],
+      },
+      language: { type: String, enum: ["en", "ar", "both"], default: "en" },
+      lastSentMonth: { type: String, default: "" },
+    },
+    /** The account's logo on its monthly report: a PNG, JPEG or WebP data URL, at most 150 KB (no file storage). */
+    reportLogo: { type: String, default: "" },
   },
   { timestamps: true }
 );

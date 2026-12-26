@@ -13,12 +13,18 @@ const insurers = require("../controllers/insurerAdminController");
 router.param("id", guardCountry(Insurer));
 
 router.get("/cover-check", authenticateToken, insurers.coverCheck);
+// Where an insurer's or dealership's towed car goes: every office user, with a reason (services/towRules.js).
+router.get("/jobs/:jobId/destinations", authenticateToken, insurers.jobDestinations);
+router.post("/jobs/:jobId/destination", authenticateToken, insurers.moveJobDestination);
 
 router.use(authenticateToken, requireFullAdmin);
 
 router.get("/tow-partners", insurers.listTowPartners);
 router.patch("/tow-partners/vendors/:vendorId", insurers.updateTowPartner);
 router.put("/tow-partners/drivers/:technicianId", insurers.setPartnerDriver);
+
+// Private links to the portal's demo (routes/insurerDemoLinks.js). Before /:id.
+router.use("/demo-links", require("./insurerDemoLinks"));
 
 router.get("/", insurers.listInsurers);
 router.post("/", insurers.createInsurer);
@@ -34,6 +40,9 @@ router.post("/:id/users/:userId/resend", require("../controllers/insurerAdminAcc
 router.put("/:id/two-step-required", require("../controllers/insurerAdminAccountController").setTwoStepRequired);
 router.get("/:id/activity/export", require("../controllers/insurerAdminAccountController").exportActivity);
 router.get("/:id/activity", require("../controllers/insurerAdminAccountController").listActivity);
+
+// The drivers' scores: Sanad's own, with the quarter's totals to hand over (services/driverScores.js).
+router.get("/:id/driver-scores", insurers.driverScores);
 
 router.get("/:id/cars", insurers.listCars);
 router.post("/:id/cars/import", insurers.importCars);

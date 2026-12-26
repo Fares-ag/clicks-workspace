@@ -1024,6 +1024,23 @@ const startJob = async (req, res) => {
       });
     }
 
+    // A tow the owner has not agreed to, or a car the police have not released.
+    const towStop = await require("../../../clicks-shared/services/towPermission").towStopReasonFor(job);
+    if (towStop) {
+      recordTechnicianActivity({
+        req,
+        technicianId: req.user.id,
+        event: "job.start_blocked",
+        outcome: "blocked",
+        message: `Start blocked — ${towStop}`,
+        statusCode: 409,
+        jobId: job._id,
+        jobReference: job.job_reference,
+        metadata: { reason: "tow_not_allowed" },
+      });
+      return res.status(409).json({ error: towStop, code: "TOW_NOT_ALLOWED" });
+    }
+
     // Self-created jobs skip GPS proximity (creator === assignee).
     const isOwnJob = sameId(job.created_by_technician, job.assignedTechnician);
     let distanceMeters = null;

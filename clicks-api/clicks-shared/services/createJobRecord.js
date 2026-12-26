@@ -96,7 +96,10 @@ function sosGeoPoint(sos) {
  *   stamped with it unless it comes from an SOS, a booking or a lead, which
  *   already carry theirs.
  */
-async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = {}) {
+async function createJobRecord(body, { notifyTechnicianFn, adminId, country, towRecordedBy } = {}) {
+  // A tow: the office's answers about permission (refused here, before anything is made).
+  const tow = require("./towPermission");
+  const towPermission = tow.appliesTo(body.jobType) ? tow.cleanAnswers(body.tow_permission, { adminId: towRecordedBy || adminId }) : null;
   const {
     customer_id,
     customer_vehicle_id,
@@ -237,6 +240,7 @@ async function createJobRecord(body, { notifyTechnicianFn, adminId, country } = 
       businessCutPercent != null ? Number(businessCutPercent) : undefined,
     created_by_business_user: body.created_by_business_user || null,
     ...(insurerCover ? insurerCover.fields : {}),
+    ...(towPermission ? { towPermission } : {}),
     // Market, currency and legal name are copied onto the job here and never
     // change afterwards: an old job and its receipt keep what they said.
     ...jobCountryFields(jobCountry),

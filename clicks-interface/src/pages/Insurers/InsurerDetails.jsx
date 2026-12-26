@@ -11,6 +11,8 @@ import { JOB_TYPES, LEGACY_JOB_TYPES, jobTypeLabel } from "../../constants/jobTy
 import { curShort } from "../../utils/market";
 import { marketTimeZone } from "../../utils/marketTime";
 import { CoveredCarsList, UploadCarsModal } from "./InsurerCars.jsx";
+import DealerSetup from "./DealerSetup.jsx";
+import DriverScores from "./DriverScores.jsx";
 import "../BusinessManagement/Businesses.css";
 import "../../components/InsurerCover.css";
 import "./Insurers.css";
@@ -59,10 +61,12 @@ function formFrom(insurer) {
     hotline: insurer.hotline || "",
     isActive: insurer.isActive !== false,
     showNameInApp: insurer.showNameInApp !== false,
+    trackTextsEnabled: Boolean(insurer.trackTextsEnabled),
     coveredServices: Array.isArray(insurer.coveredServices) ? insurer.coveredServices : [],
     visitLimit: insurer.visitLimit == null ? "" : String(insurer.visitLimit),
     towLimit: insurer.towLimit == null ? "" : String(insurer.towLimit),
     responseTargetMinutes: String(insurer.responseTargetMinutes ?? 60),
+    waitingDays: String(insurer.waitingDays ?? 0),
     contractStart: dateInput(insurer.contractStart),
     contractEnd: dateInput(insurer.contractEnd),
     feePerVisit: String(insurer.feePerVisit ?? 0),
@@ -215,7 +219,7 @@ function InsurerDetails() {
     }
     const minutes = form.responseTargetMinutes.trim();
     if (!isWholeNumber(minutes) || Number(minutes) < 5) {
-      setSaveError("“Arrive within” is in whole minutes, 5 or more.");
+      setSaveError("“Promised arrival” is in whole minutes, 5 or more.");
       return;
     }
     if (!isAmount(form.feePerVisit) || !isAmount(form.feePerTow) || !isAmount(form.feePerCarPerYear)) {
@@ -236,11 +240,13 @@ function InsurerDetails() {
         hotline: form.hotline.trim(),
         isActive: form.isActive,
         showNameInApp: form.showNameInApp,
+        trackTextsEnabled: form.trackTextsEnabled,
         coveredServices: form.coveredServices,
         // Empty means "no limit".
         visitLimit: visitLimit === "" ? null : Number(visitLimit),
         towLimit: towLimit === "" ? null : Number(towLimit),
         responseTargetMinutes: Number(minutes),
+        waitingDays: Number(form.waitingDays.trim() || 0),
         contractStart: form.contractStart || null,
         contractEnd: form.contractEnd || null,
         feePerVisit: Number(form.feePerVisit.trim() || 0),
@@ -425,7 +431,7 @@ function InsurerDetails() {
                 <span className="ins-hint">Leave empty for no limit.</span>
               </div>
               <div className="biz-field">
-                <label htmlFor="ins-arrive-within">Arrive within (minutes)</label>
+                <label htmlFor="ins-arrive-within">Promised arrival (minutes)</label>
                 <input
                   id="ins-arrive-within"
                   type="number"
@@ -435,6 +441,21 @@ function InsurerDetails() {
                   value={form.responseTargetMinutes}
                   onChange={setField("responseTargetMinutes")}
                 />
+                <span className="ins-hint">From the signed contract. The monthly report measures against it.</span>
+              </div>
+              <div className="biz-field">
+                <label htmlFor="ins-waiting-days">Waiting period (days)</label>
+                <input
+                  id="ins-waiting-days"
+                  type="number"
+                  min="0"
+                  max="365"
+                  step="1"
+                  inputMode="numeric"
+                  value={form.waitingDays}
+                  onChange={setField("waitingDays")}
+                />
+                <span className="ins-hint">A car is not covered for this many days from the start of its cover. 0 for none. A plan can set its own.</span>
               </div>
             </div>
           </div>
@@ -577,6 +598,21 @@ function InsurerDetails() {
                   : 'The app says "Covered by your insurance", without the name.'}
               </p>
             </div>
+            <div style={{ marginTop: 18 }}>
+              <label className="ins-switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={form.trackTextsEnabled}
+                  onChange={(e) => setForm((prev) => ({ ...prev, trackTextsEnabled: e.target.checked }))}
+                />
+                <span className="ins-switch-track" aria-hidden="true" />
+                <span>Text the driver a tracking link</span>
+              </label>
+              <p className="ins-hint" style={{ margin: "6px 0 0" }}>
+                Sends two texts per case: when the van sets off and when it arrives.
+              </p>
+            </div>
           </div>
         </form>
 
@@ -677,6 +713,11 @@ function InsurerDetails() {
           <CoveredCarsList insurerId={id} />
         </div>
       )}
+
+      {/* A dealership's plans are under its branches (DealershipDetails). */}
+      {insurer.kind !== "dealer" && <DealerSetup insurerId={id} plansOnly />}
+
+      <DriverScores insurerId={id} />
 
       {uploadOpen && <UploadCarsModal insurer={insurer} onClose={() => setUploadOpen(false)} />}
 

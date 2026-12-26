@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import MonthlyReports from "./MonthlyReports.jsx";
+import WonBack from "./WonBack.jsx";
 import { api } from "../api.js";
 import Icon from "../components/Icons.jsx";
 import { Empty, Loading, Note, Tile } from "../components/Bits.jsx";
@@ -64,7 +66,63 @@ function DayChart({ days, target }) {
   );
 }
 
+/** The two tabs: the overview of any days, and the monthly report (pages/MonthlyReports.jsx). */
+function ReportTabs({ tab, onTab }) {
+  return (
+    <div className="mr-tabs no-print" role="tablist">
+      {[
+        ["overview", "Overview"],
+        ["monthly", "Monthly report"],
+        // Dealerships: the repair work the tows brought in.
+        ...(isDealer() ? [["won-back", "Won back"]] : []),
+      ].map(([key, label]) => (
+        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => onTab(key)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Reports() {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab");
+  const tab = asked === "monthly" ? "monthly" : asked === "won-back" && isDealer() ? "won-back" : "overview";
+  const onTab = (key) => setParams(key === "overview" ? {} : { tab: key }, { replace: true });
+  if (tab === "overview") return <Overview tabs={<ReportTabs tab={tab} onTab={onTab} />} />;
+  if (tab === "won-back") {
+    return (
+      <>
+        <div className="hd">
+          <div>
+            <h1>Reports</h1>
+            <div className="sub">The repair work the tows brought to your service centres: repair orders, their value, and owners won back.</div>
+          </div>
+        </div>
+        <ReportTabs tab={tab} onTab={onTab} />
+        <WonBack />
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="hd">
+        <div>
+          <h1>Reports</h1>
+          <div className="sub">
+            {isDealer()
+              ? "How Sanad RSA kept its promise to your owners, month by month."
+              : "How Sanad RSA kept its promise to your policyholders, month by month."}
+          </div>
+        </div>
+      </div>
+      <ReportTabs tab={tab} onTab={onTab} />
+      <MonthlyReports />
+    </>
+  );
+}
+
+function Overview({ tabs }) {
   const today = dayKey();
   const [from, setFrom] = useState(`${today.slice(0, 8)}01`);
   const [to, setTo] = useState(today);
@@ -104,6 +162,7 @@ export default function Reports() {
           </button>
         </div>
       </div>
+      {tabs}
       <Note>{error}</Note>
       {error ? <div style={{ height: 16 }} /> : null}
 
@@ -111,7 +170,7 @@ export default function Reports() {
         <Loading />
       ) : (
         <>
-          <div className="tiles">
+          <div className="tiles three">
             <Tile label="Cases" value={r.cases} note={r.cancelled ? `${r.cancelled} more cancelled` : ""} />
             <Tile
               label="Arrival time"
@@ -122,11 +181,6 @@ export default function Reports() {
               label={`Within the ${r.target_minutes} min target`}
               value={r.within_target_percent != null ? `${r.within_target_percent}%` : "—"}
               note={r.arrived ? `${r.within_target} of ${r.arrived} arrivals` : ""}
-            />
-            <Tile
-              label="Driver rating"
-              value={r.rating != null ? r.rating.toFixed(1) : "—"}
-              note={r.ratings ? `From ${r.ratings} ${r.ratings === 1 ? "rating" : "ratings"}` : "No rating yet"}
             />
           </div>
 

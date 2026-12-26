@@ -7,7 +7,8 @@ import { useGetAssignmentRosterQuery } from "../../store/technicianApi";
 import SuccessModal from "../../components/SuccessModal";
 import ReassignJobModal from "../../components/ReassignJobModal.jsx";
 import InspectionFeePanel from "../../components/InspectionFeePanel.jsx";
-import { InsurerCaseLine, InsurerTag } from "../../components/InsurerCover.jsx";
+import { InsurerCaseLine, InsurerLateReason, InsurerTag, TowDestinationPanel } from "../../components/InsurerCover.jsx";
+import { TowPermissionPanel } from "../../components/TowPermission.jsx";
 import { canReassignJob, jobReassignReasonLabel } from "../../utils/jobReassign.js";
 import "../../components/ConfirmationModal.css";
 import { useAdminSocket } from "../../context/AdminSocketContext.jsx";
@@ -108,7 +109,7 @@ function JobDetails() {
   const [resumeJob] = useResumeJobMutation();
   const [completeJob] = useCompleteJobMutation();
   const [cancelJobRequest] = useCancelJobMutation();
-  const { isFullAdmin } = useAdminRole();
+  const { isFullAdmin, role: adminRole } = useAdminRole();
   const [approveHoldRequest] = useApproveHoldRequestMutation();
   const [rejectHoldRequest] = useRejectHoldRequestMutation();
   const [downloadJobReceipt, { isFetching: downloadingReceipt }] = useLazyDownloadJobReceiptQuery();
@@ -707,6 +708,16 @@ function JobDetails() {
 
         <div className="job-details-content">
           <InsurerCaseLine insurer={job.insurer} />
+          <TowDestinationPanel job={job} />
+          <TowPermissionPanel
+            job={job}
+            onSave={(answers) => updateJob({ id: job._id, tow_permission: answers }).unwrap()}
+          />
+          <InsurerLateReason
+            job={job}
+            canEdit={isFullAdmin || adminRole === "Job Dispatcher"}
+            onSave={(text) => updateJob({ id: job._id, insurer_late_reason: text }).unwrap()}
+          />
           <InspectionFeePanel job={job} />
           {/* Job Information Section */}
           <div className="job-details-section">
