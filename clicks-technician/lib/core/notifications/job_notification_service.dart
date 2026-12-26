@@ -17,6 +17,7 @@ import '../helper/cache_helper.dart';
 import '../l10n/tr.dart';
 import '../../firebase_options.dart';
 import 'urgent_alarm_volume.dart';
+import '../../features/job_papers/logic/papers_events.dart';
 import '../../features/money_requests/logic/money_request_events.dart';
 import '../../features/package_sales/logic/package_sale_events.dart';
 
@@ -154,6 +155,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Finance answered a money request: the phone shows the push itself (it
   // carries a notification). Nothing to ring, nothing to wake.
   if (type == kMoneyRequestPushType || type == kPackageSalePushType) return;
+  if (PapersEvents.isMine(type)) return;
   if (type == 'job_reassigned' || type == 'job_cancelled') {
     // The job is no longer this technician's. With the app closed its alert
     // stayed up, still offering Accept for a job that had gone elsewhere.
@@ -310,6 +312,10 @@ class JobNotificationService {
         PackageSaleEvents.receive(message.data);
         return;
       }
+      if (PapersEvents.isMine(type)) {
+        PapersEvents.receive(message.data);
+        return;
+      }
       if (type.isNotEmpty && type != 'job_assigned') return;
 
       if (_appInForeground) {
@@ -339,6 +345,12 @@ class JobNotificationService {
         PackageSaleEvents.open(PackageSaleEvents.saleIdOf(message.data));
         return;
       }
+      if (PapersEvents.isMine(message.data['type'])) {
+        // Before job_id is looked at: that job is finished, not a new one.
+        PapersEvents.receive(message.data, notice: false);
+        PapersEvents.open(message.data);
+        return;
+      }
       final jobId = message.data['job_id']?.toString();
       if (jobId != null && jobId.isNotEmpty) {
         CacheHelper.save(kPendingJobIdKey, jobId);
@@ -358,6 +370,8 @@ class JobNotificationService {
     } else if (initial != null &&
         initial.data['type']?.toString() == kPackageSalePushType) {
       PackageSaleEvents.openLater(PackageSaleEvents.saleIdOf(initial.data));
+    } else if (initial != null && PapersEvents.isMine(initial.data['type'])) {
+      PapersEvents.openLater(initial.data);
     } else if (initial != null) {
       final jobId = initial.data['job_id']?.toString();
       if (jobId != null && jobId.isNotEmpty) {

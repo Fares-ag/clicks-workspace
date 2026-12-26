@@ -11,6 +11,10 @@ import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/job_display.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/signature_pad_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/waiting_job_strip.dart';
+import 'package:clicks_technician/features/job_papers/data/paper_models.dart';
+import 'package:clicks_technician/features/job_papers/logic/papers_center.dart';
+import 'package:clicks_technician/features/job_papers/ui/papers_parts.dart';
+import 'package:clicks_technician/features/job_papers/ui/submit_job_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -38,9 +42,14 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
   String get _draftKey => 'task_draft_${_jobId ?? 'none'}';
   String get _jobRefDraftKey => 'task_job_ref_${_jobId ?? 'none'}';
 
+  /// The job as it was when Complete was tapped. Completing takes it out of
+  /// the live session, and this page stays behind the "completed" message.
+  Map<String, dynamic>? _finishing;
+
   /// The pinned job, looked up from the live session so guards never read a
   /// job the poll swapped in behind the sheet.
   Map<String, dynamic>? get _job {
+    if (_finishing != null) return _finishing;
     final active = widget.cubit.activeJob;
     if (_jobId == null) return active;
     if ((active?['_id'] ?? active?['job_id'])?.toString() == _jobId) {
@@ -125,8 +134,14 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _showCompletionSuccessDialog(String issue) async {
-    await showDialog<void>(
+  /// True when the technician wants to submit the papers now. [papers] is
+  /// null where job papers are not used: then only Done, as before.
+  Future<bool> _showCompletionSuccessDialog(
+    String issue,
+    PapersOfJob? papers,
+  ) async {
+    final needed = papers?.needed ?? false;
+    final now = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
@@ -160,6 +175,19 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
                 textAlign: TextAlign.center,
               ),
             ],
+            if (papers != null) ...[
+              SizedBox(height: 14.h),
+              Text(
+                needed
+                    ? t('Next: photos of the job card and the invoice. You can do it now or another day.')
+                    : papers.free
+                        ? t('It was free, so there are no papers to submit.')
+                        : t('There are no papers to submit for this job.'),
+                style: _text(14, FontWeight.w400, SanadColors.ink)
+                    .copyWith(height: 1.45),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
@@ -167,18 +195,35 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
         actions: [
           SizedBox(
             width: double.infinity,
-            child: AppButton(
-              label: t('Done'),
-              onPressed: () => Navigator.of(ctx).pop(),
-              bgColor: SanadColors.red,
-              textColor: Colors.white,
-              height: SanadSizes.buttonHeight.h,
-              margin: 0,
-            ),
+            child: papers != null && !needed
+                ? PlainButton(
+                    t('OK'),
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                  )
+                : AppButton(
+                    label: needed ? t('Submit now') : t('Done'),
+                    onPressed: () => Navigator.of(ctx).pop(needed),
+                    bgColor: SanadColors.red,
+                    textColor: Colors.white,
+                    height: SanadSizes.buttonHeight.h,
+                    margin: 0,
+                  ),
           ),
+          if (needed)
+            Padding(
+              padding: EdgeInsets.only(top: 10.h),
+              child: SizedBox(
+                width: double.infinity,
+                child: PlainButton(
+                  t('Later'),
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                ),
+              ),
+            ),
         ],
       ),
     );
+    return now ?? false;
   }
 
   Future<void> _complete() async {
@@ -217,13 +262,22 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     final issueLabel = JobDisplay.shown(
       (_job?['issue'] ?? widget.cubit.jobIssue).toString().trim(),
     );
+    final job = _job;
+    _finishing = job == null ? null : Map.of(job);
     final ok = await widget.cubit.completeJob(
       notes: _notesCtrl.text.trim(),
       jobReference: jobReference,
       jobId: _jobId,
     );
+    // The job is completed; the papers are the next step, now or later.
+    final jobId = _jobId ?? '';
+    final papers =
+        ok ? await PapersCenter.instance.afterCompletion(jobId) : null;
     if (!mounted) return;
-    setState(() => _submitting = false);
+    setState(() {
+      _submitting = false;
+      if (!ok) _finishing = null;
+    });
     if (!ok) {
       AppSnackBars.errorSnackBar(
         widget.cubit.lastActionError ??
@@ -236,10 +290,22 @@ class _BeginTasksScreenState extends State<BeginTasksScreen> {
     await CacheHelper.remove(draftKey);
     await CacheHelper.remove(jobRefDraftKey);
     if (!mounted) return;
-    await _showCompletionSuccessDialog(issueLabel);
+    final submitNow = await _showCompletionSuccessDialog(issueLabel, papers);
     // Back to Home. Closing only this screen left the job screen underneath,
     // empty, as if the completion had failed.
-    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    if (mounted) {
+      final nav = Navigator.of(context);
+      nav.popUntil((route) => route.isFirst);
+      // ignore: discarded_futures
+      PapersCenter.instance.refresh();
+      if (submitNow) {
+        // ignore: discarded_futures
+        nav.push(SubmitJobScreen.route(
+          jobId,
+          title: jobTitleOf(jobReference, papers?.entry.job.service ?? ''),
+        ));
+      }
+    }
     // Home is in view again: show what this job added to the balance.
     // ignore: discarded_futures
     widget.cubit.fetchHomeMeta(force: true);

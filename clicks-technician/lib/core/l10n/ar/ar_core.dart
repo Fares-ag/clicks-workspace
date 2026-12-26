@@ -198,6 +198,7 @@ const Map<String, String> arCore = {
   // Vehicle make and model pickers (`VehicleMakeModelFields`).
   'Make *': 'الشركة المصنّعة *',
   'Model *': 'الموديل *',
+  'Write the make first': 'اكتب الشركة المصنّعة أولًا',
   'Specify model *': 'اكتب الموديل *',
   'Type to search or scroll': 'اكتب للبحث أو مرّر القائمة',
   'Select a make first': 'اختر الشركة المصنّعة أولاً',

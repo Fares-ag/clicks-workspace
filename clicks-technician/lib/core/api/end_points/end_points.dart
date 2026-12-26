@@ -84,6 +84,28 @@ class EndPoints {
   static String cancelMoneyRequest(String id) =>
       "/api/technicians/money-requests/$id/cancel";
 
+  //! Job papers: photos of a completed job's papers, sent to finance.
+  static const String papersSummary = "/api/technicians/papers/summary";
+  static const String papersJobs = "/api/technicians/papers/jobs";
+  static String papersJob(String id) => "/api/technicians/papers/jobs/$id";
+  static const String papersPhotos = "/api/technicians/papers/photos";
+  static String papersPhoto(String clientId) =>
+      "/api/technicians/papers/photos/$clientId";
+  static const String papersVanReceipts =
+      "/api/technicians/papers/van-receipts";
+  static String papersVanReceiptPhoto(String id) =>
+      "/api/technicians/papers/van-receipts/$id/photo";
+  static const String papersQuestions = "/api/technicians/papers/questions";
+  static String papersQuestion(int number) =>
+      "/api/technicians/papers/questions/$number";
+
+  //! Salary advance (Earnings)
+  static const String salaryAdvance = "/api/technicians/salary-advance";
+  static String cancelSalaryAdvance(String id) =>
+      "/api/technicians/salary-advance/$id/cancel";
+  static String salaryAdvanceForm(String id) =>
+      "/api/technicians/salary-advance/$id/form";
+
   //! Package sales (Settings > Sell a package)
   static const String packageSales = "/api/technicians/package-sales";
   static const String packageSalesSummary =

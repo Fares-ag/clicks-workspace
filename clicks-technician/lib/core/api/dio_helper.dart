@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import '../config/app_config.dart';
 import '../helper/action_errors.dart';
 import '../helper/cache_helper.dart';
+import '../l10n/app_lang.dart';
 import 'end_points/end_points.dart';
 
 typedef UnauthorizedCallback = void Function();
@@ -35,6 +36,11 @@ class DioHelper {
 
     dio.interceptors.add(
       InterceptorsWrapper(
+        onRequest: (options, handler) {
+          // The office writes to the technician in the app's language.
+          options.headers['x-app-language'] = appIsArabic ? 'ar' : 'en';
+          handler.next(options);
+        },
         onResponse: (response, handler) async {
           await _keepRefreshedToken(response);
           if (isSessionExpired(
@@ -131,6 +137,12 @@ class DioHelper {
     bool auth = true,
   }) async {
     return dio.get(url, queryParameters: query, options: _authOptions(auth));
+  }
+
+  /// A picture behind sign-in: its bytes.
+  static Future<Response> getBytes({required String url}) {
+    final options = _authOptions(true)..responseType = ResponseType.bytes;
+    return dio.get(url, options: options);
   }
 
   static Future<Response> postData({

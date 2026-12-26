@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../test/support/fake_papers.dart';
+
 /// Sample people, places and numbers used on every screen.
 class Sample {
   static const techFirst = 'Khalid';
@@ -176,7 +178,11 @@ class FakeServer implements HttpClientAdapter {
         'active_jobs': <Map<String, dynamic>>[],
       };
 
+  /// Job papers and salary advances; null is a server without them.
+  FakePapers? papers;
+
   void reset() {
+    papers = null;
     session = emptySession();
     history = [];
     moneyRequests = sampleMoneyRequests();
@@ -193,6 +199,12 @@ class FakeServer implements HttpClientAdapter {
   ) async {
     final path = options.uri.path;
     final method = options.method.toUpperCase();
+    final mine = papers?.fetch(options);
+    if (mine != null) return mine;
+    if (path == '/api/technicians/papers/summary' ||
+        path == '/api/technicians/salary-advance') {
+      return _json(200, {'enabled': false});
+    }
     final body = answer(method, path, options.uri.queryParameters);
     if (body == null) {
       unknown.add('$method $path');

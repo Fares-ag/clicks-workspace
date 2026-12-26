@@ -5,6 +5,7 @@ import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
 import 'package:clicks_technician/features/home/ui/view/activity_details_screen.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/activity_calendar_sheet.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/activity_job_card.dart';
+import 'package:clicks_technician/features/job_papers/ui/papers_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -273,6 +274,7 @@ class _ActivityTabState extends State<ActivityTab> {
                     ],
                   ),
                 ),
+                const PapersActivityRow(),
                 Padding(
                   padding: EdgeInsets.only(bottom: 4.h),
                   child: _ActivityStatusFilterBar(

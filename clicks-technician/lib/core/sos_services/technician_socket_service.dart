@@ -53,6 +53,12 @@ class TechnicianSocketService {
   /// A package this technician sold was paid, ran out, or finance answered
   /// its Fawran transfer: `{ sale_id, event, status }`.
   void Function(dynamic)? onPackageSaleUpdated;
+
+  /// Finance's news about the papers of a job or a van receipt.
+  void Function(dynamic)? onJobPapersUpdated;
+
+  /// HR or finance answered a salary advance, or the money was sent.
+  void Function(dynamic)? onSalaryAdvanceUpdated;
   void Function(dynamic)? onError;
   void Function()? onConnected;
   void Function()? onDisconnected;
@@ -224,6 +230,16 @@ class TechnicianSocketService {
       onPackageSaleUpdated?.call(data);
     });
 
+    _socket!.on('jobPapersUpdated', (data) {
+      logJobEvent('🧾 Job Papers Updated', data);
+      onJobPapersUpdated?.call(data);
+    });
+
+    _socket!.on('salaryAdvanceUpdated', (data) {
+      logJobEvent('💵 Salary Advance Updated', data);
+      onSalaryAdvanceUpdated?.call(data);
+    });
+
     _socket!.on('error', (data) {
       final message =
           (data is Map ? data['message'] : null)?.toString() ?? 'Socket error';
@@ -327,6 +343,8 @@ class TechnicianSocketService {
     onJobUpdated = null;
     onMoneyRequestUpdated = null;
     onPackageSaleUpdated = null;
+    onJobPapersUpdated = null;
+    onSalaryAdvanceUpdated = null;
     onError = null;
     onConnected = null;
     onDisconnected = null;

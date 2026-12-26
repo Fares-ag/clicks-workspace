@@ -24,6 +24,7 @@ import '../../../../core/notifications/job_notification_service.dart';
 import '../../../../core/monitoring/request_failures.dart';
 import '../../../../core/monitoring/sentry_config.dart';
 import '../../../../core/sos_services/technician_socket_service.dart';
+import '../../../job_papers/logic/papers_events.dart';
 import '../../../money_requests/logic/money_request_events.dart';
 import '../../../package_sales/logic/package_sale_events.dart';
 
@@ -470,6 +471,11 @@ class HomeCubit extends Cubit<HomeState> {
     _socketService.onMoneyRequestUpdated = MoneyRequestEvents.receive;
     // A package the technician sold was paid or answered by finance.
     _socketService.onPackageSaleUpdated = PackageSaleEvents.receive;
+    // Finance's news about job papers, and the answer to a salary advance.
+    _socketService.onJobPapersUpdated =
+        (data) => PapersEvents.receiveAs(PapersEvents.papersType, data);
+    _socketService.onSalaryAdvanceUpdated =
+        (data) => PapersEvents.receiveAs(PapersEvents.advanceType, data);
     _socketService.onJobReassigned =
         (data) => _onJobTakenAway(data, reassigned: true);
 

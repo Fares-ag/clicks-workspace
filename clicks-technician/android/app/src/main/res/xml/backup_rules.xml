@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Photos of customers' papers that still wait to be
+     sent stay on the phone: they never go to the technician's own Google
+     backup. -->
+<full-backup-content>
+    <exclude domain="root" path="app_flutter/job_papers/" />
+</full-backup-content>

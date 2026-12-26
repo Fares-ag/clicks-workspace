@@ -30,6 +30,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'fake_platform.dart';
 import 'fake_server.dart';
+import 'papers_screens.dart';
 
 typedef Settle = Future<void> Function(WidgetTester tester, {int rounds});
 
@@ -367,6 +368,22 @@ final List<ShotScreen> screens = [
     await s.openShell(s.home());
     await s.tapText('Add job');
   }),
+  // 1.2.21: Create job pressed with the model and the location left empty.
+  // Each box says what it needs; the message at the foot names them both.
+  ShotScreen('add-job-missing', (s) async {
+    await s.openShell(s.home());
+    await s.tapText('Add job');
+    final box = find.byType(TextField);
+    await s.tester.enterText(box.at(0), 'Housien');
+    await s.tester.enterText(box.at(1), '74000801');
+    await s.tester.enterText(box.at(2), 'Toyota');
+    await s.tester.enterText(box.at(8), 'Change old tyre');
+    await s.tester.enterText(box.at(9), '850');
+    await s.settle(s.tester);
+    await s.tapButton('Create job');
+    await s.tester.pump(const Duration(milliseconds: 400));
+    await s.settle(s.tester);
+  }),
 
   // ── A job ──────────────────────────────────────────────────────────────
   ShotScreen('job-accepted', (s) {
@@ -604,4 +621,6 @@ final List<ShotScreen> screens = [
     await _openSettings(s);
     await s.tapText('Delete Account');
   }),
+
+  ...papersScreens,
 ];

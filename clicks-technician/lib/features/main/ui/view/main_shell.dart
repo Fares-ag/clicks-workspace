@@ -19,8 +19,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:clicks_technician/features/money_requests/logic/money_request_events.dart';
 import 'package:clicks_technician/features/money_requests/ui/money_request_detail_screen.dart';
+import 'package:clicks_technician/features/job_papers/data/paper_models.dart';
+import 'package:clicks_technician/features/job_papers/logic/papers_center.dart';
+import 'package:clicks_technician/features/job_papers/logic/papers_events.dart';
+import 'package:clicks_technician/features/job_papers/ui/skipped_number_screen.dart';
+import 'package:clicks_technician/features/job_papers/ui/submit_job_screen.dart';
+import 'package:clicks_technician/features/job_papers/ui/submit_jobs_tab.dart';
 import 'package:clicks_technician/features/package_sales/logic/package_sale_events.dart';
 import 'package:clicks_technician/features/package_sales/ui/sale_screen.dart';
+import 'package:clicks_technician/features/salary_advance/ui/salary_advance_screen.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 /// Figma bottom nav + global Incoming Job overlay on any tab.
@@ -37,6 +44,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _hadIncomingAssignedJob = false;
   bool _showIncomingDetails = false;
 
+  /// "Submit jobs" shown in the Activity tab, on this list; null when the
+  /// tab shows the activities.
+  PapersTab? _papersTab;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +61,61 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     PackageSaleEvents.openScreen = _openPackageSale;
     WidgetsBinding.instance
         .addPostFrameCallback((_) => PackageSaleEvents.openPending());
+    PapersEvents.openList = _openPapersList;
+    PapersEvents.openScreen = _openPapersNews;
+    // Photos kept on the phone are sent from here on, on every screen.
+    // ignore: discarded_futures
+    PapersCenter.instance.start();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => PapersEvents.openPending());
+  }
+
+  void _openPapersList(PapersTab tab) {
+    if (!mounted) return;
+    setState(() {
+      _visited.add(1);
+      _index = 1;
+      _papersTab = tab;
+    });
+  }
+
+  /// Opens what finance's or HR's message is about.
+  void _openPapersNews(NavigatorState nav, Map<String, String> data) {
+    if (!mounted) return;
+    String? top;
+    nav.popUntil((route) {
+      top = route.settings.name;
+      return true;
+    });
+    void show(String name, Route<void> route) {
+      // Already on top: it reads the news by itself.
+      // ignore: discarded_futures
+      if (top != name) nav.push(route);
+    }
+
+    void list(PapersTab tab) {
+      nav.popUntil((route) => route.isFirst);
+      _openPapersList(tab);
+    }
+
+    if (data['type'] == PapersEvents.advanceType) {
+      show(SalaryAdvanceScreen.routeName, SalaryAdvanceScreen.route());
+      return;
+    }
+    final job = data['job_id'] ?? '';
+    final number = int.tryParse(data['number'] ?? '');
+    switch (data['status']) {
+      case 'sent_back' when job.isNotEmpty:
+        show(SubmitJobScreen.routeName(job), SubmitJobScreen.route(job));
+      case 'sent_back':
+        list(PapersTab.sentBack);
+      case 'question' when number != null:
+        show('job-card-number/$number', SkippedNumberScreen.route(number));
+      case 'handed_in':
+        list(PapersTab.submitted);
+      case 'reminder' || 'question':
+        list(PapersTab.toSubmit);
+    }
   }
 
   void _openPackageSale(NavigatorState nav, String id) {
@@ -127,6 +193,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       setState(() => _showIncomingDetails = false);
       return;
     }
+    if (_index == 1 && _papersTab != null) {
+      setState(() => _papersTab = null);
+      return;
+    }
     if (_index != 0) {
       setState(() => _index = 0);
       return;
@@ -144,6 +214,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (PackageSaleEvents.openScreen == _openPackageSale) {
       PackageSaleEvents.openScreen = null;
     }
+    if (PapersEvents.openScreen == _openPapersNews) {
+      PapersEvents.openScreen = null;
+      PapersEvents.openList = null;
+      PapersCenter.instance.stop();
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -156,6 +231,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       context.read<HomeCubit>().onAppResumed();
       context.read<HomeCubit>().recheckLocationPermission();
+      // ignore: discarded_futures
+      PapersCenter.instance.refresh();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       context.read<HomeCubit>().onAppBackgrounded();
@@ -223,7 +300,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 children: [
                   const HomeScreen(),
                   _visited.contains(1)
-                      ? ActivityTab(visible: _index == 1)
+                      ? (_papersTab == null
+                          ? ActivityTab(visible: _index == 1)
+                          : SubmitJobsTab(
+                              key: ValueKey(_papersTab),
+                              visible: _index == 1,
+                              first: _papersTab,
+                            ))
                       : const SizedBox.shrink(),
                   _visited.contains(2)
                       ? EarningsTab(visible: _index == 2)
@@ -309,7 +392,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               idleColor: idleIcon,
               onTap: () {
                 if (_index == 0) return;
-                setState(() => _index = 0);
+                setState(() {
+                  _index = 0;
+                  _papersTab = null;
+                });
+                // ignore: discarded_futures
+                PapersCenter.instance.refresh();
                 // Back on Home: the balance may have changed meanwhile.
                 cubit.fetchHomeMeta(force: true);
               },
@@ -325,6 +413,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 setState(() {
                   _visited.add(1);
                   _index = 1;
+                  _papersTab = null;
                 });
                 cubit.fetchHistory();
               },
@@ -340,6 +429,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 setState(() {
                   _visited.add(2);
                   _index = 2;
+                  _papersTab = null;
                 });
                 cubit.fetchHomeMeta(force: true);
               },
@@ -354,6 +444,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               onTap: () => setState(() {
                 _visited.add(3);
                 _index = 3;
+                _papersTab = null;
               }),
             ),
           ],

@@ -1,0 +1,312 @@
+/// Job papers (photos of the job card, the invoice and the receipts) and the
+/// salary advance.
+///
+/// Three papers must never be mixed up: بطاقة العمل is the job card, الفاتورة
+/// the blue invoice the customer gets, الإيصال what a shop gave the
+/// technician.
+const Map<String, String> arPapers = {
+  // ── Lists, Home and Activity ───────────────────────────────────────────
+  'Submit jobs': 'أوراق المهام',
+  '1 job to submit': 'مهمة واحدة بانتظار إرسال أوراقها',
+  '{count} jobs to submit': 'مهام بانتظار إرسال أوراقها: {count}',
+  '1 photo to take again': 'صورة واحدة تحتاج إلى إعادة',
+  '{count} photos to take again': 'صور تحتاج إلى إعادة: {count}',
+  'Finance sent it back': 'أعادتها المالية',
+  'Photos of the papers': 'صور الأوراق',
+  'Oldest is from {day}': 'أقدمها من {day}',
+  'Finance has a question': 'لدى المالية سؤال',
+  'About your job card book': 'عن دفتر بطاقات العمل',
+  'Photos of the papers, van receipts': 'صور الأوراق وإيصالات الفان',
+  'Sent back {count}': 'أُعيدت {count}',
+  'To submit': 'للإرسال',
+  'Sent back': 'أُعيدت',
+  'Submitted': 'أُرسلت',
+  'Van receipt': 'إيصال للفان',
+  'Van receipts': 'إيصالات الفان',
+  'Van receipt, {amount}': 'إيصال للفان، {amount}',
+  'Nothing to submit. Well done.': 'لا يوجد ما ترسله. أحسنت.',
+  'Nothing was sent back.': 'لم يُعَد إليك شيء.',
+  'Nothing here yet.': 'لا يوجد شيء هنا بعد.',
+  'Submit all before your next settlement': 'أرسل الكل قبل التسوية القادمة',
+  'You can also take the papers to finance at the office.':
+      'يمكنك أيضًا تسليم الأوراق للمالية في المكتب.',
+  'You added it': 'أضفتها أنت',
+  'Office job': 'مهمة من المكتب',
+  'Online job': 'مهمة من التطبيق',
+  'Finish': 'أكمل',
+  'Bring the originals to finance': 'سلّم الأوراق الأصلية للمالية',
+  'Job card, invoice and receipts, for 1 job':
+      'بطاقة العمل والفاتورة والإيصالات لمهمة واحدة',
+  'Job cards, invoices and receipts, for {count} jobs':
+      'بطاقات العمل والفواتير والإيصالات، عدد المهام: {count}',
+  'Job card, invoice and card slip': 'بطاقة العمل والفاتورة وإيصال البطاقة',
+  'Job card and invoice': 'بطاقة العمل والفاتورة',
+  'Job card, invoice, card slip and receipt':
+      'بطاقة العمل والفاتورة وإيصال البطاقة وإيصال الشراء',
+  'Job card, invoice and receipt': 'بطاقة العمل والفاتورة والإيصال',
+  'Change': 'تعديل',
+  'Waiting for internet': 'بانتظار الإنترنت',
+  'Waiting for internet. It sends by itself.':
+      'بانتظار الإنترنت، وتُرسل تلقائيًا.',
+  'Handed in at the office': 'سُلّمت في المكتب',
+  'Sent in the app': 'أُرسلت من التطبيق',
+  'Finance has the originals': 'الأوراق الأصلية لدى المالية',
+  'Original papers still with you': 'الأوراق الأصلية ما زالت معك',
+  'Finance has checked it': 'راجعتها المالية',
+
+  // ── News from finance ──────────────────────────────────────────────────
+  'Finance needs a photo again.': 'المالية تحتاج إلى صورة من جديد.',
+  'Finance has your papers.': 'استلمت المالية أوراقك.',
+  'Finance is waiting for your papers.': 'المالية بانتظار أوراقك.',
+  'Your salary advance is approved.': 'تمت الموافقة على سلفة الراتب.',
+  'Finance sent your salary advance.': 'أرسلت المالية إليك سلفة الراتب.',
+  'Your salary advance was not approved.': 'لم تتم الموافقة على سلفة الراتب.',
+
+  // ── Papers and what was bought ─────────────────────────────────────────
+  'Job card': 'بطاقة العمل',
+  'Card slip': 'إيصال البطاقة',
+  'Fawran screenshot': 'صورة تحويل فورا',
+  'Receipt': 'الإيصال',
+  'Battery': 'بطارية',
+  'Tyre': 'إطار',
+  'Car key': 'مفتاح سيارة',
+  'Spare part': 'قطعة غيار',
+  'Garage': 'كراج',
+  'Fuel': 'وقود',
+  'Batteries': 'بطاريات',
+  'Petrol': 'بترول',
+  'Something else': 'شيء آخر',
+  'Cash from customers': 'نقد من العملاء',
+  'Money you collected on jobs': 'مبالغ حصّلتها من المهام',
+  'Money from finance': 'مبلغ من المالية',
+  'They sent it for this': 'أرسلته لهذا الغرض',
+  'My own money': 'من مالي الخاص',
+  'Finance gives it back to you': 'تعيده المالية إليك',
+  'Job {id}': 'المهمة {id}',
+  'Job {id}, {service}': 'المهمة {id}، {service}',
+  '{id}, {service}': '{id}، {service}',
+
+  // ── Why a photo came back ──────────────────────────────────────────────
+  'Not clear': 'غير واضحة',
+  'Finance can’t read it.': 'المالية لا تستطيع قراءتها.',
+  'Cut off': 'مقصوصة',
+  'Part of the paper is not in the photo.': 'جزء من الورقة خارج الصورة.',
+  'Wrong paper': 'ورقة أخرى',
+  'This is not the right paper.': 'هذه ليست الورقة المطلوبة.',
+  'Not filled in': 'غير مكتملة',
+  'Something on the paper is empty. Write it, then take the photo.':
+      'في الورقة خانة فارغة. اكتبها ثم صوّر الورقة.',
+  'Used before': 'مستخدم من قبل',
+  'This receipt was already used for another job.':
+      'هذا الإيصال مستخدم لمهمة أخرى.',
+  'Wrong total': 'المجموع غير صحيح',
+  'The total is not right.': 'المجموع غير صحيح.',
+  'Finance needs a new photo.': 'المالية تحتاج إلى صورة جديدة.',
+  'Please take this photo again': 'من فضلك أعد تصوير هذه الورقة',
+  'Please check the total': 'من فضلك راجع المجموع',
+  'Take it again': 'أعد التصوير',
+  'Take again': 'إعادة',
+  'Type the total again': 'اكتب المجموع من جديد',
+  'I don’t have the paper any more': 'الورقة لم تعد معي',
+
+  // ── Camera ─────────────────────────────────────────────────────────────
+  '{n} of {count}: {paper}': '{n} من {count}: {paper}',
+  'Whole page inside the frame': 'الورقة كاملة داخل الإطار',
+  'Total easy to read': 'المجموع واضح للقراءة',
+  'Take the photo': 'صوّر',
+  'Light': 'الإضاءة',
+  'One moment…': 'لحظة…',
+  'Choose from the gallery': 'اختر من الصور',
+  'Choose the screenshot from the gallery': 'اختر صورة التحويل من الصور',
+  'I don’t have this paper': 'هذه الورقة ليست معي',
+  'The app may not use the camera yet.': 'لم تسمح للتطبيق باستخدام الكاميرا.',
+  'The camera did not open.': 'لم تفتح الكاميرا.',
+  'Try again': 'حاول مرة أخرى',
+  '{paper} {id} saved': '{paper} {id}: حُفظت',
+
+  // ── The number does not match, a lost paper ────────────────────────────
+  'Is this the right job card?': 'هل هذه بطاقة العمل الصحيحة؟',
+  'Is this the right invoice?': 'هل هذه الفاتورة الصحيحة؟',
+  'The two numbers are not the same.': 'الرقمان مختلفان.',
+  'Red number on the card': 'الرقم الأحمر على البطاقة',
+  'Red number on the invoice': 'الرقم الأحمر على الفاتورة',
+  'Job ID you typed': 'رقم المهمة الذي كتبته',
+  'Wrong card, take again': 'بطاقة خطأ، أعد التصوير',
+  'Wrong invoice, take again': 'فاتورة خطأ، أعد التصوير',
+  'Right card, I typed it wrong': 'البطاقة صحيحة، كتبت الرقم خطأ',
+  'It is the right invoice': 'الفاتورة صحيحة',
+  'The paper says {id}': 'المكتوب على الورقة {id}',
+  'Did you lose this paper?': 'هل ضاعت هذه الورقة؟',
+  'Finance will see it, and may ask you.': 'ستعرف المالية ذلك، وقد تسألك عنها.',
+  'Yes, I lost it': 'نعم، ضاعت',
+  'No, take the photo': 'لا، أريد تصويرها',
+
+  // ── One question, one tap ──────────────────────────────────────────────
+  'Do you have a screenshot of the transfer? You can skip this.':
+      'هل لديك صورة التحويل؟ يمكنك التخطي.',
+  'Add the screenshot': 'أضف الصورة',
+  'Skip': 'تخطي',
+  'Tap one': 'اضغط على جواب واحد',
+  'Where did the battery come from?': 'من أين البطارية؟',
+  'From my van': 'من الفان',
+  'I bought it, I have a receipt': 'اشتريتها ومعي الإيصال',
+  'I bought it, but I have no receipt': 'اشتريتها ولكن ليس معي إيصال',
+  'Did you buy the fuel for this job?': 'هل اشتريت الوقود لهذه المهمة؟',
+  'Did you buy anything for this job?': 'هل اشتريت شيئًا لهذه المهمة؟',
+  'A tyre, parts, a garage or a towing bill': 'إطار أو قطع أو كراج أو سحب',
+  'No, nothing': 'لا، لم أشترِ شيئًا',
+  'Yes, I have a receipt': 'نعم، ومعي الإيصال',
+  'Yes, but I have no receipt': 'نعم، ولكن ليس معي إيصال',
+
+  // ── Receipt ────────────────────────────────────────────────────────────
+  'No receipt': 'بدون إيصال',
+  'What did you buy?': 'ماذا اشتريت؟',
+  'What did it cost?': 'كم كان السعر؟',
+  'Finance may ask you about it.': 'قد تسألك المالية عنه.',
+  'Is this the total?': 'هل هذا هو المجموع؟',
+  'No, change it': 'لا، أريد تعديله',
+  'Type the total': 'اكتب المجموع',
+  'The app can’t read this one.': 'لم يستطع التطبيق قراءة هذا الإيصال.',
+  'As it is on the receipt.': 'كما هو على الإيصال.',
+  'Whose money did you use?': 'بأي مال دفعت؟',
+
+  // ── Check and submit ───────────────────────────────────────────────────
+  'All good. Submit it?': 'كل شيء جاهز. هل ترسلها؟',
+  'Number {id}': 'الرقم {id}',
+  'Number {id} matches': 'الرقم {id} مطابق',
+  'Number {id} is not the same': 'الرقم {id} مختلف',
+  'You don’t have this one': 'ليست معك',
+  'Battery from my van': 'بطارية من الفان',
+  'No receipt needed': 'لا حاجة إلى إيصال',
+  'No fuel bought': 'لم تشترِ وقودًا',
+  'Nothing bought': 'لم تشترِ شيئًا',
+  'Add another receipt': 'أضف إيصالًا آخر',
+  'Change something?': 'هل تريد تعديل شيء؟',
+  'You can, until finance checks this job.':
+      'يمكنك ذلك إلى أن تراجع المالية هذه المهمة.',
+  'Take the photo again': 'أعد التصوير',
+  'Change the total': 'عدّل المجموع',
+  'Remove this receipt': 'احذف هذا الإيصال',
+  'The phone is full. Delete something, then try again.':
+      'ذاكرة الهاتف ممتلئة. احذف شيئًا ثم حاول مرة أخرى.',
+
+  // ── Done ───────────────────────────────────────────────────────────────
+  'Job {id} submitted': 'أُرسلت أوراق المهمة {id}',
+  'Job {id} is saved': 'حُفظت أوراق المهمة {id}',
+  'Keep the papers and give them to finance.':
+      'احتفظ بالأوراق وسلّمها للمالية.',
+  'No internet now. The app sends it by itself when you are connected.':
+      'لا يوجد إنترنت الآن. يرسلها التطبيق تلقائيًا عند الاتصال.',
+  'Next job: {job}': 'المهمة التالية: {job}',
+  'Later': 'لاحقًا',
+  'Later, {count} left': 'لاحقًا، بقي {count}',
+  'Van receipt sent': 'أُرسل إيصال الفان',
+  'Van receipt is saved': 'حُفظ إيصال الفان',
+  'Keep the paper and give it to finance.': 'احتفظ بالورقة وسلّمها للمالية.',
+
+  // ── After completing a job ─────────────────────────────────────────────
+  'Next: photos of the job card and the invoice. You can do it now or another day.':
+      'الخطوة التالية: تصوير بطاقة العمل والفاتورة. يمكنك ذلك الآن أو في يوم آخر.',
+  'It was free, so there are no papers to submit.':
+      'كانت مجانية، لذا لا توجد أوراق لإرسالها.',
+  'There are no papers to submit for this job.':
+      'لا توجد أوراق مطلوبة لهذه المهمة.',
+  'Submit now': 'أرسل الآن',
+
+  // ── A skipped number in the book ───────────────────────────────────────
+  'Job card {number}': 'بطاقة العمل {number}',
+  'What happened to job card {number}?': 'ماذا حدث لبطاقة العمل {number}؟',
+  'Finance never got this number.': 'هذا الرقم لم يصل إلى المالية.',
+  'I wrote it wrong': 'كتبت فيها خطأ',
+  'Free inspection': 'فحص مجاني',
+  'The job was cancelled': 'أُلغيت المهمة',
+  'I lost it': 'ضاعت مني',
+  'I used it for another job': 'استخدمتها لمهمة أخرى',
+  'Thank you. Finance has your answer.': 'شكرًا. وصل جوابك إلى المالية.',
+
+  // ── When it does not work ──────────────────────────────────────────────
+  'Finance has already checked this one.': 'راجعت المالية هذه المهمة.',
+  'That number is already on another of your jobs. Check the card.':
+      'هذا الرقم موجود على مهمة أخرى لك. راجع البطاقة.',
+  'This job does not need papers.': 'هذه المهمة لا تحتاج إلى أوراق.',
+  'The photo did not work. Please take it again.':
+      'لم تنجح الصورة. من فضلك أعد التصوير.',
+  'Take the photo again first.': 'أعد التصوير أولًا.',
+  'Something is still missing.': 'ما زال هناك شيء ناقص.',
+  'This is switched off now. Take the papers to finance.':
+      'هذه الخدمة متوقفة الآن. سلّم الأوراق للمالية.',
+  'No internet now. Check your connection and try again.':
+      'لا يوجد إنترنت الآن. تحقق من الاتصال ثم حاول مرة أخرى.',
+
+  // ── Salary advance ─────────────────────────────────────────────────────
+  'Salary advance': 'سلفة على الراتب',
+  'Part of your own salary, early': 'جزء من راتبك قبل موعده',
+  'Ask for an advance': 'اطلب سلفة',
+  'How much do you need?': 'كم تحتاج؟',
+  'You can ask for up to {amount}.': 'يمكنك طلب {amount} كحد أقصى.',
+  'You are asking for': 'أنت تطلب',
+  'It comes off your salary each month until it is paid back.':
+      'تُخصم من راتبك كل شهر حتى تُسدَّد.',
+  'One advance at a time.': 'سلفة واحدة في كل مرة.',
+  'If you leave, the rest comes off your final pay.':
+      'إذا تركت العمل يُخصم الباقي من مستحقاتك النهائية.',
+  'Read the full form': 'اقرأ النموذج كاملًا',
+  'The form': 'النموذج',
+  'Sign here': 'وقّع هنا',
+  'Sign first.': 'وقّع أولًا.',
+  'Sign in the box first.': 'وقّع داخل المربع أولًا.',
+  'Clear the signature and sign again.': 'امسح التوقيع ثم وقّع من جديد.',
+  'Sign and send': 'وقّع وأرسل',
+  'Sent. Please wait.': 'أُرسل الطلب. يرجى الانتظار.',
+  'We will send you a message.': 'ستصلك رسالة.',
+  '{day}, signed': '{day}، موقّع',
+  'HR or finance says yes or no': 'ترد الموارد البشرية أو المالية',
+  'You get the money': 'تستلم المبلغ',
+  'After they say yes': 'بعد الموافقة',
+  'Cancel my request': 'إلغاء طلبي',
+  'Cancel your request for {amount}?': 'هل تريد إلغاء طلب {amount}؟',
+  'Yes, cancel': 'نعم، إلغاء',
+  'Your request is cancelled.': 'أُلغي طلبك.',
+  'You asked for {amount}. You get': 'طلبت {amount}. تحصل على',
+  'Finance will send you the money.': 'سترسل المالية المبلغ إليك.',
+  'See my signed form': 'عرض النموذج الموقّع',
+  'My signed form': 'النموذج الموقّع',
+  'Why': 'السبب',
+  'Comes off your salary from': 'يُخصم من راتبك ابتداءً من',
+  'Each month, up to': 'كل شهر، حتى',
+  'Paid back': 'المسدَّد',
+  'Left to pay back': 'المتبقي للسداد',
+  '{amount} left to pay back': 'المتبقي للسداد {amount}',
+  'Money sent': 'أُرسل المبلغ',
+  'We sent you': 'أرسلنا إليك',
+  'How': 'الطريقة',
+  'When': 'التاريخ',
+  'Bank transfer': 'تحويل بنكي',
+  'Not approved': 'لم تتم الموافقة',
+  'Not approved this time': 'لم تتم الموافقة هذه المرة',
+  'You asked for {amount} on {day}.': 'طلبت {amount} في {day}.',
+  'Ask again': 'اطلب من جديد',
+  'Any questions? Speak to HR.': 'لديك سؤال؟ تحدث مع الموارد البشرية.',
+  'You can’t ask for a new one yet': 'لا يمكنك طلب سلفة جديدة بعد',
+  'You are still paying back the last one.': 'ما زلت تسدد السلفة السابقة.',
+  '{paid} of {total} is paid back': 'سُدِّد {paid} من {total}',
+  'Is it urgent? Speak to HR or finance.':
+      'الأمر عاجل؟ تحدث مع الموارد البشرية أو المالية.',
+  'You can ask from {day}': 'يمكنك الطلب من {day}',
+  'An advance is possible after three months, when probation is over.':
+      'السلفة ممكنة بعد ثلاثة أشهر، عند انتهاء فترة التجربة.',
+  'You started': 'بداية عملك',
+  'Three months on': 'بعد ثلاثة أشهر',
+  'Not possible yet': 'غير ممكن بعد',
+  'HR has to add your salary first.':
+      'يجب أن تضيف الموارد البشرية راتبك أولًا.',
+  'HR has to finish your staff file first.':
+      'يجب أن تكمل الموارد البشرية ملفك أولًا.',
+  'Please speak to HR.': 'من فضلك تحدث مع الموارد البشرية.',
+  'You can’t ask for an advance now.': 'لا يمكنك طلب سلفة الآن.',
+  'Salary advances are not in the app now. Speak to HR.':
+      'السلف غير متاحة في التطبيق الآن. تحدث مع الموارد البشرية.',
+  'Enter how much you need.': 'اكتب المبلغ الذي تحتاجه.',
+  'This request already has an answer.': 'تم الرد على هذا الطلب.',
+  'The form is not here yet.': 'النموذج غير متوفر بعد.',
+};

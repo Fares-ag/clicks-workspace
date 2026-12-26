@@ -12,6 +12,7 @@ import 'package:clicks_technician/features/home/ui/view/widgets/home_hero_image.
 import 'package:clicks_technician/features/home/ui/view/widgets/notifications_popup.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/pending_assignments_banner.dart';
 import 'package:clicks_technician/features/home/ui/view/widgets/slide_status_toggle.dart';
+import 'package:clicks_technician/features/job_papers/ui/papers_cards.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -259,6 +260,8 @@ class _IdleHeroHome extends StatelessWidget {
                         child: PendingAssignmentsBanner(cubit: cubit),
                       ),
                     const Spacer(),
+                    // Completed jobs whose papers are still to send.
+                    const PapersHomeCard(),
                     // Add job and the camera sit in the column above the job
                     // card and the slider. Pinned over the photo, they were
                     // covered when an extra line pushed the slider up.

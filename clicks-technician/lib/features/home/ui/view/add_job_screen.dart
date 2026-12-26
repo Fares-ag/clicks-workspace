@@ -5,12 +5,12 @@ import 'package:clicks_technician/core/components/app_button.dart';
 import 'package:clicks_technician/core/components/vehicle_make_model_fields.dart';
 import 'package:clicks_technician/core/config/tech_market.dart';
 import 'package:clicks_technician/core/helper/app_snack_bars.dart';
-import 'package:clicks_technician/core/helper/phone_input.dart';
 import 'package:clicks_technician/core/helper/price_input.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
 import 'package:clicks_technician/features/home/ui/cubit/home_cubit.dart';
+import 'package:clicks_technician/features/home/ui/view/add_job_checks.dart';
 import 'package:clicks_technician/features/home/ui/view/open_active_job_screen.dart';
 import 'package:clicks_technician/features/welcome/logic/services/welcome_service.dart';
 import 'package:flutter/material.dart';
@@ -21,23 +21,10 @@ class AddJobScreen extends StatefulWidget {
   const AddJobScreen({super.key, required this.cubit});
   final HomeCubit cubit;
 
-  /// The customer's number in the technician's country, as the server
-  /// takes it: the local digits and the country code they go with. Null when
-  /// it is not a mobile number of that country.
-  ///
-  /// Egypt: 10 digits after +20, typed with or without the leading 0 or
-  /// with +20. Qatar (and any country without its own rule yet): the 8
-  /// local digits, typed alone or with the country code in front ("974 5566
-  /// 0364", "+974…", "00974…"; refused until 19 Dec 2026).
-  static ({String local, String countryCode})? customerPhone(String typed) {
-    if (TechMarket.code == 'EG') {
-      final local = PhoneInput.egyptMobile(typed);
-      return local == null ? null : (local: local, countryCode: '+20');
-    }
-    // Arabic digits become Western ones; 974 or 00974 in front is dropped.
-    final phone = PhoneInput.localDigits(typed);
-    return phone.length == 8 ? (local: phone, countryCode: '+974') : null;
-  }
+  /// The customer's number as the server takes it; see
+  /// [addJobCustomerPhone].
+  static ({String local, String countryCode})? customerPhone(String typed) =>
+      addJobCustomerPhone(typed);
 
   @override
   State<AddJobScreen> createState() => _AddJobScreenState();
@@ -60,6 +47,17 @@ class _AddJobScreenState extends State<AddJobScreen> {
   bool _saving = false;
   bool _useCatalog = true;
   bool _fetchingLocation = false;
+
+  /// What is wrong with each box, written under it in red after Create job
+  /// is pressed; a box's note goes as soon as it is changed.
+  final Map<AddJobField, String> _errors = {};
+  final Map<AddJobField, GlobalKey> _boxKeys = {
+    for (final f in AddJobField.values) f: GlobalKey(),
+  };
+
+  void _clearError(AddJobField field) {
+    if (_errors.containsKey(field)) setState(() => _errors.remove(field));
+  }
 
   @override
   void dispose() {
@@ -105,6 +103,7 @@ class _AddJobScreenState extends State<AddJobScreen> {
         }
       } catch (_) {}
       _location.text = label;
+      _clearError(AddJobField.location);
       if (mounted) {
         AppSnackBars.successSnackBar(t('Current location added'));
       }
@@ -137,34 +136,35 @@ class _AddJobScreenState extends State<AddJobScreen> {
 
   Future<void> _submit() async {
     final vs = _vehicleKey.currentState;
-    final make = _useCatalog && vs != null ? vs.make : _make.text.trim();
-    final model = _useCatalog && vs != null ? vs.model : _model.text.trim();
+    // A make or model typed in, not picked from the list, is kept as typed.
+    final make = _useCatalog && vs != null ? vs.makeText : _make.text.trim();
+    final model = _useCatalog && vs != null ? vs.modelText : _model.text.trim();
 
-    if (_name.text.trim().isEmpty ||
-        _phone.text.trim().isEmpty ||
-        make.isEmpty ||
-        model.isEmpty ||
-        _issue.text.trim().isEmpty ||
-        _location.text.trim().isEmpty ||
-        _price.text.trim().isEmpty) {
-      AppSnackBars.errorSnackBar(t('Fill all required fields'));
-      return;
-    }
-    final phone = AddJobScreen.customerPhone(_phone.text);
-    if (phone == null) {
+    final problems = addJobProblems(
+      name: _name.text,
+      phone: _phone.text,
+      make: make,
+      model: model,
+      location: _location.text,
+      issue: _issue.text,
+      price: _price.text,
+    );
+    if (problems.isNotEmpty) {
+      setState(() {
+        _errors
+          ..clear()
+          ..addEntries(problems.map((p) => MapEntry(p.field, p.message)));
+      });
       AppSnackBars.errorSnackBar(
-        t("The customer's number is not a valid mobile number."),
+        addJobSummary(problems),
+        duration: const Duration(seconds: 5),
       );
+      _showBox(problems.first.field);
       return;
     }
+    final phone = AddJobScreen.customerPhone(_phone.text)!;
     // A price that could not be read used to be sent as 0.
-    final price = PriceInput.parse(_price.text);
-    if (price == null) {
-      AppSnackBars.errorSnackBar(
-        t('Enter the price in digits, for example 150 or 150.50'),
-      );
-      return;
-    }
+    final price = PriceInput.parse(_price.text)!;
     setState(() => _saving = true);
     final ok = await widget.cubit.createJobCard({
       'clientName': _name.text.trim(),
@@ -199,6 +199,21 @@ class _AddJobScreenState extends State<AddJobScreen> {
     }
   }
 
+  /// Scrolls the first box to fix into view, under the bar at the top.
+  void _showBox(AddJobField field) {
+    FocusScope.of(context).unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _boxKeys[field]?.currentContext;
+      if (box == null || !box.mounted) return;
+      Scrollable.ensureVisible(
+        box,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+        alignment: 0.1,
+      );
+    });
+  }
+
   static TextStyle _text(double size, Color color,
           {FontWeight weight = FontWeight.w400}) =>
       TextStyle(
@@ -210,10 +225,18 @@ class _AddJobScreenState extends State<AddJobScreen> {
 
   /// White field, grey hairline, red when focused; the label sits inside
   /// like the make and model fields above it.
-  InputDecoration _inputDeco(String label) {
+  InputDecoration _inputDeco(String label, {String? error}) {
     final radius = BorderRadius.circular(SanadRadius.field.r);
+    final errorBorder = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: const BorderSide(color: SanadColors.red, width: 1.4),
+    );
     return InputDecoration(
       labelText: label,
+      errorText: error,
+      errorMaxLines: 3,
+      errorBorder: errorBorder,
+      focusedErrorBorder: errorBorder,
       labelStyle: _text(14, SanadColors.muted),
       floatingLabelStyle: _text(14, SanadColors.red, weight: FontWeight.w600),
       contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
@@ -237,9 +260,16 @@ class _AddJobScreenState extends State<AddJobScreen> {
   /// [code]: a number or a code (phone, year, plate, VIN, price). It is
   /// typed and read left to right in Arabic too: "1234-A" was drawn as
   /// "A-1234" while typing.
+  ///
+  /// [check]: a box that must be right before Create job; its note is
+  /// written under it and goes when it is changed.
   Widget _field(String label, TextEditingController c,
-      {TextInputType? type, int maxLines = 1, bool code = false}) {
+      {TextInputType? type,
+      int maxLines = 1,
+      bool code = false,
+      AddJobField? check}) {
     return Padding(
+      key: check == null ? null : _boxKeys[check],
       padding: EdgeInsets.only(bottom: 12.h),
       child: TextField(
         controller: c,
@@ -247,13 +277,15 @@ class _AddJobScreenState extends State<AddJobScreen> {
         maxLines: maxLines,
         textDirection: code ? TextDirection.ltr : null,
         style: _text(15, SanadColors.ink),
-        decoration: _inputDeco(label),
+        decoration: _inputDeco(label, error: check == null ? null : _errors[check]),
+        onChanged: check == null ? null : (_) => _clearError(check),
       ),
     );
   }
 
   Widget _locationField() {
     return Padding(
+      key: _boxKeys[AddJobField.location],
       padding: EdgeInsets.only(bottom: 12.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,7 +294,11 @@ class _AddJobScreenState extends State<AddJobScreen> {
             controller: _location,
             maxLines: 2,
             style: _text(15, SanadColors.ink),
-            decoration: _inputDeco(t('Location *')).copyWith(
+            onChanged: (_) => _clearError(AddJobField.location),
+            decoration: _inputDeco(
+              t('Location *'),
+              error: _errors[AddJobField.location],
+            ).copyWith(
               hintText: t('Address, lat/lng, or Google Maps / Waze link'),
               hintStyle: _text(13, SanadColors.faint),
               suffixIcon: IconButton(
@@ -322,28 +358,58 @@ class _AddJobScreenState extends State<AddJobScreen> {
     return Scaffold(
       backgroundColor: SanadColors.ground,
       appBar: SanadAppBar(title: t('Add job')),
-      body: ListView(
+      // Every box is built (not only those on screen), so the first one to
+      // fix can always be scrolled to.
+      body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
+        child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _field(t('Customer name *'), _name),
+          _field(t('Customer name *'), _name, check: AddJobField.name),
           _field(t('Phone *'), _phone,
-              type: TextInputType.phone, code: true),
-          VehicleMakeModelFields(
-            key: _vehicleKey,
-            onCatalogReady: (ok) => setState(() => _useCatalog = ok),
+              type: TextInputType.phone, code: true, check: AddJobField.phone),
+          Column(
+            key: _boxKeys[AddJobField.make],
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(key: _boxKeys[AddJobField.model], height: 0),
+              VehicleMakeModelFields(
+                key: _vehicleKey,
+                acceptTyped: true,
+                makeError: _errors[AddJobField.make],
+                modelError: _errors[AddJobField.model],
+                onChanged: (_, __) {
+                  final vs = _vehicleKey.currentState;
+                  if (vs == null) return;
+                  if (vs.makeText.isNotEmpty) _clearError(AddJobField.make);
+                  if (vs.modelText.isNotEmpty) _clearError(AddJobField.model);
+                },
+                onCatalogReady: (ok) => setState(() => _useCatalog = ok),
+              ),
+              if (!_useCatalog)
+                VehicleMakeModelTextFields(
+                  makeController: _make,
+                  modelController: _model,
+                  makeError: _errors[AddJobField.make],
+                  modelError: _errors[AddJobField.model],
+                  onChanged: () {
+                    if (_make.text.trim().isNotEmpty) {
+                      _clearError(AddJobField.make);
+                    }
+                    if (_model.text.trim().isNotEmpty) {
+                      _clearError(AddJobField.model);
+                    }
+                  },
+                ),
+            ],
           ),
-          if (!_useCatalog)
-            VehicleMakeModelTextFields(
-              makeController: _make,
-              modelController: _model,
-            ),
           _field(t('Year'), _year, type: TextInputType.number, code: true),
           _field(t('Plate'), _plate, code: true),
           _field(t('VIN'), _vin, code: true),
           _locationField(),
-          _field(t('Issue *'), _issue, maxLines: 3),
+          _field(t('Issue *'), _issue, maxLines: 3, check: AddJobField.issue),
           _field(t('Price *'), _price,
-              type: TextInputType.number, code: true),
+              type: TextInputType.number, code: true, check: AddJobField.price),
           DropdownButtonFormField<String>(
             value: _jobType,
             dropdownColor: SanadColors.ground,
@@ -366,6 +432,7 @@ class _AddJobScreenState extends State<AddJobScreen> {
                 setState(() => _jobType = v ?? kJobTypes.first.value),
           ),
         ],
+        ),
       ),
       // "Create job" stays in reach at the foot of the page.
       bottomNavigationBar: Container(

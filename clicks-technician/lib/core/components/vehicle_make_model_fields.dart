@@ -15,6 +15,9 @@ class VehicleMakeModelFields extends StatefulWidget {
     this.onChanged,
     this.onCatalogReady,
     this.lightOnDark = false,
+    this.acceptTyped = false,
+    this.makeError,
+    this.modelError,
   });
 
   final String? initialMake;
@@ -22,6 +25,17 @@ class VehicleMakeModelFields extends StatefulWidget {
   final void Function(String make, String model)? onChanged;
   final void Function(bool catalogAvailable)? onCatalogReady;
   final bool lightOnDark;
+
+  /// A make or model the list does not have may be typed in and kept as
+  /// typed ([VehicleMakeModelFieldsState.makeText] and
+  /// [VehicleMakeModelFieldsState.modelText]). Add job, since 1.2.21: "kayan"
+  /// typed for a Cayenne used to be read as no model at all, and the
+  /// technician could not create the job.
+  final bool acceptTyped;
+
+  /// Written in red under the make box and the model box.
+  final String? makeError;
+  final String? modelError;
 
   @override
   State<VehicleMakeModelFields> createState() => VehicleMakeModelFieldsState();
@@ -56,6 +70,37 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     return (_selectedModel ?? '').trim();
   }
 
+  /// The make as the technician left it: the one chosen from the list, or
+  /// what was typed (written the list's way when it is a list name in other
+  /// capitals). Empty when the box is empty.
+  String get makeText {
+    final chosen = make;
+    if (chosen.isNotEmpty) return chosen;
+    final typed = _makeCtrl.text.trim();
+    return _sameAs(_makeNames, typed) ?? typed;
+  }
+
+  /// The model as the technician left it: the one chosen, the one written
+  /// after "Other", or what was typed in the model box. Empty when there is
+  /// none ("Other" chosen and nothing written after it counts as none).
+  String get modelText {
+    final chosen = model;
+    if (chosen.isNotEmpty) return chosen;
+    if (_modelIsOther) return '';
+    final typed = _modelCtrl.text.trim();
+    if (typed.isEmpty || typed == _other || typed == 'Other') return '';
+    return _sameAs(_modelNames, typed) ?? typed;
+  }
+
+  String? _sameAs(List<String> items, String typed) {
+    final q = typed.toLowerCase();
+    if (q.isEmpty) return null;
+    for (final e in items) {
+      if (e.toLowerCase() == q) return e;
+    }
+    return null;
+  }
+
   /// The chosen make's id in the catalogue, or '' (nothing chosen).
   String get makeId {
     final name = make;
@@ -83,6 +128,12 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
   void _onMakeTyped(String text) {
     final chosen = _selectedMake;
     if (chosen == null || text.trim().toLowerCase() == chosen.toLowerCase()) {
+      // Typed, not chosen: the model box opens once a make is written, and
+      // the screen hears of it (its red note goes).
+      if (widget.acceptTyped) {
+        setState(() {});
+        _notifyChanged();
+      }
       return;
     }
     setState(() {
@@ -98,6 +149,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
   void _onModelTyped(String text) {
     final chosen = _selectedModel;
     if (chosen == null || text.trim().toLowerCase() == chosen.toLowerCase()) {
+      if (widget.acceptTyped) _notifyChanged();
       return;
     }
     setState(() {
@@ -251,6 +303,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     String label, {
     bool enabled = true,
     FocusNode? focusNode,
+    String? errorText,
   }) {
     final borderColor = widget.lightOnDark ? const Color(0x44FFFFFF) : null;
     final fillColor = widget.lightOnDark ? const Color(0x22FFFFFF) : null;
@@ -258,8 +311,15 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     final labelColor = widget.lightOnDark ? Colors.white70 : null;
     return InputDecoration(
       labelText: label,
-      hintText:
-          enabled ? t('Type to search or scroll') : t('Select a make first'),
+      errorText: errorText,
+      errorMaxLines: 3,
+      errorBorder: _errorBorder,
+      focusedErrorBorder: _errorBorder,
+      hintText: enabled
+          ? t('Type to search or scroll')
+          : (widget.acceptTyped
+              ? t('Write the make first')
+              : t('Select a make first')),
       hintStyle: widget.lightOnDark
           ? const TextStyle(color: Colors.white38, fontSize: 13)
           : const TextStyle(fontSize: 13, color: Colors.black38),
@@ -308,6 +368,11 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     );
   }
 
+  OutlineInputBorder get _errorBorder => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(SanadRadius.field.r),
+        borderSide: const BorderSide(color: SanadColors.red, width: 1.4),
+      );
+
   Iterable<String> _filterItems(List<String> items, String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return items;
@@ -337,6 +402,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
     required List<String> items,
     required ValueChanged<String> onSelected,
     bool enabled = true,
+    String? errorText,
   }) {
     final textColor = widget.lightOnDark ? Colors.white : null;
     return Padding(
@@ -361,6 +427,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
               label,
               enabled: enabled,
               focusNode: fieldFocus,
+              errorText: errorText,
             ),
             onChanged: onTyped,
             onSubmitted: (value) {
@@ -453,6 +520,7 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
           controller: _makeCtrl,
           focusNode: _makeFocus,
           items: _makeNames,
+          errorText: widget.makeError,
           onTyped: _onMakeTyped,
           onSelected: (v) async {
             setState(() {
@@ -478,7 +546,10 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
             controller: _modelCtrl,
             focusNode: _modelFocus,
             items: _modelNames,
-            enabled: _selectedMake != null,
+            enabled: _selectedMake != null ||
+                (widget.acceptTyped && _makeCtrl.text.trim().isNotEmpty),
+            // "Other" chosen: the note goes under the box to write it in.
+            errorText: _modelIsOther ? null : widget.modelError,
             onTyped: _onModelTyped,
             onSelected: (v) {
               setState(() {
@@ -501,6 +572,10 @@ class VehicleMakeModelFieldsState extends State<VehicleMakeModelFields> {
               cursorColor: widget.lightOnDark ? Colors.white : null,
               decoration: InputDecoration(
                 labelText: t('Specify model *'),
+                errorText: widget.modelError,
+                errorMaxLines: 3,
+                errorBorder: _errorBorder,
+                focusedErrorBorder: _errorBorder,
                 labelStyle: widget.lightOnDark
                     ? const TextStyle(color: Colors.white70)
                     : null,
@@ -549,16 +624,30 @@ class VehicleMakeModelTextFields extends StatelessWidget {
     required this.makeController,
     required this.modelController,
     this.lightOnDark = false,
+    this.makeError,
+    this.modelError,
+    this.onChanged,
   });
 
   final TextEditingController makeController;
   final TextEditingController modelController;
   final bool lightOnDark;
+  final String? makeError;
+  final String? modelError;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration deco(String label) => InputDecoration(
+    final errorBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(SanadRadius.field.r),
+      borderSide: const BorderSide(color: SanadColors.red, width: 1.4),
+    );
+    InputDecoration deco(String label, String? error) => InputDecoration(
           labelText: label,
+          errorText: error,
+          errorMaxLines: 3,
+          errorBorder: errorBorder,
+          focusedErrorBorder: errorBorder,
           labelStyle: lightOnDark
               ? const TextStyle(color: Colors.white70)
               : null,
@@ -601,14 +690,16 @@ class VehicleMakeModelTextFields extends StatelessWidget {
             controller: makeController,
             style: fieldStyle,
             cursorColor: lightOnDark ? Colors.white : null,
-            decoration: deco(t('Make *')),
+            decoration: deco(t('Make *'), makeError),
+            onChanged: (_) => onChanged?.call(),
           ),
         ),
         TextField(
           controller: modelController,
           style: fieldStyle,
           cursorColor: lightOnDark ? Colors.white : null,
-          decoration: deco(t('Model *')),
+          decoration: deco(t('Model *'), modelError),
+          onChanged: (_) => onChanged?.call(),
 
         ),
       ],

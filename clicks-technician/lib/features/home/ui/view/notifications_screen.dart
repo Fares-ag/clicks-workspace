@@ -4,6 +4,7 @@ import 'package:clicks_technician/core/helper/notification_time.dart';
 import 'package:clicks_technician/core/l10n/tr.dart';
 import 'package:clicks_technician/core/theme/sanad_tokens.dart';
 import 'package:clicks_technician/core/theme/sanad_widgets.dart';
+import 'package:clicks_technician/features/job_papers/logic/papers_events.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:clicks_technician/features/money_requests/logic/money_request_events.dart';
@@ -160,8 +161,18 @@ class _NotificationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // The title and the message are the server's words: each reads in its
     // own language's direction, lined up with the rest of the row.
-    final title = item['title']?.toString() ?? t('Notification');
-    final body = item['body']?.toString() ?? '';
+    final data = item['data'];
+    String words(String field) {
+      // Newer messages carry their Arabic words too.
+      final arabic =
+          appIsArabic && data is Map ? data['${field}_ar']?.toString() : null;
+      return arabic != null && arabic.isNotEmpty
+          ? arabic
+          : item[field]?.toString() ?? '';
+    }
+
+    final title = item['title'] == null ? t('Notification') : words('title');
+    final body = words('body');
     final when = notificationWhen(item['createdAt']);
     final titleLayout = contentLayout(title);
     final bodyLayout = contentLayout(body);
@@ -211,6 +222,13 @@ class _NotificationRow extends StatelessWidget {
     if (saleId.isNotEmpty) {
       return InkWell(
         onTap: () => Navigator.of(context).push(SaleScreen.routeById(saleId)),
+        child: row,
+      );
+    }
+    // Job papers and salary advances open what they are about.
+    if (PapersEvents.isMine(item['type']) && data is Map) {
+      return InkWell(
+        onTap: () => PapersEvents.open({...data, 'type': item['type']}),
         child: row,
       );
     }

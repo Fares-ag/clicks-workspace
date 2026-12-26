@@ -2,7 +2,7 @@ name: clicks_technician
 description: "A new Flutter project."
 publish_to: "none"
 
-version: 1.2.20+34
+version: 1.2.21+35
 
 environment:
   sdk: ^3.7.2
@@ -41,6 +41,10 @@ dependencies:
   sanad_alarm_volume:
     path: packages/sanad_alarm_volume
   sentry_flutter: ^9.27.0
+  camera: ^0.12.2
+  path_provider: ^2.1.6
+  google_mlkit_text_recognition: ^1.0.3
+  image: ^4.15.0
 
 dev_dependencies:
   flutter_test:

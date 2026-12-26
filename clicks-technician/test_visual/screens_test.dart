@@ -213,6 +213,8 @@ void main() {
         }
       } catch (e) {
         problems.add('HARNESS: ${e.toString().split('\n').first}');
+        // Where it stopped is worth seeing too.
+        await shoot(tester, outDir, screen.id);
       }
       report[screen.id] = List.of(problems);
       // ignore: avoid_print
